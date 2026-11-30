@@ -172,7 +172,10 @@ async fn load(state: &AppState, user_id: i64) -> AppResult<Preferences> {
             ),
             report: bool_of("notification_emails.report", true),
             pending_account: bool_of("notification_emails.pending_account", true),
-            trends: bool_of("notification_emails.trends", true),
+            trends: bool_of(
+                "notification_emails.trends",
+                crate::trends::REVIEW_MAIL_DEFAULT,
+            ),
             appeal: bool_of("notification_emails.appeal", true),
             end_of_support: bool_of("notification_emails.end_of_support", true),
             moderation_suggestions: bool_of("notification_emails.moderation_suggestions", true),

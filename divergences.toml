@@ -2196,6 +2196,27 @@ since = "5.0.0-beta.1"
 reviewed_for = "5.0.0-rc.2"
 
 [[divergence]]
+id = "trends-review-mail-off-by-default"
+kind = "behaviour"
+summary = "Mail staff about trends to review only when they turn it on"
+mastodon = """
+`UserSettings` has `notification_emails.trends` on by default, so every user \
+who can manage taxonomies is mailed each round of trends awaiting review \
+(`AdminMailer#new_trends`)."""
+eunha = """
+Has `notification_emails.trends` off by default. A staff member who saved a \
+choice keeps it, so one imported from Mastodon who never changed the setting \
+stops getting these mails until they turn them on. The review queue and the \
+dashboard still show the trends awaiting review."""
+why = """
+Trends awaiting review are not urgent and come round after round, unlike \
+reports, appeals and sign-ups, so by default they mostly fill staff inboxes \
+with mail no one asked for."""
+evidence = "tests/integration/c2s/moderation.rs"
+since = "5.0.0-rc.2"
+reviewed_for = "5.0.0-rc.2"
+
+[[divergence]]
 id = "notification-mail-off-by-default"
 kind = "behaviour"
 summary = "Mail no notifications until a member turns them on"

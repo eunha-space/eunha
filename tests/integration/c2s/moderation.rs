@@ -1187,6 +1187,20 @@ async fn test_block_endpoints_validate_and_log() {
 
 /// Nothing trends until it is approved (`trendable_by_default` is off), a
 /// reviewer sees what waits for review, and approving lets it through.
+/// How many alerts wait in `account_id`'s staff alert digest.
+async fn held_alerts(ctx: &TestContext, account_id: i64) -> i64 {
+    let mut redis = ctx.state.redis_coordination.clone();
+    redis::cmd("SCARD")
+        .arg(
+            ctx.state
+                .redis_keys
+                .key(format!("admin_digest:{account_id}:held")),
+        )
+        .query_async(&mut redis)
+        .await
+        .unwrap()
+}
+
 #[tokio::test]
 async fn test_trends_need_review() {
     let ctx = TestContext::new("mod-trends").await;
@@ -1247,6 +1261,31 @@ async fn test_trends_need_review() {
     assert!(asked, "the author is marked as asked about");
     let again = eunha::trends::request_review(&ctx.state).await.unwrap();
     assert!(again.tags.is_empty() && again.statuses.is_empty());
+
+    // Unlike Mastodon, staff who never asked for trends review mail are not
+    // sent it: nothing was held for alice's digest. Once she asks, the next
+    // round is.
+    let alice: i64 = ctx.alice_id.parse().unwrap();
+    assert_eq!(
+        held_alerts(&ctx, alice).await,
+        0,
+        "no trends mail by default"
+    );
+    sqlx::query(r#"UPDATE users SET settings = '{"notification_emails.trends":true}' WHERE account_id = $1"#)
+        .bind(alice)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    for table in ["tags", "accounts"] {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE {table} SET requested_review_at = NULL"
+        )))
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    }
+    eunha::trends::request_review(&ctx.state).await.unwrap();
+    assert_eq!(held_alerts(&ctx, alice).await, 1, "held for the opted-in");
 
     let approved: Value = ctx
         .api

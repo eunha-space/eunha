@@ -320,9 +320,11 @@ trends and suggestions, wait up to the window.
 
 Each staff member has a window of their own, and the opt-outs (`report`,
 `appeal`, `pending_account`, `trends`, `moderation_suggestions`) still decide
-what reaches them at all. The in-app `admin.report` and `admin.sign_up`
-notifications and web push are not held. The window is the coordination Redis
-key `admin_digest:<account_id>:window`, and the held alerts the set
+what reaches them at all. Unlike Mastodon, `trends` is off until a staff
+member turns it on, so trends to review reach only those who asked for them.
+The in-app `admin.report` and `admin.sign_up` notifications and web push are
+not held. The window is the coordination Redis key
+`admin_digest:<account_id>:window`, and the held alerts the set
 `admin_digest:<account_id>:held`; if Redis cannot be reached, the alert is
 mailed at once. The summary is sent by `Eunha::AdminDigestWorker` on the
 `mailers` queue.

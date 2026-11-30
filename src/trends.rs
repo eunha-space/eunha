@@ -576,10 +576,15 @@ impl Requested {
     }
 }
 
+/// Whether a `manage_taxonomies` user who never chose is mailed about trends
+/// to review (`notification_emails.trends`). Mastodon has it on; eunha leaves
+/// it off, so that only staff who ask for these mails get them.
+pub const REVIEW_MAIL_DEFAULT: bool = false;
+
 /// `Trends.request_review!`: unless every trend is allowed by default, or
 /// trends are off, mark what outscores the third allowed trend but awaits a
-/// review as asked about, and alert each `manage_taxonomies` user who wants
-/// it to the list, through their staff alert digest
+/// review as asked about, and alert each `manage_taxonomies` user who asked
+/// for it to the list, through their staff alert digest
 /// ([`crate::admin_digest`]).
 pub async fn request_review(state: &AppState) -> anyhow::Result<Requested> {
     if crate::settings::boolean(state, "trendable_by_default").await
@@ -608,11 +613,11 @@ pub async fn request_review(state: &AppState) -> anyhow::Result<Requested> {
         else {
             continue;
         };
-        // `allows_trends_review_emails?`
+        // `allows_trends_review_emails?`, off unless chosen.
         if !crate::accounts::user_setting_bool(
             recipient.settings.as_deref(),
             "notification_emails.trends",
-            true,
+            REVIEW_MAIL_DEFAULT,
         ) {
             continue;
         }
