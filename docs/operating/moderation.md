@@ -464,9 +464,7 @@ refused. Each takes the account action's `warning_preset_id`, `text`,
 a preset leads the strike's text, a blank line before the moderator's.
 `send_email_notification` defaults to whether the report is not spam, as the
 buttons did. Without `include_statuses` the strike cites no posts, but the
-reported posts are still removed or marked; Mastodon 5.0 takes the posts to
-act on from the same list and so acts on none
-(`moderation-action-without-cited-posts`).
+reported posts are still removed or marked, as in Mastodon 5.0.0-rc.3.
 
 ### The audit log
 

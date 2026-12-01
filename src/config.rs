@@ -619,7 +619,7 @@ pub struct TranslationConfig {
 }
 
 /// Mastodon's `ES_ENABLED`, `ES_HOST`, `ES_PORT`, `ES_USER`, `ES_PASS`,
-/// `ES_PREFIX`, `ES_PRESET`, `ES_CA_FILE` and `ES_QUERY_TIMEOUT`, under
+/// `ES_API_KEY`, `ES_PREFIX`, `ES_PRESET`, `ES_CA_FILE` and `ES_QUERY_TIMEOUT`, under
 /// `[instance.elasticsearch]`. The `ES_*` environment variables themselves
 /// are read too, for a single instance configured from the environment.
 #[derive(Debug, Clone, Deserialize)]
@@ -635,6 +635,10 @@ pub struct ElasticsearchConfig {
     pub user: Option<String>,
     /// `ES_PASS`.
     pub pass: Option<String>,
+    /// `ES_API_KEY`: an API key, as Elasticsearch encodes it (the base64 of
+    /// its `id` and `api_key` joined by `:`). Sent in place of `user` and
+    /// `pass` when given.
+    pub api_key: Option<String>,
     /// `ES_PREFIX`: put before every index name, joined with `_`. Instances
     /// sharing one cluster each need their own.
     pub prefix: Option<String>,
@@ -655,6 +659,7 @@ impl Default for ElasticsearchConfig {
             port: 9200,
             user: None,
             pass: None,
+            api_key: None,
             prefix: None,
             preset: None,
             ca_file: None,
@@ -858,6 +863,7 @@ fn adopt_mastodon_elasticsearch_env() {
         ("ES_PORT", "PORT"),
         ("ES_USER", "USER"),
         ("ES_PASS", "PASS"),
+        ("ES_API_KEY", "API_KEY"),
         ("ES_PREFIX", "PREFIX"),
         ("ES_PRESET", "PRESET"),
         ("ES_CA_FILE", "CA_FILE"),

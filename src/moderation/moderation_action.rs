@@ -60,9 +60,7 @@ impl ModerationAction {
 /// `Admin::ModerationAction#save!` on report `report_id`, by `actor_id`.
 ///
 /// Without `include_statuses` the strike cites no posts, but the reported
-/// posts are still the ones removed or marked: upstream reads the posts to
-/// act on from the same `status_ids`, and so acts on none
-/// (`moderation-action-without-cited-posts`).
+/// posts are still the ones removed or marked, as 5.0.0-rc.3 has it.
 pub async fn save(
     state: &AppState,
     actor_id: i64,
@@ -154,10 +152,13 @@ pub async fn save(
     // `Admin::StatusPolicy#destroy?` / `#update?` and the collection policy's:
     // `manage_reports`, asked once per post and collection.
     let may = acting.can(&[flag::MANAGE_REPORTS]);
-    // `report.status_ids if include_statuses?`.
-    let status_ids: Option<Vec<String>> = action
-        .include_statuses
-        .then(|| report.status_ids.iter().map(i64::to_string).collect());
+    // `Admin::BaseAction#process_strike!`'s
+    // `include_statuses? ? status_ids : []`, over `report.status_ids`.
+    let status_ids: Option<Vec<String>> = Some(if action.include_statuses {
+        report.status_ids.iter().map(i64::to_string).collect()
+    } else {
+        Vec::new()
+    });
 
     let strike_action = if kind == "delete" {
         warning_action::DELETE_STATUSES

@@ -371,6 +371,7 @@ host = "localhost"             # ES_HOST, a host or a URL with its scheme
 port = 9200                    # ES_PORT
 user = "elastic"               # ES_USER
 pass = "..."                   # ES_PASS
+# api_key = "..."              # ES_API_KEY, in place of user and pass
 prefix = "garden"              # ES_PREFIX
 preset = "single_node_cluster" # ES_PRESET
 ca_file = "/etc/ssl/es-ca.pem" # ES_CA_FILE

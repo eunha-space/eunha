@@ -130,3 +130,65 @@ async fn the_page_is_for_those_who_can_view_the_dashboard() {
         .await;
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
 }
+
+#[tokio::test]
+async fn v2_lists_checks_as_the_rest_serializer_does() {
+    let ctx = TestContext::new("server_checks_v2").await;
+    let alice = ctx.alice_id.parse().unwrap();
+    make_admin(&ctx.db, alice).await;
+    grant_admin_scopes(&ctx.db, alice).await;
+    eunha::server_checks::run_scheduled(&ctx.state)
+        .await
+        .unwrap();
+
+    let response = ctx
+        .api
+        .get("/api/v2/admin/server_checks", Some(&ctx.alice_token))
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let all: Vec<Value> = response.json().await.unwrap();
+    assert_eq!(all.len(), 6);
+    let rules = check(&all, "rules");
+    let mut fields: Vec<&str> = rules
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    fields.sort_unstable();
+    assert_eq!(
+        fields,
+        [
+            "category",
+            "checked_at",
+            "explanation",
+            "ignored",
+            "key",
+            "setup_url",
+            "severity",
+            "status",
+            "title"
+        ]
+    );
+    assert_eq!(rules["status"], "pending");
+    assert_eq!(rules["severity"], "warning");
+    assert_eq!(rules["category"], "warning");
+    assert_eq!(rules["ignored"], false);
+    assert_eq!(rules["title"], "Set up server rules");
+    assert!(rules["explanation"].is_string());
+    let setup = rules["setup_url"].as_str().unwrap();
+    assert!(
+        setup.starts_with("https://") && setup.ends_with("/admin/rules"),
+        "{setup}"
+    );
+    assert_eq!(check(&all, "database_schema")["status"], "ok");
+
+    // Bob cannot view the dashboard, and a token without admin:read is refused.
+    let bob = ctx.bob_id.parse().unwrap();
+    grant_admin_scopes(&ctx.db, bob).await;
+    let response = ctx
+        .api
+        .get("/api/v2/admin/server_checks", Some(&ctx.bob_token))
+        .await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+}

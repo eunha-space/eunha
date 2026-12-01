@@ -1288,7 +1288,11 @@ async fn test_moderation_action_form_options() {
     .await;
     assert_eq!(
         last_strike(&ctx).await,
-        ("Please keep it down.\n\nThanks.".to_string(), None, false)
+        (
+            "Please keep it down.\n\nThanks.".to_string(),
+            Some(vec![]),
+            false
+        )
     );
     let removed: bool =
         sqlx::query_scalar("SELECT deleted_at IS NOT NULL FROM statuses WHERE id = $1")
@@ -1345,7 +1349,8 @@ async fn test_moderation_action_form_options() {
     let before = ctx.sent_to("bob@test.invalid").len();
     warn(false).await;
     let (_, status_ids, rules) = last_strike(&ctx).await;
-    assert_eq!(status_ids, None);
+    // 5.0.0-rc.3 records an empty list, where earlier releases left it NULL.
+    assert_eq!(status_ids, Some(vec![]));
     assert!(!rules);
     let mail = bob_mails_after(&ctx, before).await.pop().unwrap();
     assert!(mail.subject.contains("Warning for"), "{}", mail.subject);

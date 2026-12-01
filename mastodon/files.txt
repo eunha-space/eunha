@@ -1,4 +1,4 @@
-# v5.0.0-rc.2
+# v5.0.0-rc.3
 app/chewy/accounts_index.rb
 app/chewy/concerns/datetime_clamping_concern.rb
 app/chewy/instances_index.rb
@@ -223,6 +223,7 @@ app/controllers/api/v1/trends/statuses_controller.rb
 app/controllers/api/v1/trends/tags_controller.rb
 app/controllers/api/v1_alpha/async_refreshes_controller.rb
 app/controllers/api/v2/admin/accounts_controller.rb
+app/controllers/api/v2/admin/server_checks_controller.rb
 app/controllers/api/v2/filters/keywords_controller.rb
 app/controllers/api/v2/filters/statuses_controller.rb
 app/controllers/api/v2/filters_controller.rb
@@ -379,6 +380,7 @@ app/helpers/admin/settings/discovery_helper.rb
 app/helpers/admin/settings_helper.rb
 app/helpers/admin/tags_helper.rb
 app/helpers/admin/trends/statuses_helper.rb
+app/helpers/admin/username_blocks_helper.rb
 app/helpers/application_helper.rb
 app/helpers/authorized_fetch_helper.rb
 app/helpers/branding_helper.rb
@@ -973,6 +975,7 @@ app/serializers/rest/admin/ip_block_serializer.rb
 app/serializers/rest/admin/ip_serializer.rb
 app/serializers/rest/admin/measure_serializer.rb
 app/serializers/rest/admin/report_serializer.rb
+app/serializers/rest/admin/server_check_serializer.rb
 app/serializers/rest/admin/tag_serializer.rb
 app/serializers/rest/admin/trends/link_serializer.rb
 app/serializers/rest/admin/trends/links/preview_card_provider_serializer.rb

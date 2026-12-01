@@ -189,8 +189,6 @@ async fn manifest(state: &AppState) -> Response {
         "name": title,
         "short_name": title,
         "icons": icons,
-        "theme_color": "#191b22",
-        "background_color": "#191b22",
         "display": "standalone",
         "start_url": "/",
         "scope": "/",

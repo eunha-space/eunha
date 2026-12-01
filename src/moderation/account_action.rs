@@ -191,10 +191,15 @@ pub async fn save(
     // login needs a role above the target's. Refused, the transaction takes
     // back whatever `handle_type!` did.
     authorize(warn_policy(&acting, target_role.as_ref()))?;
-    let status_ids: Option<Vec<String>> = report
-        .as_ref()
-        .filter(|_| action.include_statuses)
-        .map(|r| r.status_ids.iter().map(i64::to_string).collect());
+    // `include_statuses? ? status_ids : []`, where `status_ids` is
+    // `report.status_ids if with_report? && include_statuses?`.
+    let status_ids: Option<Vec<String>> = if action.include_statuses {
+        report
+            .as_ref()
+            .map(|r| r.status_ids.iter().map(i64::to_string).collect())
+    } else {
+        Some(Vec::new())
+    };
     let strike_action = warning_action::parse(&kind).unwrap_or(warning_action::NONE);
     let warning_id = sqlx::query_scalar!(
         r#"INSERT INTO account_warnings

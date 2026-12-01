@@ -1,6 +1,10 @@
 //! `Admin::ServerChecksController` and `Admin::IgnoredServerChecksController`:
-//! the Server Health page, as an API, each check worded as its page words it.
+//! the Server Health page, as an API, each check worded as its page words it;
+//! and `Api::V2::Admin::ServerChecksController`, the list as 5.0.0-rc.3 serves
+//! it to apps.
 //!
+//! Mastodon: app/controllers/api/v2/admin/server_checks_controller.rb
+//! Mastodon: app/serializers/rest/admin/server_check_serializer.rb
 //! Mastodon: app/controllers/admin/server_checks_controller.rb
 //! Mastodon: app/controllers/admin/ignored_server_checks_controller.rb
 //! Mastodon: app/helpers/admin/server_checks_helper.rb
@@ -18,7 +22,7 @@ use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     moderation::role::{self, flag},
-    server_checks::{self, status, Check},
+    server_checks::{self, severity, status, Check},
     state::AppState,
 };
 
@@ -163,11 +167,63 @@ fn setup_url(check: &Check) -> Option<&'static str> {
     }
 }
 
-/// `GET /api/v1/admin/server_checks`.
-pub async fn list_server_checks(
-    state: AppState,
-    Extension(auth): Extension<AuthenticatedUser>,
-) -> AppResult<Json<Vec<ServerCheck>>> {
+/// `admin_server_check_setup_url`: [`setup_url`], with a page here made
+/// absolute on the web domain.
+fn absolute_setup_url(check: &Check, web_domain: &str) -> Option<String> {
+    setup_url(check).map(|url| {
+        if url.starts_with('/') {
+            format!("https://{web_domain}{url}")
+        } else {
+            url.to_owned()
+        }
+    })
+}
+
+/// `Admin::ServerCheck#status`'s enum name.
+fn status_name(check_status: i16) -> &'static str {
+    match check_status {
+        status::RUNNING => "running",
+        status::OK => "ok",
+        status::PENDING => "pending",
+        status::ERROR => "error",
+        _ => "unprocessed",
+    }
+}
+
+/// `Admin::ServerCheck#severity`'s enum name.
+fn severity_name(check_severity: i16) -> &'static str {
+    match check_severity {
+        severity::CRITICAL => "critical",
+        severity::WARNING => "warning",
+        _ => "suggestion",
+    }
+}
+
+/// `REST::Admin::ServerCheckSerializer`.
+#[derive(Debug, Serialize)]
+pub struct ServerCheckV2 {
+    pub key: &'static str,
+    pub status: &'static str,
+    pub ignored: bool,
+    pub severity: &'static str,
+    pub category: &'static str,
+    pub checked_at: Option<String>,
+    pub title: &'static str,
+    /// `admin_server_check_lead`: why a pending check wants attention, or what
+    /// went wrong in one that failed.
+    pub explanation: Option<String>,
+    pub setup_url: Option<String>,
+}
+
+fn api_time(check: &Check) -> Option<String> {
+    check
+        .checked_at
+        .map(|at| at.and_utc().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string())
+}
+
+/// The checks the acting user may see, as `Admin::ServerCheck.checks_for`
+/// prepares them, behind `Admin::ServerCheckPolicy#index?`.
+async fn visible_checks(state: &AppState, auth: &AuthenticatedUser) -> AppResult<Vec<Check>> {
     // A hosted instance's server is its host's to watch: the page is not
     // there, which is how the web client knows to leave it out.
     if state.instance.hosted {
@@ -176,9 +232,42 @@ pub async fn list_server_checks(
     auth.require_scope("admin:read")?;
     let acting = role::acting(&state.db, auth.account_id).await?;
     role::authorize(acting.can(&[flag::VIEW_DASHBOARD]))?;
-    let checks = server_checks::checks_for(&state, &acting)
+    server_checks::checks_for(state, &acting)
         .await
-        .map_err(AppError::Internal)?;
+        .map_err(AppError::Internal)
+}
+
+/// `GET /api/v2/admin/server_checks`.
+pub async fn list_server_checks_v2(
+    state: AppState,
+    Extension(auth): Extension<AuthenticatedUser>,
+) -> AppResult<Json<Vec<ServerCheckV2>>> {
+    let checks = visible_checks(&state, &auth).await?;
+    let web_domain = state.instance.web_domain();
+    Ok(Json(
+        checks
+            .iter()
+            .map(|check| ServerCheckV2 {
+                key: check.key,
+                status: status_name(check.status),
+                ignored: check.ignored,
+                severity: severity_name(check.severity),
+                category: check.category(),
+                checked_at: api_time(check),
+                title: title(check.key, check.status),
+                explanation: lead(check),
+                setup_url: absolute_setup_url(check, web_domain),
+            })
+            .collect(),
+    ))
+}
+
+/// `GET /api/v1/admin/server_checks`.
+pub async fn list_server_checks(
+    state: AppState,
+    Extension(auth): Extension<AuthenticatedUser>,
+) -> AppResult<Json<Vec<ServerCheck>>> {
+    let checks = visible_checks(&state, &auth).await?;
     Ok(Json(
         checks
             .iter()
@@ -189,9 +278,7 @@ pub async fn list_server_checks(
                 title: title(check.key, check.status),
                 lead: lead(check),
                 setup_url: setup_url(check),
-                checked_at: check
-                    .checked_at
-                    .map(|at| at.and_utc().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()),
+                checked_at: api_time(check),
                 data: check.data.clone(),
             })
             .collect(),

@@ -516,6 +516,10 @@ pub fn router() -> Router {
         .route("/api/v1/admin/accounts", get(admin::list_admin_accounts))
         .route("/api/v2/admin/accounts", get(admin::list_admin_accounts_v2))
         .route(
+            "/api/v2/admin/server_checks",
+            get(admin::list_server_checks_v2),
+        )
+        .route(
             "/api/v1/admin/accounts/{id}",
             get(admin::get_admin_account).delete(admin::delete_admin_account),
         )

@@ -50,7 +50,9 @@ pub const ACTION_TYPE_MAP: &[(&str, &str, &str)] = &[
         "create",
     ),
     ("demote_user", "User", "demote"),
+    ("destroy_account", "Account", "destroy"),
     ("destroy_announcement", "Announcement", "destroy"),
+    ("destroy_collection", "Collection", "destroy"),
     ("destroy_custom_emoji", "CustomEmoji", "destroy"),
     ("destroy_domain_allow", "DomainAllow", "destroy"),
     ("destroy_domain_block", "DomainBlock", "destroy"),
@@ -68,15 +70,22 @@ pub const ACTION_TYPE_MAP: &[(&str, &str, &str)] = &[
     ),
     ("disable_2fa_user", "User", "disable_2fa"),
     ("disable_custom_emoji", "CustomEmoji", "disable"),
+    (
+        "disable_sign_in_token_user",
+        "User",
+        "disable_sign_in_token",
+    ),
     ("disable_user", "User", "disable"),
     ("disable_relay", "Relay", "disable"),
     ("enable_custom_emoji", "CustomEmoji", "enable"),
     ("enable_user", "User", "enable"),
+    ("enable_sign_in_token_user", "User", "enable_sign_in_token"),
     ("enable_relay", "Relay", "enable"),
     ("memorialize_account", "Account", "memorialize"),
     ("promote_user", "User", "promote"),
     ("publish_terms_of_service", "TermsOfService", "publish"),
     ("remove_avatar_user", "User", "remove_avatar"),
+    ("remove_header_user", "User", "remove_header"),
     ("reopen_report", "Report", "reopen"),
     ("resend_user", "User", "resend"),
     ("reset_password_user", "User", "reset_password"),
@@ -89,6 +98,8 @@ pub const ACTION_TYPE_MAP: &[(&str, &str, &str)] = &[
     ("unsilence_account", "Account", "unsilence"),
     ("unsuspend_account", "Account", "unsuspend"),
     ("update_announcement", "Announcement", "update"),
+    ("update_collection", "Collection", "update"),
+    ("update_domain_block", "DomainBlock", "update"),
     ("update_custom_emoji", "CustomEmoji", "update"),
     ("update_report", "Report", "update"),
     ("update_status", "Status", "update"),
@@ -125,6 +136,7 @@ const ACTION_TYPE_LABELS: &[(&str, &str)] = &[
     ("destroy_account", "Delete Account Data"),
     ("destroy_announcement", "Delete Announcement"),
     ("destroy_canonical_email_block", "Delete Email Block"),
+    ("destroy_collection", "Delete Collection"),
     ("destroy_custom_emoji", "Delete Custom Emoji"),
     ("destroy_domain_allow", "Delete Domain Allow"),
     ("destroy_domain_block", "Delete Domain Block"),
@@ -139,9 +151,11 @@ const ACTION_TYPE_LABELS: &[(&str, &str)] = &[
     ("disable_2fa_user", "Disable 2FA"),
     ("disable_custom_emoji", "Disable Custom Emoji"),
     ("disable_relay", "Disable Relay"),
+    ("disable_sign_in_token_user", "Disable Email Token Auth"),
     ("disable_user", "Disable User"),
     ("enable_custom_emoji", "Enable Custom Emoji"),
     ("enable_relay", "Enable Relay"),
+    ("enable_sign_in_token_user", "Enable Email Token Auth"),
     ("enable_user", "Enable User"),
     ("memorialize_account", "Memorialize Account"),
     ("promote_user", "Promote User"),
@@ -149,6 +163,7 @@ const ACTION_TYPE_LABELS: &[(&str, &str)] = &[
     ("reject_appeal", "Reject Appeal"),
     ("reject_user", "Reject User"),
     ("remove_avatar_user", "Remove Avatar"),
+    ("remove_header_user", "Remove Header"),
     ("reopen_report", "Reopen Report"),
     ("resend_user", "Resend Confirmation Mail"),
     ("reset_password_user", "Reset Password"),
@@ -162,6 +177,7 @@ const ACTION_TYPE_LABELS: &[(&str, &str)] = &[
     ("unsilence_account", "Undo Limit Account"),
     ("unsuspend_account", "Unsuspend Account"),
     ("update_announcement", "Update Announcement"),
+    ("update_collection", "Update Collection"),
     ("update_custom_emoji", "Update Custom Emoji"),
     ("update_domain_block", "Update Domain Block"),
     ("update_ip_block", "Update IP rule"),
@@ -172,11 +188,6 @@ const ACTION_TYPE_LABELS: &[(&str, &str)] = &[
 ];
 
 /// `admin.action_logs.actions`, keyed by `"#{action}_#{target_type.underscore}"`.
-///
-/// Mastodon logs `enable_sign_in_token` and `disable_sign_in_token`, while its
-/// locale words `*_sign_in_token_auth_user`, so its log shows a missing
-/// translation for them, and its filter does not list them. Here they have
-/// the sentence the locale evidently means.
 const ACTIONS: &[(&str, &str)] = &[
     (
         "approve_appeal",
@@ -317,6 +328,7 @@ const ACTIONS: &[(&str, &str)] = &[
     ),
     ("reject_user", "%{name} rejected sign-up from %{target}"),
     ("remove_avatar_user", "%{name} removed %{target}'s avatar"),
+    ("remove_header_user", "%{name} removed %{target}'s header"),
     ("reopen_report", "%{name} reopened report %{target}"),
     (
         "resend_user",

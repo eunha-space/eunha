@@ -31,6 +31,9 @@ async fn manifest_describes_the_instance() {
         assert_eq!(body["icons"].as_array().unwrap().len(), 9);
         assert_eq!(body["prefer_related_applications"], false);
         assert!(body.get("related_applications").is_none());
+        // 5.0.0-rc.3 leaves the colours to the page's theme.
+        assert!(body.get("theme_color").is_none());
+        assert!(body.get("background_color").is_none());
     }
 }
 

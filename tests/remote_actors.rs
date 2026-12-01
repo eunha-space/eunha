@@ -481,7 +481,11 @@ async fn test_an_update_replaces_the_profile() {
     assert_eq!(row.discoverable, Some(false));
     assert!(!row.indexable);
     assert!(!row.memorial);
-    assert_eq!(row.fields, Some(json!({})), "Mastodon stores `{{}}`");
+    assert_eq!(
+        row.fields,
+        Some(json!([])),
+        "Mastodon 5.0.0-rc.3 stores `[]`"
+    );
     assert_eq!(row.also_known_as, Some(vec![]));
     assert_eq!(row.attribution_domains, Some(vec![]));
     assert_eq!(row.featured_collection_url.as_deref(), Some(""));

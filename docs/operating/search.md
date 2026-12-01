@@ -155,6 +155,7 @@ a single instance configured from the environment reads Mastodon's variables:
 | `ES_PORT`          | `port`          | 9200 by default.                                                   |
 | `ES_USER`          | `user`          | Basic authentication, when the cluster asks for it.                |
 | `ES_PASS`          | `pass`          | Its password.                                                      |
+| `ES_API_KEY`       | `api_key`       | An encoded API key, sent instead of `user` and `pass` when set.    |
 | `ES_PREFIX`        | `prefix`        | Put before each index name with `_`: `garden_statuses`.            |
 | `ES_PRESET`        | `preset`        | `single_node_cluster` (default), `small_cluster`, `large_cluster`. |
 | `ES_CA_FILE`       | `ca_file`       | A PEM certificate to trust for the cluster's TLS.                  |

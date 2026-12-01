@@ -42,6 +42,8 @@ pub struct Client {
     base: String,
     user: Option<String>,
     pass: Option<String>,
+    /// `Authorization: ApiKey …`, from `ES_API_KEY`.
+    api_key: Option<reqwest::header::HeaderValue>,
     prefix: Option<String>,
     preset: Option<String>,
     query_timeout: String,
@@ -78,11 +80,21 @@ impl Client {
                 reqwest::Certificate::from_pem(&pem).context("parsing the ES CA file")?,
             );
         }
+        let api_key = match config.api_key.as_deref().filter(|k| !k.is_empty()) {
+            Some(key) => {
+                let mut value = reqwest::header::HeaderValue::from_str(&format!("ApiKey {key}"))
+                    .context("ES_API_KEY is not a valid header value")?;
+                value.set_sensitive(true);
+                Some(value)
+            }
+            None => None,
+        };
         Ok(Self {
             http: builder.build()?,
             base: config.base_url(),
             user: config.user.clone().filter(|u| !u.is_empty()),
             pass: config.pass.clone().filter(|p| !p.is_empty()),
+            api_key,
             prefix: config.prefix.clone().filter(|p| !p.is_empty()),
             preset: config.preset.clone().filter(|p| !p.is_empty()),
             query_timeout: config.query_timeout.clone(),
@@ -110,6 +122,11 @@ impl Client {
     fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
         let url = format!("{}/{}", self.base, path.trim_start_matches('/'));
         let request = self.http.request(method, url);
+        // `Elasticsearch::Client#api_key`: an API key is sent as it is given,
+        // and the user and password are dropped for it.
+        if let Some(api_key) = &self.api_key {
+            return request.header(reqwest::header::AUTHORIZATION, api_key.clone());
+        }
         match &self.user {
             Some(user) => request.basic_auth(user, self.pass.as_deref()),
             None => request,
@@ -643,6 +660,37 @@ pub async fn statuses(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_api_key_replaces_basic_authentication() {
+        let mut config = ElasticsearchConfig {
+            user: Some("elastic".into()),
+            pass: Some("secret".into()),
+            ..ElasticsearchConfig::default()
+        };
+        let request = Client::new(&config)
+            .unwrap()
+            .request(reqwest::Method::GET, "/")
+            .build()
+            .unwrap();
+        assert!(request.headers()[reqwest::header::AUTHORIZATION]
+            .to_str()
+            .unwrap()
+            .starts_with("Basic "));
+
+        config.api_key = Some("aWQ6a2V5".into());
+        let request = Client::new(&config)
+            .unwrap()
+            .request(reqwest::Method::GET, "/")
+            .build()
+            .unwrap();
+        let authorization = &request.headers()[reqwest::header::AUTHORIZATION];
+        assert_eq!(authorization, "ApiKey aWQ6a2V5");
+        assert!(authorization.is_sensitive());
+
+        config.api_key = Some("bad\nkey".into());
+        assert!(Client::new(&config).is_err());
+    }
 
     #[test]
     fn index_names_take_the_prefix() {

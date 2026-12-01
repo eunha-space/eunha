@@ -524,7 +524,7 @@ impl Processor<'_> {
             NOTE_LENGTH_HARD_LIMIT,
         );
         let locked = active_record_boolean(json.get("manuallyApprovesFollowers"));
-        let fields = property_values(json).unwrap_or_else(|| Value::Object(Map::new()));
+        let fields = property_values(json);
         let also_known_as = also_known_as_of(json);
         let discoverable = active_record_boolean(json.get("discoverable"));
         let indexable = active_record_boolean(json.get("indexable"));
@@ -1983,12 +1983,13 @@ fn valid_collection_uri(value: Option<&Value>, allow_ap: bool) -> String {
 }
 
 /// `property_values`: the profile fields, `PropertyValue`s with their `name`
-/// and `value` as the actor wrote them.
-fn property_values(json: &Value) -> Option<Value> {
-    let attachments = json.get("attachment")?.as_array()?;
-    Some(Value::Array(
-        attachments
-            .iter()
+/// and `value` as the actor wrote them. An `attachment` that is one object
+/// rather than an array is read as an array of it, as 5.0.0-rc.3 reads it, and
+/// an actor with no `attachment` has no fields.
+fn property_values(json: &Value) -> Value {
+    Value::Array(
+        as_array(json.get("attachment"))
+            .into_iter()
             .filter(|attachment| {
                 attachment.get("type").and_then(Value::as_str) == Some("PropertyValue")
             })
@@ -2003,7 +2004,7 @@ fn property_values(json: &Value) -> Option<Value> {
                 Value::Object(field)
             })
             .collect(),
-    ))
+    )
 }
 
 /// `Multibase.decode_key_to_pem`: a `Multikey` as a key type and its PEM.
@@ -2087,15 +2088,32 @@ mod tests {
         ]});
         assert_eq!(
             property_values(&json),
-            Some(json!([
+            json!([
                 {"name": "Web", "value": "<a href=\"https://a.example\">a</a>"},
                 {"name": "only name"}
-            ]))
+            ])
+        );
+    }
+
+    #[test]
+    fn property_values_read_a_single_attachment_as_an_array() {
+        assert_eq!(
+            property_values(
+                &json!({"attachment": {"type": "PropertyValue", "name": "Web", "value": "a"}})
+            ),
+            json!([{"name": "Web", "value": "a"}])
         );
         assert_eq!(
-            property_values(&json!({"attachment": {"type": "PropertyValue"}})),
-            None
+            property_values(
+                &json!({"attachment": {"type": "Image", "url": "https://a.example/a.png"}})
+            ),
+            json!([])
         );
+        assert_eq!(
+            property_values(&json!({"attachment": "https://a.example/a"})),
+            json!([])
+        );
+        assert_eq!(property_values(&json!({})), json!([]));
     }
 
     #[test]

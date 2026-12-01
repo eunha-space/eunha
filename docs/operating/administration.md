@@ -782,3 +782,7 @@ A scheduler runs them every 15 minutes and keeps the results in
 `admin_server_checks`, except `sidekiq_process`, which is run for each reading
 of the page. See also `server-checks-for-eunha` in
 [the divergences](../mastodon/divergences.md).
+
+Apps read the same list from `GET /api/v2/admin/server_checks`, with an
+`admin:read` token: each check's `key`, `status`, `severity`, `category`,
+`ignored`, `checked_at`, `title`, `explanation` and an absolute `setup_url`.
