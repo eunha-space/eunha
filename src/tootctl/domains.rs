@@ -561,6 +561,9 @@ async fn get_json(state: &AppState, url: &str) -> Result<Option<Value>, ()> {
     if response.status() != reqwest::StatusCode::OK {
         return Ok(None);
     }
-    let body = response.bytes().await.map_err(|_| ())?;
+    let body = response
+        .bytes(state.fetch.config().max_response_bytes)
+        .await
+        .map_err(|_| ())?;
     serde_json::from_slice(&body).map(Some).map_err(|_| ())
 }

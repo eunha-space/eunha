@@ -79,7 +79,7 @@ pub async fn fetch(state: &AppState, url: Option<&str>) -> Outcome {
 
 /// `ResponseWithLimitAdapter#truncated_filename`, reduced to the extension
 /// that is all of it Paperclip keeps.
-fn original_filename(response: &reqwest::Response) -> String {
+fn original_filename(response: &ojak::client::StreamingResponse) -> String {
     static DISPOSITION: std::sync::LazyLock<regex::Regex> =
         std::sync::LazyLock::new(|| regex::Regex::new(r#"filename="([^"]*)""#).unwrap());
     response

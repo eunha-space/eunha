@@ -410,6 +410,9 @@ fn succeeded(attempt: &DeliveryAttempt) -> Option<bool> {
         AttemptOutcome::Failed {
             permanent: true, ..
         } => None,
+        // An outcome a later ojak adds says nothing about the host until
+        // eunha knows what it means.
+        _ => None,
     }
 }
 

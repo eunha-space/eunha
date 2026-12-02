@@ -494,15 +494,15 @@ impl Service<'_> {
 /// limit when `truncate` (`truncated_body`), refused when not
 /// (`body_with_limit`).
 pub(crate) async fn read_body(
-    mut response: reqwest::Response,
+    mut response: impl Body,
     limit: usize,
     truncate: bool,
 ) -> Result<Vec<u8>, Abort> {
-    if !truncate && response.content_length().is_some_and(|l| l > limit as u64) {
+    if !truncate && response.length().is_some_and(|l| l > limit as u64) {
         return Err(Abort);
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|_| Abort)? {
+    while let Some(chunk) = response.next_chunk().await? {
         body.extend_from_slice(&chunk);
         if body.len() > limit {
             if truncate {
@@ -512,6 +512,38 @@ pub(crate) async fn read_body(
         }
     }
     Ok(body)
+}
+
+/// A response [`read_body`] reads: one through ojak's guarded client, or one
+/// through a plain `reqwest` client.
+pub(crate) trait Body {
+    /// The length the response says its body is.
+    fn length(&self) -> Option<u64>;
+    /// The body's next chunk, or `None` at its end.
+    async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, Abort>;
+}
+
+impl Body for ojak::client::StreamingResponse {
+    fn length(&self) -> Option<u64> {
+        self.content_length()
+    }
+
+    async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, Abort> {
+        self.chunk().await.map_err(|_| Abort)
+    }
+}
+
+impl Body for reqwest::Response {
+    fn length(&self) -> Option<u64> {
+        self.content_length()
+    }
+
+    async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, Abort> {
+        match self.chunk().await {
+            Ok(chunk) => Ok(chunk.map(Vec::from)),
+            Err(_) => Err(Abort),
+        }
+    }
 }
 
 /// `present?` for a JSON value.

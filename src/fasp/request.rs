@@ -127,7 +127,10 @@ async fn perform(
     };
     let status = response.status().as_u16();
     let headers = response.headers().clone();
-    let bytes = match response.bytes().await {
+    let bytes = match response
+        .bytes(state.fetch.config().max_response_bytes)
+        .await
+    {
         Ok(bytes) => bytes,
         Err(error) => {
             track_failure(state, provider).await;

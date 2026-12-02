@@ -185,8 +185,9 @@ async fn fetch_campaign(
     let probe = match breakers.admit(&BREAKER, LIGHT).await {
         ojak::deliverer::Admission::Pass => None,
         ojak::deliverer::Admission::Probe(probe) => Some(probe),
-        // `Stoplight::Error::RedLight`.
-        ojak::deliverer::Admission::Held(_) => {
+        // `Stoplight::Error::RedLight`, and whatever a later ojak holds back
+        // otherwise.
+        _ => {
             return Err(AppError::ServiceUnavailable(
                 "There was a temporary problem serving your request, please try again".into(),
             ))
@@ -251,7 +252,7 @@ async fn fetch_campaign(
 
 /// `Request#body_with_limit`: the body, or none past a megabyte or when it
 /// could not be read.
-async fn read_body(mut response: reqwest::Response) -> Option<Vec<u8>> {
+async fn read_body(mut response: ojak::client::StreamingResponse) -> Option<Vec<u8>> {
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.ok()? {
         if body.len() + chunk.len() > BODY_LIMIT {

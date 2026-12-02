@@ -2015,6 +2015,8 @@ fn key_from_multikey(value: Option<&Value>) -> Option<(i32, String)> {
     let kind = match key {
         PublicKey::Ed25519(_) => key_type::ED25519,
         PublicKey::MlDsa44(_) => key_type::ML_DSA_44,
+        // A key type eunha has no column value for is not stored.
+        _ => return None,
     };
     // An ML-DSA-44 key of any other length than 1312 bytes is not one.
     Some((kind, key.to_spki_pem().ok()?))
