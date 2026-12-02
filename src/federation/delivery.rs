@@ -286,7 +286,7 @@ impl ojak::deliverer::SenderKeys for SigningKeys {
         &self,
         key_id: &str,
     ) -> Result<Option<ojak::sig::SenderKey>, ojak::queue::QueueError> {
-        let transient = |e: anyhow::Error| ojak::queue::QueueError(e.to_string());
+        let transient = |e: anyhow::Error| ojak::queue::QueueError::new(e.to_string());
         let account_id = match signing_account_id_in(&self.db, key_id).await {
             Ok(id) => id,
             // A database that did not answer is worth another try; an account

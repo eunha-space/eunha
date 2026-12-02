@@ -34,7 +34,7 @@ pub fn public_key_to_pem(raw: &[u8; 32]) -> String {
 pub fn public_key_from_pem(pem: &str) -> anyhow::Result<[u8; 32]> {
     match PublicKey::from_spki_pem(pem).map_err(|e| anyhow::anyhow!("{e}"))? {
         PublicKey::Ed25519(raw) => Ok(*raw),
-        PublicKey::MlDsa44(_) => anyhow::bail!("not an Ed25519 public key"),
+        _ => anyhow::bail!("not an Ed25519 public key"),
     }
 }
 

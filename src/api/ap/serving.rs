@@ -659,7 +659,9 @@ pub fn federation() -> Federation<AppState> {
                 Ok::<_, AppError>(match ctx.signing().await {
                     Signing::Verified(_) => Access::Allow,
                     Signing::Blocked(_) => Access::Forbidden,
-                    Signing::Unsigned | Signing::Invalid(_) => Access::Unauthorized,
+                    // Unsigned or invalid, and whatever a later ojak tells
+                    // apart from them.
+                    _ => Access::Unauthorized,
                 })
             },
         );
@@ -836,8 +838,9 @@ async fn require_signature_when(ctx: &Ctx, required: bool) -> AppResult<Access> 
     Ok(match ctx.signing().await {
         Signing::Blocked(_) => Access::Forbidden,
         Signing::Verified(_) => Access::Allow,
-        Signing::Unsigned | Signing::Invalid(_) if required => Access::Unauthorized,
-        Signing::Unsigned | Signing::Invalid(_) => Access::Allow,
+        // Unsigned or invalid, and whatever a later ojak tells apart.
+        _ if required => Access::Unauthorized,
+        _ => Access::Allow,
     })
 }
 

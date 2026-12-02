@@ -142,11 +142,18 @@ pub async fn check_once_for(states: &[AppState], url: &str) -> Result<()> {
         .header("Accept", "application/json")
         .send()
         .await
-        .context("requesting update notices")?
-        .error_for_status()
-        .context("update server rejected the request")?;
-
-    let check: UpdateCheck = response.json().await.context("parsing update notices")?;
+        .context("requesting update notices")?;
+    anyhow::ensure!(
+        response.status().is_success(),
+        "update server rejected the request: {}",
+        response.status()
+    );
+    let limit = asking.fetch.config().max_response_bytes;
+    let body = response
+        .bytes(limit)
+        .await
+        .context("reading update notices")?;
+    let check: UpdateCheck = serde_json::from_slice(&body).context("parsing update notices")?;
 
     // One instance's database being unwritable should not keep the others from
     // hearing, so each is tried and the first failure is what comes back.
