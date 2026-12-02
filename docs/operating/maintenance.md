@@ -147,3 +147,47 @@ updated within `--days` (180), and with `--link` only link cards', leaving
 photo and video cards alone. A card is fetched again only when its link is
 posted two weeks after it was last used, so removing images newer than that is
 not recommended. See [Preview cards](./preview-cards).
+
+
+Blocks
+------
+
+The sign-up and access blocks the admin pages manage can be changed in bulk,
+as with `tootctl`. Like `tootctl`'s, these write nothing to the audit log.
+
+~~~~ sh
+eunha ip_blocks add 192.0.2.0/24 198.51.100.7 --severity no_access
+eunha ip_blocks remove 192.0.2.0/24
+eunha ip_blocks export --format nginx
+eunha email_domain_blocks add spam.example --with-dns-records
+eunha email_domain_blocks list --only-with-approval
+eunha email_domain_blocks remove spam.example
+eunha canonical_email_blocks find someone@example.com
+eunha canonical_email_blocks remove someone@example.com
+~~~~
+
+ -  `ip_blocks add` takes addresses and CIDR ranges, a `--severity`
+    (`sign_up_requires_approval`, `sign_up_block` or `no_access`), and
+    optionally a `--comment` and a `--duration` in seconds. An address already
+    blocked is skipped unless `--force` overwrites its block. `remove` removes
+    the blocks within each address, and with `--force` also those of ranges
+    covering it. `export` prints the `no_access` blocks, one CIDR a line or as
+    nginx `deny` rules.
+ -  `email_domain_blocks add` with `--with-dns-records` also blocks the
+    domain's mail servers, by their MX records, and removing the domain
+    removes their blocks with it. `--allow-with-approval` lets the domain sign
+    up, to be approved by hand.
+ -  `canonical_email_blocks` looks an address up among the blocks a suspension
+    makes of its owner's address in canonical form, and removes its block.
+
+
+Storage schema
+--------------
+
+`eunha upgrade storage-schema` moves the files of records stored before
+Paperclip's storage schema 1 to where schema 1 keeps them, and records the
+schema. Schema 1 keeps another server's files under `cache/`, so only remote
+accounts', custom emojis', media attachments' and preview cards' files move; a
+local record only has its schema recorded. eunha keeps no copies of remote
+media itself, so this matters to a Mastodon sharing the bucket. `--dry-run`
+moves and records nothing, and `--verbose` names each file as it is moved.

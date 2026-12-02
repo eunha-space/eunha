@@ -55,6 +55,7 @@ import {
 import { StatusCard } from '@/components/status-card.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
+import { useInteractionDialog } from '@/components/interaction-dialog.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { EmailSubscriptionForm } from '@/components/email-subscription-form.tsx'
@@ -687,6 +688,7 @@ export default function Profile() {
   const [confirmingBlock, setConfirmingBlock] = useState(false)
   const [reporting, setReporting] = useState(false)
   const { openCompose } = useComposeModal()
+  const { openInteraction } = useInteractionDialog()
   const [pinned, setPinned] = useState<mastodon.v1.Status[] | null>(null)
   const [showAllPinned, setShowAllPinned] = useState(false)
   const [imageBusy, setImageBusy] = useState<'avatar' | 'header' | null>(null)
@@ -1161,7 +1163,24 @@ export default function Profile() {
                 </Button>
               </div>
             )}
-            {!signedInOther && actionsMenu}
+            {!token && !isSelf && (
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={() =>
+                    openInteraction({
+                      intent: 'follow',
+                      name: account.displayName || account.username,
+                      url: account.url,
+                    })
+                  }
+                >
+                  {t({ id: 'account.follow', defaultMessage: 'Follow' })}
+                </Button>
+                {actionsMenu}
+              </div>
+            )}
+            {!signedInOther && (token || isSelf) && actionsMenu}
             {signedInOther && rel && (
               <div className="flex flex-col items-end gap-2">
                 <div className="flex items-center gap-2">

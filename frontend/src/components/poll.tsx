@@ -10,17 +10,22 @@ export function Poll({
   poll: initial,
   token,
   titles,
+  onVisitorVote,
 }: {
   poll: mastodon.v1.Poll
   token: string
   // The options as translated, shown in place of their own titles.
   titles?: string[]
+  // A visitor's vote, as Mastodon's poll hands it to the interaction dialog.
+  onVisitorVote?: () => void
 }) {
   const [poll, setPoll] = useState(initial)
   const [choices, setChoices] = useState<number[]>([])
   const [busy, setBusy] = useState(false)
 
-  const showResults = !!poll.voted || poll.expired || !token
+  // A visitor is shown the options to choose from, as on Mastodon; with no
+  // way to vote from here, they are only results.
+  const showResults = !!poll.voted || poll.expired || (!token && !onVisitorVote)
   const total = poll.votesCount || 0
   // The poll's own emoji, which Mastodon's `Poll` draws its options with;
   // masto.js does not model them.
@@ -38,6 +43,10 @@ export function Poll({
 
   const submit = async () => {
     if (!choices.length || busy) return
+    if (!token) {
+      onVisitorVote?.()
+      return
+    }
     setBusy(true)
     try {
       setPoll(await votePoll(poll.id, choices, token))

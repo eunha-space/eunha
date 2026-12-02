@@ -38,6 +38,35 @@ async fn manifest_describes_the_instance() {
 }
 
 #[tokio::test]
+async fn remote_interaction_helper_may_reach_any_server_but_only_be_framed_here() {
+    let ctx = TestContext::new("web-interaction-helper").await;
+    let resp = ctx.api.get("/remote_interaction_helper", None).await;
+    let headers = resp.headers().clone();
+    let csp = headers["content-security-policy"].to_str().unwrap();
+    for directive in [
+        "default-src 'none'",
+        "frame-ancestors 'self'",
+        "connect-src https:",
+        "script-src 'self'",
+    ] {
+        assert!(csp.contains(directive), "{csp}");
+    }
+    assert_eq!(headers["x-frame-options"], "SAMEORIGIN");
+    assert_eq!(headers["referrer-policy"], "no-referrer");
+    // Built, the page is the helper's script, cached as upstream caches it.
+    if resp.status() == StatusCode::OK {
+        assert!(headers["cache-control"]
+            .to_str()
+            .unwrap()
+            .starts_with("max-age=300, public"));
+        let body = resp.text().await.unwrap();
+        assert!(body.contains("remote_interaction_helper"), "{body}");
+    } else {
+        assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
+}
+
+#[tokio::test]
 async fn old_paths_redirect_as_mastodon_routes_them() {
     let ctx = TestContext::new("web-redirects").await;
     for (path, status, location) in [
@@ -578,4 +607,139 @@ async fn pages_answer_with_mastodons_statuses() {
         .to_str()
         .unwrap()
         .contains("activity+json"));
+}
+
+/// A post with one attachment, made to stand for a video once uploaded: the
+/// attachment's address (`MediaAttachment#to_param`, its id, as new media has
+/// no shortcode), the post, and the attachment's id.
+async fn post_with_video(ctx: &TestContext, visibility: &str) -> (String, Value, String) {
+    let media: Value = ctx
+        .api
+        .post_multipart_file(
+            "/api/v1/media",
+            &ctx.alice_token,
+            "test.png",
+            "image/png",
+            crate::helpers::tiny_png(),
+            &[],
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let media_id = media["id"].as_str().unwrap().to_owned();
+    // `MediaAttachment.types[:video]`, so that the post plays.
+    sqlx::query(
+        "UPDATE media_attachments SET type = 2, file_content_type = 'video/mp4',
+                description = 'A clip' WHERE id = $1",
+    )
+    .bind(media_id.parse::<i64>().unwrap())
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let status: Value = ctx
+        .api
+        .post_json(
+            "/api/v1/statuses",
+            Some(&ctx.alice_token),
+            &serde_json::json!({
+                "status": "A clip",
+                "visibility": visibility,
+                "media_ids": [media_id],
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    (media_id.clone(), status, media_id)
+}
+
+#[tokio::test]
+async fn media_pages_send_the_file_and_play_it_for_any_site() {
+    let ctx = TestContext::new("web-media-player").await;
+    let (shortcode, status, media_id) = post_with_video(&ctx, "public").await;
+    let file = status["media_attachments"][0]["url"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    // `MediaController#show`, by id, and by the shortcode older media has.
+    let legacy = "abcdefghijklmnopqrs";
+    sqlx::query("UPDATE media_attachments SET shortcode = $1 WHERE id = $2")
+        .bind(legacy)
+        .bind(media_id.parse::<i64>().unwrap())
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    for id in [legacy, media_id.as_str()] {
+        let resp = ctx.api.get(&format!("/media/{id}"), None).await;
+        assert_eq!(resp.status(), StatusCode::FOUND);
+        assert_eq!(resp.headers()["location"], file.as_str());
+    }
+
+    let resp = ctx
+        .api
+        .get(&format!("/media/{shortcode}/player"), None)
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    // Any site may frame it.
+    assert!(resp.headers().get("x-frame-options").is_none());
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("<video"), "{body}");
+    assert!(body.contains(&format!(r#"src="{file}""#)), "{body}");
+    assert!(body.contains(r#"aria-label="A clip""#), "{body}");
+
+    // The post's page names the player, as a player card and in its schema.
+    let id = status["id"].as_str().unwrap();
+    let page = ctx
+        .api
+        .get(&format!("/@alice/{id}"), None)
+        .await
+        .text()
+        .await
+        .unwrap();
+    // Named by the shortcode, now that it has one.
+    let player = format!("/media/{legacy}/player");
+    assert!(
+        page.contains(r#"property="twitter:card" content="player""#),
+        "{page}"
+    );
+    assert!(page.contains(r#"property="twitter:player""#), "{page}");
+    assert!(page.contains(&player), "{page}");
+    assert!(page.contains(r#""embedUrl""#), "{page}");
+}
+
+#[tokio::test]
+async fn media_pages_refuse_what_a_visitor_cannot_see_or_play() {
+    let ctx = TestContext::new("web-media-refused").await;
+    let (shortcode, _, _) = post_with_video(&ctx, "private").await;
+    for path in [
+        format!("/media/{shortcode}"),
+        format!("/media/{shortcode}/player"),
+    ] {
+        let resp = ctx.api.get(&path, None).await;
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND, "{path}");
+    }
+    for path in ["/media/nope", "/media/123/player"] {
+        let resp = ctx.api.get(path, None).await;
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND, "{path}");
+    }
+
+    // An image is sent, but has no player (`check_playable`).
+    let (shortcode, _, media_id) = post_with_video(&ctx, "public").await;
+    sqlx::query(
+        "UPDATE media_attachments SET type = 0, file_content_type = 'image/png' WHERE id = $1",
+    )
+    .bind(media_id.parse::<i64>().unwrap())
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let resp = ctx.api.get(&format!("/media/{shortcode}"), None).await;
+    assert_eq!(resp.status(), StatusCode::FOUND);
+    let resp = ctx
+        .api
+        .get(&format!("/media/{shortcode}/player"), None)
+        .await;
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
 }

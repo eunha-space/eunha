@@ -5,10 +5,12 @@ The rest of `tootctl` that runs an instance day to day is in `eunha` under the
 same names, with the same options, saying the same things: `eunha accounts`
 beyond [creating and changing accounts](./first-account), `eunha domains`,
 `eunha emoji` and `eunha maintenance`. The clean-ups of feeds, the cache,
-statuses, media and preview cards are [Maintenance commands](./maintenance).
-Each but `eunha maintenance`, which needs only a database, acts for the
-instance as its server would, so it needs the instance's Redis as well as its
-database. With `--tenants`, a command names the instance with `--instance`:
+statuses, media and preview cards, the blocks (`ip_blocks`,
+`email_domain_blocks` and `canonical_email_blocks`) and
+`upgrade storage-schema` are [Maintenance commands](./maintenance). Each but
+`eunha maintenance`, which needs only a database, acts for the instance as its
+server would, so it needs the instance's Redis as well as its database. With
+`--tenants`, a command names the instance with `--instance`:
 
 ~~~~ sh
 eunha --tenants /path/to/tenants accounts approve --all \

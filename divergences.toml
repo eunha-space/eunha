@@ -772,16 +772,19 @@ reviewed_for = "5.0.0-rc.3"
 [[divergence]]
 id = "remote-account-images-not-downloaded"
 kind = "omission"
-summary = "Shows remote accounts' avatars, headers and custom emojis from their servers"
+summary = "Caches no remote media: avatars, headers, emojis and post media load from their servers"
 mastodon = """
-Downloads a remote account's avatar and header, and the custom emojis its \
-profile uses, when `ProcessAccountService` stores them, and serves its own \
-copies."""
+Downloads a remote account's avatar and header, the custom emojis its \
+profile uses, and the media attached to its posts, keeps the copies for \
+`media_cache_retention_period`, and points clients at its own copies, so a \
+reader's browser never contacts the server the media came from."""
 eunha = """
-Stores `avatar_remote_url`, `header_remote_url` and the emojis' \
-`image_remote_url` as Mastodon does, and points clients at them. When an \
-image's URL changes or goes, the copy's file columns are cleared, so that a \
-Mastodon sharing the database downloads the new one."""
+Stores `avatar_remote_url`, `header_remote_url`, the emojis' \
+`image_remote_url` and each attachment's `remote_url` as Mastodon does, and \
+points clients at them. When an image's URL changes or goes, the copy's file \
+columns are cleared, so that a Mastodon sharing the database downloads the \
+new one. Readers' browsers fetch remote media from its origin, which so sees \
+their addresses, and media whose origin is gone no longer loads."""
 why = """
 The operator chose not to cache remote media: eunha keeps no copies of remote \
 avatars, headers, emojis or post media, so it stores and serves none of their \
@@ -879,6 +882,24 @@ build and lay out every character under it, in every timeline and notification \
 the post reaches."""
 evidence = "frontend/e2e/post-content.spec.ts"
 since = "5.0.0-beta.1"
+reviewed_for = "5.0.0-rc.3"
+
+[[divergence]]
+id = "web-scheduled-posts"
+kind = "addition"
+summary = "The web client schedules posts, and lists them to move or cancel"
+mastodon = """
+Takes `scheduled_at` on `POST /api/v1/statuses` and serves \
+`/api/v1/scheduled_statuses`, but its web client offers neither: only apps \
+schedule posts."""
+eunha = """
+The composer's clock sets a time at least five minutes ahead, and the post is \
+sent with `scheduled_at`. *Scheduled posts* lists those waiting, soonest \
+first, to move to another time or cancel."""
+why = """
+A member should not need another app to use what their server already does."""
+evidence = "frontend/e2e/scheduled-posts.spec.ts"
+since = "5.0.0-rc.3"
 reviewed_for = "5.0.0-rc.3"
 
 [[divergence]]
@@ -1965,21 +1986,22 @@ since = "5.0.0-beta.1"
 reviewed_for = "5.0.0-rc.3"
 
 [[divergence]]
-id = "no-media-player-pages"
-kind = "omission"
-summary = "Has no `/media/:id` or `/media/:id/player` pages"
+id = "media-player-drawn-by-the-server"
+kind = "behaviour"
+summary = "Draws `/media/:id/player` on the server with the browser's own player"
 mastodon = """
-Serves `/media/:id` and `/media/:id/player`, names the player in \
-`twitter:player` and `embedUrl`, and gives a video or audio post a `player` \
-Twitter card."""
+Draws the player page with its web app's React video, animation and audio \
+players, and in limited federation mode sends a visitor to sign in."""
 eunha = """
-Serves neither, so those two tags are left out and such a post's card is \
-`summary_large_image`. `og:video` and `og:audio` still name the files."""
+Draws a page with an HTML5 `<video>` or `<audio>` and no script: a video \
+with its preview as the poster, an animation looping silently, an audio file \
+under its artwork or its author's picture. In limited federation mode both \
+`/media/:id` and its player answer 404, as the embeds do."""
 why = """
-They would be used only by the few services that still read Twitter's player \
-cards; the OpenGraph tags name the same files. Not ported yet."""
-evidence = "src/web/pages.rs"
-since = "5.0.0-beta.1"
+A page another site frames should be small and need no web app, as eunha's \
+embeds are. The browser's controls play the same file."""
+evidence = "tests/integration/surfaces/public_pages.rs"
+since = "5.0.0-rc.3"
 reviewed_for = "5.0.0-rc.3"
 
 [[divergence]]
@@ -2013,26 +2035,6 @@ why = """
 The link is there to be followed by feed readers. The categories come from the \
 same entities the API serves, and differ only in capitalisation."""
 evidence = "tests/integration/surfaces/public_pages.rs"
-since = "5.0.0-beta.1"
-reviewed_for = "5.0.0-rc.3"
-
-[[divergence]]
-id = "remote-interaction-helper-not-served"
-kind = "omission"
-summary = "Does not serve `/remote_interaction_helper`"
-mastodon = """
-Serves a page that its own web UI frames, same-origin only, to look up a \
-visitor's home server when they follow, boost, favourite or quote from a page \
-here while signed out."""
-eunha = """
-Does not serve it, and its web client has no such step: a visitor signs in \
-here, or searches for the post from their own server, and the web client's \
-Boost, Favourite and Quote are disabled while signed out. The route other \
-servers use, `/authorize_interaction`, is served."""
-why = """
-`frame_ancestors :self` keeps it private to Mastodon's web UI, which eunha does \
-not serve. Not having the flow is a gap in the web client, not in federation."""
-evidence = "src/api/ap/serving.rs"
 since = "5.0.0-beta.1"
 reviewed_for = "5.0.0-rc.3"
 
@@ -2090,22 +2092,6 @@ why = """
 eunha's settings page is a single-page app holding a token, so the form needs \
 an API to call."""
 evidence = "tests/integration/surfaces/statuses_cleanup_settings.rs"
-since = "5.0.0-beta.1"
-reviewed_for = "5.0.0-rc.3"
-
-[[divergence]]
-id = "command-line-without-block-commands"
-kind = "omission"
-summary = "Has no `ip_blocks`, `email_domain_blocks`, `canonical_email_blocks` or `upgrade` commands"
-mastodon = """
-`tootctl` manages IP, email domain and canonical email blocks in bulk, and \
-`tootctl upgrade storage-schema` moves old media to the current paths."""
-eunha = """
-Manages the three blocks through the admin API and its web pages, and has no \
-storage schema upgrade."""
-why = """
-Bulk changes to the blocks are a loop over the admin API. Not ported yet."""
-evidence = "src/tootctl/mod.rs"
 since = "5.0.0-beta.1"
 reviewed_for = "5.0.0-rc.3"
 

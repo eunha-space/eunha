@@ -11,6 +11,8 @@
 //! Mastodon: app/controllers/intents_controller.rb
 //! Mastodon: app/controllers/manifests_controller.rb
 //! Mastodon: app/serializers/manifest_serializer.rb
+//! Mastodon: app/controllers/remote_interaction_helper_controller.rb
+//! Mastodon: app/views/remote_interaction_helper/index.html.haml
 
 pub mod pages;
 pub mod rss;
@@ -64,6 +66,7 @@ pub async fn serve(state: AppState, uri: Uri, viewer: Option<AuthenticatedUser>)
             );
         }
         "intent" => return intent(&state, uri.query()).await,
+        "remote_interaction_helper" => return remote_interaction_helper().await,
         _ => {}
     }
 
@@ -283,7 +286,10 @@ async fn public_answer(
         {
             Ok(serve_index(state).await)
         }
-        Route::Account { rss: true, .. } | Route::Embed { .. } | Route::Tag { rss: true, .. }
+        Route::Account { rss: true, .. }
+        | Route::Embed { .. }
+        | Route::Media { .. }
+        | Route::Tag { rss: true, .. }
             if limited =>
         {
             Ok(StatusCode::NOT_FOUND.into_response())
@@ -367,6 +373,28 @@ async fn public_answer(
                 Html(pages::embed_page(state, &entity)).into_response(),
                 "max-age=180, public",
             ))
+        }
+
+        // `MediaController#show`, which sends the file, and `#player`.
+        Route::Media { id, player } => {
+            let Some((entity, media_id)) = pages::media(state, &id).await? else {
+                return Ok(StatusCode::NOT_FOUND.into_response());
+            };
+            if player {
+                return Ok(match pages::player_page(state, &entity, &media_id) {
+                    Some(html) => Html(html).into_response(),
+                    None => StatusCode::NOT_FOUND.into_response(),
+                });
+            }
+            let url = entity
+                .media_attachments
+                .iter()
+                .find(|media| media.id == media_id)
+                .and_then(|media| media.url.clone());
+            Ok(match url {
+                Some(url) => redirect(StatusCode::FOUND, url),
+                None => StatusCode::NOT_FOUND.into_response(),
+            })
         }
 
         Route::Tag { name, rss } => {
@@ -519,6 +547,44 @@ async fn robots(state: &AppState) -> Response {
         body,
     )
         .into_response()
+}
+
+/// `RemoteInteractionHelperController#index`'s Content-Security-Policy: none
+/// of anything but this page's own script, and connections to any HTTPS
+/// server, which is what the page is for. Only this origin may frame it.
+const REMOTE_INTERACTION_HELPER_CSP: &str = "default-src 'none'; form-action 'none'; \
+     base-uri 'none'; script-src 'self'; frame-ancestors 'self'; connect-src https:";
+
+/// `RemoteInteractionHelperController#index`: the page the web app's
+/// interaction dialog frames to look up a visitor's own server by WebFinger,
+/// built from `frontend/remote_interaction_helper.html`.
+async fn remote_interaction_helper() -> Response {
+    let mut response =
+        match tokio::fs::read_to_string(format!("{DIST}/remote_interaction_helper.html")).await {
+            Ok(html) => with_cache(
+                Html(html).into_response(),
+                "max-age=300, public, stale-while-revalidate=30, stale-if-error=86400",
+            ),
+            Err(_) => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "The eunha web frontend is not built yet.",
+            )
+                .into_response(),
+        };
+    let headers = response.headers_mut();
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(REMOTE_INTERACTION_HELPER_CSP),
+    );
+    headers.insert(
+        header::X_FRAME_OPTIONS,
+        HeaderValue::from_static("SAMEORIGIN"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    response
 }
 
 /// The page's own additions to the web app's `index.html`.

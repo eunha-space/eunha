@@ -114,6 +114,33 @@ export function postStatus(
   return mediaIds?.length ? statuses.create({ ...post, mediaIds }) : statuses.create({ ...post, poll })
 }
 
+/** `POST /api/v1/statuses` with `scheduled_at`: the post is kept, to be
+ *  published at that time, which must be at least five minutes away. */
+export function scheduleStatus(
+  token: string,
+  params: Parameters<typeof postStatus>[1],
+  scheduledAt: string,
+): Promise<mastodon.v1.ScheduledStatus> {
+  const { mediaIds, poll, ...post } = params
+  const statuses = restClient(token).v1.statuses
+  const created = mediaIds?.length
+    ? statuses.create({ ...post, mediaIds, scheduledAt })
+    : statuses.create({ ...post, poll, scheduledAt })
+  return created as unknown as Promise<mastodon.v1.ScheduledStatus>
+}
+
+export function listScheduledStatuses(token: string) {
+  return restClient(token).v1.scheduledStatuses.list({ limit: 40 })
+}
+
+export function rescheduleStatus(token: string, id: string, scheduledAt: string) {
+  return restClient(token).v1.scheduledStatuses.$select(id).update({ scheduledAt })
+}
+
+export function cancelScheduledStatus(token: string, id: string) {
+  return restClient(token).v1.scheduledStatuses.$select(id).remove()
+}
+
 export function uploadMedia(
   file: File,
   token: string,

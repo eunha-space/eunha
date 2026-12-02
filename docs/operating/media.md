@@ -4,8 +4,10 @@ Media
 What a local account uploads — an avatar, a header, a post's attachments —
 is stored where and how Mastodon stores it, in the same columns and under
 the same object keys, so that a Mastodon booted on the database and the
-bucket serves the same files. Remote accounts' media is not downloaded; see
-the recorded divergence `remote-account-images-not-downloaded`.
+bucket serves the same files. Remote media is not cached: remote avatars,
+headers, custom emojis and post attachments load from the servers they came
+from, which see the reader's address, and stop loading when those servers
+drop them. See the recorded divergence `remote-account-images-not-downloaded`.
 
 
 Avatars and headers

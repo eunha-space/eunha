@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import {
   Bell,
   Bookmark,
+  Clock,
   CircleUser,
   Compass,
   Globe,
@@ -85,6 +86,7 @@ const messages = defineMessages({
   lists: { id: 'column.lists', defaultMessage: 'Lists' },
   followedTags: { id: 'search_results.hashtags', defaultMessage: 'Hashtags' },
   saved: { id: 'eunha.tabs_bar.saved', defaultMessage: 'Saved' },
+  scheduled: { id: 'eunha.scheduled.title', defaultMessage: 'Scheduled posts' },
   invitePeople: { id: 'mastodon.invites.title', defaultMessage: 'Invite people' },
   moderation: { id: 'navigation_bar.moderation', defaultMessage: 'Moderation' },
   about: { id: 'column.about', defaultMessage: 'About' },
@@ -261,6 +263,7 @@ function useNavGroups(
       label: t(messages.you),
       items: [
         { to: '/bookmarks', icon: Bookmark, label: t(messages.saved) },
+        { to: '/scheduled', icon: Clock, label: t(messages.scheduled) },
         // With open registrations an invite admits no one who could not sign
         // up anyway, so the entry goes, for staff too.
         ...(openRegistrations !== true && (invites.hasAvailable || moderation.length > 0) ? [{

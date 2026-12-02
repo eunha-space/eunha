@@ -329,11 +329,25 @@ These are for people and crawlers rather than other servers. They live in
  -  **`/@user/:id/embed`** draws a public or unlisted post without the web app,
     for any site to frame. `/api/oembed` names it, with `/embed.js`, which sets
     the frame's height.
+ -  **`/media/:id`** sends a local attachment's file, and
+    **`/media/:id/player`** plays a video, an animation or an audio file alone,
+    for any site to frame. A post's page names the player in `twitter:player`,
+    with a `player` card, and in its schema.org `embedUrl`. Both answer only
+    for a post a visitor may read.
  -  **`/authorize_interaction?uri=`** is where WebFinger's `subscribe` template
     sends someone following from another server: the web app asks them to sign
     in, looks up what was named, and shows it. **`/share?text=`** opens the
     composer. **`/intent?uri=web+mastodon://…`** sends either link to them, and
     `/authorize_follow` and `/.well-known/proxy` redirect to the first.
+ -  **`/remote_interaction_helper`** is the other direction. A visitor who
+    is not signed in and follows, boosts, favourites, replies to or votes on
+    something here is asked for their own server. The web app frames this
+    page, hidden, to look the server up by WebFinger; the page's
+    Content-Security-Policy is the only one that lets a page here connect to
+    any HTTPS server, and only this origin may frame it. The visitor is sent
+    to the template the server names for that intent (FEP-3b86), else its
+    `subscribe` template, else its `/authorize_interaction`. Naming this
+    server signs them in here instead.
  -  **`/health`** answers `OK` once the process is serving, and asks nothing of
     the database. **`/manifest`** and **`/manifest.json`** describe the
     installable app. **`/robots.txt`** is the crawler rules (see

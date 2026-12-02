@@ -31,6 +31,7 @@ export default function Share() {
           replyTo={null}
           initialText={text}
           onPosted={(status) => navigate(`/@${status.account.acct}/${status.id}`)}
+          onScheduled={() => navigate('/scheduled')}
         />
       </div>
     </>

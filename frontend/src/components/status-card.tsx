@@ -73,6 +73,7 @@ import { RelativeTime } from '@/components/relative-time.tsx'
 import { AnimateEmoji, DisplayName, EmojiText } from '@/components/emoji.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
+import { useInteractionDialog, type InteractionIntent } from '@/components/interaction-dialog.tsx'
 import { PostLanguagePicker } from '@/components/post-language-picker.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { dismissRemoveQuoteHint, RemoveQuoteHint } from '@/components/remove-quote-hint.tsx'
@@ -264,6 +265,7 @@ export function StatusCard({
   const translationLanguages = useTranslationLanguages(!!token)
   const navigate = useNavigate()
   const { openCompose } = useComposeModal()
+  const { openInteraction } = useInteractionDialog()
 
   const isOwn = !!token && getMeId() === status.account.id
   // The boost menu's Quote item is always there, disabled with the reason
@@ -438,6 +440,10 @@ export function StatusCard({
   }
 
   const name = status.account.displayName || status.account.username
+  // A visitor is offered their own server to do it from, as Mastodon's
+  // interaction dialog does.
+  const interactRemotely = (intent: InteractionIntent) =>
+    openInteraction({ intent, name, url: status.uri })
   const profilePath = `/@${status.account.acct}`
   const threadPath = `/@${status.account.acct}/${status.id}`
   // Public and unlisted posts can be boosted, and your own followers-only
@@ -692,7 +698,12 @@ export function StatusCard({
                   />
                 )}
                 {status.poll && (
-                  <Poll poll={status.poll} token={token} titles={pollTitles} />
+                  <Poll
+                    poll={status.poll}
+                    token={token}
+                    titles={pollTitles}
+                    onVisitorVote={() => interactRemotely('vote')}
+                  />
                 )}
                 {/* Mastodon's `StatusAttachments`: a post's card shows only
                     when it has no media and quotes nothing. */}
@@ -746,7 +757,13 @@ export function StatusCard({
             icon={<Reply />}
             count={counted ? status.repliesCount : undefined}
             label={t({ id: 'status.reply', defaultMessage: 'Reply' })}
-            onClick={() => (onReply ? onReply(status) : navigate(threadPath))}
+            onClick={() =>
+              !token
+                ? interactRemotely('reply')
+                : onReply
+                  ? onReply(status)
+                  : navigate(threadPath)
+            }
           />
           {!token ? (
             <ActionButton
@@ -754,9 +771,8 @@ export function StatusCard({
               count={counted ? status.reblogsCount : undefined}
               active={status.reblogged ?? false}
               activeClass="text-primary"
-              disabled
               label={t({ id: 'status.reblog', defaultMessage: 'Boost' })}
-              onClick={() => {}}
+              onClick={() => interactRemotely('reblog')}
             />
           ) : (
             // Boosting asks first, and offers quoting beside it, as
@@ -815,9 +831,13 @@ export function StatusCard({
             count={counted ? status.favouritesCount : undefined}
             active={status.favourited ?? false}
             activeClass="text-yellow-500"
-            disabled={busy || !token}
+            disabled={busy}
             label={t({ id: 'eunha.status_card.favourite', defaultMessage: 'Favourite' })}
-            onClick={() => act(() => setFavourite(token, status.id, !status.favourited))}
+            onClick={() =>
+              token
+                ? act(() => setFavourite(token, status.id, !status.favourited))
+                : interactRemotely('favourite')
+            }
           />
           <ActionButton
             icon={<Bookmark />}

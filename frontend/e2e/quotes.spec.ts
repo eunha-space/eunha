@@ -514,12 +514,13 @@ test('a draft already quoting takes no second quote', async ({ page }) => {
   await expect(page.getByText('Only one quote at a time is allowed.')).toBeVisible()
 })
 
-test('signed out, boosting and quoting are disabled together', async ({ page }) => {
+test('signed out, Boost asks for the visitor’s own server, and Quote is not offered', async ({ page }) => {
   await page.route('**/api/v1/statuses/10', (r) => r.fulfill({ json: status('10', bob, { quote_approval: approval('denied') }) }))
   await page.route('**/api/v1/statuses/10/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
   await page.goto('/@bob/10')
-  await expect(page.getByRole('button', { name: 'Boost' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Boost or quote' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Boost' }).click()
+  await expect(page.getByTestId('interaction-dialog')).toBeVisible()
 })
 
 test('in a timeline, a quoted post with a content warning shows only the warning', async ({ page }) => {

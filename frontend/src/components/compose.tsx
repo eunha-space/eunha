@@ -6,10 +6,12 @@ import {
   type KeyboardEvent,
   type SyntheticEvent,
 } from 'react'
-import { ChartBar, LockOpen, Paperclip, Settings2, X } from 'lucide-react'
+import { ChartBar, Clock, LockOpen, Paperclip, Settings2, X } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
-import { getCachedInstance, getDefaultPostLanguage, getInstance, postStatus, updateMediaDescription, uploadMedia } from '../api.ts'
+import { getCachedInstance, getDefaultPostLanguage, getInstance, postStatus, scheduleStatus, updateMediaDescription, uploadMedia } from '../api.ts'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -55,6 +57,7 @@ import { ComposeHints } from '@/components/compose-hints.tsx'
 import { cn } from '@/lib/utils.ts'
 
 import { PostLanguagePicker } from '@/components/post-language-picker.tsx'
+import { ComposeSchedule, scheduledTime, scheduleProblem } from '@/components/compose-schedule.tsx'
 import { ComposePoll, type PollDraft } from '@/components/compose-poll.tsx'
 import { countGraphemes, countPostCharacters, guessPostLanguage, postLanguageName } from '@/lib/post-language.ts'
 import { t } from '@/i18n.tsx'
@@ -155,6 +158,7 @@ export function Compose({
   initialText = '',
   onCancelReply,
   onPosted,
+  onScheduled,
   onTypeChange,
   onDraftChange,
   onDraftInfo,
@@ -171,6 +175,8 @@ export function Compose({
   initialText?: string
   onCancelReply?: () => void
   onPosted: (status: mastodon.v1.Status) => void
+  // A post scheduled rather than published: there is no status yet.
+  onScheduled?: (scheduled: mastodon.v1.ScheduledStatus) => void
   // The frame draws the title and the tint, but the mode is decided in here
   // now that the audience menu can switch it.
   onTypeChange?: (type: 'post' | 'reply' | 'message') => void
@@ -198,6 +204,9 @@ export function Compose({
   const isMessage = !replyTo && visibility === 'direct'
   const [attachments, setAttachments] = useState<mastodon.v1.MediaAttachment[]>([])
   const [busy, setBusy] = useState(false)
+  // When to publish, as a `datetime-local` value; `''` publishes now.
+  const [scheduledAt, setScheduledAt] = useState('')
+  const navigate = useNavigate()
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmingPrivateQuote, setConfirmingPrivateQuote] = useState(false)
@@ -324,7 +333,7 @@ export function Compose({
     onDraftInfo?.({ direct: visibility === 'direct', poll: !!poll, media: attachments.length > 0 || uploading })
   }, [onDraftInfo, visibility, poll, attachments.length, uploading])
 
-  const label = replyTo ? t({ id: 'status.reply', defaultMessage: 'Reply' }) : isMessage ? t({ id: 'compose.message.publish', defaultMessage: 'Send' }) : quoteOf ? t({ id: 'status.quote', defaultMessage: 'Quote' }) : t({ id: 'compose.publish', defaultMessage: 'Publish' })
+  const label = scheduledAt ? t({ id: 'eunha.compose.schedule', defaultMessage: 'Schedule' }) : replyTo ? t({ id: 'status.reply', defaultMessage: 'Reply' }) : isMessage ? t({ id: 'compose.message.publish', defaultMessage: 'Send' }) : quoteOf ? t({ id: 'status.quote', defaultMessage: 'Quote' }) : t({ id: 'compose.publish', defaultMessage: 'Publish' })
 
   useEffect(() => {
     onTypeChange?.(replyTo ? 'reply' : isMessage ? 'message' : 'post')
@@ -411,7 +420,7 @@ export function Compose({
         setError(t({ id: 'eunha.compose.enter_2_4_distinct_poll_options', defaultMessage: 'Enter 2–4 distinct poll options, each at most 50 characters.' }))
         return
       }
-      const status = await postStatus(token, {
+      const params = {
         status: text,
         visibility,
         inReplyToId: replyTo?.id,
@@ -425,7 +434,19 @@ export function Compose({
         sensitive,
         language: language || undefined,
         poll: poll && options ? { ...poll, options } : undefined,
-      })
+      }
+      let posted: mastodon.v1.Status | null = null
+      let scheduled: mastodon.v1.ScheduledStatus | null = null
+      if (scheduledAt) {
+        const problem = scheduleProblem(scheduledAt)
+        if (problem) {
+          setError(problem)
+          return
+        }
+        scheduled = await scheduleStatus(token, params, new Date(scheduledAt).toISOString())
+      } else {
+        posted = await postStatus(token, params)
+      }
       setText('')
       setWarning('')
       setWarningOpen(false)
@@ -434,7 +455,19 @@ export function Compose({
       setLanguageOverride(undefined)
       setAttachments([])
       setQuotePolicy(getDefaultQuotePolicy())
-      onPosted(status)
+      setScheduledAt('')
+      if (scheduled) {
+        toast.success(
+          t(
+            { id: 'eunha.compose.scheduled_for', defaultMessage: 'Scheduled for {time}.' },
+            { time: scheduledTime(scheduled.scheduledAt) },
+          ),
+          { action: { label: t({ id: 'eunha.compose.view_scheduled', defaultMessage: 'View' }), onClick: () => navigate('/scheduled') } },
+        )
+        onScheduled?.(scheduled)
+      } else if (posted) {
+        onPosted(posted)
+      }
     } catch (e) {
       setError(String(e))
     } finally {
@@ -730,6 +763,23 @@ export function Compose({
           </Button>
         )}
 
+        {scheduledAt && (
+          <p className="text-muted-foreground flex items-center gap-1 text-xs" data-testid="compose-scheduled">
+            <Clock className="size-3.5" aria-hidden />
+            {t(
+              { id: 'eunha.compose.will_be_posted', defaultMessage: 'Will be posted {time}' },
+              { time: scheduledTime(scheduledAt) },
+            )}
+            <button
+              type="button"
+              className="hover:text-foreground"
+              aria-label={t({ id: 'eunha.compose_schedule.post_now_instead', defaultMessage: 'Post now instead' })}
+              onClick={() => setScheduledAt('')}
+            >
+              <X className="size-3.5" />
+            </button>
+          </p>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Button
@@ -749,6 +799,7 @@ export function Compose({
               <ChartBar />
             </Button>
             <PostLanguagePicker value={language} onChange={setLanguageOverride} disabled={busy} />
+            <ComposeSchedule value={scheduledAt} onChange={setScheduledAt} disabled={busy} />
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={<Button variant="ghost" size="icon" aria-label={t({ id: 'eunha.compose.post_settings', defaultMessage: 'Post settings' })} />}

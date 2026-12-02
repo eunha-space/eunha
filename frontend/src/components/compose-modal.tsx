@@ -343,6 +343,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                     onPosted?.(status)
                     close()
                   }}
+                  onScheduled={close}
                   framed={false}
                 />
               </div>

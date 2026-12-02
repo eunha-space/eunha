@@ -1,6 +1,7 @@
 //! The `tootctl` maintenance commands that look after what an instance keeps:
 //! `feeds`, `cache`, `statuses remove`, `media` and `preview_cards remove`,
-//! and `emoji` and `domains`. `accounts` is part of `eunha accounts`, and
+//! `emoji` and `domains`, the blocks (`ip_blocks`, `email_domain_blocks`
+//! and `canonical_email_blocks`) and `upgrade`. `accounts` is part of `eunha accounts`, and
 //! `maintenance` needs only a database; both are wired in the binary.
 //!
 //! Each is a group of subcommands in the shape `tootctl` gives it, with its
@@ -11,6 +12,7 @@
 //! Mastodon: lib/mastodon/cli/main.rb
 
 pub mod accounts;
+pub mod blocks;
 pub mod cache;
 pub mod console;
 pub mod domains;
@@ -20,6 +22,7 @@ pub mod maintenance;
 pub mod media;
 pub mod preview_cards;
 pub mod statuses;
+pub mod upgrade;
 
 pub use console::{Console, Recorder, Terminal};
 
@@ -94,6 +97,48 @@ pub enum Command {
         #[arg(long, value_name = "HOST", global = true)]
         instance: Option<String>,
     },
+    /// Add, remove and export IP blocks, as `tootctl ip_blocks` does.
+    #[command(name = "ip_blocks", alias = "ip-blocks")]
+    IpBlocks {
+        #[command(subcommand)]
+        command: blocks::IpBlocksCommand,
+        /// With `--tenants`, the instance, by its domain or one of its
+        /// aliases.
+        #[arg(long, value_name = "HOST", global = true)]
+        instance: Option<String>,
+    },
+    /// List, add and remove e-mail domain blocks, as `tootctl
+    /// email_domain_blocks` does.
+    #[command(name = "email_domain_blocks", alias = "email-domain-blocks")]
+    EmailDomainBlocks {
+        #[command(subcommand)]
+        command: blocks::EmailDomainBlocksCommand,
+        /// With `--tenants`, the instance, by its domain or one of its
+        /// aliases.
+        #[arg(long, value_name = "HOST", global = true)]
+        instance: Option<String>,
+    },
+    /// Find and remove canonical e-mail blocks, as `tootctl
+    /// canonical_email_blocks` does.
+    #[command(name = "canonical_email_blocks", alias = "canonical-email-blocks")]
+    CanonicalEmailBlocks {
+        #[command(subcommand)]
+        command: blocks::CanonicalEmailBlocksCommand,
+        /// With `--tenants`, the instance, by its domain or one of its
+        /// aliases.
+        #[arg(long, value_name = "HOST", global = true)]
+        instance: Option<String>,
+    },
+    /// Move files stored under an older storage schema, as `tootctl
+    /// upgrade` does.
+    Upgrade {
+        #[command(subcommand)]
+        command: upgrade::Command,
+        /// With `--tenants`, the instance, by its domain or one of its
+        /// aliases.
+        #[arg(long, value_name = "HOST", global = true)]
+        instance: Option<String>,
+    },
 }
 
 impl Command {
@@ -107,7 +152,11 @@ impl Command {
             | Self::Media { instance, .. }
             | Self::Emoji { instance, .. }
             | Self::Domains { instance, .. }
-            | Self::PreviewCards { instance, .. } => instance.as_deref(),
+            | Self::PreviewCards { instance, .. }
+            | Self::IpBlocks { instance, .. }
+            | Self::EmailDomainBlocks { instance, .. }
+            | Self::CanonicalEmailBlocks { instance, .. }
+            | Self::Upgrade { instance, .. } => instance.as_deref(),
         }
     }
 
@@ -121,7 +170,12 @@ impl Command {
             Self::Media { command, .. } => command.concurrency(),
             Self::PreviewCards { command, .. } => command.concurrency(),
             Self::Domains { command, .. } => command.concurrency(),
-            Self::Statuses { .. } | Self::Emoji { .. } => 1,
+            Self::Statuses { .. }
+            | Self::Emoji { .. }
+            | Self::IpBlocks { .. }
+            | Self::EmailDomainBlocks { .. }
+            | Self::CanonicalEmailBlocks { .. }
+            | Self::Upgrade { .. } => 1,
         };
         u32::try_from(concurrency)
             .unwrap_or(u32::MAX)
@@ -138,6 +192,10 @@ impl Command {
             Self::PreviewCards { command, .. } => preview_cards::run(state, command).await,
             Self::Emoji { command, .. } => command.run(state, &Terminal).await,
             Self::Domains { command, .. } => command.run(state, &Terminal).await,
+            Self::IpBlocks { command, .. } => command.run(state, &Terminal).await,
+            Self::EmailDomainBlocks { command, .. } => command.run(state, &Terminal).await,
+            Self::CanonicalEmailBlocks { command, .. } => command.run(state, &Terminal).await,
+            Self::Upgrade { command, .. } => command.run(state, &Terminal).await,
         }
     }
 }

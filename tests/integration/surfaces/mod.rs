@@ -35,6 +35,7 @@ mod statuses_cleanup_settings;
 mod streaming;
 mod timeline_exclusions;
 mod tootctl_accounts;
+mod tootctl_blocks;
 mod tootctl_commands;
 mod tootctl_domains;
 mod tootctl_emoji;

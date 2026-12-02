@@ -22,6 +22,7 @@ import TagTimeline from './pages/TagTimeline.tsx'
 import AccountList from './pages/AccountList.tsx'
 import StatusReactions from './pages/StatusReactions.tsx'
 import Bookmarks from './pages/Bookmarks.tsx'
+import ScheduledStatuses from './pages/ScheduledStatuses.tsx'
 import Messages from './pages/Messages.tsx'
 import Explore from './pages/Explore.tsx'
 import StatusHistory from './pages/StatusHistory.tsx'
@@ -97,6 +98,7 @@ import Wrapstodon from './pages/Wrapstodon.tsx'
 import { ThemeProvider } from './components/theme-provider.tsx'
 import { bootLocale, LocaleProvider } from './i18n.tsx'
 import { ComposeModalProvider } from './components/compose-modal.tsx'
+import { InteractionDialogProvider } from './components/interaction-dialog.tsx'
 import { Toaster } from './components/ui/sonner.tsx'
 import { getToken } from './auth.ts'
 import { loadMe } from './me.ts'
@@ -163,6 +165,7 @@ const routes = [
   { path: '/settings/export', element: <ImportExport /> },
   { path: '/settings/imports', element: <ImportExport /> },
   { path: '/bookmarks', element: <Bookmarks /> },
+  { path: '/scheduled', element: <ScheduledStatuses /> },
   { path: '/messages', element: <Messages /> },
   { path: '/explore', element: <Explore /> },
   { path: '/explore/tags', element: <Explore /> },
@@ -266,9 +269,11 @@ const routes = [
 function Root() {
   return (
     <ComposeModalProvider>
-      <NavigationScroll />
-      <TermsOfServiceInterstitial />
-      <Toaster />
+      <InteractionDialogProvider>
+        <NavigationScroll />
+        <TermsOfServiceInterstitial />
+        <Toaster />
+      </InteractionDialogProvider>
     </ComposeModalProvider>
   )
 }

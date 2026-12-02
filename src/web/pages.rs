@@ -20,6 +20,9 @@
 //! Mastodon: app/serializers/seo/social_media_posting_serializer.rb
 //! Mastodon: app/serializers/seo/profile_page_serializer.rb
 //! Mastodon: app/serializers/seo/person_serializer.rb
+//! Mastodon: app/controllers/media_controller.rb
+//! Mastodon: app/views/media/player.html.haml
+//! Mastodon: app/helpers/media_player_helper.rb
 
 use axum::http::StatusCode;
 use serde_json::{json, Value};
@@ -50,6 +53,8 @@ pub enum Route {
     Embed { username: String, id: i64 },
     /// `/tags/:id`.
     Tag { name: String, rss: bool },
+    /// `/media/:id`, and `/media/:id/player` with `player`.
+    Media { id: String, player: bool },
 }
 
 #[derive(Debug, PartialEq)]
@@ -88,6 +93,24 @@ fn decoded(segment: &str) -> Option<String> {
 
 /// Which page `path`, without its leading slash, is.
 pub fn route(path: &str) -> Option<Route> {
+    if let Some(rest) = path.strip_prefix("media/") {
+        let (id, player) = match rest.split_once('/') {
+            Some((id, "player")) => (id, true),
+            Some(_) => return None,
+            None => (rest, false),
+        };
+        if id.is_empty()
+            || !id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        {
+            return None;
+        }
+        return Some(Route::Media {
+            id: id.to_owned(),
+            player,
+        });
+    }
     if let Some(name) = path.strip_prefix("tags/") {
         let (name, rss) = without_rss(name);
         if name.is_empty() || name.contains('/') {
@@ -589,13 +612,53 @@ fn media_url(media: &MediaAttachment) -> Option<&str> {
     media.url.as_deref().or(media.remote_url.as_deref())
 }
 
-/// `statuses/_og_image`. eunha has no `/media/:id/player` to offer as a player
-/// card, so a video or an audio file is a large summary.
-fn og_image(
-    entity: &types::Status,
-    content_types: &std::collections::HashMap<String, Option<String>>,
-    preview_sensitive: bool,
-) -> String {
+/// `MediaPlayerHelper::PLAYER_WIDTH` and `PLAYER_HEIGHT`.
+const PLAYER_WIDTH: u32 = 670;
+const PLAYER_HEIGHT: u32 = 380;
+
+/// `MediaAttachment#playable_media_format?`.
+fn playable(media: &MediaAttachment) -> bool {
+    matches!(media.media_type.as_str(), "video" | "gifv" | "audio")
+}
+
+/// What `statuses/_og_image` and the schema.org markup read of a post's
+/// attachments beyond the REST entity: each one's content type, and the
+/// address of its player (`player_medium_url`).
+pub struct MediaDetails {
+    content_types: std::collections::HashMap<String, Option<String>>,
+    players: std::collections::HashMap<String, String>,
+}
+
+impl MediaDetails {
+    async fn load(state: &AppState, status_id: i64) -> AppResult<Self> {
+        let rows: Vec<(i64, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT id, file_content_type, shortcode FROM media_attachments WHERE status_id = $1",
+        )
+        .bind(status_id)
+        .fetch_all(&state.db)
+        .await?;
+        let mut content_types = std::collections::HashMap::new();
+        let mut players = std::collections::HashMap::new();
+        for (id, content_type, shortcode) in rows {
+            // `MediaAttachment#to_param`: the shortcode, else the id.
+            let param = shortcode
+                .filter(|shortcode| !shortcode.is_empty())
+                .unwrap_or_else(|| id.to_string());
+            players.insert(
+                id.to_string(),
+                format!("https://{}/media/{param}/player", state.urls.web_domain),
+            );
+            content_types.insert(id.to_string(), content_type);
+        }
+        Ok(Self {
+            content_types,
+            players,
+        })
+    }
+}
+
+/// `statuses/_og_image`.
+fn og_image(entity: &types::Status, details: &MediaDetails, preview_sensitive: bool) -> String {
     let mut head = String::new();
     if entity.media_attachments.is_empty() || (entity.sensitive && !preview_sensitive) {
         head.push_str(&opengraph("twitter:card", "summary"));
@@ -605,7 +668,8 @@ fn og_image(
         let Some(url) = media_url(media) else {
             continue;
         };
-        let content_type = content_types.get(&media.id).cloned().flatten();
+        let content_type = details.content_types.get(&media.id).cloned().flatten();
+        let player = details.players.get(&media.id);
         match media.media_type.as_str() {
             "image" => {
                 head.push_str(&opengraph("og:image", url));
@@ -639,10 +703,30 @@ fn og_image(
                 if let Some(content_type) = &content_type {
                     head.push_str(&opengraph("og:video:type", content_type));
                 }
+                if let Some(player) = player {
+                    head.push_str(&opengraph("twitter:player", player));
+                    head.push_str(&opengraph("twitter:player:stream", url));
+                    if let Some(content_type) = &content_type {
+                        head.push_str(&opengraph(
+                            "twitter:player:stream:content_type",
+                            content_type,
+                        ));
+                    }
+                }
                 for (property, key) in [("og:video:width", "width"), ("og:video:height", "height")]
                 {
                     if let Some(value) = dimension(media, "original", key) {
                         head.push_str(&opengraph(property, &value));
+                    }
+                }
+                if player.is_some() {
+                    for (property, key) in [
+                        ("twitter:player:width", "width"),
+                        ("twitter:player:height", "height"),
+                    ] {
+                        if let Some(value) = dimension(media, "original", key) {
+                            head.push_str(&opengraph(property, &value));
+                        }
                     }
                 }
             }
@@ -655,11 +739,35 @@ fn og_image(
                 if let Some(content_type) = &content_type {
                     head.push_str(&opengraph("og:audio:type", content_type));
                 }
+                if let Some(player) = player {
+                    head.push_str(&opengraph("twitter:player", player));
+                    head.push_str(&opengraph("twitter:player:stream", url));
+                    if let Some(content_type) = &content_type {
+                        head.push_str(&opengraph(
+                            "twitter:player:stream:content_type",
+                            content_type,
+                        ));
+                    }
+                    head.push_str(&opengraph(
+                        "twitter:player:width",
+                        &PLAYER_WIDTH.to_string(),
+                    ));
+                    head.push_str(&opengraph(
+                        "twitter:player:height",
+                        &PLAYER_HEIGHT.to_string(),
+                    ));
+                }
             }
             _ => {}
         }
     }
-    head.push_str(&opengraph("twitter:card", "summary_large_image"));
+    // `media_player_card_type`.
+    let card = if entity.media_attachments.iter().any(playable) {
+        "player"
+    } else {
+        "summary_large_image"
+    };
+    head.push_str(&opengraph("twitter:card", card));
     head
 }
 
@@ -733,8 +841,7 @@ async fn status_url_for(state: &AppState, id: i64) -> AppResult<Option<Option<St
     }))
 }
 
-/// `render_seo_schema(@status)`: `SEO::SocialMediaPostingSerializer`,
-/// without the players' `embedUrl`, which eunha has no page for. A reply
+/// `render_seo_schema(@status)`: `SEO::SocialMediaPostingSerializer`. A reply
 /// whose parent is gone has no `parentItem`, where Mastodon fails to draw
 /// the page.
 async fn seo_schema(
@@ -742,6 +849,7 @@ async fn seo_schema(
     account: &Account,
     status: &DbStatus,
     entity: &types::Status,
+    details: &MediaDetails,
 ) -> AppResult<Value> {
     let mut schema = json!({
         "@context": "https://schema.org",
@@ -781,8 +889,9 @@ async fn seo_schema(
                     object["height"] = original("height");
                 } else {
                     // A player is named by its description, where an image
-                    // is described by it.
+                    // is described by it, and embedded by its page.
                     object["name"] = json!(media.description);
+                    object["embedUrl"] = json!(details.players.get(&media.id));
                 }
                 object
             })
@@ -845,15 +954,7 @@ pub async fn status_head(
     let title = format!("{name}: \"{}\"", truncated(quoted));
     let url = entity.url.clone().unwrap_or_else(|| entity.uri.clone());
     let description = status_description(&words, status, entity);
-    let content_types = sqlx::query!(
-        "SELECT id, file_content_type FROM media_attachments WHERE status_id = $1",
-        status.id,
-    )
-    .fetch_all(&state.db)
-    .await?
-    .into_iter()
-    .map(|row| (row.id.to_string(), row.file_content_type))
-    .collect();
+    let details = MediaDetails::load(state, status.id).await?;
 
     let mut head = String::new();
     if noindex {
@@ -862,7 +963,7 @@ pub async fn status_head(
         head.push_str(&format!(
             r#"<script type="application/ld+json">{}</script>"#,
             json_escape(
-                &seo_schema(state, account, status, entity)
+                &seo_schema(state, account, status, entity, &details)
                     .await?
                     .to_string()
             )
@@ -894,7 +995,7 @@ pub async fn status_head(
     head.push_str(&opengraph("og:description", &description));
     head.push_str(&og_image(
         entity,
-        &content_types,
+        &details,
         settings.boolean("preview_sensitive_media"),
     ));
 
@@ -1122,6 +1223,125 @@ pub fn embed_page(state: &AppState, entity: &types::Status) -> String {
         script = EMBED_SCRIPT,
     )
 }
+
+/// `MediaAttachment::SHORTCODE_LENGTH`: an identifier this long is a
+/// shortcode, any other an id.
+const SHORTCODE_LENGTH: usize = 19;
+
+/// `MediaController#set_media_attachment` and `#verify_permitted_status!`:
+/// a local attachment, `MediaAttachment.local.attached.identified(id)`, of a
+/// post a visitor may read, which is returned serialized, with the
+/// attachment's id.
+pub async fn media(state: &AppState, id: &str) -> AppResult<Option<(types::Status, String)>> {
+    let found: Option<(i64, i64)> = if id.len() == SHORTCODE_LENGTH {
+        sqlx::query_as(
+            "SELECT id, status_id FROM media_attachments
+              WHERE shortcode = $1 AND remote_url = '' AND status_id IS NOT NULL",
+        )
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+    } else {
+        let Ok(id) = id.parse::<i64>() else {
+            return Ok(None);
+        };
+        sqlx::query_as(
+            "SELECT id, status_id FROM media_attachments
+              WHERE id = $1 AND remote_url = '' AND status_id IS NOT NULL",
+        )
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+    };
+    let Some((media_id, status_id)) = found else {
+        return Ok(None);
+    };
+    // `StatusPolicy#show?` with no account: a public or unlisted post of an
+    // account that is there to be read.
+    let username: Option<String> = sqlx::query_scalar(
+        "SELECT a.username FROM statuses s JOIN accounts a ON a.id = s.account_id
+          WHERE s.id = $1 AND a.domain IS NULL",
+    )
+    .bind(status_id)
+    .fetch_optional(&state.db)
+    .await?;
+    let Some(username) = username else {
+        return Ok(None);
+    };
+    let Owner::Found(account) = owner(state, &username).await? else {
+        return Ok(None);
+    };
+    let Some(status) = readable_status(state, account.id, status_id).await? else {
+        return Ok(None);
+    };
+    let entity = crate::api::mastodon::statuses::serialize_status(state, &status, None).await?;
+    Ok(Some((entity, media_id.to_string())))
+}
+
+/// `media/player`: a video, an animation or an audio file alone, in the
+/// player size, for a site to frame. Drawn here rather than by the web app,
+/// as the embed is. `None` for an attachment that is not playable
+/// (`check_playable`).
+pub fn player_page(state: &AppState, entity: &types::Status, media_id: &str) -> Option<String> {
+    let attr = escape_html_attribute;
+    let media = entity
+        .media_attachments
+        .iter()
+        .find(|media| media.id == media_id)
+        .filter(|media| playable(media))?;
+    let src = attr(media_url(media)?);
+    let alt = attr(media.description.as_deref().unwrap_or_default());
+    let poster = media.preview_url.as_deref().map(attr);
+    let player = match media.media_type.as_str() {
+        "gifv" => format!(
+            r#"<video src="{src}"{} aria-label="{alt}" autoplay loop muted playsinline></video>"#,
+            poster
+                .map(|poster| format!(r#" poster="{poster}""#))
+                .unwrap_or_default()
+        ),
+        "video" => format!(
+            r#"<video src="{src}"{} aria-label="{alt}" controls playsinline preload="metadata"></video>"#,
+            poster
+                .map(|poster| format!(r#" poster="{poster}""#))
+                .unwrap_or_default()
+        ),
+        // The audio's own artwork, else its author's picture, as upstream's.
+        _ => format!(
+            concat!(
+                r#"<figure><img src="{poster}" alt="" />"#,
+                r#"<audio src="{src}" aria-label="{alt}" controls preload="metadata"></audio></figure>"#
+            ),
+            poster = poster.unwrap_or_else(|| attr(&entity.account.avatar_static)),
+            src = src,
+            alt = alt,
+        ),
+    };
+    Some(format!(
+        concat!(
+            r#"<!doctype html><html lang="{lang}"><head><meta charset="utf-8" />"#,
+            r#"<meta name="robots" content="noindex" />"#,
+            r#"<meta name="viewport" content="width=device-width, initial-scale=1" />"#,
+            r#"<title>{title}</title><style>{style}</style></head>"#,
+            "<body>{player}</body></html>"
+        ),
+        lang = attr(state.instance.default_locale()),
+        title = escape_html_text(&format!(
+            "@{}",
+            local_handle(state, &entity.account.username)
+        )),
+        style = PLAYER_STYLE,
+        player = player,
+    ))
+}
+
+/// The player fills the frame it is given, `PLAYER_WIDTH` by
+/// `PLAYER_HEIGHT` where it is named.
+const PLAYER_STYLE: &str = "\
+html,body{margin:0;height:100%;background:#000;overflow:hidden}\
+video{display:block;width:100%;height:100%;object-fit:contain}\
+figure{margin:0;height:100%;display:flex;flex-direction:column}\
+figure img{flex:1;min-height:0;width:100%;object-fit:contain}\
+audio{display:block;width:100%}";
 
 /// The status a refusal answers with.
 pub fn refusal(owner: &Owner) -> Option<StatusCode> {
