@@ -67,6 +67,7 @@ export default defineConfig({
           { text: "Image viewer", link: "/operating/media-viewer" },
           { text: "Long posts", link: "/operating/long-posts" },
           { text: "Preview cards", link: "/operating/preview-cards" },
+          { text: "Emoji reactions", link: "/operating/reactions" },
           { text: "Remote replies", link: "/operating/remote-replies" },
           { text: "Search", link: "/operating/search" },
           { text: "Translation", link: "/operating/translation" },

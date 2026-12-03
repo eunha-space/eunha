@@ -587,15 +587,57 @@ pub(super) async fn handle_like(
         Err(_) => return Ok(()),
     };
 
-    let favourited = sqlx::query!(
-        "INSERT INTO favourites (account_id, status_id, created_at, updated_at) VALUES ($1,$2, now(), now()) ON CONFLICT DO NOTHING",
+    // An emoji reaction, a `Like` carrying an emoji or an `EmojiReact`, is
+    // the favourite with its emoji kept beside it (`crate::reactions`). An
+    // `EmojiReact` without a reaction eunha can read is nothing.
+    let emoji_react = activity.get("type").and_then(Value::as_str) == Some("EmojiReact");
+    let actor_domain = url::Url::parse(actor_uri)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_owned));
+    let reaction =
+        crate::reactions::from_activity(state, activity, actor_domain.as_deref()).await?;
+    if emoji_react && reaction.is_none() {
+        return Ok(());
+    }
+
+    let inserted = sqlx::query_scalar!(
+        "INSERT INTO favourites (account_id, status_id, created_at, updated_at) VALUES ($1,$2, now(), now()) ON CONFLICT DO NOTHING RETURNING id",
         account_id,
         status_id
     )
-    .execute(&state.db)
-    .await?
-    .rows_affected()
-        > 0;
+    .fetch_optional(&state.db)
+    .await?;
+    let favourited = inserted.is_some();
+    let favourite_id = match inserted {
+        Some(id) => Some(id),
+        None => {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT id FROM favourites WHERE account_id = $1 AND status_id = $2",
+            )
+            .bind(account_id)
+            .bind(status_id)
+            .fetch_optional(&state.db)
+            .await?
+        }
+    };
+    if let Some(favourite_id) = favourite_id {
+        match &reaction {
+            // The favourite is the `EmojiReact`'s own only when it made it.
+            Some(reaction) => {
+                crate::reactions::attach(
+                    state,
+                    favourite_id,
+                    reaction,
+                    Some(activity_uri).filter(|u| !u.is_empty()),
+                    emoji_react && favourited,
+                )
+                .await?;
+            }
+            // A plain `Like` of what an `EmojiReact` favourited makes the
+            // favourite the `Like`'s, to outlast the reaction's `Undo`.
+            None => crate::reactions::keep_favourite(state, favourite_id).await?,
+        }
+    }
     if favourited {
         crate::fasp::events::favourite_created(state, status_id).await;
     }

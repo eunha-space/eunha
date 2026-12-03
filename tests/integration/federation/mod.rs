@@ -24,6 +24,7 @@ mod ownership;
 mod payload_limits;
 mod private_addresses;
 mod quote;
+mod reactions;
 mod served_to_signers;
 mod serving;
 mod signature;

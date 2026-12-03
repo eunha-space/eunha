@@ -1100,6 +1100,7 @@ pub fn status_from_db_with_app(
         pinned,
         filtered,
         text: None,
+        pleroma: None,
     }
 }
 

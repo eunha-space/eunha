@@ -57,6 +57,7 @@ pub mod push;
 pub mod quotes;
 pub mod rails_encryption;
 pub mod rate_limit;
+pub mod reactions;
 pub mod redis_keys;
 pub mod redis_lock;
 pub mod relays;

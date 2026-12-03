@@ -461,3 +461,40 @@ export async function getLinkCard(
   })
   return camelize(await res.json()) as mastodon.v1.PreviewCard | null
 }
+
+/**
+ * One of a post's emoji reactions, as eunha carries them under Pleroma's
+ * `pleroma.emoji_reactions` (camelized): a Unicode emoji, or a custom emoji's
+ * shortcode, `@domain` for another server's, with its image.
+ */
+export interface EmojiReaction {
+  name: string
+  count: number
+  me: boolean
+  url?: string
+  staticUrl?: string
+}
+
+/** A post's reactions, most first; none when it has none. */
+export function reactionsOf(status: mastodon.v1.Status): EmojiReaction[] {
+  return (status as { pleroma?: { emojiReactions?: EmojiReaction[] } }).pleroma?.emojiReactions ?? []
+}
+
+/**
+ * Reacts to a post with `emoji` (a Unicode emoji or one of this server's
+ * custom emoji's shortcodes), replacing the reaction or favourite it had, or
+ * takes the reaction back. Pleroma's API; the post comes back.
+ */
+export async function setReaction(
+  token: string,
+  statusId: string,
+  emoji: string,
+  on: boolean,
+): Promise<mastodon.v1.Status> {
+  const res = await eunhaFetch(
+    `/api/v1/pleroma/statuses/${encodeURIComponent(statusId)}/reactions/${encodeURIComponent(emoji)}`,
+    token,
+    { method: on ? 'PUT' : 'DELETE' },
+  )
+  return camelize(await res.json()) as mastodon.v1.Status
+}

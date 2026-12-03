@@ -231,6 +231,10 @@ pub struct Status {
     // Only present on DELETE response
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// eunha's emoji reactions, under Pleroma's name for them
+    /// (`crate::reactions`); absent while the post has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pleroma: Option<crate::reactions::StatusPleroma>,
 }
 
 #[derive(Debug, Clone, Serialize)]

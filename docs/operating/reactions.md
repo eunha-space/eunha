@@ -1,0 +1,77 @@
+Emoji reactions
+===============
+
+A member can react to a post with an emoji, as on Misskey: a Unicode emoji or
+one of the instance's own custom emoji. A post shows its reactions under its
+text, each with how many reacted with it, most first. Choosing a reaction
+there reacts with the same emoji, and choosing your own takes it back; the
+smiley button beside **Favourite** opens the emoji picker to react with any
+other.
+
+Mastodon has reactions only for announcements, so this is eunha's own
+(`emoji-reactions` in the divergences).
+
+
+One reaction is a favourite
+---------------------------
+
+A reaction is a favourite with an emoji. Each member has one per post, as on
+Misskey: reacting again with another emoji moves the reaction, and reacting
+to a post already favourited adds the emoji to that favourite. Taking a
+reaction back unfavourites the post, and unfavouriting it takes the reaction
+back. The favourite count counts every reaction.
+
+So a server that knows nothing of reactions still sees something sensible: a
+Mastodon server receives a reaction as a favourite, and its members' favourites
+of an eunha post count among its favourites here, without an emoji.
+
+The emoji is kept in `eunha.favourite_reactions`, beside the favourite in
+Mastodon's `favourites` table, and is removed with it.
+
+
+Federation
+----------
+
+A member's reaction to a remote post is a `Like` to the author's inbox, as a
+favourite is, with the emoji as its `content` and as Misskey's
+`_misskey_reaction`, and a custom emoji's `Emoji` tag, which is how Misskey
+writes its own reactions. Moving a reaction to another emoji sends an `Undo`
+of the old `Like`, then a new one.
+
+Of what arrives, as for favourites, only reactions to local posts are kept:
+
+ -  A `Like` with an emoji in `_misskey_reaction` or `content` (Misskey and
+    its forks) is a favourite with that emoji. One without is a plain
+    favourite. Its `Undo` takes both away.
+ -  An `EmojiReact` (Pleroma and Akkoma) is a reaction too. If the account
+    had not favourited the post already, its `Undo` also takes away the
+    favourite it made; an earlier `Like` stays.
+ -  A custom emoji is read from the activity's `Emoji` tag and kept as the
+    reacting server's, as a post's emoji are kept as its author's server's.
+    A `:shortcode:` that no tag draws, or text that is not an emoji, is no
+    reaction.
+
+A member can react only with a Unicode emoji or one of this instance's
+enabled custom emoji; another server's custom emoji are shown and counted but
+cannot be chosen, as on Misskey.
+
+
+API
+---
+
+The API is Pleroma's, which clients that show reactions already use:
+
+ -  A status entity carries its reactions as `pleroma.emoji_reactions`, each
+    with `name` (the emoji, or a custom emoji's shortcode, followed by
+    `@domain` for another server's), `count`, `me`, and a custom emoji's
+    `url` and `static_url`. A post with no reactions has no `pleroma` key, so
+    the entity is Mastodon's.
+ -  `GET /api/v1/pleroma/statuses/:id/reactions` lists the reactions with
+    the `accounts` that made each, leaving out those suspended, blocked either
+    way, or muted, as `favourited_by` does. `…/reactions/:emoji` lists one.
+ -  `PUT /api/v1/pleroma/statuses/:id/reactions/:emoji` reacts, and
+    `DELETE` takes the reaction back; both need `write:favourites` and return
+    the status. An emoji that is neither Unicode nor one of this instance's is
+    refused with 422.
+
+A reaction notifies the post's author as a favourite, as it is one.

@@ -1,0 +1,120 @@
+import { SmilePlus } from 'lucide-react'
+
+import type { mastodon } from '../masto.ts'
+import { reactionsOf, setReaction, type EmojiReaction } from '../eunha-api.ts'
+import { useReadingPreferences } from '../reading-preferences.ts'
+import { EmojiPicker } from '@/components/emoji-picker.tsx'
+import { Button } from '@/components/ui/button.tsx'
+import { cn } from '@/lib/utils.ts'
+import { t } from '@/i18n.tsx'
+
+// Another server's custom emoji cannot be reacted with, as Misskey refuses
+// them; its chip only counts.
+const reactable = (reaction: EmojiReaction) => !reaction.url || !reaction.name.includes('@')
+
+function ReactionEmoji({ reaction }: { reaction: EmojiReaction }) {
+  const { autoPlayGif } = useReadingPreferences()
+  if (!reaction.url) return <span className="text-base leading-none">{reaction.name}</span>
+  return (
+    <img
+      src={autoPlayGif ? reaction.url : (reaction.staticUrl ?? reaction.url)}
+      alt={`:${reaction.name}:`}
+      className="size-4 object-contain"
+      loading="lazy"
+    />
+  )
+}
+
+/**
+ * A post's emoji reactions (`crate::reactions` on the server), each a chip
+ * with its count: choosing one reacts with it, or takes the reader's own
+ * back. One reaction a post, as Misskey has it, so choosing another moves it.
+ */
+export function ReactionBar({
+  status,
+  token,
+  disabled,
+  act,
+  onVisitor,
+}: {
+  status: mastodon.v1.Status
+  token: string
+  disabled?: boolean
+  act: (fn: () => Promise<mastodon.v1.Status>) => void
+  onVisitor: () => void
+}) {
+  const reactions = reactionsOf(status)
+  if (reactions.length === 0) return null
+  return (
+    <ul className="flex flex-wrap gap-1.5" aria-label={t({ id: 'eunha.reactions.label', defaultMessage: 'Reactions' })}>
+      {reactions.map((reaction) => {
+        const can = reaction.me || reactable(reaction)
+        const label = reaction.url ? `:${reaction.name}:` : reaction.name
+        return (
+          <li key={reaction.name}>
+            <button
+              type="button"
+              disabled={disabled || (!!token && !can)}
+              aria-pressed={reaction.me}
+              aria-label={t(
+                { id: 'eunha.reactions.chip', defaultMessage: '{emoji}, {count, plural, one {# reaction} other {# reactions}}' },
+                { emoji: label, count: reaction.count },
+              )}
+              title={label}
+              onClick={() => {
+                if (!token) return onVisitor()
+                act(() => setReaction(token, status.id, reaction.name, !reaction.me))
+              }}
+              className={cn(
+                'bg-muted text-muted-foreground hover:bg-accent focus-visible:ring-ring flex h-7 items-center gap-1 rounded-full border border-transparent px-2 text-xs outline-none focus-visible:ring-2 disabled:cursor-default disabled:opacity-70',
+                reaction.me && 'border-primary bg-primary/10 text-foreground',
+              )}
+            >
+              <ReactionEmoji reaction={reaction} />
+              <span className="tabular-nums">{reaction.count}</span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** The action bar's react button: the emoji picker, whose pick reacts. */
+export function ReactButton({
+  status,
+  token,
+  disabled,
+  act,
+  onVisitor,
+}: {
+  status: mastodon.v1.Status
+  token: string
+  disabled?: boolean
+  act: (fn: () => Promise<mastodon.v1.Status>) => void
+  onVisitor: () => void
+}) {
+  const label = t({ id: 'eunha.reactions.react', defaultMessage: 'React' })
+  if (!token) {
+    return (
+      <Button variant="ghost" size="sm" aria-label={label} title={label} onClick={onVisitor} className="text-muted-foreground">
+        <SmilePlus />
+      </Button>
+    )
+  }
+  return (
+    <EmojiPicker
+      label={label}
+      trigger={
+        <Button variant="ghost" size="sm" aria-label={label} title={label} disabled={disabled} className="text-muted-foreground">
+          <SmilePlus />
+        </Button>
+      }
+      onPick={(picked) =>
+        act(() =>
+          setReaction(token, status.id, picked.type === 'custom' ? picked.shortcode : picked.native, true),
+        )
+      }
+    />
+  )
+}

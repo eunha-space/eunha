@@ -81,6 +81,7 @@ import { stripQuoteFallback } from '@/lib/content.ts'
 import { boostItemState, quoteItemState } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { PostContent } from '@/components/post-content.tsx'
+import { ReactButton, ReactionBar } from '@/components/reactions.tsx'
 
 import { useTagFollow } from '../hooks/use-tag-follow.ts'
 import { currentLocale, t } from '@/i18n.tsx'
@@ -752,6 +753,13 @@ export function StatusCard({
             )}
           </div>
         )}
+        <ReactionBar
+          status={status}
+          token={token}
+          disabled={busy}
+          act={(fn) => void act(fn)}
+          onVisitor={() => interactRemotely('favourite')}
+        />
         <div className="-mb-1 flex items-center gap-1">
           <ActionButton
             icon={<Reply />}
@@ -838,6 +846,13 @@ export function StatusCard({
                 ? act(() => setFavourite(token, status.id, !status.favourited))
                 : interactRemotely('favourite')
             }
+          />
+          <ReactButton
+            status={status}
+            token={token}
+            disabled={busy}
+            act={(fn) => void act(fn)}
+            onVisitor={() => interactRemotely('favourite')}
           />
           <ActionButton
             icon={<Bookmark />}

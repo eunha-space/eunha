@@ -343,6 +343,20 @@ pub(super) async fn handle_undo(
                 }
             }
         }
+        Some("EmojiReact") => {
+            // The sender's reaction taken back (`crate::reactions`), and the
+            // favourite with it when the reaction is what made it.
+            let Some(uri) = object_uri else {
+                return Ok(());
+            };
+            match crate::reactions::undo(state, account_id, uri).await? {
+                Some((status_id, true)) => {
+                    unfavourite(state, account_id, status_id).await?;
+                }
+                Some((_, false)) => {}
+                None => delete_later(state, actor_uri, uri).await,
+            }
+        }
         Some("Block") => {
             // `undo_block`: the sender's block of a local account.
             let Some(target_id) = local_target(state, target_uri).await else {

@@ -224,6 +224,34 @@ pub fn like(id: &str, actor_uri: &str, object: &str) -> anyhow::Result<Value> {
     }))
 }
 
+/// A `Like` that is an emoji reaction (`crate::reactions`): the emoji as its
+/// `content` and as Misskey's `_misskey_reaction`, and a custom emoji's
+/// `Emoji` tag, as Misskey writes its own reactions.
+pub fn reaction_like(
+    id: &str,
+    actor_uri: &str,
+    object: &str,
+    content: &str,
+    tag: Option<Value>,
+) -> anyhow::Result<Value> {
+    let mut like = like(id, actor_uri, object)?;
+    like["@context"] = json!([
+        vocab::ACTIVITYSTREAMS_CONTEXT,
+        {
+            "toot": "http://joinmastodon.org/ns#",
+            "Emoji": "toot:Emoji",
+            "misskey": "https://misskey-hub.net/ns#",
+            "_misskey_reaction": "misskey:_misskey_reaction",
+        },
+    ]);
+    like["content"] = json!(content);
+    like["_misskey_reaction"] = json!(content);
+    if let Some(tag) = tag {
+        like["tag"] = json!([tag]);
+    }
+    Ok(like)
+}
+
 // ── Block ─────────────────────────────────────────────────────────────────────
 
 /// Build a `Block` activity.

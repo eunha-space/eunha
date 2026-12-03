@@ -1,0 +1,315 @@
+//! Emoji reactions (`eunha::reactions`): Misskey's `Like` with an emoji and
+//! Pleroma's `EmojiReact` received as favourites with their emoji, and a
+//! member's reaction sent as a `Like` carrying it.
+
+use serde_json::{json, Value};
+
+use crate::helpers::TestContext;
+
+/// A remote account whose key eunha knows; its id, URI and private key.
+async fn seed_remote(ctx: &TestContext, username: &str, domain: &str) -> (i64, String, String) {
+    let (priv_pem, pub_pem) = ojak::sig::signature::generate_rsa_keypair(
+        &mut rand::rand_core::UnwrapErr(rand::rngs::SysRng),
+    )
+    .unwrap();
+    let uri = format!("https://{domain}/users/{username}");
+    let id = eunha::snowflake::next_id();
+    sqlx::query(
+        r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key,
+                                 inbox_url, outbox_url, followers_url, protocol, created_at, updated_at)
+           VALUES ($1, $2, $3, $2, '', $4, $4, $5, $4 || '/inbox', $4 || '/outbox',
+                   $4 || '/followers', 1, now(), now())"#,
+    )
+    .bind(id)
+    .bind(username)
+    .bind(domain)
+    .bind(&uri)
+    .bind(&pub_pem)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    (id, uri, priv_pem)
+}
+
+async fn send(ctx: &TestContext, sender: &str, key: &str, activity: &Value) {
+    let resp = ctx
+        .api
+        .post_signed("/inbox", activity, &format!("{sender}#main-key"), key)
+        .await;
+    assert!(resp.status().is_success(), "{}", resp.status());
+}
+
+/// A public post of alice's: its id and URI.
+async fn alices_post(ctx: &TestContext) -> (String, String) {
+    let post = ctx
+        .api
+        .post_status(&ctx.alice_token, "react to this", "public")
+        .await;
+    (
+        post["id"].as_str().unwrap().to_owned(),
+        post["uri"].as_str().unwrap().to_owned(),
+    )
+}
+
+async fn status(ctx: &TestContext, id: &str, token: &str) -> Value {
+    ctx.api
+        .get(&format!("/api/v1/statuses/{id}"), Some(token))
+        .await
+        .json()
+        .await
+        .unwrap()
+}
+
+fn like(actor: &str, n: u32, object: &str, extra: Value) -> Value {
+    let mut like = json!({
+        "@context": "https://www.w3.org/ns/activitystreams",
+        "id": format!("{actor}#likes/{n}"),
+        "type": "Like",
+        "actor": actor,
+        "object": object,
+    });
+    like.as_object_mut()
+        .unwrap()
+        .extend(extra.as_object().unwrap().clone());
+    like
+}
+
+fn undo(actor: &str, object: Value) -> Value {
+    json!({
+        "@context": "https://www.w3.org/ns/activitystreams",
+        "id": format!("{}/undo", object["id"].as_str().unwrap()),
+        "type": "Undo",
+        "actor": actor,
+        "object": object,
+    })
+}
+
+/// Misskey's reaction, a `Like` whose `content` is the emoji, is the
+/// favourite with that emoji; its `Undo` takes both away. A plain `Like` is
+/// a favourite and no reaction.
+#[tokio::test]
+async fn test_a_misskey_reaction_is_a_favourite_with_its_emoji() {
+    let ctx = TestContext::new("reactions-misskey").await;
+    let (_, mia, mia_key) = seed_remote(&ctx, "mia", "misskey.invalid").await;
+    let (_, max, max_key) = seed_remote(&ctx, "max", "mastodon.invalid").await;
+    let (post_id, post_uri) = alices_post(&ctx).await;
+
+    let reaction = like(
+        &mia,
+        1,
+        &post_uri,
+        json!({ "content": "👍", "_misskey_reaction": "👍" }),
+    );
+    send(&ctx, &mia, &mia_key, &reaction).await;
+    send(&ctx, &max, &max_key, &like(&max, 1, &post_uri, json!({}))).await;
+
+    let seen = status(&ctx, &post_id, &ctx.alice_token).await;
+    assert_eq!(seen["favourites_count"], 2);
+    assert_eq!(
+        seen["pleroma"]["emoji_reactions"],
+        json!([{ "name": "👍", "count": 1, "me": false }])
+    );
+
+    send(&ctx, &mia, &mia_key, &undo(&mia, reaction)).await;
+    let seen = status(&ctx, &post_id, &ctx.alice_token).await;
+    assert_eq!(seen["favourites_count"], 1);
+    assert!(seen.get("pleroma").is_none(), "{seen}");
+}
+
+/// A custom emoji reaction names the emoji in its `content` and draws it in
+/// its `Emoji` tag; it is kept as the reacting server's emoji, and named
+/// with that server, as Akkoma names another server's.
+#[tokio::test]
+async fn test_a_custom_emoji_reaction_is_the_reacting_servers_emoji() {
+    let ctx = TestContext::new("reactions-custom").await;
+    let (_, mia, mia_key) = seed_remote(&ctx, "mia", "misskey.invalid").await;
+    let (post_id, post_uri) = alices_post(&ctx).await;
+
+    let tag = json!([{
+        "id": "https://misskey.invalid/emojis/blobcat",
+        "type": "Emoji",
+        "name": ":blobcat:",
+        "icon": { "type": "Image", "url": "https://misskey.invalid/files/blobcat.png" },
+    }]);
+    send(
+        &ctx,
+        &mia,
+        &mia_key,
+        &like(
+            &mia,
+            1,
+            &post_uri,
+            json!({ "content": ":blobcat:", "tag": tag }),
+        ),
+    )
+    .await;
+
+    let seen = status(&ctx, &post_id, &ctx.alice_token).await;
+    let reactions = &seen["pleroma"]["emoji_reactions"];
+    assert_eq!(reactions[0]["name"], "blobcat@misskey.invalid");
+    assert_eq!(
+        reactions[0]["url"],
+        "https://misskey.invalid/files/blobcat.png"
+    );
+
+    // Pleroma's API lists who reacted.
+    let listed: Value = ctx
+        .api
+        .get(
+            &format!("/api/v1/pleroma/statuses/{post_id}/reactions"),
+            None,
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(listed[0]["accounts"][0]["acct"], "mia@misskey.invalid");
+
+    // A `:shortcode:` no tag draws is no reaction, only a favourite.
+    let (_, mo, mo_key) = seed_remote(&ctx, "mo", "misskey.invalid").await;
+    send(
+        &ctx,
+        &mo,
+        &mo_key,
+        &like(&mo, 1, &post_uri, json!({ "content": ":nowhere:" })),
+    )
+    .await;
+    let seen = status(&ctx, &post_id, &ctx.alice_token).await;
+    assert_eq!(seen["favourites_count"], 2);
+    assert_eq!(seen["pleroma"]["emoji_reactions"][0]["count"], 1);
+}
+
+/// Pleroma's `EmojiReact` makes a favourite with its emoji, and its `Undo`
+/// takes the favourite back only when the reaction made it.
+#[tokio::test]
+async fn test_an_emoji_react_favourites_until_it_is_undone() {
+    let ctx = TestContext::new("reactions-emoji-react").await;
+    let (_, pia, pia_key) = seed_remote(&ctx, "pia", "pleroma.invalid").await;
+    let (_, pat, pat_key) = seed_remote(&ctx, "pat", "akkoma.invalid").await;
+    let (post_id, post_uri) = alices_post(&ctx).await;
+    let react = |actor: &str| {
+        json!({
+            "@context": "https://www.w3.org/ns/activitystreams",
+            "id": format!("{actor}/activities/react"),
+            "type": "EmojiReact",
+            "actor": actor,
+            "object": post_uri,
+            "content": "🎉",
+        })
+    };
+
+    // Pia only reacts; Pat favourites and then reacts.
+    send(&ctx, &pia, &pia_key, &react(&pia)).await;
+    send(&ctx, &pat, &pat_key, &like(&pat, 1, &post_uri, json!({}))).await;
+    send(&ctx, &pat, &pat_key, &react(&pat)).await;
+    let seen = status(&ctx, &post_id, &ctx.alice_token).await;
+    assert_eq!(seen["favourites_count"], 2);
+    assert_eq!(seen["pleroma"]["emoji_reactions"][0]["name"], "🎉");
+    assert_eq!(seen["pleroma"]["emoji_reactions"][0]["count"], 2);
+
+    send(&ctx, &pia, &pia_key, &undo(&pia, react(&pia))).await;
+    send(&ctx, &pat, &pat_key, &undo(&pat, react(&pat))).await;
+    let seen = status(&ctx, &post_id, &ctx.alice_token).await;
+    assert_eq!(seen["favourites_count"], 1, "Pat's Like stays");
+    assert!(seen.get("pleroma").is_none(), "{seen}");
+
+    // An `EmojiReact` without an emoji eunha can read is nothing.
+    let mut odd = react(&pia);
+    odd["content"] = json!("not an emoji");
+    odd["id"] = json!(format!("{pia}/activities/odd"));
+    send(&ctx, &pia, &pia_key, &odd).await;
+    assert_eq!(
+        status(&ctx, &post_id, &ctx.alice_token).await["favourites_count"],
+        1
+    );
+}
+
+/// The activities of a type queued for delivery, oldest first.
+async fn queued(ctx: &TestContext, kind: &str) -> Vec<Value> {
+    sqlx::query_scalar(
+        "SELECT payload->'activity' FROM eunha.ojak_queue
+         WHERE queue IN ('delivery', 'delivery-priority') AND payload->'activity'->>'type' = $1
+         ORDER BY id",
+    )
+    .bind(kind)
+    .fetch_all(&ctx.db)
+    .await
+    .unwrap()
+}
+
+/// A member's reaction to a remote post is a `Like` carrying the emoji as
+/// Misskey writes it; another emoji replaces it, by an `Undo` and a new
+/// `Like`; taking it back undoes the favourite.
+#[tokio::test]
+async fn test_a_reaction_is_sent_as_a_like_with_its_emoji() {
+    let ctx = TestContext::new("reactions-outbound").await;
+    let alice_id: i64 = ctx.alice_id.parse().unwrap();
+    let (priv_pem, pub_pem) = ojak::sig::signature::generate_rsa_keypair(
+        &mut rand::rand_core::UnwrapErr(rand::rngs::SysRng),
+    )
+    .unwrap();
+    eunha::federation::keypair::replace_local(&ctx.state, alice_id, &priv_pem, &pub_pem)
+        .await
+        .unwrap();
+    let (mia_id, mia, _) = seed_remote(&ctx, "mia", "misskey.invalid").await;
+    let post_id = eunha::snowflake::next_id();
+    let post_uri = format!("{mia}/notes/1");
+    sqlx::query(
+        r#"INSERT INTO statuses (id, account_id, text, spoiler_text, visibility, uri, url, local, created_at, updated_at)
+           VALUES ($1, $2, 'a note', '', 0, $3, $3, false, now(), now())"#,
+    )
+    .bind(post_id)
+    .bind(mia_id)
+    .bind(&post_uri)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let path = |emoji: &str| format!("/api/v1/pleroma/statuses/{post_id}/reactions/{emoji}");
+    let put = |emoji: &'static str| {
+        let ctx = &ctx;
+        let path = path(emoji);
+        async move {
+            ctx.api
+                .put_json(&path, Some(&ctx.alice_token), &json!({}))
+                .await
+        }
+    };
+
+    let reacted: Value = put("👍").await.json().await.unwrap();
+    assert_eq!(reacted["favourited"], true);
+    assert_eq!(
+        reacted["pleroma"]["emoji_reactions"],
+        json!([{ "name": "👍", "count": 1, "me": true }])
+    );
+    let likes = queued(&ctx, "Like").await;
+    assert_eq!(likes.len(), 1);
+    assert_eq!(likes[0]["content"], "👍");
+    assert_eq!(likes[0]["_misskey_reaction"], "👍");
+    assert_eq!(likes[0]["object"], post_uri.as_str());
+
+    // The same again sends nothing; another emoji replaces it.
+    put("👍").await;
+    assert_eq!(queued(&ctx, "Like").await.len(), 1);
+    let replaced: Value = put("🎉").await.json().await.unwrap();
+    assert_eq!(replaced["pleroma"]["emoji_reactions"][0]["name"], "🎉");
+    assert_eq!(queued(&ctx, "Undo").await.len(), 1);
+    let likes = queued(&ctx, "Like").await;
+    assert_eq!(likes.len(), 2);
+    assert_eq!(likes[1]["content"], "🎉");
+    assert_ne!(likes[0]["id"], likes[1]["id"]);
+
+    // Taking it back is unfavouriting.
+    let removed: Value = ctx
+        .api
+        .delete(&path("🎉"), &ctx.alice_token)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(removed["favourited"], false);
+    assert!(removed.get("pleroma").is_none());
+    assert_eq!(queued(&ctx, "Undo").await.len(), 2);
+
+    // Not an emoji, or another server's custom one, is refused.
+    assert_eq!(put("hello").await.status(), 422);
+}

@@ -912,6 +912,29 @@ since = "5.0.0-rc.3"
 reviewed_for = "5.0.0-rc.3"
 
 [[divergence]]
+id = "emoji-reactions"
+kind = "addition"
+summary = "Members react to posts with emoji, which are favourites with an emoji, as Misskey has them"
+mastodon = """
+Has reactions only for announcements. A Misskey reaction arrives as a `Like` \
+and is kept as a plain favourite; Pleroma's `EmojiReact` is ignored."""
+eunha = """
+A favourite can carry an emoji, kept in `eunha.favourite_reactions`: one per \
+account and post. An inbound `Like` with an emoji in `_misskey_reaction` or \
+`content`, or an `EmojiReact`, is a favourite with that emoji; a member's \
+reaction is sent as a `Like` carrying it, with a custom emoji's `Emoji` tag. \
+Statuses carry their reactions as `pleroma.emoji_reactions` when they have \
+any, and Pleroma's `/api/v1/pleroma/statuses/:id/reactions` lists, adds and \
+removes them."""
+why = """
+Reactions are how Misskey and its forks, a large part of the fediverse, \
+answer posts, and Mastodon drops the emoji they carry. Keeping a reaction a \
+favourite means a server that knows nothing of reactions still counts it."""
+evidence = "tests/integration/federation/reactions.rs"
+since = "5.0.0-rc.3"
+reviewed_for = "5.0.0-rc.3"
+
+[[divergence]]
 id = "web-hidden-card-image-not-loaded"
 kind = "behaviour"
 summary = "The web client does not load a hidden preview card's image"

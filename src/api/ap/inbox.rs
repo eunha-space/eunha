@@ -484,7 +484,9 @@ pub(super) async fn process_activity(
             handle_announce(state, instance, activity).await?;
             "handled"
         }
-        "Like" => {
+        // Pleroma's and Akkoma's emoji reaction, a favourite with an emoji
+        // as a reacting `Like` is (`crate::reactions`).
+        "Like" | "EmojiReact" => {
             handle_like(state, instance, activity).await?;
             "handled"
         }

@@ -792,14 +792,33 @@ pub async fn favourite_status(
     auth.require_scope("write:favourites")?;
     let (s, _) = fetch_status_with_account(&state, id).await?;
     check_status_visible(&state, &s, auth.account_id).await?;
+    favourite(&state, auth.account_id, id, None).await?;
+    let (status, _) = fetch_status_with_account(&state, id).await?;
+    Ok(Json(
+        serialize_status_for_viewer(&state, &status, auth.account_id).await?,
+    ))
+}
 
+/// `FavouriteService#call`: `account_id`'s favourite of the post `id`, which
+/// the caller has checked they may see, with an emoji when it is a reaction
+/// (`crate::reactions`). A favourite already there is left, reaction and all.
+pub(crate) async fn favourite(
+    state: &AppState,
+    account_id: i64,
+    id: i64,
+    reaction: Option<&crate::reactions::Reaction>,
+) -> AppResult<()> {
+    let state = state.clone();
     let favourite_id = sqlx::query_scalar!(
         "INSERT INTO favourites (account_id, status_id, created_at, updated_at) VALUES ($1,$2, now(), now()) ON CONFLICT DO NOTHING RETURNING id",
-        auth.account_id, id
+        account_id, id
     )
     .fetch_optional(&state.db)
     .await?;
     let favourited = favourite_id.is_some();
+    if let (Some(favourite_id), Some(reaction)) = (favourite_id, reaction) {
+        crate::reactions::attach(&state, favourite_id, reaction, None, false).await?;
+    }
     if favourited {
         crate::fasp::events::favourite_created(&state, id).await;
         // `FavouriteService#increment_statistics`, for a new favourite.
@@ -827,15 +846,8 @@ pub async fn favourite_status(
     let (status, account) = fetch_status_with_account(&state, id).await?;
 
     // Notify status author
-    let from_account = fetch_account(&state, auth.account_id).await?;
-    push::create_and_push(
-        &state,
-        status.account_id,
-        auth.account_id,
-        "favourite",
-        Some(id),
-    )
-    .await;
+    let from_account = fetch_account(&state, account_id).await?;
+    push::create_and_push(&state, status.account_id, account_id, "favourite", Some(id)).await;
 
     // `FavouriteService#create_notification`: a new favourite of a remote
     // account's post is a `Like` to that account's own inbox, if it speaks
@@ -852,7 +864,20 @@ pub async fn favourite_status(
             // `ActivityPub::LikeSerializer#id`.
             let like_id = like_id(&actor_url, favourite_id);
             let status_uri = status.uri.clone().unwrap_or_default();
-            let like = crate::federation::activity::like(&like_id, &actor_url, &status_uri)?;
+            let like = match reaction {
+                Some(reaction) => {
+                    let (content, tag) =
+                        crate::reactions::activity_fields(&state, reaction).await?;
+                    crate::federation::activity::reaction_like(
+                        &like_id,
+                        &actor_url,
+                        &status_uri,
+                        &content,
+                        tag,
+                    )?
+                }
+                None => crate::federation::activity::like(&like_id, &actor_url, &status_uri)?,
+            };
             let key_id = format!("{}#main-key", actor_url);
             if let Err(e) = crate::federation::delivery::deliver_to_inboxes(
                 &state,
@@ -867,9 +892,7 @@ pub async fn favourite_status(
         }
     }
 
-    Ok(Json(
-        serialize_status_for_viewer(&state, &status, auth.account_id).await?,
-    ))
+    Ok(())
 }
 
 // ── POST /api/v1/statuses/:id/unfavourite ─────────────────────────────────
@@ -880,12 +903,24 @@ pub async fn unfavourite_status(
     Extension(auth): Extension<AuthenticatedUser>,
 ) -> AppResult<Json<Status>> {
     auth.require_scope("write:favourites")?;
-    let (s, account) = fetch_status_with_account(&state, id).await?;
+    let (s, _) = fetch_status_with_account(&state, id).await?;
     check_status_visible(&state, &s, auth.account_id).await?;
+    unfavourite(&state, auth.account_id, id).await?;
+    let (status, _) = fetch_status_with_account(&state, id).await?;
+    Ok(Json(
+        serialize_status_for_viewer(&state, &status, auth.account_id).await?,
+    ))
+}
+
+/// `UnfavouriteService#call`: `account_id`'s favourite of the post `id`
+/// undone, and its reaction with it.
+pub(crate) async fn unfavourite(state: &AppState, account_id: i64, id: i64) -> AppResult<()> {
+    let state = state.clone();
+    let (s, account) = fetch_status_with_account(&state, id).await?;
 
     let unfavourited = sqlx::query_scalar!(
         "DELETE FROM favourites WHERE account_id = $1 AND status_id = $2 RETURNING id",
-        auth.account_id,
+        account_id,
         id
     )
     .fetch_optional(&state.db)
@@ -895,7 +930,7 @@ pub async fn unfavourite_status(
         crate::remove_status::destroy_notification_of(&state.db, "Favourite", favourite_id).await?;
         crate::statuses_cleanup::invalidate_cleanup_info(
             &state,
-            auth.account_id,
+            account_id,
             id,
             crate::statuses_cleanup::Undone::Unfav,
         )
@@ -921,19 +956,19 @@ pub async fn unfavourite_status(
     {
         if let Some(actor_row) = sqlx::query!(
             "SELECT username, id_scheme FROM accounts WHERE id = $1 AND domain IS NULL",
-            auth.account_id,
+            account_id,
         )
         .fetch_optional(&state.db)
         .await?
         {
-            if crate::federation::keypair::has_signing_key(&state, auth.account_id)
+            if crate::federation::keypair::has_signing_key(&state, account_id)
                 .await
                 .unwrap_or(false)
             {
                 let domain = state.instance.web_domain().to_owned();
                 let actor_url = crate::federation::tag::account_uri(
                     &domain,
-                    auth.account_id,
+                    account_id,
                     actor_row.id_scheme,
                     &actor_row.username,
                 );
@@ -962,10 +997,7 @@ pub async fn unfavourite_status(
         }
     }
 
-    let (status, _) = fetch_status_with_account(&state, id).await?;
-    Ok(Json(
-        serialize_status_for_viewer(&state, &status, auth.account_id).await?,
-    ))
+    Ok(())
 }
 
 // ── POST /api/v1/statuses/:id/reblog ──────────────────────────────────────
@@ -1867,7 +1899,10 @@ pub(crate) async fn check_status_public(state: &AppState, status: &DbStatus) -> 
     }
 }
 
-async fn fetch_status_with_account(state: &AppState, id: i64) -> AppResult<(DbStatus, Account)> {
+pub(crate) async fn fetch_status_with_account(
+    state: &AppState,
+    id: i64,
+) -> AppResult<(DbStatus, Account)> {
     let status = sqlx::query_as!(
         DbStatus,
         "SELECT * FROM statuses WHERE id = $1 AND deleted_at IS NULL",

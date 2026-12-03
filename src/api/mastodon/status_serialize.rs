@@ -979,6 +979,8 @@ pub(crate) async fn hydrate_without_quotes(
     let tagged_collections = super::collections::tagged_collections(state, &status_ids, viewer)
         .await
         .unwrap_or_default();
+    // `pleroma.emoji_reactions` (`crate::reactions`).
+    let reactions = crate::reactions::for_statuses(state, &status_ids, viewer).await;
     // `AccountSerializer#email_subscriptions`, while the feature is enabled.
     let offering = if crate::email_subscriptions::enabled(state).await {
         Some(crate::email_subscriptions::offering(state, &account_ids).await)
@@ -1013,6 +1015,11 @@ pub(crate) async fn hydrate_without_quotes(
                 .and_then(|sid| tagged_collections.get(&sid))
         {
             s.tagged_collections = collections.clone();
+        }
+        if let Some(found) = s.id.parse::<i64>().ok().and_then(|sid| reactions.get(&sid)) {
+            s.pleroma = Some(crate::reactions::StatusPleroma {
+                emoji_reactions: found.clone(),
+            });
         }
     };
     for s in refs.iter_mut() {

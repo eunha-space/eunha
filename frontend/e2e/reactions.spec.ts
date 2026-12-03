@@ -1,0 +1,103 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// Emoji reactions on a post: the chips its `pleroma.emoji_reactions` draws,
+// and reacting from them or from the picker. Every request is stubbed.
+const account = {
+  id: '1', username: 'alice', acct: 'alice', display_name: 'Alice', note: '',
+  url: 'https://example.invalid/@alice', uri: 'https://example.invalid/users/alice',
+  avatar: '', avatar_static: '', header: '', header_static: '', emojis: [], fields: [],
+  followers_count: 0, following_count: 0, statuses_count: 1,
+  created_at: '2026-01-01T00:00:00Z', locked: false, bot: false, group: false,
+}
+
+const blobcat = {
+  name: 'blobcat@misskey.invalid', count: 1, me: false,
+  url: '/media/blobcat.svg', static_url: '/media/blobcat.svg',
+}
+
+const post = (reactions: unknown[], favourited = false) => ({
+  id: '10', account, content: '<p>React to this</p>', created_at: '2026-01-01T00:00:00Z',
+  sensitive: false, spoiler_text: '', visibility: 'public', language: 'en',
+  uri: 'https://example.invalid/users/alice/statuses/10', url: 'https://example.invalid/@alice/10',
+  replies_count: 0, reblogs_count: 0, favourites_count: reactions.length, edited_at: null,
+  media_attachments: [], mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null,
+  favourited,
+  ...(reactions.length ? { pleroma: { emoji_reactions: reactions } } : {}),
+})
+
+async function setup(page: Page, signedIn: boolean) {
+  if (signedIn) {
+    await page.addInitScript(() => {
+      localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '2', acct: 'bob' } }]))
+      localStorage.setItem('eunha:active-account', '2')
+    })
+    await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: {
+      ...account, id: '2', username: 'bob', acct: 'bob', source: { privacy: 'public' },
+      role: { id: '1', name: '', permissions: '0' },
+    } }))
+    await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+    await page.route('**/api/eunha/v1/terms_of_service/interstitial', (r) => r.fulfill({ status: 204 }))
+    await page.route('**/api/eunha/v1/preferences', (r) => r.fulfill({ json: { notification_emails: {} } }))
+    await page.route('**/api/v1/custom_emojis', (r) => r.fulfill({ json: [] }))
+  }
+  await page.route('**/media/*', (r) => r.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle cx="5" cy="5" r="5" fill="#287da8" /></svg>',
+  }))
+  await page.route('**/api/v1/statuses/10', (r) => r.fulfill({
+    json: post([{ name: '👍', count: 2, me: false }, blobcat]),
+  }))
+  await page.route('**/api/v1/statuses/10/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
+}
+
+test('a post draws its reactions, most first, with their counts', async ({ page }) => {
+  await setup(page, false)
+  await page.goto('/@alice/10')
+  const reactions = page.getByRole('list', { name: 'Reactions' })
+  await expect(reactions.getByRole('button')).toHaveCount(2)
+  await expect(reactions.getByRole('button', { name: '👍, 2 reactions' })).toBeVisible()
+  await expect(
+    reactions.getByRole('button', { name: ':blobcat@misskey.invalid:, 1 reaction' }).locator('img'),
+  ).toHaveAttribute('src', '/media/blobcat.svg')
+})
+
+test('choosing a chip reacts with it, and choosing it again takes it back', async ({ page }) => {
+  await setup(page, true)
+  const calls: string[] = []
+  await page.route('**/api/v1/pleroma/statuses/10/reactions/**', async (route) => {
+    const method = route.request().method()
+    calls.push(`${method} ${decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop()!)}`)
+    await route.fulfill({
+      json: method === 'PUT'
+        ? post([{ name: '👍', count: 3, me: true }, blobcat], true)
+        : post([{ name: '👍', count: 2, me: false }, blobcat]),
+    })
+  })
+  await page.goto('/@alice/10')
+  const reactions = page.getByRole('list', { name: 'Reactions' })
+
+  // Another server's custom emoji only counts.
+  await expect(reactions.getByRole('button', { name: /blobcat/ })).toBeDisabled()
+
+  await reactions.getByRole('button', { name: '👍, 2 reactions' }).click()
+  const mine = reactions.getByRole('button', { name: '👍, 3 reactions' })
+  await expect(mine).toHaveAttribute('aria-pressed', 'true')
+  await mine.click()
+  await expect(reactions.getByRole('button', { name: '👍, 2 reactions' })).toHaveAttribute('aria-pressed', 'false')
+  expect(calls).toEqual(['PUT 👍', 'DELETE 👍'])
+})
+
+test('the react button opens the picker, and a pick reacts', async ({ page }) => {
+  await setup(page, true)
+  let reacted: string | null = null
+  await page.route('**/api/v1/pleroma/statuses/10/reactions/**', async (route) => {
+    reacted = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop()!)
+    await route.fulfill({ json: post([{ name: reacted, count: 1, me: true }], true) })
+  })
+  await page.goto('/@alice/10')
+  await page.getByRole('button', { name: 'React', exact: true }).first().click()
+  await page.getByRole('searchbox', { name: 'Search emoji' }).fill('tada')
+  await page.getByRole('button', { name: /🎉/ }).first().click()
+  await expect.poll(() => reacted).toBe('🎉')
+  await expect(page.getByRole('button', { name: '🎉, 1 reaction' })).toHaveAttribute('aria-pressed', 'true')
+})
