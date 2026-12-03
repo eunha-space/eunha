@@ -691,14 +691,23 @@ async fn media_pages_send_the_file_and_play_it_for_any_site() {
     assert!(body.contains(r#"aria-label="A clip""#), "{body}");
 
     // The post's page names the player, as a player card and in its schema.
-    let id = status["id"].as_str().unwrap();
-    let page = ctx
-        .api
-        .get(&format!("/@alice/{id}"), None)
+    // Its head is read directly: the page around it needs the built web app.
+    use eunha::web::pages::{owner, readable_status, status_head, Owner};
+    let Owner::Found(account) = owner(&ctx.state, "alice").await.unwrap() else {
+        panic!("alice has an account");
+    };
+    let id: i64 = status["id"].as_str().unwrap().parse().unwrap();
+    let db_status = readable_status(&ctx.state, account.id, id)
         .await
-        .text()
+        .unwrap()
+        .unwrap();
+    let entity = eunha::api::mastodon::statuses::serialize_status(&ctx.state, &db_status, None)
         .await
         .unwrap();
+    let page = status_head(&ctx.state, &account, &db_status, &entity)
+        .await
+        .unwrap()
+        .head;
     // Named by the shortcode, now that it has one.
     let player = format!("/media/{legacy}/player");
     assert!(
