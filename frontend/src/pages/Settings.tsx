@@ -27,7 +27,7 @@ import { MailPreferences } from '@/components/mail-preferences.tsx'
 import { PrivacySettings } from '@/components/privacy-settings.tsx'
 import { StatusesCleanupSettings } from '@/components/statuses-cleanup-settings.tsx'
 import { SessionsSettings } from '@/components/sessions-settings.tsx'
-import { PALETTES, useTheme, type Palette } from '@/components/theme-provider.tsx'
+import { AppearanceSettings } from '@/components/appearance-settings.tsx'
 import {
   Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select.tsx'
@@ -350,29 +350,6 @@ function PasswordSettings() {
   )
 }
 
-function AppearanceSettings() {
-  const { palette, setPalette } = useTheme()
-  return (
-    <section className="space-y-2 rounded-lg border p-4">
-      <h2 className="font-semibold">{t({ id: 'eunha.settings.color_palette', defaultMessage: 'Color palette' })}</h2>
-      <Select
-        items={PALETTES}
-        value={palette}
-        onValueChange={(value) => { if (value) setPalette(value as Palette) }}
-      >
-        <SelectTrigger aria-label={t({ id: 'eunha.settings.color_palette', defaultMessage: 'Color palette' })}><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {Object.entries(PALETTES).map(([value, label]) => (
-              <SelectItem key={value} value={value}>{label}</SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-    </section>
-  )
-}
-
 function LayoutSettings() {
   const [advanced, setAdvanced] = useState(() => isAdvancedLayout())
   return (
@@ -475,7 +452,7 @@ export default function Settings({ page }: { page: SettingsPage }) {
           case 'appearance':
             return (
               <>
-                <AppearanceSettings />
+                <AppearanceSettings token={token} />
                 <LayoutSettings />
                 <TimelinePreferences token={token} />
               </>

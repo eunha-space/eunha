@@ -622,6 +622,7 @@
   "mastodon.simple_form.labels.defaults.setting_auto_play_gif": "애니메이션 GIF를 자동 재생",
   "mastodon.simple_form.labels.defaults.setting_display_media": "미디어 표시",
   "mastodon.simple_form.labels.defaults.setting_expand_spoilers": "내용 경고로 표시된 게시물을 항상 펼치기",
+  "mastodon.simple_form.labels.defaults.setting_reduce_motion": "애니메이션 줄이기",
   "mastodon.simple_form.labels.defaults.severity": "심각도",
   "mastodon.simple_form.labels.defaults.whole_word": "단어 전체에 매칭",
   "mastodon.simple_form.labels.filters.actions.hide": "완전히 숨기기",

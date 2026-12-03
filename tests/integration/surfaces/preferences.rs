@@ -40,6 +40,10 @@ async fn test_preferences_default_and_change() {
     assert_eq!(prefs["notification_emails"]["favourite"], false);
     assert_eq!(prefs["notification_emails"]["reblog"], false);
     assert_eq!(prefs["always_send_emails"], false);
+    assert!(
+        prefs["theme_color"].is_null(),
+        "the site's palette until one is chosen"
+    );
 
     let changed: Value = patch(
         &ctx,
@@ -311,6 +315,9 @@ async fn test_mastodon_preferences_read_the_web_settings() {
             "expand_content_warnings": true,
             "auto_play": true,
             "show_stats_in_feed": false,
+            "reduce_motion": true,
+            "contrast": "high",
+            "theme_color": "lilac",
             "locale": "ko",
         }),
     )
@@ -322,6 +329,9 @@ async fn test_mastodon_preferences_read_the_web_settings() {
     assert_eq!(changed["expand_content_warnings"], true);
     assert_eq!(changed["auto_play"], true);
     assert_eq!(changed["show_stats_in_feed"], false);
+    assert_eq!(changed["reduce_motion"], true);
+    assert_eq!(changed["contrast"], "high");
+    assert_eq!(changed["theme_color"], "lilac");
     let settings: String = sqlx::query_scalar("SELECT settings FROM users WHERE id = $1")
         .bind(alice_user)
         .fetch_one(&ctx.db)
@@ -332,8 +342,22 @@ async fn test_mastodon_preferences_read_the_web_settings() {
     assert_eq!(settings["web.expand_content_warnings"], true);
     assert_eq!(settings["web.auto_play"], true);
     assert_eq!(settings["web.show_stats_in_feed"], false);
+    assert_eq!(settings["web.reduce_motion"], true);
+    assert_eq!(settings["web.contrast"], "high");
+    assert_eq!(settings["web.theme_color"], "lilac");
     assert_eq!(
         patch(&ctx, json!({ "display_media": "sometimes" }))
+            .await
+            .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        patch(&ctx, json!({ "contrast": "low" })).await.status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    // Mastodon's own colours are not eunha's palettes.
+    assert_eq!(
+        patch(&ctx, json!({ "theme_color": "indigo" }))
             .await
             .status(),
         StatusCode::UNPROCESSABLE_ENTITY

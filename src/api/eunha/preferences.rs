@@ -4,8 +4,8 @@
 //! inverted as `indexable`) and "display from which app you sent a post"
 //! (`show_application`), and from `Settings::Preferences::*` the interface
 //! language and time zone, the languages to show in public timelines, how
-//! media, content warnings, GIFs and the counts in feeds are shown, and the
-//! notification emails eunha sends.
+//! media, content warnings, GIFs and the counts in feeds are shown, reduced
+//! motion, contrast and the colour palette, and the notification emails eunha sends.
 //!
 //! What Mastodon offers through the REST API already — the posting defaults
 //! (`source[privacy]`, `source[sensitive]`, `source[language]`,
@@ -90,6 +90,14 @@ pub struct Preferences {
     /// Reply, boost and favourite counts on posts in feeds
     /// (`web.show_stats_in_feed`, the initial state's `show_stats_in_feed`).
     pub show_stats_in_feed: bool,
+    /// Animations and transitions cut short (`web.reduce_motion`).
+    pub reduce_motion: bool,
+    /// `auto`, or `high` for stronger text and borders (`web.contrast`).
+    pub contrast: String,
+    /// The palette the member chose (`web.theme_color`), or null to draw
+    /// with the site's. A value that is not one of eunha's palettes, such as
+    /// a Mastodon colour, is no choice.
+    pub theme_color: Option<String>,
     pub notification_emails: NotificationEmails,
 }
 
@@ -145,6 +153,9 @@ async fn load(state: &AppState, user_id: i64) -> AppResult<Preferences> {
         expand_content_warnings: user_setting_bool(settings, "web.expand_content_warnings", false),
         auto_play: user_setting_bool(settings, "web.auto_play", false),
         show_stats_in_feed: user_setting_bool(settings, "web.show_stats_in_feed", true),
+        reduce_motion: user_setting_bool(settings, "web.reduce_motion", false),
+        contrast: string_of("web.contrast", "auto"),
+        theme_color: crate::palettes::known(&string_of("web.theme_color", "")).map(str::to_owned),
         notification_emails: NotificationEmails {
             follow: bool_of(
                 "notification_emails.follow",
@@ -207,6 +218,9 @@ pub struct Update {
     pub expand_content_warnings: Option<bool>,
     pub auto_play: Option<bool>,
     pub show_stats_in_feed: Option<bool>,
+    pub reduce_motion: Option<bool>,
+    pub contrast: Option<String>,
+    pub theme_color: Option<String>,
     /// An empty list clears it.
     pub chosen_languages: Option<Vec<String>>,
     pub locale: Option<String>,
@@ -281,6 +295,26 @@ pub async fn update(
     }
     if let Some(show) = form.show_stats_in_feed {
         set("web.show_stats_in_feed", show.into());
+    }
+    if let Some(reduce) = form.reduce_motion {
+        set("web.reduce_motion", reduce.into());
+    }
+    if let Some(contrast) = &form.contrast {
+        // `in: %w(auto high)`.
+        if !matches!(contrast.as_str(), "auto" | "high") {
+            return Err(AppError::Unprocessable(
+                "Validation failed: Contrast is not included in the list".into(),
+            ));
+        }
+        set("web.contrast", contrast.clone().into());
+    }
+    if let Some(color) = &form.theme_color {
+        let Some(palette) = crate::palettes::known(color) else {
+            return Err(AppError::Unprocessable(
+                "Validation failed: Theme color is not included in the list".into(),
+            ));
+        };
+        set("web.theme_color", palette.into());
     }
     let emails = &form.notification_emails;
     for ((key, _), value) in NOTIFICATION_EMAILS.iter().zip([

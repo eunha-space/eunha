@@ -260,6 +260,10 @@ export interface Preferences {
   expand_content_warnings: boolean
   auto_play: boolean
   show_stats_in_feed: boolean
+  reduce_motion: boolean
+  contrast: 'auto' | 'high'
+  /** `web.theme_color`: one of eunha's palettes, or null for the site's. */
+  theme_color: string | null
   notification_emails: Record<string, boolean | string | null>
 }
 

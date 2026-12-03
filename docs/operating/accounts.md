@@ -687,6 +687,17 @@ Boosts in timelines](#boosts-in-timelines)).
     turned off), shows reply, boost and favourite counts on posts in feeds.
     Mastodon has it only in its web client's initial state, so
     `GET /api/v1/preferences` does not carry it.
+ -  `theme_color` is the member's palette, `web.theme_color`: one of
+    eunha's (`mint`, `lilac`, `ocean`, `rose`, `amber`), or null when none
+    has been chosen and the site's is drawn. Mastodon's own colours are
+    refused (`theme-color-palettes`).
+ -  `reduce_motion` and `contrast` (`auto` or `high`) are the appearance
+    page's `web.reduce_motion` and `web.contrast`. The web client cuts every
+    animation and transition short while `reduce_motion` is on, as it also
+    does when the system asks for reduced motion, and with `high` darkens
+    secondary text and borders (lightens them in the dark theme). It mirrors
+    both into the browser so the next load draws with them before the
+    preferences arrive.
  -  `notification_emails` turns the mails eunha sends on or off: the
     notification emails `follow`, `follow_request`, `reblog`, `favourite`,
     `mention` and `quote` (see [Notification emails](#notification-emails)),
@@ -707,6 +718,24 @@ Mastodon's hint that quotes of it stay out of trends.
 `GET /api/v1/preferences` gives as the posting language the one chosen,
 else the member's interface language, else the request's
 (`preferred_posting_language`).
+
+
+Look and feel
+-------------
+
+The appearance page's *Look and feel* sets the theme (light, dark or the
+system's), the text size and how round corners are. These three belong to the
+browser rather than the account: each browser keeps its own, and draws with
+them from first paint. Text size scales the page's root
+font size, so the whole layout grows with the text rather than being zoomed;
+corner roundness changes every rounded corner but leaves avatars and pills
+round. Both are eunha's own (`web-text-size-and-corners`).
+
+The same section saves the colour palette, reduced motion and contrast to the
+account (`theme_color`, `reduce_motion` and `contrast` above), so they follow
+the member to every browser they sign in on. Until a member chooses a palette
+they see the site's (see [server settings](./administration.md)); signed out,
+a palette chosen in the browser is kept there.
 
 
 How posts are shown

@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react'
 
 import { getActiveAccountId, getToken } from './auth.ts'
 import { getPreferences, type Preferences } from './security-api.ts'
+import { applyAccountAppearance } from './appearance.ts'
 
 export interface ReadingPreferences {
   /** `web.display_media`: hide sensitive media, show all, or hide all. */
@@ -77,6 +78,7 @@ export function useReadingPreferences(): ReadingPreferences {
  * load at start-up or from a save on the settings page.
  */
 export function applyPreferences(prefs: Preferences) {
+  applyAccountAppearance(prefs)
   const next: ReadingPreferences = {
     displayMedia: prefs.display_media,
     expandSpoilers: prefs.expand_content_warnings,

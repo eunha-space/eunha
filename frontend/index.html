@@ -26,6 +26,15 @@
             document.documentElement.dataset.sitePalette
           if (['mint', 'lilac', 'ocean', 'rose', 'amber'].indexOf(p) >= 0)
             document.documentElement.dataset.palette = p
+          // appearance.ts's STORAGE_KEY, TEXT_SIZES and CORNERS.
+          var a = JSON.parse(localStorage.getItem('eunha-appearance') || '{}') || {}
+          var d = document.documentElement.dataset
+          if (a.reduceMotion === true) d.reduceMotion = ''
+          if (a.highContrast === true) d.contrast = 'high'
+          if (['small', 'medium', 'large', 'larger'].indexOf(a.textSize) >= 0)
+            d.textSize = a.textSize
+          if (['square', 'rounded', 'round'].indexOf(a.corners) >= 0)
+            d.corners = a.corners
         } catch (e) {}
       })()
     </script>

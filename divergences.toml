@@ -855,6 +855,28 @@ since = "4.7.1"
 reviewed_for = "5.0.0-rc.3"
 
 [[divergence]]
+id = "web-text-size-and-corners"
+kind = "addition"
+summary = "The web client sets its text size and corner roundness"
+mastodon = """
+The appearance page offers a theme, a colour scheme, contrast and reduced \
+motion; text is drawn at the size the browser gives and corners as the theme \
+rounds them."""
+eunha = """
+The appearance page also sets the text size (small, medium, large or larger, \
+by scaling the root font size) and how round corners are (square, rounded or \
+round). Both are kept in the browser, as the palette is, and set before first \
+paint. `web.reduce_motion` and `web.contrast` are saved to the account as \
+Mastodon saves them."""
+why = """
+Readers who need larger text should not have to zoom the whole page, which \
+also widens the layout past what a narrow window fits; corner roundness is the \
+one other part of the look that is a matter of taste rather than legibility."""
+evidence = "frontend/e2e/appearance.spec.ts"
+since = "5.0.0-rc.3"
+reviewed_for = "5.0.0-rc.3"
+
+[[divergence]]
 id = "theme-color-palettes"
 kind = "behaviour"
 summary = "`theme_color` names one of eunha's palettes, for the site and for each member"

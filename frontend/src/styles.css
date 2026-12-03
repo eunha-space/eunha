@@ -166,6 +166,58 @@
   --complement: var(--palette-complement-dark);
 }
 
+/* Text size scales the root, which every rem in the layout follows. */
+:root[data-text-size="small"] { font-size: 87.5%; }
+:root[data-text-size="large"] { font-size: 112.5%; }
+:root[data-text-size="larger"] { font-size: 125%; }
+
+/* Corner roundness moves the one radius every `rounded-*` is drawn from.
+   Avatars and pills are `rounded-full` and stay round. */
+:root[data-corners="square"] { --radius: 0.125rem; }
+:root[data-corners="round"] { --radius: 1rem; }
+
+/* `web.contrast: high`: secondary text darkened (or, on navy, lightened)
+   until it is nearly the body's, and borders and fields drawn firmly enough
+   to clear 3:1 against the page. */
+:root[data-contrast="high"] {
+  --muted-foreground: oklch(0.30 0.045 263.2);
+  --border: oklch(0.62 0.03 86.7);
+  --input: oklch(0.50 0.03 86.7);
+  --sidebar-border: var(--border);
+}
+
+:root.dark[data-contrast="high"] {
+  --muted-foreground: oklch(0.90 0.02 260.3);
+  --border: oklch(0.58 0.045 257.1);
+  --input: oklch(0.68 0.045 257.1);
+}
+
+/* `web.reduce_motion`, and the system's own request for the same: nothing
+   slides, fades or spins, it is simply there. */
+:root[data-reduce-motion] *,
+:root[data-reduce-motion] *::before,
+:root[data-reduce-motion] *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
