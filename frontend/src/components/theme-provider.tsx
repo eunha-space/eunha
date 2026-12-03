@@ -14,6 +14,15 @@ export const PALETTES = {
 
 export type Palette = keyof typeof PALETTES
 
+export const isPalette = (value: unknown): value is Palette =>
+  typeof value === 'string' && Object.hasOwn(PALETTES, value)
+
+/** Where ThemeProvider keeps the browser's palette (index.html reads it too). */
+export const PALETTE_STORAGE_KEY = 'eunha-theme-palette'
+
+/** The window event that hands ThemeProvider the account's palette. */
+export const PALETTE_EVENT = 'eunha:palette'
+
 type ThemeProviderProps = {
   children: React.ReactNode
   defaultTheme?: Theme
@@ -49,8 +58,22 @@ export function ThemeProvider({
   const paletteKey = `${storageKey}-palette`
   const [palette, setPalette] = useState<Palette>(() => {
     const saved = localStorage.getItem(paletteKey)
-    return saved && Object.hasOwn(PALETTES, saved) ? saved as Palette : 'mint'
+    if (isPalette(saved)) return saved
+    // The site's palette, which the server puts on <html> from its
+    // `theme_color` setting.
+    const site = document.documentElement.dataset.sitePalette
+    return isPalette(site) ? site : 'mint'
   })
+
+  // The account's palette arrives with its preferences (appearance.ts).
+  useEffect(() => {
+    const onAccountPalette = (event: Event) => {
+      const chosen = (event as CustomEvent<unknown>).detail
+      if (isPalette(chosen)) setPalette(chosen)
+    }
+    window.addEventListener(PALETTE_EVENT, onAccountPalette)
+    return () => window.removeEventListener(PALETTE_EVENT, onAccountPalette)
+  }, [])
 
   useEffect(() => {
     document.documentElement.dataset.palette = palette

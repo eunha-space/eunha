@@ -49,6 +49,7 @@ pub mod moderation;
 pub mod moves;
 pub mod notification_mail;
 pub mod open_files;
+pub mod palettes;
 pub mod portability;
 pub mod preview_card;
 pub mod privacy_policy;

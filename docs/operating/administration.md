@@ -87,6 +87,7 @@ last on its own.
 | `thumbnail`, `thumbnail_description`                             | the instance thumbnail                                                                           |
 | `app_icon`, `favicon`                                            | the instance's icons, and the web client's favicon                                               |
 | `custom_css`                                                     | `/custom.css`, linked from every page of the web client                                          |
+| `theme_color`                                                    | the web client's palette until a member chooses one, and nodeinfo's `themeColor`; see below      |
 | `allow_referrer_origin`                                          | the web client's `Referrer-Policy`                                                               |
 | `profile_directory`                                              | `/api/v1/directory`, a 404 when off                                                              |
 | `trends`, `trendable_by_default`                                 | trends (see [moderation](./moderation#trends))                                                   |
@@ -102,6 +103,17 @@ last on its own.
 | `noindex`                                                        | the default of each member's `noindex` (see [account security](./accounts))                      |
 | `override_robots`, `custom_robots`                               | `/robots.txt`: `custom_robots` when `override_robots` is on, the default rules otherwise (below) |
 | `backups_retention_period`                                       | archive takeouts are deleted after it (see [import and export](./import-export))                 |
+
+`theme_color` names one of eunha's palettes, `mint`, `lilac`, `ocean`,
+`rose` or `amber`, where Mastodon's names a colour of its own default theme
+(`indigo`, `lime`, …). A value that is not one of eunha's, such as Mastodon's
+default `indigo` in an imported database, reads as `mint`. The web client
+draws a visitor, and a member who has chosen no palette, in the site's from
+first paint; a member's own choice is their account's `web.theme_color`
+(see [account preferences](./accounts.md#look-and-feel)). Nodeinfo's
+`metadata.themeColor` is the palette's accent as the light theme draws it:
+Misskey and its forks colour the instance ticker of a post from this server
+with it (`theme-color-palettes`, `nodeinfo-theme-color`).
 
 Until you save a site title, eunha displays the instance’s web hostname.
 

@@ -619,6 +619,16 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
         "<title>eunha</title>",
         &format!("<title>{}</title>", escape_html_text(&title)),
     );
+    // The site's palette, for index.html's script to draw with until the
+    // browser or the account has chosen one (`Setting.theme_color`).
+    html = html.replacen(
+        "<html lang=\"en\">",
+        &format!(
+            "<html lang=\"en\" data-site-palette=\"{}\">",
+            crate::palettes::or_default(&settings.string("theme_color"))
+        ),
+        1,
+    );
 
     // What Mastodon's layout adds to the head from the settings: the uploaded
     // favicon in its sizes, and the custom stylesheet named by its digest.

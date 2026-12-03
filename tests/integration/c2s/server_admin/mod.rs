@@ -306,6 +306,15 @@ async fn test_settings_drive_the_instance() {
     let nodeinfo = json_ok(ctx.api.get("/nodeinfo/2.1", None).await).await;
     assert_eq!(nodeinfo["metadata"]["nodeName"], "Galaxy");
     assert_eq!(nodeinfo["openRegistrations"], true);
+    // Misskey's `themeColor`, the accent of the site's palette: the first
+    // palette's until one is chosen, and for a colour that is not eunha's.
+    assert_eq!(nodeinfo["metadata"]["themeColor"], "#197a68");
+    json_ok(patch_settings(&ctx, json!({"theme_color": "rose"})).await).await;
+    let nodeinfo = json_ok(ctx.api.get("/nodeinfo/2.1", None).await).await;
+    assert_eq!(nodeinfo["metadata"]["themeColor"], "#a3314d");
+    json_ok(patch_settings(&ctx, json!({"theme_color": "indigo"})).await).await;
+    let nodeinfo = json_ok(ctx.api.get("/nodeinfo/2.1", None).await).await;
+    assert_eq!(nodeinfo["metadata"]["themeColor"], "#197a68");
 }
 
 /// With nothing saved, the web hostname is the title. Other settings keep

@@ -1995,6 +1995,9 @@ async fn nodeinfo(ctx: Ctx) -> AppResult<NodeInfo> {
         "nodeDescription": settings.site_short_description(instance),
         "optInServerDirectory": settings.boolean("opt_in_server_directory"),
         "optInServerRecommendation": settings.boolean("opt_in_server_recommendation"),
+        // Misskey's, which it and its forks draw the instance ticker of a
+        // post from this server in.
+        "themeColor": crate::palettes::accent(&settings.string("theme_color")),
     });
     Ok(nodeinfo)
 }

@@ -20,6 +20,7 @@ import { Switch } from '@/components/ui/switch.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { FormSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
+import { PALETTES, isPalette } from '@/components/theme-provider.tsx'
 
 type Key = keyof AdminSettings
 
@@ -145,6 +146,7 @@ const PAGES: Record<string, { title: string; preamble: string; fields: Field[] }
     get preamble() { return t({ id: 'eunha.admin.settings.customize_the_web_interface', defaultMessage: 'Customize the web interface.' }) },
     fields: [
       { key: 'theme', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.theme', defaultMessage: 'Default theme' }) }, items: { get default() { return t({ id: 'about.default_locale', defaultMessage: 'Default' }) } } },
+      { key: 'theme_color', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.defaults.setting_theme_color', defaultMessage: 'Theme color' }) }, get hint() { return t({ id: 'eunha.admin.settings.theme_color_hint', defaultMessage: 'The palette visitors and members who have not chosen one see. Other servers that show where a post is from, such as Misskey, draw this server in its colour.' }) }, items: PALETTES },
       { key: 'custom_css', kind: 'textarea', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.custom_css', defaultMessage: 'Custom CSS' }) }, get hint() { return t({ id: 'eunha.admin.settings.you_can_apply_custom_styles_on', defaultMessage: 'You can apply custom styles on the web version of this server.' }) }, rows: 10 },
       { key: 'mascot', kind: 'upload', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.mascot', defaultMessage: 'Custom mascot (legacy)' }) }, get hint() { return t({ id: 'mastodon.simple_form.hints.form_admin_settings.mascot', defaultMessage: 'Overrides the illustration in the advanced web interface.' }) } },
     ],
@@ -158,6 +160,12 @@ function initialDraft(fields: Field[], settings: AdminSettings): Draft {
   for (const field of fields) {
     if (field.kind === 'upload') continue
     const value = settings[field.key]
+    // Mastodon's own colours (`indigo`, its default, …) draw as eunha's
+    // first palette, as the server reads them.
+    if (field.key === 'theme_color' && !isPalette(value)) {
+      draft[field.key] = 'mint'
+      continue
+    }
     draft[field.key] =
       typeof value === 'boolean' ? value : value === null || value === undefined ? '' : String(value)
   }

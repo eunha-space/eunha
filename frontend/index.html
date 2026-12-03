@@ -19,7 +19,11 @@
             (t === 'system' &&
               matchMedia('(prefers-color-scheme: dark)').matches)
           document.documentElement.classList.add(dark ? 'dark' : 'light')
-          var p = localStorage.getItem('eunha-theme-palette')
+          // The browser's palette, else the site's (`data-site-palette`,
+          // which the server adds from its `theme_color` setting).
+          var p =
+            localStorage.getItem('eunha-theme-palette') ||
+            document.documentElement.dataset.sitePalette
           if (['mint', 'lilac', 'ocean', 'rose', 'amber'].indexOf(p) >= 0)
             document.documentElement.dataset.palette = p
         } catch (e) {}
