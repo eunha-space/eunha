@@ -340,10 +340,14 @@ async fn test_a_relayed_reply_is_taken_on_its_signature_before_its_proof() {
     let reply = |n: u32| {
         json!({
             // The security context the signature would add, so that adding
-            // it does not change what the proof covers.
+            // it does not change what the proof covers; and the data
+            // integrity context, without which the proof's terms are blank
+            // nodes and a signature over them is refused, as Mastodon 5.0
+            // refuses it.
             "@context": [
                 "https://www.w3.org/ns/activitystreams",
                 "https://w3id.org/security/v1",
+                "https://w3id.org/security/data-integrity/v1",
             ],
             "id": format!("{bob}/statuses/{n}/activity"),
             "type": "Create",
