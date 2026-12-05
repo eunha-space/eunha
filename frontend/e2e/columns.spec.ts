@@ -76,7 +76,7 @@ test('the advanced layout is opt-in and remembers its panes', async ({ page }) =
   await expect(page.locator('.advanced-pane')).toHaveCount(0)
 
   await page.goto('/settings/preferences/appearance')
-  await page.getByRole('switch').first().click()
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
 
   await page.goto('/')
   await expect(page.locator('.advanced-pane')).toHaveCount(3)
@@ -99,7 +99,7 @@ test('the advanced layout opens on timeline, notifications and one more', async 
 }) => {
   await signedIn(page)
   await page.goto('/settings/preferences/appearance')
-  await page.getByRole('switch').first().click()
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
 
   const titles = page.locator('.advanced-pane > header button').first()
@@ -120,7 +120,7 @@ test('the advanced layout opens on timeline, notifications and one more', async 
 test('the rail does not overlap the first pane on a wide screen', async ({ page }) => {
   await signedIn(page)
   await page.goto('/settings/preferences/appearance')
-  await page.getByRole('switch').first().click()
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
 
   for (const width of [1280, 1600, 2200]) {
     await page.setViewportSize({ width, height: 900 })
@@ -139,7 +139,7 @@ test('the rail does not overlap the first pane on a wide screen', async ({ page 
 test('the rail and panes are centred together while they fit', async ({ page }) => {
   await signedIn(page)
   await page.goto('/settings/preferences/appearance')
-  await page.getByRole('switch').first().click()
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
 
   const edges = async () => {
     const rail = await page.locator('aside.sidebar-frame').boundingBox()
@@ -188,7 +188,7 @@ test('the rail and panes are centred together while they fit', async ({ page }) 
 test('the last pane cannot be closed', async ({ page }) => {
   await signedIn(page)
   await page.goto('/settings/preferences/appearance')
-  await page.getByRole('switch').first().click()
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
 
   await page.getByRole('button', { name: 'Close Local' }).click()
@@ -206,7 +206,7 @@ test('the last pane cannot be closed', async ({ page }) => {
 test('a column can be dragged into a new place, and it sticks', async ({ page }) => {
   await signedIn(page)
   await page.goto('/settings/preferences/appearance')
-  await page.getByRole('switch').first().click()
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
 
   const titles = page.locator('.advanced-pane > header > button')
@@ -234,7 +234,7 @@ test('a column can be dragged into a new place, and it sticks', async ({ page })
 test('the whole bar is the grip, except the close button', async ({ page }) => {
   await signedIn(page)
   await page.goto('/settings/preferences/appearance')
-  await page.getByRole('switch').first().click()
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
 
   const titles = page.locator('.advanced-pane > header > button')
@@ -263,7 +263,7 @@ test('the whole bar is the grip, except the close button', async ({ page }) => {
 test('the whole bar shows a cursor that says it can be dragged', async ({ page }) => {
   await signedIn(page)
   await page.goto('/settings/preferences/appearance')
-  await page.getByRole('switch').first().click()
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
 
   const cursors = await page.evaluate(() => {
@@ -293,7 +293,7 @@ test('the title still scrolls its column to the top', async ({ page }) => {
     }
   })
   await page.goto('/settings/preferences/appearance')
-  await page.getByRole('switch').first().click()
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
 
   await page.locator('.advanced-pane > header > button').first().click()
@@ -315,7 +315,7 @@ test('the title still scrolls its column to the top', async ({ page }) => {
 test('creeping across a boundary settles on one order', async ({ page }) => {
   await signedIn(page)
   await page.goto('/settings/preferences/appearance')
-  await page.getByRole('switch').first().click()
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
 
   const header = page.locator('.advanced-pane > header').first()
@@ -340,7 +340,7 @@ test('creeping across a boundary settles on one order', async ({ page }) => {
 test('the column itself is what is dragged', async ({ page }) => {
   await signedIn(page)
   await page.goto('/settings/preferences/appearance')
-  await page.getByRole('switch').first().click()
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
 
   const first = page.locator('.advanced-pane').first()
@@ -363,7 +363,7 @@ test('the column itself is what is dragged', async ({ page }) => {
 test('columns slide into their new places', async ({ page }) => {
   await signedIn(page)
   await page.goto('/settings/preferences/appearance')
-  await page.getByRole('switch').first().click()
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
 
   const titles = page.locator('.advanced-pane > header > button')
@@ -394,7 +394,7 @@ test('columns slide into their new places', async ({ page }) => {
 test('escape abandons a drag; letting go keeps what is shown', async ({ page }) => {
   await signedIn(page)
   await page.goto('/settings/preferences/appearance')
-  await page.getByRole('switch').first().click()
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
 
   const titles = page.locator('.advanced-pane > header > button')
@@ -429,7 +429,7 @@ test('escape abandons a drag; letting go keeps what is shown', async ({ page }) 
 test('a column can be moved with the keyboard', async ({ page }) => {
   await signedIn(page)
   await page.goto('/settings/preferences/appearance')
-  await page.getByRole('switch').first().click()
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
 
   const titles = page.locator('.advanced-pane > header > button')
