@@ -1137,6 +1137,8 @@
   "eunha.status_card.translated_from": "{lang}에서 번역됨",
   "eunha.status_card.translating": "번역하는 중…",
   "eunha.status_feed.nothing_here_yet": "아직 아무것도 없습니다.",
+  "eunha.status_feed.show_more_of_thread": "이 글타래의 글 {count}개 더 보기",
+  "eunha.status_feed.show_this_thread": "글타래 보기",
   "eunha.status_feed.your_home_timeline_is_empty": "홈 타임라인이 비어 있습니다.",
   "eunha.status_history.current_version": "현재 버전",
   "eunha.status_history.edit_history": "수정 내역",

@@ -1,10 +1,11 @@
 import { useCallback } from 'react'
+import { Link } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
 import { getHomeTimeline, getPublicTimeline } from '../api.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
-import { withoutMessages } from '../lib/statuses.ts'
+import { gatherThreads, THREAD_PREVIEW, withoutMessages } from '../lib/statuses.ts'
 import { StatusCard } from '@/components/status-card.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
@@ -67,6 +68,16 @@ export function StatusFeed({
   // Messages are kept out of the home timeline; the public ones never carry
   // them, so the filter is harmless there and applied uniformly.
   const statuses = withoutMessages(feed.items)
+  const card = (s: mastodon.v1.Status) => (
+    <StatusCard
+      key={s.id}
+      status={s.reblog ?? s}
+      token={token ?? ''}
+      filterContext={kind === 'home' ? 'home' : 'public'}
+      boostedBy={s.reblog ? s.account : undefined}
+      onReply={onReply ? (status) => onReply(status, feed.prepend) : undefined}
+    />
+  )
 
   return (
     <>
@@ -76,16 +87,35 @@ export function StatusFeed({
       )}
       {!!statuses?.length && (
         <TimelineStack>
-          {statuses.map((s) => (
-            <StatusCard
-              key={s.id}
-              status={s.reblog ?? s}
-              token={token ?? ''}
-              filterContext={kind === 'home' ? 'home' : 'public'}
-              boostedBy={s.reblog ? s.account : undefined}
-              onReply={onReply ? (status) => onReply(status, feed.prepend) : undefined}
-            />
-          ))}
+          {(kind === 'home'
+            ? gatherThreads(statuses)
+            : statuses.map((status) => ({ kind: 'status' as const, status }))
+          ).map((row) =>
+            row.kind === 'status' ? (
+              card(row.status)
+            ) : (
+              // A thread of one author's own, X's way: its first few posts,
+              // then the way to the rest.
+              <div key={`thread-${row.posts[0].id}`}>
+                {row.posts.slice(0, THREAD_PREVIEW).map(card)}
+                <Link
+                  to={`/@${row.posts[0].account.acct}/${row.posts[0].id}`}
+                  className="text-primary block px-3 pb-3 text-sm hover:underline"
+                >
+                  {row.posts.length > THREAD_PREVIEW
+                    ? t(
+                        {
+                          id: 'eunha.status_feed.show_more_of_thread',
+                          defaultMessage:
+                            'Show {count, plural, one {# more post} other {# more posts}} in this thread',
+                        },
+                        { count: row.posts.length - THREAD_PREVIEW },
+                      )
+                    : t({ id: 'eunha.status_feed.show_this_thread', defaultMessage: 'Show this thread' })}
+                </Link>
+              </div>
+            ),
+          )}
         </TimelineStack>
       )}
       {statuses?.length === 0 && (

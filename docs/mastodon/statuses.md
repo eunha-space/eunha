@@ -119,6 +119,35 @@ and imported posts are read the same way. A post that opens by mentioning its
 own author is an ordinary post. See [divergences](./divergences.md).
 
 
+Replies in the home feed
+------------------------
+
+A followee's reply reaches a follower's home feed and lists as Mastodon's
+`FeedManager#filter_from_home` has it, a reply to an account the follower
+follows or to the follower themself, with two differences taken from X's
+Following timeline:
+
+ -  A reply that mentions the follower reaches them, whomever it answers.
+ -  A reply to its author's own post goes in only as the continuation of a
+    thread that is wholly theirs: every post above it is the author's, all of
+    them are known here, and the top one neither replies to anyone nor opens
+    with a mention. Mastodon lets in every reply to oneself, so the author's
+    answer to their own reply in somebody else's conversation, or in a
+    group's, reached all of their followers. Even in a thread of their own,
+    a reply that mentions someone the follower does not follow, such as the
+    group a post on a Misskey-family server was sent to, stays out: it is
+    addressed to them, as an X reply is to whoever it is “replying to”. Only
+    the replies' mentions count, not the top post's.
+
+A thread is read 64 posts up; one of the author's own longer than that is
+taken for one. The author always sees their own posts. See
+[divergences](./divergences.md).
+
+The web client gathers the posts of such a thread that its home timeline has
+loaded into one row where the newest of them was, oldest first: it shows the
+first three and links to the thread for the rest.
+
+
 Context
 -------
 

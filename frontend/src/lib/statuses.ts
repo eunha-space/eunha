@@ -114,3 +114,79 @@ export function mayQuote(status: mastodon.v1.Status): boolean {
     ?.currentUser
   return currentUser === 'automatic' || currentUser === 'manual'
 }
+
+/** How many posts of a thread of one author's own the home timeline shows. */
+export const THREAD_PREVIEW = 3
+
+/** One row of a timeline: a post, or a thread of one author's own. */
+export type TimelineRow =
+  | { kind: 'status'; status: mastodon.v1.Status }
+  // `posts` oldest first, as the thread reads.
+  | { kind: 'thread'; posts: mastodon.v1.Status[] }
+
+/**
+ * Gather each thread of one author's own into one row, as X's Following
+ * timeline does.
+ *
+ * The server lets a reply to its author's own post into the home timeline
+ * only when the thread above it is wholly theirs, so every post of such a
+ * thread arrives as its own item, newest first. Read that way a long thread
+ * is a column of fragments, backwards. The posts linked to each other
+ * through `inReplyToId` here, by the same author, become one row instead,
+ * where the newest of them was, in reading order; the timeline shows its
+ * first few and links to the rest (`THREAD_PREVIEW`).
+ *
+ * Only what is loaded is gathered: a thread whose start is a page further
+ * down joins up when that page comes.
+ */
+export function gatherThreads(statuses: mastodon.v1.Status[]): TimelineRow[] {
+  const byId = new Map<string, mastodon.v1.Status>()
+  for (const s of statuses) if (!s.reblog) byId.set(s.id, s)
+  const parentOf = (s: mastodon.v1.Status) => {
+    if (s.reblog || !s.inReplyToId || s.inReplyToAccountId !== s.account.id) return undefined
+    const parent = byId.get(s.inReplyToId)
+    return parent && parent.account.id === s.account.id ? parent : undefined
+  }
+  const top = (s: mastodon.v1.Status) => {
+    let current = s
+    const seen = new Set<string>()
+    for (let p = parentOf(current); p && !seen.has(p.id); p = parentOf(current)) {
+      seen.add(current.id)
+      current = p
+    }
+    return current
+  }
+
+  const threads = new Map<string, mastodon.v1.Status[]>()
+  for (const s of statuses) {
+    if (s.reblog) continue
+    const root = top(s)
+    const posts = threads.get(root.id) ?? []
+    posts.push(s)
+    threads.set(root.id, posts)
+  }
+
+  const rows: TimelineRow[] = []
+  const placed = new Set<string>()
+  for (const s of statuses) {
+    if (s.reblog) {
+      rows.push({ kind: 'status', status: s })
+      continue
+    }
+    const root = top(s).id
+    const posts = threads.get(root) ?? [s]
+    if (posts.length < 2) {
+      rows.push({ kind: 'status', status: s })
+      continue
+    }
+    if (placed.has(root)) continue
+    placed.add(root)
+    rows.push({
+      kind: 'thread',
+      posts: [...posts].sort(
+        (a, b) => a.createdAt.localeCompare(b.createdAt) || Number(BigInt(a.id) - BigInt(b.id)),
+      ),
+    })
+  }
+  return rows
+}

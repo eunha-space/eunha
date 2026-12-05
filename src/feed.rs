@@ -404,6 +404,9 @@ struct Candidate {
     reblog: Option<(i64, Option<String>)>,
     /// Whom the status opens by mentioning (`crate::leading_mention`).
     leading_mention: Option<i64>,
+    /// For a reply to its author's own post, the thread above it
+    /// ([`self_threads`]).
+    self_thread: Option<SelfThread>,
 }
 
 impl Candidate {
@@ -421,6 +424,176 @@ impl Candidate {
             self.leading_mention,
         )
     }
+
+    /// Whether it replies to its author's own post.
+    fn self_reply(&self) -> bool {
+        self.reply && self.in_reply_to_account_id == Some(self.account_id)
+    }
+
+    /// The accounts the receiver must follow for the status to reach them,
+    /// beside the one it replies to: whom its thread's replies address.
+    fn addressees(&self) -> impl Iterator<Item = i64> + '_ {
+        self.self_thread
+            .iter()
+            .flat_map(|t| t.addressees.iter().copied())
+    }
+}
+
+/// Fill in [`Candidate::self_thread`] for each self-reply of `statuses`.
+async fn attach_self_threads(db: &PgPool, statuses: &mut [Candidate]) {
+    let ids: Vec<i64> = statuses
+        .iter()
+        .filter(|s| s.self_reply())
+        .map(|s| s.id)
+        .collect();
+    if ids.is_empty() {
+        return;
+    }
+    let mut threads = match self_threads(db, &ids).await {
+        Ok(threads) => threads,
+        Err(error) => {
+            tracing::warn!(%error, "could not read the threads above self-replies");
+            return;
+        }
+    };
+    for s in statuses.iter_mut() {
+        s.self_thread = threads.remove(&s.id);
+    }
+}
+
+// ── Threads of one's own ──────────────────────────────────────────────────
+
+/// What eunha reads of the thread above a reply to the author's own post.
+///
+/// Mastodon lets every reply to oneself into the author's followers' feeds,
+/// so a reply in somebody else's conversation, or in a group's, reaches
+/// them as soon as its author answers their own reply in it. eunha follows
+/// X instead: a self-reply goes in only as the continuation of a thread that
+/// is wholly the author's, and only to those who follow everyone its replies
+/// address (`divergences.toml`, `self-reply-home-feed`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct SelfThread {
+    /// Every post above it is its author's, all of them are known, and the
+    /// top one neither replies to anyone nor opens by mentioning anyone.
+    pub own: bool,
+    /// Whom the replies of the thread (not its top post) mention, other than
+    /// the author.
+    pub addressees: Vec<i64>,
+}
+
+impl SelfThread {
+    /// Whether a self-reply under this thread stays out of a feed whose
+    /// receiver follows the accounts `follows` says it does.
+    pub(crate) fn filtered(&self, receiver_id: i64, follows: impl Fn(i64) -> bool) -> bool {
+        !self.own
+            || self
+                .addressees
+                .iter()
+                .any(|&a| a != receiver_id && !follows(a))
+    }
+}
+
+/// How far up a thread [`self_threads`] reads. A thread of the author's own
+/// longer than this is taken for one.
+const SELF_THREAD_DEPTH: i32 = 64;
+
+/// [`SelfThread`] for each of `ids`, which reply to their authors' own posts.
+pub(crate) async fn self_threads(
+    db: &PgPool,
+    ids: &[i64],
+) -> sqlx::Result<HashMap<i64, SelfThread>> {
+    let rows = sqlx::query!(
+        r#"WITH RECURSIVE chain (start, id, author, account_id, in_reply_to_id, reply, depth) AS (
+               SELECT s.id, s.id, s.account_id, s.account_id, s.in_reply_to_id, s.reply, 0
+               FROM statuses s WHERE s.id = ANY($1)
+             UNION ALL
+               SELECT c.start, p.id, c.author, p.account_id, p.in_reply_to_id, p.reply, c.depth + 1
+               FROM chain c JOIN statuses p ON p.id = c.in_reply_to_id AND p.deleted_at IS NULL
+               WHERE c.account_id = c.author AND c.depth < $2
+           )
+           SELECT c.start AS "start!", c.id AS "id!", c.author AS "author!",
+                  c.account_id AS "account_id!", c.in_reply_to_id, c.reply AS "reply!",
+                  c.depth AS "depth!",
+                  CASE WHEN NOT s.reply
+                            AND eunha.opens_with_mention(left(s.text, 2048), COALESCE(s.local, false) OR s.uri IS NULL)
+                       THEN left(s.text, 2048) END AS "opening?",
+                  (COALESCE(s.local, false) OR s.uri IS NULL) AS "local!"
+           FROM chain c JOIN statuses s ON s.id = c.id"#,
+        ids,
+        SELF_THREAD_DEPTH,
+    )
+    .fetch_all(db)
+    .await?;
+
+    let openings: Vec<crate::leading_mention::Opening> = rows
+        .iter()
+        .filter_map(|r| {
+            Some(crate::leading_mention::Opening {
+                id: r.id,
+                account_id: r.account_id,
+                reply: r.reply,
+                local: r.local,
+                text: r.opening.as_deref()?,
+            })
+        })
+        .collect();
+    let leading = crate::leading_mention::leading_mentions(db, &openings).await;
+
+    let mut chains: HashMap<i64, Vec<&_>> = HashMap::new();
+    for r in &rows {
+        chains.entry(r.start).or_default().push(r);
+    }
+    let mut threads: HashMap<i64, SelfThread> = HashMap::new();
+    let mut replies: Vec<i64> = Vec::new();
+    for (start, mut chain) in chains {
+        chain.sort_by_key(|r| r.depth);
+        let Some(top) = chain.last() else { continue };
+        let author = top.author;
+        let own = chain.iter().all(|r| r.account_id == author)
+            && (top.depth >= SELF_THREAD_DEPTH
+                || (top.in_reply_to_id.is_none() && !top.reply && !leading.contains_key(&top.id)));
+        if own {
+            replies.extend(chain[..chain.len() - 1].iter().map(|r| r.id));
+        }
+        threads.insert(
+            start,
+            SelfThread {
+                own,
+                addressees: Vec::new(),
+            },
+        );
+    }
+    if !replies.is_empty() {
+        // Which reply belongs to which thread: every reply above `start` up to
+        // its top post, the top post left out.
+        let mut thread_of: HashMap<i64, Vec<i64>> = HashMap::new();
+        for r in &rows {
+            if threads.get(&r.start).is_some_and(|t| t.own) {
+                thread_of.entry(r.id).or_default().push(r.start);
+            }
+        }
+        for m in sqlx::query!(
+            "SELECT m.status_id, m.account_id, s.account_id AS author
+             FROM mentions m JOIN statuses s ON s.id = m.status_id
+             WHERE m.status_id = ANY($1) AND NOT m.silent",
+            &replies,
+        )
+        .fetch_all(db)
+        .await?
+        {
+            if m.account_id == m.author {
+                continue;
+            }
+            for start in thread_of.get(&m.status_id).into_iter().flatten() {
+                if let Some(t) = threads.get_mut(start) {
+                    if !t.addressees.contains(&m.account_id) {
+                        t.addressees.push(m.account_id);
+                    }
+                }
+            }
+        }
+    }
+    Ok(threads)
 }
 
 /// Which feed a status is being filtered for: the home feed, or a list (its
@@ -477,7 +650,8 @@ async fn eligible_statuses(
         })
         .collect();
     let leading = crate::leading_mention::leading_mentions(db, &openings).await;
-    rows.into_iter()
+    let mut statuses: Vec<Candidate> = rows
+        .into_iter()
         .map(|s| Candidate {
             id: s.id,
             account_id: s.account_id,
@@ -488,8 +662,11 @@ async fn eligible_statuses(
             reblog_of_id: s.reblog_of_id,
             reblog: s.reblog_account_id.map(|id| (id, s.reblog_domain)),
             leading_mention: leading.get(&s.id).copied(),
+            self_thread: None,
         })
-        .collect()
+        .collect();
+    attach_self_threads(db, &mut statuses).await;
+    statuses
 }
 
 /// `FeedManager#build_crutches`: what [`filter_from_home`] needs to know
@@ -552,7 +729,10 @@ impl Crutches {
             .filter(|s| s.reblog_of_id.is_some())
             .map(|s| s.account_id)
             .collect();
-        let in_reply_to_ids: Vec<i64> = statuses.iter().filter_map(Candidate::addressee).collect();
+        let in_reply_to_ids: Vec<i64> = statuses
+            .iter()
+            .flat_map(|s| s.addressee().into_iter().chain(s.addressees()))
+            .collect();
         let domains: Vec<String> = statuses
             .iter()
             .filter_map(|s| s.reblog.as_ref().and_then(|(_, d)| d.clone()))
@@ -777,6 +957,22 @@ fn filtered_after_lists(status: &Candidate, receiver_id: i64, crutches: &Crutche
     }
 
     match (status.addressee(), &status.reblog) {
+        // eunha, after X: a reply that mentions the receiver reaches them,
+        // and a reply to oneself only as the continuation of a thread of
+        // one's own ([`SelfThread`]).
+        (Some(_), _)
+            if status.addressed()
+                && crutches
+                    .active_mentions
+                    .get(&status.id)
+                    .is_some_and(|m| m.contains(&receiver_id)) =>
+        {
+            false
+        }
+        (Some(_), _) if status.self_reply() => match &status.self_thread {
+            Some(thread) => thread.filtered(receiver_id, |a| crutches.following.contains(&a)),
+            None => true,
+        },
         (Some(in_reply_to), _) if status.addressed() => {
             !crutches.following.contains(&in_reply_to)
                 && receiver_id != in_reply_to
@@ -1176,7 +1372,7 @@ async fn distributed(db: &PgPool, status_id: i64) -> Option<Distributed> {
         .remove(&row.id),
         None => None,
     };
-    Some(Distributed {
+    let mut distributed = Distributed {
         status: Candidate {
             id: row.id,
             account_id: row.account_id,
@@ -1187,11 +1383,14 @@ async fn distributed(db: &PgPool, status_id: i64) -> Option<Distributed> {
             reblog_of_id: row.reblog_of_id,
             reblog: row.reblog_account_id.map(|id| (id, row.reblog_domain)),
             leading_mention,
+            self_thread: None,
         },
         visibility: row.visibility,
         author_domain: row.author_domain,
         author_silenced: row.author_silenced,
-    })
+    };
+    attach_self_threads(db, std::slice::from_mut(&mut distributed.status)).await;
+    Some(distributed)
 }
 
 /// `FeedManager#build_crutches` for one status and many receivers at once:
@@ -1247,18 +1446,23 @@ async fn crutches_for(
         .collect();
     let authors: Vec<i64> = std::iter::once(author).chain(reblog_author).collect();
 
-    if let Some(in_reply_to) = status.addressee() {
-        for receiver in sqlx::query_scalar!(
-            "SELECT account_id FROM follows
-             WHERE account_id = ANY($1) AND target_account_id = $2",
+    let followed_targets: Vec<i64> = status
+        .addressee()
+        .into_iter()
+        .chain(status.addressees())
+        .collect();
+    if !followed_targets.is_empty() {
+        for f in sqlx::query!(
+            "SELECT account_id, target_account_id FROM follows
+             WHERE account_id = ANY($1) AND target_account_id = ANY($2)",
             receivers,
-            in_reply_to,
+            &followed_targets,
         )
         .fetch_all(db)
         .await?
         {
-            if let Some(c) = crutches.get_mut(&receiver) {
-                c.following.insert(in_reply_to);
+            if let Some(c) = crutches.get_mut(&f.account_id) {
+                c.following.insert(f.target_account_id);
             }
         }
     }
@@ -1719,6 +1923,27 @@ async fn fan_out_lists(
         }
         None => HashSet::new(),
     };
+    // The members of each list among whom a self-reply's thread addresses.
+    let addressees: Vec<i64> = status.addressees().collect();
+    let mut listed_addressees: HashMap<i64, HashSet<i64>> = HashMap::new();
+    if !addressees.is_empty() {
+        let list_ids: Vec<i64> = lists.iter().map(|l| l.0).collect();
+        for m in sqlx::query!(
+            "SELECT list_id, account_id FROM list_accounts
+             WHERE list_id = ANY($1) AND account_id = ANY($2)",
+            &list_ids,
+            &addressees,
+        )
+        .fetch_all(db)
+        .await
+        .unwrap_or_default()
+        {
+            listed_addressees
+                .entry(m.list_id)
+                .or_default()
+                .insert(m.account_id);
+        }
+    }
 
     let separate = if status.reblog_of_id.is_some() {
         not_aggregating(db, &owners).await
@@ -1741,9 +1966,17 @@ async fn fan_out_lists(
         // `crutches_following` for the list.
         let following: HashSet<i64> = match replies_policy {
             crate::db::models::replies::FOLLOWED => owner.following.clone(),
-            crate::db::models::replies::LIST => {
-                in_reply_to.filter(|_| listed).into_iter().collect()
-            }
+            crate::db::models::replies::LIST => in_reply_to
+                .filter(|_| listed)
+                .into_iter()
+                .chain(
+                    listed_addressees
+                        .get(&list_id)
+                        .into_iter()
+                        .flatten()
+                        .copied(),
+                )
+                .collect(),
             _ => HashSet::new(),
         };
         let crutches = Crutches {
@@ -2703,7 +2936,7 @@ pub async fn vacuum_inactive_feeds(
 
 #[cfg(test)]
 mod tests {
-    use super::{filter_from_home, id_at, Candidate, Crutches, Receiver};
+    use super::{filter_from_home, id_at, Candidate, Crutches, Receiver, SelfThread};
 
     fn post(id: i64, account_id: i64) -> Candidate {
         Candidate {
@@ -2716,7 +2949,112 @@ mod tests {
             reblog_of_id: None,
             reblog: None,
             leading_mention: None,
+            self_thread: None,
         }
+    }
+
+    fn self_reply(id: i64, account_id: i64, thread: Option<SelfThread>) -> Candidate {
+        let mut reply = post(id, account_id);
+        reply.reply = true;
+        reply.in_reply_to_id = Some(id - 1);
+        reply.in_reply_to_account_id = Some(account_id);
+        reply.self_thread = thread;
+        reply
+    }
+
+    #[test]
+    fn a_self_reply_goes_in_only_continuing_a_thread_of_ones_own() {
+        let crutches = Crutches::default();
+        let own = SelfThread {
+            own: true,
+            addressees: Vec::new(),
+        };
+        assert!(!filter_from_home(
+            &self_reply(10, 2, Some(own.clone())),
+            1,
+            &crutches,
+            Receiver::Home
+        ));
+        // Under somebody else's post, or one never fetched, it stays out.
+        let elsewhere = SelfThread {
+            own: false,
+            addressees: Vec::new(),
+        };
+        assert!(filter_from_home(
+            &self_reply(10, 2, Some(elsewhere.clone())),
+            1,
+            &crutches,
+            Receiver::Home
+        ));
+        assert!(filter_from_home(
+            &self_reply(10, 2, None),
+            1,
+            &crutches,
+            Receiver::Home
+        ));
+        // The author's own feed has it whatever the thread.
+        assert!(!filter_from_home(
+            &self_reply(10, 2, Some(elsewhere)),
+            2,
+            &crutches,
+            Receiver::Home
+        ));
+    }
+
+    #[test]
+    fn a_self_reply_addressing_someone_needs_them_followed() {
+        // A reply into a group's thread mentions the group.
+        let to_group = Some(SelfThread {
+            own: true,
+            addressees: vec![3],
+        });
+        let crutches = Crutches::default();
+        assert!(filter_from_home(
+            &self_reply(10, 2, to_group.clone()),
+            1,
+            &crutches,
+            Receiver::Home
+        ));
+        let following = Crutches {
+            following: [3].into(),
+            ..Crutches::default()
+        };
+        assert!(!filter_from_home(
+            &self_reply(10, 2, to_group.clone()),
+            1,
+            &following,
+            Receiver::Home
+        ));
+        // Addressing the receiver is no reason to keep it from them.
+        assert!(!filter_from_home(
+            &self_reply(10, 2, to_group),
+            3,
+            &crutches,
+            Receiver::Home
+        ));
+    }
+
+    #[test]
+    fn a_reply_mentioning_the_receiver_goes_in() {
+        let mut reply = post(10, 2);
+        reply.reply = true;
+        reply.in_reply_to_id = Some(9);
+        reply.in_reply_to_account_id = Some(3);
+        let crutches = Crutches {
+            active_mentions: [(10, vec![3, 1])].into(),
+            ..Crutches::default()
+        };
+        assert!(!filter_from_home(&reply, 1, &crutches, Receiver::Home));
+        assert!(filter_from_home(&reply, 4, &crutches, Receiver::Home));
+        let elsewhere = self_reply(
+            10,
+            2,
+            Some(SelfThread {
+                own: false,
+                addressees: vec![3],
+            }),
+        );
+        assert!(!filter_from_home(&elsewhere, 1, &crutches, Receiver::Home));
     }
 
     #[test]

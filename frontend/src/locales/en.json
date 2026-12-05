@@ -1278,6 +1278,8 @@
   "eunha.status_card.translated_from": "Translated from {lang}",
   "eunha.status_card.translating": "Translating…",
   "eunha.status_feed.nothing_here_yet": "Nothing here yet.",
+  "eunha.status_feed.show_more_of_thread": "Show {count, plural, one {# more post} other {# more posts}} in this thread",
+  "eunha.status_feed.show_this_thread": "Show this thread",
   "eunha.status_feed.your_home_timeline_is_empty": "Your home timeline is empty.",
   "eunha.status_history.current_version": "Current version",
   "eunha.status_history.edit_history": "Edit history",

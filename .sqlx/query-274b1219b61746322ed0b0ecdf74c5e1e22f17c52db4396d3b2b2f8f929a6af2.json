@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH RECURSIVE chain (start, id, author, account_id, in_reply_to_id, reply, depth) AS (\n               SELECT s.id, s.id, s.account_id, s.account_id, s.in_reply_to_id, s.reply, 0\n               FROM statuses s WHERE s.id = ANY($1)\n             UNION ALL\n               SELECT c.start, p.id, c.author, p.account_id, p.in_reply_to_id, p.reply, c.depth + 1\n               FROM chain c JOIN statuses p ON p.id = c.in_reply_to_id AND p.deleted_at IS NULL\n               WHERE c.account_id = c.author AND c.depth < $2\n           )\n           SELECT c.start AS \"start!\", c.id AS \"id!\", c.author AS \"author!\",\n                  c.account_id AS \"account_id!\", c.in_reply_to_id, c.reply AS \"reply!\",\n                  c.depth AS \"depth!\",\n                  CASE WHEN NOT s.reply\n                            AND eunha.opens_with_mention(left(s.text, 2048), COALESCE(s.local, false) OR s.uri IS NULL)\n                       THEN left(s.text, 2048) END AS \"opening?\",\n                  (COALESCE(s.local, false) OR s.uri IS NULL) AS \"local!\"\n           FROM chain c JOIN statuses s ON s.id = c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "start!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "author!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "account_id!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "in_reply_to_id",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "reply!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "depth!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "opening?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "local!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "274b1219b61746322ed0b0ecdf74c5e1e22f17c52db4396d3b2b2f8f929a6af2"
+}

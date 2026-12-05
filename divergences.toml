@@ -2523,6 +2523,23 @@ since = "5.0.0-beta.1"
 reviewed_for = "5.0.0"
 
 [[divergence]]
+id = "self-reply-home-feed"
+kind = "behaviour"
+summary = "A reply to oneself reaches followers only continuing a thread of one's own; a reply mentioning the follower always does"
+mastodon = "`FeedManager#filter_from_home` lets every reply to its author's own post into their followers' home feeds and lists, and keeps out a reply to an account the follower does not follow even when it mentions the follower."
+eunha = """
+A reply to its author's own post goes into a follower's home feed and lists \
+only when every post above it is the author's and known here, the top one \
+replies to no one and opens with no mention, and the follower follows \
+everyone the thread's replies mention. A reply that mentions the follower goes \
+in whomever it answers. The web client's home timeline gathers the loaded \
+posts of a thread of one's own into one row showing its first three."""
+why = "An author answering their own reply in someone else's conversation, or in a group's, put the middle of a conversation the follower is not part of into their home feed. X's Following timeline shows a reply only when it is addressed to the reader or continues a thread that is wholly its author's, and people expect that."
+evidence = "tests/integration/c2s/timelines.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
 id = "forwarded-as-it-arrived"
 kind = "behaviour"
 summary = "Passes on a relayed activity taken on its Linked Data signature as it arrived"

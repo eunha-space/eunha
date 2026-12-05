@@ -1,29 +1,29 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT account_id FROM follows\n             WHERE account_id = ANY($1) AND target_account_id = $2",
+  "query": "SELECT target_account_id FROM follows WHERE account_id = $1 AND target_account_id = ANY($2)",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "account_id",
+        "name": "target_account_id",
         "type_info": "Int8",
         "origin": {
           "Table": {
             "table": "follows",
-            "name": "account_id"
+            "name": "target_account_id"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
-        "Int8Array",
-        "Int8"
+        "Int8",
+        "Int8Array"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "14176d8070f4dc20b48ea6f35b26c93facb55a6d454b9f1983c6410f20a39b9b"
+  "hash": "54667f2d12868b8714b357272d5630cb9dd309e323fc346b506b832acc99dc9d"
 }

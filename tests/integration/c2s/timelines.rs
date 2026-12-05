@@ -475,6 +475,130 @@ async fn test_home_timeline_reply_filtering_on_fanout() {
     );
 }
 
+/// eunha's thread rule, after X (`divergences.toml`, `self-reply-home-feed`):
+/// a followee's reply to their own post reaches the home feed only as the
+/// continuation of a thread that is wholly theirs and addresses nobody the
+/// viewer doesn't follow, while a reply that mentions the viewer reaches
+/// them whomever it answers. `warm` sends the posts through the fan-out;
+/// otherwise the feed is built from them afterwards.
+async fn check_thread_rule(name: &str, warm: bool) {
+    let ctx = TestContext::new(name).await;
+    let (_carol_id, carol_token) = crate::helpers::seed_user(
+        &ctx.db,
+        &ctx.domain,
+        &format!("carol{}", if warm { "w" } else { "c" }),
+        &format!("carol{}@test.invalid", if warm { "w" } else { "c" }),
+    )
+    .await;
+    let carol = format!("carol{}", if warm { "w" } else { "c" });
+    ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
+    if warm {
+        ctx.api.home_timeline(&ctx.alice_token).await;
+    }
+    let reply = |token: String, text: String, to: String| {
+        let ctx = &ctx;
+        async move {
+            let posted: Value = ctx
+                .api
+                .post_json(
+                    "/api/v1/statuses",
+                    Some(&token),
+                    &json!({ "status": text, "in_reply_to_id": to, "visibility": "public" }),
+                )
+                .await
+                .json()
+                .await
+                .unwrap();
+            posted["id"].as_str().unwrap().to_owned()
+        }
+    };
+
+    // A thread of Bob's own: every post of it goes in.
+    let root = ctx
+        .api
+        .post_status(&ctx.bob_token, "a thread 1/3", "public")
+        .await;
+    let root_id = root["id"].as_str().unwrap().to_owned();
+    let second = reply(ctx.bob_token.clone(), "2/3".into(), root_id).await;
+    let third = reply(ctx.bob_token.clone(), "3/3".into(), second.clone()).await;
+
+    // Bob answers Carol, then adds to his own answer: both stay out.
+    let carols = ctx
+        .api
+        .post_status(&carol_token, "carol asks", "public")
+        .await;
+    let answer = reply(
+        ctx.bob_token.clone(),
+        format!("@{carol} an answer"),
+        carols["id"].as_str().unwrap().to_owned(),
+    )
+    .await;
+    let addendum = reply(
+        ctx.bob_token.clone(),
+        "and another thing".into(),
+        answer.clone(),
+    )
+    .await;
+
+    // Bob continues a post of his own by talking to Carol, as a reply into a
+    // group's thread mentions the group: it stays out.
+    let own = ctx
+        .api
+        .post_status(&ctx.bob_token, "a fresh post", "public")
+        .await;
+    let to_carol = reply(
+        ctx.bob_token.clone(),
+        format!("@{carol} what do you think?"),
+        own["id"].as_str().unwrap().to_owned(),
+    )
+    .await;
+
+    // Bob answers Carol, mentioning Alice: it goes in.
+    let mentioning = reply(
+        ctx.bob_token.clone(),
+        format!("@{carol} @alice see this"),
+        carols["id"].as_str().unwrap().to_owned(),
+    )
+    .await;
+
+    let home = ctx.api.home_timeline(&ctx.alice_token).await;
+    let ids: Vec<&str> = home.iter().filter_map(|s| s["id"].as_str()).collect();
+    assert!(
+        ids.contains(&second.as_str()),
+        "{name}: a thread's second post"
+    );
+    assert!(
+        ids.contains(&third.as_str()),
+        "{name}: a thread's third post"
+    );
+    assert!(
+        !ids.contains(&answer.as_str()),
+        "{name}: an answer to Carol"
+    );
+    assert!(
+        !ids.contains(&addendum.as_str()),
+        "{name}: a self-reply in Carol's thread"
+    );
+    assert!(
+        !ids.contains(&to_carol.as_str()),
+        "{name}: a self-reply addressing Carol"
+    );
+    assert!(
+        ids.contains(&mentioning.as_str()),
+        "{name}: a reply mentioning Alice"
+    );
+}
+
+#[tokio::test]
+async fn test_home_timeline_thread_rule() {
+    check_thread_rule("home-thread-rule", false).await;
+}
+
+#[tokio::test]
+async fn test_home_timeline_thread_rule_on_fanout() {
+    check_thread_rule("home-thread-rule-fanout", true).await;
+}
+
 /// An orphan reply — a reply whose parent (and thus in_reply_to_account_id) is
 /// unknown, as produced when a followed remote account replies to a stranger
 /// whose post we don't have — must not leak into the home timeline. Mastodon

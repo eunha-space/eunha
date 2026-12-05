@@ -44,6 +44,8 @@ struct Subject {
     tag_ids: Vec<i64>,
     /// Whom the status opens by mentioning (`crate::leading_mention`).
     leading_mention: Option<i64>,
+    /// For a reply to its author's own post, the thread above it.
+    self_thread: Option<crate::feed::SelfThread>,
 }
 
 impl Subject {
@@ -60,6 +62,13 @@ impl Subject {
             st.in_reply_to_account_id,
             self.leading_mention,
         )
+    }
+
+    /// Whether it replies to its author's own post.
+    fn self_reply(&self) -> bool {
+        let st = &self.status;
+        (st.reply || st.in_reply_to_id.is_some())
+            && st.in_reply_to_account_id == Some(st.account_id)
     }
 }
 
@@ -126,8 +135,18 @@ async fn subject(state: &AppState, status_id: i64) -> anyhow::Result<Option<Subj
     )
     .await
     .remove(&status.id);
+    let is_self_reply = (status.reply || status.in_reply_to_id.is_some())
+        && status.in_reply_to_account_id == Some(status.account_id);
+    let self_thread = if is_self_reply {
+        crate::feed::self_threads(&state.db, &[status.id])
+            .await?
+            .remove(&status.id)
+    } else {
+        None
+    };
     Ok(Some(Subject {
         leading_mention,
+        self_thread,
         local: author.domain.is_none(),
         author_silenced: author.silenced,
         author_domain: author.domain,
@@ -647,7 +666,23 @@ async fn filter_from_home(
     if blocked_by(state, receiver, st.account_id).await? {
         return Ok(Some(Filtered::Filter));
     }
-    let should_filter = if let (true, Some(reply_to)) = (s.addressed(), s.addressee()) {
+    let should_filter = if s.addressed()
+        && s.addressee().is_some()
+        && s.mentions.contains(&receiver)
+    {
+        // eunha, after X: a reply that mentions the receiver reaches them.
+        false
+    } else if s.addressed() && s.self_reply() {
+        // eunha, after X: a reply to oneself only as the continuation of a
+        // thread of one's own (`crate::feed::SelfThread`).
+        match &s.self_thread {
+            Some(thread) => {
+                let followed = following_any(state, receiver, list, &thread.addressees).await?;
+                thread.filtered(receiver, |a| followed.contains(&a))
+            }
+            None => true,
+        }
+    } else if let (true, Some(reply_to)) = (s.addressed(), s.addressee()) {
         // `crutches[:following]`.
         let following = match list {
             Some(list) if list.replies_policy == 0 => {
@@ -689,6 +724,41 @@ async fn filter_from_home(
         false
     };
     Ok(should_filter.then_some(Filtered::Filter))
+}
+
+/// Which of `targets` count as followed for a reply reaching `receiver`'s
+/// home (`crutches[:following]`), or one of their lists, as its
+/// `replies_policy` says.
+async fn following_any(
+    state: &AppState,
+    receiver: i64,
+    list: Option<&DistributingList>,
+    targets: &[i64],
+) -> anyhow::Result<Vec<i64>> {
+    if targets.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(match list {
+        Some(list) if list.replies_policy == 0 => {
+            sqlx::query_scalar!(
+                "SELECT account_id FROM list_accounts WHERE list_id = $1 AND account_id = ANY($2)",
+                list.id,
+                targets
+            )
+            .fetch_all(&state.db)
+            .await?
+        }
+        Some(list) if list.replies_policy != 1 => Vec::new(),
+        _ => {
+            sqlx::query_scalar!(
+                "SELECT target_account_id FROM follows WHERE account_id = $1 AND target_account_id = ANY($2)",
+                receiver,
+                targets
+            )
+            .fetch_all(&state.db)
+            .await?
+        }
+    })
 }
 
 /// `FeedManager#filter_from_tags?`.
