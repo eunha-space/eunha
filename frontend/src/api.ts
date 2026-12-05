@@ -377,10 +377,26 @@ export interface HostingProvider {
 // Who hosts the instance, when its configuration credits anyone: eunha's own
 // addition to what `/api/v2/instance` says. Public.
 export async function getHostingProvider(): Promise<HostingProvider | null> {
-  const res = await fetch(`${window.location.origin}/api/eunha/v1/instance`)
-  if (!res.ok) return null
-  const body = (await res.json()) as { hosting_provider?: HostingProvider | null }
-  return body.hosting_provider ?? null
+  return (await getInstanceExtras())?.hosting_provider ?? null
+}
+
+// The picture the instance is drawn over in the advanced layout, if its
+// administrators uploaded one: eunha's own, as Misskey's instance background.
+export async function getSiteBackground(): Promise<string | null> {
+  return (await getInstanceExtras())?.background ?? null
+}
+
+let extras: Promise<{ hosting_provider?: HostingProvider | null; background?: string | null } | null> | null = null
+
+// `/api/eunha/v1/instance`, asked once a page load.
+function getInstanceExtras() {
+  extras ??= fetch(`${window.location.origin}/api/eunha/v1/instance`)
+    .then((res) => (res.ok ? res.json() : null))
+    .catch(() => {
+      extras = null
+      return null
+    })
+  return extras
 }
 
 // The server's rules. Public, and empty on a server that has written none —

@@ -14,8 +14,11 @@ use serde::Serialize;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
-/// `Form::AdminSettings::UPLOAD_KEYS`.
-pub const VARS: [&str; 4] = ["thumbnail", "mascot", "app_icon", "favicon"];
+/// `Form::AdminSettings::UPLOAD_KEYS`, and eunha's `background`: the
+/// picture its web client draws behind the advanced layout's columns, as
+/// Misskey draws its instance background (`site-background`). It is kept as
+/// it was given, as the mascot is.
+pub const VARS: [&str; 5] = ["thumbnail", "mascot", "app_icon", "favicon", "background"];
 
 /// `SiteUpload::FAVICON_SIZES`.
 pub const FAVICON_SIZES: [u32; 3] = [16, 32, 48];

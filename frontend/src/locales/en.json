@@ -605,6 +605,8 @@
   "eunha.admin.settings.allow_external_websites_to_see_your": "Allow external websites to see your server as the source of traffic",
   "eunha.admin.settings.allow_this_server_to_be_recommended": "Allow this server to be recommended",
   "eunha.admin.settings.an_hour_after_an_account_is": "An hour after an account is ready, email its owner a getting-started checklist, accounts to follow and trending hashtags.",
+  "eunha.admin.settings.background": "Background",
+  "eunha.admin.settings.background_hint": "WEBP, PNG, GIF or JPG. Drawn behind the columns of the advanced layout, as large as the window.",
   "eunha.admin.settings.control_how_user_generated_content_is": "Control how user-generated content is stored on this server.",
   "eunha.admin.settings.counts_of_locally_published_posts_active": "Counts of locally published posts, active users, and new registrations in weekly buckets.",
   "eunha.admin.settings.customize_the_web_interface": "Customize the web interface.",

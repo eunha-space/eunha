@@ -11,6 +11,20 @@ import { TextSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { useOpenRegistrations } from '../hooks/use-open-registrations.ts'
 
+// The server's banner (its thumbnail), as Mastodon's About page leads with
+// it; eunha's own picture when none was uploaded.
+export function ServerBanner({ instance, className }: { instance: mastodon.v2.Instance; className?: string }) {
+  const thumbnail = instance.thumbnail as { url?: string; description?: string | null } | undefined
+  if (!thumbnail?.url) return null
+  return (
+    <img
+      src={thumbnail.url}
+      alt={thumbnail.description ?? ''}
+      className={className ?? 'aspect-[1200/630] w-full rounded-lg border object-cover'}
+    />
+  )
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-1">
@@ -59,6 +73,7 @@ export default function About() {
     <div className="page-frame">
       <TopBar title={instance.title} />
       <div className="space-y-5">
+        <ServerBanner instance={instance} />
         <section className="space-y-2">
           <h1 className="text-2xl font-bold">{instance.title}</h1>
           <p className="text-foreground/90">{instance.description}</p>

@@ -149,6 +149,7 @@ const PAGES: Record<string, { title: string; preamble: string; fields: Field[] }
       { key: 'theme_color', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.defaults.setting_theme_color', defaultMessage: 'Theme color' }) }, get hint() { return t({ id: 'eunha.admin.settings.theme_color_hint', defaultMessage: 'The palette visitors and members who have not chosen one see. Other servers that show where a post is from, such as Misskey, draw this server in its colour.' }) }, items: PALETTES },
       { key: 'custom_css', kind: 'textarea', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.custom_css', defaultMessage: 'Custom CSS' }) }, get hint() { return t({ id: 'eunha.admin.settings.you_can_apply_custom_styles_on', defaultMessage: 'You can apply custom styles on the web version of this server.' }) }, rows: 10 },
       { key: 'mascot', kind: 'upload', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.mascot', defaultMessage: 'Custom mascot (legacy)' }) }, get hint() { return t({ id: 'mastodon.simple_form.hints.form_admin_settings.mascot', defaultMessage: 'Overrides the illustration in the advanced web interface.' }) } },
+      { key: 'background', kind: 'upload', get label() { return t({ id: 'eunha.admin.settings.background', defaultMessage: 'Background' }) }, get hint() { return t({ id: 'eunha.admin.settings.background_hint', defaultMessage: 'WEBP, PNG, GIF or JPG. Drawn behind the columns of the advanced layout, as large as the window.' }) } },
     ],
   },
 }

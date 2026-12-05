@@ -96,7 +96,7 @@ async fn test_hosted_instance_hides_the_server() {
 async fn test_hosting_provider_credit() {
     let ctx = TestContext::new("srv-no-host").await;
     let body = json_ok(ctx.api.get("/api/eunha/v1/instance", None).await).await;
-    assert_eq!(body, json!({"hosting_provider": null}));
+    assert_eq!(body, json!({"hosting_provider": null, "background": null}));
 
     let ctx = TestContext::with_config("srv-host", |config| {
         config.instance.hosted = true;
@@ -110,7 +110,7 @@ async fn test_hosting_provider_credit() {
     let body = json_ok(ctx.api.get("/api/eunha/v1/instance", None).await).await;
     assert_eq!(
         body,
-        json!({"hosting_provider": {"name": "eunha space", "url": "https://eunha.space/"}})
+        json!({"hosting_provider": {"name": "eunha space", "url": "https://eunha.space/"}, "background": null})
     );
 
     // A link that is not a web address is not offered.
@@ -124,6 +124,6 @@ async fn test_hosting_provider_credit() {
     let body = json_ok(ctx.api.get("/api/eunha/v1/instance", None).await).await;
     assert_eq!(
         body,
-        json!({"hosting_provider": {"name": "Somewhere", "url": null}})
+        json!({"hosting_provider": {"name": "Somewhere", "url": null}, "background": null})
     );
 }

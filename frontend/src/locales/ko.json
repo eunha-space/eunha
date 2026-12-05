@@ -465,6 +465,8 @@
   "eunha.admin.settings.allow_external_websites_to_see_your": "외부 웹사이트가 이 서버를 트래픽 출처로 볼 수 있게 허용",
   "eunha.admin.settings.allow_this_server_to_be_recommended": "이 서버가 추천되도록 허용",
   "eunha.admin.settings.an_hour_after_an_account_is": "계정이 준비되고 한 시간 뒤, 계정 주인에게 시작하기 체크리스트, 팔로우할 계정, 유행 중인 해시태그를 이메일로 보냅니다.",
+  "eunha.admin.settings.background": "배경",
+  "eunha.admin.settings.background_hint": "WEBP, PNG, GIF 또는 JPG. 고급 레이아웃의 칼럼 뒤에 창 크기로 그려집니다.",
   "eunha.admin.settings.control_how_user_generated_content_is": "사용자가 만든 콘텐츠를 이 서버에 어떻게 저장할지 정합니다.",
   "eunha.admin.settings.counts_of_locally_published_posts_active": "로컬에서 게시된 게시물 수, 활성 사용자 수, 새 가입 수를 주 단위로 집계한 것입니다.",
   "eunha.admin.settings.customize_the_web_interface": "웹 인터페이스를 꾸밉니다.",
