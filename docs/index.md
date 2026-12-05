@@ -52,7 +52,7 @@ Mastodon compatibility
     [federating with a live Mastodon](./mastodon/federation-testing.md): the
     harnesses that check eunha against upstream.
  -  [Deliberate divergences](./mastodon/divergences.md) from Mastodon, and what
-    is [outstanding from 5.0.0-rc.3](./mastodon/5.0.0-rc.3.md).
+    is [outstanding from 5.0.0](./mastodon/5.0.0.md).
 
 
 Design

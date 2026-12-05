@@ -1,6 +1,6 @@
 [package]
 name = "eunha"
-version = "0.2.0+mastodon.5.0.0-rc.3"
+version = "0.2.0+mastodon.5.0.0"
 edition = "2021"
 license = "AGPL-3.0-only"
 default-run = "eunha"
@@ -132,18 +132,18 @@ md-5 = "0.10"
 reqwest = { version = "0.13", features = ["json", "query", "form"] }
 
 # ActivityPub vocabulary (typed activity construction)
-ojak-vocab = "0.1"
+ojak-vocab = "0.1.1"
 # The JSON-LD contexts Linked Data Signatures are made over.
-ojak-jsonld = "0.1"
+ojak-jsonld = "0.1.1"
 # The framework: serving, the inbox, signatures (`ojak::sig`), and queued
 # delivery, with its queue in `eunha.ojak_queue`.
-ojak = { version = "0.1", features = ["metrics"] }
-ojak-postgres = "0.1"
+ojak = { version = "0.1.1", features = ["metrics"] }
+ojak-postgres = "0.1.1"
 # ojak's cache (keys, activities seen, JSON-LD contexts) in each instance's
 # own Redis namespace.
-ojak-redis = "0.1"
+ojak-redis = "0.1.1"
 # Serving what other servers fetch (src/api/ap/serving.rs).
-ojak-axum = "0.1"
+ojak-axum = "0.1.1"
 
 # Raising the process's open-file limit (src/open_files.rs)
 libc = "0.2"
@@ -234,7 +234,7 @@ base64 = "0.22"
 chrono = "0.4"
 # The checks every ojak queue backend has to pass, run against the table
 # eunha's migrations build.
-ojak = { version = "0.1", features = ["testing"] }
+ojak = { version = "0.1.1", features = ["testing"] }
 reqwest = { version = "0.13", features = ["json", "multipart", "query", "form"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net"] }
 tokio-tungstenite = "0.26"

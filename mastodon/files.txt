@@ -1,4 +1,4 @@
-# v5.0.0-rc.3
+# v5.0.0
 app/chewy/accounts_index.rb
 app/chewy/concerns/datetime_clamping_concern.rb
 app/chewy/instances_index.rb
@@ -1803,6 +1803,7 @@ lib/generators/post_deployment_migration/USAGE
 lib/generators/post_deployment_migration/post_deployment_migration_generator.rb
 lib/generators/post_deployment_migration/templates/migration.erb
 lib/json-canonicalization/floats_fix.rb
+lib/json-ld/safe_rdf.rb
 lib/linter/haml_middle_dot.rb
 lib/linter/rubocop_middle_dot.rb
 lib/mastodon/cli/accounts.rb

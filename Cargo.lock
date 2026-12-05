@@ -2130,7 +2130,7 @@ dependencies = [
 
 [[package]]
 name = "eunha"
-version = "0.2.0+mastodon.5.0.0-rc.3"
+version = "0.2.0+mastodon.5.0.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -4198,9 +4198,9 @@ dependencies = [
 
 [[package]]
 name = "ojak"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e73d174fc497934040fe1acdf639ce14847dd4d572738b1bf320de8993ae345d"
+checksum = "c50d8fd7bf904c6c60384f293175a8f0f08ec19b807d642964e699ba81e69ece"
 dependencies = [
  "base64 0.23.1",
  "bs58",
@@ -4226,9 +4226,9 @@ dependencies = [
 
 [[package]]
 name = "ojak-axum"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "91821541d686e57ed91a985aff11b367ed0d85f4f316ba29cece83e403cc9ba9"
+checksum = "493453a869f571e66c3632ce1e10304e0cba2cbaf0c8b209c9e1e0b848cb10d1"
 dependencies = [
  "axum",
  "ojak",
@@ -4236,9 +4236,9 @@ dependencies = [
 
 [[package]]
 name = "ojak-jsonld"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4b4b8b4337de23e58eadaec577a52d57c34b7010a75f764c20aaf2aa3eba2493"
+checksum = "a909bebe5ff948a5d428f0ab15bb67603b6a2c67949d9cf16296f878045a4c69"
 dependencies = [
  "iri-string",
  "serde_json",
@@ -4247,9 +4247,9 @@ dependencies = [
 
 [[package]]
 name = "ojak-postgres"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0954191ba368afba37c973328606079cf64ad4e42c691f5222f768596cdaed5"
+checksum = "614264e57d1b730d8bff6dbb53863fb3989ff60224d915c14ac537b8db869dd4"
 dependencies = [
  "ojak",
  "serde_json",
@@ -4258,9 +4258,9 @@ dependencies = [
 
 [[package]]
 name = "ojak-redis"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd03b2fc94d72542af0eb88ed80ad7b3ef25f6c539726d1646cbfa9458e406fd"
+checksum = "6b66176464e584630be6b11c335dd5085474d5ee40fd349443c79c16da3029e1"
 dependencies = [
  "ojak",
  "redis",
@@ -4269,9 +4269,9 @@ dependencies = [
 
 [[package]]
 name = "ojak-sig"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5761ada85d83c1b9c9bce578b1b422e11470a1f2a9494e04c1e81188a257ca4"
+checksum = "821a4899c567b33263e260e90c90815784c254972024567e20954911cb859c45"
 dependencies = [
  "base64 0.23.1",
  "bs58",
@@ -4291,9 +4291,9 @@ dependencies = [
 
 [[package]]
 name = "ojak-vocab"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d48eaf7a508be54825eede793aa2f886e07aed2ced5f492b8cb2030107df84c1"
+checksum = "5e8c9e9f7e5aa0615ae15435c95849619fd47f36b12ddeb77985de261e257ed1"
 dependencies = [
  "iri-string",
  "ojak-jsonld",

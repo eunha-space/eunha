@@ -520,6 +520,35 @@ async fn test_search_resolves_a_local_status_url() {
     );
 }
 
+/// A URL whose scheme is not in lower case is still resolved, as Mastodon
+/// 5.0 matches `url_query?` without regard to case.
+#[tokio::test]
+async fn test_search_resolves_a_url_with_an_uppercase_scheme() {
+    let ctx = TestContext::new("search-url-uppercase").await;
+
+    let status = ctx
+        .api
+        .post_status(&ctx.alice_token, "findable however it is spelt", "public")
+        .await;
+    let url = status["url"].as_str().expect("status has a url");
+    let url = format!("HttPs{}", url.strip_prefix("https").expect("an https URL"));
+
+    let body: Value = ctx
+        .api
+        .get(
+            &format!("/api/v2/search?q={url}&resolve=true"),
+            Some(&ctx.alice_token),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+
+    let statuses = body["statuses"].as_array().unwrap();
+    assert_eq!(statuses.len(), 1, "{body}");
+    assert_eq!(statuses[0]["id"], status["id"]);
+}
+
 /// A local status resolves from its ActivityPub URI as well as its web URL:
 /// both are routes we serve. The URI is built here rather than read off the
 /// status, because `convert::local_domain` is a process-wide `OnceLock` and a
