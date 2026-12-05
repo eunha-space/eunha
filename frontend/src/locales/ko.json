@@ -1,4 +1,6 @@
 {
+  "account.mute_boosts": "@{name}의 부스트 뮤트",
+  "account.unmute_boosts": "@{name}의 부스트 뮤트 해제",
   "account.view_profile": "프로필 보기",
   "column.domain_blocks": "차단한 도메인",
   "compose.cancel_modal.body": "이미 작성 중인 초안이 있습니다. 어떻게 할까요?",
@@ -1128,11 +1130,9 @@
   "eunha.status_card.favourite": "좋아요",
   "eunha.status_card.filtered": "필터됨: {filters}",
   "eunha.status_card.follow_hashtags": "해시태그 팔로우",
-  "eunha.status_card.hide_boosts_from_this_account": "이 계정의 부스트 숨기기",
   "eunha.status_card.pin_to_profile": "프로필에 고정",
   "eunha.status_card.pinned_to_your_profile": "프로필에 고정했습니다.",
   "eunha.status_card.report_post": "게시물 신고",
-  "eunha.status_card.show_boosts_from_this_account": "이 계정의 부스트 보기",
   "eunha.status_card.show_edit_history": "수정 내역 보기",
   "eunha.status_card.translated_from": "{lang}에서 번역됨",
   "eunha.status_card.translating": "번역하는 중…",

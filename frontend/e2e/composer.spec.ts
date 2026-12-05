@@ -340,7 +340,7 @@ test('the composer rejects an oversized attachment before uploading', async ({ p
   expect(uploads).toBe(0)
 })
 
-test('post menus update hashtag follows and boost preferences', async ({ page }) => {
+test('post menus update hashtag follows, boost preferences and mutes', async ({ page }) => {
   await signedIn(page, [{ ...privateStatus, tags: [{ name: 'eunha', url: '/tags/eunha' }] }])
   let followingTag = false
   const tag = () => ({ name: 'eunha', url: '/tags/eunha', history: [], following: followingTag })
@@ -349,18 +349,28 @@ test('post menus update hashtag follows and boost preferences', async ({ page })
     followingTag = true
     return route.fulfill({ json: tag() })
   })
+  const sageRelationship = { id: sage.id, following: true, showing_reblogs: true, muting: false }
   await page.route('**/api/v1/accounts/relationships?*', (route) =>
-    route.fulfill({ json: [{ id: sage.id, following: true, showing_reblogs: true }] }),
+    route.fulfill({ json: [sageRelationship] }),
   )
+  await page.route('**/api/v1/accounts/3/mute', (route) => {
+    sageRelationship.muting = true
+    return route.fulfill({ json: sageRelationship })
+  })
   await page.route('**/api/v1/accounts/3/follow', (route) => {
     expect(route.request().postDataJSON()).toMatchObject({ reblogs: false })
-    return route.fulfill({ json: { id: sage.id, following: true, showing_reblogs: false } })
+    sageRelationship.showing_reblogs = false
+    return route.fulfill({ json: sageRelationship })
   })
 
   await page.goto('/')
   await page.getByRole('button', { name: 'More', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Hide boosts from this account' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Show boosts from this account' })).toBeVisible()
+  await page.getByRole('menuitem', { name: /^Mute boosts from @/ }).click()
+  await expect(page.getByRole('menuitem', { name: /^Unmute boosts from @/ })).toBeVisible()
+  await page.getByRole('menuitem', { name: /^Mute @/ }).click()
+  await expect(page.getByText(/^Muted @.*still mention you and react to your posts/)).toBeVisible()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: /^Unmute @/ })).toBeVisible()
 
   await page.getByRole('menuitem', { name: 'Follow hashtags' }).hover()
   await page.getByRole('menuitem', { name: 'Follow #eunha', exact: true }).click()

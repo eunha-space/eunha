@@ -11,6 +11,7 @@ import {
   MoreHorizontal,
   Pencil,
   Pin,
+  Repeat2,
   Trash2,
   UserPlus,
   VolumeX,
@@ -80,8 +81,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
 import { Input } from '@/components/ui/input.tsx'
-import { Label } from '@/components/ui/label.tsx'
-import { Switch } from '@/components/ui/switch.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { useAnimatedHeader, useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { FeedSkeleton, LinesSkeleton, ProfileSkeleton } from '@/components/skeletons.tsx'
@@ -814,6 +813,8 @@ export default function Profile() {
           reblogs: !rel.showingReblogs,
         }),
       )
+    } catch (e) {
+      toast.error(errorMessage(e))
     } finally {
       setRelationshipBusy(false)
     }
@@ -889,6 +890,14 @@ export default function Profile() {
             >
               <MessageCircle /> {t({ id: 'account.menu.message', defaultMessage: 'Message' })}
             </DropdownMenuItem>
+            {rel.following && (
+              <DropdownMenuItem
+                onClick={toggleReblogs}
+                disabled={relationshipBusy}
+              >
+                <Repeat2 /> {rel.showingReblogs ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute boosts from @{name}' }, { name: account.username }) : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute boosts from @{name}' }, { name: account.username })}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onClick={toggleMute}
               disabled={relationshipBusy}
@@ -1211,17 +1220,6 @@ export default function Profile() {
                   <p className="text-muted-foreground max-w-64 text-right text-xs">
                     {t({ id: 'eunha.profile.this_account_has_blocked_you', defaultMessage: 'This account has blocked you.' })}
                   </p>
-                )}
-                {rel.following && (
-                  <Label className="text-xs font-normal">
-                    <Switch
-                      size="sm"
-                      checked={rel.showingReblogs}
-                      onCheckedChange={toggleReblogs}
-                      disabled={relationshipBusy}
-                    />
-                    {t({ id: 'account.filters.boosts_toggle', defaultMessage: 'Show boosts' })}
-                  </Label>
                 )}
               </div>
             )}
