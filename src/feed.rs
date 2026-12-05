@@ -469,15 +469,16 @@ async fn attach_self_threads(db: &PgPool, statuses: &mut [Candidate]) {
 /// so a reply in somebody else's conversation, or in a group's, reaches
 /// them as soon as its author answers their own reply in it. eunha follows
 /// X instead: a self-reply goes in only as the continuation of a thread that
-/// is wholly the author's, and only to those who follow everyone its replies
-/// address (`divergences.toml`, `self-reply-home-feed`).
+/// is wholly the author's, and only to those who follow everyone the thread
+/// addresses (`divergences.toml`, `self-reply-home-feed`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct SelfThread {
     /// Every post above it is its author's, all of them are known, and the
     /// top one neither replies to anyone nor opens by mentioning anyone.
     pub own: bool,
-    /// Whom the replies of the thread (not its top post) mention, other than
-    /// the author.
+    /// Whom the thread addresses, other than its author: the accounts its
+    /// replies mention that its top post does not, and the groups any of its
+    /// posts mention.
     pub addressees: Vec<i64>,
 }
 
@@ -544,7 +545,8 @@ pub(crate) async fn self_threads(
         chains.entry(r.start).or_default().push(r);
     }
     let mut threads: HashMap<i64, SelfThread> = HashMap::new();
-    let mut replies: Vec<i64> = Vec::new();
+    // For each thread of the author's own: its top post and its replies.
+    let mut own_chains: Vec<(i64, i64, i64, Vec<i64>)> = Vec::new();
     for (start, mut chain) in chains {
         chain.sort_by_key(|r| r.depth);
         let Some(top) = chain.last() else { continue };
@@ -553,7 +555,8 @@ pub(crate) async fn self_threads(
             && (top.depth >= SELF_THREAD_DEPTH
                 || (top.in_reply_to_id.is_none() && !top.reply && !leading.contains_key(&top.id)));
         if own {
-            replies.extend(chain[..chain.len() - 1].iter().map(|r| r.id));
+            let replies = chain[..chain.len() - 1].iter().map(|r| r.id).collect();
+            own_chains.push((start, author, top.id, replies));
         }
         threads.insert(
             start,
@@ -563,34 +566,56 @@ pub(crate) async fn self_threads(
             },
         );
     }
-    if !replies.is_empty() {
-        // Which reply belongs to which thread: every reply above `start` up to
-        // its top post, the top post left out.
-        let mut thread_of: HashMap<i64, Vec<i64>> = HashMap::new();
-        for r in &rows {
-            if threads.get(&r.start).is_some_and(|t| t.own) {
-                thread_of.entry(r.id).or_default().push(r.start);
+    if own_chains.is_empty() {
+        return Ok(threads);
+    }
+
+    // Whom each post of those threads mentions, and which of them are groups.
+    let chain_ids: Vec<i64> = own_chains
+        .iter()
+        .flat_map(|(_, _, top, replies)| std::iter::once(*top).chain(replies.iter().copied()))
+        .collect();
+    let mut mentioned: HashMap<i64, Vec<(i64, bool)>> = HashMap::new();
+    for m in sqlx::query!(
+        r#"SELECT m.status_id, m.account_id, COALESCE(a.actor_type = 'Group', false) AS "group!"
+           FROM mentions m JOIN accounts a ON a.id = m.account_id
+           WHERE m.status_id = ANY($1) AND NOT m.silent"#,
+        &chain_ids,
+    )
+    .fetch_all(db)
+    .await?
+    {
+        mentioned
+            .entry(m.status_id)
+            .or_default()
+            .push((m.account_id, m.group));
+    }
+    let mentions_of = |id: i64| mentioned.get(&id).into_iter().flatten().copied();
+
+    for (start, author, top, replies) in own_chains {
+        // The top post's own mentions are what Mastodon's composer fills each
+        // reply under it with, so they address no one; a mention a reply adds
+        // does, and so does a group anywhere in the thread, whose posts are
+        // its conversation.
+        let carried: HashSet<i64> = mentions_of(top).map(|(id, _)| id).collect();
+        let mut addressees: Vec<i64> = Vec::new();
+        let added = replies
+            .iter()
+            .flat_map(|&id| mentions_of(id))
+            .filter(|(id, _)| !carried.contains(id))
+            .map(|(id, _)| id);
+        let groups = std::iter::once(top)
+            .chain(replies.iter().copied())
+            .flat_map(mentions_of)
+            .filter(|&(_, group)| group)
+            .map(|(id, _)| id);
+        for id in added.chain(groups) {
+            if id != author && !addressees.contains(&id) {
+                addressees.push(id);
             }
         }
-        for m in sqlx::query!(
-            "SELECT m.status_id, m.account_id, s.account_id AS author
-             FROM mentions m JOIN statuses s ON s.id = m.status_id
-             WHERE m.status_id = ANY($1) AND NOT m.silent",
-            &replies,
-        )
-        .fetch_all(db)
-        .await?
-        {
-            if m.account_id == m.author {
-                continue;
-            }
-            for start in thread_of.get(&m.status_id).into_iter().flatten() {
-                if let Some(t) = threads.get_mut(start) {
-                    if !t.addressees.contains(&m.account_id) {
-                        t.addressees.push(m.account_id);
-                    }
-                }
-            }
+        if let Some(t) = threads.get_mut(&start) {
+            t.addressees = addressees;
         }
     }
     Ok(threads)

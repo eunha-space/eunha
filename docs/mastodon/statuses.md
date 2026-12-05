@@ -124,7 +124,7 @@ Replies in the home feed
 
 A followee's reply reaches a follower's home feed and lists as Mastodon's
 `FeedManager#filter_from_home` has it, a reply to an account the follower
-follows or to the follower themself, with two differences taken from X's
+follows or to the follower themself, with these differences taken from X's
 Following timeline:
 
  -  A reply that mentions the follower reaches them, whomever it answers.
@@ -133,11 +133,14 @@ Following timeline:
     them are known here, and the top one neither replies to anyone nor opens
     with a mention. Mastodon lets in every reply to oneself, so the author's
     answer to their own reply in somebody else's conversation, or in a
-    group's, reached all of their followers. Even in a thread of their own,
-    a reply that mentions someone the follower does not follow, such as the
-    group a post on a Misskey-family server was sent to, stays out: it is
-    addressed to them, as an X reply is to whoever it is “replying to”. Only
-    the replies' mentions count, not the top post's.
+    group's, reached all of their followers.
+ -  Even in a thread of their own, a reply stays out when the thread
+    addresses someone the follower does not follow, as an X reply is
+    addressed to whoever it is “replying to”: an account a reply mentions
+    that the top post does not, or a group any of the thread's posts
+    mention, such as the one a post on a Misskey-family server was sent to.
+    The top post's own mentions do not count, because Mastodon's composer
+    fills every reply under it with them.
 
 A thread is read 64 posts up; one of the author's own longer than that is
 taken for one. The author always sees their own posts. See

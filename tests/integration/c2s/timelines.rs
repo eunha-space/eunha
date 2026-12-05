@@ -553,6 +553,48 @@ async fn check_thread_rule(name: &str, warm: bool) {
     )
     .await;
 
+    // Bob's thread names Carol, and each reply keeps the mention Mastodon's
+    // composer fills in: it is still a thread of his own, and goes in.
+    let naming = ctx
+        .api
+        .post_status(
+            &ctx.bob_token,
+            &format!("a great talk by @{carol}"),
+            "public",
+        )
+        .await;
+    let carried = reply(
+        ctx.bob_token.clone(),
+        format!("@{carol} more on it"),
+        naming["id"].as_str().unwrap().to_owned(),
+    )
+    .await;
+
+    // A thread sent to a group is the group's conversation: it stays out.
+    let (club_id, _) = crate::helpers::seed_user(
+        &ctx.db,
+        &ctx.domain,
+        &format!("club{}", if warm { "w" } else { "c" }),
+        &format!("club{}@test.invalid", if warm { "w" } else { "c" }),
+    )
+    .await;
+    sqlx::query("UPDATE accounts SET actor_type = 'Group' WHERE id = $1")
+        .bind(club_id)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    let club = format!("club{}", if warm { "w" } else { "c" });
+    let to_club = ctx
+        .api
+        .post_status(&ctx.bob_token, &format!("news for @{club}"), "public")
+        .await;
+    let in_club = reply(
+        ctx.bob_token.clone(),
+        format!("@{club} and more"),
+        to_club["id"].as_str().unwrap().to_owned(),
+    )
+    .await;
+
     // Bob answers Carol, mentioning Alice: it goes in.
     let mentioning = reply(
         ctx.bob_token.clone(),
@@ -586,6 +628,14 @@ async fn check_thread_rule(name: &str, warm: bool) {
     assert!(
         ids.contains(&mentioning.as_str()),
         "{name}: a reply mentioning Alice"
+    );
+    assert!(
+        ids.contains(&carried.as_str()),
+        "{name}: a reply keeping its thread's mention"
+    );
+    assert!(
+        !ids.contains(&in_club.as_str()),
+        "{name}: a reply in a group's thread"
     );
 }
 

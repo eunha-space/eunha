@@ -2531,7 +2531,8 @@ eunha = """
 A reply to its author's own post goes into a follower's home feed and lists \
 only when every post above it is the author's and known here, the top one \
 replies to no one and opens with no mention, and the follower follows \
-everyone the thread's replies mention. A reply that mentions the follower goes \
+everyone the thread addresses: the accounts its replies mention that the top \
+post does not, and the groups any of its posts mention. A reply that mentions the follower goes \
 in whomever it answers. The web client's home timeline gathers the loaded \
 posts of a thread of one's own into one row showing its first three."""
 why = "An author answering their own reply in someone else's conversation, or in a group's, put the middle of a conversation the follower is not part of into their home feed. X's Following timeline shows a reply only when it is addressed to the reader or continues a thread that is wholly its author's, and people expect that."

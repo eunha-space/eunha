@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT m.status_id, m.account_id, s.account_id AS author\n             FROM mentions m JOIN statuses s ON s.id = m.status_id\n             WHERE m.status_id = ANY($1) AND NOT m.silent",
+  "query": "SELECT m.status_id, m.account_id, COALESCE(a.actor_type = 'Group', false) AS \"group!\"\n           FROM mentions m JOIN accounts a ON a.id = m.account_id\n           WHERE m.status_id = ANY($1) AND NOT m.silent",
   "describe": {
     "columns": [
       {
@@ -27,14 +27,9 @@
       },
       {
         "ordinal": 2,
-        "name": "author",
-        "type_info": "Int8",
-        "origin": {
-          "Table": {
-            "table": "statuses",
-            "name": "account_id"
-          }
-        }
+        "name": "group!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -45,8 +40,8 @@
     "nullable": [
       false,
       false,
-      false
+      null
     ]
   },
-  "hash": "d7d3e41db5f6455eed0cc4d1cce8fd99ae4be9d0ded6edafbe38f64e9651bc17"
+  "hash": "ac6bf1ecb0418551196f7bada41d9b933de4d6a3413611db60c879bd5edfbee8"
 }
