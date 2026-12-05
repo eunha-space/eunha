@@ -48,3 +48,13 @@ and caches those contexts in Redis. An activity accepted on its Linked Data
 signature is read in its verified, normalized form. See [the inbox] for
 verification details and [Shared Redis](../operating/redis.md) for cache
 configuration.
+
+As Mastodon 5.0 does (GHSA-5j82-r5fw-73xp), a Linked Data signature is
+refused on a document that could read differently as JSON than as the RDF it
+signs: one describing a node in two places, one with a typed value under a
+term, or one holding a statement RDF cannot, such as a relative IRI or a
+blank node as a predicate, which canonicalization would otherwise drop from
+what the signature covers. A term no context defines is a blank node under
+ActivityStreams' `@vocab`, so it counts. eunha's own activities define every
+term they use, and carry the data integrity context with a proof, so they
+still sign.

@@ -101,13 +101,43 @@ async fn test_entries_are_distinct_and_filled_in() {
 #[tokio::test]
 async fn test_versions_are_coherent() {
     for d in divergence::all() {
-        let parse = |v: &str| -> Vec<u32> { v.split('.').filter_map(|p| p.parse().ok()).collect() };
         assert!(
-            parse(&d.since) <= parse(&d.reviewed_for),
+            release_order(&d.since) <= release_order(&d.reviewed_for),
             "divergence `{}` was introduced against {} but reviewed for {}",
             d.id,
             d.since,
             d.reviewed_for
         );
     }
+}
+
+/// A release's place in order, as semver has it: by its numbers, then a
+/// prerelease (`5.0.0-beta.1`, `5.0.0-rc.3`) before the release it leads to.
+fn release_order(version: &str) -> (Vec<u32>, bool, Vec<(u32, String)>) {
+    let (core, prerelease) = match version.split_once('-') {
+        Some((core, prerelease)) => (core, Some(prerelease)),
+        None => (version, None),
+    };
+    let numbers = core.split('.').filter_map(|p| p.parse().ok()).collect();
+    // A field that is a number sorts before one that is not.
+    let fields = prerelease
+        .map(|p| {
+            p.split('.')
+                .map(|field| match field.parse::<u32>() {
+                    Ok(n) => (n, String::new()),
+                    Err(_) => (u32::MAX, field.to_owned()),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    (numbers, prerelease.is_none(), fields)
+}
+
+#[test]
+fn releases_are_ordered_as_semver_orders_them() {
+    assert!(release_order("5.0.0-beta.1") < release_order("5.0.0-rc.3"));
+    assert!(release_order("5.0.0-rc.2") < release_order("5.0.0-rc.3"));
+    assert!(release_order("5.0.0-rc.3") < release_order("5.0.0"));
+    assert!(release_order("4.7.6") < release_order("5.0.0-beta.1"));
+    assert!(release_order("4.7.10") > release_order("4.7.9"));
 }

@@ -491,6 +491,12 @@ async fn try_remove_from_remote_reach(
         if let Some(obj) = activity.get_mut("object").and_then(|o| o.as_object_mut()) {
             obj.insert("atomUri".to_string(), serde_json::json!(status_uri));
         }
+        // `DeleteNoteSerializer`'s `context_extensions :atom_uri`. Without it
+        // `atomUri` is a blank node under ActivityStreams' `@vocab`, and a
+        // Linked Data signature over a blank-node predicate is refused, as
+        // Mastodon 5.0 refuses it.
+        activity["@context"] =
+            crate::api::ap::context_helper::serialized_context(&["activitystreams"], &["atom_uri"]);
         (activity, None)
     } else {
         return Ok(());

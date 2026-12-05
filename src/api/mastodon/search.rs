@@ -120,7 +120,8 @@ pub async fn search(
     // the `rel="alternate"` link when what answers is a page rather than an
     // object, so a server that serves its objects from a different path than
     // its pages resolves like any other.
-    if resolve && (query.starts_with("http://") || query.starts_with("https://")) {
+    // The scheme is matched in any case, as `%r{\Ahttps?://}i` matches it.
+    if resolve && url_query(&query) {
         if offset == 0 {
             resolve_url_into(&state, &query, viewer_id, search_type, &mut results).await?;
         }
@@ -221,6 +222,15 @@ pub async fn search(
 
 /// `url_resource_results`: what the URL names, when it is of the type asked
 /// for.
+/// Whether `query` starts with `http://` or `https://`, in any case.
+fn url_query(query: &str) -> bool {
+    ["http://", "https://"].iter().any(|scheme| {
+        query
+            .get(..scheme.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(scheme))
+    })
+}
+
 async fn resolve_url_into(
     state: &AppState,
     query: &str,
