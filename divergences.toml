@@ -925,7 +925,7 @@ Misskey lets an instance set the picture its deck is drawn over, and it is \
 the largest part of an instance's look that its palette does not cover."""
 evidence = "tests/integration/c2s/server_admin/mod.rs"
 since = "5.0.0-rc.3"
-reviewed_for = "5.0.0-rc.3"
+reviewed_for = "5.0.0"
 
 [[divergence]]
 id = "emoji-reactions"
