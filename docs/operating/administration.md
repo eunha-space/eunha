@@ -40,6 +40,14 @@ Paperclip stores it and rendered in Mastodon's styles: the thumbnail at
 size, the favicon at 16, 32 and 48 pixels.
 `DELETE /api/v1/admin/site_uploads/:id` removes one.
 
+eunha adds a fifth, `background`, kept as it was given: its web client draws
+it behind the advanced layout's columns, as large as the window, as Misskey
+draws an instance's background (`site-background`). It is offered as
+`background` by `/api/eunha/v1/instance`, not by Mastodon's instance API.
+The thumbnail is shown as the server's banner at the top of the About page
+and, to a visitor who is not signed in, in the rail, as Mastodon's web client
+shows it.
+
 With no thumbnail uploaded, the instance API names the web frontend's own
 picture, `/images/preview.png`, and describes it, where Mastodon names and
 describes its mascots; with no app icon, it names the frontend's
@@ -86,6 +94,7 @@ last on its own.
 | `status_page_url`                                                | `/api/v2/instance`'s `configuration.urls.status`                                                 |
 | `thumbnail`, `thumbnail_description`                             | the instance thumbnail                                                                           |
 | `app_icon`, `favicon`                                            | the instance's icons, and the web client's favicon                                               |
+| `background`                                                     | the picture behind the advanced layout (eunha's own)                                             |
 | `custom_css`                                                     | `/custom.css`, linked from every page of the web client                                          |
 | `theme_color`                                                    | the web client's palette until a member chooses one, and nodeinfo's `themeColor`; see below      |
 | `allow_referrer_origin`                                          | the web client's `Referrer-Policy`                                                               |

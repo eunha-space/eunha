@@ -42,6 +42,8 @@ export interface AdminSettings {
   thumbnail: SiteUpload | null
   thumbnail_description: string
   mascot: SiteUpload | null
+  /** eunha's own: drawn behind the advanced layout's columns. */
+  background: SiteUpload | null
   trends: boolean
   trendable_by_default: boolean
   show_domain_blocks: 'disabled' | 'users' | 'all'

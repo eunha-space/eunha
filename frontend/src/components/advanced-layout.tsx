@@ -6,6 +6,7 @@ import { isSortable, useSortable } from '@dnd-kit/react/sortable'
 import { arrayMove } from '@dnd-kit/helpers'
 
 import { getToken } from '../auth.ts'
+import { getSiteBackground } from '../api.ts'
 import { cn } from '@/lib/utils.ts'
 import { PANES, paneTitle, readPanes, writePanes, type PaneId } from '../lib/panes.ts'
 import { TopBar } from '@/components/top-bar.tsx'
@@ -171,6 +172,23 @@ export function AdvancedLayout() {
     document.documentElement.dataset.layout = 'advanced'
     return () => {
       delete document.documentElement.dataset.layout
+    }
+  }, [])
+
+  // The instance's background, drawn behind the columns as Misskey draws its
+  // own: the stylesheet takes it from `--site-background`.
+  useEffect(() => {
+    let cancelled = false
+    const root = document.documentElement
+    getSiteBackground().then((url) => {
+      if (cancelled || !url) return
+      root.style.setProperty('--site-background', `url(${JSON.stringify(url)})`)
+      root.dataset.siteBackground = ''
+    })
+    return () => {
+      cancelled = true
+      root.style.removeProperty('--site-background')
+      delete root.dataset.siteBackground
     }
   }, [])
 

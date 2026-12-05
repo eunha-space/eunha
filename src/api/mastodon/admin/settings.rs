@@ -54,6 +54,8 @@ const KEYS: &[(&str, Kind)] = &[
     ("thumbnail", Kind::Upload),
     ("thumbnail_description", Kind::Text),
     ("mascot", Kind::Upload),
+    // eunha's own (`site_uploads::VARS`).
+    ("background", Kind::Upload),
     ("trends", Kind::Boolean),
     ("trendable_by_default", Kind::Boolean),
     ("show_domain_blocks", Kind::Text),

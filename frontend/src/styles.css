@@ -371,6 +371,20 @@
     left: var(--adv-left, 1rem);
   }
 
+  /* The instance's background (`site_uploads`' `background`), behind the
+     advanced layout's columns. The panes are cards and stay legible on it;
+     the rail is given a ground of its own so its links do too. */
+  html[data-layout='advanced'][data-site-background] body {
+    background-image: var(--site-background);
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+  }
+
+  html[data-layout='advanced'][data-site-background] .sidebar-frame {
+    @apply bg-sidebar/90 my-3 h-[calc(100vh-1.5rem)] rounded-lg border backdrop-blur;
+  }
+
   /* Server-sanitized HTML: a post, a bio, an announcement. Preflight strips
      the margins and markers off everything `MASTODON_STRICT` lets through, so
      a list arrived as bare lines and paragraphs ran together. These put back

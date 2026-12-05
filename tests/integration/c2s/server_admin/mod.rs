@@ -584,6 +584,50 @@ async fn test_site_uploads() {
         .ends_with("/images/preview.png"));
 }
 
+/// eunha's own background upload is kept as it was given and offered to
+/// the web client by `/api/eunha/v1/instance`, which Mastodon's instance
+/// API knows nothing of.
+#[tokio::test]
+async fn test_site_background() {
+    let ctx = TestContext::new("srv-site-background").await;
+    make_admin(&ctx).await;
+    let before = json_ok(ctx.api.get("/api/eunha/v1/instance", None).await).await;
+    assert_eq!(before["background"], Value::Null);
+
+    let form = reqwest::multipart::Form::new().part(
+        "background",
+        reqwest::multipart::Part::bytes(png(80, 50))
+            .file_name("sky.png")
+            .mime_str("image/png")
+            .unwrap(),
+    );
+    let settings = json_ok(
+        ctx.api
+            .http
+            .patch(ctx.api.url("/api/v1/admin/settings"))
+            .header("host", &ctx.api.host)
+            .bearer_auth(&ctx.alice_token)
+            .multipart(form)
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    let background = &settings["background"];
+    assert_eq!(background["meta"], json!({"width": 80, "height": 50}));
+    let url = background["url"].as_str().unwrap();
+    assert!(
+        url.contains("/site_uploads/files/") && url.contains("/original/"),
+        "{url}"
+    );
+
+    let extras = json_ok(ctx.api.get("/api/eunha/v1/instance", None).await).await;
+    assert_eq!(extras["background"], url);
+    // Mastodon's instance API is as it was.
+    let v2 = json_ok(ctx.api.get("/api/v2/instance", None).await).await;
+    assert!(v2.get("background").is_none());
+}
+
 /// The content retention periods drive the vacuum: remote posts and cached
 /// remote media past them are forgotten, local ones never are.
 #[tokio::test]

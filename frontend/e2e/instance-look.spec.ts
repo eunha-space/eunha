@@ -1,0 +1,101 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// What the instance looks like beyond its palette: its banner (Mastodon's
+// thumbnail) on the About page and in a visitor's rail, and the background
+// its administrators uploaded behind the advanced layout. Every request is
+// stubbed.
+const instance = {
+  domain: 'example.invalid',
+  title: 'Example',
+  version: '0.2.0 (compatible; Mastodon 4.7.3)',
+  source_url: 'https://github.com/limeburst/eunha',
+  description: 'A place.',
+  usage: { users: { active_month: 4 } },
+  thumbnail: { url: '/media/banner.svg', description: 'Stars over a hill' },
+  icon: [],
+  languages: ['en'],
+  configuration: {},
+  registrations: { enabled: true, approval_required: false },
+  contact: { email: 'admin@example.invalid', account: null },
+  rules: [],
+  api_versions: {},
+}
+
+// `lib/panes.ts`'s switch for the advanced layout.
+const ENABLED_KEY = 'eunha:panes'
+
+async function stub(page: Page, background: string | null) {
+  await page.route('**/api/v2/instance', (r) => r.fulfill({ json: instance }))
+  await page.route('**/api/eunha/v1/instance', (r) =>
+    r.fulfill({ json: { hosting_provider: null, background } }),
+  )
+  await page.route('**/media/*', (r) =>
+    r.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="63"><rect width="120" height="63" fill="#287da8" /></svg>',
+    }),
+  )
+}
+
+test('the banner leads the About page and a visitor’s rail', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await stub(page, null)
+  await page.goto('/about')
+  const banners = page.getByRole('img', { name: 'Stars over a hill' })
+  // One in the rail, one at the top of the page.
+  await expect(banners).toHaveCount(2)
+  for (const banner of await banners.all()) {
+    await expect(banner).toHaveAttribute('src', '/media/banner.svg')
+  }
+})
+
+test('a member’s rail leaves the banner to the About page', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await stub(page, null)
+  await signIn(page)
+  await page.goto('/about')
+  await expect(page.getByRole('img', { name: 'Stars over a hill' })).toHaveCount(1)
+})
+
+async function signIn(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({ json: { id: '1', username: 'alice', acct: 'alice', display_name: 'Alice', avatar: '', source: { privacy: 'public' } } }),
+  )
+  await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/notifications**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+}
+
+const backgroundImage = (page: Page) =>
+  page.evaluate(() => getComputedStyle(document.body).backgroundImage)
+
+test('the advanced layout is drawn over the instance’s background', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await stub(page, '/media/sky.svg')
+  await signIn(page)
+  await page.addInitScript((key) => localStorage.setItem(key, 'on'), ENABLED_KEY)
+  await page.goto('/')
+  await expect(page.locator('.advanced-pane').first()).toBeVisible()
+  await expect.poll(() => backgroundImage(page)).toContain('/media/sky.svg')
+  await expect(page.locator('.sidebar-frame')).toHaveCSS('border-top-left-radius', /px/)
+
+  // A page outside the layout is drawn over the theme alone.
+  await page.getByRole('link', { name: 'About' }).first().click()
+  await expect(page.locator('.advanced-pane')).toHaveCount(0)
+  expect(await backgroundImage(page)).toBe('none')
+})
+
+test('no background, no picture', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await stub(page, null)
+  await signIn(page)
+  await page.addInitScript((key) => localStorage.setItem(key, 'on'), ENABLED_KEY)
+  await page.goto('/')
+  await expect(page.locator('.advanced-pane').first()).toBeVisible()
+  expect(await backgroundImage(page)).toBe('none')
+})

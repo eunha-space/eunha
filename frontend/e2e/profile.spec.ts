@@ -123,7 +123,7 @@ test('a profile can be muted, and says what a mute does', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Following' })).toBeVisible()
 
   await page.getByRole('button', { name: 'More actions for @bob' }).click()
-  await page.getByRole('menuitem', { name: 'Mute' }).click()
+  await page.getByRole('menuitem', { name: 'Mute', exact: true }).click()
 
   // The confirmation names the limits of the mute rather than just reporting it.
   await expect(
@@ -136,7 +136,45 @@ test('a profile can be muted, and says what a mute does', async ({ page }) => {
     page.getByText(/Muted — their posts are hidden from your timelines/),
   ).toBeVisible()
   await page.getByRole('button', { name: 'More actions for @bob' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Unmute' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Unmute', exact: true })).toBeVisible()
+})
+
+test("a followed profile's boosts are muted from its menu", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+
+  let showingReblogs = true
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: account }),
+  )
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+    route.fulfill({ json: { ...account, id: '1', username: 'alice', acct: 'alice' } }),
+  )
+  await page.route('**/api/v1/accounts/relationships**', (route) =>
+    route.fulfill({ json: [{ ...relationship(false), showing_reblogs: showingReblogs }] }),
+  )
+  await page.route('**/api/v1/accounts/2/statuses**', (route) =>
+    route.fulfill({ json: [] }),
+  )
+  await page.route('**/api/v1/accounts/2/follow', async (route) => {
+    expect(route.request().postDataJSON()).toMatchObject({ reblogs: !showingReblogs })
+    showingReblogs = !showingReblogs
+    await route.fulfill({ json: { ...relationship(false), showing_reblogs: showingReblogs } })
+  })
+
+  await page.goto('/@bob')
+  await expect(page.getByRole('button', { name: 'Following' })).toBeVisible()
+  // The setting is in the menu, not a switch beside the follow button.
+  await expect(page.getByRole('switch', { name: 'Show boosts' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'More actions for @bob' }).click()
+  await page.getByRole('menuitem', { name: 'Mute boosts from @bob' }).click()
+  expect(showingReblogs).toBe(false)
+
+  await page.getByRole('button', { name: 'More actions for @bob' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Unmute boosts from @bob' })).toBeVisible()
 })
 
 test('blocking a profile asks first, and says what the block undoes', async ({
@@ -293,7 +331,7 @@ test('a remote profile links to its original page', async ({ page }) => {
   await expect(original).toHaveAttribute('href', 'https://remote.example/@carol')
   await expect(original).toHaveAttribute('target', '_blank')
   // Signed out, there is nothing else to do with the account here.
-  await expect(page.getByRole('menuitem', { name: 'Mute' })).toBeHidden()
+  await expect(page.getByRole('menuitem', { name: 'Mute', exact: true })).toBeHidden()
 })
 
 test('a local profile has no original page to link to', async ({ page }) => {

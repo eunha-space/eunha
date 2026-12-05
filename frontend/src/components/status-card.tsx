@@ -19,15 +19,17 @@ import {
   Star,
   Trash2,
   Languages,
+  VolumeX,
 } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import {
   deleteStatus,
-  getRelationship,
+  getRelationships,
   getStatus,
   getStatusSource,
   setFollow,
+  setMute,
   getTranslationLanguages,
   translateStatus,
   setBookmark,
@@ -96,23 +98,64 @@ function TagFollowItem({ name, token }: { name: string; token: string }) {
   )
 }
 
-function BoostPreferenceItem({ accountId, token }: { accountId: string; token: string }) {
-  const [showing, setShowing] = useState<boolean>()
+// The author's and the booster's relationships, fetched when the menu opens:
+// muting is offered for the post's author, and hiding boosts for the account
+// whose boost put the post here (the author, when it is not a boost) if the
+// reader follows it, as the profile's menu offers both.
+function RelationshipItems({
+  author,
+  booster,
+  token,
+}: {
+  author: mastodon.v1.Account
+  booster: mastodon.v1.Account
+  token: string
+}) {
+  const meId = getMeId()
+  const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>()
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     let active = true
-    getRelationship(accountId, token).then((relationship) => {
-      if (active && relationship?.following) setShowing(relationship.showingReblogs)
+    const ids = [...new Set([author.id, booster.id])].filter((id) => id !== meId)
+    if (!ids.length) return
+    getRelationships(ids, token).then((list) => {
+      if (active) setRelationships(Object.fromEntries(list.map((r) => [r.id, r])))
     }).catch(() => {})
     return () => { active = false }
-  }, [accountId, token])
+  }, [author.id, booster.id, meId, token])
 
-  if (showing === undefined) return null
-  const toggle = async () => {
+  if (!relationships) return null
+  const authorRel = author.id !== meId ? relationships[author.id] : undefined
+  const boosterRel = booster.id !== meId ? relationships[booster.id] : undefined
+  const update = (relationship: mastodon.v1.Relationship) =>
+    setRelationships((current) => ({ ...current, [relationship.id]: relationship }))
+
+  // Muting is about the timeline, not the person: a muted account can still
+  // mention you and react to your posts (the
+  // `mute-does-not-silence-replies-to-me` divergence), so the toast says so,
+  // as the profile's does.
+  const toggleMute = async () => {
+    if (!authorRel) return
+    const muting = !authorRel.muting
     setBusy(true)
     try {
-      const relationship = await setFollow(accountId, token, true, { reblogs: !showing })
-      setShowing(relationship.showingReblogs)
+      update(await setMute(author.id, token, muting))
+      toast.success(
+        muting
+          ? t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: author.acct })
+          : t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: author.acct }),
+      )
+    } catch (e) {
+      toast.error(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const toggleReblogs = async () => {
+    if (!boosterRel?.following) return
+    setBusy(true)
+    try {
+      update(await setFollow(booster.id, token, true, { reblogs: !boosterRel.showingReblogs }))
     } catch {
       toast.error(t({ id: 'eunha.status_card.could_not_update_boost_preference', defaultMessage: 'Could not update boost preference' }))
     } finally {
@@ -120,9 +163,24 @@ function BoostPreferenceItem({ accountId, token }: { accountId: string; token: s
     }
   }
   return (
-    <DropdownMenuItem disabled={busy} closeOnClick={false} onClick={toggle}>
-      <Repeat2 /> {showing ? t({ id: 'eunha.status_card.hide_boosts_from_this_account', defaultMessage: 'Hide boosts from this account' }) : t({ id: 'eunha.status_card.show_boosts_from_this_account', defaultMessage: 'Show boosts from this account' })}
-    </DropdownMenuItem>
+    <>
+      {boosterRel?.following && (
+        <DropdownMenuItem disabled={busy} closeOnClick={false} onClick={toggleReblogs}>
+          <Repeat2 />{' '}
+          {boosterRel.showingReblogs
+            ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute boosts from @{name}' }, { name: booster.username })
+            : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute boosts from @{name}' }, { name: booster.username })}
+        </DropdownMenuItem>
+      )}
+      {authorRel && (
+        <DropdownMenuItem disabled={busy} onClick={toggleMute}>
+          <VolumeX />{' '}
+          {authorRel.muting
+            ? t({ id: 'account.unmute', defaultMessage: 'Unmute @{name}' }, { name: author.username })
+            : t({ id: 'account.mute', defaultMessage: 'Mute @{name}' }, { name: author.username })}
+        </DropdownMenuItem>
+      )}
+    </>
   )
 }
 
@@ -287,7 +345,7 @@ export function StatusCard({
     status.quote && 'quotedStatus' in status.quote ? status.quote.quotedStatus : null
   const canRevokeQuote =
     !!token && !isOwn && !!quotedPost && quotedPost.account.id === getMeId()
-  const boostAccountId = boostedBy?.id ?? status.account.id
+  const booster = boostedBy ?? status.account
   const hasMenu = isOwn || !!remoteUrl || canReport || canRevokeQuote
 
   useEffect(() => {
@@ -551,8 +609,13 @@ export function StatusCard({
                   <MoreHorizontal className="size-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  {menuOpen && token && getMeId() !== boostAccountId && (
-                    <BoostPreferenceItem key={boostAccountId} accountId={boostAccountId} token={token} />
+                  {menuOpen && token && (
+                    <RelationshipItems
+                      key={`${status.account.id}:${booster.id}`}
+                      author={status.account}
+                      booster={booster}
+                      token={token}
+                    />
                   )}
                   {token && !!status.tags?.length && (
                     <DropdownMenuSub>
