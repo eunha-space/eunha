@@ -949,6 +949,7 @@
   "eunha.messages.no_messages_yet_a_message_you": "아직 메시지가 없습니다. 보내거나 받은 메시지가 여기에 표시됩니다.",
   "eunha.messages.sign_in_to_read_your_messages": "메시지를 읽으려면 로그인하세요.",
   "eunha.messages.unread": "읽지 않음",
+  "eunha.messages.write_a_message": "메시지 쓰기",
   "eunha.messages.you": "나",
   "eunha.navigation.federated": "연합",
   "eunha.navigation.feeds": "피드",

@@ -176,7 +176,7 @@ test('a message thread opens at its newest message', async ({ page }) => {
   const order = await page.getByText(/^message \d+$/).allTextContents()
   expect(order.at(0)).toBe('message 1')
   expect(order.at(-1)).toBe('message 30')
-  await expect(page.getByRole('button', { name: 'Reply', exact: true }).last()).toBeInViewport()
+  await expect(page.getByRole('textbox', { name: 'Write a message' })).toBeInViewport()
 })
 
 const mention = (who: typeof bob) => ({ id: who.id, username: who.username, acct: who.acct, url: who.url })
@@ -265,7 +265,7 @@ test('a message bubble can be edited', async ({ page }) => {
   await bubble.hover()
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
-  const box = page.getByRole('textbox').last()
+  const box = page.locator('textarea:not([aria-label="Write a message"])')
   await expect(box).toHaveValue('@bob see you at 3')
   await box.fill('@bob see you at 4')
   await page.getByRole('button', { name: 'Save' }).click()
@@ -302,4 +302,50 @@ test('a message puts its media outside the bubble and its text under it', async 
   expect(textBox!.y).toBeGreaterThan(imageBox!.y)
   expect(await image.evaluate((el) => !!el.closest('[data-bubble]'))).toBe(false)
   expect(await text.evaluate((el) => !!el.closest('[data-bubble]'))).toBe(true)
+})
+
+// A thread is answered where it is read, as in a chat: the box at the foot
+// sends on Enter, to the people the thread goes to, without showing their
+// handles. A bubble's Reply points the box at that message instead.
+test('a message thread is answered from the box at its foot', async ({ page }) => {
+  await signedIn(page)
+  const thread = [
+    { ...status('1', 'x', 'direct', bob), created_at: '2026-01-01T09:00:00.000Z', mentions: [mention(me)],
+      content: `<p>${atHtml(me)} lunch?</p>` },
+    { ...status('2', 'x', 'direct', bob), created_at: '2026-01-01T09:01:00.000Z', mentions: [mention(me)],
+      content: `<p>${atHtml(me)} or dinner</p>` },
+  ]
+  await page.route('**/api/v1/statuses/2/context', (r) =>
+    r.fulfill({ json: { ancestors: thread.slice(0, 1), descendants: [] } }),
+  )
+  await page.route('**/api/v1/statuses/2', (r) => r.fulfill({ json: thread[1] }))
+  const sent: Record<string, unknown>[] = []
+  await page.route('**/api/v1/statuses', async (r) => {
+    sent.push(r.request().postDataJSON())
+    await r.fulfill({ json: { ...status('9', 'x', 'direct', me), mentions: [mention(bob)] } })
+  })
+
+  await page.goto('/@bob/2')
+  const box = page.getByRole('textbox', { name: 'Write a message' })
+  await expect(box).toHaveValue('')
+  await box.fill('dinner')
+  await box.press('Enter')
+  await expect.poll(() => sent.length).toBe(1)
+  expect(sent[0]).toMatchObject({ status: '@bob dinner', visibility: 'direct', in_reply_to_id: '2' })
+  await expect(box).toHaveValue('')
+
+  // Shift+Enter is a new line, not a send.
+  await box.fill('line one')
+  await box.press('Shift+Enter')
+  expect(sent.length).toBe(1)
+
+  await box.fill('')
+  await page.locator('[data-message="1"]').hover()
+  await page.getByRole('button', { name: 'Reply', exact: true }).first().click()
+  await expect(page.getByText('Bob: lunch?')).toBeVisible()
+  await expect(box).toBeFocused()
+  await box.fill('yes')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect.poll(() => sent.length).toBe(2)
+  expect(sent[1]).toMatchObject({ status: '@bob yes', in_reply_to_id: '1' })
 })

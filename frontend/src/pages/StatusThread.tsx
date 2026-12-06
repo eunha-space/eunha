@@ -7,7 +7,8 @@ import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
-import { isOneConversation, MessageList, readerId } from '@/components/message-bubble.tsx'
+import { excerpt, isOneConversation, MessageList, readerId } from '@/components/message-bubble.tsx'
+import { MessageComposer } from '@/components/message-composer.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { ArrowLeft, Pencil, Users } from 'lucide-react'
@@ -93,6 +94,10 @@ export default function StatusThread() {
     return all.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   }, [direct, status, context])
   const latest = messages.at(-1)
+  // The message the box at the foot answers, when the reader picked one with
+  // a bubble's Reply; otherwise the newest.
+  const [answeringId, setAnsweringId] = useState<string | null>(null)
+  const answering = messages.find((m) => m.id === answeringId)
 
   useEffect(() => {
     if (!direct || !contextDone || pin === pinned.current) return
@@ -150,7 +155,7 @@ export default function StatusThread() {
                 messages={messages}
                 token={token ?? ''}
                 focusedId={status.id}
-                onReply={(replyTo) => openCompose({ replyTo, onPosted: reloadAndPin })}
+                onReply={(replyTo) => setAnsweringId(replyTo.id === latest?.id ? null : replyTo.id)}
               />
             ) : (
               <>
@@ -181,13 +186,24 @@ export default function StatusThread() {
 
         {token && latest && (
           <div className="bg-background/85 sticky bottom-0 z-20 mt-auto border-t py-3 backdrop-blur">
-            <Button
-              className="w-full"
-              variant="outline"
-              onClick={() => openCompose({ replyTo: latest, onPosted: reloadAndPin })}
-            >
-              <Pencil /> {t({ id: 'status.reply', defaultMessage: 'Reply' })}
-            </Button>
+            <MessageComposer
+              token={token}
+              replyTo={answering ?? latest}
+              quoting={
+                answering
+                  ? (answering.account.id === readerId()
+                      ? t({ id: 'eunha.messages.you', defaultMessage: 'You' })
+                      : answering.account.displayName || answering.account.username) +
+                    ': ' +
+                    excerpt(answering.content)
+                  : undefined
+              }
+              onCancelQuoting={() => setAnsweringId(null)}
+              onPosted={() => {
+                setAnsweringId(null)
+                reloadAndPin()
+              }}
+            />
           </div>
         )}
       </div>

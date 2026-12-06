@@ -405,7 +405,7 @@ const timeLabel = (iso: string) =>
 // one name above and one avatar and time below, as chat windows draw them.
 const RUN_GAP_MS = 5 * 60_000
 
-function excerpt(html: string): string {
+export function excerpt(html: string): string {
   const el = document.createElement('div')
   el.innerHTML = stripLeadingMentions(html)
   return (el.textContent ?? '').replace(/\s+/g, ' ').trim()

@@ -107,7 +107,7 @@ function SuggestionEmoji({ emoji }: { emoji: AnyEmoji }) {
 // and de-duplicated. Without these handles in the body the server — which
 // derives mentions by parsing @handles from the text — creates no mention row
 // for the author, so they never get a reply/mention notification.
-function statusToTextMentions(
+export function statusToTextMentions(
   status: mastodon.v1.Status,
   meId: string | null,
 ): string {
