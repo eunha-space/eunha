@@ -10,7 +10,7 @@ import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { isOneConversation, MessageList, readerId } from '@/components/message-bubble.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { ArrowLeft, LockOpen, Pencil, Users } from 'lucide-react'
+import { ArrowLeft, Pencil, Users } from 'lucide-react'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
@@ -145,10 +145,6 @@ export default function StatusThread() {
           <FeedSkeleton count={3} />
         ) : (
           <>
-            <p className="text-muted-foreground mb-2 flex items-start gap-1.5 text-xs">
-              <LockOpen className="mt-0.5 size-3.5 shrink-0" />
-              {t({ id: 'eunha.messages.messages_are_not_end_to_end', defaultMessage: 'Messages are not end-to-end encrypted. Don\'\'t share anything here you wouldn\'\'t share with the servers involved.' })}
-            </p>
             {isOneConversation(messages) ? (
               <MessageList
                 messages={messages}

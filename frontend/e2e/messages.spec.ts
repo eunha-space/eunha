@@ -118,7 +118,6 @@ test('the messages page lists conversations and marks the unread ones', async ({
   await expect(page.getByText('older thread')).toBeVisible()
   // Exactly one of the two is unread.
   await expect(page.getByLabel('Unread')).toHaveCount(1)
-  await expect(page.getByText(/not end-to-end encrypted/)).toBeVisible()
 })
 
 // The regression that matters: the account's default visibility loads a moment
@@ -275,8 +274,9 @@ test('a message bubble can be edited', async ({ page }) => {
   expect(sent?.status).toBe('@bob see you at 4')
 })
 
-// As in a chat, a picture comes first and what was said about it under it.
-test('a message bubble puts its text under its media', async ({ page }) => {
+// As in a chat, a picture stands on its own, outside the bubble, and what
+// was said about it goes in a bubble under it.
+test('a message puts its media outside the bubble and its text under it', async ({ page }) => {
   await signedIn(page)
   const withPhoto = {
     ...status('3', 'look at this', 'direct', bob), mentions: [mention(me)],
@@ -300,4 +300,6 @@ test('a message bubble puts its text under its media', async ({ page }) => {
   const imageBox = await image.boundingBox()
   const textBox = await text.boundingBox()
   expect(textBox!.y).toBeGreaterThan(imageBox!.y)
+  expect(await image.evaluate((el) => !!el.closest('[data-bubble]'))).toBe(false)
+  expect(await text.evaluate((el) => !!el.closest('[data-bubble]'))).toBe(true)
 })

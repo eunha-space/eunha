@@ -945,7 +945,6 @@
   "eunha.media_attachments.view_image_attachment": "첨부 이미지 보기",
   "eunha.messages.audience_changes": "이 대화의 모든 메시지가 모두에게 보내진 것은 아니라서, 게시물로 표시합니다.",
   "eunha.messages.delete_conversation_with": "{name} 님과의 대화 삭제",
-  "eunha.messages.messages_are_not_end_to_end": "메시지는 종단간 암호화되지 않습니다. 관련된 서버에 공유하지 않을 내용은 여기에 쓰지 마세요.",
   "eunha.messages.no_messages_left": "이 스레드에 남은 메시지가 없습니다.",
   "eunha.messages.no_messages_yet_a_message_you": "아직 메시지가 없습니다. 보내거나 받은 메시지가 여기에 표시됩니다.",
   "eunha.messages.sign_in_to_read_your_messages": "메시지를 읽으려면 로그인하세요.",

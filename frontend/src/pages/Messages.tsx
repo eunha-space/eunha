@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { LockOpen, Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { deleteConversation, getConversations, markConversationRead } from '../api.ts'
@@ -188,11 +188,6 @@ export function MessagesFeed() {
 
   return (
     <>
-      <p className="text-muted-foreground mb-3 flex items-start gap-1.5 text-xs">
-        <LockOpen className="mt-0.5 size-3.5 shrink-0" />
-        {t({ id: 'eunha.messages.messages_are_not_end_to_end', defaultMessage: 'Messages are not end-to-end encrypted. Don\'\'t share anything here you wouldn\'\'t share with the servers involved.' })}
-      </p>
-
       {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
       <div className="space-y-1">
         {conversations === null && !feed.error && (

@@ -264,38 +264,65 @@ export function MessageBubble({
     )
   }
 
+  const hasMedia = expanded && status.mediaAttachments.length > 0
+  const hasCard = status.mediaAttachments.length === 0 && !status.quote && !!status.card
+  const hasBody = expanded && (hasText || !!status.poll || hasCard || !!status.quote)
+  const bubbleClass = cn(
+    'min-w-0 max-w-full space-y-2 rounded-2xl px-3 py-2 text-sm',
+    mine
+      ? 'bg-primary text-primary-foreground [&_a]:text-primary-foreground rounded-br-md [&_a]:underline'
+      : 'bg-muted rounded-bl-md [&_a]:text-primary [&_a]:underline',
+  )
+  const edited = (inBubble: boolean) =>
+    status.editedAt && (
+      <Link
+        to={`${threadPath}/history`}
+        className={cn(
+          'block text-xs no-underline hover:underline',
+          mine && inBubble ? 'text-primary-foreground/70' : 'text-muted-foreground',
+        )}
+      >
+        {t({ id: 'eunha.status_card.edited', defaultMessage: '(edited)' })}
+      </Link>
+    )
+
   return (
     <div className={cn('group flex items-end gap-1', mine && 'flex-row-reverse')}>
+      {/* As in a chat, a picture stands on its own, outside any bubble, and
+          the words go in a bubble under it. A content warning is a bubble of
+          its own above both, since it covers both. */}
       <div
         data-message={status.id}
         className={cn(
-          'min-w-0 max-w-[80%] space-y-2 rounded-2xl px-3 py-2 text-sm',
-          mine
-            ? 'bg-primary text-primary-foreground [&_a]:text-primary-foreground rounded-br-md [&_a]:underline'
-            : 'bg-muted rounded-bl-md [&_a]:text-primary [&_a]:underline',
-          focused && 'ring-ring ring-2 ring-offset-2 ring-offset-background',
+          'flex min-w-0 max-w-[80%] flex-col gap-1',
+          mine ? 'items-end' : 'items-start',
+          focused && 'ring-ring rounded-2xl ring-2 ring-offset-2 ring-offset-background',
         )}
       >
         {status.spoilerText && (
-          <AnimateEmoji className={cn('text-xs', mine ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
-            <span>
-              <EmojiText text={status.spoilerText} emojis={status.emojis} />
-            </span>
-            <button
-              type="button"
-              onClick={() => setExpanded((e) => !e)}
-              className="ml-2 font-medium underline"
-            >
-              {expanded ? t({ id: 'block_modal.show_less', defaultMessage: 'Show less' }) : t({ id: 'eunha.content_warning.show_more', defaultMessage: 'Show more' })}
-            </button>
-          </AnimateEmoji>
+          <div data-bubble className={bubbleClass}>
+            <AnimateEmoji className={cn('text-xs', mine ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
+              <span>
+                <EmojiText text={status.spoilerText} emojis={status.emojis} />
+              </span>
+              <button
+                type="button"
+                onClick={() => setExpanded((e) => !e)}
+                className="ml-2 font-medium underline"
+              >
+                {expanded ? t({ id: 'block_modal.show_less', defaultMessage: 'Show less' }) : t({ id: 'eunha.content_warning.show_more', defaultMessage: 'Show more' })}
+              </button>
+            </AnimateEmoji>
+            {!hasMedia && !hasBody && edited(true)}
+          </div>
         )}
-        {expanded && (
-          <>
-            {/* As in a chat, a picture comes first and its words under it. */}
-            {status.mediaAttachments.length > 0 && (
-              <MediaAttachments attachments={status.mediaAttachments} sensitive={status.sensitive} />
-            )}
+        {hasMedia && (
+          <div className="w-80 max-w-full [&>div]:mt-0">
+            <MediaAttachments attachments={status.mediaAttachments} sensitive={status.sensitive} />
+          </div>
+        )}
+        {hasBody && (
+          <div data-bubble className={bubbleClass}>
             {hasText && (
               <PostContent
                 key={status.id}
@@ -306,20 +333,12 @@ export function MessageBubble({
               />
             )}
             {status.poll && <Poll poll={status.poll} token={token} />}
-            {status.mediaAttachments.length === 0 && !status.quote && status.card && (
-              <PreviewCard card={status.card} sensitive={status.sensitive} />
-            )}
+            {hasCard && <PreviewCard card={status.card!} sensitive={status.sensitive} />}
             {status.quote && <QuotedStatus quote={status.quote} token={token} filterContext="thread" />}
-          </>
+            {edited(true)}
+          </div>
         )}
-        {status.editedAt && (
-          <Link
-            to={`${threadPath}/history`}
-            className={cn('block text-xs no-underline hover:underline', mine ? 'text-primary-foreground/70' : 'text-muted-foreground')}
-          >
-            {t({ id: 'eunha.status_card.edited', defaultMessage: '(edited)' })}
-          </Link>
-        )}
+        {hasMedia && !hasBody && edited(false)}
       </div>
       {actions}
       {!mine && token && (

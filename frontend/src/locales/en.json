@@ -1086,7 +1086,6 @@
   "eunha.media_attachments.view_image_attachment": "View image attachment",
   "eunha.messages.audience_changes": "Not everyone here was sent every message, so this thread is shown as posts.",
   "eunha.messages.delete_conversation_with": "Delete conversation with {name}",
-  "eunha.messages.messages_are_not_end_to_end": "Messages are not end-to-end encrypted. Don''t share anything here you wouldn''t share with the servers involved.",
   "eunha.messages.no_messages_left": "No messages left in this thread.",
   "eunha.messages.no_messages_yet_a_message_you": "No messages yet. A message you send or receive shows up here.",
   "eunha.messages.sign_in_to_read_your_messages": "Sign in to read your messages.",
