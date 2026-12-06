@@ -132,7 +132,7 @@ export default function StatusThread() {
   if (direct && status) {
     const names = participantNames(messages, readerId())
     return (
-      <div className="page-frame flex flex-col">
+      <div className={cn('page-frame flex flex-col', token && latest && 'pb-0')}>
         <TopBar />
         <div className="mb-2 flex items-center gap-2">
           <Button
@@ -185,7 +185,11 @@ export default function StatusThread() {
         )}
 
         {token && latest && (
-          <div className="bg-background/85 sticky bottom-0 z-20 mt-auto border-t py-3 backdrop-blur">
+          // No rule above the box, as a chat window has none: the solid
+          // ground is what keeps messages from showing through. The frame
+          // drops its own bottom padding for it (above), so the gap under
+          // the box is the same scrolled to the end as anywhere else.
+          <div className="bg-background sticky bottom-0 z-20 mt-auto pt-3 pb-3">
             <MessageComposer
               token={token}
               replyTo={answering ?? latest}
