@@ -846,7 +846,7 @@
   "eunha.compose_audience.who_can_see_this": "Who can see this",
   "eunha.compose_audience.your_followers": "Your followers",
   "eunha.compose_audience.your_message_has_limited_visibility_if": "Your message has limited visibility. If you convert it to a post, it will switch to your default post visibility.",
-  "eunha.compose_hints.followers_reply": "You're replying to a followers-only post. People not following <b>@{acct}</b> might see your reply without the post it answers.",
+  "eunha.compose_hints.followers_reply": "Only people following <b>@{acct}</b> can see the post you're replying to.",
   "eunha.compose_modal.expand_composer": "Expand composer",
   "eunha.compose_modal.finish_or_close_your_current_draft": "Finish or close your current draft to start another.",
   "eunha.compose_modal.minimise_composer": "Minimise composer",

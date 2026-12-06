@@ -752,7 +752,7 @@ export function Compose({
         />
 
         {poll && <ComposePoll poll={poll} onChange={setPoll} onRemove={() => setPoll(undefined)} />}
-        <ComposeHints replyTo={replyTo} attachments={attachments} />
+        <ComposeHints replyTo={replyTo} visibility={visibility} attachments={attachments} />
         {languageGuess && language && languageGuess !== language && (
           <Button type="button" size="sm" variant="ghost" className="self-start"
             onClick={() => setLanguageOverride(languageGuess)}>

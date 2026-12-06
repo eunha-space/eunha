@@ -171,9 +171,20 @@ test('a reply to a followers-only post inherits its visibility and warns', async
   await page.goto('/')
 
   await page.getByRole('button', { name: 'Reply' }).first().click()
-  await expect(page.getByText(/You're replying to a followers-only post/)).toBeVisible()
+  await expect(page.getByText(/can see the post you're replying to/)).toBeVisible()
   // Upstream's `privacyPreference`: the more private of parent and default.
   await expect(audience(page)).toContainText('Sage, Your followers')
+})
+
+// Replying to one's own followers-only post reaches the same followers who
+// saw it, so the note would say nothing; Mastodon leaves it out too.
+test('a reply to your own followers-only post has no note', async ({ page }) => {
+  await signedIn(page, [{ ...privateStatus, account: me }])
+  await page.goto('/')
+
+  await page.getByRole('button', { name: 'Reply' }).first().click()
+  await expect(page.getByRole('textbox')).toBeVisible()
+  await expect(page.getByText(/can see the post you're replying to/)).toHaveCount(0)
 })
 
 // Minimising sets the composer aside without discarding it — that is the only

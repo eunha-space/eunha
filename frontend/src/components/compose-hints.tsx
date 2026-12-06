@@ -1,6 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
+import { getMeId } from '../me.ts'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
 
@@ -10,31 +11,39 @@ import { FormattedMessage } from 'react-intl'
  * Mastodon 5.0 puts these between the text and the footer: things worth
  * knowing before you post that are not errors and must not stop you posting.
  * Each one names a consequence rather than a rule.
-
+ *
+ * Two weights: something the writer can act on (alt text) is a tinted box
+ * with a warning sign; a fact about where the post lands (a followers-only
+ * parent) is a line of muted text, since there is nothing to fix.
  */
 export function ComposeHints({
   replyTo,
+  visibility,
   attachments,
 }: {
   replyTo?: mastodon.v1.Status | null
+  visibility: mastodon.v1.StatusVisibility
   attachments: mastodon.v1.MediaAttachment[]
 }) {
   const hints: { key: string; body: React.ReactNode }[] = []
+  const notes: { key: string; body: React.ReactNode }[] = []
 
-  if (replyTo?.visibility === 'private') {
-    hints.push({
+  // As Mastodon's `selectIsFollowersReply`, not for a reply to one's own
+  // post, whose readers are one's own followers already. Nor for a reply
+  // sent as a direct message: it reaches only whom it mentions, the author
+  // among them, so nobody is left reading it without its parent.
+  if (replyTo?.visibility === 'private' && replyTo.account.id !== getMeId() && visibility !== 'direct') {
+    notes.push({
       key: 'followers-reply',
       body: (
-        <>
-          <FormattedMessage
-            id="eunha.compose_hints.followers_reply"
-            defaultMessage="You're replying to a followers-only post. People not following <b>@{acct}</b> might see your reply without the post it answers."
-            values={{
-              acct: replyTo.account.acct,
-              b: (chunks) => <b className="font-semibold">{chunks}</b>,
-            }}
-          />
-        </>
+        <FormattedMessage
+          id="eunha.compose_hints.followers_reply"
+          defaultMessage="Only people following <b>@{acct}</b> can see the post you're replying to."
+          values={{
+            acct: replyTo.account.acct,
+            b: (chunks) => <b className="font-medium">{chunks}</b>,
+          }}
+        />
       ),
     })
   }
@@ -50,10 +59,15 @@ export function ComposeHints({
     })
   }
 
-  if (hints.length === 0) return null
+  if (hints.length === 0 && notes.length === 0) return null
 
   return (
     <div className="flex flex-col gap-1.5">
+      {notes.map((note) => (
+        <p key={note.key} className="text-muted-foreground px-1 text-xs">
+          {note.body}
+        </p>
+      ))}
       {hints.map((hint) => (
         <p
           key={hint.key}
