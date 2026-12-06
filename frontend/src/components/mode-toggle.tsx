@@ -27,9 +27,10 @@ const isTheme = (value: unknown): value is Theme =>
   themes.some((theme) => theme.value === value)
 
 // Light, Dark and System as one pill, the chosen one filled, cornered like
-// the account menu rather than rounded off. Signed out, it
-// sits beside the sign-in button; signed in, `ThemeMenuRow` puts the same
-// choice in the account menu.
+// the account menu rather than rounded off. It is as tall as an ordinary
+// button (h-8), so it lines up with the language button beside it when
+// signed out; signed in, `ThemeMenuRow` puts the same choice in the account
+// menu.
 export function ModeToggle() {
   const { theme, setTheme } = useTheme()
   const intl = useIntl()
@@ -45,7 +46,7 @@ export function ModeToggle() {
         const next = value.find((v) => v !== theme) ?? value[0]
         if (isTheme(next)) setTheme(next)
       }}
-      className="rounded-lg! border p-0.5"
+      className="h-8 rounded-lg! border p-[3px]"
     >
       {themes.map(({ value, label, icon: Icon }) => (
         <ToggleGroupItem
@@ -53,7 +54,7 @@ export function ModeToggle() {
           value={value}
           aria-label={intl.formatMessage(label)}
           title={intl.formatMessage(label)}
-          className="rounded-md! px-2.5 aria-pressed:bg-muted"
+          className="text-muted-foreground aria-pressed:text-foreground aria-pressed:bg-muted h-full w-8 min-w-0 rounded-[calc(var(--radius-lg)-3px)]! px-0"
         >
           <Icon />
         </ToggleGroupItem>

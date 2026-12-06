@@ -106,7 +106,6 @@ const messages = defineMessages({
   signInFailed: { id: 'eunha.account_menu.sign_in_failed', defaultMessage: 'Could not start sign-in' },
   profile: { id: 'eunha.account_menu.profile', defaultMessage: 'Profile' },
   settings: { id: 'tabs_bar.settings', defaultMessage: 'Settings' },
-  signOut: { id: 'eunha.navigation_bar.logout', defaultMessage: 'Sign out' },
   signOutOf: { id: 'eunha.account_menu.sign_out_of', defaultMessage: 'Sign out @{acct}' },
   switchAccount: { id: 'eunha.account_menu.switch_account', defaultMessage: 'Switch account' },
   signIn: { id: 'sign_in_banner.sign_in', defaultMessage: 'Sign in' },
@@ -431,9 +430,20 @@ function AccountCard({
   )
 }
 
-function RailFooter({ domain, onNavigate }: { domain: string; onNavigate?: () => void }) {
+// The server's name and its About page, under everything else. Signed in it
+// is inset to line up with the account card's avatar; signed out, with the
+// edge of the controls above it.
+function RailFooter({
+  domain,
+  inset = true,
+  onNavigate,
+}: {
+  domain: string
+  inset?: boolean
+  onNavigate?: () => void
+}) {
   return (
-    <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 px-2 text-xs">
+    <p className={cn('text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs', inset && 'px-2')}>
       <span className="truncate">{domain}</span>
       <Link to="/about" onClick={onNavigate} className="no-underline hover:underline">
         <FormattedMessage {...messages.footerAbout} />
@@ -442,47 +452,48 @@ function RailFooter({ domain, onNavigate }: { domain: string; onNavigate?: () =>
   )
 }
 
-function AuthButton({
-  token,
-  size = 'sm',
-}: {
-  token: string | null
-  size?: React.ComponentProps<typeof Button>['size']
-}) {
-  if (token) {
-    return (
-      <Button
-        variant="ghost"
-        size={size}
-        onClick={async () => {
-          await logout()
-          clearMe()
-          location.assign('/')
-        }}
-      >
-        <LogOut /> <FormattedMessage {...messages.signOut} />
-      </Button>
-    )
-  }
-  return (
-    <Button size={size} onClick={() => beginLogin()}>
-      <LogIn /> <FormattedMessage {...messages.signIn} />
-    </Button>
-  )
-}
-
+// A visitor's two ways in, stacked full width and shaped like New post, which
+// takes their place once signed in. Creating an account leads while the
+// server takes sign-ups; otherwise signing in is the only way in, and leads.
 // The sign-up form is a server page, as Mastodon's is, so apps and links
 // made for Mastodon reach the same one.
-function SignUpButton({ className }: { className?: string }) {
+function SignedOutActions({
+  registrationsOpen,
+  className,
+}: {
+  registrationsOpen: boolean
+  className?: string
+}) {
   return (
-    <Button className={className} onClick={() => window.location.assign('/auth/signup')}>
-      <UserPlus /> <FormattedMessage {...messages.createAccount} />
-    </Button>
+    <div className={cn('flex flex-col gap-2', className)}>
+      {registrationsOpen && (
+        <Button size="lg" className="w-full rounded-full" onClick={() => window.location.assign('/auth/signup')}>
+          <UserPlus /> <FormattedMessage {...messages.createAccount} />
+        </Button>
+      )}
+      <Button
+        size="lg"
+        variant={registrationsOpen ? 'outline' : 'default'}
+        className="w-full rounded-full"
+        onClick={() => beginLogin()}
+      >
+        <LogIn /> <FormattedMessage {...messages.signIn} />
+      </Button>
+    </div>
   )
 }
 
-// The wide-screen rail: a fixed sidebar floating in the left margin of the
-// centered column. Shown at `md` and up (see `.sidebar-frame`).
+// A visitor's theme and language, kept in this browser. Signed in, both are
+// rows of the account menu instead.
+function VisitorPreferences() {
+  return (
+    <div className="flex items-center gap-2">
+      <ModeToggle />
+      <LanguageButton />
+    </div>
+  )
+}
+
 function DesktopRail({
   token,
   title,
@@ -569,23 +580,11 @@ function DesktopRail({
           className="mt-5 aspect-[1200/630] w-full rounded-lg border object-cover"
         />
       )}
-      {!token && registrationsOpen && <SignUpButton className="mt-4 w-full" />}
+      {!token && <SignedOutActions registrationsOpen={registrationsOpen} className="mt-4" />}
 
       <div className="mt-auto flex flex-col gap-3 pt-4">
-        {token && account ? (
-          <AccountCard account={account} />
-        ) : (
-          !token && (
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5">
-                <ModeToggle />
-                <LanguageButton />
-              </span>
-              <AuthButton token={token} />
-            </div>
-          )
-        )}
-        <RailFooter domain={domain} />
+        {token && account ? <AccountCard account={account} /> : !token && <VisitorPreferences />}
+        <RailFooter domain={domain} inset={!!token} />
       </div>
     </aside>
   )
@@ -675,18 +674,12 @@ function MobileDrawer({
           ) : (
             !token && (
               <>
-                {registrationsOpen && <SignUpButton className="w-full" />}
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5">
-                    <ModeToggle />
-                    <LanguageButton />
-                  </span>
-                  <AuthButton token={token} />
-                </div>
+                <SignedOutActions registrationsOpen={registrationsOpen} />
+                <VisitorPreferences />
               </>
             )
           )}
-          <RailFooter domain={domain} onNavigate={close} />
+          <RailFooter domain={domain} inset={!!token} onNavigate={close} />
         </div>
       </SidebarFooter>
     </Sidebar>

@@ -67,7 +67,8 @@ export function LanguageSubmenu() {
   )
 }
 
-// Signed out, beside the theme pill: the same choice, kept in this browser.
+// Signed out, beside the theme pill and as tall: the same choice, kept in
+// this browser.
 export function LanguageButton() {
   const intl = useIntl()
   return (
@@ -76,7 +77,8 @@ export function LanguageButton() {
         render={
           <Button
             variant="outline"
-            size="icon-sm"
+            size="icon"
+            className="rounded-lg"
             aria-label={intl.formatMessage(messages.language)}
             title={intl.formatMessage(messages.language)}
           />
