@@ -440,6 +440,11 @@ enum AccountsCommand {
         /// account out of every session and app.
         #[arg(long)]
         reset_password: bool,
+        /// Set the password read from standard input (one line), and sign the
+        /// account out of every session and app. Read from input rather than
+        /// given as an argument, so it never shows in a process listing.
+        #[arg(long, conflicts_with = "reset_password")]
+        password_stdin: bool,
         /// With `--tenants`, the instance the account is on, by its domain or
         /// one of its aliases.
         #[arg(long, value_name = "HOST")]
@@ -571,9 +576,17 @@ async fn run() -> anyhow::Result<()> {
                     disable_sign_in_token,
                     enable_sign_in_token,
                     reset_password,
+                    password_stdin,
                     instance,
                 },
         }) => {
+            let password = if password_stdin {
+                let mut line = String::new();
+                std::io::stdin().read_line(&mut line)?;
+                Some(line.trim_end_matches(['\n', '\r']).to_owned())
+            } else {
+                None
+            };
             let config = command_config(args.tenants.as_deref(), instance.as_deref())?;
             let state = command_state(config).await?;
             let password = accounts::modify_from_command(
@@ -591,6 +604,7 @@ async fn run() -> anyhow::Result<()> {
                     disable_sign_in_token,
                     enable_sign_in_token,
                     reset_password,
+                    password,
                 },
             )
             .await?;

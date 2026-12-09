@@ -80,6 +80,9 @@ Changing an account
  -  `--disable-2fa` turns the user's two-factor authentication off.
  -  `--reset-password` prints a new random password, and signs the account out
     of every session and app.
+ -  `--password-stdin` sets the password read from standard input, one line,
+    and signs the account out the same way. eunha's own: `tootctl` has no
+    way to choose a password, and an argument would show in `ps`.
 
 As with `tootctl`, `--disable` and `--approve` only set the user's flags: a
 disabled user's open streams stay open, and an approved one is not welcomed.

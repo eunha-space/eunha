@@ -2225,6 +2225,17 @@ since = "5.0.0-beta.1"
 reviewed_for = "5.0.0"
 
 [[divergence]]
+id = "modify-password-stdin"
+kind = "addition"
+summary = "Set a chosen password with accounts modify --password-stdin"
+mastodon = "tootctl accounts modify can only reset a password to a random one it prints."
+eunha = "accounts modify --password-stdin sets the password read from standard input, checked for Devise's 8 to 72 characters, and signs the account out everywhere as --reset-password does."
+why = "A hosting control panel lets an instance owner choose the Owner account's password instead of copying a generated one; standard input keeps it out of process listings."
+evidence = "tests/integration/surfaces/accounts_commands.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
 id = "hostname-default-site-title"
 kind = "behaviour"
 summary = "Use the web hostname as the default site title"

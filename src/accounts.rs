@@ -513,6 +513,8 @@ pub struct ModifyOptions {
     pub disable_sign_in_token: bool,
     pub enable_sign_in_token: bool,
     pub reset_password: bool,
+    /// A password to set, as `--password-stdin` read it.
+    pub password: Option<String>,
 }
 
 /// `tootctl accounts modify`: change a local user, and return the new random
@@ -542,6 +544,14 @@ pub async fn modify_from_command(
     .fetch_optional(db)
     .await?
     .ok_or_else(|| anyhow!("no user with such username"))?;
+    // Refused before anything is written, as the model's validation would.
+    if let Some(problem) = options
+        .password
+        .as_deref()
+        .and_then(|p| password_problem(p, None))
+    {
+        bail!(problem);
+    }
 
     // `UserRole.find_by(name:)`, or `--remove-role`'s nil; untouched otherwise.
     let role = match (options.role.as_deref(), options.remove_role) {
@@ -624,6 +634,9 @@ pub async fn modify_from_command(
     let password = if options.reset_password {
         Some(change_password(state, user.id).await?)
     } else {
+        if let Some(password) = &options.password {
+            set_password(state, user.id, password).await?;
+        }
         None
     };
     if options.confirm {
@@ -638,7 +651,18 @@ pub async fn modify_from_command(
 pub async fn change_password(state: &crate::state::AppState, user_id: i64) -> Result<String> {
     // `SecureRandom.hex`: 16 random bytes, written as 32 hex digits.
     let password = crate::crypto::generate_token(16);
-    let password_hash = crate::crypto::hash_password(&password)
+    set_password(state, user_id, &password).await?;
+    Ok(password)
+}
+
+/// `User#change_password!(password)`, with a password given: what
+/// [`change_password`] does after choosing one.
+pub async fn set_password(
+    state: &crate::state::AppState,
+    user_id: i64,
+    password: &str,
+) -> Result<()> {
+    let password_hash = crate::crypto::hash_password(password)
         .await
         .map_err(|e| anyhow!("hashing the password: {e}"))?;
 
@@ -671,7 +695,7 @@ pub async fn change_password(state: &crate::state::AppState, user_id: i64) -> Re
         .await;
     }
 
-    Ok(password)
+    Ok(())
 }
 
 /// Devise's `reset_password_within`.

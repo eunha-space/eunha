@@ -627,6 +627,53 @@ async fn test_modify_changes_what_it_is_asked_to() {
     assert!(missing.to_string().contains("no user with such username"));
 }
 
+/// `--password-stdin` sets the password given, after the length check a form
+/// would make, and prints none.
+#[tokio::test]
+async fn test_modify_sets_a_given_password() {
+    let ctx = TestContext::new("accounts-modify-password").await;
+    create(&ctx, owner("willow")).await.unwrap();
+    let hash = |ctx: &TestContext| {
+        let db = ctx.db.clone();
+        async move {
+            sqlx::query_scalar::<_, String>(
+                "SELECT u.encrypted_password FROM users u JOIN accounts a ON a.id = u.account_id
+                 WHERE a.username = 'willow'",
+            )
+            .fetch_one(&db)
+            .await
+            .unwrap()
+        }
+    };
+
+    let short = modify_from_command(
+        &ctx.state,
+        "willow",
+        ModifyOptions {
+            password: Some("short".into()),
+            ..ModifyOptions::default()
+        },
+    )
+    .await
+    .unwrap_err();
+    assert!(short.to_string().contains("too short"));
+
+    let printed = modify_from_command(
+        &ctx.state,
+        "willow",
+        ModifyOptions {
+            password: Some("a garden of forking paths".into()),
+            ..ModifyOptions::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(printed.is_none());
+    eunha::crypto::verify_password("a garden of forking paths", &hash(&ctx).await)
+        .await
+        .unwrap();
+}
+
 /// The email blocks hold for an account made unconfirmed, as
 /// `UserEmailValidator` does for any user not yet confirmed; a confirmed one
 /// is past them.
