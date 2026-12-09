@@ -235,6 +235,27 @@ async fn test_without_approve_an_approval_required_instance_leaves_it_pending() 
     assert!(!approved);
 }
 
+/// With `--approve`, an instance that reviews sign-ups is not asked to review
+/// the account: its first account, the Owner, is not mailed about itself.
+#[tokio::test]
+async fn test_an_approved_account_is_not_put_up_for_review() {
+    let ctx = TestContext::with_approval_required("accounts-create-no-review").await;
+    create(&ctx, owner("root")).await.unwrap();
+
+    let approved: bool = sqlx::query_scalar(
+        "SELECT u.approved FROM users u JOIN accounts a ON a.id = u.account_id
+         WHERE a.username = 'root'",
+    )
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    assert!(approved);
+    assert!(ctx
+        .mail_to("root@example.com", "up for review")
+        .await
+        .is_none());
+}
+
 /// The registration checks are bypassed, but the account's own validations are
 /// not, and nothing is written when one fails.
 #[tokio::test]

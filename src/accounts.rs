@@ -437,7 +437,8 @@ pub async fn create_from_command(
             email: &email,
             password_hash: &password_hash,
             role_id,
-            // `User#set_approved`; `--approve` comes after the save.
+            // `User#set_approved`; `--approve` comes after the save, before
+            // confirming.
             approved: crate::settings::registrations_mode(state).await.open()
                 && !crate::moderation::signup::requires_approval(state, username, &email, None)
                     .await,
@@ -471,15 +472,20 @@ pub async fn create_from_command(
         crate::fasp::events::account_created(state, account_id).await;
     }
 
+    // `--approve` before confirming, where Mastodon approves after: confirming
+    // an account not yet approved tells staff it waits for their review, and
+    // the first account, an Owner, would be told about itself
+    // (`accounts-create-approves-before-confirming` in divergences.toml).
+    // Approved first, confirming prepares it as a new user instead.
+    if options.approve {
+        approve(state, account_id).await?;
+    }
     if options.confirmed {
         // `user.confirmed_at = nil; user.mark_email_as_confirmed!`.
         confirm_user(state, user_id, false).await?;
     } else {
         // Devise's `send_on_create_confirmation_instructions`.
         send_confirmation_instructions(state, user_id).await?;
-    }
-    if options.approve {
-        approve(state, account_id).await?;
     }
 
     Ok(Created::Account(password))

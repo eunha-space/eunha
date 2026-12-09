@@ -31,14 +31,19 @@ can still be given its first account this way, and the mail waits.
 What a new account sets off
 ---------------------------
 
-With `--confirmed`, the account is confirmed straight away. One that is also
-approved is then welcomed as any new user is (`User#prepare_new_user!`): when
+With `--confirmed`, the account is confirmed straight away, after `--approve`
+has approved it. One that is approved is then welcomed as any new user is
+(`User#prepare_new_user!`): when
 the `welcome_email` setting is on, a welcome mail is queued to go an hour
 later, and everyone whose role may manage
 users is told of the sign-up with an `admin.sign_up` notification. An owner
 created on an empty instance is the only one who may, and nobody is told of
 their own sign-up, so nobody hears of it. An account not yet approved is mailed
-to those staff as a pending account instead, until `--approve` approves it.
+to those staff as a pending account instead. Mastodon approves after
+confirming, so with `--approve` on an instance that reviews sign-ups it mails
+that review request too, to the new owner among others; eunha approves first,
+and does not (`accounts-create-approves-before-confirming` in
+*divergences.toml*).
 
 Without `--confirmed`, the account waits as a Mastodon sign-up does: a `users`
 row with no `confirmed_at`, whose owner is mailed the link that confirms it.

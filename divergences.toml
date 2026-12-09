@@ -2672,3 +2672,24 @@ they identify themselves, as most servers do."""
 evidence = "tests/integration/federation/authorized_fetch.rs"
 since = "5.0.0-rc.2"
 reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "accounts-create-approves-before-confirming"
+kind = "behaviour"
+summary = "`accounts create --confirmed --approve` approves before it confirms"
+mastodon = """
+`tootctl accounts create --confirmed --approve` saves the user, confirms it, \
+then approves it. Where sign-ups need approval, confirming a new user not yet \
+approved runs `notify_staff_about_pending_account!`, so everyone who may \
+manage users is mailed that the account is up for review, moments before it \
+is approved."""
+eunha = """
+Approves first, then confirms, so confirming prepares the account as a new \
+user, as an approved sign-up is, and no review mail goes out."""
+why = """
+The account is approved by the same command: there is nothing to review. On \
+a new instance the account is the first Owner, the only one who may manage \
+users, and its first mail was about reviewing itself."""
+evidence = "tests/integration/surfaces/accounts_commands.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
