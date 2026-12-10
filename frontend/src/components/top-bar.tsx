@@ -67,6 +67,7 @@ import { firstAdminSection } from '@/lib/admin-sections.ts'
 import { PERMISSION } from '../admin-api.ts'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { DisplayName } from '@/components/emoji.tsx'
+import { RightSidebar, useRightSidebar } from '@/components/right-sidebar.tsx'
 
 // Roomier rows and a full-width pill for the current one, matching the weight
 // 5.0 gives the rail now that it carries fewer things.
@@ -588,10 +589,13 @@ function DesktopRail({
         {navGroups.map((group, index) =>
           group.id === 'more' ? (
             <div key="more" className={cn('flex flex-col gap-4', index > 0 && 'mt-4')}>
+              {/* Where the right sidebar shows, it carries these instead. */}
+              <div className="rail-more">
               <MoreMenu
                 items={group.items}
                 className={(active) => cn(navLink, 'cursor-pointer outline-none', active && activeNavLink)}
               />
+              </div>
               {token && <ComposeActions token={token} />}
             </div>
           ) : (
@@ -803,9 +807,19 @@ function TopBarInner({
   banner?: Banner
 }) {
   const { isMobile } = useSidebar()
+  const wide = useRightSidebar()
+  const access = liveFeedAccess()
 
   return (
     <>
+      {wide && (
+        <RightSidebar
+          token={token}
+          domain={domain}
+          local={canViewFeed(!!token, account, access.local)}
+          federated={canViewFeed(!!token, account, access.remote)}
+        />
+      )}
       <DesktopRail
         token={token}
         title={title}

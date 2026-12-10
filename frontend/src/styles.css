@@ -403,6 +403,40 @@
     }
   }
 
+  /* The right sidebar (components/right-sidebar.tsx), beside the centred
+     reading column (21rem either side of the middle) with the rail's
+     0.75rem gap, 18rem wide. It needs 83rem of window to fit with a 1rem
+     margin; below that, and in the advanced layout, it is not shown and
+     the rail's More menu carries the feeds and search instead. */
+  .right-sidebar {
+    display: none;
+  }
+
+  @media (min-width: 83rem) {
+    .right-sidebar {
+      position: fixed;
+      top: 0;
+      left: calc(50% + 21.75rem);
+      width: 18rem;
+      max-height: 100vh;
+      overflow-y: auto;
+      padding-block: 0.75rem;
+      display: flex;
+    }
+
+    .rail-more {
+      display: none;
+    }
+
+    html[data-layout='advanced'] .right-sidebar {
+      display: none;
+    }
+
+    html[data-layout='advanced'] .rail-more {
+      display: block;
+    }
+  }
+
   .sidebar-frame {
     @apply text-sidebar-foreground fixed top-0 hidden h-screen w-56 flex-col px-3 py-4 md:flex;
     left: max(1rem, calc(50% - 35.75rem));

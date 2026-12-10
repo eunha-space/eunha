@@ -1,0 +1,59 @@
+import { expect, test } from '@playwright/test'
+
+const acct = (id: string, a: string, n: string) => ({
+  id, acct: a, username: a.split('@')[0], display_name: n, avatar: '', avatar_static: '',
+  emojis: [], fields: [], url: '', note: '', locked: false,
+})
+const tag = (name: string, accounts = 3) => ({
+  name, url: '', following: true,
+  history: [{ day: '1', uses: '5', accounts: String(accounts) }, { day: '0', uses: '2', accounts: '2' }],
+})
+
+async function signedIn(page: import('@playwright/test').Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+  await page.route('**/api/v1/lists', (r) => r.fulfill({ json: [{ id: '1', title: 'Friends' }] }))
+  await page.route('**/api/v1/followed_tags**', (r) => r.fulfill({ json: [tag('rust')] }))
+  await page.route('**/api/v1/trends/tags**', (r) => r.fulfill({ json: [tag('eunha', 9)] }))
+  await page.route('**/api/v2/suggestions**', (r) =>
+    r.fulfill({ json: [{ source: 'global', account: acct('5', 'sohu@seoul.earth', 'Sohu') }] }))
+  await page.route('**/api/v1/accounts/relationships**', (r) =>
+    r.fulfill({ json: [{ id: '5', following: false, followed_by: false, requested: false }] }))
+}
+
+// On a wide window the feeds, search, trends and suggestions sit on the
+// right, and the rail's More menu, which held the feeds, goes.
+test('a wide window shows the right sidebar instead of More', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signedIn(page)
+  await page.goto('/')
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+  await expect(sidebar.getByRole('link', { name: 'Friends' })).toHaveAttribute('href', '/lists/1')
+  await expect(sidebar.getByRole('link', { name: '#rust' })).toBeVisible()
+  await expect(sidebar.getByText('#eunha')).toBeVisible()
+  await expect(sidebar.getByText('11 people in the past 2 days')).toBeVisible()
+  await expect(sidebar.getByRole('button', { name: /Follow/ })).toBeVisible()
+  await expect(page.locator('aside.sidebar-frame').getByRole('button', { name: 'More places' })).toBeHidden()
+
+  await sidebar.getByRole('searchbox', { name: 'Search' }).fill('hello world')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/search\?q=hello%20world$/)
+})
+
+test('a narrower window keeps More and asks for no sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  let asked = false
+  await signedIn(page)
+  await page.route('**/api/v2/suggestions**', (r) => {
+    asked = true
+    return r.fulfill({ json: [] })
+  })
+  await page.goto('/')
+  await expect(page.locator('aside.sidebar-frame').getByRole('button', { name: 'More places' })).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Sidebar' })).toHaveCount(0)
+  expect(asked).toBe(false)
+})
