@@ -77,13 +77,17 @@ test('the rail carries the timelines, and no tab strip remains', async ({ page }
 
   await page.goto('/')
   const rail = page.locator('aside')
-  for (const label of ['Home', 'Local', 'Federated', 'Messages', 'Saved']) {
+  for (const label of ['Home', 'Messages', 'Saved']) {
     await expect(rail.getByRole('link', { name: label })).toBeVisible()
   }
 
-  await rail.getByRole('link', { name: 'Local' }).click()
+  // The timelines other than home are in More.
+  const more = rail.getByRole('button', { name: 'More places' })
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Local' }).click()
   await expect(page).toHaveURL(/\/local$/)
-  await rail.getByRole('link', { name: 'Federated' }).click()
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Federated' }).click()
   await expect(page).toHaveURL(/\/public$/)
 })
 
@@ -167,14 +171,16 @@ for (const [role, permissions, shown] of [
 
     const rail = page.locator('aside')
     await expect(rail.getByRole('link', { name: 'Home' })).toBeVisible()
-    await expect(rail.getByRole('link', { name: 'Local' })).toHaveCount(shown ? 1 : 0)
-    await expect(rail.getByRole('link', { name: 'Federated' })).toHaveCount(shown ? 1 : 0)
+    await rail.getByRole('button', { name: 'More places' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Lists' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Local' })).toHaveCount(shown ? 1 : 0)
+    await expect(page.getByRole('menuitem', { name: 'Federated' })).toHaveCount(shown ? 1 : 0)
   })
 }
 
-// Signed in, the rail is a few labelled groups rather than one long run:
-// where you go most, then Feeds, then You.
-test('signed in, the rail groups its rows under Feeds and You', async ({ page }) => {
+// Signed in, the rail lists where you go most, then More with the other
+// places, then New post; Scheduled posts follows only while one waits.
+test('signed in, the rail leads with your places and folds the feeds into More', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
     localStorage.setItem('eunha:active-account', '1')
@@ -185,14 +191,40 @@ test('signed in, the rail groups its rows under Feeds and You', async ({ page })
     id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', avatar: '',
     source: { privacy: 'public' },
   } }))
+  let scheduled: unknown[] = []
+  await page.route('**/api/v1/scheduled_statuses**', (r) => r.fulfill({ json: scheduled }))
   await liveFeedAccess(page, 'public')
   await page.goto('/')
 
   const rail = page.locator('aside.sidebar-frame')
-  const links = (name?: string) =>
-    (name ? rail.getByRole('group', { name }) : rail.getByRole('group').first())
-      .getByRole('link')
-  await expect(links()).toHaveText(['Home', 'Notifications', 'Messages', 'Search', 'Explore'])
-  await expect(links('Feeds')).toHaveText(['Local', 'Federated', 'Lists', 'Hashtags'])
-  await expect(links('You')).toHaveText(['Saved', 'Scheduled posts'])
+  await expect(rail.getByRole('group').first().getByRole('link')).toHaveText([
+    'Home', 'Explore', 'Notifications', 'Messages', 'Saved', 'Profile',
+  ])
+  await expect(rail.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/@alice')
+  await rail.getByRole('button', { name: 'More places' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Search', 'Local', 'Federated', 'Lists', 'Hashtags'])
+  await page.keyboard.press('Escape')
+  await expect(rail.getByRole('link', { name: 'Scheduled posts' })).toHaveCount(0)
+
+  scheduled = [{ id: '1', scheduled_at: '2030-01-01T00:00:00Z', params: { text: 'later' }, media_attachments: [] }]
+  await page.evaluate(() => window.dispatchEvent(new Event('eunha:scheduled-changed')))
+  await expect(rail.getByRole('link', { name: 'Scheduled posts' })).toBeVisible()
+})
+
+// The account card is one button: it opens the menu, and Profile is there.
+test('the account card opens its menu instead of the profile', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: {
+    id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', avatar: '',
+    source: { privacy: 'public' },
+  } }))
+  await page.goto('/local')
+  await page.locator('aside').getByText('@alice').click()
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
+  await expect(page).toHaveURL(/\/local$/)
 })

@@ -150,7 +150,7 @@ export function AdminLayout({
       {back && (
         <Link to="/admin" className="text-muted-foreground hover:text-foreground mb-1 inline-flex items-center gap-1 text-sm no-underline">
           <ChevronLeft className="size-4" aria-hidden />
-          {t({ id: 'navigation_bar.moderation', defaultMessage: 'Moderation' })}
+          {t({ id: 'navigation_bar.administration', defaultMessage: 'Administration' })}
         </Link>
       )}
       <div className="mb-3 flex flex-wrap items-center gap-2">

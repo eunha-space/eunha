@@ -100,7 +100,7 @@ test('notification count survives a remount and a failed refresh', async ({ page
   // page asks again.
   await page.clock.fastForward(11_000)
   const refresh = page.waitForRequest('**/api/v1/notifications/unread_count**')
-  await page.locator('aside').getByRole('link', { name: 'Search', exact: true }).click()
+  await page.locator('aside').getByRole('link', { name: 'Explore', exact: true }).click()
   await refresh
   await expect(badge).toBeVisible()
   const failed = page.waitForResponse(r => r.url().includes('/notifications/unread_count') && r.status() === 500)

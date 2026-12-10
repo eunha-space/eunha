@@ -79,8 +79,8 @@ export default function AdminIndex() {
   const permission = sections[0]?.permission ?? 'manage_reports'
 
   return (
-    <AdminLayout title={t({ id: 'navigation_bar.moderation', defaultMessage: 'Moderation' })} permission={permission} back={false}>
-      <nav aria-label={t({ id: 'eunha.admin.admin_layout.moderation_sections', defaultMessage: 'Moderation sections' })} className="space-y-6">
+    <AdminLayout title={t({ id: 'navigation_bar.administration', defaultMessage: 'Administration' })} permission={permission} back={false}>
+      <nav aria-label={t({ id: 'eunha.admin.admin_layout.moderation_sections', defaultMessage: 'Administration sections' })} className="space-y-6">
         {/* The page's own title already says Moderation. */}
         <Group sections={sections.filter((s) => !isServer(s))} />
         <Group title={t({ id: 'navigation_bar.administration', defaultMessage: 'Administration' })} sections={sections.filter(isServer)} />

@@ -94,7 +94,7 @@ test('the boost button offers boosting and quoting, and quoting a found post ope
   // Quoting is no longer in the post's "More" menu.
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
   await expect(page.getByRole('menuitem', { name: 'Quote' })).toHaveCount(0)
 })
 

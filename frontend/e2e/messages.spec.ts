@@ -263,7 +263,7 @@ test('a message bubble can be edited', async ({ page }) => {
   const bubble = page.locator('[data-message="3"]')
   await expect(bubble).toHaveText('see you at 3')
   await bubble.hover()
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
   const box = page.locator('textarea:not([aria-label="Write a message"])')
   await expect(box).toHaveValue('@bob see you at 3')

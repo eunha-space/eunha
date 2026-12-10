@@ -91,7 +91,7 @@ test('the rail offers moderation only to a role that has it', async ({ page }) =
   await page.goto('/')
   const rail = page.locator('aside')
   await expect(rail.getByRole('link', { name: 'Home' })).toBeVisible()
-  await expect(rail.getByRole('link', { name: 'Moderation' })).toHaveCount(0)
+  await expect(rail.getByRole('link', { name: 'Administration' })).toHaveCount(0)
 })
 
 test('a moderator opens the report queue from the sections and works a report', async ({ page }) => {
@@ -116,10 +116,10 @@ test('a moderator opens the report queue from the sections and works a report', 
   })
 
   await page.goto('/')
-  await page.locator('aside').getByRole('link', { name: 'Moderation' }).click()
+  await page.locator('aside').getByRole('link', { name: 'Administration' }).click()
   // `/admin` lists what this role may open: no dashboard, but the reports.
   await expect(page).toHaveURL(/\/admin$/)
-  const sections = page.getByRole('navigation', { name: 'Moderation sections' })
+  const sections = page.getByRole('navigation', { name: 'Administration sections' })
   await expect(sections.getByRole('link', { name: 'Dashboard' })).toHaveCount(0)
   await sections.getByRole('link', { name: 'Reports' }).click()
   await expect(page).toHaveURL(/\/admin\/reports$/)

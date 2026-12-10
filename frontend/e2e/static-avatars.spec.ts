@@ -39,7 +39,7 @@ test('your own avatar in the rail holds still until hovered', async ({ page }) =
   // Cached by an earlier version, before the still avatar was stored.
   const requested = await signIn(page, 0, { id: '1', acct: 'alice', displayName: 'Alice', avatar: '/media/alice.gif' })
   await page.goto('/')
-  const card = page.locator('aside').getByRole('link', { name: /Alice/ })
+  const card = page.locator('aside').getByRole('button', { name: 'Account menu' })
   const image = card.locator('img')
   await expect(image).toHaveAttribute('src', '/media/alice.png')
   expect(requested).not.toContain('/media/alice.gif')

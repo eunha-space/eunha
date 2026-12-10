@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import {
   Bell,
@@ -30,7 +30,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
 import { getCachedInstance, getInstance } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, switchAccount } from '../auth.ts'
 import { clearMe, getMeAccount, loadMe, type MeAccount } from '../me.ts'
-import { Button } from '@/components/ui/button.tsx'
+import { Button, buttonVariants } from '@/components/ui/button.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import {
   DropdownMenu,
@@ -46,6 +46,7 @@ import { LanguageButton, LanguageSubmenu } from '@/components/language-menu.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useAvailableInvites } from '../hooks/use-available-invites.ts'
 import { useUnreadConversations } from '../hooks/use-unread-conversations.ts'
+import { useHasScheduled } from '../hooks/use-has-scheduled.ts'
 import { useOpenRegistrations } from '../hooks/use-open-registrations.ts'
 import { useUnreadNotifications } from '../hooks/use-unread-notifications.ts'
 import {
@@ -53,7 +54,6 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -89,11 +89,11 @@ const messages = defineMessages({
   saved: { id: 'eunha.tabs_bar.saved', defaultMessage: 'Saved' },
   scheduled: { id: 'eunha.scheduled.title', defaultMessage: 'Scheduled posts' },
   invitePeople: { id: 'mastodon.invites.title', defaultMessage: 'Invite people' },
-  moderation: { id: 'navigation_bar.moderation', defaultMessage: 'Moderation' },
+  moderation: { id: 'navigation_bar.administration', defaultMessage: 'Administration' },
   about: { id: 'column.about', defaultMessage: 'About' },
   footerAbout: { id: 'footer.about', defaultMessage: 'About' },
-  feeds: { id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' },
-  you: { id: 'eunha.navigation.you', defaultMessage: 'You' },
+  more: { id: 'eunha.navigation_bar.more', defaultMessage: 'More' },
+  morePlaces: { id: 'eunha.navigation.more_places', defaultMessage: 'More places' },
   newPost: { id: 'tabs_bar.publish', defaultMessage: 'New post' },
   poweredBy: { id: 'eunha.navigation.powered_by', defaultMessage: 'powered by eunha' },
   openMenu: { id: 'eunha.navigation.open_menu', defaultMessage: 'Open menu' },
@@ -179,10 +179,9 @@ function liveFeedAccess(): { local?: string; remote?: string } {
   return configuration?.timelinesAccess?.liveFeeds ?? {}
 }
 
-// A run of rows in the rail. The first group has no heading; the others are
-// labelled so a long rail reads as a few short lists.
-// `id` names a group the rail places something after.
-type NavGroup = { id?: 'you'; label?: string; items: NavItem[] }
+// A run of rows in the rail. Signed in, the `more` group is not rows but the
+// More menu, which the rail draws above New post.
+type NavGroup = { id?: 'more'; items: NavItem[] }
 
 function useNavGroups(
   token: string | null,
@@ -237,34 +236,19 @@ function useNavGroups(
         ]
       : []
   const groups: NavGroup[] = [
-    // Where you go most: your timeline, what is waiting for you, and finding
-    // things.
+    // Where you go most, in the order you go there: your timeline, finding
+    // things, what is waiting for you, and what is yours.
     {
       items: [
         { to: '/', end: true, icon: Home, label: t(messages.home) },
+        { to: '/explore', icon: Compass, label: t(messages.explore) },
         { to: '/notifications', icon: Bell, label: t(messages.notifications), badge: unread },
         { to: '/messages', icon: MessageCircle, label: t(messages.messages), badge: unreadMessages },
-        { to: '/search', icon: Search, label: t(messages.search) },
-        { to: '/explore', icon: Compass, label: t(messages.explore) },
-      ],
-    },
-    // The other timelines you can read.
-    {
-      label: t(messages.feeds),
-      items: [
-        ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),
-        ...federated,
-        { to: '/lists', icon: List, label: t(messages.lists), matchAlso: (path) => path.startsWith('/lists/') },
-        { to: '/followed_tags', icon: Hash, label: t(messages.followedTags) },
-      ],
-    },
-    // What is yours to keep or give out.
-    {
-      id: 'you',
-      label: t(messages.you),
-      items: [
         { to: '/bookmarks', icon: Bookmark, label: t(messages.saved) },
-        { to: '/scheduled', icon: Clock, label: t(messages.scheduled) },
+        ...(account
+          ? [{ to: `/@${account.acct}`, icon: CircleUser, label: t(messages.profile) }]
+          : []),
+        // Shown only while there are invites to give, with their count.
         // With open registrations an invite admits no one who could not sign
         // up anyway, so the entry goes, for staff too.
         ...(openRegistrations !== true && (invites.hasAvailable || moderation.length > 0) ? [{
@@ -273,10 +257,95 @@ function useNavGroups(
         }] : []),
       ],
     },
-    // Staff tools, set apart at the end.
+    // Staff tools, set apart from the member's own rows.
     { items: moderation },
+    // The rest, folded into More above New post: searching and the other
+    // timelines.
+    {
+      id: 'more',
+      items: [
+        { to: '/search', icon: Search, label: t(messages.search) },
+        ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),
+        ...federated,
+        { to: '/lists', icon: List, label: t(messages.lists), matchAlso: (path) => path.startsWith('/lists/') },
+        { to: '/followed_tags', icon: Hash, label: t(messages.followedTags) },
+      ],
+    },
   ]
   return groups.filter((group) => group.items.length > 0)
+}
+
+const isCurrent = (item: NavItem, pathname: string) =>
+  (item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`)) ||
+  !!item.matchAlso?.(pathname)
+
+// The rows the rail folds away: searching and the timelines other than
+// home. The trigger reads as a row, and as the current one while
+// one of its entries is open.
+function MoreMenu({
+  items,
+  className,
+  onNavigate,
+}: {
+  items: NavItem[]
+  className: (active: boolean) => string
+  onNavigate?: () => void
+}) {
+  const { pathname } = useLocation()
+  const intl = useIntl()
+  const active = items.some((item) => isCurrent(item, pathname))
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={intl.formatMessage(messages.morePlaces)}
+        className={className(active)}
+      >
+        <MoreHorizontal className="size-5" /> <FormattedMessage {...messages.more} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" className="min-w-56">
+        {items.map((item) => (
+          <DropdownMenuItem
+            key={item.to}
+            data-current={isCurrent(item, pathname) || undefined}
+            className="data-current:font-semibold"
+            render={<Link to={item.to} onClick={onNavigate} />}
+          >
+            <item.icon /> {item.label}
+            <InviteCount count={item.inviteCount} />
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+// New post, and under it Scheduled posts while any are waiting.
+function ComposeActions({ token, onNavigate }: { token: string; onNavigate?: () => void }) {
+  const { openCompose } = useComposeModal()
+  const hasScheduled = useHasScheduled(token)
+  return (
+    <div className="flex flex-col gap-2">
+      <Button
+        size="lg"
+        className="w-full rounded-full"
+        onClick={() => {
+          onNavigate?.()
+          openCompose()
+        }}
+      >
+        <PenLine /> <FormattedMessage {...messages.newPost} />
+      </Button>
+      {hasScheduled && (
+        <Link
+          to="/scheduled"
+          onClick={onNavigate}
+          className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full rounded-full no-underline')}
+        >
+          <Clock /> <FormattedMessage {...messages.scheduled} />
+        </Link>
+      )}
+    </div>
+  )
 }
 
 // The server's name leads, not the software's. Mastodon 5.0 demotes its own
@@ -346,7 +415,7 @@ function AccountCard({
   onNavigate?: () => void
 }) {
   const intl = useIntl()
-  const cardRef = useRef<HTMLDivElement>(null)
+  const cardRef = useRef<HTMLButtonElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   // An account cached before the still avatar was stored has none to show
   // until `loadMe` fills it in, and the animated one is not shown in its place.
@@ -358,15 +427,14 @@ function AccountCard({
     // While the menu is open the card squares its top corners and takes the
     // menu's surface, so the two read as one panel grown up out of the card
     // (see `.account-menu` in styles.css).
-    <div
-      ref={cardRef}
-      data-menu-open={menuOpen || undefined}
-      className="account-card flex items-center gap-2 rounded-lg border p-2"
-    >
-      <Link
-        to={`/@${account.acct}`}
-        onClick={onNavigate}
-        className="flex min-w-0 flex-1 items-center gap-2 no-underline"
+    // The whole card is the menu's button: Profile is the menu's first row,
+    // and a rail row of its own.
+    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+      <DropdownMenuTrigger
+        ref={cardRef}
+        data-menu-open={menuOpen || undefined}
+        aria-label={intl.formatMessage(messages.accountMenu)}
+        className="account-card hover:bg-muted/60 focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2 rounded-lg border p-2 text-left outline-none focus-visible:ring-2"
       >
         <Avatar className="size-8" {...avatar.hover}>
           <AvatarImage src={avatar.src} alt="" />
@@ -374,7 +442,7 @@ function AccountCard({
             {account.displayName.slice(0, 1).toUpperCase()}
           </AvatarFallback>
         </Avatar>
-        <span className="min-w-0">
+        <span className="min-w-0 flex-1">
           <DisplayName
             account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
             className="block truncate text-sm font-medium"
@@ -383,14 +451,8 @@ function AccountCard({
             @{account.acct}
           </span>
         </span>
-      </Link>
-      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-        <DropdownMenuTrigger
-          aria-label={intl.formatMessage(messages.accountMenu)}
-          className="text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring flex size-11 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-2"
-        >
-          <MoreHorizontal className="size-5" />
-        </DropdownMenuTrigger>
+        <MoreHorizontal className="text-muted-foreground mx-2 size-5 shrink-0" />
+      </DropdownMenuTrigger>
         <DropdownMenuContent
           anchor={cardRef}
           side="top"
@@ -398,10 +460,10 @@ function AccountCard({
           sideOffset={-1}
           className="account-menu"
         >
-          <DropdownMenuItem render={<Link to={`/@${account.acct}`} />}>
+          <DropdownMenuItem render={<Link to={`/@${account.acct}`} onClick={onNavigate} />}>
             <CircleUser /> <FormattedMessage {...messages.profile} />
           </DropdownMenuItem>
-          <DropdownMenuItem render={<Link to="/settings" />}>
+          <DropdownMenuItem render={<Link to="/settings" onClick={onNavigate} />}>
             <Settings /> <FormattedMessage {...messages.settings} />
           </DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -427,8 +489,7 @@ function AccountCard({
             </span>
           </DropdownMenuItem>
         </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+    </DropdownMenu>
   )
 }
 
@@ -513,7 +574,6 @@ function DesktopRail({
   registrationsOpen: boolean
   banner?: Banner
 }) {
-  const { openCompose } = useComposeModal()
   const unread = useUnreadNotifications(token)
   const inviteCount = useAvailableInvites(token)
   const unreadMessages = useUnreadConversations(token)
@@ -525,21 +585,21 @@ function DesktopRail({
       <ServerMark title={title} icon={icon} />
 
       <nav className="mt-5 flex flex-col gap-0.5">
-        {navGroups.map((group, index) => (
-          <Fragment key={group.label ?? index}>
+        {navGroups.map((group, index) =>
+          group.id === 'more' ? (
+            <div key="more" className={cn('flex flex-col gap-4', index > 0 && 'mt-4')}>
+              <MoreMenu
+                items={group.items}
+                className={(active) => cn(navLink, 'cursor-pointer outline-none', active && activeNavLink)}
+              />
+              {token && <ComposeActions token={token} />}
+            </div>
+          ) : (
             <div
+              key={index}
               role="group"
-              aria-label={group.label}
               className={cn('flex flex-col gap-0.5', index > 0 && 'mt-4')}
             >
-              {group.label && (
-                <span
-                  aria-hidden
-                  className="text-muted-foreground px-3 pb-1 text-xs font-medium tracking-wide uppercase"
-                >
-                  {group.label}
-                </span>
-              )}
               {group.items.map((item) => (
                 <NavLink
                   key={item.to}
@@ -562,16 +622,8 @@ function DesktopRail({
                 </NavLink>
               ))}
             </div>
-            {/* Composing closes the member's own rows as a filled button, under
-                You and above the staff tools, so it stands apart from the
-                navigation without leading it. */}
-            {token && group.id === 'you' && (
-              <Button size="lg" className="mt-4 w-full rounded-full" onClick={() => openCompose()}>
-                <PenLine /> <FormattedMessage {...messages.newPost} />
-              </Button>
-            )}
-          </Fragment>
-        ))}
+          ),
+        )}
       </nav>
 
       {/* A visitor sees the server's banner, as Mastodon's signed-out
@@ -610,7 +662,6 @@ function MobileDrawer({
   account: MeAccount | null
   registrationsOpen: boolean
 }) {
-  const { openCompose } = useComposeModal()
   const { setOpenMobile } = useSidebar()
   const location = useLocation()
   const unread = useUnreadNotifications(token)
@@ -618,10 +669,6 @@ function MobileDrawer({
   const unreadMessages = useUnreadConversations(token)
   const navGroups = useNavGroups(token, unread, unreadMessages, account, inviteCount)
   const close = () => setOpenMobile(false)
-  const isActive = (to: string, end?: boolean) =>
-    end
-      ? location.pathname === to
-      : location.pathname === to || location.pathname.startsWith(`${to}/`)
 
   return (
     <Sidebar>
@@ -629,19 +676,32 @@ function MobileDrawer({
         <ServerMark title={title} icon={icon} onNavigate={close} />
       </SidebarHeader>
       <SidebarContent>
-        {navGroups.map((group, index) => (
-          <Fragment key={group.label ?? index}>
-            <SidebarGroup>
-              {group.label && (
-                <SidebarGroupLabel className="tracking-wide uppercase">{group.label}</SidebarGroupLabel>
-              )}
+        {navGroups.map((group, index) =>
+          group.id === 'more' ? (
+            <SidebarGroup key="more" className="gap-3">
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <MoreMenu
+                    items={group.items}
+                    onNavigate={close}
+                    className={(active) =>
+                      cn(
+                        'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex h-8 w-full items-center gap-2 rounded-md p-2 text-left text-sm outline-none [&>svg]:size-4',
+                        active && 'bg-sidebar-accent text-sidebar-accent-foreground font-medium',
+                      )
+                    }
+                  />
+                </SidebarMenuItem>
+              </SidebarMenu>
+              {token && <ComposeActions token={token} onNavigate={close} />}
+            </SidebarGroup>
+          ) : (
+            <SidebarGroup key={index}>
               <SidebarMenu>
                 {group.items.map((item) => (
                   <SidebarMenuItem key={item.to}>
                     <SidebarMenuButton
-                      isActive={
-                        isActive(item.to, item.end) || !!item.matchAlso?.(location.pathname)
-                      }
+                      isActive={isCurrent(item, location.pathname)}
                       onClick={close}
                       render={<NavLink to={item.to} end={item.end} />}
                     >
@@ -654,22 +714,8 @@ function MobileDrawer({
                 ))}
               </SidebarMenu>
             </SidebarGroup>
-            {token && group.id === 'you' && (
-              <div className="px-2 pb-2">
-                <Button
-                  size="lg"
-                  className="w-full rounded-full"
-                  onClick={() => {
-                    close()
-                    openCompose()
-                  }}
-                >
-                  <PenLine /> <FormattedMessage {...messages.newPost} />
-                </Button>
-              </div>
-            )}
-          </Fragment>
-        ))}
+          ),
+        )}
       </SidebarContent>
       <SidebarFooter>
         <div className="flex flex-col gap-3">

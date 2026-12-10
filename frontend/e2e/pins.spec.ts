@@ -173,7 +173,7 @@ test('the pin cap is reported in the server’s own words', async ({ page }) => 
   )
 
   await page.goto('/@alice')
-  await page.getByRole('button', { name: 'More' }).first().click()
+  await page.getByRole('button', { name: 'More', exact: true }).first().click()
   await page.getByRole('menuitem', { name: 'Pin to profile' }).click()
 
   await expect(

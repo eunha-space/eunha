@@ -385,8 +385,8 @@ test('invite menu survives navigation and failed refreshes, then updates availab
   // The links are asked for again on a page shown half a minute later.
   await page.clock.fastForward(31_000)
   mode = 'pending'
-  await page.locator('aside').getByRole('link', { name: 'Search', exact: true }).click()
-  await expect(page).toHaveURL(/\/search$/)
+  await page.locator('aside').getByRole('link', { name: 'Explore', exact: true }).click()
+  await expect(page).toHaveURL(/\/explore$/)
   await expect.poll(() => pendingRequests).toBeGreaterThan(0)
   await expect(link).toBeVisible()
   await expect(link).toContainText('1')

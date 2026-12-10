@@ -51,7 +51,7 @@ const version = {
 test('terms of service are offered only to a role with manage_settings', async ({ page }) => {
   await signIn(page, MANAGE_REPORTS)
   await page.goto('/admin')
-  const sections = page.getByRole('navigation', { name: 'Moderation sections' })
+  const sections = page.getByRole('navigation', { name: 'Administration sections' })
   await expect(sections.getByRole('link', { name: 'Reports' })).toBeVisible()
   await expect(sections.getByText('Terms of service')).toHaveCount(0)
 })

@@ -134,7 +134,22 @@ export function scheduleStatus(
   const created = mediaIds?.length
     ? statuses.create({ ...post, mediaIds, scheduledAt })
     : statuses.create({ ...post, poll, scheduledAt })
-  return created as unknown as Promise<mastodon.v1.ScheduledStatus>
+  return (created as unknown as Promise<mastodon.v1.ScheduledStatus>).then(scheduledChanged)
+}
+
+/** Fired when a post is scheduled or a scheduled one cancelled, so the
+ *  rail's Scheduled posts button asks again whether there are any. */
+export const SCHEDULED_CHANGED = 'eunha:scheduled-changed'
+
+function scheduledChanged<T>(value: T): T {
+  window.dispatchEvent(new Event(SCHEDULED_CHANGED))
+  return value
+}
+
+/** Whether any post is waiting to be published, for the rail. */
+export async function hasScheduledStatuses(token: string): Promise<boolean> {
+  const scheduled = await restClient(token).v1.scheduledStatuses.list({ limit: 1 })
+  return scheduled.length > 0
 }
 
 export function listScheduledStatuses(token: string) {
@@ -146,7 +161,7 @@ export function rescheduleStatus(token: string, id: string, scheduledAt: string)
 }
 
 export function cancelScheduledStatus(token: string, id: string) {
-  return restClient(token).v1.scheduledStatuses.$select(id).remove()
+  return restClient(token).v1.scheduledStatuses.$select(id).remove().then(scheduledChanged)
 }
 
 export function uploadMedia(
