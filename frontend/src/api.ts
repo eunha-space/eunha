@@ -658,8 +658,19 @@ export function getConversations(
   return restClient(token).v1.conversations.list()
 }
 
-export function markConversationRead(token: string, id: string) {
-  return restClient(token).v1.conversations.$select(id).read()
+/** Fired when a conversation is read, so the Messages badge asks again. */
+export const CONVERSATIONS_CHANGED = 'eunha:conversations-changed'
+
+/** How many of the newest conversations are unread, for the Messages badge. */
+export async function getUnreadConversationCount(token: string): Promise<number> {
+  const conversations = await restClient(token).v1.conversations.list({ limit: 40 })
+  return conversations.filter((c) => c.unread).length
+}
+
+export async function markConversationRead(token: string, id: string) {
+  const read = await restClient(token).v1.conversations.$select(id).read()
+  window.dispatchEvent(new Event(CONVERSATIONS_CHANGED))
+  return read
 }
 
 export function deleteConversation(token: string, id: string) {
@@ -670,14 +681,22 @@ export async function getNotifications(
   token: string,
   maxId?: string,
 ): Promise<mastodon.v1.Notification[]> {
-  return restClient(token).v1.notifications.list({ limit: 40, maxId })
+  // Direct messages have Messages, and its badge, to themselves
+  // (`notifications-exclude-visibilities` in the divergences).
+  return restClient(token).v1.notifications.list({
+    limit: 40,
+    maxId,
+    excludeVisibilities: ['direct'],
+  } as Parameters<ReturnType<typeof restClient>['v1']['notifications']['list']>[0])
 }
 
 // How many notifications have arrived since the reader last marked the
 // timeline. The server caps the count, so this is "how many, up to a point"
 // rather than a total — which is all a badge needs.
 export async function getNotificationsUnreadCount(token: string): Promise<number> {
-  const { count } = await restClient(token).v1.notifications.unreadCount.fetch()
+  const { count } = await restClient(token).v1.notifications.unreadCount.fetch({
+    excludeVisibilities: ['direct'],
+  } as Parameters<ReturnType<typeof restClient>['v1']['notifications']['unreadCount']['fetch']>[0])
   return count
 }
 

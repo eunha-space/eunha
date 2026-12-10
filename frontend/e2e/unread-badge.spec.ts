@@ -108,3 +108,24 @@ test('notification count survives a remount and a failed refresh', async ({ page
   await failed
   await expect(badge).toBeVisible()
 })
+
+test('direct messages badge Messages, and stay out of the notifications', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  const asked: string[] = []
+  await page.route('**/api/v1/timelines/**', r => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/invites', r => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/notifications/unread_count**', r => {
+    asked.push(new URL(r.request().url()).search)
+    return r.fulfill({ json: { count: 0 } })
+  })
+  await page.route('**/api/v1/conversations**', r => r.fulfill({ json: [
+    { id: '1', unread: true, accounts: [], last_status: null },
+    { id: '2', unread: false, accounts: [], last_status: null },
+  ] }))
+  await page.goto('/local')
+  await expect(page.locator('aside').getByLabel('1 unread')).toBeVisible()
+  await expect.poll(() => asked.some((q) => decodeURIComponent(q).includes('exclude_visibilities[]=direct'))).toBe(true)
+})

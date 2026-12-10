@@ -340,6 +340,79 @@ async fn test_notification_exclude_types() {
     );
 }
 
+/// Pleroma's `exclude_visibilities[]` (`notifications-exclude-visibilities`):
+/// a mention in a direct message is left out of the list and the unread
+/// count, while a public mention and every other notification stay.
+#[tokio::test]
+async fn test_notification_exclude_visibilities() {
+    let ctx = TestContext::new("notif-excl-vis").await;
+    // Alice follows Bob, so his direct message is not filtered as a private
+    // mention from a stranger.
+    ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
+
+    for (text, visibility) in [
+        ("@alice in public", "public"),
+        ("@alice in private", "direct"),
+    ] {
+        ctx.api
+            .post_json(
+                "/api/v1/statuses",
+                Some(&ctx.bob_token),
+                &json!({ "status": text, "visibility": visibility }),
+            )
+            .await;
+    }
+    ctx.api.follow(&ctx.bob_token, &ctx.alice_id).await;
+
+    let list = |query: &'static str| {
+        let ctx = &ctx;
+        async move {
+            let notifs: Vec<Value> = ctx
+                .api
+                .get(
+                    &format!("/api/v1/notifications{query}"),
+                    Some(&ctx.alice_token),
+                )
+                .await
+                .json()
+                .await
+                .unwrap();
+            notifs
+                .iter()
+                .map(|n| {
+                    let visibility = n["status"]["visibility"].as_str().unwrap_or("-");
+                    format!("{} {visibility}", n["type"].as_str().unwrap())
+                })
+                .collect::<Vec<_>>()
+        }
+    };
+    let all = list("").await;
+    assert!(all.contains(&"mention direct".to_owned()), "{all:?}");
+    let kept = list("?exclude_visibilities[]=direct").await;
+    assert!(!kept.contains(&"mention direct".to_owned()), "{kept:?}");
+    assert!(kept.contains(&"mention public".to_owned()), "{kept:?}");
+    assert!(kept.contains(&"follow -".to_owned()), "{kept:?}");
+
+    let count = |query: &'static str| {
+        let ctx = &ctx;
+        async move {
+            let body: Value = ctx
+                .api
+                .get(
+                    &format!("/api/v1/notifications/unread_count{query}"),
+                    Some(&ctx.alice_token),
+                )
+                .await
+                .json()
+                .await
+                .unwrap();
+            body["count"].as_i64().unwrap()
+        }
+    };
+    assert_eq!(count("").await, 3);
+    assert_eq!(count("?exclude_visibilities[]=direct").await, 2);
+}
+
 /// GET /api/v1/notifications accepts limit up to 80 (Mastodon default max).
 #[tokio::test]
 async fn test_notifications_limit_param_respected() {

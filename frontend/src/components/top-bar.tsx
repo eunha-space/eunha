@@ -45,6 +45,7 @@ import { ModeToggle, ThemeMenuRow } from '@/components/mode-toggle.tsx'
 import { LanguageButton, LanguageSubmenu } from '@/components/language-menu.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useAvailableInvites } from '../hooks/use-available-invites.ts'
+import { useUnreadConversations } from '../hooks/use-unread-conversations.ts'
 import { useOpenRegistrations } from '../hooks/use-open-registrations.ts'
 import { useUnreadNotifications } from '../hooks/use-unread-notifications.ts'
 import {
@@ -186,6 +187,7 @@ type NavGroup = { id?: 'you'; label?: string; items: NavItem[] }
 function useNavGroups(
   token: string | null,
   unread: number,
+  unreadMessages: number,
   account: MeAccount | null,
   invites: { count: number | null; hasAvailable: boolean },
 ): NavGroup[] {
@@ -241,7 +243,7 @@ function useNavGroups(
       items: [
         { to: '/', end: true, icon: Home, label: t(messages.home) },
         { to: '/notifications', icon: Bell, label: t(messages.notifications), badge: unread },
-        { to: '/messages', icon: MessageCircle, label: t(messages.messages) },
+        { to: '/messages', icon: MessageCircle, label: t(messages.messages), badge: unreadMessages },
         { to: '/search', icon: Search, label: t(messages.search) },
         { to: '/explore', icon: Compass, label: t(messages.explore) },
       ],
@@ -514,7 +516,8 @@ function DesktopRail({
   const { openCompose } = useComposeModal()
   const unread = useUnreadNotifications(token)
   const inviteCount = useAvailableInvites(token)
-  const navGroups = useNavGroups(token, unread, account, inviteCount)
+  const unreadMessages = useUnreadConversations(token)
+  const navGroups = useNavGroups(token, unread, unreadMessages, account, inviteCount)
   const { pathname } = useLocation()
 
   return (
@@ -612,7 +615,8 @@ function MobileDrawer({
   const location = useLocation()
   const unread = useUnreadNotifications(token)
   const inviteCount = useAvailableInvites(token)
-  const navGroups = useNavGroups(token, unread, account, inviteCount)
+  const unreadMessages = useUnreadConversations(token)
+  const navGroups = useNavGroups(token, unread, unreadMessages, account, inviteCount)
   const close = () => setOpenMobile(false)
   const isActive = (to: string, end?: boolean) =>
     end

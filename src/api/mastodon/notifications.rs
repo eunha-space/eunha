@@ -245,6 +245,44 @@ async fn batch_notification_status_ids(
 
 // ── GET /api/v1/notifications ─────────────────────────────────────────────
 
+/// Pleroma's `exclude_visibilities[]`: the visibilities whose mentions are
+/// left out, so that a client with a place of its own for direct messages
+/// can keep them out of the notifications (`notifications-exclude-visibilities`
+/// in the divergences). `None` when none were given. Only a mention is
+/// matched by its post's visibility; every other notification is kept.
+fn excluded_visibilities(qs: Option<&str>) -> Option<Vec<i32>> {
+    let excluded: Vec<i32> = query_values(qs, "exclude_visibilities")
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|v| match v.as_str() {
+            "public" => Some(crate::db::models::vis::PUBLIC),
+            "unlisted" => Some(crate::db::models::vis::UNLISTED),
+            "private" => Some(crate::db::models::vis::PRIVATE),
+            "direct" => Some(crate::db::models::vis::DIRECT),
+            "limited" => Some(crate::db::models::vis::LIMITED),
+            _ => None,
+        })
+        .collect();
+    (!excluded.is_empty()).then_some(excluded)
+}
+
+/// The SQL that keeps a notification out under [`excluded_visibilities`],
+/// bound as `$n` (`int[]`) on `notifications n`.
+macro_rules! not_excluded_visibility {
+    ($n:literal) => {
+        concat!(
+            " AND ($",
+            $n,
+            "::int[] IS NULL OR NOT EXISTS (
+                 SELECT 1 FROM mentions em JOIN statuses es ON es.id = em.status_id
+                 WHERE n.activity_type = 'Mention' AND em.id = n.activity_id
+                   AND es.visibility = ANY($",
+            $n,
+            "::int[])))"
+        )
+    };
+}
+
 pub async fn get_notifications(
     state: AppState,
     Query(pagination): Query<PaginationParams>,
@@ -270,12 +308,13 @@ pub async fn get_notifications(
 
     let (types, exclude_types, account_id, include_filtered) = parse_notif_filters(qs.as_deref());
     let supported_types = query_values(qs.as_deref(), "supported_types");
+    let excluded = excluded_visibilities(qs.as_deref());
     // Mastodon excludes filtered notifications by default; include all when include_filtered=true
     // or when filtering by account_id.
     let exclude_filtered = !include_filtered && account_id.is_none();
 
     let notifications: Vec<DbNotification> = if min_id.is_some() {
-        sqlx::query_as(
+        sqlx::query_as(concat!(
             r#"SELECT n.* FROM notifications n
                JOIN accounts a ON a.id = n.from_account_id AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
                WHERE n.account_id = $1
@@ -283,9 +322,12 @@ pub async fn get_notifications(
                  AND ($5::text[] IS NULL OR n.type = ANY($5))
                  AND ($6::text[] IS NULL OR NOT (n.type = ANY($6)))
                  AND ($7::bigint IS NULL OR n.from_account_id = $7)
-                 AND (NOT $8::boolean OR NOT n.filtered)
+                 AND (NOT $8::boolean OR NOT n.filtered)"#,
+            not_excluded_visibility!("9"),
+            r#"
                ORDER BY n.id ASC
-               LIMIT $4"#,
+               LIMIT $4"#
+            ),
         )
         .bind(auth.account_id)
         .bind(min_id)
@@ -295,10 +337,11 @@ pub async fn get_notifications(
         .bind(exclude_types)
         .bind(account_id)
         .bind(exclude_filtered)
+        .bind(excluded.as_deref())
         .fetch_all(&state.db)
         .await?
     } else {
-        sqlx::query_as(
+        sqlx::query_as(concat!(
             r#"SELECT n.* FROM notifications n
                JOIN accounts a ON a.id = n.from_account_id AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
                WHERE n.account_id = $1
@@ -307,9 +350,12 @@ pub async fn get_notifications(
                  AND ($5::text[] IS NULL OR n.type = ANY($5))
                  AND ($6::text[] IS NULL OR NOT (n.type = ANY($6)))
                  AND ($7::bigint IS NULL OR n.from_account_id = $7)
-                 AND (NOT $8::boolean OR NOT n.filtered)
+                 AND (NOT $8::boolean OR NOT n.filtered)"#,
+            not_excluded_visibility!("9"),
+            r#"
                ORDER BY n.id DESC
-               LIMIT $4"#,
+               LIMIT $4"#
+            ),
         )
         .bind(auth.account_id)
         .bind(max_id)
@@ -319,6 +365,7 @@ pub async fn get_notifications(
         .bind(exclude_types)
         .bind(account_id)
         .bind(exclude_filtered)
+        .bind(excluded.as_deref())
         .fetch_all(&state.db)
         .await?
     };
@@ -1748,7 +1795,8 @@ pub async fn get_notifications_unread_count(
     let (types, exclude_types, account_id, include_filtered) = parse_notif_filters(qs.as_deref());
     let filter = Browserable::new(types, exclude_types, account_id, include_filtered);
     // `paginate_by_min_id(limit, last_read_id).count`
-    let count: i64 = sqlx::query_scalar(
+    let excluded = excluded_visibilities(qs.as_deref());
+    let count: i64 = sqlx::query_scalar(concat!(
         "SELECT count(*) FROM (
            SELECT 1 FROM notifications n
            JOIN accounts a ON a.id = n.from_account_id
@@ -1757,16 +1805,19 @@ pub async fn get_notifications_unread_count(
              AND ($3::text[] IS NULL OR n.type = ANY($3::text[]))
              AND ($4::boolean OR NOT n.filtered)
              AND ($5::bigint IS NULL OR n.from_account_id = $5)
-             AND ($6::bigint IS NULL OR n.id > $6)
+             AND ($6::bigint IS NULL OR n.id > $6)",
+        not_excluded_visibility!("7"),
+        "
            ORDER BY n.id ASC
            LIMIT $2) page",
-    )
+    ))
     .bind(auth.account_id)
     .bind(limit)
     .bind(filter.types.as_deref())
     .bind(filter.include_filtered)
     .bind(filter.from_account_id)
     .bind(last_read_id)
+    .bind(excluded.as_deref())
     .fetch_one(&state.db)
     .await?;
     Ok(Json(serde_json::json!({ "count": count })))

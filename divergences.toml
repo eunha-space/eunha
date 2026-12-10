@@ -2730,3 +2730,22 @@ shortcodes in profiles, posts and notifications."""
 evidence = "src/api/mastodon/convert.rs"
 since = "5.0.0"
 reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "notifications-exclude-visibilities"
+kind = "addition"
+summary = "Takes Pleroma's `exclude_visibilities[]` on the notifications list and unread count"
+mastodon = """
+`GET /api/v1/notifications` and its `unread_count` filter by type and by \
+account only, so a mention in a direct message is always among them."""
+eunha = """
+Both also take Pleroma's `exclude_visibilities[]`, which leaves out mentions \
+in posts of those visibilities. The web client passes `direct` and badges \
+Messages for unread conversations instead. A client that does not pass it \
+sees Mastodon's notifications."""
+why = """
+The web client has a place of its own for direct messages, and a DM shown \
+again among the notifications reads as a second copy of it."""
+evidence = "tests/integration/c2s/notifications.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"

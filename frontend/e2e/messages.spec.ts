@@ -117,7 +117,7 @@ test('the messages page lists conversations and marks the unread ones', async ({
   await expect(page.getByText('are you there')).toBeVisible()
   await expect(page.getByText('older thread')).toBeVisible()
   // Exactly one of the two is unread.
-  await expect(page.getByLabel('Unread')).toHaveCount(1)
+  await expect(page.getByLabel('Unread', { exact: true })).toHaveCount(1)
 })
 
 // The regression that matters: the account's default visibility loads a moment

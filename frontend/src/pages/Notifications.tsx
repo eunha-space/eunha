@@ -260,6 +260,10 @@ export function NotificationsFeed() {
   const handleStreamingEvent = useCallback(
     (event: mastodon.streaming.Event) => {
       if (event.event === 'notification') {
+        // As the list is asked for: a direct message belongs to Messages.
+        if (event.payload.type === 'mention' && event.payload.status?.visibility === 'direct') {
+          return
+        }
         mutate((items) =>
           items.some((item) => item.id === event.payload.id)
             ? items

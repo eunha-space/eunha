@@ -98,6 +98,15 @@ looking the second half up as the conversation's id while the URL carries
 the root status's id there; eunha does the same, so such a URL rarely finds
 the conversation, and the reply joins its thread's instead.
 
+A direct message to a member notifies them as a mention, as on Mastodon. The
+web client keeps those out of its notifications, and badges **Messages** with
+the number of unread conversations instead. It asks with Pleroma's
+`exclude_visibilities[]=direct`, which `GET /api/v1/notifications` and
+`GET /api/v1/notifications/unread_count` take
+(`notifications-exclude-visibilities` in the divergences): it leaves out
+mentions in posts of the visibilities named. A client that does not pass it
+gets Mastodon's notifications.
+
 
 Replies passed on
 -----------------
