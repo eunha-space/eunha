@@ -5,7 +5,7 @@ import type { mastodon } from '../masto.ts'
 import { getHomeTimeline, getPublicTimeline } from '../api.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
-import { gatherThreads, THREAD_PREVIEW, withoutMessages } from '../lib/statuses.ts'
+import { gatherThreads, THREAD_PREVIEW, threadHasMore, withoutMessages } from '../lib/statuses.ts'
 import { StatusCard } from '@/components/status-card.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
@@ -95,24 +95,26 @@ export function StatusFeed({
               card(row.status)
             ) : (
               // A thread of one author's own, X's way: its first few posts,
-              // then the way to the rest.
+              // then the way to the rest, where there is a rest.
               <div key={`thread-${row.posts[0].id}`}>
                 {row.posts.slice(0, THREAD_PREVIEW).map(card)}
-                <Link
-                  to={`/@${row.posts[0].account.acct}/${row.posts[0].id}`}
-                  className="text-primary block px-3 pb-3 text-sm hover:underline"
-                >
-                  {row.posts.length > THREAD_PREVIEW
-                    ? t(
-                        {
-                          id: 'eunha.status_feed.show_more_of_thread',
-                          defaultMessage:
-                            'Show {count, plural, one {# more post} other {# more posts}} in this thread',
-                        },
-                        { count: row.posts.length - THREAD_PREVIEW },
-                      )
-                    : t({ id: 'eunha.status_feed.show_this_thread', defaultMessage: 'Show this thread' })}
-                </Link>
+                {threadHasMore(row.posts) && (
+                  <Link
+                    to={`/@${row.posts[0].account.acct}/${row.posts[0].id}`}
+                    className="text-primary block px-3 pb-3 text-sm hover:underline"
+                  >
+                    {row.posts.length > THREAD_PREVIEW
+                      ? t(
+                          {
+                            id: 'eunha.status_feed.show_more_of_thread',
+                            defaultMessage:
+                              'Show {count, plural, one {# more post} other {# more posts}} in this thread',
+                          },
+                          { count: row.posts.length - THREAD_PREVIEW },
+                        )
+                      : t({ id: 'eunha.status_feed.show_this_thread', defaultMessage: 'Show this thread' })}
+                  </Link>
+                )}
               </div>
             ),
           )}

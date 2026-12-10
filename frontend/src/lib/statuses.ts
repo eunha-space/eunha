@@ -118,6 +118,19 @@ export function mayQuote(status: mastodon.v1.Status): boolean {
 /** How many posts of a thread of one author's own the home timeline shows. */
 export const THREAD_PREVIEW = 3
 
+/**
+ * Whether a thread's own page holds more than its row in the timeline: posts
+ * past the preview, a post above the first one shown, or replies by others
+ * (each post's replies, beyond the author's own reply that continues it).
+ * When it holds nothing more, the row needs no link to it.
+ */
+export function threadHasMore(posts: mastodon.v1.Status[]): boolean {
+  if (posts.length > THREAD_PREVIEW) return true
+  if (posts[0]?.inReplyToId) return true
+  const replies = posts.reduce((sum, p) => sum + (p.repliesCount ?? 0), 0)
+  return replies > posts.length - 1
+}
+
 /** One row of a timeline: a post, or a thread of one author's own. */
 export type TimelineRow =
   | { kind: 'status'; status: mastodon.v1.Status }
