@@ -25,6 +25,7 @@ list of them, with the language from its `@language`
 (`jsonld-natural-language-values` in the divergences): a relay that
 re-compacts an activity sends `content` so.
 
+
 Audience and visibility
 -----------------------
 
