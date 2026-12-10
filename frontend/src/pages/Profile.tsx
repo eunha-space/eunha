@@ -54,7 +54,8 @@ import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
 import { FollowButtonIcon } from '@/components/follow-button.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import {
-  ActivityFilterBar,
+  ActivitySwitches,
+  FeaturedTagFilter,
   FeaturedPane,
   MediaGrid,
   offeredViews,
@@ -1248,7 +1249,7 @@ export default function Profile() {
               </Button>
             </div>
           )}
-          <div className="mt-3 flex items-start gap-3">
+          <div className="mt-4 flex items-start gap-4">
             <div className="flex flex-col items-center gap-1">
               <Avatar className="size-16" {...avatar.hover}>
                 <AvatarImage src={avatar.src} alt="" />
@@ -1281,11 +1282,11 @@ export default function Profile() {
                 </div>
               )}
             </div>
-            <div className="flex-1">
-              <div className="text-xl font-bold">
+            <div className="min-w-0 flex-1 pt-1">
+              <div className="text-xl leading-tight font-bold">
                 <DisplayName account={account} />
               </div>
-              <div className="text-muted-foreground flex items-center gap-1">
+              <div className="text-muted-foreground flex items-center gap-0.5 text-sm">
                 <span className="break-all">@{account.acct}</span>
                 <CopyHandleButton acct={account.acct} />
               </div>
@@ -1364,23 +1365,24 @@ export default function Profile() {
           )}
           {account.note && (
             <EmojiHtml
-              className="rich-text mt-3 text-sm [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:decoration-primary [&_a]:decoration-2 [&_a]:underline-offset-2"
+              className="rich-text mt-4 text-[15px] leading-relaxed [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:decoration-primary [&_a]:decoration-2 [&_a]:underline-offset-2"
               html={account.note}
               emojis={account.emojis}
             />
           )}
           {account.fields.length > 0 && (
-            <dl className="mt-3 divide-y rounded-md border text-sm">
+            <dl className="mt-4 divide-y overflow-hidden rounded-lg border text-sm">
               {account.fields.map((field, index) => (
                 <div
                   key={index}
-                  className={`grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2 px-3 py-2 ${
-                    field.verifiedAt ? 'bg-emerald-500/10' : ''
-                  }`}
+                  className={cn(
+                    'grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-4 px-4 py-2.5 sm:grid-cols-[9rem_minmax(0,1fr)]',
+                    field.verifiedAt && 'bg-primary/10',
+                  )}
                 >
                   {/* A field's name is plain text, a remote account's as it
                       arrived: Mastodon escapes it, and so does React. */}
-                  <dt className="text-muted-foreground truncate font-medium">
+                  <dt className="text-muted-foreground truncate">
                     <EmojiText text={field.name} emojis={account.emojis} />
                   </dt>
                   <dd className="flex min-w-0 items-center gap-1">
@@ -1392,7 +1394,7 @@ export default function Profile() {
                     />
                     {field.verifiedAt && (
                       <CheckCircle2
-                        className="size-4 shrink-0 text-emerald-600"
+                        className="text-primary size-4 shrink-0"
                         aria-label={t({ id: 'eunha.profile.verified_on', defaultMessage: 'Verified {date}' }, { date: new Date(field.verifiedAt).toLocaleDateString(currentLocale()) })}
                       />
                     )}
@@ -1402,7 +1404,7 @@ export default function Profile() {
             </dl>
           )}
           </AnimateEmoji>
-          <div className="text-muted-foreground mt-3 mb-4 flex gap-4 text-sm">
+          <div className="text-muted-foreground mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
             <span>
               <FormattedMessage
                 id='account.statuses_counter'
@@ -1443,21 +1445,21 @@ export default function Profile() {
           {!offeredViews(account).includes(view) && (
             <Navigate to={`/@${account.acct}`} replace />
           )}
-          <ProfileTabs account={account} />
+          <ProfileTabs
+            account={account}
+            actions={
+              view === 'activity' && (
+                <ActivitySwitches filters={filters} onChange={setFilters} repliesForced={repliesForced} />
+              )
+            }
+          />
           {view === 'media' && <MediaGrid account={account} token={token ?? undefined} />}
           {view === 'featured' && (
             <FeaturedPane account={account} token={token ?? undefined} isSelf={isSelf} />
           )}
           {view === 'activity' && (
           <div className="space-y-2">
-            <ActivityFilterBar
-              account={account}
-              filters={filters}
-              onChange={setFilters}
-              repliesForced={repliesForced}
-              featuredTags={featuredTags}
-              tagged={tagged}
-            />
+            <FeaturedTagFilter account={account} featuredTags={featuredTags} tagged={tagged} />
             {!!pinned?.length && (
               <section className="space-y-1">
                 <h2 className="text-muted-foreground flex items-center gap-1.5 text-sm font-semibold">

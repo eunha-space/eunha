@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { EyeOff, Film, Hash, Images } from 'lucide-react'
 
@@ -61,13 +61,21 @@ export function offeredViews(account: mastodon.v1.Account): ProfileView[] {
 }
 
 const tab =
-  'border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground no-underline hover:text-foreground'
+  '-mb-px border-b-2 border-transparent px-1 py-3 text-sm font-medium text-muted-foreground no-underline hover:text-foreground'
 
-/** `AccountTabs`: Activity, and Media and Featured where the account shows them. */
-export function ProfileTabs({ account }: { account: mastodon.v1.Account }) {
+/**
+ * `AccountTabs`: Activity, and Media and Featured where the account shows
+ * them, on one row with what the shown tab offers (`actions`) at its end.
+ */
+export function ProfileTabs({
+  account,
+  actions,
+}: {
+  account: mastodon.v1.Account
+  actions?: ReactNode
+}) {
   const { pathname } = useLocation()
   const views = offeredViews(account)
-  if (views.length === 1) return <hr className="mb-2" />
   const current = profileView(pathname)
   const base = `/@${account.acct}`
   const link = (view: ProfileView, to: string, label: string) => (
@@ -81,11 +89,19 @@ export function ProfileTabs({ account }: { account: mastodon.v1.Account }) {
     </NavLink>
   )
   return (
-    <nav className="mb-2 flex gap-1 border-b" aria-label={t({ id: 'eunha.profile_tabs.profile', defaultMessage: 'Profile' })}>
-      {link('activity', base, t({ id: 'account.activity', defaultMessage: 'Activity' }))}
-      {views.includes('media') && link('media', `${base}/media`, t({ id: 'account.media', defaultMessage: 'Media' }))}
-      {views.includes('featured') && link('featured', `${base}/featured`, t({ id: 'account.featured', defaultMessage: 'Featured' }))}
-    </nav>
+    <div className="mt-4 mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-6 border-b">
+      {/* A lone Activity tab is no choice: the row keeps only its line. */}
+      {views.length > 1 ? (
+        <nav className="flex gap-5" aria-label={t({ id: 'eunha.profile_tabs.profile', defaultMessage: 'Profile' })}>
+          {link('activity', base, t({ id: 'account.activity', defaultMessage: 'Activity' }))}
+          {views.includes('media') && link('media', `${base}/media`, t({ id: 'account.media', defaultMessage: 'Media' }))}
+          {views.includes('featured') && link('featured', `${base}/featured`, t({ id: 'account.featured', defaultMessage: 'Featured' }))}
+        </nav>
+      ) : (
+        <span />
+      )}
+      {actions}
+    </div>
   )
 }
 
@@ -120,44 +136,53 @@ export function useActivityFilters(): [ActivityFilters, (next: ActivityFilters) 
   return [filters, update]
 }
 
-/** The boosts and replies switches, and the featured hashtags to narrow by. */
-export function ActivityFilterBar({
-  account,
+/** The activity tab's boosts and replies switches, for the end of the tab row. */
+export function ActivitySwitches({
   filters,
   onChange,
   repliesForced,
+}: {
+  filters: ActivityFilters
+  onChange: (next: ActivityFilters) => void
+  repliesForced: boolean
+}) {
+  return (
+    <div className="flex items-center gap-4 py-2">
+      <Label className="text-muted-foreground text-[13px] font-normal">
+        <Switch
+          size="sm"
+          checked={filters.boosts}
+          onCheckedChange={(boosts) => onChange({ ...filters, boosts })}
+        />
+        {t({ id: 'notifications.filter.boosts', defaultMessage: 'Boosts' })}
+      </Label>
+      <Label className="text-muted-foreground text-[13px] font-normal">
+        <Switch
+          size="sm"
+          checked={repliesForced || filters.replies}
+          disabled={repliesForced}
+          onCheckedChange={(replies) => onChange({ ...filters, replies })}
+        />
+        {t({ id: 'eunha.profile_tabs.replies', defaultMessage: 'Replies' })}
+      </Label>
+    </div>
+  )
+}
+
+/** The featured hashtags to narrow the activity tab by. */
+export function FeaturedTagFilter({
+  account,
   featuredTags,
   tagged,
 }: {
   account: mastodon.v1.Account
-  filters: ActivityFilters
-  onChange: (next: ActivityFilters) => void
-  repliesForced: boolean
   featuredTags: mastodon.v1.FeaturedTag[]
   tagged?: string
 }) {
   const base = `/@${account.acct}`
+  if (featuredTags.length === 0) return null
   return (
-    <div className="mb-2 space-y-2">
-      <div className="flex flex-wrap gap-4">
-        <Label className="text-sm font-normal">
-          <Switch
-            checked={filters.boosts}
-            onCheckedChange={(boosts) => onChange({ ...filters, boosts })}
-          />
-          {t({ id: 'notifications.filter.boosts', defaultMessage: 'Boosts' })}
-        </Label>
-        <Label className="text-sm font-normal">
-          <Switch
-            checked={repliesForced || filters.replies}
-            disabled={repliesForced}
-            onCheckedChange={(replies) => onChange({ ...filters, replies })}
-          />
-          {t({ id: 'eunha.profile_tabs.replies', defaultMessage: 'Replies' })}
-        </Label>
-      </div>
-      {featuredTags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5" aria-label={t({ id: 'account_edit.featured_hashtags.title', defaultMessage: 'Featured hashtags' })}>
+        <div className="mb-3 flex flex-wrap gap-1.5" aria-label={t({ id: 'account_edit.featured_hashtags.title', defaultMessage: 'Featured hashtags' })}>
           {featuredTags.map((tag) => {
             const active = tagged?.toLowerCase() === tag.name.toLowerCase()
             return (
@@ -179,8 +204,6 @@ export function ActivityFilterBar({
             )
           })}
         </div>
-      )}
-    </div>
   )
 }
 
