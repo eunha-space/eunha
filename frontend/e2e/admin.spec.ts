@@ -135,7 +135,12 @@ test('a moderator opens the report queue from the sections and works a report', 
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('Moderate @spammer')).toBeVisible()
   await dialog.getByRole('button', { name: 'Limit', exact: true }).click()
-  await expect.poll(() => action).toMatchObject({ type: 'silence', report_id: '7' })
+  // No email unless the moderator asks for one (`moderation-email-opt-in`).
+  await expect.poll(() => action).toMatchObject({
+    type: 'silence',
+    report_id: '7',
+    send_email_notification: false,
+  })
 })
 
 test('a remote account is offered no warning or freeze', async ({ page }) => {
@@ -342,6 +347,7 @@ test('the moderation form offers warning presets', async ({ page }) => {
   await page.goto('/admin/accounts/3')
   await page.getByRole('button', { name: 'Moderate…' }).click()
   const dialog = page.getByRole('dialog')
+  await dialog.getByRole('checkbox', { name: 'Notify the user by email' }).click()
   await dialog.getByRole('combobox', { name: 'Warning preset' }).click()
   await page.getByRole('option', { name: 'Spam' }).click()
   await expect(dialog.getByText('Stop spamming.')).toBeVisible()

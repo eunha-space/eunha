@@ -161,8 +161,12 @@ export default function Search() {
     !!token && errors.some((e) => e instanceof MastoHttpError && e.statusCode === 401)
   // What a remote lookup found comes first: it is the exact match.
   const ordered = ['remote', 'accounts', 'hashtags', 'statuses'].map((k) => found[k] ?? nothing)
+  // Then this server's own people before other servers', each in the order
+  // the search ranked them.
+  const exact = new Set((found.remote ?? nothing).accounts.map((a) => a.id))
+  const rank = (a: mastodon.v1.Account) => (exact.has(a.id) ? 0 : a.acct.includes('@') ? 2 : 1)
   const results: Found = {
-    accounts: uniqueById(ordered.flatMap((r) => r.accounts)),
+    accounts: uniqueById(ordered.flatMap((r) => r.accounts)).sort((a, b) => rank(a) - rank(b)),
     hashtags: ordered.flatMap((r) => r.hashtags),
     statuses: uniqueById(ordered.flatMap((r) => r.statuses)),
   }

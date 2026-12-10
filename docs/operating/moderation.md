@@ -59,6 +59,10 @@ and, as Mastodon's admin form has them but not its API, `include_statuses` and
  -  for a local account, sends a `moderation_warning` notification, and an
     email unless `send_email_notification` is false.
 
+The web client's form leaves **Notify the user by email** unchecked, so it
+sends `send_email_notification: false` unless the moderator ticks it; the API
+still mails by default (`moderation-email-opt-in` in the divergences).
+
 The email gives the strike's text, and, when the strike came from a report
 that is not `other`, its category as the reason, with the rules it cites if
 it is a `violation`. With `include_rule_violations` false the reason and the

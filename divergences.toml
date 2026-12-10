@@ -2749,3 +2749,22 @@ again among the notifications reads as a second copy of it."""
 evidence = "tests/integration/c2s/notifications.rs"
 since = "5.0.0"
 reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "moderation-email-opt-in"
+kind = "behaviour"
+summary = "The web client's moderation form leaves Notify the user by email unchecked"
+mastodon = """
+`Admin::BaseAction#send_email_notification` defaults to true, so a \
+moderation action mails a local account unless the moderator unchecks it."""
+eunha = """
+The web client's form starts unchecked, so no email goes out unless the \
+moderator asks for one. The API's default is Mastodon's: a request that \
+leaves `send_email_notification` out still mails."""
+why = """
+An email about a moderation action cannot be taken back, and most actions \
+on a small instance are quiet ones; sending it should be a choice made \
+each time."""
+evidence = "frontend/e2e/admin.spec.ts"
+since = "5.0.0"
+reviewed_for = "5.0.0"

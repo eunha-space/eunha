@@ -253,3 +253,16 @@ test('a follower not followed yet can be followed back from the followers list',
   await page.getByRole('button', { name: 'Follow back' }).click()
   await expect(page.getByRole('button', { name: 'Following' })).toBeVisible()
 })
+
+test('people on this server are listed before people elsewhere', async ({ page }) => {
+  await page.route('**/api/v2/search**', (r) => r.fulfill({ json: {
+    accounts: [account('5', 'bobby@remote.example'), account('6', 'bob'), account('7', 'bobcat@far.example'), account('8', 'bobo')],
+    hashtags: [], statuses: [],
+  } }))
+  await page.goto('/search?q=bob')
+  const people = page.getByRole('heading', { name: 'People' }).locator('..')
+  await expect(people.getByRole('link', { name: /@bobo/ })).toBeVisible()
+  const handles = (await people.locator('a[href^="/@"] .text-muted-foreground').allTextContents())
+    .filter((text) => text.startsWith('@'))
+  expect(handles).toEqual(['@bob', '@bobo', '@bobby@remote.example', '@bobcat@far.example'])
+})

@@ -136,7 +136,9 @@ export function AccountActionDialog({
   const firstEnabled = types.find((t) => !disabled.includes(t)) ?? types[0]
   const [type, setType] = useState<ActionType>(firstEnabled)
   const [text, setText] = useState('')
-  const [notify, setNotify] = useState(true)
+  // Unchecked unless the moderator asks: Mastodon checks it
+  // (`Admin::BaseAction`), eunha does not (`moderation-email-opt-in`).
+  const [notify, setNotify] = useState(false)
   const [includeStatuses, setIncludeStatuses] = useState(true)
   const [includeRules, setIncludeRules] = useState(true)
   const [sending, setSending] = useState(false)
@@ -159,7 +161,7 @@ export function AccountActionDialog({
       ? initialType
       : firstEnabled)
     setText('')
-    setNotify(true)
+    setNotify(false)
     setIncludeStatuses(true)
     setIncludeRules(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
