@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import {
   AtSign,
   Bookmark,
+  Link as LinkIcon,
   ExternalLink,
   Globe,
   Lock,
@@ -346,7 +347,17 @@ export function StatusCard({
   const canRevokeQuote =
     !!token && !isOwn && !!quotedPost && quotedPost.account.id === getMeId()
   const booster = boostedBy ?? status.account
-  const hasMenu = isOwn || !!remoteUrl || canReport || canRevokeQuote
+  // The post's own page on the instance it came from: `url` where it has one,
+  // or its ActivityPub id.
+  const originalLink = status.url ?? status.uri
+  const copyOriginalLink = async () => {
+    try {
+      await navigator.clipboard.writeText(originalLink)
+      toast.success(t({ id: 'copypaste.copied', defaultMessage: 'Copied' }))
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
+  }
 
   useEffect(() => {
     setStatus(initial)
@@ -600,79 +611,80 @@ export function StatusCard({
                 {t({ id: 'eunha.status_card.edited', defaultMessage: '(edited)' })}
               </Link>
             )}
-            {hasMenu && (
-              <DropdownMenu onOpenChange={onMenuOpenChange}>
-                <DropdownMenuTrigger
-                  aria-label={t({ id: 'eunha.navigation_bar.more', defaultMessage: 'More' })}
-                  className="hover:text-foreground ml-1"
-                >
-                  <MoreHorizontal className="size-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {menuOpen && token && (
-                    <RelationshipItems
-                      key={`${status.account.id}:${booster.id}`}
-                      author={status.account}
-                      booster={booster}
-                      token={token}
-                    />
-                  )}
-                  {token && !!status.tags?.length && (
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger>{t({ id: 'eunha.status_card.follow_hashtags', defaultMessage: 'Follow hashtags' })}</DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent>
-                        {status.tags.map(({ name }) => <TagFollowItem key={name} name={name} token={token} />)}
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                  )}
-                  {remoteUrl && (
-                    <DropdownMenuItem
-                      className="no-underline"
-                      render={
-                        <a
-                          href={remoteUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        />
-                      }
-                    >
-                      <ExternalLink /> {t({ id: 'account.open_original_page', defaultMessage: 'Open original page' })}
+            <DropdownMenu onOpenChange={onMenuOpenChange}>
+              <DropdownMenuTrigger
+                aria-label={t({ id: 'eunha.navigation_bar.more', defaultMessage: 'More' })}
+                className="hover:text-foreground ml-1"
+              >
+                <MoreHorizontal className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
+                {menuOpen && token && (
+                  <RelationshipItems
+                    key={`${status.account.id}:${booster.id}`}
+                    author={status.account}
+                    booster={booster}
+                    token={token}
+                  />
+                )}
+                {token && !!status.tags?.length && (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>{t({ id: 'eunha.status_card.follow_hashtags', defaultMessage: 'Follow hashtags' })}</DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      {status.tags.map(({ name }) => <TagFollowItem key={name} name={name} token={token} />)}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )}
+                {remoteUrl && (
+                  <DropdownMenuItem
+                    className="no-underline"
+                    render={
+                      <a
+                        href={remoteUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      />
+                    }
+                  >
+                    <ExternalLink /> {t({ id: 'account.open_original_page', defaultMessage: 'Open original page' })}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onClick={() => void copyOriginalLink()}>
+                  <LinkIcon /> {t({ id: 'eunha.status_card.copy_original_link', defaultMessage: 'Copy original link' })}
+                </DropdownMenuItem>
+                {canRevokeQuote && (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => setRevoking(true)}
+                  >
+                    <Trash2 />{' '}
+                    {t({ id: 'status.revoke_quote', defaultMessage: 'Remove my post from @{name}’s post' }, { name: status.account.username })}
+                  </DropdownMenuItem>
+                )}
+                {canReport && (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => setReporting(true)}
+                  >
+                    <Flag /> {t({ id: 'eunha.status_card.report_post', defaultMessage: 'Report post' })}
+                  </DropdownMenuItem>
+                )}
+                {isOwn && (
+                  <>
+                    <DropdownMenuItem onClick={togglePin} disabled={busy}>
+                      {status.pinned ? <PinOff /> : <Pin />}
+                      {status.pinned ? t({ id: 'status.unpin', defaultMessage: 'Unpin from profile' }) : t({ id: 'eunha.status_card.pin_to_profile', defaultMessage: 'Pin to profile' })}
                     </DropdownMenuItem>
-                  )}
-                  {canRevokeQuote && (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={() => setRevoking(true)}
-                    >
-                      <Trash2 />{' '}
-                      {t({ id: 'status.revoke_quote', defaultMessage: 'Remove my post from @{name}’s post' }, { name: status.account.username })}
+                    <DropdownMenuItem onClick={startEdit}>
+                      <Pencil /> {t({ id: 'status.edit', defaultMessage: 'Edit' })}
                     </DropdownMenuItem>
-                  )}
-                  {canReport && (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={() => setReporting(true)}
-                    >
-                      <Flag /> {t({ id: 'eunha.status_card.report_post', defaultMessage: 'Report post' })}
+                    <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                      <Trash2 /> {t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}
                     </DropdownMenuItem>
-                  )}
-                  {isOwn && (
-                    <>
-                      <DropdownMenuItem onClick={togglePin} disabled={busy}>
-                        {status.pinned ? <PinOff /> : <Pin />}
-                        {status.pinned ? t({ id: 'status.unpin', defaultMessage: 'Unpin from profile' }) : t({ id: 'eunha.status_card.pin_to_profile', defaultMessage: 'Pin to profile' })}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={startEdit}>
-                        <Pencil /> {t({ id: 'status.edit', defaultMessage: 'Edit' })}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                        <Trash2 /> {t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
         {editing ? (

@@ -180,3 +180,51 @@ test('the pin cap is reported in the server’s own words', async ({ page }) => 
     page.getByText(/You have already pinned the maximum number of statuses/),
   ).toBeVisible()
 })
+
+// A pin that is also the newest post would otherwise show twice in a row,
+// above the line and right below it.
+test('the newest post is left out of the timeline while it is the pin shown', async ({ page }) => {
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))
+  await page.route('**/api/v1/accounts/1/statuses**', (route) =>
+    route.fulfill({ json: [status('3', 'pinned and newest', true), status('2', 'ordinary post', false)] }),
+  )
+  await page.route('**/api/v1/accounts/1/statuses?pinned=true**', (route) =>
+    route.fulfill({ json: [status('3', 'pinned and newest', true)] }),
+  )
+
+  await page.goto('/@alice')
+
+  await expect(page.getByText('ordinary post')).toBeVisible()
+  await expect(page.getByText('pinned and newest')).toHaveCount(1)
+  await expect(page.locator('[data-slot="separator"]')).toBeVisible()
+})
+
+test('a post can be copied by its original link', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))
+  await page.route('**/api/v1/accounts/1/statuses**', (route) =>
+    route.fulfill({ json: [status('2', 'ordinary post', false)] }),
+  )
+  await page.route('**/api/v1/accounts/1/statuses?pinned=true**', (route) => route.fulfill({ json: [] }))
+
+  await page.goto('/@alice')
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Copy original link' }).click()
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe('https://example.invalid/@alice/2')
+})
+
+test('a profile’s handle can be copied whole', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: { ...account, acct: 'alice@remote.example' } }),
+  )
+  await page.route('**/api/v1/accounts/1/statuses**', (route) => route.fulfill({ json: [] }))
+
+  await page.goto('/@alice@remote.example')
+  await page.getByRole('button', { name: 'Copy handle' }).click()
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe('@alice@remote.example')
+})

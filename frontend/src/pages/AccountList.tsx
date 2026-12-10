@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useParams } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
-import { getFollowers, getFollowing, lookupAccount } from '../api.ts'
+import { getFollowers, getFollowing, getRelationships, lookupAccount } from '../api.ts'
 import { getToken } from '../auth.ts'
+import { getMeId } from '../me.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
+import { FollowButton } from '@/components/follow-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { cn } from '@/lib/utils.ts'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
@@ -49,6 +51,33 @@ export default function AccountList() {
   )
   const accounts = feed.items
 
+  // Each person's relationship to the reader, so each row can be followed
+  // from the list — Follow back, for a follower not followed yet — as on
+  // Mastodon. Asked about a page at a time, as the pages come in.
+  const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>({})
+  const meId = getMeId()
+  const unknownKey = token
+    ? (accounts ?? [])
+        .filter((a) => a.id !== meId && !(a.id in relationships))
+        .map((a) => a.id)
+        .join(',')
+    : ''
+  useEffect(() => {
+    if (!token || !unknownKey) return
+    let cancelled = false
+    getRelationships(unknownKey.split(','), token)
+      .then((rels) => {
+        if (cancelled) return
+        setRelationships((all) => ({ ...all, ...Object.fromEntries(rels.map((r) => [r.id, r])) }))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [unknownKey, token])
+  const setRelationship = (r: mastodon.v1.Relationship) =>
+    setRelationships((all) => ({ ...all, [r.id]: r }))
+
   return (
     <div className="page-frame">
       <TopBar />
@@ -67,7 +96,20 @@ export default function AccountList() {
           <AccountListSkeleton />
         )}
         {accounts?.map((a) => (
-          <AccountRow key={a.id} account={a} />
+          <AccountRow
+            key={a.id}
+            account={a}
+            action={
+              token && relationships[a.id] ? (
+                <FollowButton
+                  account={a}
+                  relationship={relationships[a.id]}
+                  token={token}
+                  onChange={setRelationship}
+                />
+              ) : undefined
+            }
+          />
         ))}
         {accounts?.length === 0 && (
           <p className="text-muted-foreground text-sm">{t({ id: 'eunha.account_list.nobody_here_yet', defaultMessage: 'Nobody here yet.' })}</p>

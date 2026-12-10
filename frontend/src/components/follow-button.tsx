@@ -9,7 +9,7 @@ import { Spinner } from '@/components/ui/spinner.tsx'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
 import { t } from '@/i18n.tsx'
 
-/** Follow, Requested or Following, for an account in a list: the profile's
+/** Follow (Follow back, for someone who follows you), Requested or Following, for an account in a list: the profile's
  *  follow button without the rest of its menu. Pressing it again unfollows,
  *  or withdraws a pending request, as on the profile. A pending request
  *  turns into Following by itself once it is accepted. */
@@ -53,7 +53,9 @@ export function FollowButton({
         ? t({ id: 'account.following', defaultMessage: 'Following' })
         : relationship.requested
           ? t({ id: 'eunha.profile.requested', defaultMessage: 'Requested' })
-          : t({ id: 'account.follow', defaultMessage: 'Follow' })}
+          : relationship.followedBy
+            ? t({ id: 'account.follow_back', defaultMessage: 'Follow back' })
+            : t({ id: 'account.follow', defaultMessage: 'Follow' })}
     </Button>
   )
 }

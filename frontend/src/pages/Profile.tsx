@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { DragDropProvider, KeyboardSensor, PointerSensor } from '@dnd-kit/react'
+import { PointerActivationConstraints } from '@dnd-kit/dom'
+import { isSortable, useSortable } from '@dnd-kit/react/sortable'
+import { arrayMove } from '@dnd-kit/helpers'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   Ban,
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   Flag,
+  GripVertical,
   MessageCircle,
   ImageUp,
   MoreHorizontal,
@@ -37,8 +44,10 @@ import {
   setMute,
   updateAccountImages,
   updateAccountProfile,
+  getCachedInstance,
 } from '../api.ts'
 import { getToken } from '../auth.ts'
+import { loadMe } from '../me.ts'
 import { withoutMessages } from '../lib/statuses.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
@@ -70,7 +79,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog.tsx'
-import { errorMessage } from '@/lib/utils.ts'
+import { cn, errorMessage } from '@/lib/utils.ts'
 import { AnimateEmoji, DisplayName, EmojiHtml, EmojiText } from '@/components/emoji.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -81,6 +90,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
 import { Input } from '@/components/ui/input.tsx'
+import { Separator } from '@/components/ui/separator.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { useAnimatedHeader, useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { FeedSkeleton, LinesSkeleton, ProfileSkeleton } from '@/components/skeletons.tsx'
@@ -97,6 +107,124 @@ const FIELD_CHARS = 255
 const FEATURED_TAG_MAX = 10
 
 type EditField = { name: string; value: string }
+// A row of the editor: `id` keeps a row itself, not its place, as the one
+// being dragged, so that reordering does not hand one row's inputs another's.
+type FieldRow = EditField & { id: number }
+
+let nextFieldRowId = 0
+const fieldRow = (field: EditField): FieldRow => ({ ...field, id: nextFieldRowId++ })
+
+// Touch waits a moment before a drag, so a finger can still scroll the form.
+const fieldSensors = [
+  PointerSensor.configure({
+    activationConstraints: (event) =>
+      event.pointerType === 'touch'
+        ? [new PointerActivationConstraints.Delay({ value: 250, tolerance: 5 })]
+        : [new PointerActivationConstraints.Distance({ value: 5 })],
+  }),
+  KeyboardSensor,
+]
+
+// One metadata row, moved by its grip. The order the rows are left in is the
+// order Save sends, which is the order the profile shows them in.
+function SortableFieldRow({
+  row,
+  index,
+  disabled,
+  onChange,
+  onRemove,
+}: {
+  row: FieldRow
+  index: number
+  disabled: boolean
+  onChange: (key: keyof EditField, value: string) => void
+  onRemove: () => void
+}) {
+  const { ref, handleRef, isDragSource } = useSortable({
+    id: row.id,
+    index,
+    disabled,
+    transition: { idle: true },
+  })
+  return (
+    <div
+      ref={ref}
+      className={cn('bg-card flex gap-2 rounded-md', isDragSource && 'shadow-lg')}
+    >
+      <button
+        ref={handleRef}
+        type="button"
+        disabled={disabled}
+        aria-label={t({ id: 'eunha.profile.reorder_field', defaultMessage: 'Move field' })}
+        className="text-muted-foreground hover:text-foreground flex w-6 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
+      >
+        <GripVertical className="size-4" />
+      </button>
+      <Input
+        value={row.name}
+        maxLength={FIELD_CHARS}
+        disabled={disabled}
+        onChange={(event) => onChange('name', event.currentTarget.value)}
+        placeholder={t({ id: 'account_edit.field_edit_modal.name_label', defaultMessage: 'Label' })}
+        className="flex-1"
+      />
+      <Input
+        value={row.value}
+        maxLength={FIELD_CHARS}
+        disabled={disabled}
+        onChange={(event) => onChange('value', event.currentTarget.value)}
+        placeholder={t({ id: 'mastodon.simple_form.labels.account.fields.value', defaultMessage: 'Content' })}
+        className="flex-1"
+      />
+      <Button
+        variant="ghost"
+        size="icon"
+        disabled={disabled}
+        onClick={onRemove}
+        aria-label={t({ id: 'eunha.profile.remove_field', defaultMessage: 'Remove field' })}
+      >
+        <Trash2 />
+      </Button>
+    </div>
+  )
+}
+
+// The full `@user@domain` handle: a local account's `acct` has no domain, so
+// it takes this instance's, as Mastodon's web client shows it.
+function CopyHandleButton({ acct }: { acct: string }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => setCopied(false), 1500)
+    return () => window.clearTimeout(timer)
+  }, [copied])
+  const handle = acct.includes('@')
+    ? `@${acct}`
+    : `@${acct}@${getCachedInstance()?.domain ?? window.location.host}`
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(handle)
+      setCopied(true)
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
+  }
+  return (
+    <Button
+      size="icon"
+      variant="ghost"
+      className="size-6"
+      aria-label={
+        copied
+          ? t({ id: 'copypaste.copied', defaultMessage: 'Copied' })
+          : t({ id: 'eunha.profile.copy_handle', defaultMessage: 'Copy handle' })
+      }
+      onClick={() => void copy()}
+    >
+      {copied ? <Check /> : <Copy />}
+    </Button>
+  )
+}
 
 function ProfileEditModal({
   token,
@@ -115,8 +243,8 @@ function ProfileEditModal({
 }) {
   const [displayName, setDisplayName] = useState(initialDisplayName)
   const [note, setNote] = useState(initialNote)
-  const [fields, setFields] = useState<EditField[]>(
-    initialFields.slice(0, FIELD_MAX),
+  const [fields, setFields] = useState<FieldRow[]>(() =>
+    initialFields.slice(0, FIELD_MAX).map(fieldRow),
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -138,16 +266,16 @@ function ProfileEditModal({
       .catch(() => {})
   }, [token])
 
-  const setField = (index: number, key: keyof EditField, value: string) =>
+  const setField = (id: number, key: keyof EditField, value: string) =>
     setFields((cur) =>
-      cur.map((f, i) => (i === index ? { ...f, [key]: value } : f)),
+      cur.map((f) => (f.id === id ? { ...f, [key]: value } : f)),
     )
   const addField = () =>
     setFields((cur) =>
-      cur.length >= FIELD_MAX ? cur : [...cur, { name: '', value: '' }],
+      cur.length >= FIELD_MAX ? cur : [...cur, fieldRow({ name: '', value: '' })],
     )
-  const removeField = (index: number) =>
-    setFields((cur) => cur.filter((_, i) => i !== index))
+  const removeField = (id: number) =>
+    setFields((cur) => cur.filter((f) => f.id !== id))
 
   const save = async () => {
     setBusy(true)
@@ -254,39 +382,28 @@ function ProfileEditModal({
                 {fields.length}/{FIELD_MAX}
               </span>
             </div>
-            {fields.map((field, index) => (
-              <div key={index} className="flex gap-2">
-                <Input
-                  value={field.name}
-                  maxLength={FIELD_CHARS}
+            <DragDropProvider
+              sensors={fieldSensors}
+              onDragEnd={(event) => {
+                // As the advanced layout's columns: keep the order on screen,
+                // unless Escape put the rows back.
+                if (event.canceled) return
+                const { source } = event.operation
+                if (!isSortable(source)) return
+                setFields((cur) => arrayMove(cur, source.initialIndex, source.index))
+              }}
+            >
+              {fields.map((field, index) => (
+                <SortableFieldRow
+                  key={field.id}
+                  row={field}
+                  index={index}
                   disabled={busy}
-                  onChange={(event) =>
-                    setField(index, 'name', event.currentTarget.value)
-                  }
-                  placeholder={t({ id: 'account_edit.field_edit_modal.name_label', defaultMessage: 'Label' })}
-                  className="flex-1"
+                  onChange={(key, value) => setField(field.id, key, value)}
+                  onRemove={() => removeField(field.id)}
                 />
-                <Input
-                  value={field.value}
-                  maxLength={FIELD_CHARS}
-                  disabled={busy}
-                  onChange={(event) =>
-                    setField(index, 'value', event.currentTarget.value)
-                  }
-                  placeholder={t({ id: 'mastodon.simple_form.labels.account.fields.value', defaultMessage: 'Content' })}
-                  className="flex-1"
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  disabled={busy}
-                  onClick={() => removeField(index)}
-                  aria-label={t({ id: 'eunha.profile.remove_field', defaultMessage: 'Remove field' })}
-                >
-                  <Trash2 />
-                </Button>
-              </div>
-            ))}
+              ))}
+            </DragDropProvider>
             {fields.length < FIELD_MAX && (
               <Button
                 variant="outline"
@@ -746,6 +863,16 @@ export default function Profile() {
   useEffect(() => setShowAllPinned(false), [account?.id])
   const shownPinned =
     pinned && !showAllPinned ? pinned.slice(0, 1) : pinned
+  // A pinned post that is also the newest post would show twice in a row,
+  // once above the line and again right below it; the timeline leaves out
+  // its newest posts while they are among the pins shown. Further down, a
+  // pinned post keeps its place, as on Mastodon.
+  const shownPinnedIds = new Set(shownPinned?.map((s) => s.id))
+  const firstUnpinned =
+    statuses?.findIndex((s) => s.reblog || !shownPinnedIds.has(s.id)) ?? 0
+  const timeline = statuses?.slice(
+    firstUnpinned === -1 ? statuses.length : firstUnpinned,
+  )
 
   // Mastodon's profile page carries `<meta name="robots" content="noindex,
   // noarchive">` for an account whose owner asked search engines to stay
@@ -967,6 +1094,7 @@ export default function Profile() {
           ? await deleteProfileAvatar(token)
           : await deleteProfileHeader(token)
       applyUpdatedAccount(updated)
+      void loadMe(token, true)
     } catch (e) {
       setImageError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -995,6 +1123,7 @@ export default function Profile() {
       })),
     )
     setEditingProfile(false)
+    if (token) void loadMe(token, true)
   }
 
   const onImageSelected =
@@ -1156,7 +1285,10 @@ export default function Profile() {
               <div className="text-xl font-bold">
                 <DisplayName account={account} />
               </div>
-              <div className="text-muted-foreground">@{account.acct}</div>
+              <div className="text-muted-foreground flex items-center gap-1">
+                <span className="break-all">@{account.acct}</span>
+                <CopyHandleButton acct={account.acct} />
+              </div>
             </div>
             {isSelf && (
               <div className="flex flex-col items-end gap-2">
@@ -1357,9 +1489,10 @@ export default function Profile() {
             {statuses === null && !error && (
               <FeedSkeleton />
             )}
-            {!!statuses?.length && (
+            {!!pinned?.length && !!timeline?.length && <Separator className="h-px" />}
+            {!!timeline?.length && (
               <TimelineStack>
-                {statuses.map((s) => (
+                {timeline.map((s) => (
                   <StatusCard
                     key={s.id}
                     status={s.reblog ?? s}

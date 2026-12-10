@@ -231,3 +231,25 @@ for (const accepted of [true, false]) {
     }
   })
 }
+
+test('a follower not followed yet can be followed back from the followers list', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  const person = (id: string, acct: string) => ({
+    id, username: acct, acct, display_name: acct, note: '', url: `https://example.invalid/@${acct}`,
+    avatar: '', avatar_static: '', header: '', header_static: '', followers_count: 0,
+    following_count: 0, statuses_count: 0, created_at: '2026-01-01T00:00:00.000Z', emojis: [],
+    fields: [], locked: false, bot: false, group: false,
+  })
+  await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: person('1', 'alice') }))
+  await page.route('**/api/v1/accounts/1/followers**', (r) => r.fulfill({ json: [person('2', 'bob')] }))
+  const rel = { id: '2', following: false, requested: false, followed_by: true, blocking: false, blocked_by: false, muting: false, showing_reblogs: true, notifying: false, endorsed: false, note: '', languages: null, domain_blocking: false, muting_notifications: false }
+  await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [rel] }))
+  await page.route('**/api/v1/accounts/2/follow', (r) => r.fulfill({ json: { ...rel, following: true } }))
+
+  await page.goto('/@alice/followers')
+  await page.getByRole('button', { name: 'Follow back' }).click()
+  await expect(page.getByRole('button', { name: 'Following' })).toBeVisible()
+})
