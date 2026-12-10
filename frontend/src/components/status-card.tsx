@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
@@ -100,9 +100,10 @@ function TagFollowItem({ name, token }: { name: string; token: string }) {
   )
 }
 
-// Relationships the post menus have fetched, for a minute, so a menu opened
-// again, or one whose fetch began as the pointer reached its button, draws its
-// rows at once instead of pushing the rest of the menu down when they arrive.
+// Relationships the post menus have fetched, kept for a minute. A post menu
+// opens only once it has them (`loadMenuRelationships`), so its rows are all
+// there from the first frame and nothing moves; starting the fetch as the
+// pointer reaches the button, and keeping answers, makes that wait short.
 const RELATIONSHIP_TTL_MS = 60_000
 const relationshipCache = new Map<string, { at: number; value: Promise<mastodon.v1.Relationship | undefined> }>()
 
@@ -126,11 +127,35 @@ function cachedRelationships(ids: string[], token: string) {
 const rememberRelationship = (relationship: mastodon.v1.Relationship) =>
   relationshipCache.set(relationship.id, { at: Date.now(), value: Promise.resolve(relationship) })
 
+const menuRelationshipIds = (author: mastodon.v1.Account, booster: mastodon.v1.Account) => {
+  const meId = getMeId()
+  return [...new Set([author.id, booster.id])].filter((id) => id !== meId)
+}
+
 /** Starts the menu's relationship fetch before it opens. */
 function prefetchRelationships(author: mastodon.v1.Account, booster: mastodon.v1.Account, token: string) {
-  const meId = getMeId()
-  const ids = [...new Set([author.id, booster.id])].filter((id) => id !== meId)
+  const ids = menuRelationshipIds(author, booster)
   if (ids.length) cachedRelationships(ids, token).catch(() => {})
+}
+
+// How long a menu waits for them before opening without their rows.
+const MENU_WAIT_MS = 2_000
+
+/** The relationships a post menu needs, or none if they do not come in time. */
+async function loadMenuRelationships(
+  author: mastodon.v1.Account,
+  booster: mastodon.v1.Account,
+  token: string,
+): Promise<Record<string, mastodon.v1.Relationship>> {
+  const ids = menuRelationshipIds(author, booster)
+  if (!ids.length) return {}
+  const timeout = new Promise<undefined>((resolve) => window.setTimeout(resolve, MENU_WAIT_MS))
+  try {
+    const list = await Promise.race([cachedRelationships(ids, token), timeout])
+    return Object.fromEntries((list ?? []).filter((r) => !!r).map((r) => [r.id, r]))
+  } catch {
+    return {}
+  }
 }
 
 // The author's and the booster's relationships, fetched when the menu opens:
@@ -141,33 +166,16 @@ function RelationshipItems({
   author,
   booster,
   token,
+  loaded,
 }: {
   author: mastodon.v1.Account
   booster: mastodon.v1.Account
   token: string
+  loaded: Record<string, mastodon.v1.Relationship>
 }) {
   const meId = getMeId()
-  const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>()
+  const [relationships, setRelationships] = useState(loaded)
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    let active = true
-    const ids = [...new Set([author.id, booster.id])].filter((id) => id !== meId)
-    if (!ids.length) return
-    cachedRelationships(ids, token).then((list) => {
-      if (active) setRelationships(Object.fromEntries(list.filter((r) => !!r).map((r) => [r.id, r])))
-    }).catch(() => {})
-    return () => { active = false }
-  }, [author.id, booster.id, meId, token])
-
-  // Until they answer, the Mute row holds its place, so the rows below it
-  // do not move when it can be used.
-  if (!relationships) {
-    return author.id === meId ? null : (
-      <DropdownMenuItem disabled aria-busy>
-        <VolumeX /> {t({ id: 'account.mute', defaultMessage: 'Mute @{name}' }, { name: author.username })}
-      </DropdownMenuItem>
-    )
-  }
   const authorRel = author.id !== meId ? relationships[author.id] : undefined
   const boosterRel = booster.id !== meId ? relationships[booster.id] : undefined
   const update = (relationship: mastodon.v1.Relationship) => {
@@ -498,9 +506,26 @@ export function StatusCard({
     }
   }
 
+  // The menu opens once its relationship rows are known, so none of them
+  // arrives late and pushes the others down.
+  const [menuRelationships, setMenuRelationships] = useState<Record<string, mastodon.v1.Relationship>>({})
+  const [menuLoading, setMenuLoading] = useState(false)
+  const menuRequest = useRef(0)
   const onMenuOpenChange = (open: boolean) => {
-    setMenuOpen(open)
-    if (open && token) dismissRemoveQuoteHint()
+    const request = ++menuRequest.current
+    if (!open || !token) {
+      setMenuLoading(false)
+      setMenuOpen(open)
+      return
+    }
+    dismissRemoveQuoteHint()
+    setMenuLoading(true)
+    loadMenuRelationships(status.account, booster, token).then((loaded) => {
+      if (request !== menuRequest.current) return
+      setMenuRelationships(loaded)
+      setMenuLoading(false)
+      setMenuOpen(true)
+    })
   }
 
   // A post from a public or hashtag stream has no quote policy for the
@@ -654,12 +679,13 @@ export function StatusCard({
                 {t({ id: 'eunha.status_card.edited', defaultMessage: '(edited)' })}
               </Link>
             )}
-            <DropdownMenu onOpenChange={onMenuOpenChange}>
+            <DropdownMenu open={menuOpen} onOpenChange={onMenuOpenChange}>
               <DropdownMenuTrigger
                 aria-label={t({ id: 'eunha.navigation_bar.more', defaultMessage: 'More' })}
                 onPointerEnter={token ? () => prefetchRelationships(status.account, booster, token) : undefined}
                 onPointerDown={token ? () => prefetchRelationships(status.account, booster, token) : undefined}
                 onFocus={token ? () => prefetchRelationships(status.account, booster, token) : undefined}
+                aria-busy={menuLoading || undefined}
                 className="hover:text-foreground ml-1"
               >
                 <MoreHorizontal className="size-4" />
@@ -671,6 +697,7 @@ export function StatusCard({
                     author={status.account}
                     booster={booster}
                     token={token}
+                    loaded={menuRelationships}
                   />
                 )}
                 {token && !!status.tags?.length && (

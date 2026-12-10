@@ -52,9 +52,9 @@ test('a row for another page just goes there', async ({ page }) => {
   await expect(page.getByRole('progressbar', { name: 'Refreshing' })).toHaveCount(0)
 })
 
-// The post menu holds its Mute row while the relationship loads, so the
-// rows under it do not jump when it answers.
-test('the post menu keeps the Mute row in place while it loads', async ({ page }) => {
+// The post menu opens only once it knows its rows, so none arrives late and
+// pushes the others down.
+test('the post menu opens with all its rows at once', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 900 })
   await signIn(page)
   const bob = { id: '2', username: 'bob', acct: 'bob', display_name: 'Bob', avatar: '', url: 'https://example.com/@bob', emojis: [], fields: [] }
@@ -72,14 +72,18 @@ test('the post menu keeps the Mute row in place while it loads', async ({ page }
   })
   await page.goto('/')
   await page.getByRole('button', { name: 'More', exact: true }).first().click()
-  const mute = page.getByRole('menuitem', { name: 'Mute @bob' })
-  await expect(mute).toBeVisible()
-  await expect(mute).toHaveAttribute('aria-disabled', 'true')
-  const before = await page.getByRole('menuitem').last().boundingBox()
+  // Waiting on the relationship: no menu yet.
+  await page.waitForTimeout(200)
+  await expect(page.getByRole('menu')).toHaveCount(0)
   release()
-  await expect(page.getByRole('menuitem', { name: 'Mute boosts from @bob' })).toBeVisible()
-  await expect(mute).not.toHaveAttribute('aria-disabled', 'true')
-  const after = await page.getByRole('menuitem').last().boundingBox()
-  // The boost row joins above, as the only row that can still appear.
-  expect(after!.y - before!.y).toBeLessThanOrEqual(40)
+  const boosts = page.getByRole('menuitem', { name: 'Mute boosts from @bob' })
+  const mute = page.getByRole('menuitem', { name: 'Mute @bob' })
+  await expect(boosts).toBeVisible()
+  await expect(mute).toBeVisible()
+  // Both rows were there as soon as the menu showed; once its open animation
+  // settles, nothing moves.
+  await page.waitForTimeout(400)
+  const last = await page.getByRole('menuitem').last().boundingBox()
+  await page.waitForTimeout(300)
+  expect(await page.getByRole('menuitem').last().boundingBox()).toEqual(last)
 })
