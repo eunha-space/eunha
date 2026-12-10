@@ -100,6 +100,39 @@ function TagFollowItem({ name, token }: { name: string; token: string }) {
   )
 }
 
+// Relationships the post menus have fetched, for a minute, so a menu opened
+// again, or one whose fetch began as the pointer reached its button, draws its
+// rows at once instead of pushing the rest of the menu down when they arrive.
+const RELATIONSHIP_TTL_MS = 60_000
+const relationshipCache = new Map<string, { at: number; value: Promise<mastodon.v1.Relationship | undefined> }>()
+
+function cachedRelationships(ids: string[], token: string) {
+  const now = Date.now()
+  const missing = ids.filter((id) => {
+    const hit = relationshipCache.get(id)
+    return !hit || now - hit.at > RELATIONSHIP_TTL_MS
+  })
+  if (missing.length) {
+    const request = getRelationships(missing, token)
+    for (const id of missing) {
+      const value = request.then((list) => list.find((r) => r.id === id))
+      value.catch(() => relationshipCache.delete(id))
+      relationshipCache.set(id, { at: now, value })
+    }
+  }
+  return Promise.all(ids.map((id) => relationshipCache.get(id)!.value))
+}
+
+const rememberRelationship = (relationship: mastodon.v1.Relationship) =>
+  relationshipCache.set(relationship.id, { at: Date.now(), value: Promise.resolve(relationship) })
+
+/** Starts the menu's relationship fetch before it opens. */
+function prefetchRelationships(author: mastodon.v1.Account, booster: mastodon.v1.Account, token: string) {
+  const meId = getMeId()
+  const ids = [...new Set([author.id, booster.id])].filter((id) => id !== meId)
+  if (ids.length) cachedRelationships(ids, token).catch(() => {})
+}
+
 // The author's and the booster's relationships, fetched when the menu opens:
 // muting is offered for the post's author, and hiding boosts for the account
 // whose boost put the post here (the author, when it is not a boost) if the
@@ -120,17 +153,27 @@ function RelationshipItems({
     let active = true
     const ids = [...new Set([author.id, booster.id])].filter((id) => id !== meId)
     if (!ids.length) return
-    getRelationships(ids, token).then((list) => {
-      if (active) setRelationships(Object.fromEntries(list.map((r) => [r.id, r])))
+    cachedRelationships(ids, token).then((list) => {
+      if (active) setRelationships(Object.fromEntries(list.filter((r) => !!r).map((r) => [r.id, r])))
     }).catch(() => {})
     return () => { active = false }
   }, [author.id, booster.id, meId, token])
 
-  if (!relationships) return null
+  // Until they answer, the Mute row holds its place, so the rows below it
+  // do not move when it can be used.
+  if (!relationships) {
+    return author.id === meId ? null : (
+      <DropdownMenuItem disabled aria-busy>
+        <VolumeX /> {t({ id: 'account.mute', defaultMessage: 'Mute @{name}' }, { name: author.username })}
+      </DropdownMenuItem>
+    )
+  }
   const authorRel = author.id !== meId ? relationships[author.id] : undefined
   const boosterRel = booster.id !== meId ? relationships[booster.id] : undefined
-  const update = (relationship: mastodon.v1.Relationship) =>
+  const update = (relationship: mastodon.v1.Relationship) => {
+    rememberRelationship(relationship)
     setRelationships((current) => ({ ...current, [relationship.id]: relationship }))
+  }
 
   // Muting is about the timeline, not the person: a muted account can still
   // mention you and react to your posts (the
@@ -614,6 +657,9 @@ export function StatusCard({
             <DropdownMenu onOpenChange={onMenuOpenChange}>
               <DropdownMenuTrigger
                 aria-label={t({ id: 'eunha.navigation_bar.more', defaultMessage: 'More' })}
+                onPointerEnter={token ? () => prefetchRelationships(status.account, booster, token) : undefined}
+                onPointerDown={token ? () => prefetchRelationships(status.account, booster, token) : undefined}
+                onFocus={token ? () => prefetchRelationships(status.account, booster, token) : undefined}
                 className="hover:text-foreground ml-1"
               >
                 <MoreHorizontal className="size-4" />
