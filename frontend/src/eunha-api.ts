@@ -480,6 +480,24 @@ export function reactionsOf(status: mastodon.v1.Status): EmojiReaction[] {
   return (status as { pleroma?: { emojiReactions?: EmojiReaction[] } }).pleroma?.emojiReactions ?? []
 }
 
+/** A reaction with who made it: `GET /api/v1/pleroma/statuses/:id/reactions`. */
+export interface EmojiReactionWithAccounts extends EmojiReaction {
+  accounts: mastodon.v1.Account[]
+}
+
+/** Who reacted to a post with what, as Pleroma lists it. */
+export async function getReactionAccounts(
+  statusId: string,
+  token?: string,
+): Promise<EmojiReactionWithAccounts[]> {
+  const path = `/api/v1/pleroma/statuses/${encodeURIComponent(statusId)}/reactions`
+  const res = await fetch(`${window.location.origin}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+  if (!res.ok) throw new ApiError(res.status, `${path} failed: ${res.status}`)
+  return camelize(await res.json()) as EmojiReactionWithAccounts[]
+}
+
 /**
  * Reacts to a post with `emoji` (a Unicode emoji or one of this server's
  * custom emoji's shortcodes), replacing the reaction or favourite it had, or

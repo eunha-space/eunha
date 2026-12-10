@@ -687,6 +687,10 @@ Boosts in timelines](#boosts-in-timelines)).
     turned off), shows reply, boost and favourite counts on posts in feeds.
     Mastodon has it only in its web client's initial state, so
     `GET /api/v1/preferences` does not carry it.
+ -  `show_remote_reactions`, eunha's `web.show_remote_reactions` (on unless
+    turned off), draws other servers' custom emoji reactions; off, they are
+    counted together under one star. See [emoji
+    reactions](./reactions.md#in-the-web-client).
  -  `theme_color` is the member's palette, `web.theme_color`: one of
     eunha's (`mint`, `lilac`, `ocean`, `rose`, `amber`), or null when none
     has been chosen and the site's is drawn. Mastodon's own colours are

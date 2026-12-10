@@ -90,6 +90,10 @@ pub struct Preferences {
     /// Reply, boost and favourite counts on posts in feeds
     /// (`web.show_stats_in_feed`, the initial state's `show_stats_in_feed`).
     pub show_stats_in_feed: bool,
+    /// Other servers' custom emoji reactions drawn as they are, rather than
+    /// counted together under one star (`web.show_remote_reactions`, eunha's;
+    /// on unless turned off).
+    pub show_remote_reactions: bool,
     /// Animations and transitions cut short (`web.reduce_motion`).
     pub reduce_motion: bool,
     /// `auto`, or `high` for stronger text and borders (`web.contrast`).
@@ -153,6 +157,7 @@ async fn load(state: &AppState, user_id: i64) -> AppResult<Preferences> {
         expand_content_warnings: user_setting_bool(settings, "web.expand_content_warnings", false),
         auto_play: user_setting_bool(settings, "web.auto_play", false),
         show_stats_in_feed: user_setting_bool(settings, "web.show_stats_in_feed", true),
+        show_remote_reactions: user_setting_bool(settings, "web.show_remote_reactions", true),
         reduce_motion: user_setting_bool(settings, "web.reduce_motion", false),
         contrast: string_of("web.contrast", "auto"),
         theme_color: crate::palettes::known(&string_of("web.theme_color", "")).map(str::to_owned),
@@ -218,6 +223,7 @@ pub struct Update {
     pub expand_content_warnings: Option<bool>,
     pub auto_play: Option<bool>,
     pub show_stats_in_feed: Option<bool>,
+    pub show_remote_reactions: Option<bool>,
     pub reduce_motion: Option<bool>,
     pub contrast: Option<String>,
     pub theme_color: Option<String>,
@@ -295,6 +301,9 @@ pub async fn update(
     }
     if let Some(show) = form.show_stats_in_feed {
         set("web.show_stats_in_feed", show.into());
+    }
+    if let Some(show) = form.show_remote_reactions {
+        set("web.show_remote_reactions", show.into());
     }
     if let Some(reduce) = form.reduce_motion {
         set("web.reduce_motion", reduce.into());

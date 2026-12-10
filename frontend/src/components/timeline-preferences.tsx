@@ -79,6 +79,18 @@ export function TimelinePreferences({ token }: { token: string }) {
         />
         {t({ id: 'mastodon.simple_form.labels.defaults.setting_show_stats_in_feed', defaultMessage: 'Show interaction statistics in feeds' })}
       </Label>
+      <div className="space-y-0.5">
+        <Label className="text-sm font-normal">
+          <Switch
+            checked={prefs.show_remote_reactions}
+            onCheckedChange={(on) => void save({ show_remote_reactions: on })}
+          />
+          {t({ id: 'eunha.timeline_preferences.show_remote_reactions', defaultMessage: 'Show other servers’ custom emoji reactions' })}
+        </Label>
+        <p className="text-muted-foreground pl-10 text-xs">
+          {t({ id: 'eunha.timeline_preferences.show_remote_reactions_hint', defaultMessage: 'When off, they are counted together under a star.' })}
+        </p>
+      </div>
       <Label className="text-sm font-normal">
         <Switch
           checked={prefs.display_own_posts}

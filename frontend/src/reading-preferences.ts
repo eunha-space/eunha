@@ -18,6 +18,9 @@ export interface ReadingPreferences {
   autoPlayGif: boolean
   /** `web.show_stats_in_feed`: reply, boost and favourite counts on posts in feeds. */
   showStatsInFeed: boolean
+  /** `web.show_remote_reactions`, eunha's: other servers' custom emoji
+   *  reactions drawn as they are, or else counted together under a star. */
+  showRemoteReactions: boolean
 }
 
 // `UserSettings`' defaults. A signed-out visitor gets them too: Mastodon's
@@ -28,6 +31,7 @@ export const DEFAULT_READING_PREFERENCES: ReadingPreferences = {
   expandSpoilers: false,
   autoPlayGif: false,
   showStatsInFeed: true,
+  showRemoteReactions: true,
 }
 
 const cacheKey = (accountId: string) => `eunha:reading-preferences:${accountId}`
@@ -47,6 +51,7 @@ function readCached(accountId: string | null): ReadingPreferences {
       expandSpoilers: parsed.expandSpoilers === true,
       autoPlayGif: parsed.autoPlayGif === true,
       showStatsInFeed: parsed.showStatsInFeed !== false,
+      showRemoteReactions: parsed.showRemoteReactions !== false,
     }
   } catch {
     return DEFAULT_READING_PREFERENCES
@@ -85,6 +90,7 @@ export function applyPreferences(prefs: Preferences) {
     autoPlayGif: prefs.auto_play,
     // On unless turned off, as `UserSettings` defaults it.
     showStatsInFeed: prefs.show_stats_in_feed !== false,
+    showRemoteReactions: prefs.show_remote_reactions !== false,
   }
   const accountId = getActiveAccountId()
   if (accountId) {
@@ -98,7 +104,8 @@ export function applyPreferences(prefs: Preferences) {
     next.displayMedia === current.displayMedia &&
     next.expandSpoilers === current.expandSpoilers &&
     next.autoPlayGif === current.autoPlayGif &&
-    next.showStatsInFeed === current.showStatsInFeed
+    next.showStatsInFeed === current.showStatsInFeed &&
+    next.showRemoteReactions === current.showRemoteReactions
   ) {
     return
   }

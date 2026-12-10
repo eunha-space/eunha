@@ -4,6 +4,8 @@ import { NavLink, useLocation, useParams } from 'react-router-dom'
 import type { mastodon } from '../masto.ts'
 import { getFavouritedBy, getRebloggedBy, getStatus } from '../api.ts'
 import { getToken } from '../auth.ts'
+import { getReactionAccounts, type EmojiReaction } from '../eunha-api.ts'
+import { ReactionEmoji } from '@/components/reactions.tsx'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
@@ -43,6 +45,29 @@ export default function StatusReactions() {
     [id, boosts, token],
   )
   const accounts = feed.items
+
+  // Which emoji each favourite was, where it was a reaction: a reaction is a
+  // favourite with an emoji, so the list is the favourites, and Pleroma's
+  // list of reactions says which of them carried one.
+  const [reactionOf, setReactionOf] = useState<Map<string, EmojiReaction>>(new Map())
+  useEffect(() => {
+    setReactionOf(new Map())
+    if (boosts) return
+    let cancelled = false
+    getReactionAccounts(id, token ?? undefined)
+      .then((reactions) => {
+        if (cancelled) return
+        const map = new Map<string, EmojiReaction>()
+        for (const { accounts, ...reaction } of reactions) {
+          for (const a of accounts) map.set(a.id, reaction)
+        }
+        setReactionOf(map)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [id, boosts, token])
   // A post nobody may see 404s on both requests; say so once rather than
   // showing an empty list under a missing post.
   const error = statusError ?? feed.error
@@ -69,7 +94,17 @@ export default function StatusReactions() {
           <AccountListSkeleton />
         )}
         {accounts?.map((a) => (
-          <AccountRow key={a.id} account={a} />
+          <AccountRow
+            key={a.id}
+            account={a}
+            action={
+              reactionOf.has(a.id) ? (
+                <span className="flex size-6 items-center justify-center">
+                  <ReactionEmoji reaction={reactionOf.get(a.id)!} />
+                </span>
+              ) : undefined
+            }
+          />
         ))}
         {accounts?.length === 0 && (
           <p className="text-muted-foreground text-sm">

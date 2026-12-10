@@ -1,4 +1,4 @@
-import { SmilePlus } from 'lucide-react'
+import { SmilePlus, Star } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { reactionsOf, setReaction, type EmojiReaction } from '../eunha-api.ts'
@@ -12,8 +12,51 @@ import { t } from '@/i18n.tsx'
 // them; its chip only counts.
 const reactable = (reaction: EmojiReaction) => !reaction.url || !reaction.name.includes('@')
 
-function ReactionEmoji({ reaction }: { reaction: EmojiReaction }) {
-  const { autoPlayGif } = useReadingPreferences()
+/** Another server's custom emoji: the reactions `web.show_remote_reactions`
+ *  can put under a star. */
+export const isRemoteCustom = (reaction: EmojiReaction) =>
+  !!reaction.url && reaction.name.includes('@')
+
+// The chip that stands in for other servers' custom emoji when the reader
+// would rather not see them: a star, as Mastodon shows every reaction, since
+// to Mastodon a reaction is a favourite.
+const STARRED = '\u2605'
+
+/** `reactions`, with other servers' custom emoji counted together under one
+ *  star when the reader turned them off, in the place the first of them had. */
+function coalesced(reactions: EmojiReaction[], showRemote: boolean): EmojiReaction[] {
+  if (showRemote) return reactions
+  const out: EmojiReaction[] = []
+  let star: EmojiReaction | null = null
+  for (const r of reactions) {
+    if (!isRemoteCustom(r)) {
+      out.push(r)
+    } else if (star) {
+      star.count += r.count
+      star.me ||= r.me
+    } else {
+      star = { name: STARRED, count: r.count, me: r.me }
+      out.push(star)
+    }
+  }
+  return out
+}
+
+/** A reaction's emoji: a Unicode one as text, a custom one as its image, and
+ *  another server's under a star when the reader turned those off. */
+export function ReactionEmoji({ reaction }: { reaction: EmojiReaction }) {
+  const { autoPlayGif, showRemoteReactions } = useReadingPreferences()
+  if (reaction.name === STARRED && !reaction.url) {
+    return <Star className="size-4 fill-current" aria-hidden />
+  }
+  if (!showRemoteReactions && isRemoteCustom(reaction)) {
+    return (
+      <Star
+        className="size-4 fill-current"
+        aria-label={t({ id: 'eunha.reactions.remote', defaultMessage: 'Another server’s emoji' })}
+      />
+    )
+  }
   if (!reaction.url) return <span className="text-base leading-none">{reaction.name}</span>
   return (
     <img
@@ -43,13 +86,17 @@ export function ReactionBar({
   act: (fn: () => Promise<mastodon.v1.Status>) => void
   onVisitor: () => void
 }) {
-  const reactions = reactionsOf(status)
+  const { showRemoteReactions } = useReadingPreferences()
+  const reactions = coalesced(reactionsOf(status), showRemoteReactions)
   if (reactions.length === 0) return null
   return (
     <ul className="flex flex-wrap gap-1.5" aria-label={t({ id: 'eunha.reactions.label', defaultMessage: 'Reactions' })}>
       {reactions.map((reaction) => {
-        const can = reaction.me || reactable(reaction)
-        const label = reaction.url ? `:${reaction.name}:` : reaction.name
+        const starred = reaction.name === STARRED && !reaction.url
+        const can = !starred && (reaction.me || reactable(reaction))
+        const label = starred
+          ? t({ id: 'eunha.reactions.remote_together', defaultMessage: 'Other servers’ emoji' })
+          : reaction.url ? `:${reaction.name}:` : reaction.name
         return (
           <li key={reaction.name}>
             <button
@@ -62,6 +109,7 @@ export function ReactionBar({
               )}
               title={label}
               onClick={() => {
+                if (starred) return
                 if (!token) return onVisitor()
                 act(() => setReaction(token, status.id, reaction.name, !reaction.me))
               }}

@@ -56,6 +56,21 @@ enabled custom emoji; another server's custom emoji are shown and counted but
 cannot be chosen, as on Misskey.
 
 
+In the web client
+-----------------
+
+A post draws each reaction as a chip with its count: a Unicode emoji as text,
+a custom emoji as its image. A post's **Favourites** list shows, beside each
+person who reacted, the emoji they reacted with.
+
+A member who would rather not see other servers' custom emoji turns off **Show
+other servers' custom emoji reactions** in their timeline preferences
+(`show_remote_reactions`, `web.show_remote_reactions`; on unless turned off).
+Those reactions are then counted together under one star, as Mastodon shows
+every reaction as a favourite, and the **Favourites** list shows a star for
+them. Unicode emoji and this instance's custom emoji are still shown.
+
+
 API
 ---
 

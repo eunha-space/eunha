@@ -101,3 +101,34 @@ test('the react button opens the picker, and a pick reacts', async ({ page }) =>
   await expect.poll(() => reacted).toBe('🎉')
   await expect(page.getByRole('button', { name: '🎉, 1 reaction' })).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('with other servers’ custom emoji turned off, they are counted under one star', async ({ page }) => {
+  await setup(page, true)
+  await page.route('**/api/eunha/v1/preferences', (r) =>
+    r.fulfill({ json: { notification_emails: {}, show_remote_reactions: false } }),
+  )
+  const parrot = { ...blobcat, name: 'parrot@other.invalid', count: 3, url: '/media/parrot.svg', static_url: '/media/parrot.svg' }
+  await page.route('**/api/v1/statuses/10', (r) => r.fulfill({
+    json: post([parrot, { name: '👍', count: 2, me: false }, blobcat]),
+  }))
+  await page.goto('/@alice/10')
+  const reactions = page.getByRole('list', { name: 'Reactions' })
+  await expect(reactions.getByRole('button')).toHaveCount(2)
+  await expect(reactions.getByRole('button', { name: 'Other servers’ emoji, 4 reactions' })).toBeVisible()
+  await expect(reactions.locator('img')).toHaveCount(0)
+  await expect(reactions.getByRole('button', { name: '👍, 2 reactions' })).toBeVisible()
+})
+
+test('the favourites list shows which emoji each person reacted with', async ({ page }) => {
+  await setup(page, false)
+  await page.route('**/api/v1/statuses/10/favourited_by**', (r) => r.fulfill({ json: [
+    { ...account, id: '3', username: 'carol', acct: 'carol@misskey.invalid', display_name: 'Carol' },
+    { ...account, id: '4', username: 'dave', acct: 'dave', display_name: 'Dave' },
+  ] }))
+  await page.route('**/api/v1/pleroma/statuses/10/reactions', (r) => r.fulfill({ json: [
+    { ...blobcat, accounts: [{ ...account, id: '3', username: 'carol', acct: 'carol@misskey.invalid' }] },
+  ] }))
+  await page.goto('/@alice/10/favourites')
+  await expect(page.getByRole('link', { name: /Carol/ }).locator('..').locator('img[alt=":blobcat@misskey.invalid:"]')).toBeVisible()
+  await expect(page.getByRole('link', { name: /Dave/ }).locator('..').locator('img[alt^=":"]')).toHaveCount(0)
+})

@@ -315,6 +315,7 @@ async fn test_mastodon_preferences_read_the_web_settings() {
             "expand_content_warnings": true,
             "auto_play": true,
             "show_stats_in_feed": false,
+            "show_remote_reactions": false,
             "reduce_motion": true,
             "contrast": "high",
             "theme_color": "lilac",
@@ -329,6 +330,7 @@ async fn test_mastodon_preferences_read_the_web_settings() {
     assert_eq!(changed["expand_content_warnings"], true);
     assert_eq!(changed["auto_play"], true);
     assert_eq!(changed["show_stats_in_feed"], false);
+    assert_eq!(changed["show_remote_reactions"], false);
     assert_eq!(changed["reduce_motion"], true);
     assert_eq!(changed["contrast"], "high");
     assert_eq!(changed["theme_color"], "lilac");
@@ -342,6 +344,7 @@ async fn test_mastodon_preferences_read_the_web_settings() {
     assert_eq!(settings["web.expand_content_warnings"], true);
     assert_eq!(settings["web.auto_play"], true);
     assert_eq!(settings["web.show_stats_in_feed"], false);
+    assert_eq!(settings["web.show_remote_reactions"], false);
     assert_eq!(settings["web.reduce_motion"], true);
     assert_eq!(settings["web.contrast"], "high");
     assert_eq!(settings["web.theme_color"], "lilac");
