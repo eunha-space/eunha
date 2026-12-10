@@ -588,15 +588,21 @@ function DesktopRail({
       <nav className="mt-5 flex flex-col gap-0.5">
         {navGroups.map((group, index) =>
           group.id === 'more' ? (
-            <div key="more" className={cn('flex flex-col gap-4', index > 0 && 'mt-4')}>
-              {/* Where the right sidebar shows, it carries these instead. */}
-              <div className="rail-more">
+            <div key="more" className="flex flex-col">
+              {/* Where the right sidebar shows, it carries these instead.
+                  A row like those above it, so it sits as close; New post
+                  stands apart below. */}
+              <div className={cn('rail-more', index > 0 && 'mt-0.5')}>
               <MoreMenu
                 items={group.items}
                 className={(active) => cn(navLink, 'cursor-pointer outline-none', active && activeNavLink)}
               />
               </div>
-              {token && <ComposeActions token={token} />}
+              {token && (
+                <div className="mt-4">
+                  <ComposeActions token={token} />
+                </div>
+              )}
             </div>
           ) : (
             <div
