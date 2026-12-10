@@ -47,22 +47,25 @@ function coalesced(reactions: EmojiReaction[], showRemote: boolean): EmojiReacti
 export function ReactionEmoji({ reaction }: { reaction: EmojiReaction }) {
   const { autoPlayGif, showRemoteReactions } = useReadingPreferences()
   if (reaction.name === STARRED && !reaction.url) {
-    return <Star className="size-4 fill-current" aria-hidden />
+    return <Star className="size-5 fill-current" aria-hidden />
   }
   if (!showRemoteReactions && isRemoteCustom(reaction)) {
     return (
       <Star
-        className="size-4 fill-current"
+        className="size-5 fill-current"
         aria-label={t({ id: 'eunha.reactions.remote', defaultMessage: 'Another server’s emoji' })}
       />
     )
   }
-  if (!reaction.url) return <span className="text-base leading-none">{reaction.name}</span>
+  if (!reaction.url) return <span className="text-xl leading-6">{reaction.name}</span>
+  // A custom emoji is drawn at the chip's height and its own shape: many are
+  // wider than they are tall (a word, a banner), and a square box shrank
+  // those to a sliver. The cap keeps a very wide one from stretching the row.
   return (
     <img
       src={autoPlayGif ? reaction.url : (reaction.staticUrl ?? reaction.url)}
       alt={`:${reaction.name}:`}
-      className="size-4 object-contain"
+      className="h-6 w-auto max-w-24 object-contain"
       loading="lazy"
     />
   )
@@ -114,7 +117,7 @@ export function ReactionBar({
                 act(() => setReaction(token, status.id, reaction.name, !reaction.me))
               }}
               className={cn(
-                'bg-muted text-muted-foreground hover:bg-accent focus-visible:ring-ring flex h-7 items-center gap-1 rounded-full border border-transparent px-2 text-xs outline-none focus-visible:ring-2 disabled:cursor-default disabled:opacity-70',
+                'bg-muted text-muted-foreground hover:bg-accent focus-visible:ring-ring flex h-8 items-center gap-1.5 rounded-full border border-transparent px-2.5 text-sm outline-none focus-visible:ring-2 disabled:cursor-default disabled:opacity-70',
                 reaction.me && 'border-primary bg-primary/10 text-foreground',
               )}
             >
