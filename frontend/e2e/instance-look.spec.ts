@@ -37,16 +37,16 @@ async function stub(page: Page, background: string | null) {
   )
 }
 
-test('the banner leads the About page and a visitor’s rail', async ({ page }) => {
+// The banner leads the About page. The rail shows it to no one: with no
+// thumbnail uploaded it is eunha's own link-preview art.
+test('the banner leads the About page, and the rail leaves it there', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 })
   await stub(page, null)
   await page.goto('/about')
   const banners = page.getByRole('img', { name: 'Stars over a hill' })
-  // One in the rail, one at the top of the page.
-  await expect(banners).toHaveCount(2)
-  for (const banner of await banners.all()) {
-    await expect(banner).toHaveAttribute('src', '/media/banner.svg')
-  }
+  await expect(banners).toHaveCount(1)
+  await expect(banners).toHaveAttribute('src', '/media/banner.svg')
+  await expect(page.locator('aside').getByRole('img', { name: 'Stars over a hill' })).toHaveCount(0)
 })
 
 test('a member’s rail leaves the banner to the About page', async ({ page }) => {

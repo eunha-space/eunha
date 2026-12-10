@@ -565,7 +565,6 @@ function DesktopRail({
   icon,
   account,
   registrationsOpen,
-  banner,
 }: {
   token: string | null
   title: string
@@ -573,7 +572,6 @@ function DesktopRail({
   icon: string | null
   account: MeAccount | null
   registrationsOpen: boolean
-  banner?: Banner
 }) {
   const unread = useUnreadNotifications(token)
   const inviteCount = useAvailableInvites(token)
@@ -636,16 +634,11 @@ function DesktopRail({
         )}
       </nav>
 
-      {/* A visitor sees the server's banner, as Mastodon's signed-out
-          sidebar shows it, and Misskey's its instance banner. */}
-      {!token && banner && (
-        <img
-          src={banner.url}
-          alt={banner.description ?? ''}
-          className="mt-5 aspect-[1200/630] w-full rounded-lg border object-cover"
-        />
-      )}
-      {!token && <SignedOutActions registrationsOpen={registrationsOpen} className="mt-4" />}
+      {/* No server banner here, though Mastodon's signed-out sidebar shows
+          one: with none uploaded the instance's thumbnail is eunha's own
+          link-preview art, which read as out of place. The About page
+          leads with it. */}
+      {!token && <SignedOutActions registrationsOpen={registrationsOpen} className="mt-5" />}
 
       <div className="mt-auto flex flex-col gap-3 pt-4">
         {token && account ? <AccountCard account={account} /> : !token && <VisitorPreferences />}
@@ -802,7 +795,6 @@ function TopBarInner({
   icon,
   account,
   registrationsOpen,
-  banner,
 }: {
   token: string | null
   title: string
@@ -810,7 +802,6 @@ function TopBarInner({
   icon: string | null
   account: MeAccount | null
   registrationsOpen: boolean
-  banner?: Banner
 }) {
   const { isMobile } = useSidebar()
   const wide = useRightSidebar()
@@ -833,7 +824,6 @@ function TopBarInner({
         icon={icon}
         account={account}
         registrationsOpen={registrationsOpen}
-        banner={banner}
       />
       <MobileHeader
         token={token}
@@ -856,9 +846,6 @@ function TopBarInner({
   )
 }
 
-// The server's banner: `/api/v2/instance`'s thumbnail.
-type Banner = { url: string; description?: string | null }
-
 // The site title the server wrote into the page, read when the app loads.
 // Not `<title>`: on a profile or a post that names the page first, and the
 // rail would show the page's name until `/api/v2/instance` answered.
@@ -877,8 +864,6 @@ export function TopBar({ title }: { title?: string }) {
   const icons = instance?.icon as { src?: string }[] | undefined
   const icon = icons?.at(-1)?.src ?? null
   const siteTitle = instance?.title ?? serverTitle ?? ''
-  const thumbnail = instance?.thumbnail as Banner | undefined
-  const banner = thumbnail?.url ? thumbnail : undefined
   // As the server writes it: the page's title before the site's.
   const documentTitle = title && siteTitle ? `${title} - ${siteTitle}` : (title ?? siteTitle)
 
@@ -928,7 +913,6 @@ export function TopBar({ title }: { title?: string }) {
         icon={icon}
         account={account}
         registrationsOpen={registrationsOpen}
-        banner={banner}
       />
     </SidebarProvider>
   )
