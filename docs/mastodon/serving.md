@@ -318,6 +318,15 @@ These are for people and crawlers rather than other servers. They live in
     `404`, `403` or `410` where a visitor would get that, with the app still
     loading for a member who may see more. A boost's page redirects to the
     original.
+ -  **Every page's head** names the PNG icons Mastodon's layout does: a
+    `rel="icon"` at 16, 32 and 48 pixels and a `rel="apple-touch-icon"` at
+    each Apple size, the uploaded favicon and app icon or else the frontend's
+    own `/icons/favicon-<size>x<size>.png` and
+    `/icons/apple-touch-icon-<size>x<size>.png`. Unlike Mastodon's, the
+    defaults are absolute URLs, and they come first: link preview crawlers
+    such as Discord's take the first icon as written and cannot draw SVG. The
+    web app's light and dark SVG symbols follow for browsers, and are left
+    out once a favicon is uploaded.
  -  **Feeds** are at `/@user.rss`, `/@user/with_replies.rss`,
     `/@user/media.rss`, `/@user/tagged/:tag.rss` and `/tags/:name.rss`
     (`?local=true`). `?limit=` goes up to 200. An account's carries public and

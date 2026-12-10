@@ -1,9 +1,11 @@
 // Renders the raster images site/index.html references — the social-preview
 // card and the iOS touch icon — and the ones the web frontend serves for an
 // instance that has uploaded none of its own (frontend/public/images/preview.png,
-// the instance API's default thumbnail, and the icons/android-chrome-*.png it
-// lists for `SiteUpload::ANDROID_ICON_SIZES`) from the brand symbol, so they
-// never drift from the SVG they are cut from.
+// the instance API's default thumbnail, the icons/android-chrome-*.png it
+// lists for `SiteUpload::ANDROID_ICON_SIZES`, and the icons/favicon-*.png and
+// icons/apple-touch-icon-*.png a page's head names for `FAVICON_SIZES` and
+// `APPLE_ICON_SIZES`) from the brand symbol, so they never drift from the SVG
+// they are cut from.
 //
 //   mise run site:images
 //
@@ -91,7 +93,10 @@ ${symbol}`;
 
 // `SiteUpload::ANDROID_ICON_SIZES`.
 const ANDROID_ICON_SIZES = [36, 48, 72, 96, 144, 192, 256, 384, 512];
-const androidIcon = (size) => `<style>
+// `SiteUpload::FAVICON_SIZES` and `SiteUpload::APPLE_ICON_SIZES`.
+const FAVICON_SIZES = [16, 32, 48];
+const APPLE_ICON_SIZES = [57, 60, 72, 76, 114, 120, 144, 152, 167, 180, 1024];
+const squareIcon = (size) => `<style>
   html,body { margin:0; }
   body {
     width:${size}px; height:${size}px; background:${NAVY};
@@ -106,13 +111,19 @@ for (const [base, name, html, width, height] of [
   [site, "og.png", og, 1200, 630],
   [site, "apple-touch-icon.png", icon, 180, 180],
   [frontendPublic, "images/preview.png", preview, 1200, 630],
-  ...ANDROID_ICON_SIZES.map((size) => [
-    frontendPublic,
-    `icons/android-chrome-${size}x${size}.png`,
-    androidIcon(size),
-    size,
-    size,
-  ]),
+  ...[
+    ["android-chrome", ANDROID_ICON_SIZES],
+    ["favicon", FAVICON_SIZES],
+    ["apple-touch-icon", APPLE_ICON_SIZES],
+  ].flatMap(([prefix, sizes]) =>
+    sizes.map((size) => [
+      frontendPublic,
+      `icons/${prefix}-${size}x${size}.png`,
+      squareIcon(size),
+      size,
+      size,
+    ]),
+  ),
 ]) {
   const page = await browser.newPage({ viewport: { width, height } });
   await page.setContent(html, { waitUntil: "load" });

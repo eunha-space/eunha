@@ -641,16 +641,20 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
         escape_html_attribute(&site_title)
     ));
     head.push_str(r#"<link rel="manifest" href="/manifest.json" />"#);
-    if let Ok(Some(favicon)) = crate::site_uploads::find(state, "favicon").await {
-        for size in crate::site_uploads::FAVICON_SIZES {
-            if let Some(url) = favicon.url(state, &size.to_string()) {
-                head.push_str(&format!(
-                    r#"<link rel="icon" type="image/png" sizes="{size}x{size}" href="{}" />"#,
-                    escape_html_text(&url).replace('"', "&quot;")
-                ));
-            }
-        }
-    }
+    let favicon = crate::site_uploads::find(state, "favicon")
+        .await
+        .ok()
+        .flatten();
+    let app_icon = crate::site_uploads::find(state, "app_icon")
+        .await
+        .ok()
+        .flatten();
+    let icons = icon_links(
+        &state.urls.web_domain,
+        |size| favicon.as_ref()?.url(state, &size.to_string()),
+        |size| app_icon.as_ref()?.url(state, &size.to_string()),
+    );
+    html = with_icons(&html, &icons, favicon.is_none());
     let custom_css = settings.string("custom_css");
     if !custom_css.trim().is_empty() {
         use sha2::{Digest, Sha256};
@@ -674,6 +678,63 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
         "same-origin"
     };
     ([(header::REFERRER_POLICY, referrer_policy)], Html(html)).into_response()
+}
+
+/// The layout's `<link rel="icon">` at each of `SiteUpload::FAVICON_SIZES`
+/// and `<link rel="apple-touch-icon">` at each of `APPLE_ICON_SIZES`: the
+/// uploaded favicon and app icon, else the frontend's own PNGs. Mastodon's
+/// default paths are relative; these are absolute, for link preview crawlers
+/// (Discord's among them) that take a page's first icon as it is written.
+fn icon_links(
+    web_domain: &str,
+    favicon: impl Fn(u32) -> Option<String>,
+    app_icon: impl Fn(u32) -> Option<String>,
+) -> String {
+    let mut links = String::new();
+    for size in crate::site_uploads::FAVICON_SIZES {
+        let href = favicon(size)
+            .unwrap_or_else(|| format!("https://{web_domain}/icons/favicon-{size}x{size}.png"));
+        links.push_str(&format!(
+            r#"<link rel="icon" sizes="{size}x{size}" href="{}" type="image/png" />"#,
+            escape_html_attribute(&href)
+        ));
+    }
+    for size in crate::site_uploads::APPLE_ICON_SIZES {
+        let href = app_icon(size).unwrap_or_else(|| {
+            format!("https://{web_domain}/icons/apple-touch-icon-{size}x{size}.png")
+        });
+        links.push_str(&format!(
+            r#"<link rel="apple-touch-icon" sizes="{size}x{size}" href="{}" />"#,
+            escape_html_attribute(&href)
+        ));
+    }
+    links
+}
+
+/// `links` put where *index.html* names its icons, ahead of them. The
+/// frontend's light and dark SVG symbols stay after the PNGs for browsers to
+/// prefer, unless the instance has uploaded a favicon, which then stands
+/// alone, as it does in Mastodon's layout.
+fn with_icons(html: &str, links: &str, keep_svg: bool) -> String {
+    const SVG_ICON: &str = r#"<link rel="icon" type="image/svg+xml""#;
+    let mut html = html.to_owned();
+    if !keep_svg {
+        while let Some(start) = html.find(SVG_ICON) {
+            let Some(len) = html[start..].find('>') else {
+                break;
+            };
+            html.replace_range(start..start + len + 1, "");
+        }
+    }
+    let at = html
+        .find(SVG_ICON)
+        .or_else(|| html.find("<title>"))
+        .or_else(|| html.find("</head>"));
+    match at {
+        Some(at) => html.insert_str(at, links),
+        None => html.push_str(links),
+    }
+    html
 }
 
 /// `/@:account_username/wrapstodon/:year/:share_key`, Mastodon's
@@ -818,6 +879,59 @@ fn escape_html_text(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    const INDEX: &str = concat!(
+        "<head><meta charset=\"UTF-8\" />",
+        r#"<link rel="icon" type="image/svg+xml" href="/eunha-symbol-light.svg" media="(prefers-color-scheme: light)" />"#,
+        r#"<link rel="icon" type="image/svg+xml" href="/eunha-symbol-dark.svg" media="(prefers-color-scheme: dark)" />"#,
+        "<title>eunha</title></head>",
+    );
+
+    /// A link preview crawler that takes the page's first icon gets an
+    /// absolute PNG, which Discord's can fetch and draw; it cannot draw SVG.
+    #[test]
+    fn first_icon_is_an_absolute_png() {
+        let links = super::icon_links("social.example", |_| None, |_| None);
+        let html = super::with_icons(INDEX, &links, true);
+        let first = &html[html.find(r#"rel="icon""#).unwrap()..];
+        let first = &first[..first.find('>').unwrap()];
+        assert_eq!(
+            first,
+            r#"rel="icon" sizes="16x16" href="https://social.example/icons/favicon-16x16.png" type="image/png" /"#
+        );
+        assert!(html.contains(
+            r#"<link rel="apple-touch-icon" sizes="180x180" href="https://social.example/icons/apple-touch-icon-180x180.png" />"#
+        ));
+        // The SVG symbols follow, for browsers to draw in either scheme.
+        assert!(html.find("favicon-48x48").unwrap() < html.find("eunha-symbol-light").unwrap());
+        assert!(html.contains("eunha-symbol-dark.svg"));
+
+        // Every default the head names is a PNG the frontend ships.
+        let dist = concat!(env!("CARGO_MANIFEST_DIR"), "/frontend/public");
+        for href in links.split(r#"href="https://social.example"#).skip(1) {
+            let path = &href[..href.find('"').unwrap()];
+            assert!(path.ends_with(".png"), "{path}");
+            let bytes = std::fs::read(format!("{dist}{path}")).unwrap();
+            assert!(bytes.starts_with(b"\x89PNG"), "{path}");
+        }
+    }
+
+    /// An uploaded favicon and app icon replace the defaults, and the
+    /// favicon replaces the SVG symbols too.
+    #[test]
+    fn uploads_replace_the_default_icons() {
+        let links = super::icon_links(
+            "social.example",
+            |size| Some(format!("https://media.example/favicon/{size}.png?a&b")),
+            |size| Some(format!("https://media.example/app_icon/{size}.png")),
+        );
+        let html = super::with_icons(INDEX, &links, false);
+        assert!(!html.contains("svg"), "{html}");
+        assert!(!html.contains("social.example/icons"), "{html}");
+        assert!(html.contains(r#"href="https://media.example/favicon/32.png?a&amp;b""#));
+        assert!(html.contains(r#"href="https://media.example/app_icon/1024.png""#));
+        assert!(html.find("app_icon/1024").unwrap() < html.find("<title>").unwrap());
+    }
+
     #[test]
     fn wrapstodon_path_is_mastodons_route() {
         assert_eq!(

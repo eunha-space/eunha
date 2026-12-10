@@ -23,7 +23,7 @@ pub const VARS: [&str; 5] = ["thumbnail", "mascot", "app_icon", "favicon", "back
 /// `SiteUpload::FAVICON_SIZES`.
 pub const FAVICON_SIZES: [u32; 3] = [16, 32, 48];
 /// `SiteUpload::APPLE_ICON_SIZES`.
-const APPLE_ICON_SIZES: [u32; 11] = [57, 60, 72, 76, 114, 120, 144, 152, 167, 180, 1024];
+pub const APPLE_ICON_SIZES: [u32; 11] = [57, 60, 72, 76, 114, 120, 144, 152, 167, 180, 1024];
 /// `SiteUpload::ANDROID_ICON_SIZES`.
 pub const ANDROID_ICON_SIZES: [u32; 9] = [36, 48, 72, 96, 144, 192, 256, 384, 512];
 

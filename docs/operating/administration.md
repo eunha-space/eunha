@@ -51,8 +51,11 @@ shows it.
 With no thumbnail uploaded, the instance API names the web frontend's own
 picture, `/images/preview.png`, and describes it, where Mastodon names and
 describes its mascots; with no app icon, it names the frontend's
-`/icons/android-chrome-<size>x<size>.png` at each Android size. Both are cut
-from the brand symbol by `mise run site:images`. The `icon_url` key of the
+`/icons/android-chrome-<size>x<size>.png` at each Android size. A page's
+head names the favicon and app icon too, or else the frontend's
+`/icons/favicon-<size>x<size>.png` and
+`/icons/apple-touch-icon-<size>x<size>.png`. All of them are cut from the
+brand symbol by `mise run site:images`. The `icon_url` key of the
 instance configuration, which eunha showed before it had uploads, is no longer
 read, and a server that finds it set warns.
 
