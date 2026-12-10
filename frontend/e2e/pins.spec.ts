@@ -228,3 +228,29 @@ test('a profile’s handle can be copied whole', async ({ page, context }) => {
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe('@alice@remote.example')
 })
+
+test('hovering an author’s name shows their card, with a follow button', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '9', acct: 'me' } }]))
+    localStorage.setItem('eunha:active-account', '9')
+  })
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: account }),
+  )
+  await page.route('**/api/v1/accounts/1/statuses**', (route) =>
+    route.fulfill({ json: [{ ...status('2', 'ordinary post', false), account: { ...account, note: '<p>hello from alice</p>' } }] }),
+  )
+  await page.route('**/api/v1/accounts/1/statuses?pinned=true**', (route) => route.fulfill({ json: [] }))
+  const rel = { id: '1', following: false, requested: false, followed_by: true, blocking: false, blocked_by: false, muting: false, showing_reblogs: true, notifying: false, endorsed: false, note: '', languages: null, domain_blocking: false, muting_notifications: false }
+  await page.route('**/api/v1/accounts/relationships**', (route) => route.fulfill({ json: [rel] }))
+  await page.route('**/api/v1/accounts/1/follow', (route) => route.fulfill({ json: { ...rel, following: true } }))
+
+  await page.goto('/@alice')
+  await page.getByText('ordinary post').waitFor()
+  // The author's name in the post's header, not the profile's own heading.
+  await page.locator('a[href="/@alice"]', { hasText: 'Alice' }).last().hover()
+  const card = page.locator('[data-slot="hover-card-content"]')
+  await expect(card).toContainText('hello from alice')
+  await card.getByRole('button', { name: 'Follow back' }).click()
+  await expect(card.getByRole('button', { name: 'Following' })).toBeVisible()
+})

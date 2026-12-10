@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { AccountLink } from '@/components/account-hover-card.tsx'
 import {
   AtSign,
   Bell,
@@ -153,12 +154,12 @@ function NotificationItem({
   const header = (
     <div className="text-muted-foreground flex items-center gap-1.5 text-sm">
       {icon}
-      <Link
-        to={`/@${n.account.acct}`}
+      <AccountLink
+        account={n.account}
         className="text-foreground font-medium no-underline hover:underline"
       >
         <DisplayName account={n.account} />
-      </Link>
+      </AccountLink>
       <span>{verb}</span>
     </div>
   )

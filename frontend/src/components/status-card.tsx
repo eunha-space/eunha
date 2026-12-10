@@ -83,6 +83,7 @@ import { dismissRemoveQuoteHint, RemoveQuoteHint } from '@/components/remove-quo
 import { stripQuoteFallback } from '@/lib/content.ts'
 import { boostItemState, quoteItemState } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
+import { AccountLink } from '@/components/account-hover-card.tsx'
 import { PostContent } from '@/components/post-content.tsx'
 import { ReactButton, ReactionBar } from '@/components/reactions.tsx'
 
@@ -514,7 +515,6 @@ export function StatusCard({
   // interaction dialog does.
   const interactRemotely = (intent: InteractionIntent) =>
     openInteraction({ intent, name, url: status.uri })
-  const profilePath = `/@${status.account.acct}`
   const threadPath = `/@${status.account.acct}/${status.id}`
   // Public and unlisted posts can be boosted, and your own followers-only
   // ones, to your followers again (Mastodon's `boostItemState`).
@@ -560,24 +560,24 @@ export function StatusCard({
               defaultMessage='{name} boosted'
               values={{
                 name: (
-                  <Link
-                    to={`/@${boostedBy.acct}`}
+                  <AccountLink
+                    account={boostedBy}
                     className="text-muted-foreground font-medium no-underline hover:underline"
                   >
                     <DisplayName account={boostedBy} />
-                  </Link>
+                  </AccountLink>
                 ),
               }}
             />
           </p>
         )}
         <div className="@container flex items-center gap-2 text-sm">
-          <Link to={profilePath} className="shrink-0" {...avatar.hover}>
+          <AccountLink account={status.account} className="shrink-0" {...avatar.hover}>
             <Avatar className="size-8">
               <AvatarImage src={avatar.src} alt="" />
               <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
             </Avatar>
-          </Link>
+          </AccountLink>
           {/* Name and handle sit on one line where there is room for one, and
               stack where there is not. A pane in the advanced layout is 24rem
               wide, which is narrow enough that a long name and a remote handle
@@ -585,12 +585,12 @@ export function StatusCard({
               same is true of a phone held upright. Both names truncate either
               way, so neither can push the meta off the end of the row. */}
           <div className="@[22rem]:flex-row @[22rem]:items-center @[22rem]:gap-2 @[22rem]:leading-normal flex min-w-0 flex-col leading-tight">
-            <Link
-              to={profilePath}
+            <AccountLink
+              account={status.account}
               className="truncate font-semibold no-underline hover:underline"
             >
               <DisplayName account={status.account} />
-            </Link>
+            </AccountLink>
             <span className="text-muted-foreground truncate">
               @{status.account.acct}
             </span>
