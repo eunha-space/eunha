@@ -2,12 +2,17 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { getInvites, INVITES_CHANGED, type Invite } from '../eunha-api.ts'
 import { availableInviteCount, inviteDate, inviteStatus } from '../lib/invites.ts'
+import { sharedRequest } from '../lib/shared-request.ts'
 
 type InviteSnapshot = { token: string; invites: Invite[] }
 
 // Pages remount the navigation. Keep the last successful result so a refresh
 // does not hide the entry while the new page is loading.
 let cachedSnapshot: InviteSnapshot | null = null
+
+// The desktop rail and the mobile drawer both ask, on every page; they share
+// one request (lib/shared-request.ts). A change to the invites asks afresh.
+const invitesRequest = sharedRequest<Invite[]>(30_000)
 
 export function useAvailableInvites(token: string | null): { count: number | null; hasAvailable: boolean } {
   const pathname = useLocation().pathname
@@ -22,10 +27,10 @@ export function useAvailableInvites(token: string | null): { count: number | nul
     }
     let cancelled = false
     let sequence = 0
-    const load = async () => {
+    const load = async (fresh = false) => {
       const request = ++sequence
       try {
-        const invites = await getInvites(token)
+        const invites = await invitesRequest.get(token, () => getInvites(token), fresh)
         if (!cancelled && request === sequence) {
           cachedSnapshot = { token, invites }
           setSnapshot(cachedSnapshot)
@@ -35,15 +40,17 @@ export function useAvailableInvites(token: string | null): { count: number | nul
         // Their local expiry checks still apply while the server is unavailable.
       }
     }
-    void load()
-    const timer = window.setInterval(load, 60_000)
-    window.addEventListener(INVITES_CHANGED, load)
-    window.addEventListener('focus', load)
+    const refresh = () => void load()
+    const changed = () => void load(true)
+    refresh()
+    const timer = window.setInterval(refresh, 60_000)
+    window.addEventListener(INVITES_CHANGED, changed)
+    window.addEventListener('focus', refresh)
     return () => {
       cancelled = true
       window.clearInterval(timer)
-      window.removeEventListener(INVITES_CHANGED, load)
-      window.removeEventListener('focus', load)
+      window.removeEventListener(INVITES_CHANGED, changed)
+      window.removeEventListener('focus', refresh)
     }
   }, [token, pathname])
   useEffect(() => {

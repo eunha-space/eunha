@@ -1,4 +1,5 @@
 import { t } from '@/i18n.tsx'
+import { sharedRequest } from '@/lib/shared-request.ts'
 // Account security: what Mastodon offers only as web forms (two-factor
 // authentication, security keys, sessions, authorized apps, sign-in history),
 // served by eunha under /api/eunha/v1/.
@@ -276,8 +277,12 @@ export interface TimeZoneChoice {
 export const getTimeZones = (token: string) =>
   call<TimeZoneChoice[]>('/api/eunha/v1/preferences/time_zones', token)
 
+// Asked for at start-up by the interface language, the reading preferences
+// and others at once; they share one request (lib/shared-request.ts).
+const preferencesRequest = sharedRequest<Preferences>(5_000)
+
 export const getPreferences = (token: string) =>
-  call<Preferences>('/api/eunha/v1/preferences', token)
+  preferencesRequest.get(token, () => call<Preferences>('/api/eunha/v1/preferences', token))
 
 /** A relay a member may opt in to (`Settings::RelayPreferencesController`). */
 export interface OptInRelay {
@@ -302,7 +307,10 @@ export const updatePreferences = (
   changes: Partial<Omit<Preferences, 'notification_emails'>> & {
     notification_emails?: Record<string, boolean | string>
   },
-) => call<Preferences>('/api/eunha/v1/preferences', token, 'PATCH', changes)
+) => {
+  preferencesRequest.clear()
+  return call<Preferences>('/api/eunha/v1/preferences', token, 'PATCH', changes)
+}
 
 // ── The account's email address (Devise reconfirmable) ──────────────────────
 

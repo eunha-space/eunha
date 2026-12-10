@@ -86,6 +86,7 @@ test('notification count survives a remount and a failed refresh', async ({ page
   await page.route('**/api/v1/timelines/**', r => r.fulfill({ json: [] }))
   await page.route('**/api/v1/invites', r => r.fulfill({ json: [] }))
   await page.route('**/api/v1/notifications/unread_count**', r => r.fulfill({ json: { count: 3 } }))
+  await page.clock.install()
   await page.goto('/local')
   const badge = page.locator('aside').getByLabel('3 unread')
   await expect(badge).toBeVisible()
@@ -95,6 +96,9 @@ test('notification count survives a remount and a failed refresh', async ({ page
     await held
     await r.fulfill({ status: 500 })
   })
+  // A count a few seconds old stands in for a new one; past that, the next
+  // page asks again.
+  await page.clock.fastForward(11_000)
   const refresh = page.waitForRequest('**/api/v1/notifications/unread_count**')
   await page.locator('aside').getByRole('link', { name: 'Search', exact: true }).click()
   await refresh

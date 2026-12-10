@@ -306,7 +306,7 @@ function QuotePolicySettings({ token }: { token: string }) {
             const me = await setDefaultQuotePolicy(token, value as QuotePolicy)
             setAccount({ policy: quotePolicyOf(me), privacy: me.source.privacy ?? 'public' })
             // The composer reads the default from the cached account.
-            await loadMe(token)
+            await loadMe(token, true)
           } catch {
             toast.error(t({ id: 'eunha.settings.could_not_save_who_can_quote', defaultMessage: 'Could not save who can quote' }))
           } finally {

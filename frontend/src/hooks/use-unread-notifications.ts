@@ -2,17 +2,22 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { getNotificationsUnreadCount } from '../api.ts'
+import { sharedRequest } from '../lib/shared-request.ts'
 
 const POLL_MS = 60_000
 let cachedCount: { token: string; count: number } | null = null
+// The desktop rail and the mobile drawer both ask, on every navigation; they
+// share one request (lib/shared-request.ts), and a count a few seconds old
+// is still the count.
+const countRequest = sharedRequest<number>(10_000)
 
 /**
  * How many notifications have arrived since the reader last marked the
  * timeline, for the badge in the nav.
  *
  * The count is derived from the notifications marker, which the notifications
- * page moves when it loads — so this refetches on every navigation as well as
- * on a slow timer. Reading the page is what clears the badge, and a reader who
+ * page moves when it loads — so this asks again on every navigation, as well
+ * as on a slow timer, though an answer a few seconds old stands in. Reading the page is what clears the badge, and a reader who
  * has just done that should not have to wait out the interval to see it go.
  */
 export function useUnreadNotifications(token: string | null): number {
@@ -30,11 +35,14 @@ export function useUnreadNotifications(token: string | null): number {
     let cancelled = false
     // The marker is moved by the notifications page after it renders, so a
     // read taken the instant we land there would still see the old one.
-    const delay = pathname === '/notifications' ? 1_200 : 0
+    const onNotifications = pathname === '/notifications'
+    const delay = onNotifications ? 1_200 : 0
     let sequence = 0
-    const load = () => {
+    // There, the count is about to drop: ask the server, not the last answer.
+    const load = (fresh = false) => {
       const request = ++sequence
-      return getNotificationsUnreadCount(token)
+      return countRequest
+        .get(token, () => getNotificationsUnreadCount(token), fresh)
         .then((count) => {
           if (cancelled || request !== sequence) return
           cachedCount = { token, count }
@@ -43,8 +51,8 @@ export function useUnreadNotifications(token: string | null): number {
         .catch(() => {})
     }
 
-    const first = window.setTimeout(load, delay)
-    const timer = window.setInterval(load, POLL_MS)
+    const first = window.setTimeout(() => void load(onNotifications), delay)
+    const timer = window.setInterval(() => void load(), POLL_MS)
     return () => {
       cancelled = true
       window.clearTimeout(first)

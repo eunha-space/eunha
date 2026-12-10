@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 
 import { getCurrentAccount } from '../api.ts'
 import { restClient } from '../masto.ts'
+import { loadMe } from '../me.ts'
 import {
   getPreferences,
   getRelayPreferences,
@@ -87,6 +88,7 @@ export function PrivacySettings({ token }: { token: string }) {
     setAccount({ ...account, ...changes })
     try {
       await restClient(token).v1.accounts.updateCredentials(changes)
+      void loadMe(token, true)
     } catch {
       setAccount(previous)
       toast.error(t({ id: 'eunha.privacy_settings.could_not_save_the_setting', defaultMessage: 'Could not save the setting' }))

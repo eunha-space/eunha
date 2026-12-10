@@ -243,5 +243,5 @@ export async function completeLogin(code: string): Promise<void> {
   rememberAccount(token.accessToken, account)
   clearMe()
   localStorage.setItem(ACTIVE_ACCOUNT_KEY, account.id)
-  await loadMe(token.accessToken)
+  await loadMe(token.accessToken, true)
 }

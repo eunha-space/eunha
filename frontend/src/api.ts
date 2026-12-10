@@ -2,6 +2,7 @@
 // third-party mobile apps; this frontend is just one client.
 import { restClient, type mastodon } from './masto.ts'
 import { t } from '@/i18n.tsx'
+import { sharedRequest } from '@/lib/shared-request.ts'
 
 let cachedInstance: mastodon.v2.Instance | null = null
 
@@ -10,8 +11,15 @@ export function getCachedInstance(): mastodon.v2.Instance | null {
   return cachedInstance
 }
 
-export async function getInstance(): Promise<mastodon.v2.Instance> {
-  const instance = await restClient().v2.instance.fetch()
+// Asked for by every page's navigation; see lib/shared-request.ts.
+const instanceRequest = sharedRequest<mastodon.v2.Instance>(60_000)
+
+export async function getInstance(fresh = false): Promise<mastodon.v2.Instance> {
+  const instance = await instanceRequest.get(
+    '',
+    () => restClient().v2.instance.fetch(),
+    fresh,
+  )
   cachedInstance = instance
   return instance
 }

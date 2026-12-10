@@ -25,6 +25,7 @@ test('the sidebar retains its domain while instance details refresh after naviga
       configuration: { timelines_access: { live_feeds: { local: 'public', remote: 'public' } } },
     },
   }))
+  await page.clock.install()
   await page.goto('/')
   const domain = page.locator('aside.sidebar-frame').getByText('community.example', { exact: true })
   await expect(domain).toBeVisible()
@@ -37,6 +38,8 @@ test('the sidebar retains its domain while instance details refresh after naviga
     await held
     await r.abort()
   })
+  // The instance is asked for again once a minute has passed.
+  await page.clock.fastForward(61_000)
   const refresh = page.waitForRequest('**/api/v2/instance')
   await page.locator('aside.sidebar-frame').getByRole('link', { name: 'Local' }).click()
   await refresh

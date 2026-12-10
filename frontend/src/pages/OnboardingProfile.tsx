@@ -5,6 +5,7 @@ import { ImagePlus, Pencil } from 'lucide-react'
 import { getCurrentAccount } from '../api.ts'
 import { beginLogin, getToken } from '../auth.ts'
 import { restClient } from '../masto.ts'
+import { loadMe } from '../me.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
@@ -134,6 +135,7 @@ export default function OnboardingProfile() {
         indexable: draft.discoverable,
       }
       await restClient(token).v1.accounts.updateCredentials(params)
+      void loadMe(token, true)
       navigate('/', { replace: true })
     } catch (e) {
       setError(errorMessage(e))

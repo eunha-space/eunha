@@ -378,9 +378,12 @@ test('invite menu survives navigation and failed refreshes, then updates availab
     if (mode === 'failed') return r.fulfill({ status: 500 })
     return r.fulfill({ json: mode === 'empty' ? [] : [invite] })
   })
+  await page.clock.install()
   await page.goto('/about')
   const link = page.locator('aside').getByRole('link', { name: /Invite people/ })
   await expect(link).toBeVisible()
+  // The links are asked for again on a page shown half a minute later.
+  await page.clock.fastForward(31_000)
   mode = 'pending'
   await page.locator('aside').getByRole('link', { name: 'Search', exact: true }).click()
   await expect(page).toHaveURL(/\/search$/)

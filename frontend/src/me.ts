@@ -2,6 +2,7 @@
 // affordances without a request per component mount.
 import { getToken } from './auth.ts'
 import { getCurrentAccount } from './api.ts'
+import { sharedRequest } from './lib/shared-request.ts'
 import type { mastodon } from './masto.ts'
 import type { QuotePolicy } from './api.ts'
 
@@ -99,9 +100,15 @@ export function getDefaultQuotePolicy(): QuotePolicy {
   return cachedAccount?.defaultQuotePolicy ?? 'public'
 }
 
-export async function loadMe(token: string): Promise<MeAccount | null> {
+// `verify_credentials`, asked for by every page's navigation and by the
+// composer; see lib/shared-request.ts.
+const meRequest = sharedRequest<Awaited<ReturnType<typeof getCurrentAccount>>>(30_000)
+
+/** The signed-in account, as `verify_credentials` last said. `fresh` asks
+ *  the server again, after a change to the account. */
+export async function loadMe(token: string, fresh = false): Promise<MeAccount | null> {
   try {
-    const me = await getCurrentAccount(token)
+    const me = await meRequest.get(token, () => getCurrentAccount(token), fresh)
     if (getToken() !== token) return null
     cachedId = me.id
     cachedAccount = {
@@ -133,6 +140,7 @@ export async function loadMe(token: string): Promise<MeAccount | null> {
 }
 
 export function clearMe(): void {
+  meRequest.clear()
   cachedId = null
   cachedAccount = null
   localStorage.removeItem(ID_KEY)
