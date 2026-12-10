@@ -266,20 +266,35 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
       </AlertDialog>
       {open && token
         ? createPortal(
+            <>
+            {/* The page dims behind the open window, so the window reads as
+                one; clicking the dimmed page minimises it, draft kept, to
+                give the timeline back (to quote a post into the draft, say). */}
+            {!minimized && (
+              <div
+                aria-hidden
+                data-closing={closing || undefined}
+                className={cn(
+                  'compose-backdrop fixed inset-0 z-50',
+                  closing
+                    ? 'motion-safe:animate-out motion-safe:fade-out motion-safe:duration-150 fill-mode-forwards'
+                    : 'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200',
+                )}
+                onClick={() => setMinimized(true)}
+              />
+            )}
             <section
               aria-labelledby={headingId}
+              data-mode={isMessage ? 'message' : 'post'}
               className={cn(
-                'text-card-foreground fixed z-50 border shadow-xl',
-                // Fit the composer instead of reserving empty height below
-                // it. The viewport cap lets the body scroll when replies,
-                // attachments, or a long draft need more room.
-                minimized
-                  ? 'left-1/2 bottom-3 -translate-x-1/2 w-[min(20rem,calc(100vw-1.5rem))] rounded-xl'
-                  : 'left-1/2 bottom-3 -translate-x-1/2 max-h-[calc(100dvh-1.5rem)] w-[min(36rem,calc(100vw-1.5rem))] rounded-xl',
+                'compose-panel text-card-foreground fixed z-50 rounded-xl border shadow-xl',
+                // Where it sits and how wide: `.compose-panel` in styles.css.
+                // Minimised, it waits at the bottom.
+                minimized && 'compose-panel-minimized',
                 // Motion eunha adds: upstream swaps the panel in with none.
                 closing
-                  ? 'motion-safe:animate-out motion-safe:fade-out motion-safe:zoom-out-95 motion-safe:slide-out-to-bottom-2 motion-safe:duration-150'
-                  : 'motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:slide-in-from-bottom-4 motion-safe:duration-200',
+                  ? 'motion-safe:animate-out motion-safe:fade-out motion-safe:zoom-out-95 motion-safe:slide-out-to-bottom-2 md:motion-safe:slide-out-to-top-2 motion-safe:duration-150'
+                  : 'motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:slide-in-from-bottom-4 md:motion-safe:slide-in-from-top-4 motion-safe:duration-200',
                 // The ground changes in message mode, which is the whole
                 // point of it being a mode: you can see what you are writing
                 // into without reading a label.
@@ -347,7 +362,8 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                   framed={false}
                 />
               </div>
-            </section>,
+            </section>
+            </>,
             document.body,
           )
         : null}

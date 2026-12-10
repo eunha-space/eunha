@@ -217,8 +217,11 @@ test('the composer keeps its draft and content warning across navigation', async
   await page.keyboard.press('Escape')
   await page.getByRole('textbox', { name: 'Content warning' }).fill('Plot details')
   await page.getByPlaceholder('What would you like to say?').fill('The ending')
+  // The page behind is dimmed; clicking it minimises the composer.
+  await page.locator('.compose-backdrop').click({ position: { x: 5, y: 5 } })
   await page.getByRole('link', { name: 'Explore', exact: true }).first().click()
   await expect(page).toHaveURL(/explore/)
+  await page.getByRole('button', { name: 'Expand composer' }).click()
   await expect(page.getByRole('textbox', { name: 'Content warning' })).toHaveValue('Plot details')
 
   await page.getByRole('button', { name: 'Post settings' }).click()

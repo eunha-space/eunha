@@ -443,12 +443,20 @@ test('quoting a quiet public post says what that does first', async ({ page }) =
   await expect(page.getByText('Quoting quiet public posts')).toHaveCount(0)
 })
 
+// The open composer dims the page; reaching a post behind it means
+// minimising it first, draft kept.
+async function minimiseComposer(page: Page) {
+  const minimise = page.getByRole('button', { name: 'Minimise composer' })
+  if (await minimise.isVisible()) await minimise.click()
+}
+
 async function draftThenQuote(page: Page, draft: () => Promise<void>) {
   await signedIn(page)
   await page.route('**/api/v1/statuses/10', (r) => r.fulfill({ json: status('10', bob, { quote_approval: approval('automatic') }) }))
   await page.route('**/api/v1/statuses/10/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
   await page.goto('/@bob/10')
   await draft()
+  await minimiseComposer(page)
   await page.getByRole('button', { name: 'Boost or quote' }).first().click()
   await page.getByRole('menuitem', { name: 'Quote' }).click()
 }
@@ -509,6 +517,7 @@ test('a draft with a poll takes no quote', async ({ page }) => {
 test('a draft already quoting takes no second quote', async ({ page }) => {
   await draftThenQuote(page, async () => {})
   await page.getByPlaceholder('What would you like to say?').fill('first')
+  await minimiseComposer(page)
   await page.getByRole('button', { name: 'Boost or quote' }).first().click()
   await page.getByRole('menuitem', { name: 'Quote' }).click()
   await expect(page.getByText('Only one quote at a time is allowed.')).toBeVisible()

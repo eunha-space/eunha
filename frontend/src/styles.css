@@ -356,6 +356,53 @@
     @apply bg-card flex w-[24rem] shrink-0 flex-col overflow-hidden rounded-lg border;
   }
 
+  /* The new-post window. On a phone it is docked at the bottom, inset from
+     the edges; from `md` it opens in the upper middle of the reading column,
+     as X's does, 36rem wide: about a post's measure, narrower than the
+     column so it reads as a window on it. Open, the page behind it dims
+     (`.compose-backdrop`). The height cap lets the body scroll when replies,
+     attachments, or a long draft need more room. */
+  .compose-panel {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    max-height: calc(100dvh - 1.5rem);
+  }
+
+  .compose-backdrop {
+    background: color-mix(in oklch, var(--brand-navy) 40%, transparent);
+  }
+
+  .dark .compose-backdrop {
+    background: oklch(0 0 0 / 55%);
+  }
+
+  .compose-panel-minimized {
+    left: 50%;
+    right: auto;
+    width: min(20rem, calc(100vw - 1.5rem));
+    translate: -50% 0;
+  }
+
+  @media (min-width: 768px) {
+    .compose-panel:not(.compose-panel-minimized) {
+      --compose-top: clamp(4rem, 18vh, 11rem);
+      /* The middle of `.column-frame` (see above), less half the width. */
+      left: max(calc(max(50% - 21rem, 15.75rem) + 21rem - 18rem), 0.75rem);
+      right: auto;
+      top: var(--compose-top);
+      bottom: auto;
+      width: min(36rem, calc(100vw - 1.5rem));
+      max-height: calc(100dvh - var(--compose-top) - 0.75rem);
+    }
+
+    /* The advanced layout has no one reading column: the window's middle. */
+    html[data-layout='advanced'] .compose-panel:not(.compose-panel-minimized) {
+      left: 50%;
+      translate: -50% 0;
+    }
+  }
+
   .sidebar-frame {
     @apply text-sidebar-foreground fixed top-0 hidden h-screen w-56 flex-col px-3 py-4 md:flex;
     left: max(1rem, calc(50% - 35.75rem));
