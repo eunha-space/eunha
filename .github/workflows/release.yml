@@ -7,6 +7,15 @@
 # The artifact is found through this workflow's run for the commit, so its name
 # never changes. It is a tarball inside the artifact's zip because the zip
 # drops the executable bit.
+#
+# It runs where the repository variable RELEASE_RUNS_ON says, a JSON runs-on
+# value, and on GitHub's macos-15 without it. infra's runner on the Apple
+# Silicon host is `["self-hosted", "macOS", "ARM64", "eunha-release"]`
+# (infra's kr-seongsu-m4/ci/README.md): it keeps target/ between builds, so
+# only what changed compiles, and it refuses every job but this workflow's on
+# main, since this repository is public and anyone can open a pull request
+# whose workflow asks for its label. Delete the variable to build on GitHub's
+# runners again, as when that host is down.
 name: Release
 
 on:
@@ -17,9 +26,16 @@ on:
 permissions:
   contents: read
 
+# One build at a time, and only the newest waiting: the control plane deploys
+# the newest successful build, so a build pushed over before it starts is
+# skipped. A build already running finishes.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   macos-arm64:
-    runs-on: macos-15
+    runs-on: ${{ fromJSON(vars.RELEASE_RUNS_ON || '"macos-15"') }}
     timeout-minutes: 60
 
     env:
@@ -32,11 +48,20 @@ jobs:
       OPENSSL_DIR: /opt/homebrew/opt/openssl@3
 
     steps:
+      # A self-hosted runner keeps its workspace, so target/ and the web
+      # client's node_modules/ survive between builds rather than coming from
+      # GitHub's cache, which it skips. A fresh hosted workspace has nothing
+      # to clean.
       - uses: actions/checkout@v4
+        with:
+          clean: false
+      - name: Clean the checkout but for build outputs
+        run: git clean -ffdx -e /target/ -e /frontend/node_modules/
 
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
 
       - uses: pnpm/action-setup@v4
         with:
@@ -44,7 +69,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
-          cache: pnpm
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
           cache-dependency-path: frontend/pnpm-lock.yaml
 
       - name: Build the web client
