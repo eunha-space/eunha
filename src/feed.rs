@@ -2277,7 +2277,8 @@ async fn merge(
 
 /// `FeedManager#push_to_home`'s `own_post?` and `own_boost?`: whether the
 /// user's home feed takes their own post (`display_own_posts`, on by default)
-/// or boost (`display_own_boosts`, off by default). One with no user has no
+/// or boost (`display_own_boosts`, on by default in eunha, off in Mastodon:
+/// the `own-boosts-in-home-feed` divergence). One with no user has no
 /// home feed to take it.
 pub async fn displays_own_status(db: &PgPool, account_id: i64, boost: bool) -> bool {
     let settings = sqlx::query_scalar!(
@@ -2302,7 +2303,7 @@ pub fn displays_own(settings: &serde_json::Value, boost: bool) -> bool {
         settings
             .get("display_own_boosts")
             .and_then(serde_json::Value::as_bool)
-            .unwrap_or(false)
+            .unwrap_or(true)
     } else {
         settings
             .get("display_own_posts")
@@ -2961,7 +2962,20 @@ pub async fn vacuum_inactive_feeds(
 
 #[cfg(test)]
 mod tests {
-    use super::{filter_from_home, id_at, Candidate, Crutches, Receiver, SelfThread};
+    use super::{displays_own, filter_from_home, id_at, Candidate, Crutches, Receiver, SelfThread};
+
+    /// The `own-boosts-in-home-feed` divergence: a member who never chose
+    /// sees their own boosts in their home feed, as well as their own posts;
+    /// either can still be turned off.
+    #[test]
+    fn test_own_posts_and_boosts_join_the_home_feed_by_default() {
+        let unset = serde_json::json!({});
+        assert!(displays_own(&unset, false));
+        assert!(displays_own(&unset, true));
+        let off = serde_json::json!({"display_own_boosts": false, "display_own_posts": false});
+        assert!(!displays_own(&off, false));
+        assert!(!displays_own(&off, true));
+    }
 
     fn post(id: i64, account_id: i64) -> Candidate {
         Candidate {

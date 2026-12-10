@@ -838,8 +838,10 @@ are the reader's), `announcement.reaction` sets a reaction's count, and
 Boosts in timelines
 -------------------
 
-A member's own posts join their home feed, and their own boosts do not, unless
-`display_own_posts` and `display_own_boosts` say otherwise; changing either
+A member's own posts and boosts join their home feed, unless
+`display_own_posts` and `display_own_boosts` say otherwise. Mastodon leaves
+boosts out unless `display_own_boosts` is turned on; eunha puts them in (the
+`own-boosts-in-home-feed` divergence). Changing either setting
 rebuilds what the feed holds of their own (`MultiMergeIntoOwnHomeWorker`).
 `GET /api/v1/timelines/home` takes `exclude_direct`, `exclude_reblogs`,
 `exclude_quotes` and `exclude_replies`.

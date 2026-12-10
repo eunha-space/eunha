@@ -2693,3 +2693,21 @@ users, and its first mail was about reviewing itself."""
 evidence = "tests/integration/surfaces/accounts_commands.rs"
 since = "5.0.0"
 reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "own-boosts-in-home-feed"
+kind = "behaviour"
+summary = "A member's own boosts join their home feed unless they turn it off"
+mastodon = """
+`display_own_boosts` is off by default, so a member's boosts appear on their \
+profile but not in their home feed until they turn the setting on."""
+eunha = """
+`display_own_boosts` is on by default, as `display_own_posts` is; a member \
+who turns it off gets Mastodon's behaviour."""
+why = """
+Before Mastodon 5.0 a member's own boosts always joined their home feed. \
+Boosting something and not seeing it there reads as the boost having failed, \
+and members asked where their boosts had gone."""
+evidence = "src/feed.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"

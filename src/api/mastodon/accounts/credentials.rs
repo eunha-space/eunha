@@ -874,14 +874,8 @@ pub async fn get_preferences(
         posting_default_sensitive: d.sensitive,
         posting_default_language: language,
         posting_default_quote_policy: d.quote_policy,
-        displaying_own_boosts: settings
-            .get("display_own_boosts")
-            .and_then(serde_json::Value::as_bool)
-            .unwrap_or(false),
-        displaying_own_posts: settings
-            .get("display_own_posts")
-            .and_then(serde_json::Value::as_bool)
-            .unwrap_or(true),
+        displaying_own_boosts: crate::feed::displays_own(&settings, true),
+        displaying_own_posts: crate::feed::displays_own(&settings, false),
         // `setting_display_media`, `setting_expand_spoilers` and
         // `setting_auto_play_gif`: the `web.*` settings, with `UserSettings`'
         // defaults.
