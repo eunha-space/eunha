@@ -79,7 +79,8 @@ async fn post(ctx: &TestContext, body: &Value) -> Value {
 
 /// `Status#emojis`: the content warning, the text and the poll's options,
 /// scanned with `CustomEmoji::SCAN_RE`, which takes no shortcode stuck to a
-/// letter before or after it; each emoji once, in the order it is first named.
+/// letter before or after it (a colon eunha lets by: `adjacent-custom-emoji`);
+/// each emoji once, in the order it is first named.
 #[tokio::test]
 async fn test_a_notes_emoji_come_from_its_poll_too() {
     let ctx = TestContext::new("note-emoji-poll").await;

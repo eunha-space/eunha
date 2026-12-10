@@ -291,19 +291,26 @@ pub fn media_preview_url(urls: &InstanceUrls, m: &models::MediaAttachment) -> Op
 
 /// `CustomEmoji::SCAN_RE`: the `:shortcode:`s in `text`, each once, in the
 /// order they first appear.
+///
+/// Mastodon takes no shortcode with a letter, a digit or a colon right
+/// beside it. eunha lets a colon through, so that two emoji written back to
+/// back, `:a::b:`, are both found, as Misskey and its forks find them and
+/// write them in names (the `adjacent-custom-emoji` divergence). A shortcode
+/// stuck to a letter or a digit is still not one.
 pub fn scan_emoji_shortcodes(text: &str) -> Vec<String> {
     static SCAN: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(r":([a-zA-Z0-9_]{2,}):").expect("valid shortcode pattern")
     });
-    let alnum_or_colon = |c: char| c.is_alphanumeric() || c == ':';
+    let alnum = |c: char| c.is_alphanumeric();
     let mut seen = std::collections::HashSet::new();
     let mut codes = Vec::new();
     let mut at = 0;
     while let Some(m) = SCAN.find_at(text, at) {
         let before = text[..m.start()].chars().next_back();
         let after = text[m.end()..].chars().next();
-        // `(?<=[^[:alnum:]:]|\n|^)` and `(?=[^[:alnum:]:]|$)`.
-        if before.is_none_or(|c| !alnum_or_colon(c)) && after.is_none_or(|c| !alnum_or_colon(c)) {
+        // `(?<=[^[:alnum:]]|\n|^)` and `(?=[^[:alnum:]]|$)`: upstream's, but
+        // for the colon.
+        if before.is_none_or(|c| !alnum(c)) && after.is_none_or(|c| !alnum(c)) {
             let code = &text[m.start() + 1..m.end() - 1];
             if seen.insert(code.to_owned()) {
                 codes.push(code.to_owned());
@@ -1118,8 +1125,27 @@ pub struct StatusViewerContext {
 
 #[cfg(test)]
 mod tests {
-    use super::ensure_media_dims;
+    use super::{ensure_media_dims, scan_emoji_shortcodes};
     use serde_json::json;
+
+    /// The `adjacent-custom-emoji` divergence: emoji written back to back are
+    /// each found, while one stuck to a letter or a digit is still not.
+    #[test]
+    fn adjacent_shortcodes_are_each_found() {
+        assert_eq!(
+            scan_emoji_shortcodes("박태주 :yain_mongdoonge::yain_narration:"),
+            ["yain_mongdoonge", "yain_narration"],
+        );
+        assert_eq!(scan_emoji_shortcodes(":aa::bb::aa:"), ["aa", "bb"]);
+        assert_eq!(
+            scan_emoji_shortcodes("x:glued: :blobcat: x:party:"),
+            ["blobcat"]
+        );
+        assert_eq!(
+            scan_emoji_shortcodes(":glued:x 12:30:45"),
+            Vec::<String>::new()
+        );
+    }
 
     #[test]
     fn injects_default_dims_for_dimensionless_images() {

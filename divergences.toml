@@ -2711,3 +2711,22 @@ and members asked where their boosts had gone."""
 evidence = "src/feed.rs"
 since = "5.0.0"
 reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "adjacent-custom-emoji"
+kind = "behaviour"
+summary = "Finds custom emoji written back to back, `:a::b:`"
+mastodon = """
+`CustomEmoji::SCAN_RE` takes no `:shortcode:` with a letter, a digit or a \
+colon beside it, so of two emoji written back to back neither is found, and \
+a name or post shows both as text."""
+eunha = """
+A colon beside a shortcode does not stop it being found, so emoji written \
+back to back are each shown; a letter or a digit beside it still does."""
+why = """
+Misskey and its forks find emoji written back to back, and their members \
+write them that way in names and posts, which on eunha showed as raw \
+shortcodes in profiles, posts and notifications."""
+evidence = "src/api/mastodon/convert.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
