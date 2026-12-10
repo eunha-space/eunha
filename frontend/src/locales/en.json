@@ -1191,6 +1191,7 @@
   "eunha.reactions.react": "React",
   "eunha.reactions.remote": "Another server’s emoji",
   "eunha.reactions.remote_together": "Other servers’ emoji",
+  "eunha.refresh.refreshing": "Refreshing",
   "eunha.report_dialog.anything_else_optional": "Anything else? (optional)",
   "eunha.report_dialog.attachment_s": "{length} attachment(s)",
   "eunha.report_dialog.breaks_a_server_rule": "Breaks a server rule",

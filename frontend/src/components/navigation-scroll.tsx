@@ -1,3 +1,5 @@
+import { RefreshBar } from '@/components/refresh-bar.tsx'
+import { useRefreshKey } from '@/lib/refresh.ts'
 import { useLayoutEffect } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { getToken } from '../auth.ts'
@@ -8,6 +10,7 @@ export function NavigationScroll() {
   const location = useLocation()
   const navigationType = useNavigationType()
   const key = JSON.stringify([getToken(), location.key])
+  const refreshKey = useRefreshKey()
 
   useLayoutEffect(() => {
     const previous = history.scrollRestoration
@@ -50,5 +53,11 @@ export function NavigationScroll() {
     }
   }, [key, navigationType])
 
-  return <Outlet />
+  // `refreshPage` remounts the page, so it loads again from the server.
+  return (
+    <>
+      <RefreshBar />
+      <Outlet key={refreshKey} />
+    </>
+  )
 }

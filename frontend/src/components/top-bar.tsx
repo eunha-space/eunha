@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { refreshPage } from '@/lib/refresh.ts'
 import {
   Bell,
   Bookmark,
@@ -274,6 +275,20 @@ function useNavGroups(
     },
   ]
   return groups.filter((group) => group.items.length > 0)
+}
+
+// Clicking the row for the page already open reloads it in place.
+function useReclickRefresh() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  return (to: string) => (event: MouseEvent) => {
+    if (location.pathname !== to || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
+    event.preventDefault()
+    // A new history entry key, so the feeds fetch afresh instead of
+    // restoring what they held.
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true })
+    refreshPage()
+  }
 }
 
 const isCurrent = (item: NavItem, pathname: string) =>
@@ -578,6 +593,7 @@ function DesktopRail({
   const unreadMessages = useUnreadConversations(token)
   const navGroups = useNavGroups(token, unread, unreadMessages, account, inviteCount)
   const { pathname } = useLocation()
+  const reclick = useReclickRefresh()
 
   return (
     <aside className="sidebar-frame">
@@ -588,9 +604,9 @@ function DesktopRail({
           group.id === 'more' ? (
             <div key="more" className="flex flex-col">
               {/* Where the right sidebar shows, it carries these instead.
-                  A row like those above it, so it sits as close; New post
-                  stands apart below. */}
-              <div className={cn('rail-more', index > 0 && 'mt-0.5')}>
+                  A row like those above it, with only the nav's own 2px
+                  between; New post stands apart below. */}
+              <div className="rail-more">
               <MoreMenu
                 items={group.items}
                 className={(active) => cn(navLink, 'cursor-pointer outline-none', active && activeNavLink)}
@@ -613,6 +629,7 @@ function DesktopRail({
                   key={item.to}
                   to={item.to}
                   end={item.end}
+                  onClick={reclick(item.to)}
                   className={({ isActive }) =>
                     cn(
                       navLink,
@@ -672,6 +689,7 @@ function MobileDrawer({
   const unreadMessages = useUnreadConversations(token)
   const navGroups = useNavGroups(token, unread, unreadMessages, account, inviteCount)
   const close = () => setOpenMobile(false)
+  const reclick = useReclickRefresh()
 
   return (
     <Sidebar>
@@ -705,7 +723,10 @@ function MobileDrawer({
                   <SidebarMenuItem key={item.to}>
                     <SidebarMenuButton
                       isActive={isCurrent(item, location.pathname)}
-                      onClick={close}
+                      onClick={(event) => {
+                        reclick(item.to)(event)
+                        close()
+                      }}
                       render={<NavLink to={item.to} end={item.end} />}
                     >
                       <item.icon />

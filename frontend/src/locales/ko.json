@@ -1048,6 +1048,7 @@
   "eunha.reactions.react": "리액션",
   "eunha.reactions.remote": "다른 서버의 이모지",
   "eunha.reactions.remote_together": "다른 서버의 이모지",
+  "eunha.refresh.refreshing": "새로 고치는 중",
   "eunha.report_dialog.anything_else_optional": "더 알릴 것이 있나요? (선택)",
   "eunha.report_dialog.attachment_s": "첨부 {length}개",
   "eunha.report_dialog.breaks_a_server_rule": "서버 규칙 위반",
