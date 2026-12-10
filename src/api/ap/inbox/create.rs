@@ -479,11 +479,17 @@ async fn create_locked(
         return Ok(());
     }
 
-    let status_id = crate::snowflake::next_id();
     let created_at = published.unwrap_or_else(|| chrono::Utc::now().naive_utc());
-
-    let inserted = sqlx::query_scalar!(
-        r#"INSERT INTO statuses
+    // `Mastodon::Snowflake::Callbacks`: delivered, a status is filed at the
+    // time it arrived (`override_timestamps`); fetched, at the time it was
+    // written, so an old reply pulled in with its thread does not sort as
+    // new in the timelines. An id of the past can meet one taken, so, as
+    // there, it moves along a little and tries again.
+    let mut status_id = crate::snowflake::status_id(created_at, !create_options.fetched);
+    let mut tries = 0;
+    let inserted = loop {
+        let attempt = sqlx::query_scalar!(
+            r#"INSERT INTO statuses
              (id, account_id, text, spoiler_text, visibility, sensitive,
               uri, url, in_reply_to_id, in_reply_to_account_id, reply,
               language, local, created_at, edited_at, updated_at, quote_approval_policy,
@@ -491,28 +497,38 @@ async fn create_locked(
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, false, $13,$14, now(), $15, $16)
            ON CONFLICT (uri) WHERE uri IS NOT NULL AND uri != '' DO NOTHING
            RETURNING id"#,
-        status_id,
-        account_id,
-        text,
-        spoiler_text,
-        visibility,
-        sensitive,
-        note_uri,
-        url,
-        in_reply_to_id,
-        in_reply_to_account_id,
-        // A status with an inReplyTo is a reply even when its parent isn't known
-        // locally; marking it so lets the home-feed reply filter treat an
-        // unresolved-parent reply as an orphan (hidden) instead of a top-level post.
-        in_reply_to_uri.is_some(),
-        language,
-        created_at,
-        edited_at,
-        super::remote_quote_policy(state, account_id, object).await,
-        conversation_id,
-    )
-    .fetch_optional(&state.db)
-    .await?;
+            status_id,
+            account_id,
+            text,
+            spoiler_text,
+            visibility,
+            sensitive,
+            note_uri,
+            url,
+            in_reply_to_id,
+            in_reply_to_account_id,
+            // A status with an inReplyTo is a reply even when its parent isn't known
+            // locally; marking it so lets the home-feed reply filter treat an
+            // unresolved-parent reply as an orphan (hidden) instead of a top-level post.
+            in_reply_to_uri.is_some(),
+            language,
+            created_at,
+            edited_at,
+            super::remote_quote_policy(state, account_id, object).await,
+            conversation_id,
+        )
+        .fetch_optional(&state.db)
+        .await;
+        match attempt {
+            Err(sqlx::Error::Database(e))
+                if e.constraint() == Some("statuses_pkey") && tries < 100 =>
+            {
+                tries += 1;
+                status_id += rand::random_range(1..100);
+            }
+            other => break other?,
+        }
+    };
 
     let Some(inserted_id) = inserted else {
         return Ok(()); // duplicate

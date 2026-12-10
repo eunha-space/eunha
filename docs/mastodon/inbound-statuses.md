@@ -7,6 +7,24 @@ run as `ActivityPub::ProcessingWorker` jobs (*docs/operating/jobs.md*); the
 handlers are in *src/api/ap/inbox/*.
 
 
+Ids and timelines
+-----------------
+
+A status's id is a Snowflake, a time in its upper bits, and the timelines
+are in id order. A status delivered to an inbox takes an id of the time it
+arrived (`override_timestamps`), so it shows at the top of the timelines; one
+fetched (a thread's replies, a quote, a status looked up) takes an id of its
+own `published` time (`Mastodon::Snowflake::Callbacks`), so an old reply
+pulled in with its thread sorts among its own day's statuses and not as new.
+An id of the past that is taken moves along a little and is tried again.
+
+The text, content warning and title are read from `content`, `summary` and
+`name`, or the first of `contentMap`, `summaryMap` and `nameMap`. eunha also
+reads each in the forms JSON-LD compaction may leave it, a value object or a
+list of them, with the language from its `@language`
+(`jsonld-natural-language-values` in the divergences): a relay that
+re-compacts an activity sends `content` so.
+
 Audience and visibility
 -----------------------
 

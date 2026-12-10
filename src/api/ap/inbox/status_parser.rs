@@ -41,9 +41,41 @@ pub fn uri(object: &Value) -> Option<String> {
 }
 
 fn present_str(value: Option<&Value>) -> Option<&str> {
-    value
-        .and_then(Value::as_str)
+    natural_language(value?)
+        .map(|(text, _)| text)
         .filter(|s| !s.trim().is_empty())
+}
+
+/// A natural-language property (`content`, `summary`, `name`) in any form
+/// JSON-LD compaction may leave it: a string, a value object
+/// (`{"@value": …, "@language": …}`), or a list of those, of which the one
+/// without a language, else the first, is the property's. With the value,
+/// its `@language` if it has one.
+///
+/// Mastodon reads a string only. A relay or forwarder that re-compacts an
+/// activity sends `content` as `["<p>…</p>", {"@value": "<p>…</p>",
+/// "@language": "en"}]` instead of `content` and `contentMap`, and read as a
+/// string that is no text at all, so an edit forwarded so emptied its post
+/// (`jsonld-natural-language-values` in the divergences).
+fn natural_language(value: &Value) -> Option<(&str, Option<&str>)> {
+    match value {
+        Value::String(text) => Some((text, None)),
+        Value::Object(map) => map
+            .get("@value")
+            .and_then(Value::as_str)
+            .map(|text| (text, map.get("@language").and_then(Value::as_str))),
+        Value::Array(items) => {
+            let values: Vec<_> = items.iter().filter_map(natural_language).collect();
+            let text = values
+                .iter()
+                .find(|(_, language)| language.is_none())
+                .or_else(|| values.first())?
+                .0;
+            let language = values.iter().find_map(|(_, language)| *language);
+            Some((text, language))
+        }
+        _ => None,
+    }
 }
 
 fn first_of_map(object: &Value, key: &str) -> Option<String> {
@@ -86,9 +118,20 @@ pub fn language(object: &Value) -> Option<String> {
             .filter(|map| !map.is_empty())
             .and_then(|map| map.keys().next().cloned())
     };
+    // A language tagged on the value itself (see `natural_language`).
+    let tagged = |key: &str| {
+        object
+            .get(key)
+            .and_then(natural_language)
+            .and_then(|(_, language)| language)
+            .map(str::to_owned)
+    };
     let raw = first_key("contentMap")
         .or_else(|| first_key("nameMap"))
-        .or_else(|| first_key("summaryMap"))?;
+        .or_else(|| first_key("summaryMap"))
+        .or_else(|| tagged("content"))
+        .or_else(|| tagged("name"))
+        .or_else(|| tagged("summary"))?;
     (!raw.trim().is_empty()).then(|| crate::languages::normalized_locale_name(&raw))
 }
 
@@ -247,6 +290,22 @@ mod tests {
         let object = json!({"contentMap": {}, "nameMap": {"ZH-cn": "t"}});
         assert_eq!(language(&object).as_deref(), Some("zh-CN"));
         assert_eq!(language(&json!({"content": "x"})), None);
+    }
+
+    // A relay's re-compacted `content`: a list of the plain value and a
+    // language-tagged one, as a forwarded edit from famichiki.jp arrived.
+    #[test]
+    fn content_compacted_into_a_list_is_read() {
+        let object = json!({
+            "content": ["<p>chilly</p>", {"@value": "<p>chilly</p>", "@language": "en"}],
+            "summary": {"@value": "cw", "@language": "en"},
+        });
+        assert_eq!(text(&object).as_deref(), Some("<p>chilly</p>"));
+        assert_eq!(spoiler_text(&object).as_deref(), Some("cw"));
+        assert_eq!(language(&object).as_deref(), Some("en"));
+        let only_tagged = json!({"content": [{"@value": "<p>hei</p>", "@language": "nb"}]});
+        assert_eq!(text(&only_tagged).as_deref(), Some("<p>hei</p>"));
+        assert_eq!(language(&only_tagged).as_deref(), Some("nb"));
     }
 
     #[test]

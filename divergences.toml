@@ -2779,3 +2779,23 @@ why = "Link preview crawlers such as Discord's take a page's first icon as writt
 evidence = "src/web.rs"
 since = "5.0.0"
 reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "jsonld-natural-language-values"
+kind = "addition"
+summary = "Reads content, summary and name as JSON-LD value objects and lists"
+mastodon = """
+`ActivityPub::Parser::StatusParser` reads `content`, `summary` and `name` \
+as strings, or the first of their `*Map`; a value in any other JSON-LD \
+form is no text."""
+eunha = """
+Each is also read as a value object (`{"@value": …, "@language": …}`) or a \
+list of strings and value objects: the one without a language, else the \
+first, with the language from its `@language` when there is no `*Map`."""
+why = """
+A relay or forwarder that re-compacts an activity sends `content` as a list \
+of the plain value and a language-tagged one. Read as a string that was no \
+text, so a forwarded edit emptied its post (seen from famichiki.jp)."""
+evidence = "src/api/ap/inbox/status_parser.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
