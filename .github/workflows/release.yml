@@ -26,12 +26,14 @@ on:
 permissions:
   contents: read
 
-# One build at a time, and only the newest waiting: the control plane deploys
-# the newest successful build, so a build pushed over before it starts is
-# skipped. A build already running finishes.
+# One build at a time: the control plane deploys the newest successful build,
+# so an older one is wasted once a newer commit arrives. On the self-hosted
+# runner (RELEASE_RUNS_ON set) a newer push cancels the build in progress, as
+# a build there is short; on GitHub's runners a build already running
+# finishes, so a run of pushes cannot keep every 15-minute build from ending.
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ vars.RELEASE_RUNS_ON != '' }}
 
 jobs:
   macos-arm64:
