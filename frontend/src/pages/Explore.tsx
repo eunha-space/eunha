@@ -138,7 +138,7 @@ export default function Explore() {
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={t({ id: 'tabs_bar.explore', defaultMessage: 'Explore' })} />
+      <PageHeader title={t({ id: 'tabs_bar.explore', defaultMessage: 'Explore' })} rule={false} />
       <nav className="frame-bleed mb-2 flex gap-1 border-b px-3">
         <NavLink to="/explore" end className={cls}>
           {t({ id: 'account.posts', defaultMessage: 'Posts' })}
