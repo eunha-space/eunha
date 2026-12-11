@@ -2,6 +2,8 @@
 // what is trending here, people to follow, and the server's links. Where it
 // shows, the rail's More menu (which holds the same feeds) is hidden; see
 // `.right-sidebar` and `.rail-more` in styles.css.
+// Its display is the stylesheet's alone: a `flex` utility here would outrank
+// the rule that hides it in the advanced layout.
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { Globe, Hash, List, Search, Users } from 'lucide-react'
@@ -154,7 +156,7 @@ export function RightSidebar({
   return (
     <aside
       aria-label={t({ id: 'eunha.right_sidebar.label', defaultMessage: 'Sidebar' })}
-      className="right-sidebar flex flex-col gap-4"
+      className="right-sidebar flex-col gap-4"
     >
       <form role="search" onSubmit={submit}>
         <label className="bg-muted text-muted-foreground focus-within:ring-ring flex h-11 items-center gap-2.5 rounded-full px-4 focus-within:ring-2">

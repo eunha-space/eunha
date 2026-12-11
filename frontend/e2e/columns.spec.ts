@@ -446,3 +446,18 @@ test('a column can be moved with the keyboard', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(titles).toHaveText(['Notifications', 'Following', 'Local'])
 })
+
+// The right sidebar sits beside one reading column; the advanced layout's
+// columns fill that room, so it keeps out of their way.
+test('the advanced layout leaves the right sidebar out', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await signedIn(page)
+  await page.goto('/')
+  await expect(page.locator('.right-sidebar')).toBeVisible()
+  await page.goto('/settings/preferences/appearance')
+  await page.getByRole('switch', { name: 'Advanced layout' }).click()
+  await page.goto('/')
+  await expect(page.locator('.advanced-pane')).toHaveCount(3)
+  await expect(page.locator('.right-sidebar')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'More places', exact: true })).toBeVisible()
+})
