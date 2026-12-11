@@ -377,15 +377,8 @@
     background: oklch(0 0 0 / 55%);
   }
 
-  .compose-panel-minimized {
-    left: 50%;
-    right: auto;
-    width: min(20rem, calc(100vw - 1.5rem));
-    translate: -50% 0;
-  }
-
   @media (min-width: 768px) {
-    .compose-panel:not(.compose-panel-minimized) {
+    .compose-panel {
       --compose-top: clamp(4rem, 18vh, 11rem);
       /* The middle of `.column-frame` (see above), less half the width. */
       left: max(calc(max(50% - 21rem, 15.75rem) + 21rem - 18rem), 0.75rem);
@@ -397,7 +390,7 @@
     }
 
     /* The advanced layout has no one reading column: the window's middle. */
-    html[data-layout='advanced'] .compose-panel:not(.compose-panel-minimized) {
+    html[data-layout='advanced'] .compose-panel {
       left: 50%;
       translate: -50% 0;
     }

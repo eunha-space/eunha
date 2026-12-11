@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -10,7 +11,7 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 import { createPortal } from 'react-dom'
-import { Maximize2, Minus, X } from 'lucide-react'
+import { X } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { getActiveAccountId, getToken } from '../auth.ts'
@@ -64,9 +65,9 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   // The composer decides its own mode now — picking Direct in the audience menu
   // turns a post into a message without the modal being told twice.
   const [type, setType] = useState<'post' | 'reply' | 'message'>('post')
-  // 5.0's composer can be set aside without being thrown away: minimised it is
-  // a bar along the bottom, and the page behind it becomes usable again.
-  const [minimized, setMinimized] = useState(false)
+  // Closing a draft with something in it asks first, as x.com does, rather
+  // than setting it aside: the window is the one place a post is written.
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   // Closing is a state rather than an unmount so the panel can animate out.
   // Without it the composer would vanish on the frame the button is pressed,
   // which is the one moment the motion is actually worth having.
@@ -90,7 +91,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     setQuoteOf(null)
     setMessageTo(undefined)
     setType('post')
-    setMinimized(false)
+    setConfirmingDiscard(false)
     setOnPosted(null)
   }, [])
 
@@ -106,11 +107,29 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
 
   const drafting = open && dirty && !closing
 
+  // The close button, the dimmed page and Escape: straight away when there
+  // is nothing to lose, else once the writer says to discard it.
+  const requestClose = useCallback(() => {
+    if (dirty) setConfirmingDiscard(true)
+    else close()
+  }, [dirty, close])
+
+  useEffect(() => {
+    if (!open || closing) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      // A menu or dialog over the composer closes first, on its own.
+      if (document.querySelector('[role="menu"], [role="listbox"], [role="alertdialog"]')) return
+      requestClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, closing, requestClose])
+
   // A fresh composer, whatever was in the last one.
   const begin = useCallback((options?: ComposeOptions) => {
     window.clearTimeout(closeTimer.current)
     setClosing(false)
-    setMinimized(false)
     const nextMessage = 'messageTo' in (options ?? {}) ? (options?.messageTo ?? null) : undefined
     setDraftVersion((version) => version + 1)
     setReplyTo(options?.replyTo ?? null)
@@ -123,7 +142,6 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   const start = useCallback((options?: ComposeOptions) => {
     const nextMessage = 'messageTo' in (options ?? {}) ? (options?.messageTo ?? null) : undefined
     if (drafting) {
-      setMinimized(false)
       if (replyTo?.id !== options?.replyTo?.id || quoteOf?.id !== options?.quoteOf?.id
           || messageTo?.id !== nextMessage?.id || (messageTo === undefined) !== (nextMessage === undefined)) {
         toast.info(t({ id: 'eunha.compose_modal.finish_or_close_your_current_draft', defaultMessage: 'Finish or close your current draft to start another.' }))
@@ -140,7 +158,6 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
       begin(options)
       return
     }
-    setMinimized(false)
     setQuoteOf(options.quoteOf ?? null)
   }, [drafting, begin])
 
@@ -166,7 +183,6 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
               ? t({ id: 'quote_error.quote', defaultMessage: 'Only one quote at a time is allowed.' })
               : null
       if (refusal) {
-        setMinimized(false)
         toast.error(refusal)
         return
       }
@@ -228,6 +244,29 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {/* Mastodon's `ConfirmDiscardDraftModal`, as x.com asks it on close. */}
+      <AlertDialog open={confirmingDiscard} onOpenChange={setConfirmingDiscard}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t({ id: 'confirmations.discard_draft.post.title', defaultMessage: 'Discard your draft post?' })}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t({ id: 'confirmations.discard_draft.post.message', defaultMessage: 'Continuing will discard the post you are currently composing.' })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t({ id: 'confirmations.discard_draft.post.cancel', defaultMessage: 'Resume draft' })}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setConfirmingDiscard(false)
+                close()
+              }}
+            >
+              {t({ id: 'confirmations.discard_draft.confirm', defaultMessage: 'Discard and continue' })}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {/* Mastodon's `ComposerQuoteAddConfirm`. */}
       <AlertDialog
         open={!!draftQuote}
@@ -268,9 +307,8 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
         ? createPortal(
             <>
             {/* The page dims behind the open window, so the window reads as
-                one; clicking the dimmed page minimises it, draft kept, to
-                give the timeline back (to quote a post into the draft, say). */}
-            {!minimized && (
+                one; clicking the dimmed page closes it, asking first if
+                there is a draft to lose. */}
               <div
                 aria-hidden
                 data-closing={closing || undefined}
@@ -280,17 +318,14 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                     ? 'motion-safe:animate-out motion-safe:fade-out motion-safe:duration-150 fill-mode-forwards'
                     : 'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200',
                 )}
-                onClick={() => setMinimized(true)}
+                onClick={requestClose}
               />
-            )}
             <section
               aria-labelledby={headingId}
               data-mode={isMessage ? 'message' : 'post'}
               className={cn(
                 'compose-panel text-card-foreground fixed z-50 rounded-xl border shadow-xl',
                 // Where it sits and how wide: `.compose-panel` in styles.css.
-                // Minimised, it waits at the bottom.
-                minimized && 'compose-panel-minimized',
                 // Motion eunha adds: upstream swaps the panel in with none.
                 closing
                   ? 'motion-safe:animate-out motion-safe:fade-out motion-safe:zoom-out-95 motion-safe:slide-out-to-bottom-2 md:motion-safe:slide-out-to-top-2 motion-safe:duration-150'
@@ -299,13 +334,12 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                 // point of it being a mode: you can see what you are writing
                 // into without reading a label.
                 isMessage ? 'bg-secondary' : 'bg-card',
-                !minimized && 'flex flex-col',
+                'flex flex-col',
               )}
             >
               <div
                 className={cn(
-                  'flex shrink-0 items-center justify-between px-4 py-2',
-                  !minimized && 'border-b',
+                  'flex shrink-0 items-center justify-between border-b px-4 py-2',
                 )}
               >
                 <h2 id={headingId} className="text-sm font-semibold">
@@ -317,33 +351,16 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                         ? t({ id: 'keyboard_shortcuts.quote', defaultMessage: 'Quote post' })
                         : t({ id: 'compose.post.title.new', defaultMessage: 'New post' })}
                 </h2>
-                <div className="flex items-center">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={minimized ? t({ id: 'eunha.compose_modal.expand_composer', defaultMessage: 'Expand composer' }) : t({ id: 'eunha.compose_modal.minimise_composer', defaultMessage: 'Minimise composer' })}
-                    onClick={() => setMinimized((m) => !m)}
-                  >
-                    {minimized ? <Maximize2 /> : <Minus />}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t({ id: 'lightbox.close', defaultMessage: 'Close' })}
-                    onClick={close}
-                  >
-                    <X />
-                  </Button>
-                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t({ id: 'lightbox.close', defaultMessage: 'Close' })}
+                  onClick={requestClose}
+                >
+                  <X />
+                </Button>
               </div>
-              {/* Kept mounted while minimised so a draft survives being set
-                  aside — that is the whole point of minimising. */}
-              <div
-                className={cn(
-                  'flex flex-1 flex-col overflow-y-auto',
-                  minimized && 'hidden',
-                )}
-              >
+              <div className="flex flex-1 flex-col overflow-y-auto">
                 <Compose
                   key={`${getActiveAccountId()}:${draftVersion}`}
                   token={token}

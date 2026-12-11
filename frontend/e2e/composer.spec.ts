@@ -189,20 +189,31 @@ test('a reply to your own followers-only post has no note', async ({ page }) => 
 
 // Minimising sets the composer aside without discarding it — that is the only
 // reason to have the state at all, so the draft is what the test checks.
-test('a minimised composer keeps its draft', async ({ page }) => {
+// Closing a draft asks first, as x.com does: from the close button, the
+// dimmed page or Escape. An empty one closes at once.
+test('closing a draft asks before discarding it', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')
   await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('textbox')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
   await page.getByRole('textbox').fill('a draft worth keeping')
-
-  await page.getByRole('button', { name: 'Minimise composer' }).click()
-  await expect(page.getByRole('textbox')).toBeHidden()
-
-  await page.getByRole('button', { name: 'Expand composer' }).click()
+  await page.locator('.compose-backdrop').click({ position: { x: 5, y: 5 } })
+  const prompt = page.getByRole('alertdialog', { name: 'Discard your draft post?' })
+  await expect(prompt).toBeVisible()
+  await prompt.getByRole('button', { name: 'Resume draft' }).click()
   await expect(page.getByRole('textbox')).toHaveValue('a draft worth keeping')
+
+  await page.keyboard.press('Escape')
+  await expect(prompt).toBeVisible()
+  await prompt.getByRole('button', { name: 'Discard and continue' }).click()
+  await expect(page.getByRole('textbox')).toHaveCount(0)
+  await expect(page.locator('.compose-backdrop')).toHaveCount(0)
 })
 
-test('the composer keeps its draft and content warning across navigation', async ({ page }) => {
+test('the composer posts its content warning and sensitivity', async ({ page }) => {
   await signedIn(page)
   let posted: Record<string, unknown> | null = null
   await page.route('**/api/v1/statuses', async (route) => {
@@ -217,12 +228,6 @@ test('the composer keeps its draft and content warning across navigation', async
   await page.keyboard.press('Escape')
   await page.getByRole('textbox', { name: 'Content warning' }).fill('Plot details')
   await page.getByPlaceholder('What would you like to say?').fill('The ending')
-  // The page behind is dimmed; clicking it minimises the composer.
-  await page.locator('.compose-backdrop').click({ position: { x: 5, y: 5 } })
-  await page.getByRole('link', { name: 'Explore', exact: true }).first().click()
-  await expect(page).toHaveURL(/explore/)
-  await page.getByRole('button', { name: 'Expand composer' }).click()
-  await expect(page.getByRole('textbox', { name: 'Content warning' })).toHaveValue('Plot details')
 
   await page.getByRole('button', { name: 'Post settings' }).click()
   await page.getByRole('menuitemcheckbox', { name: 'Mark media as sensitive' }).click()
