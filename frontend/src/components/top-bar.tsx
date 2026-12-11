@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { refreshPage } from '@/lib/refresh.ts'
 import {
   Bell,
@@ -280,13 +280,9 @@ function useNavGroups(
 // Clicking the row for the page already open reloads it in place.
 function useReclickRefresh() {
   const location = useLocation()
-  const navigate = useNavigate()
   return (to: string) => (event: MouseEvent) => {
     if (location.pathname !== to || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
     event.preventDefault()
-    // A new history entry key, so the feeds fetch afresh instead of
-    // restoring what they held.
-    navigate({ pathname: location.pathname, search: location.search }, { replace: true })
     refreshPage()
   }
 }

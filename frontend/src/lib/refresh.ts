@@ -1,14 +1,20 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
 // Clicking the rail's row for the page already open reloads that page, as
-// it does on X and in Mastodon's web client. `refreshPage` remounts the
-// routed page (`useRefreshKey`) and shows a thin bar (`RefreshBar`) until
-// the API requests that set off have all answered.
+// it does on X and in Mastodon's web client, and shows a thin bar
+// (`RefreshBar`) until the API requests that set off have all answered.
+//
+// A page with a feed on it reloads in place: the feed hooks fetch their first
+// page again (`useRefreshFetch`) and keep showing what they hold until it
+// arrives, so nothing blanks. A page without one is remounted
+// (`useRefreshKey`), which is all it has to load again.
 
 // `edges`: column headers on screen, which draw the bar on their bottom
 // border, between the header and what it heads. With none, the bar runs
 // along the top of the reading column instead.
-let state = { key: 0, active: false, edges: 0 }
+let state = { key: 0, fetch: 0, active: false, edges: 0 }
+// Feed hooks mounted, which reload in place.
+let feeds = 0
 const listeners = new Set<() => void>()
 const set = (next: Partial<typeof state>) => {
   state = { ...state, ...next }
@@ -35,21 +41,25 @@ window.fetch = (input, init) => {
 
 // Shown at least this long, so a quick answer still reads as a refresh;
 // at most the cap, so a request that hangs does not leave it running.
-const MIN_MS = 450
+// The bar ends at the end of a sweep, not partway through one.
+const SWEEP_MS = 1100
+const MIN_MS = SWEEP_MS
 const MAX_MS = 10_000
 let run = 0
 
 export function refreshPage() {
   const mine = ++run
   window.scrollTo({ top: 0, behavior: 'instant' })
-  set({ key: state.key + 1, active: true })
+  set(feeds > 0 ? { fetch: state.fetch + 1, active: true } : { key: state.key + 1, active: true })
   const started = Date.now()
   const finish = () => {
     if (mine !== run) return
     settled = null
-    window.setTimeout(() => { if (mine === run) set({ active: false }) }, Math.max(0, MIN_MS - (Date.now() - started)))
+    const elapsed = Math.max(MIN_MS, Date.now() - started)
+    const end = Math.ceil(elapsed / SWEEP_MS) * SWEEP_MS
+    window.setTimeout(() => { if (mine === run) set({ active: false }) }, end - (Date.now() - started))
   }
-  // The remounted page sends its requests as it renders; wait a frame for
+  // The page sends its requests as it renders; wait a frame for
   // them to start before asking whether any are out.
   window.setTimeout(() => {
     if (mine !== run) return
@@ -60,6 +70,18 @@ export function refreshPage() {
 }
 
 export const useRefreshKey = () => useSyncExternalStore(subscribe, () => state.key)
+
+/**
+ * For feed hooks: a number that goes up on each in-place reload. While a feed
+ * is mounted, refreshing fetches it again instead of remounting the page.
+ */
+export function useRefreshFetch() {
+  useEffect(() => {
+    feeds++
+    return () => { feeds-- }
+  }, [])
+  return useSyncExternalStore(subscribe, () => state.fetch)
+}
 export const useRefreshing = () => useSyncExternalStore(subscribe, () => state.active)
 
 export const useRefreshEdges = () => useSyncExternalStore(subscribe, () => state.edges)

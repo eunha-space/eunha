@@ -15,22 +15,34 @@ async function signIn(page: Page) {
   await page.route('**/api/v1/notifications**', (r) => r.fulfill({ json: [] }))
 }
 
-test('clicking Home on Home reloads the timeline with a bar', async ({ page }) => {
+const bob = { id: '2', username: 'bob', acct: 'bob', display_name: 'Bob', avatar: '', url: 'https://example.com/@bob', emojis: [], fields: [] }
+const post = {
+  id: '10', uri: 'https://example.com/s/10', url: 'https://example.com/@bob/10', created_at: new Date().toISOString(),
+  account: bob, content: '<p>still here</p>', visibility: 'public', sensitive: false, spoiler_text: '',
+  media_attachments: [], mentions: [], tags: [], emojis: [], reblogs_count: 0, favourites_count: 0, replies_count: 0,
+  reblog: null, poll: null, card: null, language: 'en',
+}
+
+test('clicking Home on Home reloads the timeline in place with a bar', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 900 })
   await signIn(page)
+  await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
   let calls = 0
   let hold = false
   let release: () => void = () => {}
   await page.route('**/api/v1/timelines/home**', async (r) => {
     calls++
     if (hold) await new Promise<void>((resolve) => { release = resolve })
-    await r.fulfill({ json: [] })
+    await r.fulfill({ json: [post] })
   })
   await page.goto('/')
   await expect.poll(() => calls).toBeGreaterThan(0)
   await page.waitForLoadState('networkidle')
   const before = calls
   hold = true
+  // The post on screen stays, the same element, while the timeline reloads:
+  // nothing blanks or is drawn again.
+  const shown = await page.getByText('still here').elementHandle()
   const bar = page.getByRole('progressbar', { name: 'Refreshing' })
   await expect(bar).toHaveCount(0)
 
@@ -46,6 +58,8 @@ test('clicking Home on Home reloads the timeline with a bar', async ({ page }) =
   await expect(bar).toHaveCount(1)
   expect(await header.boundingBox()).toEqual(headerBox)
   expect((await next.boundingBox())?.y).toBe(nextBox?.y)
+  expect(await shown!.evaluate((el) => el.isConnected)).toBe(true)
+  await expect(page.getByText('still here')).toBeVisible()
   release()
   await expect(bar).toHaveCount(0)
   await expect(page).toHaveURL(/\/$/)

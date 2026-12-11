@@ -53,7 +53,7 @@ export function NavigationScroll() {
     }
   }, [key, navigationType])
 
-  // `refreshPage` remounts the page, so it loads again from the server.
+  // `refreshPage` remounts a page with no feed on it, so it loads again.
   return (
     <>
       <RefreshBar />

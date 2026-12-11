@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DependencyList } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { getToken } from '../auth.ts'
+import { useRefreshFetch } from '@/lib/refresh.ts'
 
 const savedFeeds = new Map<string, { items: { id: string }[]; done: boolean }>()
 
@@ -32,6 +33,8 @@ export function useInfiniteFeed<T extends { id: string }>(
   const recentKey = restorationId ? JSON.stringify([getToken(), restorationId, deps]) : null
   const restored = navigationType === 'POP' && cacheKey ? savedFeeds.get(cacheKey) : undefined
   const recent = recentKey ? recentFeeds.get(recentKey) : undefined
+  const refresh = useRefreshFetch()
+  const lastRefresh = useRef(refresh)
   const [items, setItems] = useState<T[] | null>(
     () => (restored?.items as T[] | undefined) ?? (recent as T[] | undefined) ?? null,
   )
@@ -73,9 +76,14 @@ export function useInfiniteFeed<T extends { id: string }>(
     }
     let cancelled = false
     // Show what this feed held last while the request is out; the first page
-    // that comes back replaces it.
-    const recentItems = recentKey ? recentFeeds.get(recentKey) : undefined
-    setItems((recentItems as T[] | undefined) ?? null)
+    // that comes back replaces it. A reload of the page keeps what is on
+    // screen as it is.
+    const reloading = lastRefresh.current !== refresh
+    lastRefresh.current = refresh
+    if (!reloading) {
+      const recentItems = recentKey ? recentFeeds.get(recentKey) : undefined
+      setItems((recentItems as T[] | undefined) ?? null)
+    }
     setError(null)
     setDone(false)
     busyRef.current = true
@@ -97,7 +105,7 @@ export function useInfiniteFeed<T extends { id: string }>(
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, cacheKey, recentKey])
+  }, [...deps, cacheKey, recentKey, refresh])
 
   const loadMore = useCallback(async () => {
     const cur = itemsRef.current

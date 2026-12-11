@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type DependencyList } from 'react'
 import { getToken } from '../auth.ts'
+import { useRefreshFetch } from '@/lib/refresh.ts'
 
 /**
  * Feed backed by a masto paginator, for endpoints whose cursor lives only in
@@ -28,6 +29,8 @@ export function useInfinitePaginator<T>(
   restorationId?: string,
 ) {
   const recentKey = restorationId ? JSON.stringify([getToken(), restorationId, deps]) : null
+  const refresh = useRefreshFetch()
+  const lastRefresh = useRef(refresh)
   const [items, setItems] = useState<T[] | null>(
     () => ((recentKey ? recentLists.get(recentKey) : undefined) as T[] | undefined) ?? null,
   )
@@ -53,8 +56,13 @@ export function useInfinitePaginator<T>(
 
   useEffect(() => {
     const run = ++runRef.current
-    // What this list held last, if anything, until the first page replaces it.
-    setItems(((recentKey ? recentLists.get(recentKey) : undefined) as T[] | undefined) ?? null)
+    // What this list held last, if anything, until the first page replaces
+    // it; on a reload of the page, what is on screen.
+    const reloading = lastRefresh.current !== refresh
+    lastRefresh.current = refresh
+    if (!reloading) {
+      setItems(((recentKey ? recentLists.get(recentKey) : undefined) as T[] | undefined) ?? null)
+    }
     setError(null)
     setDone(false)
     setLoadingMore(false)
@@ -81,7 +89,7 @@ export function useInfinitePaginator<T>(
       runRef.current++
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, recentKey])
+  }, [...deps, recentKey, refresh])
 
   const loadMore = useCallback(async () => {
     const iter = iterRef.current
