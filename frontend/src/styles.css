@@ -666,7 +666,8 @@
   background: color-mix(in oklab, var(--primary) 18%, transparent);
 }
 
-.refresh-bar > span {
+.refresh-bar > span,
+.refresh-bar-edge > span {
   position: absolute;
   inset-block: 0;
   left: 20%;
@@ -676,9 +677,22 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .refresh-bar > span {
+  .refresh-bar > span,
+.refresh-bar-edge > span {
     animation: refresh-bar-slide 1.1s ease-in-out infinite;
   }
+}
+
+/* On a column header, over its bottom border: absolute, so the header keeps
+   its height and the content under it does not move. */
+.refresh-bar-edge {
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--primary) 18%, transparent);
 }
 
 @keyframes refresh-bar-slide {
@@ -692,4 +706,17 @@
     right: auto;
     width: min(42rem, 100vw - max(50% - 21rem, 15.75rem));
   }
+}
+
+/* Separators run to the column's edges, not its padding: a timeline's rules
+   between posts, and the tab rows, step out over the frame's gutter (the
+   posts and tabs carry their own padding). */
+.page-frame .timeline-stack,
+.page-frame .frame-bleed {
+  margin-inline: calc(var(--frame-gutter, 0px) * -1);
+}
+
+/* `PageHeader`'s bar: in the middle of the 0.5rem gap below the heading. */
+.refresh-bar-edge.refresh-bar-gap {
+  bottom: calc(-0.25rem - 1px);
 }

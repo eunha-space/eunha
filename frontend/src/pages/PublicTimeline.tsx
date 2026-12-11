@@ -4,7 +4,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { getCachedInstance, getInstance } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
-import { ColumnHeader } from '@/components/column-header.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -51,10 +51,10 @@ export default function PublicTimeline({ local }: { local?: boolean } = {}) {
 
   return (
     <>
-      <TopBar />
-      <div className="column-frame">
-        <ColumnHeader title={isLocal ? t({ id: 'mastodon.admin.accounts.location.local', defaultMessage: 'Local' }) : t({ id: 'eunha.public_timeline.federated', defaultMessage: 'Federated' })} />
-        <div className="space-y-2 p-3">
+      <div className="page-frame">
+        <TopBar />
+        <PageHeader title={isLocal ? t({ id: 'mastodon.admin.accounts.location.local', defaultMessage: 'Local' }) : t({ id: 'eunha.public_timeline.federated', defaultMessage: 'Federated' })} />
+        <div className="space-y-2">
           {visitorOnFederated && remoteAccess === undefined ? (
             <FeedSkeleton />
           ) : (

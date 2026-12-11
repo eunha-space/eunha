@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header.tsx'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
@@ -137,8 +138,8 @@ export default function Explore() {
   return (
     <div className="page-frame">
       <TopBar />
-      <h1 className="mb-2 text-lg font-bold">{t({ id: 'tabs_bar.explore', defaultMessage: 'Explore' })}</h1>
-      <nav className="mb-2 flex gap-1 border-b">
+      <PageHeader title={t({ id: 'tabs_bar.explore', defaultMessage: 'Explore' })} />
+      <nav className="frame-bleed mb-2 flex gap-1 border-b px-3">
         <NavLink to="/explore" end className={cls}>
           {t({ id: 'account.posts', defaultMessage: 'Posts' })}
         </NavLink>

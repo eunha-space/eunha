@@ -34,9 +34,18 @@ test('clicking Home on Home reloads the timeline with a bar', async ({ page }) =
   const bar = page.getByRole('progressbar', { name: 'Refreshing' })
   await expect(bar).toHaveCount(0)
 
+  const header = page.getByRole('heading', { name: 'Following', level: 1 }).locator('..')
+  const next = header.locator('xpath=following-sibling::*[1]')
+  const headerBox = await header.boundingBox()
+  const nextBox = await next.boundingBox()
   await page.locator('.sidebar-frame').getByRole('link', { name: 'Home', exact: true }).click()
   await expect.poll(() => calls).toBeGreaterThan(before)
   await expect(bar).toBeVisible()
+  // In the gap between the heading and the timeline, so neither moves.
+  await expect(header.getByRole('progressbar', { name: 'Refreshing' })).toBeVisible()
+  await expect(bar).toHaveCount(1)
+  expect(await header.boundingBox()).toEqual(headerBox)
+  expect((await next.boundingBox())?.y).toBe(nextBox?.y)
   release()
   await expect(bar).toHaveCount(0)
   await expect(page).toHaveURL(/\/$/)

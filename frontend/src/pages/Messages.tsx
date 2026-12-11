@@ -9,7 +9,7 @@ import { beginLogin, getToken } from '../auth.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { useAnimatedImage } from '../hooks/use-animated-image.ts'
 import { TopBar } from '@/components/top-bar.tsx'
-import { ColumnHeader } from '@/components/column-header.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
@@ -225,12 +225,12 @@ export function MessagesFeed() {
 export default function Messages() {
   return (
     <>
-      <TopBar />
-      <div className="column-frame">
-        <ColumnHeader title={t({ id: 'tabs_bar.messages', defaultMessage: 'Messages' })}>
+      <div className="page-frame">
+        <TopBar />
+        <PageHeader title={t({ id: 'tabs_bar.messages', defaultMessage: 'Messages' })}>
           <NewMessageButton />
-        </ColumnHeader>
-        <div className="p-3">
+        </PageHeader>
+        <div>
           <MessagesFeed />
         </div>
       </div>

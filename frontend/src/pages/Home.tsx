@@ -3,7 +3,7 @@ import { isAdvancedLayout } from '../lib/panes.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
-import { ColumnHeader } from '@/components/column-header.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { AdvancedLayout } from '@/components/advanced-layout.tsx'
 import {
@@ -44,12 +44,12 @@ function HomeTimeline() {
 
   return (
     <>
-      <TopBar />
-      <div className="column-frame">
+      <div className="page-frame">
+        <TopBar />
         {/* "Following", not "Home": the rail already says where you are, and
             this names what the feed actually is. Upstream keeps "Home" as the
             column's accessible label for the same reason. */}
-        <ColumnHeader title={t({ id: 'account.following', defaultMessage: 'Following' })}>
+        <PageHeader title={t({ id: 'account.following', defaultMessage: 'Following' })}>
           {announcements.items.length > 0 && (
             <AnnouncementsButton
               unread={announcements.unread}
@@ -57,7 +57,7 @@ function HomeTimeline() {
               onToggle={announcements.toggle}
             />
           )}
-        </ColumnHeader>
+        </PageHeader>
         {announcements.shown && token && (
           <AnnouncementsPanel
             items={announcements.items}
@@ -65,7 +65,7 @@ function HomeTimeline() {
             update={announcements.update}
           />
         )}
-        <section aria-label={t({ id: 'column.home', defaultMessage: 'Home' })} className="space-y-2 p-3">
+        <section aria-label={t({ id: 'column.home', defaultMessage: 'Home' })} className="space-y-2">
           <StatusFeed
             kind="home"
             token={token}

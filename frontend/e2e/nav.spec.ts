@@ -132,7 +132,7 @@ test('signed out, /public goes to / unless remote_live_feed_access is public', a
 
   await liveFeedAccess(page, 'public')
   await page.goto('/public')
-  await expect(page.locator('.column-frame').getByRole('button', { name: 'Federated' })).toBeVisible()
+  await expect(page.locator('.page-frame').getByRole('heading', { name: 'Federated', level: 1 })).toBeVisible()
   await expect(page).toHaveURL(/\/public$/)
 })
 

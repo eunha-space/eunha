@@ -48,8 +48,8 @@ test('the home column is headed Following', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')
 
-  const column = page.locator('.column-frame')
-  await expect(column.getByRole('button', { name: 'Following' })).toBeVisible()
+  const column = page.locator('.page-frame')
+  await expect(column.getByRole('heading', { name: 'Following', level: 1 })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Home' })).toBeVisible()
   // And the rail still calls it Home.
   await expect(page.locator('aside').getByRole('link', { name: 'Home' })).toBeVisible()
@@ -59,12 +59,12 @@ test('local and federated columns are headed by their feed', async ({ page }) =>
   await signedIn(page)
   await page.goto('/local')
   await expect(
-    page.locator('.column-frame').getByRole('button', { name: 'Local' }),
+    page.locator('.page-frame').getByRole('heading', { name: 'Local', level: 1 }),
   ).toBeVisible()
 
   await page.goto('/public')
   await expect(
-    page.locator('.column-frame').getByRole('button', { name: 'Federated' }),
+    page.locator('.page-frame').getByRole('heading', { name: 'Federated', level: 1 }),
   ).toBeVisible()
 })
 

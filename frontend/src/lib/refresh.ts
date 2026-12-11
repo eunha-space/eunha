@@ -1,11 +1,14 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 // Clicking the rail's row for the page already open reloads that page, as
 // it does on X and in Mastodon's web client. `refreshPage` remounts the
 // routed page (`useRefreshKey`) and shows a thin bar (`RefreshBar`) until
 // the API requests that set off have all answered.
 
-let state = { key: 0, active: false }
+// `edges`: column headers on screen, which draw the bar on their bottom
+// border, between the header and what it heads. With none, the bar runs
+// along the top of the reading column instead.
+let state = { key: 0, active: false, edges: 0 }
 const listeners = new Set<() => void>()
 const set = (next: Partial<typeof state>) => {
   state = { ...state, ...next }
@@ -58,3 +61,13 @@ export function refreshPage() {
 
 export const useRefreshKey = () => useSyncExternalStore(subscribe, () => state.key)
 export const useRefreshing = () => useSyncExternalStore(subscribe, () => state.active)
+
+export const useRefreshEdges = () => useSyncExternalStore(subscribe, () => state.edges)
+
+/** Marks a column header as where the bar is drawn while it is mounted. */
+export function useRefreshEdge() {
+  useEffect(() => {
+    set({ edges: state.edges + 1 })
+    return () => set({ edges: state.edges - 1 })
+  }, [])
+}

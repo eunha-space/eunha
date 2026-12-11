@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/utils.ts'
+import { RefreshBar } from '@/components/refresh-bar.tsx'
+import { useRefreshEdge } from '@/lib/refresh.ts'
 import { t } from '@/i18n.tsx'
 
 /**
@@ -35,6 +37,7 @@ export function ColumnHeader({
   /** Present where the column can be moved; absent where it cannot. */
   gripRef?: (element: Element | null) => void
 }) {
+  useRefreshEdge()
   return (
     <header
       ref={gripRef}
@@ -82,6 +85,7 @@ export function ColumnHeader({
           {children}
         </div>
       )}
+      <RefreshBar edge />
     </header>
   )
 }

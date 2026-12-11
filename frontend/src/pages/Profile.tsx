@@ -1491,7 +1491,7 @@ export default function Profile() {
             {statuses === null && !error && (
               <FeedSkeleton />
             )}
-            {!!pinned?.length && !!timeline?.length && <Separator className="h-px" />}
+            {!!pinned?.length && !!timeline?.length && <Separator className="frame-bleed h-px" />}
             {!!timeline?.length && (
               <TimelineStack>
                 {timeline.map((s) => (

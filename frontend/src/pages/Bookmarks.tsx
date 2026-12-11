@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header.tsx'
 import type { mastodon } from '../masto.ts'
 import { getBookmarks } from '../api.ts'
 import { beginLogin, getToken } from '../auth.ts'
@@ -42,7 +43,7 @@ export default function Bookmarks() {
   return (
     <div className="page-frame">
       <TopBar />
-      <h1 className="mb-2 text-lg font-bold">{t({ id: 'column.bookmarks', defaultMessage: 'Bookmarks' })}</h1>
+      <PageHeader title={t({ id: 'column.bookmarks', defaultMessage: 'Bookmarks' })} />
       {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
       <div className="space-y-2">
         {statuses === null && !feed.error && (

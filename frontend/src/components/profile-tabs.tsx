@@ -89,7 +89,7 @@ export function ProfileTabs({
     </NavLink>
   )
   return (
-    <div className="mt-4 mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-6 border-b">
+    <div className="frame-bleed mt-4 mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-6 border-b px-3">
       {/* A lone Activity tab is no choice: the row keeps only its line. */}
       {views.length > 1 ? (
         <nav className="flex gap-5" aria-label={t({ id: 'eunha.profile_tabs.profile', defaultMessage: 'Profile' })}>

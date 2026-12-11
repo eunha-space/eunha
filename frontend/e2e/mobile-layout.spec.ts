@@ -20,14 +20,14 @@ test.describe('on a phone', () => {
 
     // Not merely hidden: a row of 24rem panes has no reading of a 375px screen
     // worth rendering, and three panes would each mount a feed of their own.
-    await expect(page.locator('.column-frame')).toBeVisible()
+    await expect(page.locator('.page-frame')).toBeVisible()
     await expect(page.locator('.advanced-pane')).toHaveCount(0)
     await expect(page.locator('.advanced-frame')).toHaveCount(0)
   })
 
   test('the timeline runs edge to edge', async ({ page }) => {
     await page.goto('/local')
-    const frame = page.locator('.column-frame')
+    const frame = page.locator('.page-frame')
     await expect(frame).toBeVisible()
 
     // The card's border landed on the bezel and its corners clipped content
@@ -37,7 +37,7 @@ test.describe('on a phone', () => {
     await expect(frame).toHaveCSS('border-top-left-radius', '0px')
 
     const width = await page.evaluate(() => ({
-      frame: document.querySelector('.column-frame')!.getBoundingClientRect().width,
+      frame: document.querySelector('.page-frame')!.getBoundingClientRect().width,
       viewport: window.innerWidth,
       scroll: document.documentElement.scrollWidth,
     }))
@@ -52,7 +52,7 @@ test.describe('on a phone', () => {
   // on a `.page-frame` page. Both are checked: the fix is a shared margin, so
   // one passing says nothing about the other.
   for (const [path, contentSelector] of [
-    ['/local', '.column-frame header button'],
+    ['/local', '.page-frame h1'],
     ['/about', '.page-frame h1'],
   ] as const) {
     test(`the menu button sits on the content margin (${path})`, async ({ page }) => {
@@ -93,15 +93,16 @@ test.describe('on a wide screen', () => {
     await page.goto('/')
     await expect(page.locator('.advanced-frame')).toBeVisible()
     await expect(page.locator('.advanced-pane')).toHaveCount(3)
-    await expect(page.locator('.column-frame')).toHaveCount(0)
+    await expect(page.locator('.page-frame')).toHaveCount(0)
   })
 
-  test('the single column is still a card', async ({ page }) => {
+  // The column is drawn as /explore is: ruled on both sides, not a card.
+  test('the single column is ruled on both sides', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('eunha:panes', 'off'))
     await page.goto('/local')
-    const frame = page.locator('.column-frame')
-    await expect(frame).toHaveCSS('border-top-width', '1px')
-    await expect(frame).toHaveCSS('border-top-left-radius', '10px')
+    const frame = page.locator('.page-frame')
+    await expect(frame).toHaveCSS('border-left-width', '1px')
+    await expect(frame).toHaveCSS('border-right-width', '1px')
     await expect(page.locator('header.mobile-header')).toBeHidden()
   })
 })
