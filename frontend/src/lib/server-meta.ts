@@ -15,10 +15,12 @@ export function trendsEnabled(): boolean {
 }
 
 /**
- * Whether the local profile directory has anyone in it, so a visitor's
- * Explore has a People tab (`people-for-visitors`). A page without it (the
- * dev server's) counts as empty, since the directory may well be off.
+ * Whether the local profile directory has anyone in it, so Explore's People
+ * tab has a Directory (`people-for-visitors`). Signed out, it is whether the
+ * directory is open to visitors too, which an instance closed to them never
+ * is. A page without it (the dev server's) counts as empty, since the
+ * directory may well be off.
  */
-export function directoryHasPeople(): boolean {
-  return meta('directory-has-people') === 'true'
+export function directoryHasPeople(signedIn: boolean): boolean {
+  return meta(signedIn ? 'directory-has-people' : 'directory-for-visitors') === 'true'
 }

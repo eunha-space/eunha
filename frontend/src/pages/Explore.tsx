@@ -14,6 +14,7 @@ import {
   getTrendingTags,
 } from '../api.ts'
 import { getToken } from '../auth.ts'
+import { getMeId } from '../me.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
@@ -200,7 +201,16 @@ function Suggestions({ token }: { token: string }) {
   if (error) return <p className="text-destructive text-sm">{error}</p>
   if (items === null) return <AccountListSkeleton />
   if (!items.length) {
-    return (
+    // A new member follows no one yet, so there may be no suggestions at all;
+    // the directory is where to find someone to start with.
+    return directoryHasPeople(true) ? (
+      <p className="text-muted-foreground text-sm">
+        {t({ id: 'eunha.explore.no_suggestions_yet_directory', defaultMessage: 'No one to suggest yet.' })}{' '}
+        <Link to="/explore/directory" className="text-foreground underline">
+          {t({ id: 'eunha.explore.browse_the_directory', defaultMessage: 'Browse the directory' })}
+        </Link>
+      </p>
+    ) : (
       <p className="text-muted-foreground text-sm">
         {t({ id: 'eunha.explore.no_suggestions_yet', defaultMessage: 'No one to suggest yet. Follow a few people, and suggestions will appear here.' })}
       </p>
@@ -267,11 +277,10 @@ async function firstTabWithContent(token: string | null): Promise<string> {
   const tabs: [string, Promise<boolean>][] = [
     ['/explore/posts', has(client.v1.trends.statuses.list({ limit: 1 }))],
     ['/explore/tags', has(client.v1.trends.tags.list({ limit: 1 }))],
-    ...(token
-      ? [['/explore/suggestions', has(client.v2.suggestions.list({ limit: 1 }))] as [string, Promise<boolean>]]
-      : directoryHasPeople()
-        ? [['/explore/suggestions', has(client.v1.directory.list({ local: true, limit: 1 }))] as [string, Promise<boolean>]]
-        : []),
+    ...(token ? [['/explore/suggestions', has(client.v2.suggestions.list({ limit: 1 }))] as [string, Promise<boolean>]] : []),
+    ...(directoryHasPeople(!!token)
+      ? [['/explore/directory', has(client.v1.directory.list({ local: true, limit: 1 }))] as [string, Promise<boolean>]]
+      : []),
     ['/explore/links', has(client.v1.trends.links.list({ limit: 1 }))],
   ]
   const found = await Promise.all(tabs.map(([, p]) => p))
@@ -279,17 +288,88 @@ async function firstTabWithContent(token: string | null): Promise<string> {
 }
 
 // The local profile directory, the most recently active first: a visitor's
-// People tab. Mastodon's directory pages by offset and says nothing of a next
+// People tab, and a member's People → Directory. A member's leaves out whom
+// they block or mute, as `/api/v1/directory` does for a token. Mastodon's directory pages by offset and says nothing of a next
 // page, so a short page is the last.
 const DIRECTORY_PAGE = 40
-async function* directoryPages(): AsyncIterable<mastodon.v1.Account[]> {
-  const client = restClient()
+async function* directoryPages(token: string | null): AsyncIterable<mastodon.v1.Account[]> {
+  const client = restClient(token ?? undefined)
   for (let offset = 0; ; ) {
     const page = await client.v1.directory.list({ local: true, order: 'active', limit: DIRECTORY_PAGE, offset })
     yield page
     if (page.length < DIRECTORY_PAGE) return
     offset += page.length
   }
+}
+
+// People's two halves for a member, the suggestions and the directory, as
+// chips under the tab like a profile's featured hashtags.
+function PeopleChips({ on }: { on: 'suggestions' | 'directory' }) {
+  const chip = (active: boolean) =>
+    cn(
+      'inline-flex min-h-8 shrink-0 items-center rounded-full border px-3 text-[13px] whitespace-nowrap no-underline',
+      active
+        ? 'border-foreground bg-foreground text-background font-semibold'
+        : 'bg-card text-foreground hover:border-primary',
+    )
+  return (
+    <nav
+      className="frame-bleed -mt-2 mb-2 flex gap-2 border-b px-3 py-2.5"
+      aria-label={t({ id: 'explore.suggested_follows', defaultMessage: 'People' })}
+    >
+      <Link to="/explore/suggestions" aria-current={on === 'suggestions' ? 'page' : undefined} className={chip(on === 'suggestions')}>
+        {t({ id: 'eunha.explore.suggested', defaultMessage: 'Suggested' })}
+      </Link>
+      <Link to="/explore/directory" aria-current={on === 'directory' ? 'page' : undefined} className={chip(on === 'directory')}>
+        {t({ id: 'eunha.explore.directory', defaultMessage: 'Directory' })}
+      </Link>
+    </nav>
+  )
+}
+
+// The directory's people, each with a follow button for a member, asked
+// about a page at a time as the followers list does.
+function DirectoryRows({ accounts, token }: { accounts: mastodon.v1.Account[]; token: string | null }) {
+  const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>({})
+  const meId = getMeId()
+  const unknownKey = token
+    ? accounts
+        .filter((a) => a.id !== meId && !(a.id in relationships))
+        .map((a) => a.id)
+        .join(',')
+    : ''
+  useEffect(() => {
+    if (!token || !unknownKey) return
+    let cancelled = false
+    getRelationships(unknownKey.split(','), token)
+      .then((rels) => {
+        if (!cancelled) setRelationships((all) => ({ ...all, ...Object.fromEntries(rels.map((r) => [r.id, r])) }))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [unknownKey, token])
+  return (
+    <div className="space-y-1">
+      {accounts.map((a) => (
+        <AccountRow
+          key={a.id}
+          account={a}
+          action={
+            token && relationships[a.id] ? (
+              <FollowButton
+                account={a}
+                relationship={relationships[a.id]}
+                token={token}
+                onChange={(r) => setRelationships((all) => ({ ...all, [r.id]: r }))}
+              />
+            ) : undefined
+          }
+        />
+      ))}
+    </div>
+  )
 }
 
 export default function Explore() {
@@ -308,17 +388,19 @@ export default function Explore() {
       cancelled = true
     }
   }, [bare, token, navigate])
-  // People is a member's suggestions, as in Mastodon. Mastodon has no People
-  // tab for a visitor; eunha's lists the local directory, while it has anyone
-  // in it (`people-for-visitors`). Without either, the address shows posts.
-  const directory = !token && directoryHasPeople()
+  // People is a member's suggestions, as in Mastodon, and beside them the
+  // local directory. Mastodon has no People tab for a visitor; eunha's is the
+  // directory alone (`people-for-visitors`), at either address. Both need
+  // someone in the directory. Without it, a visitor's address shows posts.
+  const directory = directoryHasPeople(!!token)
+  const people = pathname.endsWith('/suggestions') || pathname.endsWith('/directory')
   const pane = pathname.endsWith('/tags')
     ? 'tags'
     : pathname.endsWith('/links')
       ? 'links'
-      : pathname.endsWith('/suggestions') && token
+      : people && token && !(pathname.endsWith('/directory') && directory)
         ? 'suggestions'
-        : pathname.endsWith('/suggestions') && directory
+        : people && directory
           ? 'directory'
           : 'statuses'
 
@@ -336,7 +418,7 @@ export default function Explore() {
           {t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' })}
         </NavLink>
         {(token || directory) && (
-          <NavLink to="/explore/suggestions" className={cls}>
+          <NavLink to={token ? '/explore/suggestions' : '/explore/directory'} className={() => cls({ isActive: people })}>
             {t({ id: 'explore.suggested_follows', defaultMessage: 'People' })}
           </NavLink>
         )}
@@ -356,23 +438,23 @@ export default function Explore() {
       {bare ? (
         <FeedSkeleton />
       ) : pane === 'suggestions' && token ? (
-        <Suggestions token={token} />
+        <>
+          {directory && <PeopleChips on="suggestions" />}
+          <Suggestions token={token} />
+        </>
       ) : pane === 'directory' ? (
-        <Pane<mastodon.v1.Account>
-          key={pane}
-          open={directoryPages}
-          deps={[pane]}
-          empty={t({ id: 'eunha.explore.no_one_in_the_directory_yet', defaultMessage: 'No one is in the directory yet.' })}
-          skeleton={<AccountListSkeleton />}
-        >
-          {(items) => (
-            <div className="space-y-1">
-              {items.map((a) => (
-                <AccountRow key={a.id} account={a} />
-              ))}
-            </div>
-          )}
-        </Pane>
+        <>
+          {token && <PeopleChips on="directory" />}
+          <Pane<mastodon.v1.Account>
+            key={pane}
+            open={() => directoryPages(token)}
+            deps={[pane, token]}
+            empty={t({ id: 'eunha.explore.no_one_in_the_directory_yet', defaultMessage: 'No one is in the directory yet.' })}
+            skeleton={<AccountListSkeleton />}
+          >
+            {(items) => <DirectoryRows accounts={items} token={token} />}
+          </Pane>
+        </>
       ) : pane === 'tags' ? (
         <Pane<mastodon.v1.Tag>
           key={pane}

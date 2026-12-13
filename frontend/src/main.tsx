@@ -174,6 +174,7 @@ const routes = [
   { path: '/explore/tags', element: <Explore /> },
   { path: '/explore/links', element: <Explore /> },
   { path: '/explore/suggestions', element: <Explore /> },
+  { path: '/explore/directory', element: <Explore /> },
   { path: '/blocked', element: <BlockedAccounts /> },
   { path: '/domain_blocks', element: <DomainBlocks /> },
   { path: '/muted', element: <BlockedAccounts /> },

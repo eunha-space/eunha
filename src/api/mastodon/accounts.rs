@@ -1224,17 +1224,11 @@ pub async fn get_directory(
     Ok(Json(batch_accounts_to_api(&state, &accounts).await))
 }
 
-/// Whether [`get_directory`] would list anyone local to a visitor: the
-/// directory is on and some local account is in it. The web client offers
-/// signed-out visitors Explore's People tab, the local directory, only then
-/// (the `people-for-visitors` divergence). Never on an instance closed to
-/// visitors (limited federation mode or
-/// `disallow_unauthenticated_api_access`), whose API refuses them the
-/// directory.
+/// Whether [`get_directory`] would list anyone local: the directory is on
+/// and some local account is in it. The web client offers Explore's People
+/// tab its Directory only then (the `people-for-visitors` divergence).
 pub async fn local_directory_has_people(state: &AppState) -> bool {
-    if state.instance.disallows_unauthenticated_api_access()
-        || !crate::settings::boolean(state, "profile_directory").await
-    {
+    if !crate::settings::boolean(state, "profile_directory").await {
         return false;
     }
     sqlx::query_scalar::<_, bool>(

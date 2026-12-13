@@ -219,7 +219,7 @@ function useNav(
     // rather than offering Search instead (`no-search-for-visitors`). A
     // visitor's Explore has the directory's people too, so it is offered
     // while either has something (`people-for-visitors`).
-    const visitorExplore = trends || directoryHasPeople()
+    const visitorExplore = trends || directoryHasPeople(false)
     return {
       rows: [
         // Signed out, "/" *is* the local timeline, so that row owns both paths.

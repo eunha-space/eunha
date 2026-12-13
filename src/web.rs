@@ -650,12 +650,18 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
     head.push_str(&format!(
         r#"<meta name="trends-enabled" content="{trends}" />"#
     ));
-    // Whether the local directory has anyone in it: a visitor's Explore has
-    // a People tab, and the rail offers Explore, then too
-    // (`people-for-visitors`).
+    // Whether the local directory has anyone in it: Explore's People tab has
+    // a Directory, and a visitor's rail offers Explore, then too
+    // (`people-for-visitors`). Not for a visitor to an instance closed to
+    // them (limited federation mode or `disallow_unauthenticated_api_access`),
+    // whose API refuses them the directory.
     let directory = crate::api::mastodon::accounts::local_directory_has_people(state).await;
+    let for_visitors = directory && !state.instance.disallows_unauthenticated_api_access();
     head.push_str(&format!(
         r#"<meta name="directory-has-people" content="{directory}" />"#
+    ));
+    head.push_str(&format!(
+        r#"<meta name="directory-for-visitors" content="{for_visitors}" />"#
     ));
     let favicon = crate::site_uploads::find(state, "favicon")
         .await

@@ -2396,8 +2396,8 @@ async fn test_local_directory_has_people_follows_the_directory() {
     assert!(!eunha::api::mastodon::accounts::local_directory_has_people(&ctx.state).await);
 }
 
-/// An instance closed to visitors offers them no People tab, as its API
-/// refuses them the directory, though members still have it.
+/// An instance closed to visitors offers them no directory, as its API
+/// refuses it to them, though members still have it.
 #[tokio::test]
 async fn test_local_directory_has_people_not_when_closed_to_visitors() {
     for (label, limited) in [
@@ -2415,7 +2415,9 @@ async fn test_local_directory_has_people_not_when_closed_to_visitors() {
         ctx.api
             .post_status(&ctx.alice_token, "hello", "public")
             .await;
-        assert!(!eunha::api::mastodon::accounts::local_directory_has_people(&ctx.state).await);
+        let page = ctx.api.get("/explore", None).await.text().await.unwrap();
+        assert!(page.contains(r#"<meta name="directory-has-people" content="true" />"#));
+        assert!(page.contains(r#"<meta name="directory-for-visitors" content="false" />"#));
         assert_eq!(
             ctx.api
                 .get("/api/v1/directory?local=true", None)

@@ -2890,20 +2890,24 @@ reviewed_for = "5.0.0"
 [[divergence]]
 id = "people-for-visitors"
 kind = "addition"
-summary = "A visitor's Explore has a People tab: the local profile directory"
+summary = "Explore's People tab has the local profile directory, for visitors and members"
 mastodon = """
 Explore's People tab is a signed-in user's follow suggestions, and a visitor \
-has none."""
+has none. The web client links the directory from nowhere in Explore."""
 eunha = """
-Signed out, Explore's People tab (`/explore/suggestions`) lists the local \
-profile directory, the most recently active first, while `profile_directory` \
-is on and someone is in it, as the page's `directory-has-people` says. The \
-rail then offers a visitor Explore even while nothing trends. An instance \
-closed to visitors (limited federation mode or \
-`disallow_unauthenticated_api_access`) offers no such tab."""
+While `profile_directory` is on and someone is in it, a member's People tab \
+has chips for **Suggested** and **Directory** (`/explore/directory`), the \
+local profile directory, the most recently active first, and an empty list \
+of suggestions links to it. Signed out, the People tab \
+(`/explore/directory`, or `/explore/suggestions`) is the directory alone, \
+and the rail then offers a visitor Explore even while nothing trends. An \
+instance closed to visitors (limited federation mode or \
+`disallow_unauthenticated_api_access`) offers them no directory. The page's \
+`directory-has-people` and `directory-for-visitors` say which."""
 why = """
-On a small instance the people are what a visitor can usefully explore, and \
-the directory lists only those who asked to be found."""
+On a small instance the people are what anyone can usefully explore, and a \
+new member who follows no one has no suggestions yet. The directory lists \
+only those who asked to be found."""
 evidence = "tests/integration/c2s/accounts.rs"
 since = "5.0.0"
 reviewed_for = "5.0.0"
