@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { EyeOff, Film, Hash, Images } from 'lucide-react'
+import { EyeOff, Film, Images } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import {
@@ -17,7 +17,7 @@ import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { cn } from '@/lib/utils.ts'
 import { GridSkeleton, RowsSkeleton } from '@/components/skeletons.tsx'
-import { t } from '@/i18n.tsx'
+import { currentLocale, t } from '@/i18n.tsx'
 
 // What masto.js leaves out of an account: the profile's display preferences,
 // which choose its tabs.
@@ -169,7 +169,23 @@ export function ActivitySwitches({
   )
 }
 
-/** The featured hashtags to narrow the activity tab by. */
+// `last_status_at` is a day, not a moment: "Mar 5", or "Mar 5, 2022" outside
+// the current year, read in UTC so the day does not shift with the timezone.
+function postDay(day: string): string {
+  const date = new Date(day)
+  return date.toLocaleDateString(currentLocale(), {
+    month: 'short',
+    day: 'numeric',
+    year: date.getUTCFullYear() === new Date().getUTCFullYear() ? undefined : 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
+/**
+ * The featured hashtags to narrow the activity tab by: one row under the tabs
+ * that scrolls sideways rather than wrapping, led by **All posts**, and when a
+ * hashtag is picked, a heading that says so and how much it holds.
+ */
 export function FeaturedTagFilter({
   account,
   featuredTags,
@@ -180,30 +196,81 @@ export function FeaturedTagFilter({
   tagged?: string
 }) {
   const base = `/@${account.acct}`
-  if (featuredTags.length === 0) return null
+  const strip = useRef<HTMLElement>(null)
+  // A picked hashtag far along the row is scrolled into the middle of it,
+  // sideways only, so the page itself stays where it is.
+  useEffect(() => {
+    const nav = strip.current
+    const on = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!nav || !on) return
+    nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2
+  }, [tagged, featuredTags])
+  if (featuredTags.length === 0 && !tagged) return null
+  const picked = tagged?.toLowerCase()
+  const active = featuredTags.find((tag) => tag.name.toLowerCase() === picked)
+  const chip = (on: boolean) =>
+    cn(
+      'inline-flex min-h-8 shrink-0 items-center rounded-full border px-3 text-[13px] whitespace-nowrap no-underline',
+      on
+        ? 'border-foreground bg-foreground text-background font-semibold'
+        : 'bg-card text-foreground hover:border-primary',
+    )
   return (
-        <div className="mb-3 flex flex-wrap gap-1.5" aria-label={t({ id: 'account_edit.featured_hashtags.title', defaultMessage: 'Featured hashtags' })}>
-          {featuredTags.map((tag) => {
-            const active = tagged?.toLowerCase() === tag.name.toLowerCase()
-            return (
-              <Link
-                key={tag.id}
-                to={active ? base : `${base}/tagged/${encodeURIComponent(tag.name)}`}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'inline-flex items-center gap-0.5 rounded-full border px-2.5 py-0.5 text-xs no-underline',
-                  active
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Hash className="size-3" />
-                {tag.name}
-                <span className="opacity-70">· {tag.statusesCount}</span>
-              </Link>
-            )
-          })}
+    <>
+      {featuredTags.length > 0 && (
+        <div className="frame-bleed relative -mt-3 border-b">
+          <nav
+            ref={strip}
+            className="flex gap-2 overflow-x-auto py-2.5 pr-12 pl-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            aria-label={t({ id: 'account_edit.featured_hashtags.title', defaultMessage: 'Featured hashtags' })}
+          >
+            <Link to={base} aria-current={tagged ? undefined : 'page'} className={chip(!tagged)}>
+              {t({ id: 'eunha.profile_tabs.all_posts', defaultMessage: 'All posts' })}
+            </Link>
+            {featuredTags.map((tag) => {
+              const on = tag === active
+              return (
+                <Link
+                  key={tag.id}
+                  to={on ? base : `${base}/tagged/${encodeURIComponent(tag.name)}`}
+                  aria-current={on ? 'page' : undefined}
+                  className={chip(on)}
+                >
+                  <span className="opacity-55" aria-hidden="true">#</span>
+                  {tag.name}
+                </Link>
+              )
+            })}
+          </nav>
+          {/* Says the row goes on past the edge. */}
+          <div
+            aria-hidden="true"
+            className="from-background pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l"
+          />
         </div>
+      )}
+      {tagged && (
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-bold">#{active?.name ?? tagged}</h2>
+            {active && (
+              <p className="text-muted-foreground text-[13px]">
+                {t({ id: 'eunha.profile_tabs.tag_posts', defaultMessage: '{count, plural, one {# post} other {# posts}}' }, { count: active.statusesCount })}
+                {active.lastStatusAt && (
+                  <>
+                    {' · '}
+                    {t({ id: 'eunha.profile_tabs.last_post_on', defaultMessage: 'last post on {date}' }, { date: postDay(active.lastStatusAt) })}
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+          <Link to={base} className="shrink-0 py-2 text-[13px]">
+            {t({ id: 'eunha.profile_tabs.show_all_posts', defaultMessage: 'Show all posts' })}
+          </Link>
+        </div>
+      )}
+    </>
   )
 }
 
