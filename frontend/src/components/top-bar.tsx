@@ -250,6 +250,7 @@ function useNavGroups(
         ...(account
           ? [{ to: `/@${account.acct}`, icon: CircleUser, label: t(messages.profile) }]
           : []),
+        { to: '/about', icon: Info, label: t(messages.about) },
         // Shown only while there are invites to give, with their count.
         // With open registrations an invite admits no one who could not sign
         // up anyway, so the entry goes, for staff too.

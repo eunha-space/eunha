@@ -77,11 +77,12 @@ to `authenticated`, so a visitor sees the local timeline and not the federated
 one until an administrator saves `public`. A visitor who opens `/public` while
 it is not `public` is sent to `/`.
 
-Signed in, the sidebar groups its rows. Home, Notifications, Messages,
-Search and Explore come first; **Feeds** holds Local, Federated, Lists and
-Hashtags (the hashtags the member follows); **You** holds Saved and Invite
-people, followed by the **New post** button; and Moderation, for staff, comes
-last on its own.
+Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved,
+the member's Profile, About, and Invite people while there are invites to
+give; Moderation, for staff, follows on its own. **More**, above the
+**New post** button, holds Search, Local, Federated, Lists and Hashtags (the
+hashtags the member follows). Signed out, it lists Local, Federated, Explore
+and About.
 
 | Setting                                                          | What reads it                                                                                    |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
