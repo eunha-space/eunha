@@ -603,57 +603,61 @@ function DesktopRail({
 
   return (
     <aside className="sidebar-frame">
-      <ServerMark title={title} icon={icon} />
+      {/* Two halves, so that over the instance's background each can be a
+          card of its own and the picture shows between them (styles.css). */}
+      <div className="rail-nav">
+        <ServerMark title={title} icon={icon} />
 
-      <nav className="mt-5 flex flex-col gap-0.5">
-        {rows.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            onClick={reclick(item.to)}
-            className={({ isActive }) =>
-              cn(
-                navLink,
-                (isActive || item.matchAlso?.(pathname)) && activeNavLink,
-              )
-            }
-          >
-            <item.icon className="size-5" /> {item.label}
-            <InviteCount count={item.inviteCount} />
-            {item.badge ? (
-              <span className="ml-auto">
-                <Badge count={item.badge} />
-              </span>
-            ) : null}
-          </NavLink>
-        ))}
-        {more.length > 0 && (
-          // Where the right sidebar shows, it carries these instead. A row
-          // like those above it, with only the nav's own 2px between; New
-          // post stands apart below.
-          <div className="rail-more">
-            <MoreMenu
-              items={more}
-              className={(active) => cn(navLink, 'cursor-pointer outline-none', active && activeNavLink)}
-            />
-          </div>
-        )}
-        {token && (
-          // 14px and the nav's 2px: New post stands 16px apart.
-          <div className="mt-3.5">
-            <ComposeActions token={token} />
-          </div>
-        )}
-      </nav>
+        <nav className="mt-5 flex flex-col gap-0.5">
+          {rows.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              onClick={reclick(item.to)}
+              className={({ isActive }) =>
+                cn(
+                  navLink,
+                  (isActive || item.matchAlso?.(pathname)) && activeNavLink,
+                )
+              }
+            >
+              <item.icon className="size-5" /> {item.label}
+              <InviteCount count={item.inviteCount} />
+              {item.badge ? (
+                <span className="ml-auto">
+                  <Badge count={item.badge} />
+                </span>
+              ) : null}
+            </NavLink>
+          ))}
+          {more.length > 0 && (
+            // Where the right sidebar shows, it carries these instead. A row
+            // like those above it, with only the nav's own 2px between; New
+            // post stands apart below.
+            <div className="rail-more">
+              <MoreMenu
+                items={more}
+                className={(active) => cn(navLink, 'cursor-pointer outline-none', active && activeNavLink)}
+              />
+            </div>
+          )}
+          {token && (
+            // 14px and the nav's 2px: New post stands 16px apart.
+            <div className="mt-3.5">
+              <ComposeActions token={token} />
+            </div>
+          )}
+        </nav>
 
-      {/* No server banner here, though Mastodon's signed-out sidebar shows
-          one: with none uploaded the instance's thumbnail is eunha's own
-          link-preview art, which read as out of place. The About page
-          leads with it. */}
-      {!token && <SignedOutActions registrationsOpen={registrationsOpen} className="mt-5" />}
+        {/* No server banner here, though Mastodon's signed-out sidebar shows
+            one: with none uploaded the instance's thumbnail is eunha's own
+            link-preview art, which read as out of place. The About page
+            leads with it. */}
+        {!token && <SignedOutActions registrationsOpen={registrationsOpen} className="mt-5" />}
+      </div>
 
-      <div className="mt-auto flex flex-col gap-3 pt-4">
+      <div className="rail-account mt-auto flex flex-col gap-3 pt-4">
         {token && account ? <AccountCard account={account} /> : !token && <VisitorPreferences />}
         <RailFooter domain={domain} inset={!!token} />
       </div>

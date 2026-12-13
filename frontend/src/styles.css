@@ -465,7 +465,7 @@
   /* The instance's background (`site_uploads`' `background`, set by
      components/site-background.tsx), behind every page. Whatever stands on it
      is given a ground of its own so it stays legible: the reading column, the
-     rail, and the right sidebar's footer (its sections are cards already).
+     rail's two cards, and the right sidebar's footer (its sections are cards already).
      The advanced layout's panes are cards too. */
   html[data-site-background] body {
     background-image: var(--site-background);
@@ -478,8 +478,20 @@
     @apply bg-background;
   }
 
+  /* The rail is two cards rather than one the window's height: its links,
+     as tall as they are, and the account (or a visitor's preferences) at the
+     foot. A single panel coloured a whole strip of the picture; this way it
+     shows between them. The frame itself is only the column they stand in. */
   html[data-site-background] .sidebar-frame {
-    @apply bg-sidebar/90 my-3 h-[calc(100vh-1.5rem)] rounded-lg border backdrop-blur;
+    @apply my-3 h-[calc(100vh-1.5rem)] gap-3 p-0;
+  }
+
+  html[data-site-background] .rail-nav {
+    @apply bg-sidebar/90 rounded-lg border px-3 py-4 backdrop-blur;
+  }
+
+  html[data-site-background] .rail-account {
+    @apply bg-sidebar/90 rounded-lg border px-3 pb-4 backdrop-blur;
   }
 
   /* Server-sanitized HTML: a post, a bio, an announcement. Preflight strips

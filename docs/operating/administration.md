@@ -69,7 +69,9 @@ eunha adds a fifth, `background`, kept as it was given: its web client draws
 it behind every page, as large as the window, as Misskey draws an instance's
 background (`site-background`). The reading column, the advanced layout's
 columns, the rail and the right sidebar stand on grounds of their own, so they
-stay legible over any picture. It is offered as
+stay legible over any picture. The rail is two cards, its links and the
+account at its foot, each as tall as what it holds, so the picture shows
+between them rather than behind a panel the window's height. It is offered as
 `background` by `/api/eunha/v1/instance`, not by Mastodon's instance API.
 The thumbnail is shown as the server's banner at the top of the About page
 and, to a visitor who is not signed in, in the rail, as Mastodon's web client

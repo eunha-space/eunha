@@ -81,7 +81,7 @@ test('the advanced layout is drawn over the instance’s background', async ({ p
   await page.goto('/')
   await expect(page.locator('.advanced-pane').first()).toBeVisible()
   await expect.poll(() => backgroundImage(page)).toContain('/media/sky.svg')
-  await expect(page.locator('.sidebar-frame')).toHaveCSS('border-top-left-radius', /px/)
+  await expect(page.locator('.rail-nav')).not.toHaveCSS('border-top-left-radius', '0px')
 
   // A page outside the layout is drawn over it too, its column on a ground
   // of its own.
@@ -97,7 +97,15 @@ test('a visitor’s single column is drawn over the instance’s background', as
   await page.goto('/about')
   await expect.poll(() => backgroundImage(page)).toContain('/media/sky.svg')
   await expect(page.locator('.page-frame')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-  await expect(page.locator('.sidebar-frame')).not.toHaveCSS('border-top-left-radius', '0px')
+  await expect(page.locator('.rail-nav')).not.toHaveCSS('border-top-left-radius', '0px')
+  await expect(page.locator('.rail-account')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+
+  // The rail is two cards with the picture between them, not one panel the
+  // window's height: the links' card ends well above the account's.
+  await expect(page.locator('.sidebar-frame')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  const links = await page.locator('.rail-nav').boundingBox()
+  const foot = await page.locator('.rail-account').boundingBox()
+  expect(foot!.y - (links!.y + links!.height)).toBeGreaterThan(100)
 })
 
 test('no background, no picture', async ({ page }) => {
