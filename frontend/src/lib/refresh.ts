@@ -49,9 +49,11 @@ window.fetch = (input, init) => {
   })
 }
 
-// Shown at least this long, so a quick answer still reads as a refresh;
-// at most the cap, so a request that hangs does not leave it running.
-// The bar ends at the end of a sweep, not partway through one.
+// Shown for at least one whole sweep, so a quick answer still reads as a
+// refresh; at most the cap, so a request that hangs does not leave it
+// running. Past the first sweep it ends as soon as the requests are in,
+// filling on from wherever the sweep has got to (`RefreshBar`), rather than
+// going round again to finish the sweep it is in.
 const SWEEP_MS = 1100
 const MIN_MS = SWEEP_MS
 const MAX_MS = 10_000
@@ -60,21 +62,19 @@ const MAX_MS = 10_000
 export const FINISH_MS = 450
 let run = 0
 
-// Waits for the API requests a page sends as it renders, then runs the bar
-// to the end of its sweep and fades it.
+// Waits for the API requests a page sends as it renders, then fills the bar
+// and fades it.
 function track(started: number, mine: number) {
   let finished = false
   const finish = () => {
     if (mine !== run || finished) return
     finished = true
     settled = null
-    const elapsed = Math.max(MIN_MS, Date.now() - started)
-    const end = Math.ceil(elapsed / SWEEP_MS) * SWEEP_MS
     window.setTimeout(() => {
       if (mine !== run) return
       set({ phase: 'finishing' })
       window.setTimeout(() => { if (mine === run) set({ phase: 'idle' }) }, FINISH_MS)
-    }, end - (Date.now() - started))
+    }, Math.max(0, MIN_MS - (Date.now() - started)))
   }
   if (inflight === 0) finish()
   else settled = finish
