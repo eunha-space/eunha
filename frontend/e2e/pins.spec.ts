@@ -229,6 +229,17 @@ test('a profile’s handle can be copied whole', async ({ page, context }) => {
     .toBe('@alice@remote.example')
 })
 
+test('hovering a profile’s copy button shows the whole handle', async ({ page }) => {
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: { ...account, acct: 'alice@remote.example' } }),
+  )
+  await page.route('**/api/v1/accounts/1/statuses**', (route) => route.fulfill({ json: [] }))
+
+  await page.goto('/@alice@remote.example')
+  await page.getByRole('button', { name: 'Copy handle' }).hover()
+  await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText('@alice@remote.example')
+})
+
 test('hovering an author’s name shows their card, with a follow button', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '9', acct: 'me' } }]))

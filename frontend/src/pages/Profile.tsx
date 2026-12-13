@@ -94,6 +94,7 @@ import {
 import { Input } from '@/components/ui/input.tsx'
 import { Separator } from '@/components/ui/separator.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip.tsx'
 import { useAnimatedHeader, useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { FeedSkeleton, LinesSkeleton, ProfileSkeleton } from '@/components/skeletons.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
@@ -212,19 +213,26 @@ function CopyHandleButton({ acct }: { acct: string }) {
     }
   }
   return (
-    <Button
-      size="icon"
-      variant="ghost"
-      className="size-6"
-      aria-label={
-        copied
-          ? t({ id: 'copypaste.copied', defaultMessage: 'Copied' })
-          : t({ id: 'eunha.profile.copy_handle', defaultMessage: 'Copy handle' })
-      }
-      onClick={() => void copy()}
-    >
-      {copied ? <Check /> : <Copy />}
-    </Button>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-6"
+            aria-label={
+              copied
+                ? t({ id: 'copypaste.copied', defaultMessage: 'Copied' })
+                : t({ id: 'eunha.profile.copy_handle', defaultMessage: 'Copy handle' })
+            }
+            onClick={() => void copy()}
+          />
+        }
+      >
+        {copied ? <Check /> : <Copy />}
+      </TooltipTrigger>
+      <TooltipContent className="break-all">{handle}</TooltipContent>
+    </Tooltip>
   )
 }
 
