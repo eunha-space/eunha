@@ -11,8 +11,7 @@ import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { excerpt, isOneConversation, MessageList, readerId } from '@/components/message-bubble.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
-import { Button } from '@/components/ui/button.tsx'
-import { Pencil, Users } from 'lucide-react'
+import { Users } from 'lucide-react'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
@@ -221,16 +220,6 @@ export default function StatusThread() {
           <div className="ring-primary/40 overflow-hidden rounded-md border ring-2">
             {render(status, true)}
           </div>
-        )}
-
-        {token && status && (
-          <Button
-            className="w-full"
-            variant="outline"
-            onClick={() => openCompose({ replyTo: status, onPosted: () => load() })}
-          >
-            <Pencil /> {t({ id: 'status.reply', defaultMessage: 'Reply' })}
-          </Button>
         )}
 
         {!!context?.descendants.length && (
