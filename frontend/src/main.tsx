@@ -169,6 +169,7 @@ const routes = [
   { path: '/scheduled', element: <ScheduledStatuses /> },
   { path: '/messages', element: <Messages /> },
   { path: '/explore', element: <Explore /> },
+  { path: '/explore/posts', element: <Explore /> },
   { path: '/explore/tags', element: <Explore /> },
   { path: '/explore/links', element: <Explore /> },
   { path: '/explore/suggestions', element: <Explore /> },

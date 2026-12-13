@@ -1,7 +1,7 @@
-// The right sidebar on wide screens: a search box, the feeds besides home,
-// what is trending here, people to follow, and the server's links. Where it
-// shows, the rail's More menu (which holds the same feeds) is hidden; see
-// `.right-sidebar` and `.rail-more` in styles.css.
+// The right sidebar on wide screens: a search box for members, the feeds
+// besides home, what is trending here, people to follow, and the server's
+// links. Where it shows, the rail's More menu (which holds the same feeds) is
+// hidden; see `.right-sidebar` and `.rail-more` in styles.css.
 // Its display is the stylesheet's alone: a `flex` utility here would outrank
 // the rule that hides it in the advanced layout.
 import { useEffect, useState, type FormEvent } from 'react'
@@ -158,7 +158,8 @@ export function RightSidebar({
       aria-label={t({ id: 'eunha.right_sidebar.label', defaultMessage: 'Sidebar' })}
       className="right-sidebar flex-col gap-4"
     >
-      <form role="search" onSubmit={submit}>
+      {/* Search is a member's, as in the rail (`no-search-for-visitors`). */}
+      {token && <form role="search" onSubmit={submit}>
         <label className="bg-muted text-muted-foreground focus-within:ring-ring flex h-11 items-center gap-2.5 rounded-full px-4 focus-within:ring-2">
           <Search className="size-4 shrink-0" aria-hidden />
           <input
@@ -170,7 +171,7 @@ export function RightSidebar({
             className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
           />
         </label>
-      </form>
+      </form>}
 
       {token && (feeds.length > 0 || data.tags.length > 0) && (
         <nav aria-label={t({ id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' })} className={cn(card, 'p-2')}>
@@ -259,6 +260,11 @@ export function RightSidebar({
               </div>
             )
           })}
+          {/* As Mastodon's suggestions do: the rest are on Explore's People
+              tab, which this reaches even while the rail offers no Explore. */}
+          <Link to="/explore/suggestions" className={cn(row, 'text-primary')}>
+            {t({ id: 'follow_suggestions.view_all', defaultMessage: 'View all' })}
+          </Link>
         </section>
       )}
 

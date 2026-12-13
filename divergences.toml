@@ -2819,3 +2819,56 @@ the menu, readers took it for missing."""
 evidence = "frontend/e2e/profile.spec.ts"
 since = "5.0.0"
 reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "explore-only-with-trends"
+kind = "behaviour"
+summary = "The rail offers Explore only while something is allowed to trend"
+mastodon = """
+The web client's navigation shows Explore whenever the `trends` setting is \
+on, and Search in its place while it is off."""
+eunha = """
+The page's `trends-enabled` is also off while no hashtag, link or post is \
+allowed to trend, so the rail shows Search in Explore's place then. \
+`/explore` still answers, and the right sidebar's Who to follow links to its \
+People tab."""
+why = """
+On a small instance nothing reaches the trend thresholds, and a menu entry \
+that leads to an empty page reads as broken."""
+evidence = "tests/integration/surfaces/trends_pagination.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "no-search-for-visitors"
+kind = "omission"
+summary = "Signed out, the web client offers no Search"
+mastodon = """
+Signed out, the navigation shows Search in Explore's place while trends are \
+off, and the column header has a search box."""
+eunha = """
+Signed out, the rail leaves Explore out when there is nothing to explore and \
+puts nothing in its place, and the wide window's sidebar has no search box. \
+`/search` itself still answers."""
+why = """
+Search is for members; a visitor is better served by what the instance \
+shows them than by a box that searches it."""
+evidence = "frontend/e2e/nav.spec.ts"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "explore-opens-on-a-tab-with-content"
+kind = "behaviour"
+summary = "A bare /explore opens on the first tab with something in it"
+mastodon = "`/explore` always shows the trending posts, whether or not any trend."
+eunha = """
+A bare `/explore` asks each tab (Posts, Hashtags, People for a member, \
+Links) for one item, and goes on to the first that has one, or to Posts at \
+`/explore/posts` when none does. The Posts tab links to `/explore/posts`."""
+why = """
+On a small instance the posts are the least likely to trend, so opening \
+there showed an empty page while another tab had something."""
+evidence = "frontend/e2e/explore.spec.ts"
+since = "5.0.0"
+reviewed_for = "5.0.0"

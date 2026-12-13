@@ -10,7 +10,8 @@ const tag = (name: string, uses: number, accounts: number) => ({
 
 // Explore is public: trends need no token, and a signed-out visitor has little
 // else to browse. Each pane also has to fetch only its own endpoint — three
-// hooks mounted at once would pull all three feeds on arrival.
+// hooks mounted at once would pull all three feeds on arrival. (A bare
+// `/explore` asks each for one item first; see below.)
 test('explore shows trends to a signed-out visitor, one endpoint per tab', async ({
   page,
 }) => {
@@ -29,7 +30,7 @@ test('explore shows trends to a signed-out visitor, one endpoint per tab', async
     return route.fulfill({ json: [] })
   })
 
-  await page.goto('/explore')
+  await page.goto('/explore/posts')
   await expect(page.getByText('No posts are trending yet.')).toBeVisible()
   expect(new Set(called)).toEqual(new Set(['statuses']))
 
@@ -78,8 +79,8 @@ test('a member finds people to follow under Explore, and can dismiss one', async
     return r.fulfill({ json: {} })
   })
 
+  // Nothing trends, so a bare /explore opens on People, the tab with people.
   await page.goto('/explore')
-  await page.getByRole('link', { name: 'People' }).click()
   await expect(page).toHaveURL(/\/explore\/suggestions$/)
   await expect(page.getByText('Popular among people you follow')).toBeVisible()
   await expect(page.getByText(/^Hand-picked by the .+ team$/)).toBeVisible()
@@ -97,4 +98,27 @@ test('a signed-out visitor has no People tab', async ({ page }) => {
   await page.goto('/explore/suggestions')
   await expect(page.getByText('No posts are trending yet.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'People' })).toHaveCount(0)
+})
+
+// A bare /explore opens on the first tab with something in it, and Posts,
+// at its own address, stays where it is when clicked.
+test('explore opens on the first tab with content', async ({ page }) => {
+  await page.route('**/api/v1/trends/statuses*', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/trends/tags*', (r) => r.fulfill({ json: [tag('japan', 8, 3)] }))
+  await page.route('**/api/v1/trends/links*', (r) => r.fulfill({ json: [] }))
+
+  await page.goto('/explore')
+  await expect(page).toHaveURL(/\/explore\/tags$/)
+  await expect(page.getByRole('link', { name: /#japan/ })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Posts', exact: true }).click()
+  await expect(page).toHaveURL(/\/explore\/posts$/)
+  await expect(page.getByText('No posts are trending yet.')).toBeVisible()
+})
+
+test('with nothing anywhere, explore opens on Posts', async ({ page }) => {
+  await page.route('**/api/v1/trends/**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/explore')
+  await expect(page).toHaveURL(/\/explore\/posts$/)
+  await expect(page.getByText('No posts are trending yet.')).toBeVisible()
 })

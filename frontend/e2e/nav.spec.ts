@@ -241,6 +241,27 @@ test('with trends off, Search takes the place of Explore in the rail', async ({ 
   await expect(page.getByRole('menuitem')).toHaveText(['Local', 'Federated', 'Lists', 'Hashtags'])
 })
 
+// Search is a member's: signed out, with nothing to explore, the rail offers
+// neither Explore nor Search in its place, and the wide sidebar has no
+// search box.
+test('signed out, an empty Explore leaves no Search in its place', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.route((url) => url.pathname === '/', async (r) => {
+    const response = await r.fetch()
+    const body = (await response.text()).replace('</head>', '<meta name="trends-enabled" content="false" /></head>')
+    await r.fulfill({ response, body })
+  })
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/trends/**', (r) => r.fulfill({ json: [] }))
+  await liveFeedAccess(page, 'public')
+  await page.goto('/')
+
+  const rail = page.locator('aside.sidebar-frame')
+  await expect(rail.getByRole('group').first().getByRole('link')).toHaveText(['Local', 'Federated', 'About'])
+  await expect(page.getByRole('complementary', { name: 'Sidebar' })).toBeVisible()
+  await expect(page.getByRole('search')).toHaveCount(0)
+})
+
 // The account card is one button: it opens the menu, and Profile is there.
 test('the account card opens its menu instead of the profile', async ({ page }) => {
   await page.addInitScript(() => {

@@ -1,9 +1,9 @@
 import { PageHeader } from '@/components/page-header.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
 
-import type { mastodon } from '../masto.ts'
+import { restClient, type mastodon } from '../masto.ts'
 import {
   dismissSuggestion,
   getCachedInstance,
@@ -244,9 +244,42 @@ function Suggestions({ token }: { token: string }) {
   )
 }
 
+// Where a bare `/explore` opens: the first tab, in the tabs' order, with
+// something in it, rather than Posts whatever it holds. Each is asked for one
+// item at once; one that fails counts as empty. With nothing anywhere it is
+// Posts, as in Mastodon (`explore-opens-on-a-tab-with-content`).
+async function firstTabWithContent(token: string | null): Promise<string> {
+  const client = restClient(token ?? undefined)
+  const has = (page: PromiseLike<unknown[]>) =>
+    Promise.resolve(page).then((items) => items.length > 0, () => false)
+  const tabs: [string, Promise<boolean>][] = [
+    ['/explore/posts', has(client.v1.trends.statuses.list({ limit: 1 }))],
+    ['/explore/tags', has(client.v1.trends.tags.list({ limit: 1 }))],
+    ...(token
+      ? [['/explore/suggestions', has(client.v2.suggestions.list({ limit: 1 }))] as [string, Promise<boolean>]]
+      : []),
+    ['/explore/links', has(client.v1.trends.links.list({ limit: 1 }))],
+  ]
+  const found = await Promise.all(tabs.map(([, p]) => p))
+  return tabs[found.indexOf(true)]?.[0] ?? '/explore/posts'
+}
+
 export default function Explore() {
   const pathname = useLocation().pathname
+  const navigate = useNavigate()
   const token = getToken()
+  const bare = pathname.replace(/\/+$/, '') === '/explore'
+
+  useEffect(() => {
+    if (!bare) return
+    let cancelled = false
+    void firstTabWithContent(token).then((to) => {
+      if (!cancelled) navigate(to, { replace: true })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [bare, token, navigate])
   // People is a member's tab, as in Mastodon: suggestions are for someone.
   // Signed out, its address shows the posts instead.
   const pane = pathname.endsWith('/tags')
@@ -262,7 +295,9 @@ export default function Explore() {
       <TopBar />
       <PageHeader title={t({ id: 'tabs_bar.explore', defaultMessage: 'Explore' })} rule={false} />
       <nav className="frame-bleed mb-2 flex gap-1 border-b px-3">
-        <NavLink to="/explore" end className={cls}>
+        {/* `/explore/posts`, Mastodon's other address for it: `/explore`
+            itself goes on to whichever tab has something. */}
+        <NavLink to="/explore/posts" className={cls}>
           {t({ id: 'account.posts', defaultMessage: 'Posts' })}
         </NavLink>
         <NavLink to="/explore/tags" className={cls}>
@@ -286,7 +321,9 @@ export default function Explore() {
         items, having never asked for these. The pane is in `deps` for the same
         reason, so the effect is right even without the remount.
       */}
-      {pane === 'suggestions' && token ? (
+      {bare ? (
+        <FeedSkeleton />
+      ) : pane === 'suggestions' && token ? (
         <Suggestions token={token} />
       ) : pane === 'tags' ? (
         <Pane<mastodon.v1.Tag>

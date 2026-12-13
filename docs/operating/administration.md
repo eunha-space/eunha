@@ -88,17 +88,27 @@ and About.
 
 Explore shows the instance's [trends](./moderation#trends), so, as in
 Mastodon's web client, the sidebar shows it only while the `trends` setting is
-on. With trends off, Search takes its place and leaves the **More** menu. On
-a small instance few things reach the trend thresholds, so turning `trends`
-off keeps members from an empty page. `/explore` itself still answers.
+on. Unlike Mastodon's, it also leaves Explore out while nothing is allowed to
+trend: on a small instance few things reach the trend thresholds, and the
+page would be empty. Either way, for a member Search takes its place and
+leaves the **More** menu; signed out, nothing takes its place, since eunha
+offers visitors no Search, in the rail or as the wide window's search box.
+`/explore` itself still answers. Explore comes back on the next page load
+after a trend is allowed, which the five-minute rescoring decides.
+
+A bare `/explore` opens on the first tab with something in it, in the tabs'
+order (Posts, Hashtags, People, Links), rather than always on Posts as
+Mastodon's does; with nothing anywhere, it opens on Posts. The Posts tab
+itself is at `/explore/posts`.
 
 Signed in, Explore also has Mastodon's **People** tab
 (`/explore/suggestions`): the member's follow suggestions from
 `/api/v2/suggestions`, each with the reason for it, a follow button and
 **Don't show again**, which removes it from their suggestions. They come from
 who is followed and active here, not from a threshold, so this tab has
-people in it even when nothing trends yet. Signed out, there is no People tab,
-and its address shows the posts.
+people in it even when nothing trends yet; the right sidebar's **Who to
+follow** links to it with **View all**, while the sidebar leaves Explore out.
+Signed out, there is no People tab, and its address shows the posts.
 
 | Setting                                                          | What reads it                                                                                    |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
