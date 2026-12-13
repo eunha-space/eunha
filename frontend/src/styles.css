@@ -272,12 +272,16 @@
      centred on it — the reading column, and the rail and right sidebar placed
      from `50%` — jumped sideways by the bar's width. Reserving the gutter from
      the start keeps the middle where it is. The advanced layout never scrolls
-     the window, only its panes, so it gets the whole width back. */
-  html {
-    scrollbar-gutter: stable;
-  }
-  html[data-layout='advanced'] {
-    scrollbar-gutter: auto;
+     the window, only its panes, so it gets the whole width back. Below `md`
+     the frame runs edge to edge and nothing is centred, so there is nothing
+     to keep still, and a narrow window keeps every pixel. */
+  @media (min-width: 768px) {
+    html {
+      scrollbar-gutter: stable;
+    }
+    html[data-layout='advanced'] {
+      scrollbar-gutter: auto;
+    }
   }
   body {
     @apply bg-background text-foreground;
