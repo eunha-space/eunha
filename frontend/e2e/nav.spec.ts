@@ -17,7 +17,7 @@ async function liveFeedAccess(page: Page, remote: string, local = 'public') {
   }))
 }
 
-test('the sidebar retains its domain while instance details refresh after navigation', async ({ page }) => {
+test('the sidebar retains the server’s name while instance details refresh after navigation', async ({ page }) => {
   await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
   await page.route('**/api/v2/instance', (r) => r.fulfill({
     json: {
@@ -27,10 +27,10 @@ test('the sidebar retains its domain while instance details refresh after naviga
   }))
   await page.clock.install()
   await page.goto('/')
-  const domain = page.locator('aside.sidebar-frame').getByText('community.example', { exact: true })
-  await expect(domain).toBeVisible()
+  const name = page.locator('aside.sidebar-frame').getByText('Community', { exact: true })
+  await expect(name).toBeVisible()
 
-  // Hold the refresh open: a remounted sidebar must render its cached domain
+  // Hold the refresh open: a remounted sidebar must render its cached name
   // before the request finishes, including when that request fails.
   let release!: () => void
   const held = new Promise<void>((resolve) => { release = resolve })
@@ -44,9 +44,9 @@ test('the sidebar retains its domain while instance details refresh after naviga
   await page.locator('aside.sidebar-frame').getByRole('link', { name: 'Local' }).click()
   await refresh
   await expect(page).toHaveURL(/\/local$/)
-  await expect(domain).toBeVisible()
+  await expect(name).toBeVisible()
   release()
-  await expect(domain).toBeVisible()
+  await expect(name).toBeVisible()
 })
 
 // The home and local timelines used to be a tab strip inside the column. They are rows
