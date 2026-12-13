@@ -41,8 +41,10 @@ size, the favicon at 16, 32 and 48 pixels.
 `DELETE /api/v1/admin/site_uploads/:id` removes one.
 
 eunha adds a fifth, `background`, kept as it was given: its web client draws
-it behind the advanced layout's columns, as large as the window, as Misskey
-draws an instance's background (`site-background`). It is offered as
+it behind every page, as large as the window, as Misskey draws an instance's
+background (`site-background`). The reading column, the advanced layout's
+columns, the rail and the right sidebar stand on grounds of their own, so they
+stay legible over any picture. It is offered as
 `background` by `/api/eunha/v1/instance`, not by Mastodon's instance API.
 The thumbnail is shown as the server's banner at the top of the About page
 and, to a visitor who is not signed in, in the rail, as Mastodon's web client
@@ -104,7 +106,7 @@ off keeps members from an empty page. `/explore` itself still answers.
 | `status_page_url`                                                | `/api/v2/instance`'s `configuration.urls.status`                                                 |
 | `thumbnail`, `thumbnail_description`                             | the instance thumbnail                                                                           |
 | `app_icon`, `favicon`                                            | the instance's icons, and the web client's favicon                                               |
-| `background`                                                     | the picture behind the advanced layout (eunha's own)                                             |
+| `background`                                                     | the picture behind every page of the web client (eunha's own)                                    |
 | `custom_css`                                                     | `/custom.css`, linked from every page of the web client                                          |
 | `theme_color`                                                    | the web client's palette until a member chooses one, and nodeinfo's `themeColor`; see below      |
 | `allow_referrer_origin`                                          | the web client's `Referrer-Policy`                                                               |
@@ -147,7 +149,9 @@ file is `custom_robots` as saved, and nothing of the default.
 The rest are saved for a Mastodon on the same database and read by nothing in
 eunha yet: `theme` (Mastodon 4.7 has only the default), `landing_page`,
 `mascot`, `preview_sensitive_media` and `captcha_enabled` (eunha has no
-CAPTCHA).
+CAPTCHA). The web client's settings form does not offer the mascot, which
+Mastodon draws in its advanced interface and eunha's has no place for; the
+API still takes one.
 
 ### Settings and the instance configuration
 

@@ -445,18 +445,28 @@
     left: var(--adv-left, 1rem);
   }
 
-  /* The instance's background (`site_uploads`' `background`), behind the
-     advanced layout's columns. The panes are cards and stay legible on it;
-     the rail is given a ground of its own so its links do too. */
-  html[data-layout='advanced'][data-site-background] body {
+  /* The instance's background (`site_uploads`' `background`, set by
+     components/site-background.tsx), behind every page. Whatever stands on it
+     is given a ground of its own so it stays legible: the reading column, the
+     rail, and the right sidebar's footer (its sections are cards already).
+     The advanced layout's panes are cards too. */
+  html[data-site-background] body {
     background-image: var(--site-background);
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
   }
 
-  html[data-layout='advanced'][data-site-background] .sidebar-frame {
+  html[data-site-background] .page-frame {
+    @apply bg-background;
+  }
+
+  html[data-site-background] .sidebar-frame {
     @apply bg-sidebar/90 my-3 h-[calc(100vh-1.5rem)] rounded-lg border backdrop-blur;
+  }
+
+  html[data-site-background] .right-sidebar-footer {
+    @apply bg-card/90 rounded-xl border py-2 backdrop-blur;
   }
 
   /* Server-sanitized HTML: a post, a bio, an announcement. Preflight strips

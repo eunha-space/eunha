@@ -914,12 +914,13 @@ reviewed_for = "5.0.0"
 [[divergence]]
 id = "site-background"
 kind = "addition"
-summary = "An instance can upload a background, drawn behind the advanced layout"
+summary = "An instance can upload a background, drawn behind every page"
 mastodon = "The site uploads are the thumbnail, the mascot, the app icon and the favicon."
 eunha = """
 A fifth, `background`, is kept as it was given and offered by \
-`/api/eunha/v1/instance`; the web client draws it behind the advanced \
-layout's columns. Mastodon's instance API does not carry it."""
+`/api/eunha/v1/instance`; the web client draws it behind every page, \
+single column and advanced layout alike. Mastodon's instance API does not \
+carry it."""
 why = """
 Misskey lets an instance set the picture its deck is drawn over, and it is \
 the largest part of an instance's look that its palette does not cover."""

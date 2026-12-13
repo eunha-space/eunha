@@ -262,7 +262,7 @@ export function RightSidebar({
         </section>
       )}
 
-      <p className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 px-3 text-xs">
+      <p className="right-sidebar-footer text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 px-3 text-xs">
         <span>{domain}</span>
         <Link to="/about" className="no-underline hover:underline">
           {t({ id: 'footer.about', defaultMessage: 'About' })}

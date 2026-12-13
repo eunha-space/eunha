@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
+import { SiteBackground } from '@/components/site-background.tsx'
 import Collections from './pages/Collections.tsx'
 import Filters from './pages/Filters.tsx'
 import Lists from './pages/Lists.tsx'
@@ -270,6 +271,7 @@ function Root() {
   return (
     <ComposeModalProvider>
       <InteractionDialogProvider>
+        <SiteBackground />
         <NavigationScroll />
         <TermsOfServiceInterstitial />
         <Toaster />

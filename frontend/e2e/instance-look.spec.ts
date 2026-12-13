@@ -2,8 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 // What the instance looks like beyond its palette: its banner (Mastodon's
 // thumbnail) on the About page and in a visitor's rail, and the background
-// its administrators uploaded behind the advanced layout. Every request is
-// stubbed.
+// its administrators uploaded behind every page. Every request is stubbed.
 const instance = {
   domain: 'example.invalid',
   title: 'Example',
@@ -84,10 +83,21 @@ test('the advanced layout is drawn over the instance’s background', async ({ p
   await expect.poll(() => backgroundImage(page)).toContain('/media/sky.svg')
   await expect(page.locator('.sidebar-frame')).toHaveCSS('border-top-left-radius', /px/)
 
-  // A page outside the layout is drawn over the theme alone.
+  // A page outside the layout is drawn over it too, its column on a ground
+  // of its own.
   await page.getByRole('link', { name: 'About' }).first().click()
   await expect(page.locator('.advanced-pane')).toHaveCount(0)
-  expect(await backgroundImage(page)).toBe('none')
+  expect(await backgroundImage(page)).toContain('/media/sky.svg')
+  await expect(page.locator('.page-frame')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+})
+
+test('a visitor’s single column is drawn over the instance’s background', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await stub(page, '/media/sky.svg')
+  await page.goto('/about')
+  await expect.poll(() => backgroundImage(page)).toContain('/media/sky.svg')
+  await expect(page.locator('.page-frame')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(page.locator('.sidebar-frame')).not.toHaveCSS('border-top-left-radius', '0px')
 })
 
 test('no background, no picture', async ({ page }) => {
