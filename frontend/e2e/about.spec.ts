@@ -29,7 +29,7 @@ test('about renders only the sections the instance actually publishes', async ({
   await expect(page.getByText('Closed — new accounts are by invitation only.')).toBeVisible()
   await expect(page.getByText('4 people have posted in the last month.')).toBeVisible()
 
-  // The rail's footer links the privacy policy too; this is the page's own.
+  // The only link to the privacy policy in the web client's chrome.
   const policies = page.locator('section').filter({ hasText: 'Policies' })
   await expect(policies.getByRole('link', { name: 'Privacy policy' })).toBeVisible()
   // No `urls.terms_of_service`: nothing has been published.

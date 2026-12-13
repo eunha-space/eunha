@@ -94,8 +94,6 @@ const messages = defineMessages({
   invitePeople: { id: 'mastodon.invites.title', defaultMessage: 'Invite people' },
   moderation: { id: 'navigation_bar.administration', defaultMessage: 'Administration' },
   about: { id: 'column.about', defaultMessage: 'About' },
-  footerAbout: { id: 'footer.about', defaultMessage: 'About' },
-  footerPrivacyPolicy: { id: 'footer.privacy_policy', defaultMessage: 'Privacy policy' },
   more: { id: 'eunha.navigation_bar.more', defaultMessage: 'More' },
   morePlaces: { id: 'eunha.navigation.more_places', defaultMessage: 'More places' },
   newPost: { id: 'tabs_bar.publish', defaultMessage: 'New post' },
@@ -511,32 +509,6 @@ function AccountCard({
   )
 }
 
-// The server's name, its About page and its privacy policy, under everything
-// else; the right sidebar does not repeat them. Signed in it is inset to line
-// up with the account card's avatar; signed out, with the edge of the controls
-// above it.
-function RailFooter({
-  domain,
-  inset = true,
-  onNavigate,
-}: {
-  domain: string
-  inset?: boolean
-  onNavigate?: () => void
-}) {
-  return (
-    <p className={cn('text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs', inset && 'px-2')}>
-      <span className="truncate">{domain}</span>
-      <Link to="/about" onClick={onNavigate} className="no-underline hover:underline">
-        <FormattedMessage {...messages.footerAbout} />
-      </Link>
-      <Link to="/privacy-policy" onClick={onNavigate} className="no-underline hover:underline">
-        <FormattedMessage {...messages.footerPrivacyPolicy} />
-      </Link>
-    </p>
-  )
-}
-
 // A visitor's two ways in, stacked full width and shaped like New post, which
 // takes their place once signed in. Creating an account leads while the
 // server takes sign-ups; otherwise signing in is the only way in, and leads.
@@ -582,14 +554,12 @@ function VisitorPreferences() {
 function DesktopRail({
   token,
   title,
-  domain,
   icon,
   account,
   registrationsOpen,
 }: {
   token: string | null
   title: string
-  domain: string
   icon: string | null
   account: MeAccount | null
   registrationsOpen: boolean
@@ -657,10 +627,15 @@ function DesktopRail({
         {!token && <SignedOutActions registrationsOpen={registrationsOpen} className="mt-5" />}
       </div>
 
-      <div className="rail-account mt-auto flex flex-col gap-3 pt-4">
-        {token && account ? <AccountCard account={account} /> : !token && <VisitorPreferences />}
-        <RailFooter domain={domain} inset={!!token} />
-      </div>
+      {/* The account, or a visitor's theme and language, at the foot. Nothing
+          else: About is a row above, and its page links the privacy policy.
+          Signed in before the account has loaded, there is no card at all,
+          rather than an empty one over the background. */}
+      {(token ? account : true) && (
+        <div className="rail-account mt-auto pt-4">
+          {token && account ? <AccountCard account={account} /> : <VisitorPreferences />}
+        </div>
+      )}
     </aside>
   )
 }
@@ -670,14 +645,12 @@ function DesktopRail({
 function MobileDrawer({
   token,
   title,
-  domain,
   icon,
   account,
   registrationsOpen,
 }: {
   token: string | null
   title: string
-  domain: string
   icon: string | null
   account: MeAccount | null
   registrationsOpen: boolean
@@ -746,7 +719,6 @@ function MobileDrawer({
               </>
             )
           )}
-          <RailFooter domain={domain} inset={!!token} onNavigate={close} />
         </div>
       </SidebarFooter>
     </Sidebar>
@@ -805,14 +777,12 @@ function MobileHeader({
 function TopBarInner({
   token,
   title,
-  domain,
   icon,
   account,
   registrationsOpen,
 }: {
   token: string | null
   title: string
-  domain: string
   icon: string | null
   account: MeAccount | null
   registrationsOpen: boolean
@@ -833,7 +803,6 @@ function TopBarInner({
       <DesktopRail
         token={token}
         title={title}
-        domain={domain}
         icon={icon}
         account={account}
         registrationsOpen={registrationsOpen}
@@ -849,8 +818,7 @@ function TopBarInner({
         <MobileDrawer
           token={token}
           title={title}
-          domain={domain}
-          icon={icon}
+            icon={icon}
           account={account}
           registrationsOpen={registrationsOpen}
         />
@@ -872,7 +840,6 @@ export function TopBar({ title }: { title?: string }) {
   const [instance, setInstance] = useState(getCachedInstance)
   const [account, setAccount] = useState<MeAccount | null>(() => getMeAccount())
   const registrationsOpen = instance?.registrations.enabled ?? false
-  const domain = instance?.domain ?? ''
   // `icon` is a list of sizes; the largest still fits the 36px box.
   const icons = instance?.icon as { src?: string }[] | undefined
   const icon = icons?.at(-1)?.src ?? null
@@ -922,7 +889,6 @@ export function TopBar({ title }: { title?: string }) {
       <TopBarInner
         token={token}
         title={siteTitle}
-        domain={domain}
         icon={icon}
         account={account}
         registrationsOpen={registrationsOpen}
