@@ -348,3 +348,58 @@ test('a local profile has no original page to link to', async ({ page }) => {
     page.getByRole('button', { name: 'More actions for @bob' }),
   ).toBeHidden()
 })
+
+// A private note takes no room on a profile until there is one: it is added
+// from the menu, and then shown above the bio with a button to edit it.
+test('a private note is added from the menu and shown on the profile', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+
+  let note = ''
+  const saved: string[] = []
+
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: account }),
+  )
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+    route.fulfill({ json: { ...account, id: '1', username: 'alice', acct: 'alice' } }),
+  )
+  await page.route('**/api/v1/accounts/relationships**', (route) =>
+    route.fulfill({ json: [{ ...relationship(false), note }] }),
+  )
+  await page.route('**/api/v1/accounts/2/statuses**', (route) =>
+    route.fulfill({ json: [] }),
+  )
+  await page.route('**/api/v1/accounts/2/note', async (route) => {
+    note = (route.request().postDataJSON() as { comment: string }).comment
+    saved.push(note)
+    await route.fulfill({ json: { ...relationship(false), note } })
+  })
+
+  await page.goto('/@bob')
+  await expect(page.getByRole('button', { name: 'Following' })).toBeVisible()
+  const title = 'Personal note (visible only to you)'
+  await expect(page.getByRole('region', { name: title })).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: title })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'More actions for @bob' }).click()
+  await page.getByRole('menuitem', { name: 'Add a personal note' }).click()
+  await page.getByRole('textbox', { name: title }).fill('Met at the meetup.')
+  await page.getByRole('button', { name: 'Save note' }).click()
+
+  const shown = page.getByRole('region', { name: title })
+  await expect(shown).toContainText('Met at the meetup.')
+  expect(saved).toEqual(['Met at the meetup.'])
+
+  await shown.getByRole('button', { name: 'Edit personal note' }).click()
+  await expect(page.getByRole('textbox', { name: title })).toHaveValue('Met at the meetup.')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(shown).toContainText('Met at the meetup.')
+
+  await page.getByRole('button', { name: 'More actions for @bob' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Edit personal note' })).toBeVisible()
+})
