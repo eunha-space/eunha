@@ -9,13 +9,33 @@ endpoints of its own, at the paths Mastodon's admin API would use, asking for
 the permission Mastodon's policy asks for and writing the audit log entries
 Mastodon's controllers write. The web client's administration pages under
 `/admin` are built on them. They have a window of their own rather than the
-reading column: a bar across the top with the way back, every section the
-role may open down the side, which a filter narrows to the pages it names,
-with the theme switch and the language at its foot, and the page across
-the rest. `/admin` is the dashboard; a role without
-`view_dashboard` goes on to the first section it may open. They are recorded as
+reading column: a bar across the top with the way back, every page the role
+may open down the side, and the page across the rest. `/admin` is the
+dashboard; a role without `view_dashboard` goes on to the first page it may
+open. They are recorded as
 `server-administration-rest-api` in *divergences.toml*; no Mastodon client
 calls them. For the moderation half, see [moderation](./moderation).
+
+The side lists each page as a row of its own, grouped by what it is for
+rather than by Mastodon's menu:
+
+ -  Dashboard and Audit log, under no heading
+ -  *Moderation*: Reports, Accounts, Appeals, Warning presets
+ -  *Blocks*: domains, IP rules, email domains, email addresses, usernames
+ -  *Federation*: Instances, Domain allows, Relays, Follow recommendations,
+    and moderation subscriptions and FASP while they are turned on
+ -  *Trends*: Links, Posts, Hashtags, Publishers
+ -  *Community*: Registrations, Invites, Roles, Server rules, Terms of
+    service, Announcements, Email newsletters, All hashtags
+ -  *Look and feel*: Branding, Appearance, Custom emoji
+ -  *Server*: About, Discovery, Crawler controls, Content retention,
+    Webhooks, Software updates, Server health
+
+A group's heading folds it, and the browser remembers which are folded; a
+folded group still shows the page that is open. A filter at the top finds a
+page by its name or its group's, folded or not, and the theme switch and the
+language sit at the foot. Reports, Accounts, Trends › Hashtags, Appeals and
+Server health show what waits in them.
 
 
 Server settings

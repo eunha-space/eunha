@@ -453,14 +453,26 @@ test('the administration opens on the dashboard, with every section beside it', 
   await expect(sections.getByRole('listitem').filter({ hasText: 'Reports' }).first()).toContainText('3')
   await expect(page.getByRole('complementary', { name: 'Waiting for review' })).toContainText('Pending users')
 
-  // A section of several pages lists them while one is open.
-  await expect(sections.getByRole('link', { name: 'Domain allows' })).toHaveCount(0)
+  // Every page is a row of its own, under a heading that folds, and stays
+  // folded from one page to the next.
+  await expect(sections.getByRole('link', { name: 'Usernames' })).toBeVisible()
+  const blocks = sections.getByRole('button', { name: /^Blocks/ })
+  await expect(blocks).toHaveAttribute('aria-expanded', 'true')
+  await blocks.click()
+  await expect(blocks).toHaveAttribute('aria-expanded', 'false')
+  await expect(blocks).toContainText('5 pages')
+  await expect(sections.getByRole('link', { name: 'Usernames' })).toHaveCount(0)
+  await page.route('**/api/v1/admin/domain_allows**', (r) => r.fulfill({ json: [] }))
+  await sections.getByRole('link', { name: 'Domain allows' }).click()
+  await expect(page).toHaveURL(/\/admin\/domain_allows$/)
+  await expect(sections.getByRole('button', { name: /^Blocks/ })).toHaveAttribute('aria-expanded', 'false')
+  // A folded group still shows the page that is open.
   await page.route('**/api/v1/admin/domain_blocks**', (r) => r.fulfill({ json: [] }))
-  await sections.getByRole('link', { name: 'Federation' }).click()
-  await expect(page).toHaveURL(/\/admin\/domain_blocks$/)
-  await expect(sections.getByRole('link', { name: 'Domain allows' })).toBeVisible()
+  await page.goto('/admin/domain_blocks')
+  await expect(sections.getByRole('link', { name: 'Domain blocks' })).toBeVisible()
+  await expect(sections.getByRole('link', { name: 'Usernames' })).toHaveCount(0)
 
-  // Finding a page keeps the sections that have it, and shows the page.
+  // Finding a page looks in folded groups too.
   await page.getByRole('searchbox', { name: 'Find a page' }).fill('usernames')
   await expect(sections.getByRole('link', { name: 'Usernames' })).toBeVisible()
   await expect(sections.getByRole('link', { name: 'Reports' })).toHaveCount(0)

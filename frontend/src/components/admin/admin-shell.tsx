@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ChevronDown } from 'lucide-react'
 
 import { can, type Permission } from '../../admin-api.ts'
 import { getDashboard } from '../../admin-server-api.ts'
 import { getCachedInstance, getInstance } from '../../api.ts'
 import { getToken } from '../../auth.ts'
-import { SERVER_GROUP_START, ADMIN_SECTIONS, type AdminSection } from '../../lib/admin-sections.ts'
+import { ADMIN_GROUPS, type AdminGroup, type AdminSection } from '../../lib/admin-sections.ts'
 import { useAdminSections, useRolePermissions } from '@/components/admin/admin-layout.tsx'
 import {
   Sidebar,
@@ -21,15 +21,13 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarProvider,
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar.tsx'
 import { LanguageButton } from '@/components/language-menu.tsx'
 import { ModeToggle } from '@/components/mode-toggle.tsx'
+import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
 // The administration's own frame, apart from the reading column: a bar across
@@ -43,31 +41,34 @@ const serverTitle =
 /** Whether `path` is `to` or a page under it. */
 const under = (path: string, to: string) => path === to || path.startsWith(`${to}/`)
 
-/** The paths a section owns: its own and each of its pages'. */
-const roots = (s: AdminSection) => [s.to, ...(s.pages ?? []).map((p) => p.to)]
-
-/** The section `path` belongs to: the one with the longest root above it. */
+/** The row `path` belongs to: the one with the longest path above it. */
 function currentSection(sections: AdminSection[], path: string): AdminSection | null {
   let best: AdminSection | null = null
-  let length = 0
   for (const s of sections) {
-    for (const root of roots(s)) {
-      if (under(path, root) && root.length > length) {
-        best = s
-        length = root.length
-      }
-    }
+    if (under(path, s.to) && (!best || s.to.length > best.to.length)) best = s
   }
   return best
 }
 
-/** Of a section's pages, the one `path` is on. */
-function currentPage(section: AdminSection, path: string): string | null {
-  let best: string | null = null
-  for (const p of section.pages ?? []) {
-    if (under(path, p.to) && (!best || p.to.length > best.length)) best = p.to
-  }
-  return best
+// The groups folded away, kept in this browser.
+const FOLDED_KEY = 'eunha:admin-folded'
+function useFolded(): [Set<AdminGroup>, (group: AdminGroup) => void] {
+  const [folded, setFolded] = useState<Set<AdminGroup>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]') as AdminGroup[])
+    } catch {
+      return new Set()
+    }
+  })
+  const toggle = (group: AdminGroup) =>
+    setFolded((previous) => {
+      const next = new Set(previous)
+      if (next.has(group)) next.delete(group)
+      else next.add(group)
+      localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]))
+      return next
+    })
+  return [folded, toggle]
 }
 
 // What waits for a moderator, as the nav's counts, kept between pages so a
@@ -87,7 +88,7 @@ function usePendingCounts(): Counts {
         const all: [string, number, Permission][] = [
           ['/admin/reports', d.pending_reports_count, 'manage_reports'],
           ['/admin/accounts', d.pending_users_count, 'manage_users'],
-          ['/admin/trends/links', d.pending_tags_count, 'manage_taxonomies'],
+          ['/admin/trends/tags', d.pending_tags_count, 'manage_taxonomies'],
           ['/admin/disputes/appeals', d.pending_appeals_count, 'manage_appeals'],
           ['/admin/server_checks', d.pending_server_checks, 'view_dashboard'],
         ]
@@ -110,23 +111,24 @@ function AdminNav() {
   const pathname = location === '/admin' ? '/admin/dashboard' : location
   const { setOpenMobile } = useSidebar()
   const [filter, setFilter] = useState('')
+  const [folded, toggle] = useFolded()
   const close = () => setOpenMobile(false)
 
   const current = sections ? currentSection(sections, pathname) : null
   const query = filter.trim().toLocaleLowerCase()
-  const matches = (label: string) => label.toLocaleLowerCase().includes(query)
-  const start = ADMIN_SECTIONS.findIndex((s) => s.to === SERVER_GROUP_START)
-  const isServer = (s: AdminSection) => ADMIN_SECTIONS.indexOf(s) >= start
+  const matches = (label: string | null) => !!label && label.toLocaleLowerCase().includes(query)
 
-  // Filtering, a section stays for its own name or any of its pages', and
-  // shows the pages that matched.
-  const shown = (sections ?? []).filter(
-    (s) => !query || matches(s.label) || (s.pages ?? []).some((p) => matches(p.label)),
-  )
-  const groups = [
-    { label: t({ id: 'navigation_bar.moderation', defaultMessage: 'Moderation' }), sections: shown.filter((s) => !isServer(s)) },
-    { label: t({ id: 'navigation_bar.administration', defaultMessage: 'Administration' }), sections: shown.filter(isServer) },
-  ].filter((g) => g.sections.length > 0)
+  const groups = ADMIN_GROUPS.map((group) => {
+    const all = (sections ?? []).filter((s) => s.group === group.id)
+    // Finding a page keeps the rows it names, or every row of a group it
+    // names. A folded group shows the page that is open, and nothing else.
+    const rows = query
+      ? all.filter((s) => matches(s.label) || matches(group.label))
+      : folded.has(group.id)
+        ? all.filter((s) => s === current)
+        : all
+    return { ...group, all, rows, open: !!query || !folded.has(group.id) }
+  }).filter((g) => (query ? g.rows.length > 0 : g.all.length > 0))
 
   return (
     <Sidebar className="top-(--admin-header-height) h-[calc(100svh-var(--admin-header-height))]!">
@@ -142,43 +144,39 @@ function AdminNav() {
       <SidebarContent>
         <nav aria-label={t({ id: 'eunha.admin.admin_layout.moderation_sections', defaultMessage: 'Administration sections' })}>
           {groups.map((group) => (
-            <SidebarGroup key={group.label} className="py-1">
-              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarGroup key={group.id} className="py-1">
+              {group.label && (
+                <SidebarGroupLabel
+                  render={<button type="button" aria-expanded={group.open} disabled={!!query} />}
+                  onClick={() => toggle(group.id)}
+                  className="hover:text-sidebar-foreground w-full cursor-pointer gap-1.5 text-left disabled:cursor-default"
+                >
+                  <span className="flex-1">{group.label}</span>
+                  {!group.open && (
+                    <span className="font-normal">
+                      {t(
+                        { id: 'eunha.admin.shell.pages', defaultMessage: '{count, plural, one {# page} other {# pages}}' },
+                        { count: group.all.length },
+                      )}
+                    </span>
+                  )}
+                  <ChevronDown className={cn('transition-transform', !group.open && '-rotate-90')} aria-hidden />
+                </SidebarGroupLabel>
+              )}
               <SidebarMenu>
-                {group.sections.map((s) => {
-                  const active = s === current
+                {group.rows.map((s) => {
                   const count = counts[s.to]
-                  // A section's pages show while one of them is open, and
-                  // while filtering finds them.
-                  const pages = (s.pages ?? []).filter((p) => (query ? matches(p.label) || matches(s.label) : active))
-                  const page = active ? currentPage(s, pathname) : null
                   return (
                     <SidebarMenuItem key={s.to}>
                       <SidebarMenuButton
-                        isActive={active && !page}
-                        className={active ? 'font-medium' : undefined}
+                        isActive={s === current}
                         onClick={close}
-                        render={<NavLink to={s.to} />}
+                        render={<NavLink to={s.to} end />}
                       >
                         <s.icon />
                         <span>{s.label}</span>
                       </SidebarMenuButton>
                       {count ? <SidebarMenuBadge>{count}</SidebarMenuBadge> : null}
-                      {pages.length > 0 && (
-                        <SidebarMenuSub>
-                          {pages.map((p) => (
-                            <SidebarMenuSubItem key={p.to}>
-                              <SidebarMenuSubButton
-                                isActive={p.to === page}
-                                onClick={close}
-                                render={<NavLink to={p.to} end />}
-                              >
-                                <span>{p.label}</span>
-                              </SidebarMenuSubButton>
-                            </SidebarMenuSubItem>
-                          ))}
-                        </SidebarMenuSub>
-                      )}
                     </SidebarMenuItem>
                   )
                 })}

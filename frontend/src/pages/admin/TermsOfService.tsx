@@ -84,9 +84,19 @@ export function AdminTermsOfServiceIndex() {
     <Layout
       title={t({ id: 'terms_of_service.title', defaultMessage: 'Terms of Service' })}
       actions={
-        <Button size="sm" variant="outline" render={<Link to="/admin/terms_of_service/generate" />}>
-          {t({ id: 'mastodon.admin.terms_of_service.generate', defaultMessage: 'Use template' })}
-        </Button>
+        <>
+          {/* The side lists terms of service as one row; its draft and its
+              history are reached from here. */}
+          <Button size="sm" variant="ghost" render={<Link to="/admin/terms_of_service/draft" />}>
+            {t({ id: 'mastodon.admin.terms_of_service.draft', defaultMessage: 'Draft' })}
+          </Button>
+          <Button size="sm" variant="ghost" render={<Link to="/admin/terms_of_service/history" />}>
+            {t({ id: 'mastodon.admin.terms_of_service.history', defaultMessage: 'History' })}
+          </Button>
+          <Button size="sm" variant="outline" render={<Link to="/admin/terms_of_service/generate" />}>
+            {t({ id: 'mastodon.admin.terms_of_service.generate', defaultMessage: 'Use template' })}
+          </Button>
+        </>
       }
     >
       <AdminError error={error} />
