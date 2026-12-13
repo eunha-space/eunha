@@ -1,5 +1,4 @@
 {
-  "about.default_locale": "Default",
   "about.domain_blocks.silenced.title": "Limited",
   "about.domain_blocks.suspended.title": "Suspended",
   "about.language_label": "Language",
@@ -1898,7 +1897,6 @@
   "mastodon.simple_form.labels.form_admin_settings.site_short_description": "Server description",
   "mastodon.simple_form.labels.form_admin_settings.site_title": "Server name",
   "mastodon.simple_form.labels.form_admin_settings.status_page_url": "Status page URL",
-  "mastodon.simple_form.labels.form_admin_settings.theme": "Default theme",
   "mastodon.simple_form.labels.form_admin_settings.thumbnail": "Server thumbnail",
   "mastodon.simple_form.labels.form_admin_settings.thumbnail_description": "Thumbnail alt text",
   "mastodon.simple_form.labels.form_admin_settings.trendable_by_default": "Allow trends without prior review",

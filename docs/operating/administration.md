@@ -149,9 +149,9 @@ file is `custom_robots` as saved, and nothing of the default.
 The rest are saved for a Mastodon on the same database and read by nothing in
 eunha yet: `theme` (Mastodon 4.7 has only the default), `landing_page`,
 `mascot`, `preview_sensitive_media` and `captcha_enabled` (eunha has no
-CAPTCHA). The web client's settings form does not offer the mascot, which
-Mastodon draws in its advanced interface and eunha's has no place for; the
-API still takes one.
+CAPTCHA). The web client's settings form offers neither `theme`, which has
+one choice, nor the mascot, which Mastodon draws in its advanced interface and
+eunha's has no place for; the API still takes both.
 
 ### Settings and the instance configuration
 
