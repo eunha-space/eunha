@@ -301,6 +301,7 @@ function ActionButton({
   disabled,
   label,
   title,
+  list,
   onClick,
 }: {
   icon: ReactNode
@@ -311,10 +312,13 @@ function ActionButton({
   label: string
   // A tooltip saying more than the label, where there is more to say.
   title?: string
+  // Where the count leads: the accounts behind it. With one, the count is a
+  // link of its own beside the button instead of part of it.
+  list?: { to: string; label: string }
   onClick: () => void
 }) {
   const pops = useTurnedOn(active ?? false)
-  return (
+  const button = (
     <Button
       variant="ghost"
       size="sm"
@@ -325,8 +329,46 @@ function ActionButton({
       className={cn('text-muted-foreground gap-1.5', active && activeClass)}
     >
       <PoppingIcon pops={pops}>{icon}</PoppingIcon>
-      {count ? <RollingCount value={count} className="text-xs" /> : null}
+      {count && !list ? <RollingCount value={count} className="text-xs" /> : null}
     </Button>
+  )
+  return count && list ? (
+    <span className="flex items-center">
+      {button}
+      <CountLink to={list.to} label={list.label} value={count} className={cn(active && activeClass)} />
+    </span>
+  ) : (
+    button
+  )
+}
+
+// A count beside its button, leading to who is behind it. Mastodon puts these
+// in a line of their own on a post's page ("12 boosts 48 favorites") and the
+// bare numbers on the buttons in feeds; here the number on the button is the
+// link, the same in a feed and on the post's page, so a count is never shown
+// twice.
+function CountLink({
+  to,
+  label,
+  value,
+  className,
+}: {
+  to: string
+  label: string
+  value: number
+  className?: string
+}) {
+  return (
+    <Link
+      to={to}
+      aria-label={label}
+      className={cn(
+        'text-muted-foreground -ml-2 flex h-8 items-center rounded-md pr-2.5 pl-1 text-xs no-underline underline-offset-2 hover:underline',
+        className,
+      )}
+    >
+      <RollingCount value={value} />
+    </Link>
   )
 }
 
@@ -607,6 +649,16 @@ export function StatusCard({
   const interactRemotely = (intent: InteractionIntent) =>
     openInteraction({ intent, name, url: status.uri })
   const threadPath = `/@${status.account.acct}/${status.id}`
+  // The accounts behind a count, which the count beside its button opens.
+  const counter = (count: number) => count.toLocaleString(currentLocale())
+  const reblogsList = {
+    to: `${threadPath}/reblogs`,
+    label: t({ id: 'status.reblogs_count', defaultMessage: '{count, plural, one {{counter} boost} other {{counter} boosts}}' }, { count: status.reblogsCount, counter: counter(status.reblogsCount) }),
+  }
+  const favouritesList = {
+    to: `${threadPath}/favourites`,
+    label: t({ id: 'eunha.status_card.favourites_count', defaultMessage: '{count, plural, one {{counter} favourite} other {{counter} favourites}}' }, { count: status.favouritesCount, counter: counter(status.favouritesCount) }),
+  }
   // Public and unlisted posts can be boosted, and your own followers-only
   // ones, to your followers again (Mastodon's `boostItemState`).
   const boostItem = boostItemState(status, token ? getMeId() : null)
@@ -914,32 +966,6 @@ export function StatusCard({
             )}
           </>
         )}
-        {detailed && (status.reblogsCount > 0 || status.favouritesCount > 0) && (
-          <div className="text-muted-foreground flex gap-4 pt-1 text-sm">
-            {status.reblogsCount > 0 && (
-              <Link
-                to={`${threadPath}/reblogs`}
-                className="no-underline hover:underline"
-              >
-                <span className="text-foreground font-medium">
-                  {status.reblogsCount}
-                </span>{' '}
-                {status.reblogsCount === 1 ? 'boost' : 'boosts'}
-              </Link>
-            )}
-            {status.favouritesCount > 0 && (
-              <Link
-                to={`${threadPath}/favourites`}
-                className="no-underline hover:underline"
-              >
-                <span className="text-foreground font-medium">
-                  {status.favouritesCount}
-                </span>{' '}
-                {status.favouritesCount === 1 ? 'favourite' : 'favourites'}
-              </Link>
-            )}
-          </div>
-        )}
         <ReactionBar
           status={status}
           token={token}
@@ -967,11 +993,13 @@ export function StatusCard({
               active={status.reblogged ?? false}
               activeClass="text-primary"
               label={t({ id: 'status.reblog', defaultMessage: 'Boost' })}
+              list={reblogsList}
               onClick={() => interactRemotely('reblog')}
             />
           ) : (
             // Boosting asks first, and offers quoting beside it, as
             // Mastodon's `BoostButton` does, with its labels.
+            <span className="flex items-center">
             <DropdownMenu onOpenChange={onBoostMenuOpenChange}>
               <DropdownMenuTrigger
                 disabled={busy || boostMenuDisabled}
@@ -991,9 +1019,6 @@ export function StatusCard({
                 <PoppingIcon pops={boostPops}>
                   <Repeat2 />
                 </PoppingIcon>
-                {counted && status.reblogsCount ? (
-                  <RollingCount value={status.reblogsCount} className="text-xs" />
-                ) : null}
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 <DropdownMenuItem
@@ -1022,6 +1047,15 @@ export function StatusCard({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            {counted && status.reblogsCount ? (
+              <CountLink
+                to={reblogsList.to}
+                label={reblogsList.label}
+                value={status.reblogsCount}
+                className={cn(status.reblogged && 'text-primary')}
+              />
+            ) : null}
+            </span>
           )}
           <ActionButton
             icon={<Star />}
@@ -1030,6 +1064,7 @@ export function StatusCard({
             activeClass="text-yellow-500"
             disabled={busy}
             label={t({ id: 'eunha.status_card.favourite', defaultMessage: 'Favourite' })}
+            list={favouritesList}
             onClick={() =>
               token
                 ? act(() => setFavourite(token, status.id, !status.favourited))
