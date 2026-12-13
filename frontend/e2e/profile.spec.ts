@@ -348,3 +348,164 @@ test('a local profile has no original page to link to', async ({ page }) => {
     page.getByRole('button', { name: 'More actions for @bob' }),
   ).toBeHidden()
 })
+
+// A private note takes no room on a profile until there is one: it is added
+// from the menu, and then shown above the bio with a button to edit it.
+test('a private note is added from the menu and shown on the profile', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+
+  let note = ''
+  const saved: string[] = []
+
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: account }),
+  )
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+    route.fulfill({ json: { ...account, id: '1', username: 'alice', acct: 'alice' } }),
+  )
+  await page.route('**/api/v1/accounts/relationships**', (route) =>
+    route.fulfill({ json: [{ ...relationship(false), note }] }),
+  )
+  await page.route('**/api/v1/accounts/2/statuses**', (route) =>
+    route.fulfill({ json: [] }),
+  )
+  await page.route('**/api/v1/accounts/2/note', async (route) => {
+    note = (route.request().postDataJSON() as { comment: string }).comment
+    saved.push(note)
+    await route.fulfill({ json: { ...relationship(false), note } })
+  })
+
+  await page.goto('/@bob')
+  await expect(page.getByRole('button', { name: 'Following' })).toBeVisible()
+  const title = 'Personal note (visible only to you)'
+  await expect(page.getByRole('region', { name: title })).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: title })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'More actions for @bob' }).click()
+  await page.getByRole('menuitem', { name: 'Add a personal note' }).click()
+  await page.getByRole('textbox', { name: title }).fill('Met at the meetup.')
+  await page.getByRole('button', { name: 'Save note' }).click()
+
+  const shown = page.getByRole('region', { name: title })
+  await expect(shown).toContainText('Met at the meetup.')
+  expect(saved).toEqual(['Met at the meetup.'])
+
+  await shown.getByRole('button', { name: 'Edit personal note' }).click()
+  await expect(page.getByRole('textbox', { name: title })).toHaveValue('Met at the meetup.')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(shown).toContainText('Met at the meetup.')
+
+  await page.getByRole('button', { name: 'More actions for @bob' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Edit personal note' })).toBeVisible()
+})
+
+// A profile's header image runs to the frame's edges, as Mastodon's does: no
+// rounded card inset by the frame's gutter. That is the frame's side borders
+// (the screen's sides on a narrow one), and on top the rule of the page
+// header above it, which carries the back button and the refresh bar.
+for (const [name, viewport] of [
+  ['wide', { width: 1280, height: 800 }],
+  ['narrow', { width: 390, height: 844 }],
+] as const) {
+  test(`the header image runs to the frame's edges (${name})`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.route('**/api/v1/accounts/lookup**', (route) =>
+      route.fulfill({ json: { ...account, header: '/header.svg', header_static: '/header.svg' } }),
+    )
+    await page.route('**/api/v1/accounts/2/statuses**', (route) => route.fulfill({ json: [] }))
+    await page.route('**/header.svg', (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="500"><rect width="1500" height="500" fill="#141c3a"/></svg>',
+      }),
+    )
+
+    await page.goto('/@bob')
+
+    const header = page.locator('.page-frame img[src$="/header.svg"]')
+    await expect(header).toBeVisible()
+    const frame = await page.locator('.page-frame').evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const style = getComputedStyle(el)
+      return {
+        left: box.left + parseFloat(style.borderLeftWidth),
+        right: box.right - parseFloat(style.borderRightWidth),
+      }
+    })
+    const image = await header.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      return { left: box.left, right: box.right, top: box.top, radius: getComputedStyle(el).borderTopLeftRadius }
+    })
+    expect(image.left).toBeCloseTo(frame.left, 0)
+    expect(image.right).toBeCloseTo(frame.right, 0)
+    expect(image.radius).toBe('0px')
+    const rule = await page.getByRole('heading', { level: 1 }).locator('..').evaluate((el) => el.getBoundingClientRect().bottom)
+    expect(image.top).toBeCloseTo(rule, 0)
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` })
+  })
+}
+
+// Writing to someone is as easy to find on their profile as following them:
+// Mention and Message sit beside Follow, each opening the composer addressed
+// to them (the `profile-mention-message-buttons` divergence).
+test('a profile is mentioned or messaged from beside Follow', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: account }),
+  )
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+    route.fulfill({ json: { ...account, id: '1', username: 'alice', acct: 'alice' } }),
+  )
+  await page.route('**/api/v1/accounts/relationships**', (route) =>
+    route.fulfill({ json: [{ ...relationship(false), following: false }] }),
+  )
+  await page.route('**/api/v1/accounts/2/statuses**', (route) =>
+    route.fulfill({ json: [] }),
+  )
+
+  await page.goto('/@bob')
+  await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Mention', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
+  await expect(page.getByRole('textbox')).toHaveValue('@bob ')
+  await expect(page.getByRole('textbox')).toBeFocused()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('textbox')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Message', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'New message' })).toBeVisible()
+  await expect(page.getByRole('textbox')).toHaveValue('@bob ')
+})
+
+test('a blocked profile offers no mention or message', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: account }),
+  )
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+    route.fulfill({ json: { ...account, id: '1', username: 'alice', acct: 'alice' } }),
+  )
+  await page.route('**/api/v1/accounts/relationships**', (route) =>
+    route.fulfill({ json: [relationship(false, true)] }),
+  )
+  await page.route('**/api/v1/accounts/2/statuses**', (route) =>
+    route.fulfill({ json: [] }),
+  )
+
+  await page.goto('/@bob')
+  await expect(page.getByText(/^Blocked — they cannot follow you/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mention', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Message', exact: true })).toHaveCount(0)
+})

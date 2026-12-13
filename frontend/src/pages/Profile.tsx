@@ -6,6 +6,7 @@ import { arrayMove } from '@dnd-kit/helpers'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
+  AtSign,
   Ban,
   Check,
   CheckCircle2,
@@ -15,7 +16,9 @@ import {
   GripVertical,
   MessageCircle,
   ImageUp,
+  Lock,
   MoreHorizontal,
+  NotebookPen,
   Pencil,
   Pin,
   Repeat2,
@@ -90,6 +93,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
 import { Input } from '@/components/ui/input.tsx'
@@ -233,6 +237,32 @@ function CopyHandleButton({ acct }: { acct: string }) {
         {copied ? <Check /> : <Copy />}
       </TooltipTrigger>
       <TooltipContent className="break-all">{handle}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+// Mention and Message sit beside Follow rather than in the menu, so that
+// writing to someone is as easy to find as following them (the
+// `profile-mention-message-buttons` divergence).
+function ProfileIconAction({
+  label,
+  onClick,
+  children,
+}: {
+  label: string
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button size="sm" variant="outline" aria-label={label} onClick={onClick} />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   )
 }
@@ -741,21 +771,29 @@ function offersEmailSubscriptions(account: mastodon.v1.Account): boolean {
   return extra.emailSubscriptions === true || extra.email_subscriptions === true
 }
 
-function PrivateNote({ accountId, token, note, onSaved }: {
+/**
+ * The signed-in account's private note on this profile. Nothing shows until
+ * there is a note or the … menu opens the editor; a note then sits above the
+ * bio with an edit button beside it.
+ */
+function PrivateNote({ accountId, token, note, draft, onDraft, onSaved }: {
   accountId: string
   token: string
   note: string
+  /** The note being edited, or `undefined` while not editing. */
+  draft: string | undefined
+  onDraft: (draft: string | undefined) => void
   onSaved: (relationship: mastodon.v1.Relationship) => void
 }) {
-  const [draft, setDraft] = useState<string>()
   const [saving, setSaving] = useState(false)
+  const title = t({ id: 'account.note.title', defaultMessage: 'Personal note (visible only to you)' })
 
   const save = async () => {
     if (draft === undefined) return
     setSaving(true)
     try {
       onSaved(await setAccountNote(accountId, token, draft))
-      setDraft(undefined)
+      onDraft(undefined)
     } catch (error) {
       toast.error(errorMessage(error))
     } finally {
@@ -763,26 +801,33 @@ function PrivateNote({ accountId, token, note, onSaved }: {
     }
   }
 
+  if (draft === undefined) {
+    if (!note) return null
+    return (
+      <section aria-label={title} className="bg-muted mt-4 flex items-start gap-2.5 rounded-lg py-2 pr-1.5 pl-3 text-sm">
+        <Lock className="text-muted-foreground mt-1 size-3.5 shrink-0" aria-hidden />
+        <p className="min-w-0 flex-1 py-0.5 break-words whitespace-pre-wrap">{note}</p>
+        <Button size="icon-sm" variant="ghost" className="text-muted-foreground shrink-0"
+          aria-label={t({ id: 'account.edit_note', defaultMessage: 'Edit personal note' })}
+          title={t({ id: 'account.edit_note', defaultMessage: 'Edit personal note' })}
+          onClick={() => onDraft(note)}>
+          <Pencil />
+        </Button>
+      </section>
+    )
+  }
+
   return (
-    <section className="mt-3 space-y-2 rounded-md border p-3 text-sm">
-      <h2 className="font-medium">{t({ id: 'eunha.profile.private_note', defaultMessage: 'Private note' })}</h2>
-      {draft === undefined ? (
-        <>
-          {note && <p className="break-words whitespace-pre-wrap">{note}</p>}
-          <Button variant="outline" size="sm" onClick={() => setDraft(note)}>
-            {note ? t({ id: 'eunha.profile.edit_note', defaultMessage: 'Edit note' }) : t({ id: 'mastodon.admin.reports.notes.create', defaultMessage: 'Add note' })}
-          </Button>
-        </>
-      ) : (
-        <>
-          <Textarea aria-label={t({ id: 'eunha.profile.private_note', defaultMessage: 'Private note' })} value={draft} maxLength={2000} disabled={saving}
-            onChange={(event) => setDraft(event.target.value)} />
-          <div className="flex gap-2">
-            <Button size="sm" disabled={saving} onClick={save}>{t({ id: 'eunha.profile.save_note', defaultMessage: 'Save note' })}</Button>
-            <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(undefined)}>{t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}</Button>
-          </div>
-        </>
-      )}
+    <section className="bg-muted mt-4 space-y-2 rounded-lg p-3 text-sm">
+      <label htmlFor={`private-note-${accountId}`} className="text-muted-foreground flex items-center gap-1.5 font-medium">
+        <Lock className="size-3.5" aria-hidden /> {title}
+      </label>
+      <Textarea id={`private-note-${accountId}`} autoFocus value={draft} maxLength={2000} disabled={saving}
+        className="bg-background" onChange={(event) => onDraft(event.target.value)} />
+      <div className="flex gap-2">
+        <Button size="sm" disabled={saving} onClick={save}>{t({ id: 'eunha.profile.save_note', defaultMessage: 'Save note' })}</Button>
+        <Button size="sm" variant="ghost" disabled={saving} onClick={() => onDraft(undefined)}>{t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}</Button>
+      </div>
     </section>
   )
 }
@@ -822,6 +867,7 @@ export default function Profile() {
   )
   const [confirmingBlock, setConfirmingBlock] = useState(false)
   const [reporting, setReporting] = useState(false)
+  const [noteDraft, setNoteDraft] = useState<string>()
   const { openCompose } = useComposeModal()
   const { openInteraction } = useInteractionDialog()
   const [pinned, setPinned] = useState<mastodon.v1.Status[] | null>(null)
@@ -908,6 +954,7 @@ export default function Profile() {
   useEffect(() => {
     setAccount(null)
     setRel(null)
+    setNoteDraft(undefined)
     setError(null)
     setImageError(null)
     lookupAccount(handle, token ?? undefined)
@@ -1031,11 +1078,6 @@ export default function Profile() {
       <DropdownMenuContent align="end" className="w-auto">
         {signedInOther && rel && (
           <>
-            <DropdownMenuItem
-              onClick={() => openCompose({ messageTo: account })}
-            >
-              <MessageCircle /> {t({ id: 'account.menu.message', defaultMessage: 'Message' })}
-            </DropdownMenuItem>
             {rel.following && (
               <DropdownMenuItem
                 onClick={toggleReblogs}
@@ -1044,6 +1086,10 @@ export default function Profile() {
                 <Repeat2 /> {rel.showingReblogs ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute boosts from @{name}' }, { name: account.username }) : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute boosts from @{name}' }, { name: account.username })}
               </DropdownMenuItem>
             )}
+            <DropdownMenuItem onClick={() => setNoteDraft(rel.note ?? '')}>
+              <NotebookPen /> {rel.note ? t({ id: 'account.edit_note', defaultMessage: 'Edit personal note' }) : t({ id: 'account.add_note', defaultMessage: 'Add a personal note' })}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={toggleMute}
               disabled={relationshipBusy}
@@ -1194,7 +1240,7 @@ export default function Profile() {
       {!account && !error && <ProfileSkeleton />}
       {account?.suspended && (
         <div className="rounded-lg border p-6 text-center">
-          <h1 className="font-semibold">{t({ id: 'empty_column.account_suspended', defaultMessage: 'Account suspended' })}</h1>
+          <h2 className="font-semibold">{t({ id: 'empty_column.account_suspended', defaultMessage: 'Account suspended' })}</h2>
           <p className="text-muted-foreground mt-1 text-sm">
             {t({ id: 'eunha.profile.no_longer_available', defaultMessage: 'The profile of @{acct} is no longer available.' }, { acct: account.acct })}
           </p>
@@ -1224,11 +1270,11 @@ export default function Profile() {
               name's, the bio's, the fields' — while the pointer is over it. */}
           <AnimateEmoji>
           {hasCustomHeader(account.header) && (
-            <div className="relative">
+            <div className="frame-bleed frame-bleed-top relative">
               <img
                 src={headerSrc}
                 alt=""
-                className="h-32 w-full rounded-xl object-cover"
+                className="h-32 w-full object-cover"
               />
               {isSelf && (
                 <div className="absolute top-2 right-2 flex gap-1">
@@ -1357,6 +1403,22 @@ export default function Profile() {
                     <FollowButtonIcon busy={followBusy || followSettling} requested={rel.requested && !rel.following} />
                     <FollowLabel text={followLabel} />
                   </Button>
+                  {!rel.blocking && (
+                    <>
+                      <ProfileIconAction
+                        label={t({ id: 'account.menu.mention', defaultMessage: 'Mention' })}
+                        onClick={() => openCompose({ mention: account })}
+                      >
+                        <AtSign />
+                      </ProfileIconAction>
+                      <ProfileIconAction
+                        label={t({ id: 'account.menu.message', defaultMessage: 'Message' })}
+                        onClick={() => openCompose({ messageTo: account })}
+                      >
+                        <MessageCircle />
+                      </ProfileIconAction>
+                    </>
+                  )}
                   {actionsMenu}
                 </div>
                 {rel.muting && (
@@ -1378,7 +1440,8 @@ export default function Profile() {
             )}
           </div>
           {token && rel && !isSelf && (
-            <PrivateNote key={account.id} accountId={account.id} token={token} note={rel.note ?? ''} onSaved={setRel} />
+            <PrivateNote accountId={account.id} token={token} note={rel.note ?? ''}
+              draft={noteDraft} onDraft={setNoteDraft} onSaved={setRel} />
           )}
           {imageError && (
             <p className="text-destructive mt-2 text-sm">{imageError}</p>

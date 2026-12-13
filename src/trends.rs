@@ -257,6 +257,27 @@ async fn eligible_statuses(state: &AppState, ids: &[i64]) -> sqlx::Result<HashSe
         .collect())
 }
 
+/// Whether Explore has anything to show anyone: an allowed hashtag, link or
+/// post among the scored trends. The web client's rail offers Explore only
+/// then, where Mastodon's offers it whenever the `trends` setting is on; see
+/// the `explore-only-with-trends` divergence. The trend tables are rewritten
+/// every five minutes, so this changes no more often than they do.
+pub async fn any_allowed(state: &AppState) -> bool {
+    sqlx::query_scalar::<_, bool>(
+        r#"SELECT EXISTS (SELECT 1 FROM tag_trends WHERE allowed)
+               OR EXISTS (SELECT 1 FROM preview_card_trends WHERE allowed)
+               OR EXISTS (
+                   SELECT 1 FROM status_trends st
+                   JOIN statuses s ON s.id = st.status_id
+                   WHERE st.allowed AND s.deleted_at IS NULL
+               )"#,
+    )
+    .fetch_one(&state.db)
+    .await
+    // A failed query leaves Explore where Mastodon would have it.
+    .unwrap_or(true)
+}
+
 // ── Refreshing scores ─────────────────────────────────────────────────────
 
 /// `Trends.refresh!`.

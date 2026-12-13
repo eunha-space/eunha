@@ -272,12 +272,16 @@
      centred on it — the reading column, and the rail and right sidebar placed
      from `50%` — jumped sideways by the bar's width. Reserving the gutter from
      the start keeps the middle where it is. The advanced layout never scrolls
-     the window, only its panes, so it gets the whole width back. */
-  html {
-    scrollbar-gutter: stable;
-  }
-  html[data-layout='advanced'] {
-    scrollbar-gutter: auto;
+     the window, only its panes, so it gets the whole width back. Below `md`
+     the frame runs edge to edge and nothing is centred, so there is nothing
+     to keep still, and a narrow window keeps every pixel. */
+  @media (min-width: 768px) {
+    html {
+      scrollbar-gutter: stable;
+    }
+    html[data-layout='advanced'] {
+      scrollbar-gutter: auto;
+    }
   }
   body {
     @apply bg-background text-foreground;
@@ -762,6 +766,12 @@
 .page-frame .timeline-stack,
 .page-frame .frame-bleed {
   margin-inline: calc(var(--frame-gutter, 0px) * -1);
+}
+
+/* A profile's header image takes the gap above it too, so it meets the rule
+   of the page header over it, whose bottom margin this cancels. */
+.page-frame .frame-bleed-top {
+  margin-top: calc(var(--frame-gutter, 0px) * -1);
 }
 
 /* `PageHeader`'s line, when what follows starts with a timeline (or its

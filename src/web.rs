@@ -642,10 +642,13 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
     ));
     head.push_str(r#"<link rel="manifest" href="/manifest.json" />"#);
     // The initial state's `trends_enabled` (`Setting.trends`): the rail shows
-    // Explore while it is on, and Search in its place while it is off.
+    // Explore while it is on, and Search in its place while it is off. Unlike
+    // Mastodon, it also counts as off while nothing is allowed to trend, so a
+    // small instance does not offer an empty page
+    // (`explore-only-with-trends`).
+    let trends = settings.boolean("trends") && crate::trends::any_allowed(state).await;
     head.push_str(&format!(
-        r#"<meta name="trends-enabled" content="{}" />"#,
-        settings.boolean("trends")
+        r#"<meta name="trends-enabled" content="{trends}" />"#
     ));
     let favicon = crate::site_uploads::find(state, "favicon")
         .await

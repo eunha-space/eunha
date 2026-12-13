@@ -183,7 +183,8 @@ function liveFeedAccess(): { local?: string; remote?: string } {
 
 /**
  * Mastodon's `trendsEnabled`, from the `Setting.trends` the server writes into
- * the page. A page without it (the dev server's) counts as on.
+ * the page, which the server also writes as off while nothing is allowed to
+ * trend. A page without it (the dev server's) counts as on.
  */
 function trendsEnabled(): boolean {
   return document.querySelector<HTMLMetaElement>('meta[name="trends-enabled"]')?.content !== 'false'
@@ -223,6 +224,8 @@ function useNavGroups(
     ? { to: '/explore', icon: Compass, label: t(messages.explore) }
     : { to: '/search', icon: Search, label: t(messages.search) }
   if (!token) {
+    // Search is a member's: signed out, an empty Explore leaves its row out
+    // rather than offering Search instead (`no-search-for-visitors`).
     return [
       {
         items: [
@@ -231,7 +234,7 @@ function useNavGroups(
             ? [{ to: '/local', icon: Users, label: t(messages.local), matchAlso: (p: string) => p === '/' }]
             : []),
           ...federated,
-          explore,
+          ...(trends ? [explore] : []),
           { to: '/about', icon: Info, label: t(messages.about) },
         ],
       },

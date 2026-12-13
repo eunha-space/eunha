@@ -163,3 +163,24 @@ async fn test_trends_links_keep_only_a_given_limit() {
         "{page:?}"
     );
 }
+
+/// The web client's rail offers Explore only while something is allowed to
+/// trend (the `explore-only-with-trends` divergence): an instance with no
+/// trends has none, and one whose crowd made a hashtag trend has it.
+#[tokio::test]
+async fn test_explore_is_offered_only_once_something_trends() {
+    let ctx = TestContext::new("trends-any-allowed").await;
+    crate::helpers::open_trends(&ctx.db).await;
+    crate::helpers::refresh_trends(&ctx).await;
+    assert!(
+        !eunha::trends::any_allowed(&ctx.state).await,
+        "nothing has trended yet"
+    );
+
+    crate::helpers::posted_by_crowd(&ctx, "trending #alpha").await;
+    crate::helpers::refresh_trends(&ctx).await;
+    assert!(
+        eunha::trends::any_allowed(&ctx.state).await,
+        "a hashtag five people used today trends"
+    );
+}

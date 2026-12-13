@@ -57,3 +57,14 @@ test('a narrower window keeps More and asks for no sidebar', async ({ page }) =>
   await expect(page.getByRole('complementary', { name: 'Sidebar' })).toHaveCount(0)
   expect(asked).toBe(false)
 })
+
+// The rest of the suggestions are on Explore's People tab, which the rail
+// does not offer while nothing trends.
+test('who to follow leads to all the suggestions', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signedIn(page)
+  await page.goto('/')
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+  await sidebar.getByRole('region', { name: 'Who to follow' }).getByRole('link', { name: 'View all' }).click()
+  await expect(page).toHaveURL(/\/explore\/suggestions$/)
+})

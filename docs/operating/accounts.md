@@ -662,8 +662,10 @@ the draft. The composer also shows the character count and can create polls.
 The signed-in web client can manage lists, collections, keyword filters,
 personal domain blocks, notification requests and notification policy.
 A profile's private note is visible only to the signed-in account that
-wrote it. Browser notifications are available in supported browsers over
-HTTPS when the instance has a Web Push key.
+wrote it. It is added from the profile's menu, and the profile shows it,
+with a button to edit it, only once there is one. Browser notifications are
+available in supported browsers over HTTPS when the instance has a Web Push
+key.
 
 Followed hashtags
 

@@ -39,6 +39,9 @@ type ComposeOptions = {
   // unaddressed one — the distinction Mastodon 5.0 draws between messaging a
   // person from their profile and starting one from the Messages page.
   messageTo?: mastodon.v1.Account | null
+  // Open a post that starts with this account's handle: Mastodon's
+  // `mentionCompose`, the profile menu's Mention.
+  mention?: mastodon.v1.Account
   onPosted?: (status: mastodon.v1.Status) => void
 }
 
@@ -62,6 +65,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   const [messageTo, setMessageTo] = useState<mastodon.v1.Account | null | undefined>(
     undefined,
   )
+  const [mention, setMention] = useState<mastodon.v1.Account | null>(null)
   // The composer decides its own mode now — picking Direct in the audience menu
   // turns a post into a message without the modal being told twice.
   const [type, setType] = useState<'post' | 'reply' | 'message'>('post')
@@ -90,6 +94,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     setReplyTo(null)
     setQuoteOf(null)
     setMessageTo(undefined)
+    setMention(null)
     setType('post')
     setConfirmingDiscard(false)
     setOnPosted(null)
@@ -148,6 +153,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     setReplyTo(options?.replyTo ?? null)
     setQuoteOf(options?.quoteOf ?? null)
     setMessageTo(nextMessage)
+    setMention(options?.mention ?? null)
     setOnPosted(() => options?.onPosted ?? null)
     setOpen(true)
   }, [])
@@ -156,13 +162,14 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     const nextMessage = 'messageTo' in (options ?? {}) ? (options?.messageTo ?? null) : undefined
     if (drafting) {
       if (replyTo?.id !== options?.replyTo?.id || quoteOf?.id !== options?.quoteOf?.id
-          || messageTo?.id !== nextMessage?.id || (messageTo === undefined) !== (nextMessage === undefined)) {
+          || messageTo?.id !== nextMessage?.id || (messageTo === undefined) !== (nextMessage === undefined)
+          || mention?.id !== options?.mention?.id) {
         toast.info(t({ id: 'eunha.compose_modal.finish_or_close_your_current_draft', defaultMessage: 'Finish or close your current draft to start another.' }))
       }
       return
     }
     begin(options)
-  }, [drafting, replyTo, quoteOf, messageTo, begin])
+  }, [drafting, replyTo, quoteOf, messageTo, mention, begin])
 
   // Mastodon's `quoteCompose`: a quote joins the draft being written, or
   // starts one.
@@ -380,6 +387,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                   replyTo={replyTo}
                   quoteOf={quoteOf}
                   messageTo={messageTo}
+                  initialText={mention ? `@${mention.acct} ` : ''}
                   onTypeChange={setType}
                   onDraftChange={setDirty}
                   onDraftInfo={onDraftInfo}
