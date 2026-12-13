@@ -454,3 +454,63 @@ for (const [name, viewport] of [
     if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` })
   })
 }
+
+// Writing to someone is as easy to find on their profile as following them:
+// Mention and Message sit beside Follow, each opening the composer addressed
+// to them (the `profile-mention-message-buttons` divergence).
+test('a profile is mentioned or messaged from beside Follow', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: account }),
+  )
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+    route.fulfill({ json: { ...account, id: '1', username: 'alice', acct: 'alice' } }),
+  )
+  await page.route('**/api/v1/accounts/relationships**', (route) =>
+    route.fulfill({ json: [{ ...relationship(false), following: false }] }),
+  )
+  await page.route('**/api/v1/accounts/2/statuses**', (route) =>
+    route.fulfill({ json: [] }),
+  )
+
+  await page.goto('/@bob')
+  await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Mention', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
+  await expect(page.getByRole('textbox')).toHaveValue('@bob ')
+  await expect(page.getByRole('textbox')).toBeFocused()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('textbox')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Message', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'New message' })).toBeVisible()
+  await expect(page.getByRole('textbox')).toHaveValue('@bob ')
+})
+
+test('a blocked profile offers no mention or message', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: account }),
+  )
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+    route.fulfill({ json: { ...account, id: '1', username: 'alice', acct: 'alice' } }),
+  )
+  await page.route('**/api/v1/accounts/relationships**', (route) =>
+    route.fulfill({ json: [relationship(false, true)] }),
+  )
+  await page.route('**/api/v1/accounts/2/statuses**', (route) =>
+    route.fulfill({ json: [] }),
+  )
+
+  await page.goto('/@bob')
+  await expect(page.getByText(/^Blocked — they cannot follow you/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mention', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Message', exact: true })).toHaveCount(0)
+})

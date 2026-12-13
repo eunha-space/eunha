@@ -6,6 +6,7 @@ import { arrayMove } from '@dnd-kit/helpers'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
+  AtSign,
   Ban,
   Check,
   CheckCircle2,
@@ -235,6 +236,32 @@ function CopyHandleButton({ acct }: { acct: string }) {
         {copied ? <Check /> : <Copy />}
       </TooltipTrigger>
       <TooltipContent className="break-all">{handle}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+// Mention and Message sit beside Follow rather than in the menu, so that
+// writing to someone is as easy to find as following them (the
+// `profile-mention-message-buttons` divergence).
+function ProfileIconAction({
+  label,
+  onClick,
+  children,
+}: {
+  label: string
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button size="sm" variant="outline" aria-label={label} onClick={onClick} />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   )
 }
@@ -1050,11 +1077,6 @@ export default function Profile() {
       <DropdownMenuContent align="end" className="w-auto">
         {signedInOther && rel && (
           <>
-            <DropdownMenuItem
-              onClick={() => openCompose({ messageTo: account })}
-            >
-              <MessageCircle /> {t({ id: 'account.menu.message', defaultMessage: 'Message' })}
-            </DropdownMenuItem>
             {rel.following && (
               <DropdownMenuItem
                 onClick={toggleReblogs}
@@ -1379,6 +1401,22 @@ export default function Profile() {
                     <FollowButtonIcon busy={followBusy || followSettling} requested={rel.requested && !rel.following} />
                     <FollowLabel text={followLabel} />
                   </Button>
+                  {!rel.blocking && (
+                    <>
+                      <ProfileIconAction
+                        label={t({ id: 'account.menu.mention', defaultMessage: 'Mention' })}
+                        onClick={() => openCompose({ mention: account })}
+                      >
+                        <AtSign />
+                      </ProfileIconAction>
+                      <ProfileIconAction
+                        label={t({ id: 'account.menu.message', defaultMessage: 'Message' })}
+                        onClick={() => openCompose({ messageTo: account })}
+                      >
+                        <MessageCircle />
+                      </ProfileIconAction>
+                    </>
+                  )}
                   {actionsMenu}
                 </div>
                 {rel.muting && (
