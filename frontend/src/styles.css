@@ -266,6 +266,19 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* A classic scrollbar appears only once the page outgrows the window, and
+     takes its width out of the viewport when it does. A timeline that loads
+     after its frame therefore narrowed the window mid-render, and everything
+     centred on it — the reading column, and the rail and right sidebar placed
+     from `50%` — jumped sideways by the bar's width. Reserving the gutter from
+     the start keeps the middle where it is. The advanced layout never scrolls
+     the window, only its panes, so it gets the whole width back. */
+  html {
+    scrollbar-gutter: stable;
+  }
+  html[data-layout='advanced'] {
+    scrollbar-gutter: auto;
+  }
   body {
     @apply bg-background text-foreground;
   }
