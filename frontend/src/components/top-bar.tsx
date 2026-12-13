@@ -28,6 +28,7 @@ import {
 
 import { toast } from 'sonner'
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
+import { directoryHasPeople, trendsEnabled } from '@/lib/server-meta.ts'
 import { getCachedInstance, getInstance } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, switchAccount } from '../auth.ts'
 import { clearMe, getMeAccount, loadMe, type MeAccount } from '../me.ts'
@@ -181,15 +182,6 @@ function liveFeedAccess(): { local?: string; remote?: string } {
   return configuration?.timelinesAccess?.liveFeeds ?? {}
 }
 
-/**
- * Mastodon's `trendsEnabled`, from the `Setting.trends` the server writes into
- * the page, which the server also writes as off while nothing is allowed to
- * trend. A page without it (the dev server's) counts as on.
- */
-function trendsEnabled(): boolean {
-  return document.querySelector<HTMLMetaElement>('meta[name="trends-enabled"]')?.content !== 'false'
-}
-
 // The rail's rows, and those folded into the More menu, which the rail draws
 // under them and above New post. Signed out there is no More menu.
 type Nav = { rows: NavItem[]; more: NavItem[] }
@@ -225,7 +217,10 @@ function useNav(
     : { to: '/search', icon: Search, label: t(messages.search) }
   if (!token) {
     // Search is a member's: signed out, an empty Explore leaves its row out
-    // rather than offering Search instead (`no-search-for-visitors`).
+    // rather than offering Search instead (`no-search-for-visitors`). A
+    // visitor's Explore has the directory's people too, so it is offered
+    // while either has something (`people-for-visitors`).
+    const visitorExplore = trends || directoryHasPeople()
     return {
       rows: [
         // Signed out, "/" *is* the local timeline, so that row owns both paths.
@@ -233,7 +228,7 @@ function useNav(
           ? [{ to: '/local', icon: Users, label: t(messages.local), matchAlso: (p: string) => p === '/' }]
           : []),
         ...federated,
-        ...(trends ? [explore] : []),
+        ...(visitorExplore ? [{ to: '/explore', icon: Compass, label: t(messages.explore) }] : []),
         { to: '/about', icon: Info, label: t(messages.about) },
       ],
       more: [],

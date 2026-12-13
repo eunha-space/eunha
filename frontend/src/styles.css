@@ -726,28 +726,12 @@
   to { transform: translateX(286%); }
 }
 
-/* Done: the sweep runs on to the right end from where it is
-   (`--fill-left`, `--fill-from`, set by RefreshBar), or, just after a sweep
-   has left the right end, fills from the left; then the whole bar fades. 200ms of fill
-   and 250ms of fade make `FINISH_MS` in lib/refresh.ts. */
-.refresh-bar[data-finishing] > span,
-.refresh-bar-edge[data-finishing] > span {
-  left: var(--fill-left, 0%);
-  width: auto;
-  right: 0;
-  transform: none;
-  transform-origin: left;
-  animation: refresh-bar-fill 200ms ease-out both;
-}
-
+/* Done: the bar fades as it is, sweeping on, and is gone after
+   `FINISH_MS` in lib/refresh.ts. It is never filled to the end: there is no
+   end, only requests that are in. */
 .refresh-bar[data-finishing],
 .refresh-bar-edge[data-finishing] {
-  animation: refresh-bar-fade 250ms ease-in 200ms both;
-}
-
-@keyframes refresh-bar-fill {
-  from { transform: scaleX(var(--fill-from, 0)); }
-  to { transform: scaleX(1); }
+  animation: refresh-bar-fade 250ms ease-in both;
 }
 
 @keyframes refresh-bar-fade {

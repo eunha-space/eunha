@@ -169,3 +169,25 @@ test('a page opened for the first time shows the bar while it loads', async ({ p
   await expect(bar).toHaveCount(0)
   await expect(page.locator('.refresh-bar, .refresh-bar-edge')).toHaveCount(0)
 })
+
+// Going from page to page shows what the client holds, so no bar says it is
+// reloading, however long the new page's requests take.
+test('opening another page shows no bar', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 900 })
+  await signIn(page)
+  await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({ json: [post] }))
+  await page.goto('/')
+  await expect(page.getByText('still here')).toBeVisible()
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  let release: () => void = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/v1/bookmarks**', async (r) => {
+    await held
+    await r.fulfill({ json: [] })
+  })
+  await page.locator('.sidebar-frame').getByRole('link', { name: 'Saved' }).click()
+  await expect(page).toHaveURL(/\/bookmarks$/)
+  await page.waitForTimeout(300)
+  await expect(page.locator('.refresh-bar, .refresh-bar-edge')).toHaveCount(0)
+  release()
+})

@@ -53,9 +53,9 @@ export function NavigationScroll() {
     }
   }, [key, navigationType])
 
-  // Each page opened shows the bar while it loads. The page's own effects,
-  // which send its requests, have run by the time this one does.
-  useEffect(() => { loadPage() }, [location.key])
+  // The first page of the visit shows the bar while it loads. The page's own
+  // effects, which send its requests, have run by the time this one does.
+  useEffect(() => { loadPage() }, [])
 
   // `refreshPage` remounts a page with no feed on it, so it loads again.
   return (

@@ -9,7 +9,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 // arrives, so nothing blanks. A page without one is remounted
 // (`useRefreshKey`), which is all it has to load again.
 //
-// Opening a page shows the same bar while it loads (`loadPage`).
+// The first page of a visit shows the same bar while it loads (`loadPage`);
+// going from page to page does not.
 
 // `phase`: `active` while the requests are out; `finishing` while the bar
 // fills the rest of the way and fades, so it never just vanishes; `idle`
@@ -57,13 +58,13 @@ window.fetch = (input, init) => {
 const SWEEP_MS = 1100
 const MIN_MS = SWEEP_MS
 const MAX_MS = 10_000
-// How long the bar takes to fill and fade once the requests are in; kept in
-// step with `.refresh-bar[data-finishing]` in styles.css.
-export const FINISH_MS = 450
+// How long the bar takes to fade once the requests are in, sweeping on as it
+// goes; kept in step with `.refresh-bar[data-finishing]` in styles.css.
+export const FINISH_MS = 250
 let run = 0
 
-// Waits for the API requests a page sends as it renders, then fills the bar
-// and fades it.
+// Waits for the API requests a page sends as it renders, then fades the bar.
+// It is never filled: it sweeps until it has gone.
 function track(started: number, mine: number) {
   let finished = false
   const finish = () => {
@@ -94,18 +95,19 @@ export function refreshPage() {
 }
 
 /**
- * For a page just opened, the first page of a visit included: the same bar,
- * labelled as loading, while the requests the page sent as it rendered are
- * out. A page with nothing to fetch (or all of it cached) shows none, so
- * there is no flash. A reload already running keeps its bar.
+ * The first page of a visit: the same bar, labelled as loading, while the
+ * requests the page sent as it rendered are out. Only once: going from one
+ * page to another shows what the client already holds, and the bar would say
+ * something is being reloaded when nothing is. A page with nothing to fetch
+ * shows none, so there is no flash.
  */
+let loaded = false
 export function loadPage() {
-  if (state.phase === 'active') return
+  if (loaded) return
+  loaded = true
   const mine = ++run
   window.setTimeout(() => {
-    if (mine !== run) return
-    // This run has taken over from one that was fading out.
-    if (inflight === 0) { if (state.phase !== 'idle') set({ phase: 'idle' }); return }
+    if (mine !== run || inflight === 0) return
     set({ phase: 'active', reason: 'load' })
     track(Date.now(), mine)
   }, 50)

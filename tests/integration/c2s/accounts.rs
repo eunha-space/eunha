@@ -2371,6 +2371,31 @@ async fn test_get_directory() {
     );
 }
 
+/// The page tells a visitor's web client whether the local directory has
+/// anyone, as the directory would list them (`people-for-visitors`): not
+/// once nobody is discoverable, and not while the directory is off.
+#[tokio::test]
+async fn test_local_directory_has_people_follows_the_directory() {
+    let ctx = TestContext::new("directory-has-people").await;
+    ctx.api
+        .post_status(&ctx.alice_token, "hello", "public")
+        .await;
+    assert!(eunha::api::mastodon::accounts::local_directory_has_people(&ctx.state).await);
+
+    sqlx::query("UPDATE accounts SET discoverable = false WHERE domain IS NULL")
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    assert!(!eunha::api::mastodon::accounts::local_directory_has_people(&ctx.state).await);
+
+    sqlx::query("UPDATE accounts SET discoverable = true WHERE domain IS NULL")
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    crate::helpers::set_setting(&ctx.db, "profile_directory", "false").await;
+    assert!(!eunha::api::mastodon::accounts::local_directory_has_people(&ctx.state).await);
+}
+
 /// Silenced accounts are excluded from the directory (Mastodon
 /// Account.discoverable → without_silenced).
 #[tokio::test]

@@ -896,6 +896,7 @@
   "eunha.explore.links": "Links",
   "eunha.explore.no_hashtags_are_trending_yet": "No hashtags are trending yet.",
   "eunha.explore.no_links_are_trending_yet": "No links are trending yet.",
+  "eunha.explore.no_one_in_the_directory_yet": "No one is in the directory yet.",
   "eunha.explore.no_posts_are_trending_yet": "No posts are trending yet.",
   "eunha.explore.no_suggestions_yet": "No one to suggest yet. Follow a few people, and suggestions will appear here.",
   "eunha.explore.posts_this_week": "{count, plural, one {# post} other {# posts}} this week",

@@ -1224,6 +1224,31 @@ pub async fn get_directory(
     Ok(Json(batch_accounts_to_api(&state, &accounts).await))
 }
 
+/// Whether [`get_directory`] would list anyone local to a visitor: the
+/// directory is on and some local account is in it. The web client offers
+/// signed-out visitors Explore's People tab, the local directory, only then
+/// (the `people-for-visitors` divergence).
+pub async fn local_directory_has_people(state: &AppState) -> bool {
+    if !crate::settings::boolean(state, "profile_directory").await {
+        return false;
+    }
+    sqlx::query_scalar::<_, bool>(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM accounts a
+               JOIN account_stats st ON st.account_id = a.id
+               JOIN users u ON u.account_id = a.id
+               WHERE a.discoverable = true AND a.domain IS NULL
+                 AND u.approved = true AND u.confirmed_at IS NOT NULL
+                 AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
+                 AND a.silenced_at IS NULL
+                 AND a.moved_to_account_id IS NULL
+           )"#,
+    )
+    .fetch_one(&state.db)
+    .await
+    .unwrap_or(false)
+}
+
 // ── GET /api/v1/accounts (batch lookup) ──────────────────────────────────
 
 /// `AccountsController#index`: the accounts of `id[]` (`params.permit(id:
