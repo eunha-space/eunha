@@ -158,17 +158,23 @@ itself is at `/explore/posts`.
 
 Signed in, Explore also has Mastodon's **People** tab
 (`/explore/suggestions`): the member's follow suggestions from
-`/api/v2/suggestions`, each with the reason for it, a follow button and
-**Don't show again**, which removes it from their suggestions. They come from
+`/api/v2/suggestions`, grouped by the reason for them, which heads each
+group, each with a follow button and **Don't show again**, which removes it
+from their suggestions. They come from
 who is followed and active here, not from a threshold, so this tab has
 people in it even when nothing trends yet; the right sidebar's **Who to
 follow** links to it with **View all**, while the sidebar leaves Explore out.
 Signed out, the People tab lists the local [profile directory] instead, the
 most recently active first, while `profile_directory` is on and someone is in
 it; Mastodon has no People tab for visitors. The directory lists only
-discoverable accounts, so those are the people a visitor sees. While it has
-someone, the sidebar offers visitors Explore even when nothing trends.
-Without it, there is no People tab, and its address shows the posts.
+discoverable accounts, so those are the people a visitor sees, and a member
+leaves it by turning off **Feature profile and posts in discovery
+algorithms** under **Privacy and reach**. While it has someone, the sidebar
+offers visitors Explore even when nothing trends. Without it, there is no
+People tab, and its address shows the posts. An instance closed to visitors,
+in limited federation mode or with `disallow_unauthenticated_api_access`,
+never offers them the tab, as its API refuses them the directory; members
+still have theirs.
 
 | Setting                                                          | What reads it                                                                                    |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |

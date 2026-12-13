@@ -140,7 +140,8 @@ function LinkRow({ card }: { card: mastodon.v1.TrendLink }) {
 }
 
 // Why an account is suggested, in the words Mastodon's Explore uses: the
-// first of its reasons, as upstream's card shows only that one.
+// first of its reasons, as upstream's card shows only that one. Shown once
+// above each group of accounts suggested for the same reason.
 function reason(source: mastodon.v1.SuggestionSource | undefined, domain: string) {
   switch (source) {
     case 'friends_of_friends':
@@ -206,14 +207,24 @@ function Suggestions({ token }: { token: string }) {
     )
   }
   const dismissLabel = t({ id: 'follow_suggestions.dismiss', defaultMessage: "Don't show again" })
+  // Grouped by reason, each reason said once above its group rather than
+  // above every row: on a small instance nearly everyone is "Popular on …".
+  // The sort is stable, so each group keeps the server's order.
+  const why = (s: mastodon.v1.Suggestion) => reason(s.sources?.[0], domain)
+  const reasons = [...new Set(items.map(why))]
+  const grouped = [...items].sort((a, b) => reasons.indexOf(why(a)) - reasons.indexOf(why(b)))
   return (
     <div className="space-y-1">
-      {items.map(({ account, sources }) => {
+      {grouped.map((suggestion, i) => {
+        const { account } = suggestion
         const relationship = relationships[account.id]
-        const why = reason(sources?.[0], domain)
+        const heading = why(suggestion)
+        const first = i === 0 || why(grouped[i - 1]) !== heading
         return (
           <div key={account.id}>
-            {why && <div className="text-muted-foreground px-2 pt-1 text-xs">{why}</div>}
+            {heading && first && (
+              <div className={`text-muted-foreground px-2 text-xs ${i === 0 ? 'pt-1' : 'pt-4'}`}>{heading}</div>
+            )}
             <AccountRow
               account={account}
               action={

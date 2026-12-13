@@ -2898,7 +2898,9 @@ eunha = """
 Signed out, Explore's People tab (`/explore/suggestions`) lists the local \
 profile directory, the most recently active first, while `profile_directory` \
 is on and someone is in it, as the page's `directory-has-people` says. The \
-rail then offers a visitor Explore even while nothing trends."""
+rail then offers a visitor Explore even while nothing trends. An instance \
+closed to visitors (limited federation mode or \
+`disallow_unauthenticated_api_access`) offers no such tab."""
 why = """
 On a small instance the people are what a visitor can usefully explore, and \
 the directory lists only those who asked to be found."""

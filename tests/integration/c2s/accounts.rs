@@ -2396,6 +2396,43 @@ async fn test_local_directory_has_people_follows_the_directory() {
     assert!(!eunha::api::mastodon::accounts::local_directory_has_people(&ctx.state).await);
 }
 
+/// An instance closed to visitors offers them no People tab, as its API
+/// refuses them the directory, though members still have it.
+#[tokio::test]
+async fn test_local_directory_has_people_not_when_closed_to_visitors() {
+    for (label, limited) in [
+        ("directory-closed-lfm", true),
+        ("directory-closed-api", false),
+    ] {
+        let ctx = TestContext::with_instance(label, |instance| {
+            if limited {
+                instance.limited_federation_mode = true;
+            } else {
+                instance.disallow_unauthenticated_api_access = true;
+            }
+        })
+        .await;
+        ctx.api
+            .post_status(&ctx.alice_token, "hello", "public")
+            .await;
+        assert!(!eunha::api::mastodon::accounts::local_directory_has_people(&ctx.state).await);
+        assert_eq!(
+            ctx.api
+                .get("/api/v1/directory?local=true", None)
+                .await
+                .status(),
+            StatusCode::UNAUTHORIZED,
+        );
+        assert_eq!(
+            ctx.api
+                .get("/api/v1/directory?local=true", Some(&ctx.alice_token))
+                .await
+                .status(),
+            StatusCode::OK,
+        );
+    }
+}
+
 /// Silenced accounts are excluded from the directory (Mastodon
 /// Account.discoverable → without_silenced).
 #[tokio::test]
