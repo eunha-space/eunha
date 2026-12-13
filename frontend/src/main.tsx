@@ -99,6 +99,7 @@ import Wrapstodon from './pages/Wrapstodon.tsx'
 import { ThemeProvider } from './components/theme-provider.tsx'
 import { bootLocale, LocaleProvider } from './i18n.tsx'
 import { ComposeModalProvider } from './components/compose-modal.tsx'
+import { KeyboardShortcuts } from '@/components/keyboard-shortcuts.tsx'
 import { InteractionDialogProvider } from './components/interaction-dialog.tsx'
 import { Toaster } from './components/ui/sonner.tsx'
 import { getToken } from './auth.ts'
@@ -275,6 +276,7 @@ function Root() {
       <InteractionDialogProvider>
         <SiteBackground />
         <NavigationScroll />
+        <KeyboardShortcuts />
         <TermsOfServiceInterstitial />
         <Toaster />
       </InteractionDialogProvider>

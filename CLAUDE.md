@@ -86,6 +86,8 @@ Running an instance:
     favourites with an emoji, how they federate, and Pleroma's API for them.
  -  *docs/operating/long-posts.md*: how much of a post's text the web client
     draws before **Read more**, everywhere a post appears.
+ -  *docs/operating/keyboard-shortcuts.md*: the web client's keyboard
+    shortcuts, X's rather than Mastodon's.
  -  *docs/operating/remote-replies.md*: fetching remote threads' replies,
     and async refreshes (`Mastodon-Async-Refresh`).
  -  *docs/operating/terms-of-service.md*: terms of service versions, their

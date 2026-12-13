@@ -1853,6 +1853,17 @@ since = "4.7.3"
 reviewed_for = "5.0.0"
 
 [[divergence]]
+id = "web-keyboard-shortcuts"
+kind = "behaviour"
+summary = "The web client's keyboard shortcuts are X's"
+mastodon = "The web client's hotkeys: `?` help, `s` or `/` search, `n` new post, `1`–`9` columns, `j`/`k` move, `r` reply, `f` favourite, `b` boost, `q` quote, `m` mention, `Enter` or `o` open, `p` profile, `x` content warning, `h` sensitive media, `e` media, `t` translate, and `g` with `h`, `e`, `n`, `l`, `t`, `d`, `s`, `f`, `u`, `b`, `m` or `r` to go to a page."
+eunha = "The web client uses X's keys: `n` new post, `m` new message, `/` search, `.` load new posts, `?` help, `j`/`k` move, `Enter` open, `o` media, `i` messages, `l` favourite, `r` reply, `t` boost or quote, `s` copy link, `b` bookmark, `u` mute and `x` block the author, and `g` with `h`, `e`, `n`, `p`, `i`, `m`, `b`, `t`, `s`, `d` or `u` to go to a page."
+why = "Most people who come to the fediverse already know X's keys, and several of Mastodon's mean something else on X (`b`, `m`, `o`, `t`, `x`), so following X keeps their habits working."
+evidence = "frontend/e2e/keyboard-shortcuts.spec.ts"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
 id = "web-search-progress-steps"
 kind = "behaviour"
 summary = "The web client searches in parts and shows each part's progress"

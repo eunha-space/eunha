@@ -319,9 +319,13 @@ export function Compose({
   }, [messageTo?.id])
 
   // A draft that starts with text, such as a mention from a profile, is
-  // written after it.
+  // written after it. An empty one takes the caret too, so a post opened
+  // with N (`KeyboardShortcuts`) or the New post button can be typed at
+  // once, as Mastodon's composer is; on a touch screen only one with text,
+  // which would otherwise throw the keyboard up over the page.
   useEffect(() => {
-    if (!initialText || replyTo || messageTo) return
+    if (replyTo || messageTo) return
+    if (!initialText && window.matchMedia?.('(pointer: coarse)').matches) return
     requestAnimationFrame(() => {
       const el = textareaRef.current
       if (!el) return

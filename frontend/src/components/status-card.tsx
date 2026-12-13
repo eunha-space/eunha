@@ -33,6 +33,7 @@ import {
   getStatusSource,
   setFollow,
   setMute,
+  setBlock,
   getTranslationLanguages,
   translateStatus,
   setBookmark,
@@ -91,6 +92,7 @@ import { PostContent } from '@/components/post-content.tsx'
 import { RollingCount } from '@/components/rolling-count.tsx'
 import { useTurnedOn } from '@/lib/motion.ts'
 import { ReactButton, ReactionBar } from '@/components/reactions.tsx'
+import { usePostShortcuts } from '@/lib/post-shortcuts.ts'
 
 import { useTagFollow } from '../hooks/use-tag-follow.ts'
 import { currentLocale, t } from '@/i18n.tsx'
@@ -434,6 +436,9 @@ export function StatusCard({
   const [editLanguage, setEditLanguage] = useState('')
   const [saving, setSaving] = useState(false)
   const [reporting, setReporting] = useState(false)
+  const [confirmingBlock, setConfirmingBlock] = useState(false)
+  const [blocking, setBlocking] = useState(false)
+  const [boostOpen, setBoostOpen] = useState(false)
   const [revoking, setRevoking] = useState(false)
   const [showFiltered, setShowFiltered] = useState(false)
   const [translation, setTranslation] = useState<StatusTranslation | null>(null)
@@ -597,6 +602,7 @@ export function StatusCard({
   // reader; opening the boost menu fetches it, as Mastodon's
   // `BoostOrQuoteMenu` does, so its Quote item can say what it should.
   const onBoostMenuOpenChange = (open: boolean) => {
+    setBoostOpen(open)
     if (open && token && !status.quoteApproval) {
       getStatus(status.id, token).then(setStatus).catch(() => {})
     }
@@ -667,6 +673,65 @@ export function StatusCard({
   const boostPops = useTurnedOn(status.reblogged ?? false)
   const boostMenuLabel = boostMenuDisabled ? t({ id: 'status.all_disabled', defaultMessage: 'Boosts and quotes are disabled' }) : t({ id: 'status.reblog_or_quote', defaultMessage: 'Boost or quote' })
 
+  const reply = () =>
+    !token
+      ? interactRemotely('reply')
+      : onReply
+        ? onReply(status)
+        : navigate(threadPath)
+  const favourite = () =>
+    token
+      ? void act(() => setFavourite(token, status.id, !status.favourited))
+      : interactRemotely('favourite')
+  // The keyboard shortcuts' Mute and Block are the author's, as X's are; a
+  // shortcut only mutes, as the menu's row would for an account not yet
+  // muted, and blocking asks first, as the profile's Block does.
+  const muteAuthor = async () => {
+    if (!token || isOwn) return
+    try {
+      rememberRelationship(await setMute(status.account.id, token, true))
+      toast.success(t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: status.account.acct }))
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
+  }
+  const blockAuthor = async () => {
+    if (!token || isOwn || blocking) return
+    setBlocking(true)
+    try {
+      rememberRelationship(await setBlock(status.account.id, token, true))
+      toast.success(t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or', defaultMessage: 'Blocked @{acct}. They cannot follow you or see your posts, and any follow between you is undone.' }, { acct: status.account.acct }))
+    } catch (e) {
+      toast.error(errorMessage(e))
+    } finally {
+      setBlocking(false)
+      setConfirmingBlock(false)
+    }
+  }
+  const postEl = useRef<HTMLDivElement | null>(null)
+  const postRef = usePostShortcuts({
+    like: favourite,
+    reply,
+    repost: () => {
+      if (!token) interactRemotely('reblog')
+      else if (!busy && !boostMenuDisabled) onBoostMenuOpenChange(true)
+    },
+    share: () => void copyOriginalLink(),
+    bookmark: () => {
+      if (token) void act(() => setBookmark(token, status.id, !status.bookmarked))
+    },
+    mute: () => void muteAuthor(),
+    block: () => {
+      if (token && !isOwn) setConfirmingBlock(true)
+    },
+    open: () => navigate(threadPath),
+    media: () => postEl.current?.querySelector<HTMLElement>('[data-media-open]')?.click(),
+  })
+  const setPostEl = (el: HTMLDivElement | null) => {
+    postEl.current = el
+    return postRef(el)
+  }
+
   if (deleted) return null
 
   const filterMatches = filterContext
@@ -694,7 +759,12 @@ export function StatusCard({
     .map((r) => r.filter.title)
 
   return (
-    <Card className="gap-0 rounded-none border-0 bg-transparent py-0 shadow-none ring-0">
+    <Card
+      ref={setPostEl}
+      data-post=""
+      tabIndex={-1}
+      className="focus-visible:ring-ring gap-0 scroll-mt-16 rounded-none border-0 bg-transparent py-0 shadow-none ring-0 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+    >
       <CardContent className="space-y-1.5 px-3 py-3 sm:px-4">
         {boostedBy && (
           <p className="text-muted-foreground flex items-center gap-1 text-xs">
@@ -978,13 +1048,7 @@ export function StatusCard({
             icon={<Reply />}
             count={counted ? status.repliesCount : undefined}
             label={t({ id: 'status.reply', defaultMessage: 'Reply' })}
-            onClick={() =>
-              !token
-                ? interactRemotely('reply')
-                : onReply
-                  ? onReply(status)
-                  : navigate(threadPath)
-            }
+            onClick={reply}
           />
           {!token ? (
             <ActionButton
@@ -1000,7 +1064,7 @@ export function StatusCard({
             // Boosting asks first, and offers quoting beside it, as
             // Mastodon's `BoostButton` does, with its labels.
             <span className="flex items-center">
-            <DropdownMenu onOpenChange={onBoostMenuOpenChange}>
+            <DropdownMenu open={boostOpen} onOpenChange={onBoostMenuOpenChange}>
               <DropdownMenuTrigger
                 disabled={busy || boostMenuDisabled}
                 render={
@@ -1108,6 +1172,24 @@ export function StatusCard({
                 }}
               >
                 {t({ id: 'confirmations.revoke_quote.confirm', defaultMessage: 'Remove post' })}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+      {confirmingBlock && (
+        <AlertDialog open onOpenChange={setConfirmingBlock}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t({ id: 'eunha.profile.block_title', defaultMessage: 'Block @{acct}?' }, { acct: status.account.acct })}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t({ id: 'eunha.profile.they_will_not_be_able_to', defaultMessage: 'They will not be able to follow you or see your posts, and you will not see theirs. Any follow between you is undone now, and unblocking later does not restore it.' })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={blocking}>{t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" disabled={blocking} onClick={() => void blockAuthor()}>
+                {blocking ? t({ id: 'eunha.common.blocking', defaultMessage: 'Blocking…' }) : t({ id: 'account.block_short', defaultMessage: 'Block' })}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

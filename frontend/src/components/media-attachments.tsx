@@ -24,6 +24,7 @@ function ImageItem({ m, onOpen, disabled }: {
   return (
     <Button variant="ghost" disabled={disabled || !full}
       aria-label={m.description ? t({ id: 'eunha.media_attachments.view_image', defaultMessage: 'View image: {description}' }, { description: m.description }) : t({ id: 'eunha.media_attachments.view_image_attachment', defaultMessage: 'View image attachment' })}
+      data-media-open=""
       onClick={event => onOpen(event.currentTarget)}
       className="relative block h-full w-full overflow-hidden rounded-none p-0">
       {m.blurhash && !settled && (
