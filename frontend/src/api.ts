@@ -656,6 +656,24 @@ export function getTrendingLinks(
   return restClient(token).v1.trends.links.list()
 }
 
+// Who to follow, as Mastodon's Explore asks for them: one page of up to 40,
+// each with the reasons it is suggested. `/api/v2/suggestions` does not
+// paginate, so there is nothing to scroll for.
+export async function getSuggestions(token: string): Promise<mastodon.v1.Suggestion[]> {
+  return restClient(token).v2.suggestions.list({ limit: 40 })
+}
+
+// "Don't show again": the account is left out of this member's suggestions.
+// masto types the call as taking a body it has no use for, so it is asked for
+// directly.
+export async function dismissSuggestion(id: string, token: string): Promise<void> {
+  const res = await fetch(`${window.location.origin}/api/v1/suggestions/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+}
+
 export async function getPublicTimeline(
   local: boolean,
   token?: string,

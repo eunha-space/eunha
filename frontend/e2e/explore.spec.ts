@@ -45,3 +45,56 @@ test('explore shows trends to a signed-out visitor, one endpoint per tab', async
   await expect(page.getByText('No links are trending yet.')).toBeVisible()
   expect(new Set(called)).toEqual(new Set(['statuses', 'tags', 'links']))
 })
+
+const acct = (id: string, a: string, n: string) => ({
+  id, acct: a, username: a.split('@')[0], display_name: n, avatar: '', avatar_static: '',
+  emojis: [], fields: [], url: '', note: '', locked: false,
+})
+
+// People is a member's tab, as in Mastodon: an instance too small for anything
+// to trend still has people to suggest. A dismissed one goes from the list at
+// once and is told to the server.
+test('a member finds people to follow under Explore, and can dismiss one', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+  await page.route('**/api/v1/trends/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v2/suggestions**', (r) =>
+    r.fulfill({
+      json: [
+        { source: 'global', sources: ['friends_of_friends'], account: acct('5', 'sohu@seoul.earth', 'Sohu') },
+        { source: 'staff', sources: ['featured'], account: acct('6', 'mira', 'Mira') },
+      ],
+    }))
+  await page.route('**/api/v1/accounts/relationships**', (r) =>
+    r.fulfill({
+      json: ['5', '6'].map((id) => ({ id, following: false, followed_by: false, requested: false })),
+    }))
+  const dismissed: string[] = []
+  await page.route('**/api/v1/suggestions/*', (r) => {
+    dismissed.push(`${r.request().method()} ${new URL(r.request().url()).pathname}`)
+    return r.fulfill({ json: {} })
+  })
+
+  await page.goto('/explore')
+  await page.getByRole('link', { name: 'People' }).click()
+  await expect(page).toHaveURL(/\/explore\/suggestions$/)
+  await expect(page.getByText('Popular among people you follow')).toBeVisible()
+  await expect(page.getByText(/^Hand-picked by the .+ team$/)).toBeVisible()
+  await expect(page.getByRole('link', { name: /Sohu/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Follow' })).toHaveCount(2)
+
+  await page.getByRole('button', { name: "Don't show again" }).first().click()
+  await expect(page.getByRole('link', { name: /Sohu/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Mira/ })).toBeVisible()
+  await expect.poll(() => dismissed).toEqual(['DELETE /api/v1/suggestions/5'])
+})
+
+test('a signed-out visitor has no People tab', async ({ page }) => {
+  await page.route('**/api/v1/trends/**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/explore/suggestions')
+  await expect(page.getByText('No posts are trending yet.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'People' })).toHaveCount(0)
+})

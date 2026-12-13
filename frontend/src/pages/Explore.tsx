@@ -1,9 +1,18 @@
 import { PageHeader } from '@/components/page-header.tsx'
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
+import { X } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
-import { getTrendingLinks, getTrendingStatuses, getTrendingTags } from '../api.ts'
+import {
+  dismissSuggestion,
+  getCachedInstance,
+  getRelationships,
+  getSuggestions,
+  getTrendingLinks,
+  getTrendingStatuses,
+  getTrendingTags,
+} from '../api.ts'
 import { getToken } from '../auth.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
@@ -11,7 +20,10 @@ import { StatusCard } from '@/components/status-card.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { cn } from '@/lib/utils.ts'
-import { FeedSkeleton, RowsSkeleton, TagsSkeleton } from '@/components/skeletons.tsx'
+import { AccountRow } from '@/components/account-row.tsx'
+import { FollowButton } from '@/components/follow-button.tsx'
+import { Button } from '@/components/ui/button.tsx'
+import { AccountListSkeleton, FeedSkeleton, RowsSkeleton, TagsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
 const tab =
@@ -20,7 +32,7 @@ const cls = ({ isActive }: { isActive: boolean }) =>
   cn(tab, isActive && 'border-primary text-foreground')
 
 // Each pane owns its own paginator, and only the one on screen is mounted —
-// so switching tabs fetches that tab rather than all three on arrival, and
+// so switching tabs fetches that tab rather than all of them on arrival, and
 // leaving one drops its feed instead of holding a stale page.
 function Pane<T>({
   open,
@@ -126,14 +138,124 @@ function LinkRow({ card }: { card: mastodon.v1.TrendLink }) {
   )
 }
 
+// Why an account is suggested, in the words Mastodon's Explore uses: the
+// first of its reasons, as upstream's card shows only that one.
+function reason(source: mastodon.v1.SuggestionSource | undefined, domain: string) {
+  switch (source) {
+    case 'friends_of_friends':
+      return t({ id: 'follow_suggestions.friends_of_friends_longer', defaultMessage: 'Popular among people you follow' })
+    case 'similar_to_recently_followed':
+      return t({ id: 'follow_suggestions.similar_to_recently_followed_longer', defaultMessage: 'Similar to profiles you recently followed' })
+    case 'featured':
+      return t({ id: 'follow_suggestions.featured_longer', defaultMessage: 'Hand-picked by the {domain} team' }, { domain })
+    case 'most_followed':
+    case 'most_interactions':
+      return t({ id: 'follow_suggestions.popular_suggestion_longer', defaultMessage: 'Popular on {domain}' }, { domain })
+    default:
+      return null
+  }
+}
+
+// People to follow, for a member: Mastodon's Explore → People. On an instance
+// too small for anything to trend this is the tab with something in it, since
+// suggestions come from who is followed and active here rather than from a
+// threshold. One page, as `/api/v2/suggestions` has no more.
+function Suggestions({ token }: { token: string }) {
+  const [items, setItems] = useState<mastodon.v1.Suggestion[] | null>(null)
+  const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>({})
+  const [error, setError] = useState<string | null>(null)
+  const domain = getCachedInstance()?.domain ?? window.location.host
+
+  useEffect(() => {
+    let cancelled = false
+    getSuggestions(token)
+      .then(async (suggestions) => {
+        if (cancelled) return
+        setItems(suggestions)
+        if (!suggestions.length) return
+        try {
+          const found = await getRelationships(suggestions.map((s) => s.account.id), token)
+          if (!cancelled) setRelationships(Object.fromEntries(found.map((r) => [r.id, r])))
+        } catch {
+          // No follow buttons, then; the people still show.
+        }
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setError(e instanceof Error ? e.message : String(e))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [token])
+
+  // Dropped from the list at once, as upstream's card is; a failure to record
+  // it only means the account may come back next time.
+  const dismiss = (id: string) => {
+    setItems((list) => list?.filter((s) => s.account.id !== id) ?? null)
+    dismissSuggestion(id, token).catch(() => {})
+  }
+
+  if (error) return <p className="text-destructive text-sm">{error}</p>
+  if (items === null) return <AccountListSkeleton />
+  if (!items.length) {
+    return (
+      <p className="text-muted-foreground text-sm">
+        {t({ id: 'eunha.explore.no_suggestions_yet', defaultMessage: 'No one to suggest yet. Follow a few people, and suggestions will appear here.' })}
+      </p>
+    )
+  }
+  const dismissLabel = t({ id: 'follow_suggestions.dismiss', defaultMessage: "Don't show again" })
+  return (
+    <div className="space-y-1">
+      {items.map(({ account, sources }) => {
+        const relationship = relationships[account.id]
+        const why = reason(sources?.[0], domain)
+        return (
+          <div key={account.id}>
+            {why && <div className="text-muted-foreground px-2 pt-1 text-xs">{why}</div>}
+            <AccountRow
+              account={account}
+              action={
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={dismissLabel}
+                    title={dismissLabel}
+                    onClick={() => dismiss(account.id)}
+                  >
+                    <X aria-hidden />
+                  </Button>
+                  {relationship && (
+                    <FollowButton
+                      account={account}
+                      relationship={relationship}
+                      token={token}
+                      onChange={(r) => setRelationships((all) => ({ ...all, [r.id]: r }))}
+                    />
+                  )}
+                </div>
+              }
+            />
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function Explore() {
   const pathname = useLocation().pathname
   const token = getToken()
+  // People is a member's tab, as in Mastodon: suggestions are for someone.
+  // Signed out, its address shows the posts instead.
   const pane = pathname.endsWith('/tags')
     ? 'tags'
     : pathname.endsWith('/links')
       ? 'links'
-      : 'statuses'
+      : pathname.endsWith('/suggestions') && token
+        ? 'suggestions'
+        : 'statuses'
 
   return (
     <div className="page-frame">
@@ -146,20 +268,27 @@ export default function Explore() {
         <NavLink to="/explore/tags" className={cls}>
           {t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' })}
         </NavLink>
+        {token && (
+          <NavLink to="/explore/suggestions" className={cls}>
+            {t({ id: 'explore.suggested_follows', defaultMessage: 'People' })}
+          </NavLink>
+        )}
         <NavLink to="/explore/links" className={cls}>
           {t({ id: 'eunha.explore.links', defaultMessage: 'Links' })}
         </NavLink>
       </nav>
 
       {/*
-        `key` is what makes switching tabs fetch. All three branches render the
+        `key` is what makes switching tabs fetch. The trend branches all render the
         same component type in the same position, so without it React keeps the
         instance and only swaps props — and since the props a hook closes over
         live in refs, the paginator would go on showing the previous tab's
         items, having never asked for these. The pane is in `deps` for the same
         reason, so the effect is right even without the remount.
       */}
-      {pane === 'tags' ? (
+      {pane === 'suggestions' && token ? (
+        <Suggestions token={token} />
+      ) : pane === 'tags' ? (
         <Pane<mastodon.v1.Tag>
           key={pane}
           open={() => getTrendingTags(token ?? undefined)}
