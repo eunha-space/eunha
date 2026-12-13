@@ -95,6 +95,7 @@ const messages = defineMessages({
   moderation: { id: 'navigation_bar.administration', defaultMessage: 'Administration' },
   about: { id: 'column.about', defaultMessage: 'About' },
   footerAbout: { id: 'footer.about', defaultMessage: 'About' },
+  footerPrivacyPolicy: { id: 'footer.privacy_policy', defaultMessage: 'Privacy policy' },
   more: { id: 'eunha.navigation_bar.more', defaultMessage: 'More' },
   morePlaces: { id: 'eunha.navigation.more_places', defaultMessage: 'More places' },
   newPost: { id: 'tabs_bar.publish', defaultMessage: 'New post' },
@@ -510,9 +511,10 @@ function AccountCard({
   )
 }
 
-// The server's name and its About page, under everything else. Signed in it
-// is inset to line up with the account card's avatar; signed out, with the
-// edge of the controls above it.
+// The server's name, its About page and its privacy policy, under everything
+// else; the right sidebar does not repeat them. Signed in it is inset to line
+// up with the account card's avatar; signed out, with the edge of the controls
+// above it.
 function RailFooter({
   domain,
   inset = true,
@@ -527,6 +529,9 @@ function RailFooter({
       <span className="truncate">{domain}</span>
       <Link to="/about" onClick={onNavigate} className="no-underline hover:underline">
         <FormattedMessage {...messages.footerAbout} />
+      </Link>
+      <Link to="/privacy-policy" onClick={onNavigate} className="no-underline hover:underline">
+        <FormattedMessage {...messages.footerPrivacyPolicy} />
       </Link>
     </p>
   )
@@ -817,7 +822,6 @@ function TopBarInner({
       {wide && (
         <RightSidebar
           token={token}
-          domain={domain}
           local={canViewFeed(!!token, account, access.local)}
           federated={canViewFeed(!!token, account, access.remote)}
         />

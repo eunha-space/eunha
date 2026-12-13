@@ -29,7 +29,9 @@ test('about renders only the sections the instance actually publishes', async ({
   await expect(page.getByText('Closed — new accounts are by invitation only.')).toBeVisible()
   await expect(page.getByText('4 people have posted in the last month.')).toBeVisible()
 
-  await expect(page.getByRole('link', { name: 'Privacy policy' })).toBeVisible()
+  // The rail's footer links the privacy policy too; this is the page's own.
+  const policies = page.locator('section').filter({ hasText: 'Policies' })
+  await expect(policies.getByRole('link', { name: 'Privacy policy' })).toBeVisible()
   // No `urls.terms_of_service`: nothing has been published.
   await expect(page.getByRole('link', { name: 'Terms of service' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Rules' })).toHaveCount(0)

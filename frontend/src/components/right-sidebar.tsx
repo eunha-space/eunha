@@ -101,12 +101,10 @@ export function useRightSidebar(): boolean {
 
 export function RightSidebar({
   token,
-  domain,
   local,
   federated,
 }: {
   token: string | null
-  domain: string
   /** Whether this viewer may read the local and federated feeds. */
   local: boolean
   federated: boolean
@@ -267,16 +265,6 @@ export function RightSidebar({
           </Link>
         </section>
       )}
-
-      <p className="right-sidebar-footer text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 px-3 text-xs">
-        <span>{domain}</span>
-        <Link to="/about" className="no-underline hover:underline">
-          {t({ id: 'footer.about', defaultMessage: 'About' })}
-        </Link>
-        <Link to="/privacy-policy" className="no-underline hover:underline">
-          {t({ id: 'footer.privacy_policy', defaultMessage: 'Privacy policy' })}
-        </Link>
-      </p>
     </aside>
   )
 }
