@@ -91,8 +91,10 @@ Mastodon's web client, the sidebar shows it only while the `trends` setting is
 on. Unlike Mastodon's, it also leaves Explore out while nothing is allowed to
 trend: on a small instance few things reach the trend thresholds, and the
 page would be empty. Either way, for a member Search takes its place and
-leaves the **More** menu; signed out, nothing takes its place, since eunha
-offers visitors no Search, in the rail or as the wide window's search box.
+leaves the **More** menu. Signed out, nothing takes its place, since eunha
+offers visitors no Search, in the rail or as the wide window's search box,
+and a visitor still has Explore while the profile directory has someone in it
+(see People, below).
 `/explore` itself still answers. Explore comes back on the next page load
 after a trend is allowed, which the five-minute rescoring decides.
 
@@ -108,7 +110,12 @@ Signed in, Explore also has Mastodon's **People** tab
 who is followed and active here, not from a threshold, so this tab has
 people in it even when nothing trends yet; the right sidebar's **Who to
 follow** links to it with **View all**, while the sidebar leaves Explore out.
-Signed out, there is no People tab, and its address shows the posts.
+Signed out, the People tab lists the local [profile directory] instead, the
+most recently active first, while `profile_directory` is on and someone is in
+it; Mastodon has no People tab for visitors. The directory lists only
+discoverable accounts, so those are the people a visitor sees. While it has
+someone, the sidebar offers visitors Explore even when nothing trends.
+Without it, there is no People tab, and its address shows the posts.
 
 | Setting                                                          | What reads it                                                                                    |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -170,6 +177,8 @@ eunha yet: `theme` (Mastodon 4.7 has only the default), `landing_page`,
 CAPTCHA). The web client's settings form offers neither `theme`, which has
 one choice, nor the mascot, which Mastodon draws in its advanced interface and
 eunha's has no place for; the API still takes both.
+
+[profile directory]: https://docs.joinmastodon.org/methods/directory/
 
 ### Settings and the instance configuration
 

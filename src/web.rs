@@ -650,6 +650,13 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
     head.push_str(&format!(
         r#"<meta name="trends-enabled" content="{trends}" />"#
     ));
+    // Whether the local directory has anyone in it: a visitor's Explore has
+    // a People tab, and the rail offers Explore, then too
+    // (`people-for-visitors`).
+    let directory = crate::api::mastodon::accounts::local_directory_has_people(state).await;
+    head.push_str(&format!(
+        r#"<meta name="directory-has-people" content="{directory}" />"#
+    ));
     let favicon = crate::site_uploads::find(state, "favicon")
         .await
         .ok()

@@ -122,3 +122,31 @@ test('with nothing anywhere, explore opens on Posts', async ({ page }) => {
   await expect(page).toHaveURL(/\/explore\/posts$/)
   await expect(page.getByText('No posts are trending yet.')).toBeVisible()
 })
+
+// Mastodon has no People tab for a visitor; eunha's lists the local
+// directory while it has anyone in it, so on an instance where nothing
+// trends the rail still offers Explore, and Explore opens on the people.
+test('a visitor finds the local directory under People', async ({ page }) => {
+  await page.route((url) => url.pathname === '/explore', async (r) => {
+    const response = await r.fetch()
+    const body = (await response.text()).replace(
+      '</head>',
+      '<meta name="trends-enabled" content="false" /><meta name="directory-has-people" content="true" /></head>',
+    )
+    await r.fulfill({ response, body })
+  })
+  await page.route('**/api/v1/trends/**', (r) => r.fulfill({ json: [] }))
+  const asked: string[] = []
+  await page.route('**/api/v1/directory*', (r) => {
+    asked.push(new URL(r.request().url()).search)
+    return r.fulfill({ json: [acct('7', 'jun', 'Jun')] })
+  })
+
+  await page.goto('/explore')
+  await expect(page).toHaveURL(/\/explore\/suggestions$/)
+  await expect(page.locator('aside.sidebar-frame').getByRole('link', { name: 'Explore' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Jun/ })).toBeVisible()
+  // No follow button for someone who cannot follow.
+  await expect(page.getByRole('button', { name: 'Follow' })).toHaveCount(0)
+  expect(asked.some((q) => q.includes('local=true') && q.includes('order=active'))).toBe(true)
+})
