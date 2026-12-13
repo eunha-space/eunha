@@ -28,6 +28,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar.tsx'
+import { LanguageButton } from '@/components/language-menu.tsx'
 import { ModeToggle } from '@/components/mode-toggle.tsx'
 import { t } from '@/i18n.tsx'
 
@@ -191,10 +192,12 @@ function AdminNav() {
           )}
         </nav>
       </SidebarContent>
-      {/* The reading side keeps the theme in its account menu, which this
-          window has none of. */}
-      <SidebarFooter className="border-t">
+      {/* The reading side keeps the theme and the language in its account
+          menu, which this window has none of; here they sit as a visitor's
+          do in the rail. */}
+      <SidebarFooter className="flex-row items-center gap-2 border-t">
         <ModeToggle />
+        <LanguageButton />
       </SidebarFooter>
     </Sidebar>
   )

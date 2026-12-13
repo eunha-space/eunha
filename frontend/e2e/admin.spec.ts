@@ -468,4 +468,9 @@ test('the administration opens on the dashboard, with every section beside it', 
   // The theme is switched here too, as the account menu does elsewhere.
   await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).click()
   await expect(page.locator('html')).toHaveClass(/dark/)
+  // And the language.
+  await page.getByRole('button', { name: 'Language' }).click()
+  await page.getByRole('menuitemradio', { name: /한국어/ }).click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
+  await expect(page.getByRole('link', { name: '대시보드' })).toBeVisible()
 })

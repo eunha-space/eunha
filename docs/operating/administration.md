@@ -11,7 +11,7 @@ Mastodon's controllers write. The web client's administration pages under
 `/admin` are built on them. They have a window of their own rather than the
 reading column: a bar across the top with the way back, every section the
 role may open down the side, which a filter narrows to the pages it names,
-with the light, dark and system theme switch at its foot, and the page across
+with the theme switch and the language at its foot, and the page across
 the rest. `/admin` is the dashboard; a role without
 `view_dashboard` goes on to the first section it may open. They are recorded as
 `server-administration-rest-api` in *divergences.toml*; no Mastodon client
