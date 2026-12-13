@@ -7,6 +7,7 @@ import { getFollowedTags, setTagFollow } from '../api.ts'
 import { beginLogin, getActiveAccountId, getToken } from '../auth.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { TagsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -99,7 +100,7 @@ export default function FollowedTags() {
   return (
     <div className="page-frame">
       <TopBar />
-      <h1 className="mb-4 text-xl font-bold">{t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' })}</h1>
+      <PageHeader title={t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' })} />
       {token ? (
         <FollowedTagList key={getActiveAccountId()} token={token} />
       ) : (

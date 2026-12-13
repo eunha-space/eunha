@@ -672,8 +672,9 @@
   }
 }
 
-/* `RefreshBar`: a 2px mint bar across the top of the reading column while
-   the page reloads after its rail row is clicked again. */
+/* `RefreshBar`: a 2px mint bar while the page reloads after its rail row is
+   clicked again. This one runs across the top of the reading column, for a
+   page with no header to draw it on. */
 .refresh-bar {
   position: fixed;
   top: 0;
@@ -725,6 +726,19 @@
   to { transform: translateX(286%); }
 }
 
+/* Done: the bar fades as it is, sweeping on, and is gone after
+   `FINISH_MS` in lib/refresh.ts. It is never filled to the end: there is no
+   end, only requests that are in. */
+.refresh-bar[data-finishing],
+.refresh-bar-edge[data-finishing] {
+  animation: refresh-bar-fade 250ms ease-in both;
+}
+
+@keyframes refresh-bar-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
 @media (min-width: 768px) {
   .refresh-bar {
     left: max(50% - 21rem, 15.75rem);
@@ -741,9 +755,8 @@
   margin-inline: calc(var(--frame-gutter, 0px) * -1);
 }
 
-/* A profile's header image takes the top gutter too, so it meets the frame's
-   top edge on a wide screen and the small-screen header's rule on a narrow
-   one, whose bottom margin this cancels. */
+/* A profile's header image takes the gap above it too, so it meets the rule
+   of the page header over it, whose bottom margin this cancels. */
 .page-frame .frame-bleed-top {
   margin-top: calc(var(--frame-gutter, 0px) * -1);
 }
@@ -753,11 +766,6 @@
    since each carries its own padding. The margin stays for body text. */
 .page-rule:has(+ * > .timeline-stack:first-child, + * > [role='status']:first-child > .timeline-stack) {
   margin-bottom: 0;
-}
-
-/* `PageHeader`'s bar: in the middle of the 0.5rem gap below the heading. */
-.refresh-bar-edge.refresh-bar-gap {
-  bottom: calc(-0.25rem - 1px);
 }
 
 /* Small motions (`lib/motion.ts`): each is played by an element added for

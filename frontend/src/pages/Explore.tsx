@@ -1,4 +1,4 @@
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageHeader, PageTabs } from '@/components/page-header.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
@@ -315,7 +315,7 @@ export default function Explore() {
     <div className="page-frame">
       <TopBar />
       <PageHeader title={t({ id: 'tabs_bar.explore', defaultMessage: 'Explore' })} rule={false} />
-      <nav className="frame-bleed mb-2 flex gap-1 border-b px-3">
+      <PageTabs>
         {/* `/explore/posts`, Mastodon's other address for it: `/explore`
             itself goes on to whichever tab has something. */}
         <NavLink to="/explore/posts" className={cls}>
@@ -332,7 +332,7 @@ export default function Explore() {
         <NavLink to="/explore/links" className={cls}>
           {t({ id: 'eunha.explore.links', defaultMessage: 'Links' })}
         </NavLink>
-      </nav>
+      </PageTabs>
 
       {/*
         `key` is what makes switching tabs fetch. The trend branches all render the

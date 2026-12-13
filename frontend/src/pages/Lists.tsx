@@ -9,6 +9,7 @@ import { AccountRow } from '@/components/account-row.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
@@ -41,7 +42,7 @@ function ListIndex({ token }: { token: string }) {
 
   return (
     <>
-      <h1 className="text-xl font-bold">{t({ id: 'column.lists', defaultMessage: 'Lists' })}</h1>
+      <PageHeader title={t({ id: 'column.lists', defaultMessage: 'Lists' })} />
       <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void create() }}>
         <Input value={title} aria-label={t({ id: 'eunha.lists.list_name', defaultMessage: 'List name' })} placeholder={t({ id: 'eunha.lists.list_name', defaultMessage: 'List name' })} maxLength={100}
           onChange={(event) => setTitle(event.target.value)} />
@@ -92,13 +93,17 @@ function ListDetail({ id, token }: { id: string; token: string }) {
     setRevision((value) => value + 1)
   })
 
-  if (!list) return error ? <p role="alert">{t({ id: 'eunha.lists.could_not_load_this_list', defaultMessage: 'Could not load this list.' })}</p> : <FeedSkeleton />
+  // The header is there from the start, with the list's own name once known,
+  // so the refresh bar and what is under it have somewhere to sit meanwhile.
+  if (!list) return <>
+    <PageHeader title={t({ id: 'column.lists', defaultMessage: 'Lists' })} back="/lists" />
+    {error ? <p role="alert">{t({ id: 'eunha.lists.could_not_load_this_list', defaultMessage: 'Could not load this list.' })}</p> : <FeedSkeleton />}
+  </>
   return (
     <>
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="min-w-0 flex-1 truncate text-xl font-bold">{list.title}</h1>
+      <PageHeader title={list.title} back="/lists">
         <Button variant="outline" size="sm" onClick={() => setManage(!manage)}>{manage ? t({ id: 'eunha.lists.view_timeline', defaultMessage: 'View timeline' }) : t({ id: 'eunha.lists.manage_list', defaultMessage: 'Manage list' })}</Button>
-      </div>
+      </PageHeader>
       {manage ? (
         <>
           <form className="space-y-2 rounded-md border p-3" onSubmit={(event) => {

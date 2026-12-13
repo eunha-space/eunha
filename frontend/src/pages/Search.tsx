@@ -9,6 +9,7 @@ import { getRelationships, search } from '../api.ts'
 import { beginLogin, getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
@@ -203,6 +204,7 @@ export default function Search() {
   return (
     <div className="page-frame">
       <TopBar />
+      <PageHeader title={t({ id: 'navigation_bar.search', defaultMessage: 'Search' })} />
       <form onSubmit={submit} className="mb-4">
         <Input
           value={input}

@@ -7,6 +7,7 @@ import {
 import { beginLogin, getToken } from '../auth.ts'
 import { getMeAccount } from '../me.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import {
   Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle,
@@ -89,7 +90,7 @@ export function SettingsIndex() {
   return (
     <div className="page-frame">
       <TopBar />
-      <h1 className="mb-1 text-lg font-bold">{t({ id: 'tabs_bar.settings', defaultMessage: 'Settings' })}</h1>
+      <PageHeader title={t({ id: 'tabs_bar.settings', defaultMessage: 'Settings' })} />
       <p className="text-muted-foreground mb-4 text-sm">
         {me ? t({ id: 'eunha.settings.signed_in_as', defaultMessage: 'Signed in as @{acct}' }, { acct: me.acct }) : t({ id: 'eunha.settings.your_account', defaultMessage: 'Your account' })}
       </p>
@@ -136,7 +137,7 @@ export function SettingsLayout({ to, children }: { to: string; children: (token:
         <ChevronLeft className="size-4" aria-hidden />
         {t({ id: 'tabs_bar.settings', defaultMessage: 'Settings' })}
       </Link>
-      <h1 className="mb-4 text-lg font-bold">{page?.label()}</h1>
+      <PageHeader title={page?.label() ?? ''} />
       {!token ? <SignIn /> : <div className="space-y-4">{children(token)}</div>}
     </div>
   )

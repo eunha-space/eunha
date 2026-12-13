@@ -5,6 +5,7 @@ import { dismissTermsOfServiceInterstitial, getTermsOfService, type TermsOfServi
 import { getToken } from '../auth.ts'
 import { PolicyText } from '@/components/policy-text.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { formatPolicyDate } from '@/lib/policy-date.ts'
 import { TextSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -33,6 +34,7 @@ export default function TermsOfServicePage() {
   return (
     <div className="page-frame">
       <TopBar title={t({ id: 'footer.terms_of_service', defaultMessage: 'Terms of service' })} />
+      <PageHeader title={t({ id: 'terms_of_service.title', defaultMessage: 'Terms of Service' })} />
       {terms === undefined && <TextSkeleton />}
       {terms === null && (
         <p className="text-muted-foreground text-sm">
@@ -43,8 +45,7 @@ export default function TermsOfServicePage() {
       )}
       {terms && (
         <div className="space-y-4">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-bold">{t({ id: 'terms_of_service.title', defaultMessage: 'Terms of Service' })}</h1>
+          <div>
             <p className="text-muted-foreground text-sm">
               {terms.effective
                 ? t({ id: 'privacy_policy.last_updated', defaultMessage: 'Last updated {date}' }, { date: formatPolicyDate(terms.effective_date) })

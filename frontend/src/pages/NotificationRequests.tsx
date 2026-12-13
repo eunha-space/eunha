@@ -8,6 +8,7 @@ import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { AccountRow } from '@/components/account-row.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select.tsx'
 import { errorMessage } from '@/lib/utils.ts'
@@ -124,10 +125,9 @@ export default function NotificationRequests() {
   return (
     <div className="page-frame space-y-3">
       <TopBar />
-      <div className="flex items-center gap-2">
-        <h1 className="min-w-0 flex-1 truncate text-xl font-bold">{t({ id: 'eunha.notification_requests.notification_requests', defaultMessage: 'Notification requests' })}</h1>
+      <PageHeader title={t({ id: 'eunha.notification_requests.notification_requests', defaultMessage: 'Notification requests' })}>
         <Button variant="outline" size="sm" render={<Link to="/notifications" />}>{t({ id: 'column.notifications', defaultMessage: 'Notifications' })}</Button>
-      </div>
+      </PageHeader>
       {token ? <><RequestList token={token} /><NotificationPolicy token={token} /></>
         : <Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>}
     </div>

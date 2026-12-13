@@ -1,23 +1,37 @@
 import { useIntl } from 'react-intl'
 import { cn } from '@/lib/utils.ts'
-import { useRefreshEdges, useRefreshing } from '@/lib/refresh.ts'
+import { useRefreshEdges, useRefreshPhase, useRefreshReason } from '@/lib/refresh.ts'
 
 /**
- * A thin mint bar while the page reloads. `edge`: on a column header's bottom
- * border, between the header and its content, laid over the border so
- * nothing moves. Without, along the top of the reading column, shown only
- * where no column header draws one.
+ * A thin mint bar that sweeps while the first page of a visit loads, or while
+ * a page reloads. It has no end to reach: once the requests are in it fades
+ * out, still sweeping.
+ *
+ * Where it is drawn, by `at`:
+ *
+ *  -  `edge`: on a header's bottom line — `PageHeader`, a tab row under one
+ *     (`PageTabs`), or a column's `ColumnHeader` — laid over the line so
+ *     nothing moves. Every page with a title has one of these.
+ *  -  `top` (the default): along the top of the reading column, for a page
+ *     with no title. None of the rail's pages is one, so this is a fallback.
  */
-export function RefreshBar({ edge = false, className }: { edge?: boolean; className?: string }) {
-  const refreshing = useRefreshing()
+export function RefreshBar({ at = 'top', className }: { at?: 'top' | 'edge'; className?: string }) {
+  const phase = useRefreshPhase()
   const edges = useRefreshEdges()
+  const reason = useRefreshReason()
   const intl = useIntl()
-  if (!refreshing || (!edge && edges > 0)) return null
+  const finishing = phase === 'finishing'
+  if (phase === 'idle' || (at !== 'edge' && edges > 0)) return null
   return (
     <div
-      role="progressbar"
-      aria-label={intl.formatMessage({ id: 'eunha.refresh.refreshing', defaultMessage: 'Refreshing' })}
-      className={cn(edge ? 'refresh-bar-edge' : 'refresh-bar', className)}
+      // Only while it means something: a fading bar is no longer refreshing.
+      role={finishing ? undefined : 'progressbar'}
+      aria-hidden={finishing || undefined}
+      aria-label={finishing ? undefined : reason === 'load'
+        ? intl.formatMessage({ id: 'eunha.refresh.loading', defaultMessage: 'Loading' })
+        : intl.formatMessage({ id: 'eunha.refresh.refreshing', defaultMessage: 'Refreshing' })}
+      data-finishing={finishing || undefined}
+      className={cn(at === 'top' ? 'refresh-bar' : 'refresh-bar-edge', className)}
     >
       <span />
     </div>

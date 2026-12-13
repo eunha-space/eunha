@@ -8,9 +8,34 @@ the dashboard. None of them has an API upstream. eunha serves each over REST
 endpoints of its own, at the paths Mastodon's admin API would use, asking for
 the permission Mastodon's policy asks for and writing the audit log entries
 Mastodon's controllers write. The web client's administration pages under
-`/admin` are built on them. They are recorded as
+`/admin` are built on them. They have a window of their own rather than the
+reading column: a bar across the top with the way back, every page the role
+may open down the side, and the page across the rest. `/admin` is the
+dashboard; a role without `view_dashboard` goes on to the first page it may
+open. They are recorded as
 `server-administration-rest-api` in *divergences.toml*; no Mastodon client
 calls them. For the moderation half, see [moderation](./moderation).
+
+The side lists each page as a row of its own, grouped by what it is for
+rather than by Mastodon's menu:
+
+ -  Dashboard and Audit log, under no heading
+ -  *Moderation*: Reports, Accounts, Appeals, Warning presets
+ -  *Blocks*: domains, IP rules, email domains, email addresses, usernames
+ -  *Federation*: Instances, Domain allows, Relays, Follow recommendations,
+    and moderation subscriptions and FASP while they are turned on
+ -  *Trends*: Links, Posts, Hashtags, Publishers
+ -  *Community*: Registrations, Invites, Roles, Server rules, Terms of
+    service, Announcements, Email newsletters, All hashtags
+ -  *Look and feel*: Branding, Appearance, Custom emoji
+ -  *Server*: About, Discovery, Crawler controls, Content retention,
+    Webhooks, Software updates, Server health
+
+A group's heading folds it, and the browser remembers which are folded; a
+folded group still shows the page that is open. A filter at the top finds a
+page by its name or its group's, folded or not, and the theme switch and the
+language sit at the foot. Reports, Accounts, Trends › Hashtags, Appeals and
+Server health show what waits in them.
 
 
 Server settings
@@ -800,7 +825,10 @@ users await approval, hashtags await review and appeals await a decision, and
 in `pending_server_checks`, how many of the [server health](#server-health)
 checks the role may see want attention: pending, not ignored, and critical or
 a warning. The web client's dashboard shows each count to a role that may act
-on it, and the checks as a link to the server health page.
+on it, beside its charts with the audit log's latest entries, and the checks
+as a link to the server health page. The side of every administration page
+shows the same counts against their sections. The charts count over the last
+7, 30 or 90 days, against as many before.
 
 
 Mail

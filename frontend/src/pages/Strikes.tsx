@@ -5,6 +5,7 @@ import { beginLogin, getToken } from '../auth.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { StrikeCard } from '@/components/admin/strike-card.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { RowsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -29,7 +30,7 @@ export default function Strikes() {
   return (
     <div className="page-frame">
       <TopBar />
-      <h1 className="mb-1 text-lg font-bold">{t({ id: 'mastodon.relationships.status', defaultMessage: 'Account status' })}</h1>
+      <PageHeader title={t({ id: 'mastodon.relationships.status', defaultMessage: 'Account status' })} />
       <p className="text-muted-foreground mb-4 text-sm">
         {t(
           { id: 'mastodon.disputes.strikes.description_html', defaultMessage: 'These are actions taken against your account and warnings that have been sent to you by the staff of {instance}.' },

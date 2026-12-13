@@ -1,0 +1,261 @@
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { ArrowLeft, ChevronDown } from 'lucide-react'
+
+import { can, type Permission } from '../../admin-api.ts'
+import { getDashboard } from '../../admin-server-api.ts'
+import { getCachedInstance, getInstance } from '../../api.ts'
+import { getToken } from '../../auth.ts'
+import { ADMIN_GROUPS, type AdminGroup, type AdminSection } from '../../lib/admin-sections.ts'
+import { useAdminSections, useRolePermissions } from '@/components/admin/admin-layout.tsx'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInput,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+  useSidebar,
+} from '@/components/ui/sidebar.tsx'
+import { LanguageButton } from '@/components/language-menu.tsx'
+import { ModeToggle } from '@/components/mode-toggle.tsx'
+import { cn } from '@/lib/utils.ts'
+import { t } from '@/i18n.tsx'
+
+// The administration's own frame, apart from the reading column: a bar across
+// the top with the way back, every section this role may open down the left,
+// and the page across the rest of the window. Below `md` the sections fold
+// into a drawer that the bar's button opens.
+
+const serverTitle =
+  document.querySelector<HTMLMetaElement>('meta[name="application-name"]')?.content || null
+
+/** Whether `path` is `to` or a page under it. */
+const under = (path: string, to: string) => path === to || path.startsWith(`${to}/`)
+
+/** The row `path` belongs to: the one with the longest path above it. */
+function currentSection(sections: AdminSection[], path: string): AdminSection | null {
+  let best: AdminSection | null = null
+  for (const s of sections) {
+    if (under(path, s.to) && (!best || s.to.length > best.to.length)) best = s
+  }
+  return best
+}
+
+// The groups folded away, kept in this browser.
+const FOLDED_KEY = 'eunha:admin-folded'
+function useFolded(): [Set<AdminGroup>, (group: AdminGroup) => void] {
+  const [folded, setFolded] = useState<Set<AdminGroup>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]') as AdminGroup[])
+    } catch {
+      return new Set()
+    }
+  })
+  const toggle = (group: AdminGroup) =>
+    setFolded((previous) => {
+      const next = new Set(previous)
+      if (next.has(group)) next.delete(group)
+      else next.add(group)
+      localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]))
+      return next
+    })
+  return [folded, toggle]
+}
+
+// What waits for a moderator, as the nav's counts, kept between pages so a
+// count does not blink out each time one opens.
+type Counts = Partial<Record<string, number>>
+let cachedCounts: Counts = {}
+
+function usePendingCounts(): Counts {
+  const token = getToken()
+  const permissions = useRolePermissions()
+  const [counts, setCounts] = useState(cachedCounts)
+  useEffect(() => {
+    if (!token || permissions === null) return
+    let cancelled = false
+    getDashboard(token)
+      .then((d) => {
+        const all: [string, number, Permission][] = [
+          ['/admin/reports', d.pending_reports_count, 'manage_reports'],
+          ['/admin/accounts', d.pending_users_count, 'manage_users'],
+          ['/admin/trends/tags', d.pending_tags_count, 'manage_taxonomies'],
+          ['/admin/disputes/appeals', d.pending_appeals_count, 'manage_appeals'],
+          ['/admin/server_checks', d.pending_server_checks, 'view_dashboard'],
+        ]
+        cachedCounts = Object.fromEntries(all.filter(([, , p]) => can(permissions, p)).map(([to, n]) => [to, n]))
+        if (!cancelled) setCounts(cachedCounts)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [token, permissions])
+  return counts
+}
+
+function AdminNav() {
+  const sections = useAdminSections()
+  const counts = usePendingCounts()
+  // `/admin` is the dashboard.
+  const location = useLocation().pathname
+  const pathname = location === '/admin' ? '/admin/dashboard' : location
+  const { setOpenMobile } = useSidebar()
+  const [filter, setFilter] = useState('')
+  const [folded, toggle] = useFolded()
+  const close = () => setOpenMobile(false)
+
+  const current = sections ? currentSection(sections, pathname) : null
+  const query = filter.trim().toLocaleLowerCase()
+  const matches = (label: string | null) => !!label && label.toLocaleLowerCase().includes(query)
+
+  const groups = ADMIN_GROUPS.map((group) => {
+    const all = (sections ?? []).filter((s) => s.group === group.id)
+    // Finding a page keeps the rows it names, or every row of a group it
+    // names. A folded group shows the page that is open, and nothing else.
+    const rows = query
+      ? all.filter((s) => matches(s.label) || matches(group.label))
+      : folded.has(group.id)
+        ? all.filter((s) => s === current)
+        : all
+    return { ...group, all, rows, open: !!query || !folded.has(group.id) }
+  }).filter((g) => (query ? g.rows.length > 0 : g.all.length > 0))
+
+  return (
+    <Sidebar className="top-(--admin-header-height) h-[calc(100svh-var(--admin-header-height))]!">
+      <SidebarHeader>
+        <SidebarInput
+          type="search"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder={t({ id: 'eunha.admin.shell.filter', defaultMessage: 'Find a page' })}
+          aria-label={t({ id: 'eunha.admin.shell.filter', defaultMessage: 'Find a page' })}
+        />
+      </SidebarHeader>
+      <SidebarContent>
+        <nav aria-label={t({ id: 'eunha.admin.admin_layout.moderation_sections', defaultMessage: 'Administration sections' })}>
+          {groups.map((group) => (
+            <SidebarGroup key={group.id} className="py-1">
+              {group.label && (
+                <SidebarGroupLabel
+                  render={<button type="button" aria-expanded={group.open} disabled={!!query} />}
+                  onClick={() => toggle(group.id)}
+                  className="hover:text-sidebar-foreground w-full cursor-pointer gap-1.5 text-left disabled:cursor-default"
+                >
+                  <span className="flex-1">{group.label}</span>
+                  {!group.open && (
+                    <span className="font-normal">
+                      {t(
+                        { id: 'eunha.admin.shell.pages', defaultMessage: '{count, plural, one {# page} other {# pages}}' },
+                        { count: group.all.length },
+                      )}
+                    </span>
+                  )}
+                  <ChevronDown className={cn('transition-transform', !group.open && '-rotate-90')} aria-hidden />
+                </SidebarGroupLabel>
+              )}
+              <SidebarMenu>
+                {group.rows.map((s) => {
+                  const count = counts[s.to]
+                  return (
+                    <SidebarMenuItem key={s.to}>
+                      <SidebarMenuButton
+                        isActive={s === current}
+                        onClick={close}
+                        render={<NavLink to={s.to} end />}
+                      >
+                        <s.icon />
+                        <span>{s.label}</span>
+                      </SidebarMenuButton>
+                      {count ? <SidebarMenuBadge>{count}</SidebarMenuBadge> : null}
+                    </SidebarMenuItem>
+                  )
+                })}
+              </SidebarMenu>
+            </SidebarGroup>
+          ))}
+          {sections && groups.length === 0 && (
+            <p className="text-muted-foreground px-4 py-2 text-sm">
+              {t({ id: 'eunha.admin.shell.no_match', defaultMessage: 'No page matches.' })}
+            </p>
+          )}
+        </nav>
+      </SidebarContent>
+      {/* The reading side keeps the theme and the language in its account
+          menu, which this window has none of; here they sit as a visitor's
+          do in the rail. */}
+      <SidebarFooter className="flex-row items-center gap-2 border-t">
+        <ModeToggle />
+        <LanguageButton />
+      </SidebarFooter>
+    </Sidebar>
+  )
+}
+
+/** The bar across the top: the drawer's button, the server, and the way back. */
+function AdminHeader({ siteTitle, icon }: { siteTitle: string; icon: string | null }) {
+  return (
+    <header className="bg-brand-navy text-brand-cream border-brand-cream/10 sticky top-0 z-20 flex border-b h-(--admin-header-height) shrink-0 items-center gap-3 px-3 md:px-4">
+      <SidebarTrigger className="hover:bg-brand-cream/10 hover:text-brand-cream md:hidden" />
+      <Link to="/admin" className="text-brand-cream flex min-w-0 items-center gap-2.5 no-underline">
+        {icon && <img src={icon} alt="" className="size-7 shrink-0 rounded-md object-cover" />}
+        <span className="truncate font-semibold">{siteTitle}</span>
+        <span className="text-brand-cream/70 hidden text-sm sm:inline">
+          {t({ id: 'navigation_bar.administration', defaultMessage: 'Administration' })}
+        </span>
+      </Link>
+      <Link to="/" className="text-brand-mint ml-auto flex shrink-0 items-center gap-1.5 text-sm no-underline hover:underline">
+        <ArrowLeft className="size-4" aria-hidden />
+        {t({ id: 'eunha.admin.shell.back', defaultMessage: 'Back to eunha' })}
+      </Link>
+    </header>
+  )
+}
+
+/**
+ * The frame of every administration page: the top bar, the sections, and the
+ * page. `title` names the browser tab, as the server writes it.
+ */
+export function AdminShell({ title, children }: { title: string; children: ReactNode }) {
+  const [instance, setInstance] = useState(getCachedInstance)
+  useEffect(() => {
+    let cancelled = false
+    getInstance()
+      .then((i) => {
+        if (!cancelled) setInstance(i)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  const siteTitle = instance?.title ?? serverTitle ?? ''
+  const icons = instance?.icon as { src?: string }[] | undefined
+  const icon = icons?.at(-1)?.src ?? null
+
+  useEffect(() => {
+    document.title = siteTitle ? `${title} - ${siteTitle}` : title
+  }, [title, siteTitle])
+
+  const style = useMemo(() => ({ '--admin-header-height': '3rem' }) as CSSProperties, [])
+  return (
+    <SidebarProvider className="admin-shell flex-col" style={style}>
+      <AdminHeader siteTitle={siteTitle} icon={icon} />
+      <div className="flex flex-1">
+        <AdminNav />
+        <SidebarInset>
+          <div className="mx-auto w-full max-w-6xl px-4 py-4 md:px-6">{children}</div>
+        </SidebarInset>
+      </div>
+    </SidebarProvider>
+  )
+}

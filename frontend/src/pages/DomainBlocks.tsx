@@ -7,6 +7,7 @@ import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { errorMessage } from '@/lib/utils.ts'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -88,10 +89,9 @@ export default function DomainBlocks() {
   return (
     <div className="page-frame space-y-3">
       <TopBar />
-      <div className="flex items-center gap-2">
-        <h1 className="min-w-0 flex-1 truncate text-xl font-bold">{t({ id: 'column.domain_blocks', defaultMessage: 'Blocked domains' })}</h1>
+      <PageHeader title={t({ id: 'column.domain_blocks', defaultMessage: 'Blocked domains' })}>
         <Button variant="outline" size="sm" render={<Link to="/blocked" />}>{t({ id: 'column.blocked_accounts', defaultMessage: 'Blocked accounts' })}</Button>
-      </div>
+      </PageHeader>
       {token ? <ManageDomainBlocks token={token} /> : <Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>}
     </div>
   )

@@ -5,6 +5,7 @@ import { getFollowRequests } from '../api.ts'
 import { beginLogin, getToken } from '../auth.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowRequestActions } from '@/components/follow-request-actions.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
@@ -32,7 +33,7 @@ export default function FollowRequests() {
   return (
     <div className="page-frame">
       <TopBar />
-      <h1 className="mb-3 text-lg font-bold">{t({ id: 'column.follow_requests', defaultMessage: 'Follow requests' })}</h1>
+      <PageHeader title={t({ id: 'column.follow_requests', defaultMessage: 'Follow requests' })} />
       {!token ? (
         <div className="space-y-2">
           <p className="text-muted-foreground text-sm">

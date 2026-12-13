@@ -8,6 +8,7 @@ import { getReactionAccounts, type EmojiReaction } from '../eunha-api.ts'
 import { ReactionEmoji } from '@/components/reactions.tsx'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
@@ -75,6 +76,7 @@ export default function StatusReactions() {
   return (
     <div className="page-frame">
       <TopBar />
+      <PageHeader title={t({ id: 'eunha.status_reactions.interactions', defaultMessage: 'Interactions' })} back={`/@${handle}/${id}`} />
       {status && (
         <div className="mb-2 overflow-hidden rounded-md border">
           <StatusCard status={status} token={token ?? ''} />

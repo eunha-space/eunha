@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigationType, useParams } from 'react-router-dom'
+import { useLocation, useNavigationType, useParams } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
 import { getStatus, getStatusContext } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { excerpt, isOneConversation, MessageList, readerId } from '@/components/message-bubble.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { ArrowLeft, Pencil, Users } from 'lucide-react'
+import { Pencil, Users } from 'lucide-react'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
@@ -134,17 +135,7 @@ export default function StatusThread() {
     return (
       <div className={cn('page-frame flex flex-col', token && latest && 'pb-0')}>
         <TopBar />
-        <div className="mb-2 flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            render={<Link to="/messages" />}
-            aria-label={t({ id: 'tabs_bar.messages', defaultMessage: 'Messages' })}
-          >
-            <ArrowLeft />
-          </Button>
-          <h1 className="min-w-0 truncate text-sm font-semibold">{names}</h1>
-        </div>
+        <PageHeader title={names} back="/messages" />
 
         {!contextDone ? (
           <FeedSkeleton count={3} />
@@ -217,6 +208,7 @@ export default function StatusThread() {
   return (
     <div className="page-frame">
       <TopBar />
+      <PageHeader title={t({ id: 'eunha.status_thread.post', defaultMessage: 'Post' })} back="/" />
       {error && <p className="text-destructive text-sm">{error}</p>}
 
       <div className="space-y-2">

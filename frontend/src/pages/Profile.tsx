@@ -57,6 +57,7 @@ import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
 import { FollowButtonIcon, FollowLabel } from '@/components/follow-button.tsx'
 import { useWidthGlide } from '@/lib/motion.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import {
   ActivitySwitches,
   FeaturedTagFilter,
@@ -1210,6 +1211,7 @@ export default function Profile() {
   return (
     <div className="page-frame">
       <TopBar />
+      <PageHeader title={account && !account.suspended ? account.displayName || account.username : `@${handle}`} back="/" />
       {cropDraft && (
         <ProfileImageCropModal
           draft={cropDraft}
@@ -1238,7 +1240,7 @@ export default function Profile() {
       {!account && !error && <ProfileSkeleton />}
       {account?.suspended && (
         <div className="rounded-lg border p-6 text-center">
-          <h1 className="font-semibold">{t({ id: 'empty_column.account_suspended', defaultMessage: 'Account suspended' })}</h1>
+          <h2 className="font-semibold">{t({ id: 'empty_column.account_suspended', defaultMessage: 'Account suspended' })}</h2>
           <p className="text-muted-foreground mt-1 text-sm">
             {t({ id: 'eunha.profile.no_longer_available', defaultMessage: 'The profile of @{acct} is no longer available.' }, { acct: account.acct })}
           </p>

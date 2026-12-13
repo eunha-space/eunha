@@ -7,6 +7,7 @@ import { getToken } from '../auth.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
@@ -51,10 +52,9 @@ export default function TagTimeline() {
   return (
     <div className="page-frame">
       <TopBar />
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <h1 className="text-xl font-bold">#{name}</h1>
+      <PageHeader title={`#${name}`}>
         {token && name && <TagFollowButton key={name} name={name} token={token} />}
-      </div>
+      </PageHeader>
       {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
       <div className="space-y-2">
         {statuses === null && !feed.error && (

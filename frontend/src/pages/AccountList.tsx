@@ -7,6 +7,7 @@ import { getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader, PageTabs } from '@/components/page-header.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
@@ -81,15 +82,15 @@ export default function AccountList() {
   return (
     <div className="page-frame">
       <TopBar />
-      <h1 className="mb-2 text-lg font-bold">@{handle}</h1>
-      <nav className="mb-2 flex gap-1 border-b">
+      <PageHeader title={`@${handle}`} back={`/@${handle}`} rule={false} />
+      <PageTabs>
         <NavLink to={`/@${handle}/followers`} className={cls}>
           {t({ id: 'account.followers', defaultMessage: 'Followers' })}
         </NavLink>
         <NavLink to={`/@${handle}/following`} className={cls}>
           {t({ id: 'account.following', defaultMessage: 'Following' })}
         </NavLink>
-      </nav>
+      </PageTabs>
       {error && <p className="text-destructive text-sm">{error}</p>}
       <div className="space-y-1">
         {accounts === null && !error && (

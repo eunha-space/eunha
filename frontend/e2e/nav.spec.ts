@@ -197,7 +197,7 @@ test('signed in, the rail leads with your places and folds the feeds into More',
   await page.goto('/')
 
   const rail = page.locator('aside.sidebar-frame')
-  await expect(rail.getByRole('group').first().getByRole('link')).toHaveText([
+  await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
     'Home', 'Explore', 'Notifications', 'Messages', 'Saved', 'Profile', 'About',
   ])
   await expect(rail.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/@alice')
@@ -234,7 +234,7 @@ test('with trends off, Search takes the place of Explore in the rail', async ({ 
   await page.goto('/')
 
   const rail = page.locator('aside.sidebar-frame')
-  await expect(rail.getByRole('group').first().getByRole('link')).toHaveText([
+  await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
     'Home', 'Search', 'Notifications', 'Messages', 'Saved', 'Profile', 'About',
   ])
   await rail.getByRole('button', { name: 'More places' }).click()
@@ -257,7 +257,7 @@ test('signed out, an empty Explore leaves no Search in its place', async ({ page
   await page.goto('/')
 
   const rail = page.locator('aside.sidebar-frame')
-  await expect(rail.getByRole('group').first().getByRole('link')).toHaveText(['Local', 'Federated', 'About'])
+  await expect(rail.getByRole('navigation').getByRole('link')).toHaveText(['Local', 'Federated', 'About'])
   await expect(page.getByRole('complementary', { name: 'Sidebar' })).toBeVisible()
   await expect(page.getByRole('search')).toHaveCount(0)
 })

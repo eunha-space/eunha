@@ -1,15 +1,24 @@
 import type { ReactNode } from 'react'
+import { ArrowLeft } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Button } from '@/components/ui/button.tsx'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
 import { cn } from '@/lib/utils.ts'
 import { useRefreshEdge } from '@/lib/refresh.ts'
+import { t } from '@/i18n.tsx'
 
 /**
  * A page's heading, as /explore has it: the title in bold, with whatever the
  * page can do on the right, ruled off from the content by a line that runs
- * to the column's edges. The refresh bar runs over that line, so nothing
- * moves. A timeline right under it meets the line, as its rows meet each
- * other (see `.page-rule` in styles.css). `rule={false}` where a tab row right under it draws the line
- * instead (/explore); the bar then runs in the gap.
+ * to the column's edges. Every page with a title has one, so the refresh bar
+ * always runs over that line and nothing moves. A timeline right under it
+ * meets the line, as its rows meet each other (see `.page-rule` in
+ * styles.css).
+ *
+ * `rule={false}` where a tab row right under it (`PageTabs`) draws the line
+ * instead; the bar then runs on the tab row's line. `back`: a back button
+ * before the title, for a page reached from another (a profile, a post),
+ * going back where there is somewhere to go back to and to `back` otherwise.
  *
  * The advanced layout's columns keep `ColumnHeader`, a bar that is also the
  * handle a column is dragged by.
@@ -18,22 +27,60 @@ export function PageHeader({
   title,
   children,
   rule = true,
+  back,
 }: {
   title: string
   children?: ReactNode
   rule?: boolean
+  back?: string
 }) {
-  useRefreshEdge()
+  useRefreshEdge(rule)
   return (
     <div
       className={cn(
-        'relative flex min-h-8 items-center gap-2',
+        // Wrapping, so an admin page's row of actions goes under a long title
+        // rather than squeezing it to nothing on a phone.
+        'relative flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1',
         rule ? 'page-rule frame-bleed mb-3 border-b px-3 pb-2' : 'mb-2',
+        back && rule && 'pl-1',
       )}
     >
+      {back && <BackButton fallback={back} />}
       <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{title}</h1>
       {children && <div className="flex shrink-0 items-center gap-1">{children}</div>}
-      <RefreshBar edge className={rule ? undefined : 'refresh-bar-gap'} />
+      {rule && <RefreshBar at="edge" />}
     </div>
+  )
+}
+
+/**
+ * A row of tabs under a `PageHeader rule={false}`, ruled off like the header
+ * would be, with the refresh bar on its line.
+ */
+export function PageTabs({ label, children }: { label?: string; children: ReactNode }) {
+  useRefreshEdge()
+  return (
+    <nav aria-label={label} className="frame-bleed relative mb-2 flex gap-1 border-b px-3">
+      {children}
+      <RefreshBar at="edge" />
+    </nav>
+  )
+}
+
+function BackButton({ fallback }: { fallback: string }) {
+  const navigate = useNavigate()
+  const label = t({ id: 'column_back_button.label', defaultMessage: 'Back' })
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      title={label}
+      // React Router numbers the entries it pushes; the first page of a visit
+      // is 0, and going back from it would leave the site.
+      onClick={() => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : navigate(fallback))}
+    >
+      <ArrowLeft />
+    </Button>
   )
 }

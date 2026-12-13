@@ -5,6 +5,7 @@ import type { mastodon } from '../masto.ts'
 import { getStatusHistory } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { MediaAttachments } from '@/components/media-attachments.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
@@ -106,7 +107,7 @@ export default function StatusHistory() {
   return (
     <div className="page-frame">
       <TopBar />
-      <h1 className="text-lg font-bold">{t({ id: 'eunha.status_history.edit_history', defaultMessage: 'Edit history' })}</h1>
+      <PageHeader title={t({ id: 'eunha.status_history.edit_history', defaultMessage: 'Edit history' })} back={`/@${handle}/${id}`} />
       <div className="text-muted-foreground mb-3 flex items-center gap-2 text-sm">
         {author && (
           <Avatar className="size-5" {...avatar.hover}>

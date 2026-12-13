@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/alert-dialog.tsx'
 import { RowsSkeleton } from '@/components/skeletons.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import {
   MINIMUM_OFFSET_MS,
   scheduledTime,
@@ -204,9 +205,7 @@ export default function ScheduledStatuses() {
   return (
     <div className="page-frame space-y-3">
       <TopBar />
-      <h1 className="text-xl font-bold">
-        {t({ id: 'eunha.scheduled.title', defaultMessage: 'Scheduled posts' })}
-      </h1>
+      <PageHeader title={t({ id: 'eunha.scheduled.title', defaultMessage: 'Scheduled posts' })} />
       {token ? (
         <ManageScheduled token={token} />
       ) : (

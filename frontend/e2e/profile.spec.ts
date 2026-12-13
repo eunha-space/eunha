@@ -405,9 +405,9 @@ test('a private note is added from the menu and shown on the profile', async ({
 })
 
 // A profile's header image runs to the frame's edges, as Mastodon's does: no
-// rounded card inset by the frame's gutter. On a wide screen that is the
-// frame's side borders and its top; on a narrow one, the screen's sides and
-// the small-screen header's rule.
+// rounded card inset by the frame's gutter. That is the frame's side borders
+// (the screen's sides on a narrow one), and on top the rule of the page
+// header above it, which carries the back button and the refresh bar.
 for (const [name, viewport] of [
   ['wide', { width: 1280, height: 800 }],
   ['narrow', { width: 390, height: 844 }],
@@ -435,7 +435,6 @@ for (const [name, viewport] of [
       return {
         left: box.left + parseFloat(style.borderLeftWidth),
         right: box.right - parseFloat(style.borderRightWidth),
-        top: box.top,
       }
     })
     const image = await header.evaluate((el) => {
@@ -445,12 +444,8 @@ for (const [name, viewport] of [
     expect(image.left).toBeCloseTo(frame.left, 0)
     expect(image.right).toBeCloseTo(frame.right, 0)
     expect(image.radius).toBe('0px')
-    if (name === 'wide') {
-      expect(image.top).toBeCloseTo(frame.top, 0)
-    } else {
-      const bar = await page.locator('.mobile-header').evaluate((el) => el.getBoundingClientRect().bottom)
-      expect(image.top).toBeCloseTo(bar, 0)
-    }
+    const rule = await page.getByRole('heading', { level: 1 }).locator('..').evaluate((el) => el.getBoundingClientRect().bottom)
+    expect(image.top).toBeCloseTo(rule, 0)
     if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` })
   })
 }

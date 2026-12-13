@@ -6,6 +6,8 @@ import {
   Bookmark,
   Link as LinkIcon,
   ExternalLink,
+  Hash,
+  Link2Off,
   Globe,
   Lock,
   LockOpen,
@@ -64,6 +66,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -217,8 +220,12 @@ function RelationshipItems({
       setBusy(false)
     }
   }
+  // The separator comes with the rows, so a menu with neither has no
+  // separator left hanging.
+  if (!boosterRel?.following && !authorRel) return null
   return (
     <>
+      <DropdownMenuSeparator />
       {boosterRel?.following && (
         <DropdownMenuItem disabled={busy} closeOnClick={false} onClick={toggleReblogs}>
           <Repeat2 />{' '}
@@ -708,22 +715,20 @@ export function StatusCard({
                 <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
-                {menuOpen && token && (
-                  <RelationshipItems
-                    key={`${status.account.id}:${booster.id}`}
-                    author={status.account}
-                    booster={booster}
-                    token={token}
-                    loaded={menuRelationships}
-                  />
-                )}
-                {token && !!status.tags?.length && (
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger>{t({ id: 'eunha.status_card.follow_hashtags', defaultMessage: 'Follow hashtags' })}</DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent>
-                      {status.tags.map(({ name }) => <TagFollowItem key={name} name={name} token={token} />)}
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
+                {/* In groups, each after a separator: your own post's edits,
+                    the post's links, its hashtags, the people in it, and the
+                    red rows last, as Mastodon's post menu puts them. */}
+                {isOwn && (
+                  <>
+                    <DropdownMenuItem onClick={startEdit}>
+                      <Pencil /> {t({ id: 'status.edit', defaultMessage: 'Edit' })}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={togglePin} disabled={busy}>
+                      {status.pinned ? <PinOff /> : <Pin />}
+                      {status.pinned ? t({ id: 'status.unpin', defaultMessage: 'Unpin from profile' }) : t({ id: 'eunha.status_card.pin_to_profile', defaultMessage: 'Pin to profile' })}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
                 )}
                 {remoteUrl && (
                   <DropdownMenuItem
@@ -742,12 +747,35 @@ export function StatusCard({
                 <DropdownMenuItem onClick={() => void copyOriginalLink()}>
                   <LinkIcon /> {t({ id: 'eunha.status_card.copy_original_link', defaultMessage: 'Copy original link' })}
                 </DropdownMenuItem>
+                {token && !!status.tags?.length && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger>
+                        <Hash /> {t({ id: 'eunha.status_card.follow_hashtags', defaultMessage: 'Follow hashtags' })}
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent>
+                        {status.tags.map(({ name }) => <TagFollowItem key={name} name={name} token={token} />)}
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                  </>
+                )}
+                {menuOpen && token && (
+                  <RelationshipItems
+                    key={`${status.account.id}:${booster.id}`}
+                    author={status.account}
+                    booster={booster}
+                    token={token}
+                    loaded={menuRelationships}
+                  />
+                )}
+                {(canRevokeQuote || canReport || isOwn) && <DropdownMenuSeparator />}
                 {canRevokeQuote && (
                   <DropdownMenuItem
                     variant="destructive"
                     onClick={() => setRevoking(true)}
                   >
-                    <Trash2 />{' '}
+                    <Link2Off />{' '}
                     {t({ id: 'status.revoke_quote', defaultMessage: 'Remove my post from @{name}’s post' }, { name: status.account.username })}
                   </DropdownMenuItem>
                 )}
@@ -760,18 +788,9 @@ export function StatusCard({
                   </DropdownMenuItem>
                 )}
                 {isOwn && (
-                  <>
-                    <DropdownMenuItem onClick={togglePin} disabled={busy}>
-                      {status.pinned ? <PinOff /> : <Pin />}
-                      {status.pinned ? t({ id: 'status.unpin', defaultMessage: 'Unpin from profile' }) : t({ id: 'eunha.status_card.pin_to_profile', defaultMessage: 'Pin to profile' })}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={startEdit}>
-                      <Pencil /> {t({ id: 'status.edit', defaultMessage: 'Edit' })}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                      <Trash2 /> {t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}
-                    </DropdownMenuItem>
-                  </>
+                  <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                    <Trash2 /> {t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}
+                  </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>

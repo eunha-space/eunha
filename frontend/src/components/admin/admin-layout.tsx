@@ -1,13 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { ChevronLeft } from 'lucide-react'
 
 import { can, type Permission } from '../../admin-api.ts'
 import { faspEnabled, instanceHosted, moderationSubscriptionsEnabled } from '../../admin-server-api.ts'
 import { ADMIN_SECTIONS, type AdminSection } from '../../lib/admin-sections.ts'
 import { beginLogin, getToken } from '../../auth.ts'
 import { getMeAccount, loadMe } from '../../me.ts'
-import { TopBar } from '@/components/top-bar.tsx'
+import { AdminShell } from '@/components/admin/admin-shell.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { RowsSkeleton } from '@/components/skeletons.tsx'
@@ -95,8 +94,9 @@ export function useAdminSections(): AdminSection[] | null {
 }
 
 /**
- * The frame every moderation page sits in: the way back to the list of
- * sections at `/admin`, the title, and the page itself.
+ * The frame every moderation page sits in: the administration's own window
+ * (`AdminShell`), with every section down the side, then the title and the
+ * page itself.
  *
  * It gates on the permission the page's endpoints need, so an account that
  * lacks it is told so rather than shown a page of refusals. The server checks
@@ -106,15 +106,12 @@ export function AdminLayout({
   title,
   permission,
   actions,
-  back = true,
   children,
 }: {
   title: string
   permission: Permission
   /** Controls beside the title. */
   actions?: ReactNode
-  /** Whether to link back to `/admin`, which `/admin` itself doesn't. */
-  back?: boolean
   children: ReactNode
 }) {
   const token = getToken()
@@ -145,20 +142,10 @@ export function AdminLayout({
   }
 
   return (
-    <div className="page-frame">
-      <TopBar />
-      {back && (
-        <Link to="/admin" className="text-muted-foreground hover:text-foreground mb-1 inline-flex items-center gap-1 text-sm no-underline">
-          <ChevronLeft className="size-4" aria-hidden />
-          {t({ id: 'navigation_bar.administration', defaultMessage: 'Administration' })}
-        </Link>
-      )}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{title}</h1>
-        {actions}
-      </div>
+    <AdminShell title={title}>
+      <PageHeader title={title}>{actions}</PageHeader>
       {body}
-    </div>
+    </AdminShell>
   )
 }
 

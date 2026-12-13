@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { lookupAccount, type AccountCollection } from '../api.ts'
 import { beginLogin, getActiveAccountId, getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
@@ -92,7 +93,7 @@ function CollectionIndex({ token, accountId }: { token: string; accountId: strin
   }, [accountId, token])
   return (
     <>
-      <h1 className="text-xl font-bold">{t({ id: 'navigation_bar.collections', defaultMessage: 'Collections' })}</h1>
+      <PageHeader title={t({ id: 'navigation_bar.collections', defaultMessage: 'Collections' })} />
       <CollectionEditor token={token} onSaved={(id) => navigate(`/collections/${id}`)} />
       {error && <p role="alert">{t({ id: 'eunha.collections.could_not_load_collections', defaultMessage: 'Could not load collections.' })}</p>}
       {!items && !error && <RowsSkeleton count={3} />}
@@ -136,12 +137,17 @@ function CollectionDetail({ id, token, accountId }: { id: string; token: string 
     }
   }
 
-  if (!detail) return error ? <p role="alert">{t({ id: 'eunha.collections.could_not_load_this_collection', defaultMessage: 'Could not load this collection.' })}</p> : <AccountListSkeleton />
+  // The header is there from the start, with the collection's own name once
+  // known, so the refresh bar and what is under it have somewhere to sit.
+  if (!detail) return <>
+    <PageHeader title={t({ id: 'navigation_bar.collections', defaultMessage: 'Collections' })} back="/collections" />
+    {error ? <p role="alert">{t({ id: 'eunha.collections.could_not_load_this_collection', defaultMessage: 'Could not load this collection.' })}</p> : <AccountListSkeleton />}
+  </>
   const { collection, accounts } = detail
   const owner = token && collection.local && accountId === collection.account_id
   return (
     <>
-      <h1 className="text-xl font-bold">{collection.name}</h1>
+      <PageHeader title={collection.name} back="/collections" />
       {error && <p role="alert">{t({ id: 'eunha.collections.could_not_refresh_this_collection', defaultMessage: 'Could not refresh this collection.' })}</p>}
       {accounts[0] && <Link to={`/@${accounts[0].acct}`}>{t({ id: 'collections.by_account', defaultMessage: 'by {account_handle}' }, { account_handle: `@${accounts[0].acct}` })}</Link>}
       {collection.sensitive && !owner && !showSensitive ? (

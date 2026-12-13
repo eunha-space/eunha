@@ -6,6 +6,7 @@ import { getHostingProvider, getInstance, type HostingProvider } from '../api.ts
 import { getToken } from '../auth.ts'
 import type { mastodon } from '../masto.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { TextSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -52,6 +53,7 @@ export default function About() {
     return (
       <div className="page-frame">
         <TopBar />
+        <PageHeader title={t({ id: 'column.about', defaultMessage: 'About' })} />
         <TextSkeleton />
       </div>
     )
@@ -72,10 +74,11 @@ export default function About() {
   return (
     <div className="page-frame">
       <TopBar title={instance.title} />
+      <PageHeader title={t({ id: 'column.about', defaultMessage: 'About' })} />
       <div className="space-y-5">
         <ServerBanner instance={instance} />
         <section className="space-y-2">
-          <h1 className="text-2xl font-bold">{instance.title}</h1>
+          <h2 className="text-2xl font-bold">{instance.title}</h2>
           <p className="text-foreground/90">{instance.description}</p>
           <p className="text-muted-foreground text-sm">
             {instance.domain} ·{' '}
