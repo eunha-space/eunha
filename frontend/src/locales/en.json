@@ -1512,7 +1512,6 @@
   "mastodon.admin.accounts.disabled": "Frozen",
   "mastodon.admin.accounts.enable": "Unfreeze",
   "mastodon.admin.accounts.follow_recommendations.allowed": "Allowed",
-  "mastodon.admin.accounts.header": "Header",
   "mastodon.admin.accounts.invited_by": "Invited by",
   "mastodon.admin.accounts.ip": "IP",
   "mastodon.admin.accounts.joined": "Joined",

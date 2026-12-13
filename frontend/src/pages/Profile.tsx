@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import {
   AtSign,
   Ban,
+  Camera,
   Check,
   CheckCircle2,
   Copy,
@@ -15,7 +16,6 @@ import {
   Flag,
   GripVertical,
   MessageCircle,
-  ImageUp,
   Lock,
   MoreHorizontal,
   NotebookPen,
@@ -25,6 +25,7 @@ import {
   Trash2,
   UserPlus,
   VolumeX,
+  X,
 } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
@@ -85,6 +86,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog.tsx'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+} from '@/components/ui/dialog.tsx'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AnimateEmoji, DisplayName, EmojiHtml, EmojiText } from '@/components/emoji.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
@@ -267,8 +274,16 @@ function ProfileIconAction({
   )
 }
 
+// A new picture waiting for Save, or the picture to be taken away; `null`
+// leaves the current one as it is.
+type ImageChange = { file: File; url: string } | 'remove' | null
+
+// The edit dialog, after X's: the header and the avatar at the top, each with
+// buttons over it to pick a new picture or take it away, then the name, the
+// bio and the fields. Nothing is sent until Save, pictures included.
 function ProfileEditModal({
   token,
+  account,
   initialDisplayName,
   initialNote,
   initialFields,
@@ -276,6 +291,7 @@ function ProfileEditModal({
   onSaved,
 }: {
   token: string
+  account: mastodon.v1.Account
   initialDisplayName: string
   initialNote: string
   initialFields: EditField[]
@@ -289,6 +305,11 @@ function ProfileEditModal({
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [headerChange, setHeaderChange] = useState<ImageChange>(null)
+  const [avatarChange, setAvatarChange] = useState<ImageChange>(null)
+  const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
+  const avatarInputRef = useRef<HTMLInputElement>(null)
+  const headerInputRef = useRef<HTMLInputElement>(null)
 
   // Featured hashtags are managed through their own endpoints and take effect
   // immediately (add/remove), independent of the Save button.
@@ -307,6 +328,52 @@ function ProfileEditModal({
       .catch(() => {})
   }, [token])
 
+  // A staged picture's preview URL lives until it is replaced or the dialog
+  // closes.
+  const headerUrl = headerChange && headerChange !== 'remove' ? headerChange.url : null
+  const avatarUrl = avatarChange && avatarChange !== 'remove' ? avatarChange.url : null
+  useEffect(() => () => { if (headerUrl) URL.revokeObjectURL(headerUrl) }, [headerUrl])
+  useEffect(() => () => { if (avatarUrl) URL.revokeObjectURL(avatarUrl) }, [avatarUrl])
+
+  const stage = (kind: ImageKind, file: File) => {
+    const change = { file, url: URL.createObjectURL(file) }
+    if (kind === 'avatar') setAvatarChange(change)
+    else setHeaderChange(change)
+  }
+
+  const onImageSelected =
+    (kind: ImageKind) => (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.currentTarget.files?.[0] ?? null
+      event.currentTarget.value = ''
+      if (!file) return
+      // A GIF would lose its frames to the canvas, so it goes up uncropped.
+      if (file.type === 'image/gif') {
+        stage(kind, file)
+        return
+      }
+      setCropDraft({ kind, file, url: URL.createObjectURL(file) })
+    }
+
+  const closeCrop = () => {
+    if (cropDraft) URL.revokeObjectURL(cropDraft.url)
+    setCropDraft(null)
+  }
+
+  const shownHeader =
+    headerChange === 'remove'
+      ? null
+      : headerChange
+        ? headerChange.url
+        : hasCustomHeader(account.header)
+          ? account.header
+          : null
+  const shownAvatar =
+    avatarChange === 'remove'
+      ? undefined
+      : avatarChange
+        ? avatarChange.url
+        : account.avatar
+
   const setField = (id: number, key: keyof EditField, value: string) =>
     setFields((cur) =>
       cur.map((f) => (f.id === id ? { ...f, [key]: value } : f)),
@@ -322,6 +389,14 @@ function ProfileEditModal({
     setBusy(true)
     setError(null)
     try {
+      // The pictures go first, so the profile update that follows answers
+      // with every change, pictures and text alike.
+      const files: { avatar?: File; header?: File } = {}
+      if (avatarChange && avatarChange !== 'remove') files.avatar = avatarChange.file
+      if (headerChange && headerChange !== 'remove') files.header = headerChange.file
+      if (files.avatar || files.header) await updateAccountImages(token, files)
+      if (avatarChange === 'remove') await deleteProfileAvatar(token)
+      if (headerChange === 'remove') await deleteProfileHeader(token)
       // Drop rows that are blank on both sides, mirroring Mastodon. Send at
       // least one blank row so the server clears fields when all were removed.
       const cleaned = fields
@@ -378,14 +453,104 @@ function ProfileEditModal({
   const atTagLimit = (featured?.length ?? 0) >= FEATURED_TAG_MAX
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 px-3 py-10 sm:py-16">
-      <div className="bg-card text-card-foreground my-auto w-full max-w-xl rounded-md border shadow-lg">
-        <div className="flex items-center justify-between border-b px-4 py-3">
-          <h2 className="text-sm font-semibold">{t({ id: 'account.edit_profile', defaultMessage: 'Edit profile' })}</h2>
-          <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
-            {t({ id: 'lightbox.close', defaultMessage: 'Close' })}
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onCancel()
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-xl"
+      >
+        <input
+          ref={avatarInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={onImageSelected('avatar')}
+        />
+        <input
+          ref={headerInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={onImageSelected('header')}
+        />
+        <div className="bg-popover/90 sticky top-0 z-10 flex items-center gap-3 px-3 py-2 backdrop-blur">
+          <DialogClose
+            disabled={busy}
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t({ id: 'lightbox.close', defaultMessage: 'Close' })}
+              />
+            }
+          >
+            <X />
+          </DialogClose>
+          <DialogTitle className="flex-1 text-base font-semibold">
+            {t({ id: 'account.edit_profile', defaultMessage: 'Edit profile' })}
+          </DialogTitle>
+          <Button size="sm" onClick={() => void save()} disabled={busy}>
+            {t({ id: 'lists.save', defaultMessage: 'Save' })}
           </Button>
         </div>
+
+        <div className="bg-muted relative">
+          {shownHeader ? (
+            <img src={shownHeader} alt="" className="h-auto w-full" />
+          ) : (
+            <div className="aspect-[3/1] w-full" />
+          )}
+          <div className="absolute inset-0 flex items-center justify-center gap-3 bg-black/25">
+            <ImageOverlayButton
+              label={t({ id: 'eunha.profile.upload_header_image', defaultMessage: 'Upload header image' })}
+              disabled={busy}
+              onClick={() => headerInputRef.current?.click()}
+            >
+              <Camera />
+            </ImageOverlayButton>
+            {shownHeader && (
+              <ImageOverlayButton
+                label={t({ id: 'eunha.profile.remove_header_image', defaultMessage: 'Remove header image' })}
+                disabled={busy}
+                onClick={() => setHeaderChange('remove')}
+              >
+                <X />
+              </ImageOverlayButton>
+            )}
+          </div>
+        </div>
+
+        <div className="relative -mt-10 ml-4 size-20">
+          <Avatar className="ring-popover size-20 ring-4">
+            <AvatarImage src={shownAvatar} alt="" />
+            <AvatarFallback>
+              {(account.displayName || account.username).slice(0, 1).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          <div className="absolute inset-0 flex items-center justify-center gap-1 rounded-full bg-black/25">
+            <ImageOverlayButton
+              label={t({ id: 'eunha.profile.upload_avatar_image', defaultMessage: 'Upload avatar image' })}
+              disabled={busy}
+              onClick={() => avatarInputRef.current?.click()}
+            >
+              <Camera />
+            </ImageOverlayButton>
+            {avatarChange !== 'remove' && (avatarChange || hasCustomAvatar(account.avatar)) && (
+              <ImageOverlayButton
+                label={t({ id: 'eunha.profile.remove_avatar_image', defaultMessage: 'Remove avatar image' })}
+                disabled={busy}
+                onClick={() => setAvatarChange('remove')}
+              >
+                <X />
+              </ImageOverlayButton>
+            )}
+          </div>
+        </div>
+
         <div className="space-y-5 p-4">
           <label className="grid gap-2 text-sm">
             <span className="text-muted-foreground">{t({ id: 'account_edit.display_name.title', defaultMessage: 'Display name' })}</span>
@@ -459,15 +624,6 @@ function ProfileEditModal({
           </div>
 
           {error && <p className="text-destructive text-sm">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={onCancel} disabled={busy}>
-              {t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}
-            </Button>
-            <Button onClick={() => void save()} disabled={busy}>
-              {t({ id: 'lists.save', defaultMessage: 'Save' })}
-            </Button>
-          </div>
-
           <div className="grid gap-2 border-t pt-4 text-sm">
             <span className="text-muted-foreground">{t({ id: 'account_edit.featured_hashtags.title', defaultMessage: 'Featured hashtags' })}</span>
             {featured === null ? (
@@ -545,13 +701,61 @@ function ProfileEditModal({
             )}
           </div>
         </div>
-      </div>
-    </div>
+        {cropDraft && (
+          <ProfileImageCropModal
+            draft={cropDraft}
+            onCancel={closeCrop}
+            onComplete={(file) => {
+              const kind = cropDraft.kind
+              closeCrop()
+              stage(kind, file)
+            }}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// A round button laid over a picture in the edit dialog, as X draws them.
+function ImageOverlayButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string
+  disabled: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-9 rounded-full bg-black/60 text-white hover:bg-black/45 hover:text-white"
+            aria-label={label}
+            disabled={disabled}
+            onClick={onClick}
+          />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   )
 }
 
 function hasCustomHeader(header: string | null | undefined) {
   return !!header && !header.includes('/headers/original/missing')
+}
+
+function hasCustomAvatar(avatar: string | null | undefined) {
+  return !!avatar && !avatar.includes('/avatars/original/missing')
 }
 
 type ImageKind = 'avatar' | 'header'
@@ -669,15 +873,17 @@ function ProfileImageCropModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-3 py-8">
-      <div className="bg-background w-full max-w-xl border shadow-lg">
-        <div className="flex items-center justify-between border-b px-4 py-3">
-          <div className="font-semibold">
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onCancel()
+      }}
+    >
+      <DialogContent className="gap-0 p-0 sm:max-w-xl">
+        <div className="flex items-center border-b px-4 py-3 pr-12">
+          <DialogTitle className="font-semibold">
             {draft.kind === 'avatar' ? t({ id: 'eunha.profile.crop_avatar', defaultMessage: 'Crop avatar' }) : t({ id: 'eunha.profile.crop_header', defaultMessage: 'Crop header' })}
-          </div>
-          <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
-            {t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}
-          </Button>
+          </DialogTitle>
         </div>
         <div className="space-y-4 p-4">
           <div
@@ -754,8 +960,8 @@ function ProfileImageCropModal({
             </Button>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -872,11 +1078,6 @@ export default function Profile() {
   const { openInteraction } = useInteractionDialog()
   const [pinned, setPinned] = useState<mastodon.v1.Status[] | null>(null)
   const [showAllPinned, setShowAllPinned] = useState(false)
-  const [imageBusy, setImageBusy] = useState<'avatar' | 'header' | null>(null)
-  const [imageError, setImageError] = useState<string | null>(null)
-  const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
-  const avatarInputRef = useRef<HTMLInputElement>(null)
-  const headerInputRef = useRef<HTMLInputElement>(null)
   const avatar = useAnimatedImage(account?.avatar, account?.avatarStatic)
   const headerSrc = useAnimatedHeader(account?.header, account?.headerStatic)
 
@@ -956,7 +1157,6 @@ export default function Profile() {
     setRel(null)
     setNoteDraft(undefined)
     setError(null)
-    setImageError(null)
     lookupAccount(handle, token ?? undefined)
       .then((acc) => {
         setAccount(acc)
@@ -1131,42 +1331,6 @@ export default function Profile() {
     </DropdownMenu>
   )
 
-  const applyUpdatedAccount = (updated: mastodon.v1.Account) => {
-    setAccount((current) =>
-      current
-        ? {
-            ...current,
-            avatar: updated.avatar,
-            avatarStatic: updated.avatarStatic,
-            header: updated.header,
-            headerStatic: updated.headerStatic,
-          }
-        : updated,
-    )
-  }
-
-  const updateProfileImage = async (
-    kind: 'avatar' | 'header',
-    file: File | null,
-  ) => {
-    if (!token || !isSelf || imageBusy) return
-    setImageBusy(kind)
-    setImageError(null)
-    try {
-      const updated = file
-        ? await updateAccountImages(token, { [kind]: file })
-        : kind === 'avatar'
-          ? await deleteProfileAvatar(token)
-          : await deleteProfileHeader(token)
-      applyUpdatedAccount(updated)
-      void loadMe(token, true)
-    } catch (e) {
-      setImageError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setImageBusy(null)
-    }
-  }
-
   const onProfileSaved = (updated: mastodon.v1.AccountCredentials) => {
     setAccount((current) =>
       current
@@ -1176,6 +1340,10 @@ export default function Profile() {
             note: updated.note,
             fields: updated.fields,
             emojis: updated.emojis,
+            avatar: updated.avatar,
+            avatarStatic: updated.avatarStatic,
+            header: updated.header,
+            headerStatic: updated.headerStatic,
           }
         : updated,
     )
@@ -1191,41 +1359,14 @@ export default function Profile() {
     if (token) void loadMe(token, true)
   }
 
-  const onImageSelected =
-    (kind: 'avatar' | 'header') => (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.currentTarget.files?.[0] ?? null
-      event.currentTarget.value = ''
-      if (!file) return
-      if (file.type === 'image/gif') {
-        void updateProfileImage(kind, file)
-        return
-      }
-      setCropDraft({ kind, file, url: URL.createObjectURL(file) })
-    }
-
-  const closeCrop = () => {
-    if (cropDraft) URL.revokeObjectURL(cropDraft.url)
-    setCropDraft(null)
-  }
-
   return (
     <div className="page-frame">
       <TopBar />
       <PageHeader title={account && !account.suspended ? account.displayName || account.username : `@${handle}`} back="/" />
-      {cropDraft && (
-        <ProfileImageCropModal
-          draft={cropDraft}
-          onCancel={closeCrop}
-          onComplete={(file) => {
-            const kind = cropDraft.kind
-            closeCrop()
-            void updateProfileImage(kind, file)
-          }}
-        />
-      )}
-      {editingProfile && token && (
+      {editingProfile && token && account && (
         <ProfileEditModal
           token={token}
+          account={account}
           initialDisplayName={sourceDisplayName}
           initialNote={sourceNote}
           initialFields={sourceFields}
@@ -1248,24 +1389,6 @@ export default function Profile() {
       )}
       {account && !account.suspended && (
         <>
-          {isSelf && (
-            <>
-              <input
-                ref={avatarInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={onImageSelected('avatar')}
-              />
-              <input
-                ref={headerInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={onImageSelected('header')}
-              />
-            </>
-          )}
           {/* Mastodon's account header animates every emoji in it — the
               name's, the bio's, the fields' — while the pointer is over it. */}
           <AnimateEmoji>
@@ -1276,42 +1399,6 @@ export default function Profile() {
                 alt=""
                 className="h-auto w-full"
               />
-              {isSelf && (
-                <div className="absolute top-2 right-2 flex gap-1">
-                  <Button
-                    size="icon"
-                    variant="outline"
-                    className="bg-background/90 size-8"
-                    aria-label={t({ id: 'eunha.profile.upload_header_image', defaultMessage: 'Upload header image' })}
-                    disabled={imageBusy !== null}
-                    onClick={() => headerInputRef.current?.click()}
-                  >
-                    <ImageUp />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="outline"
-                    className="bg-background/90 size-8"
-                    aria-label={t({ id: 'eunha.profile.remove_header_image', defaultMessage: 'Remove header image' })}
-                    disabled={imageBusy !== null}
-                    onClick={() => void updateProfileImage('header', null)}
-                  >
-                    <Trash2 />
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-          {!hasCustomHeader(account.header) && isSelf && (
-            <div className="mb-2 flex justify-end">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={imageBusy !== null}
-                onClick={() => headerInputRef.current?.click()}
-              >
-                <ImageUp /> {t({ id: 'mastodon.admin.accounts.header', defaultMessage: 'Header' })}
-              </Button>
             </div>
           )}
           <div className="mt-4 flex items-start gap-4">
@@ -1322,30 +1409,6 @@ export default function Profile() {
                   {(account.displayName || account.username).slice(0, 1).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
-              {isSelf && (
-                <div className="flex gap-1">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-7"
-                    aria-label={t({ id: 'eunha.profile.upload_avatar_image', defaultMessage: 'Upload avatar image' })}
-                    disabled={imageBusy !== null}
-                    onClick={() => avatarInputRef.current?.click()}
-                  >
-                    <ImageUp />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-7"
-                    aria-label={t({ id: 'eunha.profile.remove_avatar_image', defaultMessage: 'Remove avatar image' })}
-                    disabled={imageBusy !== null}
-                    onClick={() => void updateProfileImage('avatar', null)}
-                  >
-                    <Trash2 />
-                  </Button>
-                </div>
-              )}
             </div>
             <div className="min-w-0 flex-1 pt-1">
               <div className="text-xl leading-tight font-bold">
@@ -1442,9 +1505,6 @@ export default function Profile() {
           {token && rel && !isSelf && (
             <PrivateNote accountId={account.id} token={token} note={rel.note ?? ''}
               draft={noteDraft} onDraft={setNoteDraft} onSaved={setRel} />
-          )}
-          {imageError && (
-            <p className="text-destructive mt-2 text-sm">{imageError}</p>
           )}
           {account.note && (
             <EmojiHtml

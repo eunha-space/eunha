@@ -509,3 +509,79 @@ test('a blocked profile offers no mention or message', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Mention', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Message', exact: true })).toHaveCount(0)
 })
+
+// As on X, the header and the avatar are changed in the edit dialog, not on
+// the profile itself, and nothing is sent until Save.
+test('the header and avatar are changed in the edit profile dialog', async ({ page }) => {
+  const me = {
+    ...account,
+    id: '1',
+    username: 'alice',
+    acct: 'alice',
+    display_name: 'Alice',
+    avatar: '/avatars/original/missing.png',
+    avatar_static: '/avatars/original/missing.png',
+    header: '/header.svg',
+    header_static: '/header.svg',
+    source: { note: '', fields: [], privacy: 'public', sensitive: false, language: null },
+  }
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: me }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) => route.fulfill({ json: me }))
+  await page.route('**/api/v1/accounts/relationships**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/1/statuses**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/featured_tags**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/header.svg', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="500"><rect width="1500" height="500" fill="#141c3a"/></svg>',
+    }),
+  )
+  const sent: string[] = []
+  await page.route('**/api/v1/profile/header', (route) => {
+    sent.push(`${route.request().method()} header`)
+    return route.fulfill({ json: { ...me, header: '/missing.png', header_static: '/missing.png' } })
+  })
+  await page.route('**/api/v1/accounts/update_credentials', (route) => {
+    const body = route.request().postDataBuffer()?.toString('latin1') ?? ''
+    sent.push(body.includes('name="avatar"') ? 'PATCH avatar' : 'PATCH profile')
+    return route.fulfill({
+      json: { ...me, header: '/missing.png', header_static: '/missing.png', avatar: '/new-avatar.gif', avatar_static: '/new-avatar.gif' },
+    })
+  })
+
+  await page.goto('/@alice')
+  await expect(page.locator('.page-frame img[src$="/header.svg"]')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Upload header image' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Upload avatar image' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Edit profile' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Edit profile' })
+  await expect(dialog.getByRole('button', { name: 'Upload header image' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Upload avatar image' })).toBeVisible()
+  // The default avatar has nothing to remove.
+  await expect(dialog.getByRole('button', { name: 'Remove avatar image' })).toHaveCount(0)
+  if (process.env.SHOT_DIR) {
+    await page.waitForTimeout(300)
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/edit-profile.png` })
+  }
+
+  await dialog.getByRole('button', { name: 'Remove header image' }).click()
+  await expect(dialog.locator('img[src$="/header.svg"]')).toHaveCount(0)
+  // A GIF skips the crop, which would lose its frames.
+  await dialog.locator('input[type="file"]').first().setInputFiles({
+    name: 'avatar.gif',
+    mimeType: 'image/gif',
+    buffer: Buffer.from('R0lGODlhAQABAAAAACw=', 'base64'),
+  })
+  await expect(dialog.getByRole('button', { name: 'Remove avatar image' })).toBeVisible()
+  expect(sent).toEqual([])
+
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toBeHidden()
+  expect(sent).toEqual(['PATCH avatar', 'DELETE header', 'PATCH profile'])
+  await expect(page.locator('.page-frame img[src$="/header.svg"]')).toHaveCount(0)
+})
