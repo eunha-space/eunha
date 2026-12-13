@@ -1,9 +1,9 @@
 import { useIntl } from 'react-intl'
 import { cn } from '@/lib/utils.ts'
-import { useRefreshEdges, useRefreshPhase } from '@/lib/refresh.ts'
+import { useRefreshEdges, useRefreshPhase, useRefreshReason } from '@/lib/refresh.ts'
 
 /**
- * A thin mint bar while the page reloads. Once the requests are in it fills
+ * A thin mint bar while the page loads or reloads. Once the requests are in it fills
  * the rest of the way and fades, rather than vanishing mid-sweep.
  *
  * Where it is drawn, by `at`:
@@ -17,6 +17,7 @@ import { useRefreshEdges, useRefreshPhase } from '@/lib/refresh.ts'
 export function RefreshBar({ at = 'top', className }: { at?: 'top' | 'edge'; className?: string }) {
   const phase = useRefreshPhase()
   const edges = useRefreshEdges()
+  const reason = useRefreshReason()
   const intl = useIntl()
   if (phase === 'idle' || (at !== 'edge' && edges > 0)) return null
   const finishing = phase === 'finishing'
@@ -25,7 +26,9 @@ export function RefreshBar({ at = 'top', className }: { at?: 'top' | 'edge'; cla
       // Only while it means something: a fading bar is no longer refreshing.
       role={finishing ? undefined : 'progressbar'}
       aria-hidden={finishing || undefined}
-      aria-label={finishing ? undefined : intl.formatMessage({ id: 'eunha.refresh.refreshing', defaultMessage: 'Refreshing' })}
+      aria-label={finishing ? undefined : reason === 'load'
+        ? intl.formatMessage({ id: 'eunha.refresh.loading', defaultMessage: 'Loading' })
+        : intl.formatMessage({ id: 'eunha.refresh.refreshing', defaultMessage: 'Refreshing' })}
       data-finishing={finishing || undefined}
       className={cn(at === 'top' ? 'refresh-bar' : 'refresh-bar-edge', className)}
     >

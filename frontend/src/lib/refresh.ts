@@ -8,6 +8,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 // page again (`useRefreshFetch`) and keep showing what they hold until it
 // arrives, so nothing blanks. A page without one is remounted
 // (`useRefreshKey`), which is all it has to load again.
+//
+// Opening a page shows the same bar while it loads (`loadPage`).
 
 // `phase`: `active` while the requests are out; `finishing` while the bar
 // fills the rest of the way and fades, so it never just vanishes; `idle`
@@ -16,9 +18,11 @@ import { useEffect, useSyncExternalStore } from 'react'
 // `edges`: headers on screen that draw the bar on their bottom line, between
 // the header and what it heads. With none, the bar runs along the top of the
 // reading column instead.
+//
+// `reason`: what the bar is for, so it is announced as refreshing or loading.
 export type RefreshPhase = 'idle' | 'active' | 'finishing'
-let state: { key: number; fetch: number; phase: RefreshPhase; edges: number } =
-  { key: 0, fetch: 0, phase: 'idle', edges: 0 }
+let state: { key: number; fetch: number; phase: RefreshPhase; reason: 'refresh' | 'load'; edges: number } =
+  { key: 0, fetch: 0, phase: 'idle', reason: 'refresh', edges: 0 }
 // Feed hooks mounted, which reload in place.
 let feeds = 0
 const listeners = new Set<() => void>()
@@ -56,11 +60,9 @@ const MAX_MS = 10_000
 export const FINISH_MS = 450
 let run = 0
 
-export function refreshPage() {
-  const mine = ++run
-  window.scrollTo({ top: 0, behavior: 'instant' })
-  set(feeds > 0 ? { fetch: state.fetch + 1, phase: 'active' } : { key: state.key + 1, phase: 'active' })
-  const started = Date.now()
+// Waits for the API requests a page sends as it renders, then runs the bar
+// to the end of its sweep and fades it.
+function track(started: number, mine: number) {
   let finished = false
   const finish = () => {
     if (mine !== run || finished) return
@@ -74,14 +76,39 @@ export function refreshPage() {
       window.setTimeout(() => { if (mine === run) set({ phase: 'idle' }) }, FINISH_MS)
     }, end - (Date.now() - started))
   }
+  if (inflight === 0) finish()
+  else settled = finish
+  window.setTimeout(finish, MAX_MS)
+}
+
+export function refreshPage() {
+  const mine = ++run
+  window.scrollTo({ top: 0, behavior: 'instant' })
+  set(feeds > 0
+    ? { fetch: state.fetch + 1, phase: 'active', reason: 'refresh' }
+    : { key: state.key + 1, phase: 'active', reason: 'refresh' })
+  const started = Date.now()
   // The page sends its requests as it renders; wait a frame for
   // them to start before asking whether any are out.
+  window.setTimeout(() => { if (mine === run) track(started, mine) }, 50)
+}
+
+/**
+ * For a page just opened, the first page of a visit included: the same bar,
+ * labelled as loading, while the requests the page sent as it rendered are
+ * out. A page with nothing to fetch (or all of it cached) shows none, so
+ * there is no flash. A reload already running keeps its bar.
+ */
+export function loadPage() {
+  if (state.phase === 'active') return
+  const mine = ++run
   window.setTimeout(() => {
     if (mine !== run) return
-    if (inflight === 0) finish()
-    else settled = finish
+    // This run has taken over from one that was fading out.
+    if (inflight === 0) { if (state.phase !== 'idle') set({ phase: 'idle' }); return }
+    set({ phase: 'active', reason: 'load' })
+    track(Date.now(), mine)
   }, 50)
-  window.setTimeout(finish, MAX_MS)
 }
 
 export const useRefreshKey = () => useSyncExternalStore(subscribe, () => state.key)
@@ -98,6 +125,8 @@ export function useRefreshFetch() {
   return useSyncExternalStore(subscribe, () => state.fetch)
 }
 export const useRefreshPhase = () => useSyncExternalStore(subscribe, () => state.phase)
+
+export const useRefreshReason = () => useSyncExternalStore(subscribe, () => state.reason)
 
 export const useRefreshEdges = () => useSyncExternalStore(subscribe, () => state.edges)
 

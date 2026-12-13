@@ -1,6 +1,6 @@
 import { RefreshBar } from '@/components/refresh-bar.tsx'
-import { useRefreshKey } from '@/lib/refresh.ts'
-import { useLayoutEffect } from 'react'
+import { loadPage, useRefreshKey } from '@/lib/refresh.ts'
+import { useEffect, useLayoutEffect } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { getToken } from '../auth.ts'
 
@@ -52,6 +52,10 @@ export function NavigationScroll() {
       for (const event of events) window.removeEventListener(event, stop)
     }
   }, [key, navigationType])
+
+  // Each page opened shows the bar while it loads. The page's own effects,
+  // which send its requests, have run by the time this one does.
+  useEffect(() => { loadPage() }, [location.key])
 
   // `refreshPage` remounts a page with no feed on it, so it loads again.
   return (
