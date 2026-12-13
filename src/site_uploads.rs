@@ -15,10 +15,20 @@ use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
 /// `Form::AdminSettings::UPLOAD_KEYS`, and eunha's `background`: the
-/// picture its web client draws behind the advanced layout's columns, as
-/// Misskey draws its instance background (`site-background`). It is kept as
-/// it was given, as the mascot is.
-pub const VARS: [&str; 5] = ["thumbnail", "mascot", "app_icon", "favicon", "background"];
+/// picture its web client draws behind every page, as Misskey draws its
+/// instance background (`site-background`), with the two it may be swapped
+/// for, `background_dark` in the dark theme and `background_portrait` in a
+/// window taller than it is wide. They are kept as they were given, as the
+/// mascot is.
+pub const VARS: [&str; 7] = [
+    "thumbnail",
+    "mascot",
+    "app_icon",
+    "favicon",
+    "background",
+    "background_dark",
+    "background_portrait",
+];
 
 /// `SiteUpload::FAVICON_SIZES`.
 pub const FAVICON_SIZES: [u32; 3] = [16, 32, 48];

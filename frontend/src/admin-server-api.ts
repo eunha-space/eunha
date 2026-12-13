@@ -42,8 +42,21 @@ export interface AdminSettings {
   thumbnail: SiteUpload | null
   thumbnail_description: string
   mascot: SiteUpload | null
-  /** eunha's own: drawn behind the advanced layout's columns. */
+  /** eunha's own: drawn behind every page, as the `background_*` keys say. */
   background: SiteUpload | null
+  background_dark: SiteUpload | null
+  background_portrait: SiteUpload | null
+  background_fit: 'cover' | 'contain' | 'tile' | 'stretch' | 'original'
+  /** `x,y`, percent from the picture's left and top edges. */
+  background_focal_point: string
+  background_tile_width: number | null
+  /** `#rrggbb`, or blank for the page's own colour. */
+  background_fill: string
+  background_fade: number
+  /** Blank: the same as `background_fade`. */
+  background_dark_fade: number | null
+  background_blur: number
+  background_phones: 'none' | 'drawer'
   trends: boolean
   trendable_by_default: boolean
   show_domain_blocks: 'disabled' | 'users' | 'all'

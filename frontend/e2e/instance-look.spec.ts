@@ -23,10 +23,10 @@ const instance = {
 // `lib/panes.ts`'s switch for the advanced layout.
 const ENABLED_KEY = 'eunha:panes'
 
-async function stub(page: Page, background: string | null) {
+async function stub(page: Page, background: string | null, background_options?: Record<string, unknown>) {
   await page.route('**/api/v2/instance', (r) => r.fulfill({ json: instance }))
   await page.route('**/api/eunha/v1/instance', (r) =>
-    r.fulfill({ json: { hosting_provider: null, background } }),
+    r.fulfill({ json: { hosting_provider: null, background, background_options } }),
   )
   await page.route('**/media/*', (r) =>
     r.fulfill({
@@ -70,8 +70,16 @@ async function signIn(page: Page) {
   await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
 }
 
+// The picture is a fixed layer of its own behind the page.
+const layer = (page: Page) => page.locator('.site-background-layer')
 const backgroundImage = (page: Page) =>
-  page.evaluate(() => getComputedStyle(document.body).backgroundImage)
+  page
+    .evaluate(() => {
+      const el = document.querySelector('.site-background-layer')
+      return el ? getComputedStyle(el).backgroundImage : 'none'
+    })
+    // A visitor's landing redirect may still be under way.
+    .catch(() => 'none')
 
 test('the advanced layout is drawn over the instance’s background', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
@@ -116,4 +124,48 @@ test('no background, no picture', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.advanced-pane').first()).toBeVisible()
   expect(await backgroundImage(page)).toBe('none')
+})
+
+// The Appearance settings' `background_*`, as `/api/eunha/v1/instance` gives
+// them: a tile anchored at the focal point, faded and blurred, and a picture
+// of its own in the dark theme.
+test('the background is drawn as the settings say', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await stub(page, '/media/sky.svg', {
+    fit: 'tile', focal_point: [20, 80], tile_width: 120, fill: '#14224a',
+    fade: 30, dark_fade: 50, blur: 4, dark: '/media/night.svg', portrait: null, phones: 'drawer',
+  })
+  await page.goto('/about')
+  await expect.poll(() => backgroundImage(page)).toContain('/media/sky.svg')
+  await expect(layer(page)).toHaveCSS('background-size', /auto, 120px/)
+  await expect(layer(page)).toHaveCSS('background-position', /20% 80%/)
+  await expect(layer(page)).toHaveCSS('background-repeat', /repeat, repeat/)
+  await expect(layer(page)).toHaveCSS('background-color', 'rgb(20, 34, 74)')
+  await expect(layer(page)).toHaveCSS('filter', 'blur(4px)')
+  expect(await backgroundImage(page)).toMatch(/color-mix|oklab|gradient/)
+
+  await page.evaluate(() => document.documentElement.classList.replace('light', 'dark'))
+  await expect.poll(() => backgroundImage(page)).toContain('/media/night.svg')
+})
+
+test('a tall window draws the portrait picture, and a phone shows it in the drawer', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 })
+  await stub(page, '/media/sky.svg', { portrait: '/media/tall.svg', phones: 'drawer' })
+  await page.goto('/about')
+  await expect.poll(() => backgroundImage(page)).toContain('/media/tall.svg')
+  await page.getByRole('button', { name: /menu|navigation|sidebar/i }).first().click()
+  const drawer = page.locator('[data-slot="sidebar"][data-mobile="true"]')
+  await expect(drawer).toBeVisible()
+  await expect.poll(() => drawer.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('/media/tall.svg')
+})
+
+test('a phone keeps a plain drawer when the settings say so', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 })
+  await stub(page, '/media/sky.svg', { phones: 'none' })
+  await page.goto('/about')
+  await expect.poll(() => backgroundImage(page)).toContain('/media/sky.svg')
+  await page.getByRole('button', { name: /menu|navigation|sidebar/i }).first().click()
+  const drawer = page.locator('[data-slot="sidebar"][data-mobile="true"]')
+  await expect(drawer).toBeVisible()
+  expect(await drawer.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe('none')
 })

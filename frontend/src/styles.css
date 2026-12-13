@@ -3,7 +3,8 @@
 
 @custom-variant dark (&:is(.dark *));
 
-:root {
+:root,
+.light {
   /* Windows and Linux paint a scrollbar from the UA's own palette rather than
      the page's, so every scroller keeps a light bar over a dark page until the
      page says which it is — the window's own, the panes of the advanced
@@ -462,16 +463,84 @@
     left: var(--adv-left, 1rem);
   }
 
-  /* The instance's background (`site_uploads`' `background`, set by
-     components/site-background.tsx), behind every page. Whatever stands on it
-     is given a ground of its own so it stays legible: the reading column, the
-     rail's two cards, and the right sidebar's footer (its sections are cards already).
-     The advanced layout's panes are cards too. */
-  html[data-site-background] body {
-    background-image: var(--site-background);
-    background-size: cover;
-    background-position: center;
-    background-attachment: fixed;
+  /* The instance's background (`site_uploads`' `background`), a fixed layer
+     behind every page that components/site-background.tsx mounts, drawn as
+     the `--sb-*` properties lib/site-background.ts sets say: fitted, anchored
+     at the focal point, faded into the page's own colour (`--sb-veil`) and
+     blurred. The dark theme swaps in its own picture and fade, and a window
+     taller than it is wide its portrait picture, when there are such. The
+     Appearance settings' preview draws the same layer in a box of its own
+     (`data-preview`), and picks its picture and fade itself.
+
+     Whatever stands on it is given a ground of its own so it stays legible:
+     the reading column, the rail's two cards, and the right sidebar's footer
+     (its sections are cards already). The advanced layout's panes are cards
+     too. */
+  .site-background-layer {
+    --sb-veil: linear-gradient(color-mix(in oklab, var(--background) var(--sb-fade, 0%), transparent) 0 0);
+    --sb-current: var(--sb-image);
+    position: fixed;
+    inset: calc(var(--sb-blur, 0px) * -2);
+    z-index: -1;
+    pointer-events: none;
+    background-color: var(--sb-fill, transparent);
+    background-image: var(--sb-veil), var(--sb-current);
+    background-size: auto, var(--sb-size, cover);
+    background-position: 0 0, var(--sb-position, center);
+    background-repeat: repeat, var(--sb-repeat, no-repeat);
+    filter: blur(var(--sb-blur, 0px));
+  }
+
+  .site-background-layer[data-preview] {
+    position: absolute;
+    z-index: 0;
+  }
+
+  @media (max-aspect-ratio: 1/1) {
+    .site-background-layer:not([data-preview]) {
+      --sb-current: var(--sb-image-portrait, var(--sb-image));
+    }
+  }
+
+  .dark .site-background-layer {
+    --sb-veil: linear-gradient(color-mix(in oklab, var(--background) var(--sb-fade-dark, 0%), transparent) 0 0);
+    --sb-current: var(--sb-image-dark, var(--sb-image));
+  }
+
+  @media (max-aspect-ratio: 1/1) {
+    .dark .site-background-layer:not([data-preview]) {
+      --sb-current: var(--sb-image-dark, var(--sb-image-portrait, var(--sb-image)));
+    }
+  }
+
+  /* A phone's reading column fills the screen, so the picture would never
+     be seen there. With `background_phones = drawer` it is drawn behind the
+     navigation drawer instead, the portrait picture if there is one, with the
+     drawer's three parts as cards on it. */
+  html[data-site-background-phones='drawer'] [data-slot='sidebar'][data-mobile='true'] {
+    --sb-veil: linear-gradient(color-mix(in oklab, var(--background) var(--sb-fade, 0%), transparent) 0 0);
+    background-color: var(--sb-fill, var(--sidebar));
+    background-image: var(--sb-veil), var(--sb-image-portrait, var(--sb-image));
+    background-size: auto, var(--sb-drawer-size, cover);
+    background-position: 0 0, var(--sb-position, center);
+    background-repeat: repeat, var(--sb-repeat, no-repeat);
+
+    & :is([data-sidebar='header'], [data-sidebar='content'], [data-sidebar='footer']) {
+      @apply bg-sidebar/90 m-2 rounded-lg border backdrop-blur;
+    }
+
+    & [data-sidebar='content'] {
+      flex: 0 1 auto;
+    }
+
+    & [data-sidebar='footer'] {
+      margin-top: auto;
+    }
+  }
+
+  html.dark[data-site-background-phones='drawer'] [data-slot='sidebar'][data-mobile='true'] {
+    --sb-veil: linear-gradient(color-mix(in oklab, var(--background) var(--sb-fade-dark, 0%), transparent) 0 0);
+    background-image: var(--sb-veil), var(--sb-image-dark, var(--sb-image-portrait, var(--sb-image)));
   }
 
   html[data-site-background] .page-frame {

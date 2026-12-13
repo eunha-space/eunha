@@ -21,7 +21,7 @@ use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     moderation::role::flag,
-    settings::Snapshot,
+    settings::{focal_point, hex_colour, Snapshot},
     site_uploads,
     state::AppState,
 };
@@ -56,6 +56,16 @@ const KEYS: &[(&str, Kind)] = &[
     ("mascot", Kind::Upload),
     // eunha's own (`site_uploads::VARS`).
     ("background", Kind::Upload),
+    ("background_dark", Kind::Upload),
+    ("background_portrait", Kind::Upload),
+    ("background_fit", Kind::Text),
+    ("background_focal_point", Kind::Text),
+    ("background_tile_width", Kind::Integer),
+    ("background_fill", Kind::Text),
+    ("background_fade", Kind::Integer),
+    ("background_dark_fade", Kind::Integer),
+    ("background_blur", Kind::Integer),
+    ("background_phones", Kind::Text),
     ("trends", Kind::Boolean),
     ("trendable_by_default", Kind::Boolean),
     ("show_domain_blocks", Kind::Text),
@@ -94,6 +104,15 @@ const REGISTRATION_MODES: &[&str] = &["open", "approved", "none"];
 const FEED_ACCESS_MODES: &[&str] = &["public", "authenticated", "disabled"];
 const ALTERNATE_FEED_ACCESS_MODES: &[&str] = &["public", "authenticated"];
 const LANDING_PAGE: &[&str] = &["trends", "overview", "local_feed", "about"];
+const BACKGROUND_FITS: &[&str] = &["cover", "contain", "tile", "stretch", "original"];
+const BACKGROUND_PHONES: &[&str] = &["none", "drawer"];
+/// eunha's background integers, each with the range it may be saved in.
+const BACKGROUND_RANGES: &[(&str, i64, i64)] = &[
+    ("background_tile_width", 16, 4000),
+    ("background_fade", 0, 90),
+    ("background_dark_fade", 0, 90),
+    ("background_blur", 0, 20),
+];
 
 /// `SettingsPolicy`: every action is `manage_settings`.
 async fn authorize(state: &AppState, auth: &AuthenticatedUser, scope: &str) -> AppResult<()> {
@@ -349,6 +368,21 @@ pub async fn update_admin_settings(
         uploads.push((var, content_type.clone(), data.clone()));
     }
     inclusion("landing_page", LANDING_PAGE, &mut error);
+    inclusion("background_fit", BACKGROUND_FITS, &mut error);
+    inclusion("background_phones", BACKGROUND_PHONES, &mut error);
+    if text("background_focal_point").is_some_and(|v| focal_point(&v).is_none()) {
+        error("background_focal_point", "is invalid".into());
+    }
+    if text("background_fill").is_some_and(|v| !v.trim().is_empty() && !hex_colour(v.trim())) {
+        error("background_fill", "is invalid".into());
+    }
+    for &(key, min, max) in BACKGROUND_RANGES {
+        if let Some(n) = integers.get(key).and_then(Yaml::as_i64) {
+            if !(min..=max).contains(&n) {
+                error(key, format!("must be in {min}..{max}"));
+            }
+        }
+    }
 
     if !errors.is_empty() {
         return Err(AppError::Unprocessable(format!(

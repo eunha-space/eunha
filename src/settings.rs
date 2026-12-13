@@ -59,9 +59,29 @@ pub fn default(var: &str) -> Value {
             Value::from("public")
         }
         "landing_page" => Value::from("trends"),
+        // eunha's own: how the instance's background is drawn
+        // (`api::eunha::instance::BackgroundOptions`).
+        "background_fit" => Value::from("cover"),
+        "background_focal_point" => Value::from("50,50"),
+        "background_phones" => Value::from("drawer"),
+        "background_fill" => Value::from(""),
+        "background_fade" | "background_blur" => Value::from(0),
         "backups_retention_period" => Value::from(7),
         _ => Value::Null,
     }
+}
+
+/// `background_focal_point`: `x,y`, each a percentage of the picture from
+/// its left and top edge.
+pub fn focal_point(value: &str) -> Option<(u8, u8)> {
+    let (x, y) = value.split_once(',')?;
+    let parse = |n: &str| n.trim().parse::<u8>().ok().filter(|n| *n <= 100);
+    Some((parse(x)?, parse(y)?))
+}
+
+/// `background_fill`: `#rrggbb`.
+pub fn hex_colour(value: &str) -> bool {
+    value.len() == 7 && value.starts_with('#') && value[1..].chars().all(|c| c.is_ascii_hexdigit())
 }
 
 /// `Setting#value` of a stored row: YAML-decoded when present, nil when

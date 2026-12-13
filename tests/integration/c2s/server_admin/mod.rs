@@ -171,6 +171,22 @@ async fn test_settings_validate_as_the_form_does() {
             json!({"bootstrap_timeline_accounts": "bob,ghost"}),
             "Validation failed: Bootstrap timeline accounts could not find ghost",
         ),
+        (
+            json!({"background_fit": "fill"}),
+            "Validation failed: Background fit is not included in the list",
+        ),
+        (
+            json!({"background_focal_point": "120,5"}),
+            "Validation failed: Background focal point is invalid",
+        ),
+        (
+            json!({"background_fill": "navy"}),
+            "Validation failed: Background fill is invalid",
+        ),
+        (
+            json!({"background_blur": "40"}),
+            "Validation failed: Background blur must be in 0..20",
+        ),
     ];
     for (body, message) in cases {
         let error = error_of(
@@ -623,9 +639,70 @@ async fn test_site_background() {
 
     let extras = json_ok(ctx.api.get("/api/eunha/v1/instance", None).await).await;
     assert_eq!(extras["background"], url);
+    // Drawn as the defaults say until the Appearance page says otherwise.
+    assert_eq!(
+        extras["background_options"],
+        json!({
+            "fit": "cover", "focal_point": [50, 50], "tile_width": null, "fill": null,
+            "fade": 0, "dark_fade": 0, "blur": 0, "dark": null, "portrait": null,
+            "phones": "drawer",
+        })
+    );
     // Mastodon's instance API is as it was.
     let v2 = json_ok(ctx.api.get("/api/v2/instance", None).await).await;
     assert!(v2.get("background").is_none());
+
+    // How it is drawn, and a picture for the dark theme.
+    json_ok(
+        patch_settings(
+            &ctx,
+            json!({
+                "background_fit": "tile",
+                "background_tile_width": "120",
+                "background_focal_point": "20,80",
+                "background_fill": "#14224a",
+                "background_fade": "30",
+                "background_dark_fade": "",
+                "background_blur": "4",
+                "background_phones": "none",
+            }),
+        )
+        .await,
+    )
+    .await;
+    let form = reqwest::multipart::Form::new().part(
+        "background_dark",
+        reqwest::multipart::Part::bytes(png(40, 25))
+            .file_name("night.png")
+            .mime_str("image/png")
+            .unwrap(),
+    );
+    let settings = json_ok(
+        ctx.api
+            .http
+            .patch(ctx.api.url("/api/v1/admin/settings"))
+            .header("host", &ctx.api.host)
+            .bearer_auth(&ctx.alice_token)
+            .multipart(form)
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(settings["background_fit"], "tile");
+    assert_eq!(settings["background_tile_width"], 120);
+    assert_eq!(settings["background_dark_fade"], Value::Null);
+    let dark = settings["background_dark"]["url"].as_str().unwrap();
+    let extras = json_ok(ctx.api.get("/api/eunha/v1/instance", None).await).await;
+    assert_eq!(
+        extras["background_options"],
+        json!({
+            "fit": "tile", "focal_point": [20, 80], "tile_width": 120, "fill": "#14224a",
+            // A blank dark fade is the light theme's.
+            "fade": 30, "dark_fade": 30, "blur": 4, "dark": dark, "portrait": null,
+            "phones": "none",
+        })
+    );
 }
 
 /// The content retention periods drive the vacuum: remote posts and cached

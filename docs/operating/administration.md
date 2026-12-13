@@ -73,6 +73,32 @@ stay legible over any picture. The rail is two cards, its links and the
 account at its foot, each as tall as what it holds, so the picture shows
 between them rather than behind a panel the window's height. It is offered as
 `background` by `/api/eunha/v1/instance`, not by Mastodon's instance API.
+
+The Appearance page says how the background is drawn, with a preview in the
+light and dark themes and in a wide and a tall window. Each is a setting of
+its own, offered together as `background_options` by
+`/api/eunha/v1/instance` while there is a background:
+
+| Setting                  | Values                                               | Default  |
+| ------------------------ | ---------------------------------------------------- | -------- |
+| `background_fit`         | `cover`, `contain`, `tile`, `stretch` or `original`  | `cover`  |
+| `background_focal_point` | `x,y`, percent from the picture's left and top edges | `50,50`  |
+| `background_tile_width`  | a tile's width, 16 to 4000 pixels                    | its own  |
+| `background_fill`        | `#rrggbb` behind the picture                         | the page |
+| `background_fade`        | 0 to 90 percent blended into the page's colour       | 0        |
+| `background_dark_fade`   | the same in the dark theme                           | the same |
+| `background_blur`        | 0 to 20 pixels                                       | 0        |
+| `background_phones`      | `drawer` or `none`                                   | `drawer` |
+
+The focal point is the part of the picture kept in view when a window crops
+it; `cover` and `contain` are anchored there and a tile starts from it. The
+picture stays put while the page scrolls: a timeline has no end, so a picture
+scrolled with it would be stretched over the whole of it. Two more uploads may
+take the background's place: `background_dark` in the dark theme, and
+`background_portrait` in a window taller than it is wide, for a picture whose
+subject a narrow crop would lose. On a phone the reading column fills the
+screen and hides the background, so with `background_phones = drawer` it is
+drawn behind the navigation drawer, the portrait picture if there is one.
 The thumbnail is shown as the server's banner at the top of the About page
 and, to a visitor who is not signed in, in the rail, as Mastodon's web client
 shows it.
@@ -158,7 +184,7 @@ Without it, there is no People tab, and its address shows the posts.
 | `status_page_url`                                                | `/api/v2/instance`'s `configuration.urls.status`                                                 |
 | `thumbnail`, `thumbnail_description`                             | the instance thumbnail                                                                           |
 | `app_icon`, `favicon`                                            | the instance's icons, and the web client's favicon                                               |
-| `background`                                                     | the picture behind every page of the web client (eunha's own)                                    |
+| `background`, `background_*`                                     | the picture behind every page of the web client, and how it is drawn (eunha's own); see below    |
 | `custom_css`                                                     | `/custom.css`, linked from every page of the web client                                          |
 | `theme_color`                                                    | the web client's palette until a member chooses one, and nodeinfo's `themeColor`; see below      |
 | `allow_referrer_origin`                                          | the web client's `Referrer-Policy`                                                               |

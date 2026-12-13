@@ -3,6 +3,7 @@
 import { restClient, type mastodon } from './masto.ts'
 import { t } from '@/i18n.tsx'
 import { sharedRequest } from '@/lib/shared-request.ts'
+import type { BackgroundOptions } from './lib/site-background.ts'
 
 let cachedInstance: mastodon.v2.Instance | null = null
 
@@ -403,13 +404,19 @@ export async function getHostingProvider(): Promise<HostingProvider | null> {
   return (await getInstanceExtras())?.hosting_provider ?? null
 }
 
-// The picture the instance is drawn over in the advanced layout, if its
-// administrators uploaded one: eunha's own, as Misskey's instance background.
-export async function getSiteBackground(): Promise<string | null> {
-  return (await getInstanceExtras())?.background ?? null
+// The picture every page is drawn over, if the instance's administrators
+// uploaded one, and how to draw it: eunha's own, as Misskey's instance
+// background.
+export async function getSiteBackground(): Promise<{ url: string; options: BackgroundOptions | null } | null> {
+  const found = await getInstanceExtras()
+  return found?.background ? { url: found.background, options: found.background_options ?? null } : null
 }
 
-let extras: Promise<{ hosting_provider?: HostingProvider | null; background?: string | null } | null> | null = null
+let extras: Promise<{
+  hosting_provider?: HostingProvider | null
+  background?: string | null
+  background_options?: BackgroundOptions
+} | null> | null = null
 
 // `/api/eunha/v1/instance`, asked once a page load.
 function getInstanceExtras() {

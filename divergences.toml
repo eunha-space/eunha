@@ -919,8 +919,11 @@ mastodon = "The site uploads are the thumbnail, the mascot, the app icon and the
 eunha = """
 A fifth, `background`, is kept as it was given and offered by \
 `/api/eunha/v1/instance`; the web client draws it behind every page, \
-single column and advanced layout alike. Mastodon's instance API does not \
-carry it."""
+single column and advanced layout alike. `background_dark` and \
+`background_portrait` may take its place in the dark theme and in a tall \
+window, and the `background_*` settings say how it is drawn: its fit, focal \
+point, fill colour, fade, blur, and whether a phone shows it in the \
+navigation drawer. Mastodon's instance API carries none of them."""
 why = """
 Misskey lets an instance set the picture its deck is drawn over, and it is \
 the largest part of an instance's look that its palette does not cover."""

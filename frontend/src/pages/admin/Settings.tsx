@@ -20,6 +20,7 @@ import { Switch } from '@/components/ui/switch.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { FormSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
+import { BACKGROUND_KEYS, BACKGROUND_UPLOADS, BackgroundSettings } from '@/components/admin/background-settings.tsx'
 import { PALETTES, isPalette } from '@/components/theme-provider.tsx'
 
 type Key = keyof AdminSettings
@@ -31,6 +32,9 @@ type Field =
   | { key: Key; kind: 'switch'; label: string; hint?: string }
   | { key: Key; kind: 'select'; label: string; hint?: string; items: Record<string, string> }
   | { key: Key; kind: 'upload'; label: string; hint?: string }
+  // The background's pictures and settings, one part of the form
+  // (components/admin/background-settings.tsx) that saves `BACKGROUND_KEYS`.
+  | { key: 'background'; kind: 'background'; label: string; hint?: string }
 
 const FEED_ACCESS = {
   get public() { return t({ id: 'mastodon.admin.settings.feed_access.modes.public', defaultMessage: 'Everyone' }) },
@@ -147,7 +151,7 @@ const PAGES: Record<string, { title: string; preamble: string; fields: Field[] }
     fields: [
       { key: 'theme_color', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.defaults.setting_theme_color', defaultMessage: 'Theme color' }) }, get hint() { return t({ id: 'eunha.admin.settings.theme_color_hint', defaultMessage: 'The palette visitors and members who have not chosen one see. Other servers that show where a post is from, such as Misskey, draw this server in its colour.' }) }, items: PALETTES },
       { key: 'custom_css', kind: 'textarea', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.custom_css', defaultMessage: 'Custom CSS' }) }, get hint() { return t({ id: 'eunha.admin.settings.you_can_apply_custom_styles_on', defaultMessage: 'You can apply custom styles on the web version of this server.' }) }, rows: 10 },
-      { key: 'background', kind: 'upload', get label() { return t({ id: 'eunha.admin.settings.background', defaultMessage: 'Background' }) }, get hint() { return t({ id: 'eunha.admin.settings.background_hint', defaultMessage: 'WEBP, PNG, GIF or JPG. Drawn behind every page, as large as the window.' }) } },
+      { key: 'background', kind: 'background', get label() { return t({ id: 'eunha.admin.settings.background', defaultMessage: 'Background' }) } },
     ],
   },
 }
@@ -158,6 +162,14 @@ function initialDraft(fields: Field[], settings: AdminSettings): Draft {
   const draft: Draft = {}
   for (const field of fields) {
     if (field.kind === 'upload') continue
+    if (field.kind === 'background') {
+      for (const key of BACKGROUND_KEYS) {
+        if ((BACKGROUND_UPLOADS as readonly string[]).includes(key)) continue
+        const value = settings[key]
+        draft[key] = value === null || value === undefined ? '' : String(value)
+      }
+      continue
+    }
     const value = settings[field.key]
     // Mastodon's own colours (`indigo`, its default, …) draw as eunha's
     // first palette, as the server reads them.
@@ -253,7 +265,16 @@ export default function Settings() {
       const values: Record<string, string | boolean | File> = {}
       for (const field of def.fields) {
         const value = draft[field.key]
-        if (field.kind === 'upload') {
+        if (field.kind === 'background') {
+          for (const key of BACKGROUND_KEYS) {
+            const v = draft[key]
+            if ((BACKGROUND_UPLOADS as readonly string[]).includes(key)) {
+              if (v instanceof File) values[key] = v
+            } else if (typeof v === 'string') {
+              values[key] = v
+            }
+          }
+        } else if (field.kind === 'upload') {
           if (value instanceof File) values[field.key] = value
         } else if (value !== undefined && value !== null) {
           values[field.key] = value
@@ -282,6 +303,29 @@ export default function Settings() {
             if (field.kind === 'textarea' && field.shownWith && draft[field.shownWith] !== true) return null
             const id = `setting-${field.key}`
             const value = draft[field.key]
+            if (field.kind === 'background') {
+              return (
+                <BackgroundSettings
+                  key={field.key}
+                  settings={settings}
+                  get={(key) => draft[key]}
+                  set={(key, v) => set(key, v)}
+                  renderUpload={(key, label, hint) => (
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`setting-${key}`}>{label}</Label>
+                      <UploadField
+                        field={{ key, kind: 'upload', label, hint }}
+                        current={settings[key]}
+                        file={draft[key] instanceof File ? (draft[key] as File) : null}
+                        onFile={(file) => set(key, file)}
+                        onRemoved={load}
+                      />
+                      <p className="text-muted-foreground text-xs">{hint}</p>
+                    </div>
+                  )}
+                />
+              )
+            }
             return (
               <div key={field.key} className="space-y-1.5">
                 {field.kind === 'switch' ? (

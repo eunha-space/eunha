@@ -152,3 +152,66 @@ test('a rule is added and moved', async ({ page }) => {
   await page.getByRole('button', { name: 'Move up' }).nth(1).click()
   await expect(page.locator('ol li').first()).toContainText('No spam')
 })
+
+// eunha's background: the Appearance page saves how it is drawn, and its
+// preview draws the draft through the page's own background layer.
+test('the appearance page sets how the background is drawn', async ({ page }) => {
+  await signIn(page, MANAGE_SETTINGS)
+  await page.route('**/media/sky.svg', (r) =>
+    r.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#5b4f9a"/></svg>',
+    }),
+  )
+  const background = { id: '7', var: 'background', url: '/media/sky.svg', content_type: 'image/svg+xml', file_size: 120, blurhash: null, meta: { width: 160, height: 90 }, updated_at: '2026-12-01T00:00:00Z' }
+  const current = {
+    ...settings,
+    theme_color: 'mint',
+    custom_css: '',
+    background,
+    background_dark: null,
+    background_portrait: null,
+    background_fit: 'cover',
+    background_focal_point: '50,50',
+    background_tile_width: null,
+    background_fill: '',
+    background_fade: 0,
+    background_dark_fade: null,
+    background_blur: 0,
+    background_phones: 'drawer',
+  }
+  let saved: string | null = null
+  await page.route('**/api/v1/admin/settings', async (r) => {
+    if (r.request().method() === 'PATCH') {
+      saved = r.request().postData()
+      await r.fulfill({ json: current })
+    } else {
+      await r.fulfill({ json: current })
+    }
+  })
+
+  await page.goto('/admin/settings/appearance')
+  const preview = page.locator('.site-background-layer[data-preview]')
+  await expect(preview).toHaveCSS('background-size', /auto, cover/)
+
+  await page.getByRole('button', { name: 'Tile', exact: true }).click()
+  await page.getByLabel('Tile width').fill('80')
+  await expect(preview).toHaveCSS('background-size', /auto, 80px/)
+  await expect(preview).toHaveCSS('background-repeat', /repeat, repeat/)
+
+  // A click on the picture sets the focal point; its fields follow.
+  const picture = page.getByRole('button', { name: 'Focal point' })
+  const box = (await picture.locator('img').boundingBox())!
+  await page.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.75)
+  await expect(page.getByLabel('From the left')).toHaveValue('25')
+  await expect(page.getByLabel('From the top')).toHaveValue('75')
+  await expect(preview).toHaveCSS('background-position', /25% 75%/)
+
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect.poll(() => saved).toContain('name="background_fit"')
+  expect(saved).toMatch(/name="background_fit"\r\n\r\ntile/)
+  expect(saved).toMatch(/name="background_tile_width"\r\n\r\n80/)
+  expect(saved).toMatch(/name="background_focal_point"\r\n\r\n25,75/)
+  expect(saved).toContain('name="background_phones"')
+  expect(saved).not.toContain('name="site_title"')
+})
