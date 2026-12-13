@@ -5,6 +5,7 @@ import { mediaShownByDefault, useReadingPreferences } from '../reading-preferenc
 import { Blurhash } from '@/components/blurhash.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { ImageViewer } from '@/components/image-viewer.tsx'
+import { motionReduced } from '@/lib/motion.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
@@ -14,6 +15,9 @@ function ImageItem({ m, onOpen, disabled }: {
   disabled: boolean
 }) {
   const [loaded, setLoaded] = useState(false)
+  // The blurhash stays under the image until it has faded in over it, so
+  // the one blurs into the other; a transparent image then loses it.
+  const [settled, setSettled] = useState(false)
   const preview = m.previewUrl || m.url || ''
   const full = m.url || m.remoteUrl || preview
 
@@ -22,7 +26,7 @@ function ImageItem({ m, onOpen, disabled }: {
       aria-label={m.description ? t({ id: 'eunha.media_attachments.view_image', defaultMessage: 'View image: {description}' }, { description: m.description }) : t({ id: 'eunha.media_attachments.view_image_attachment', defaultMessage: 'View image attachment' })}
       onClick={event => onOpen(event.currentTarget)}
       className="relative block h-full w-full overflow-hidden rounded-none p-0">
-      {m.blurhash && !loaded && (
+      {m.blurhash && !settled && (
         <Blurhash hash={m.blurhash} className="absolute inset-0 h-full w-full" />
       )}
       <img
@@ -30,9 +34,14 @@ function ImageItem({ m, onOpen, disabled }: {
         alt={m.description ?? ''}
         title={m.description ?? undefined}
         loading="lazy"
-        onLoad={() => setLoaded(true)}
+        onLoad={() => {
+          setLoaded(true)
+          // No transition runs to end when motion is reduced.
+          if (motionReduced()) setSettled(true)
+        }}
+        onTransitionEnd={() => setSettled(true)}
         className={cn(
-          'relative h-full w-full object-cover transition-opacity',
+          'relative h-full w-full object-cover transition-opacity duration-200',
           !loaded && 'opacity-0',
         )}
       />

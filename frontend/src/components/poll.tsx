@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 
 import type { mastodon } from '../masto.ts'
 import { votePoll } from '../api.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
+import { useTurnedOn } from '@/lib/motion.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 
 export function Poll({
@@ -26,6 +27,9 @@ export function Poll({
   // A visitor is shown the options to choose from, as on Mastodon; with no
   // way to vote from here, they are only results.
   const showResults = !!poll.voted || poll.expired || (!token && !onVisitorVote)
+  // Bars grow from nothing when the results have just been asked for, by a
+  // vote, and are drawn at their share when the poll is first shown.
+  const grow = useTurnedOn(showResults) > 0
   const total = poll.votesCount || 0
   // The poll's own emoji, which Mastodon's `Poll` draws its options with;
   // masto.js does not model them.
@@ -68,8 +72,9 @@ export function Poll({
             className="relative overflow-hidden rounded-md border px-2 py-1"
           >
             <div
-              className="bg-primary/25 absolute inset-y-0 left-0"
-              style={{ width: `${pct}%` }}
+              className="poll-bar bg-primary/25 absolute inset-0"
+              data-grow={grow ? '' : undefined}
+              style={{ '--share': pct / 100 } as CSSProperties}
             />
             <div className="relative flex justify-between gap-2">
               <AnimateEmoji as="span">

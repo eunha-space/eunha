@@ -31,6 +31,7 @@ notification it reaches would slow the page for everyone who sees it, so the
 limit applies before any of it is rendered.
 
 Where Mastodon's web client offers **View full post**, which goes to the post,
-**Read more** here opens it in place.
+**Read more** here opens it in place, gliding from the cut to the whole
+height (at once when motion is reduced). **Show less** cuts it again at once.
 
 The limits are in *frontend/src/components/post-content.tsx*.

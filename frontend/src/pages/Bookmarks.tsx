@@ -7,6 +7,7 @@ import { TopBar } from '@/components/top-bar.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
+import { useTurnedOn } from '@/lib/motion.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
@@ -23,6 +24,8 @@ export default function Bookmarks() {
     [token],
   )
   const statuses = feed.items
+  // The first page takes its placeholder's place with a fade.
+  const settle = useTurnedOn(statuses !== null) > 0
 
   if (!token) {
     return (
@@ -50,7 +53,7 @@ export default function Bookmarks() {
           <FeedSkeleton />
         )}
         {!!statuses?.length && (
-          <TimelineStack>
+          <TimelineStack className={settle ? 'motion-settle' : undefined}>
             {statuses.map((s) => (
               <StatusCard
                 key={s.id}

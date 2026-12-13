@@ -1,8 +1,18 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 
-export function TimelineStack({ children }: { children: ReactNode }) {
+import { cn } from '@/lib/utils.ts'
+
+export function TimelineStack({
+  children,
+  className,
+  ref,
+}: {
+  children: ReactNode
+  className?: string
+  ref?: Ref<HTMLDivElement>
+}) {
   return (
-    <div className="timeline-stack [&>*+*]:border-t [&>*+*]:border-border">
+    <div ref={ref} className={cn('timeline-stack [&>*+*]:border-t [&>*+*]:border-border', className)}>
       {children}
     </div>
   )

@@ -51,7 +51,8 @@ import { loadMe } from '../me.ts'
 import { withoutMessages } from '../lib/statuses.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
-import { FollowButtonIcon } from '@/components/follow-button.tsx'
+import { FollowButtonIcon, FollowLabel } from '@/components/follow-button.tsx'
+import { useWidthGlide } from '@/lib/motion.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import {
   ActivitySwitches,
@@ -802,6 +803,14 @@ export default function Profile() {
   // Only the follow button spins; the other relationship actions are in a menu.
   const [followBusy, setFollowBusy] = useState(false)
   const followSettling = usePendingFollow(rel, token, setRel, account?.locked)
+  const followLabel = rel?.following
+    ? t({ id: 'account.following', defaultMessage: 'Following' })
+    : rel?.requested
+      ? t({ id: 'eunha.profile.requested', defaultMessage: 'Requested' })
+      : t({ id: 'account.follow', defaultMessage: 'Follow' })
+  const followGlide = useWidthGlide<HTMLButtonElement>(
+    `${followLabel}|${followBusy || followSettling}|${!!rel?.requested && !rel?.following}`,
+  )
   const [confirmingBlock, setConfirmingBlock] = useState(false)
   const [reporting, setReporting] = useState(false)
   const { openCompose } = useComposeModal()
@@ -1327,6 +1336,7 @@ export default function Profile() {
               <div className="flex flex-col items-end gap-2">
                 <div className="flex items-center gap-2">
                   <Button
+                    ref={followGlide}
                     size="sm"
                     variant={rel.following || rel.requested ? 'outline' : 'default'}
                     onClick={toggleFollow}
@@ -1335,7 +1345,7 @@ export default function Profile() {
                     title={rel.requested && !rel.following ? t({ id: 'eunha.profile.withdraw_follow_request', defaultMessage: 'Withdraw follow request' }) : undefined}
                   >
                     <FollowButtonIcon busy={followBusy || followSettling} requested={rel.requested && !rel.following} />
-                    {rel.following ? t({ id: 'account.following', defaultMessage: 'Following' }) : rel.requested ? t({ id: 'eunha.profile.requested', defaultMessage: 'Requested' }) : t({ id: 'account.follow', defaultMessage: 'Follow' })}
+                    <FollowLabel text={followLabel} />
                   </Button>
                   {actionsMenu}
                 </div>

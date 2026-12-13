@@ -27,6 +27,7 @@ import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
+import { useTurnedOn } from '@/lib/motion.ts'
 import { DisplayName } from '@/components/emoji.tsx'
 import { NotificationsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -302,6 +303,8 @@ export function NotificationsFeed() {
     onEvent: handleStreamingEvent,
   })
   const items = feed.items
+  // The first page takes its placeholder's place with a fade.
+  const settle = useTurnedOn(items !== null) > 0
 
   if (!token) {
     return (
@@ -323,7 +326,7 @@ export function NotificationsFeed() {
             <NotificationsSkeleton />
           )}
           {!!items?.length && (
-            <TimelineStack>
+            <TimelineStack className={settle ? 'motion-settle' : undefined}>
               {items.map((n) => (
                 <NotificationItem
                   key={n.id}

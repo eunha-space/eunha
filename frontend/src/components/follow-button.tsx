@@ -7,6 +7,7 @@ import { setFollow } from '../api.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
+import { useWidthGlide } from '@/lib/motion.ts'
 import { t } from '@/i18n.tsx'
 
 /** Follow (Follow back, for someone who follows you), Requested or Following, for an account in a list: the profile's
@@ -26,6 +27,15 @@ export function FollowButton({
 }) {
   const [busy, setBusy] = useState(false)
   const settling = usePendingFollow(relationship, token, onChange, account.locked)
+  const label = relationship.following
+    ? t({ id: 'account.following', defaultMessage: 'Following' })
+    : relationship.requested
+      ? t({ id: 'eunha.profile.requested', defaultMessage: 'Requested' })
+      : relationship.followedBy
+        ? t({ id: 'account.follow_back', defaultMessage: 'Follow back' })
+        : t({ id: 'account.follow', defaultMessage: 'Follow' })
+  const requested = relationship.requested && !relationship.following
+  const glide = useWidthGlide<HTMLButtonElement>(`${label}|${busy || settling}|${requested}`)
   // Neither side can follow across a block; the profile says why.
   if (relationship.blocking || relationship.blockedBy) return null
   const on = relationship.following || relationship.requested
@@ -41,6 +51,7 @@ export function FollowButton({
   }
   return (
     <Button
+      ref={glide}
       size="sm"
       variant={on ? 'outline' : 'default'}
       onClick={toggle}
@@ -48,15 +59,21 @@ export function FollowButton({
       aria-busy={busy || settling}
       title={relationship.requested && !relationship.following ? t({ id: 'eunha.profile.withdraw_follow_request', defaultMessage: 'Withdraw follow request' }) : undefined}
     >
-      <FollowButtonIcon busy={busy || settling} requested={relationship.requested && !relationship.following} />
-      {relationship.following
-        ? t({ id: 'account.following', defaultMessage: 'Following' })
-        : relationship.requested
-          ? t({ id: 'eunha.profile.requested', defaultMessage: 'Requested' })
-          : relationship.followedBy
-            ? t({ id: 'account.follow_back', defaultMessage: 'Follow back' })
-            : t({ id: 'account.follow', defaultMessage: 'Follow' })}
+      <FollowButtonIcon busy={busy || settling} requested={requested} />
+      <FollowLabel text={label} />
     </Button>
+  )
+}
+
+/** A follow button's label, which fades in when it changes. */
+export function FollowLabel({ text }: { text: string }) {
+  const [first] = useState(text)
+  const [changed, setChanged] = useState(false)
+  if (!changed && text !== first) setChanged(true)
+  return (
+    <span key={text} className={changed ? 'motion-settle' : undefined}>
+      {text}
+    </span>
   )
 }
 

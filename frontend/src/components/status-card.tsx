@@ -85,6 +85,8 @@ import { boostItemState, quoteItemState } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AccountLink } from '@/components/account-hover-card.tsx'
 import { PostContent } from '@/components/post-content.tsx'
+import { RollingCount } from '@/components/rolling-count.tsx'
+import { useTurnedOn } from '@/lib/motion.ts'
 import { ReactButton, ReactionBar } from '@/components/reactions.tsx'
 
 import { useTagFollow } from '../hooks/use-tag-follow.ts'
@@ -304,6 +306,7 @@ function ActionButton({
   title?: string
   onClick: () => void
 }) {
+  const pops = useTurnedOn(active ?? false)
   return (
     <Button
       variant="ghost"
@@ -314,9 +317,20 @@ function ActionButton({
       onClick={onClick}
       className={cn('text-muted-foreground gap-1.5', active && activeClass)}
     >
-      {icon}
-      {count ? <span className="text-xs">{count}</span> : null}
+      <PoppingIcon pops={pops}>{icon}</PoppingIcon>
+      {count ? <RollingCount value={count} className="text-xs" /> : null}
     </Button>
+  )
+}
+
+// An action's icon, which swells once each time the action takes hold.
+function PoppingIcon({ pops, children }: { pops: number; children: ReactNode }) {
+  return pops ? (
+    <span key={pops} className="motion-pop">
+      {children}
+    </span>
+  ) : (
+    children
   )
 }
 
@@ -356,6 +370,8 @@ export function StatusCard({
   // `web.show_stats_in_feed` is on; the post's own page always does.
   const counted = detailed || showStatsInFeed
   const [expanded, setExpanded] = useState(expandSpoilers || !initial.spoilerText)
+  // Shown by the reader's own press, which is when it is drawn in.
+  const [revealed, setRevealed] = useState(false)
   const [expandSpoilersBefore, setExpandSpoilersBefore] = useState(expandSpoilers)
   if (expandSpoilersBefore !== expandSpoilers) {
     setExpandSpoilersBefore(expandSpoilers)
@@ -589,6 +605,7 @@ export function StatusCard({
   const boostItem = boostItemState(status, token ? getMeId() : null)
   // Mastodon's `isMenuDisabled`: nothing in the menu can be chosen.
   const boostMenuDisabled = boostItem.disabled && quoteItem.disabled
+  const boostPops = useTurnedOn(status.reblogged ?? false)
   const boostMenuLabel = boostMenuDisabled ? t({ id: 'status.all_disabled', defaultMessage: 'Boosts and quotes are disabled' }) : t({ id: 'status.reblog_or_quote', defaultMessage: 'Boost or quote' })
 
   if (deleted) return null
@@ -792,7 +809,10 @@ export function StatusCard({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setExpanded((e) => !e)}
+                  onClick={() => {
+                    setRevealed(!expanded)
+                    setExpanded((e) => !e)
+                  }}
                   className="text-primary ml-2 text-xs font-medium underline"
                 >
                   {expanded ? t({ id: 'block_modal.show_less', defaultMessage: 'Show less' }) : t({ id: 'eunha.content_warning.show_more', defaultMessage: 'Show more' })}
@@ -800,7 +820,7 @@ export function StatusCard({
               </AnimateEmoji>
             )}
             {expanded && (
-              <>
+              <div className={cn('space-y-1.5', revealed && 'motion-reveal')}>
                 <PostContent
                   key={status.id}
                   whole={detailed}
@@ -871,7 +891,7 @@ export function StatusCard({
                     detailed={detailed}
                   />
                 )}
-              </>
+              </div>
             )}
           </>
         )}
@@ -949,9 +969,11 @@ export function StatusCard({
                   />
                 }
               >
-                <Repeat2 />
+                <PoppingIcon pops={boostPops}>
+                  <Repeat2 />
+                </PoppingIcon>
                 {counted && status.reblogsCount ? (
-                  <span className="text-xs">{status.reblogsCount}</span>
+                  <RollingCount value={status.reblogsCount} className="text-xs" />
                 ) : null}
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
