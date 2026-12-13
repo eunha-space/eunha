@@ -1246,11 +1246,11 @@ export default function Profile() {
               name's, the bio's, the fields' — while the pointer is over it. */}
           <AnimateEmoji>
           {hasCustomHeader(account.header) && (
-            <div className="relative">
+            <div className="frame-bleed frame-bleed-top relative">
               <img
                 src={headerSrc}
                 alt=""
-                className="h-32 w-full rounded-xl object-cover"
+                className="h-32 w-full object-cover"
               />
               {isSelf && (
                 <div className="absolute top-2 right-2 flex gap-1">

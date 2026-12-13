@@ -741,6 +741,13 @@
   margin-inline: calc(var(--frame-gutter, 0px) * -1);
 }
 
+/* A profile's header image takes the top gutter too, so it meets the frame's
+   top edge on a wide screen and the small-screen header's rule on a narrow
+   one, whose bottom margin this cancels. */
+.page-frame .frame-bleed-top {
+  margin-top: calc(var(--frame-gutter, 0px) * -1);
+}
+
 /* `PageHeader`'s line, when what follows starts with a timeline (or its
    placeholder): the first row meets the line, as the rows meet each other,
    since each carries its own padding. The margin stays for body text. */
