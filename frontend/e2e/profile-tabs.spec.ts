@@ -106,7 +106,7 @@ async function stub(page: Page, prefs: Record<string, boolean> = {}) {
           name: 'cats',
           url: 'https://example.invalid/@carol/tagged/cats',
           statuses_count: 4,
-          last_status_at: '2026-01-01',
+          last_status_at: `${new Date().getUTCFullYear()}-01-01`,
         },
       ],
     }),
@@ -176,14 +176,29 @@ test('a featured hashtag narrows the activity tab, and again widens it', async (
   await stub(page)
 
   await page.goto('/@carol')
-  await page.getByRole('link', { name: /cats/ }).click()
+  const filter = page.getByRole('navigation', { name: 'Featured hashtags' })
+  await expect(filter.getByRole('link', { name: 'All posts' })).toHaveAttribute('aria-current', 'page')
+  await filter.getByRole('link', { name: /cats/ }).click()
   await expect(page).toHaveURL(/\/@carol\/tagged\/cats$/)
   await expect(page.getByText('only about cats')).toBeVisible()
   await expect(page.getByText('an ordinary post')).toBeHidden()
+  // The picked hashtag is marked, and a heading says what is shown.
+  await expect(filter.getByRole('link', { name: /cats/ })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('heading', { name: '#cats' })).toBeVisible()
+  await expect(page.getByText('4 posts · last post on Jan 1')).toBeVisible()
 
-  await page.getByRole('link', { name: /cats/ }).click()
+  // Picking it again, All posts, or Show all posts each widen it again.
+  await filter.getByRole('link', { name: /cats/ }).click()
   await expect(page).toHaveURL(/\/@carol$/)
   await expect(page.getByText('an ordinary post')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '#cats' })).toBeHidden()
+
+  await filter.getByRole('link', { name: /cats/ }).click()
+  await page.getByRole('link', { name: 'Show all posts' }).click()
+  await expect(page).toHaveURL(/\/@carol$/)
+  await filter.getByRole('link', { name: /cats/ }).click()
+  await filter.getByRole('link', { name: 'All posts' }).click()
+  await expect(page).toHaveURL(/\/@carol$/)
 })
 
 test('the media tab is a grid of an account’s media, sensitive ones hidden', async ({
