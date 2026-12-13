@@ -842,6 +842,7 @@
   "status.reblog_or_quote": "부스트 또는 인용",
   "status.reblog_private": "팔로워들에게 다시 공유",
   "status.reblogged_by": "{name} 님이 부스트했습니다",
+  "status.reblogs_count": "{count, plural, other {{counter}}} 부스트",
   "status.reply": "답장",
   "status.request_quote": "인용 요청",
   "status.revoke_quote": "내 게시물을 @{name}의 게시물에서 삭제",

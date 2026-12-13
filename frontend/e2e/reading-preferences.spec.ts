@@ -161,3 +161,23 @@ test('turning interaction statistics off hides the counts on posts in feeds', as
   await expect(page.getByText('A reply')).toBeVisible()
   await expect(page.getByText('7', { exact: true })).toBeVisible()
 })
+
+// A count is shown once, beside its button, and leads to the accounts behind
+// it: the post's page has no separate "12 boosts 48 favourites" line.
+test("a post's boost and favourite counts link to who boosted and favourited it", async ({ page }) => {
+  const reading = { display_media: 'default', expand_content_warnings: true, auto_play: false } as const
+  await setup(page, { ...reading, show_stats_in_feed: true }, { reblogs_count: 12, favourites_count: 48 })
+  await expect(page.getByText('What happens next')).toBeVisible()
+  await expect(page.getByText('12', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('48', { exact: true })).toHaveCount(1)
+  await expect(page.getByText(/boosts|favourites/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Favourite' })).toBeVisible()
+
+  await page.route('**/api/v1/statuses/10/reblogged_by**', r => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/statuses/10/favourited_by**', r => r.fulfill({ json: [] }))
+  await page.getByRole('link', { name: '12 boosts' }).click()
+  await expect(page).toHaveURL(/\/@alice\/10\/reblogs$/)
+  await page.goBack()
+  await page.getByRole('link', { name: '48 favourites' }).click()
+  await expect(page).toHaveURL(/\/@alice\/10\/favourites$/)
+})

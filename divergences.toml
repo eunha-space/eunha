@@ -2872,3 +2872,24 @@ there showed an empty page while another tab had something."""
 evidence = "frontend/e2e/explore.spec.ts"
 since = "5.0.0"
 reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "web-counts-link-beside-buttons"
+kind = "behaviour"
+summary = "A post's page shows each count once, beside its button, as a link"
+mastodon = """
+The web client's detailed status lists the counts in a line of their own \
+(\"12 boosts 48 likes\"), each a link to its list, and leaves the buttons \
+under it bare; in feeds the numbers sit on the buttons and lead nowhere."""
+eunha = """
+Everywhere a post shows its counts, its page included, the boost and \
+favourite counts sit beside their buttons. Each is a link to who boosted or \
+favourited the post, apart from the button that does it. A post's page has \
+no line of counts."""
+why = """
+eunha's page showed both the line and the numbers on the buttons, so each \
+count appeared twice. One count in one place looks the same in a feed and on \
+the page, and a feed's count now leads to its list."""
+evidence = "frontend/e2e/reading-preferences.spec.ts"
+since = "5.0.0"
+reviewed_for = "5.0.0"

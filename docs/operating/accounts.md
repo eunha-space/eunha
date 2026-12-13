@@ -775,7 +775,10 @@ follows them, as Mastodon's web client does:
  -  With `show_stats_in_feed` off, a post on a timeline, a profile, the
     notifications, search or under a thread shows no reply, boost or
     favourite counts beside its buttons (Mastodon's `withCounters`). A post's
-    own page shows them whatever the setting.
+    own page shows them whatever the setting. A boost or favourite count is
+    a link to who boosted or favourited the post. A post's page shows each
+    count once, beside its button. Mastodon's page instead puts the counts
+    in a line of their own and leaves its buttons bare.
  -  With `auto_play`, GIFs (`gifv` attachments), avatars, profile headers
     and custom emoji animate. Without it, a GIF plays while the pointer is
     over it, an avatar shows its `avatar_static` until hovered (your own in
