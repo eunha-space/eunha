@@ -1274,7 +1274,7 @@ export default function Profile() {
               <img
                 src={headerSrc}
                 alt=""
-                className="aspect-[3/1] w-full object-cover"
+                className="h-auto w-full"
               />
               {isSelf && (
                 <div className="absolute top-2 right-2 flex gap-1">
