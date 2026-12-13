@@ -1397,7 +1397,7 @@ export default function Profile() {
               <img
                 src={headerSrc}
                 alt=""
-                className="h-auto w-full"
+                className="h-auto max-h-80 w-full object-cover"
               />
             </div>
           )}
