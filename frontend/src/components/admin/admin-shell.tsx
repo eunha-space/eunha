@@ -11,6 +11,7 @@ import { useAdminSections, useRolePermissions } from '@/components/admin/admin-l
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
   SidebarHeader,
@@ -27,6 +28,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar.tsx'
+import { ModeToggle } from '@/components/mode-toggle.tsx'
 import { t } from '@/i18n.tsx'
 
 // The administration's own frame, apart from the reading column: a bar across
@@ -189,6 +191,11 @@ function AdminNav() {
           )}
         </nav>
       </SidebarContent>
+      {/* The reading side keeps the theme in its account menu, which this
+          window has none of. */}
+      <SidebarFooter className="border-t">
+        <ModeToggle />
+      </SidebarFooter>
     </Sidebar>
   )
 }

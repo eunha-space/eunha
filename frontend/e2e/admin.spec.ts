@@ -464,4 +464,8 @@ test('the administration opens on the dashboard, with every section beside it', 
   await page.getByRole('searchbox', { name: 'Find a page' }).fill('usernames')
   await expect(sections.getByRole('link', { name: 'Usernames' })).toBeVisible()
   await expect(sections.getByRole('link', { name: 'Reports' })).toHaveCount(0)
+
+  // The theme is switched here too, as the account menu does elsewhere.
+  await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).click()
+  await expect(page.locator('html')).toHaveClass(/dark/)
 })
