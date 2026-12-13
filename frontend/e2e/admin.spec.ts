@@ -117,12 +117,12 @@ test('a moderator opens the report queue from the sections and works a report', 
 
   await page.goto('/')
   await page.locator('aside').getByRole('link', { name: 'Administration' }).click()
-  // `/admin` lists what this role may open: no dashboard, but the reports.
-  await expect(page).toHaveURL(/\/admin$/)
-  const sections = page.getByRole('navigation', { name: 'Administration sections' })
-  await expect(sections.getByRole('link', { name: 'Dashboard' })).toHaveCount(0)
-  await sections.getByRole('link', { name: 'Reports' }).click()
+  // `/admin` is the dashboard, which this role may not see: it goes on to
+  // the first section it may open, and the side lists only what it may.
   await expect(page).toHaveURL(/\/admin\/reports$/)
+  const sections = page.getByRole('navigation', { name: 'Administration sections' })
+  await expect(sections.getByRole('link', { name: 'Reports' })).toBeVisible()
+  await expect(sections.getByRole('link', { name: 'Dashboard' })).toHaveCount(0)
   await expect(page.getByText('Selling things in replies')).toBeVisible()
 
   await page.getByRole('link', { name: /#7/ }).click()
@@ -430,3 +430,59 @@ for (const [name, position] of [['equal', 100], ['higher', 200], ['lower', 10]] 
     }
   })
 }
+
+// The administration has a window of its own: a bar with the way back, every
+// section down the side with what waits in it, and `/admin` the dashboard.
+test('the administration opens on the dashboard, with every section beside it', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await signIn(page, ADMINISTRATOR)
+  await page.route('**/api/v1/admin/dashboard', (r) => r.fulfill({ json: {
+    pending_appeals_count: 1, pending_reports_count: 3, pending_tags_count: 0, pending_users_count: 2, pending_server_checks: 0,
+  } }))
+  await page.route('**/api/v1/admin/measures', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/admin/dimensions', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/admin/retention', (r) => r.fulfill({ json: [] }))
+  await page.route(/\/api\/v1\/admin\/action_logs(\?.*)?$/, (r) => r.fulfill({ json: [] }))
+  await page.goto('/admin')
+
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
+  await expect(page.locator('aside.sidebar-frame')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Back to eunha' })).toHaveAttribute('href', '/')
+  const sections = page.getByRole('navigation', { name: 'Administration sections' })
+  await expect(sections.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('data-active')
+  await expect(sections.getByRole('listitem').filter({ hasText: 'Reports' }).first()).toContainText('3')
+  await expect(page.getByRole('complementary', { name: 'Waiting for review' })).toContainText('Pending users')
+
+  // Every page is a row of its own, under a heading that folds, and stays
+  // folded from one page to the next.
+  await expect(sections.getByRole('link', { name: 'Usernames' })).toBeVisible()
+  const blocks = sections.getByRole('button', { name: /^Blocks/ })
+  await expect(blocks).toHaveAttribute('aria-expanded', 'true')
+  await blocks.click()
+  await expect(blocks).toHaveAttribute('aria-expanded', 'false')
+  await expect(blocks).toContainText('5 pages')
+  await expect(sections.getByRole('link', { name: 'Usernames' })).toHaveCount(0)
+  await page.route('**/api/v1/admin/domain_allows**', (r) => r.fulfill({ json: [] }))
+  await sections.getByRole('link', { name: 'Domain allows' }).click()
+  await expect(page).toHaveURL(/\/admin\/domain_allows$/)
+  await expect(sections.getByRole('button', { name: /^Blocks/ })).toHaveAttribute('aria-expanded', 'false')
+  // A folded group still shows the page that is open.
+  await page.route('**/api/v1/admin/domain_blocks**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/admin/domain_blocks')
+  await expect(sections.getByRole('link', { name: 'Domain blocks' })).toBeVisible()
+  await expect(sections.getByRole('link', { name: 'Usernames' })).toHaveCount(0)
+
+  // Finding a page looks in folded groups too.
+  await page.getByRole('searchbox', { name: 'Find a page' }).fill('usernames')
+  await expect(sections.getByRole('link', { name: 'Usernames' })).toBeVisible()
+  await expect(sections.getByRole('link', { name: 'Reports' })).toHaveCount(0)
+
+  // The theme is switched here too, as the account menu does elsewhere.
+  await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).click()
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  // And the language.
+  await page.getByRole('button', { name: 'Language' }).click()
+  await page.getByRole('menuitemradio', { name: /한국어/ }).click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
+  await expect(page.getByRole('link', { name: '대시보드' })).toBeVisible()
+})

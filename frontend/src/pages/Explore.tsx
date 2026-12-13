@@ -25,6 +25,7 @@ import { FollowButton } from '@/components/follow-button.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { AccountListSkeleton, FeedSkeleton, RowsSkeleton, TagsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
+import { directoryHasPeople } from '@/lib/server-meta.ts'
 
 const tab =
   'border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground no-underline hover:text-foreground'
@@ -257,11 +258,27 @@ async function firstTabWithContent(token: string | null): Promise<string> {
     ['/explore/tags', has(client.v1.trends.tags.list({ limit: 1 }))],
     ...(token
       ? [['/explore/suggestions', has(client.v2.suggestions.list({ limit: 1 }))] as [string, Promise<boolean>]]
-      : []),
+      : directoryHasPeople()
+        ? [['/explore/suggestions', has(client.v1.directory.list({ local: true, limit: 1 }))] as [string, Promise<boolean>]]
+        : []),
     ['/explore/links', has(client.v1.trends.links.list({ limit: 1 }))],
   ]
   const found = await Promise.all(tabs.map(([, p]) => p))
   return tabs[found.indexOf(true)]?.[0] ?? '/explore/posts'
+}
+
+// The local profile directory, the most recently active first: a visitor's
+// People tab. Mastodon's directory pages by offset and says nothing of a next
+// page, so a short page is the last.
+const DIRECTORY_PAGE = 40
+async function* directoryPages(): AsyncIterable<mastodon.v1.Account[]> {
+  const client = restClient()
+  for (let offset = 0; ; ) {
+    const page = await client.v1.directory.list({ local: true, order: 'active', limit: DIRECTORY_PAGE, offset })
+    yield page
+    if (page.length < DIRECTORY_PAGE) return
+    offset += page.length
+  }
 }
 
 export default function Explore() {
@@ -280,15 +297,19 @@ export default function Explore() {
       cancelled = true
     }
   }, [bare, token, navigate])
-  // People is a member's tab, as in Mastodon: suggestions are for someone.
-  // Signed out, its address shows the posts instead.
+  // People is a member's suggestions, as in Mastodon. Mastodon has no People
+  // tab for a visitor; eunha's lists the local directory, while it has anyone
+  // in it (`people-for-visitors`). Without either, the address shows posts.
+  const directory = !token && directoryHasPeople()
   const pane = pathname.endsWith('/tags')
     ? 'tags'
     : pathname.endsWith('/links')
       ? 'links'
       : pathname.endsWith('/suggestions') && token
         ? 'suggestions'
-        : 'statuses'
+        : pathname.endsWith('/suggestions') && directory
+          ? 'directory'
+          : 'statuses'
 
   return (
     <div className="page-frame">
@@ -303,7 +324,7 @@ export default function Explore() {
         <NavLink to="/explore/tags" className={cls}>
           {t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' })}
         </NavLink>
-        {token && (
+        {(token || directory) && (
           <NavLink to="/explore/suggestions" className={cls}>
             {t({ id: 'explore.suggested_follows', defaultMessage: 'People' })}
           </NavLink>
@@ -325,6 +346,22 @@ export default function Explore() {
         <FeedSkeleton />
       ) : pane === 'suggestions' && token ? (
         <Suggestions token={token} />
+      ) : pane === 'directory' ? (
+        <Pane<mastodon.v1.Account>
+          key={pane}
+          open={directoryPages}
+          deps={[pane]}
+          empty={t({ id: 'eunha.explore.no_one_in_the_directory_yet', defaultMessage: 'No one is in the directory yet.' })}
+          skeleton={<AccountListSkeleton />}
+        >
+          {(items) => (
+            <div className="space-y-1">
+              {items.map((a) => (
+                <AccountRow key={a.id} account={a} />
+              ))}
+            </div>
+          )}
+        </Pane>
       ) : pane === 'tags' ? (
         <Pane<mastodon.v1.Tag>
           key={pane}

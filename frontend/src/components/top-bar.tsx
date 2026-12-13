@@ -28,6 +28,7 @@ import {
 
 import { toast } from 'sonner'
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
+import { directoryHasPeople, trendsEnabled } from '@/lib/server-meta.ts'
 import { getCachedInstance, getInstance } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, switchAccount } from '../auth.ts'
 import { clearMe, getMeAccount, loadMe, type MeAccount } from '../me.ts'
@@ -181,26 +182,17 @@ function liveFeedAccess(): { local?: string; remote?: string } {
   return configuration?.timelinesAccess?.liveFeeds ?? {}
 }
 
-/**
- * Mastodon's `trendsEnabled`, from the `Setting.trends` the server writes into
- * the page, which the server also writes as off while nothing is allowed to
- * trend. A page without it (the dev server's) counts as on.
- */
-function trendsEnabled(): boolean {
-  return document.querySelector<HTMLMetaElement>('meta[name="trends-enabled"]')?.content !== 'false'
-}
+// The rail's rows, and those folded into the More menu, which the rail draws
+// under them and above New post. Signed out there is no More menu.
+type Nav = { rows: NavItem[]; more: NavItem[] }
 
-// A run of rows in the rail. Signed in, the `more` group is not rows but the
-// More menu, which the rail draws above New post.
-type NavGroup = { id?: 'more'; items: NavItem[] }
-
-function useNavGroups(
+function useNav(
   token: string | null,
   unread: number,
   unreadMessages: number,
   account: MeAccount | null,
   invites: { count: number | null; hasAvailable: boolean },
-): NavGroup[] {
+): Nav {
   const intl = useIntl()
   const t = intl.formatMessage
   const openRegistrations = useOpenRegistrations()
@@ -225,20 +217,22 @@ function useNavGroups(
     : { to: '/search', icon: Search, label: t(messages.search) }
   if (!token) {
     // Search is a member's: signed out, an empty Explore leaves its row out
-    // rather than offering Search instead (`no-search-for-visitors`).
-    return [
-      {
-        items: [
-          // Signed out, "/" *is* the local timeline, so that row owns both paths.
-          ...(local
-            ? [{ to: '/local', icon: Users, label: t(messages.local), matchAlso: (p: string) => p === '/' }]
-            : []),
-          ...federated,
-          ...(trends ? [explore] : []),
-          { to: '/about', icon: Info, label: t(messages.about) },
-        ],
-      },
-    ]
+    // rather than offering Search instead (`no-search-for-visitors`). A
+    // visitor's Explore has the directory's people too, so it is offered
+    // while either has something (`people-for-visitors`).
+    const visitorExplore = trends || directoryHasPeople()
+    return {
+      rows: [
+        // Signed out, "/" *is* the local timeline, so that row owns both paths.
+        ...(local
+          ? [{ to: '/local', icon: Users, label: t(messages.local), matchAlso: (p: string) => p === '/' }]
+          : []),
+        ...federated,
+        ...(visitorExplore ? [{ to: '/explore', icon: Compass, label: t(messages.explore) }] : []),
+        { to: '/about', icon: Info, label: t(messages.about) },
+      ],
+      more: [],
+    }
   }
   // Moderation appears for a role that can open at least one of its pages —
   // Mastodon's web client shows its Moderation and Administration links on
@@ -254,45 +248,38 @@ function useNavGroups(
           },
         ]
       : []
-  const groups: NavGroup[] = [
+  return {
     // Where you go most, in the order you go there: your timeline, finding
-    // things, what is waiting for you, and what is yours.
-    {
-      items: [
-        { to: '/', end: true, icon: Home, label: t(messages.home) },
-        explore,
-        { to: '/notifications', icon: Bell, label: t(messages.notifications), badge: unread },
-        { to: '/messages', icon: MessageCircle, label: t(messages.messages), badge: unreadMessages },
-        { to: '/bookmarks', icon: Bookmark, label: t(messages.saved) },
-        ...(account
-          ? [{ to: `/@${account.acct}`, icon: CircleUser, label: t(messages.profile) }]
-          : []),
-        { to: '/about', icon: Info, label: t(messages.about) },
-        // Shown only while there are invites to give, with their count.
-        // With open registrations an invite admits no one who could not sign
-        // up anyway, so the entry goes, for staff too.
-        ...(openRegistrations !== true && (invites.hasAvailable || moderation.length > 0) ? [{
-          to: '/invites', icon: Ticket,
-          label: t(messages.invitePeople), inviteCount: invites.count,
-        }] : []),
-      ],
-    },
-    // Staff tools, set apart from the member's own rows.
-    { items: moderation },
+    // things, what is waiting for you, and what is yours; staff tools last.
+    rows: [
+      { to: '/', end: true, icon: Home, label: t(messages.home) },
+      explore,
+      { to: '/notifications', icon: Bell, label: t(messages.notifications), badge: unread },
+      { to: '/messages', icon: MessageCircle, label: t(messages.messages), badge: unreadMessages },
+      { to: '/bookmarks', icon: Bookmark, label: t(messages.saved) },
+      ...(account
+        ? [{ to: `/@${account.acct}`, icon: CircleUser, label: t(messages.profile) }]
+        : []),
+      { to: '/about', icon: Info, label: t(messages.about) },
+      // Shown only while there are invites to give, with their count.
+      // With open registrations an invite admits no one who could not sign
+      // up anyway, so the entry goes, for staff too.
+      ...(openRegistrations !== true && (invites.hasAvailable || moderation.length > 0) ? [{
+        to: '/invites', icon: Ticket,
+        label: t(messages.invitePeople), inviteCount: invites.count,
+      }] : []),
+      ...moderation,
+    ],
     // The rest, folded into More above New post: searching and the other
     // timelines.
-    {
-      id: 'more',
-      items: [
-        ...(trends ? [{ to: '/search', icon: Search, label: t(messages.search) }] : []),
-        ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),
-        ...federated,
-        { to: '/lists', icon: List, label: t(messages.lists), matchAlso: (path) => path.startsWith('/lists/') },
-        { to: '/followed_tags', icon: Hash, label: t(messages.followedTags) },
-      ],
-    },
-  ]
-  return groups.filter((group) => group.items.length > 0)
+    more: [
+      ...(trends ? [{ to: '/search', icon: Search, label: t(messages.search) }] : []),
+      ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),
+      ...federated,
+      { to: '/lists', icon: List, label: t(messages.lists), matchAlso: (path) => path.startsWith('/lists/') },
+      { to: '/followed_tags', icon: Hash, label: t(messages.followedTags) },
+    ],
+  }
 }
 
 // Clicking the row for the page already open reloads it in place.
@@ -605,7 +592,7 @@ function DesktopRail({
   const unread = useUnreadNotifications(token)
   const inviteCount = useAvailableInvites(token)
   const unreadMessages = useUnreadConversations(token)
-  const navGroups = useNavGroups(token, unread, unreadMessages, account, inviteCount)
+  const { rows, more } = useNav(token, unread, unreadMessages, account, inviteCount)
   const { pathname } = useLocation()
   const reclick = useReclickRefresh()
 
@@ -614,54 +601,44 @@ function DesktopRail({
       <ServerMark title={title} icon={icon} />
 
       <nav className="mt-5 flex flex-col gap-0.5">
-        {navGroups.map((group, index) =>
-          group.id === 'more' ? (
-            <div key="more" className="flex flex-col">
-              {/* Where the right sidebar shows, it carries these instead.
-                  A row like those above it, with only the nav's own 2px
-                  between; New post stands apart below. */}
-              <div className="rail-more">
-              <MoreMenu
-                items={group.items}
-                className={(active) => cn(navLink, 'cursor-pointer outline-none', active && activeNavLink)}
-              />
-              </div>
-              {token && (
-                <div className="mt-4">
-                  <ComposeActions token={token} />
-                </div>
-              )}
-            </div>
-          ) : (
-            <div
-              key={index}
-              role="group"
-              className={cn('flex flex-col gap-0.5', index > 0 && 'mt-4')}
-            >
-              {group.items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={reclick(item.to)}
-                  className={({ isActive }) =>
-                    cn(
-                      navLink,
-                      (isActive || item.matchAlso?.(pathname)) && activeNavLink,
-                    )
-                  }
-                >
-                  <item.icon className="size-5" /> {item.label}
-                  <InviteCount count={item.inviteCount} />
-                  {item.badge ? (
-                    <span className="ml-auto">
-                      <Badge count={item.badge} />
-                    </span>
-                  ) : null}
-                </NavLink>
-              ))}
-            </div>
-          ),
+        {rows.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            onClick={reclick(item.to)}
+            className={({ isActive }) =>
+              cn(
+                navLink,
+                (isActive || item.matchAlso?.(pathname)) && activeNavLink,
+              )
+            }
+          >
+            <item.icon className="size-5" /> {item.label}
+            <InviteCount count={item.inviteCount} />
+            {item.badge ? (
+              <span className="ml-auto">
+                <Badge count={item.badge} />
+              </span>
+            ) : null}
+          </NavLink>
+        ))}
+        {more.length > 0 && (
+          // Where the right sidebar shows, it carries these instead. A row
+          // like those above it, with only the nav's own 2px between; New
+          // post stands apart below.
+          <div className="rail-more">
+            <MoreMenu
+              items={more}
+              className={(active) => cn(navLink, 'cursor-pointer outline-none', active && activeNavLink)}
+            />
+          </div>
+        )}
+        {token && (
+          // 14px and the nav's 2px: New post stands 16px apart.
+          <div className="mt-3.5">
+            <ComposeActions token={token} />
+          </div>
         )}
       </nav>
 
@@ -701,7 +678,7 @@ function MobileDrawer({
   const unread = useUnreadNotifications(token)
   const inviteCount = useAvailableInvites(token)
   const unreadMessages = useUnreadConversations(token)
-  const navGroups = useNavGroups(token, unread, unreadMessages, account, inviteCount)
+  const { rows, more } = useNav(token, unread, unreadMessages, account, inviteCount)
   const close = () => setOpenMobile(false)
   const reclick = useReclickRefresh()
 
@@ -711,49 +688,42 @@ function MobileDrawer({
         <ServerMark title={title} icon={icon} onNavigate={close} />
       </SidebarHeader>
       <SidebarContent>
-        {navGroups.map((group, index) =>
-          group.id === 'more' ? (
-            <SidebarGroup key="more" className="gap-3">
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <MoreMenu
-                    items={group.items}
-                    onNavigate={close}
-                    className={(active) =>
-                      cn(
-                        'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex h-8 w-full items-center gap-2 rounded-md p-2 text-left text-sm outline-none [&>svg]:size-4',
-                        active && 'bg-sidebar-accent text-sidebar-accent-foreground font-medium',
-                      )
-                    }
-                  />
-                </SidebarMenuItem>
-              </SidebarMenu>
-              {token && <ComposeActions token={token} onNavigate={close} />}
-            </SidebarGroup>
-          ) : (
-            <SidebarGroup key={index}>
-              <SidebarMenu>
-                {group.items.map((item) => (
-                  <SidebarMenuItem key={item.to}>
-                    <SidebarMenuButton
-                      isActive={isCurrent(item, location.pathname)}
-                      onClick={(event) => {
-                        reclick(item.to)(event)
-                        close()
-                      }}
-                      render={<NavLink to={item.to} end={item.end} />}
-                    >
-                      <item.icon />
-                      <span>{item.label}</span>
-                      <InviteCount count={item.inviteCount} />
-                      {item.badge ? <Badge count={item.badge} /> : null}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroup>
-          ),
-        )}
+        <SidebarGroup className="gap-3">
+          <SidebarMenu>
+            {rows.map((item) => (
+              <SidebarMenuItem key={item.to}>
+                <SidebarMenuButton
+                  isActive={isCurrent(item, location.pathname)}
+                  onClick={(event) => {
+                    reclick(item.to)(event)
+                    close()
+                  }}
+                  render={<NavLink to={item.to} end={item.end} />}
+                >
+                  <item.icon />
+                  <span>{item.label}</span>
+                  <InviteCount count={item.inviteCount} />
+                  {item.badge ? <Badge count={item.badge} /> : null}
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+            {more.length > 0 && (
+              <SidebarMenuItem>
+                <MoreMenu
+                  items={more}
+                  onNavigate={close}
+                  className={(active) =>
+                    cn(
+                      'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex h-8 w-full items-center gap-2 rounded-md p-2 text-left text-sm outline-none [&>svg]:size-4',
+                      active && 'bg-sidebar-accent text-sidebar-accent-foreground font-medium',
+                    )
+                  }
+                />
+              </SidebarMenuItem>
+            )}
+          </SidebarMenu>
+          {token && <ComposeActions token={token} onNavigate={close} />}
+        </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
         <div className="flex flex-col gap-3">

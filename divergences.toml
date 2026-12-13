@@ -2874,6 +2874,25 @@ since = "5.0.0"
 reviewed_for = "5.0.0"
 
 [[divergence]]
+id = "people-for-visitors"
+kind = "addition"
+summary = "A visitor's Explore has a People tab: the local profile directory"
+mastodon = """
+Explore's People tab is a signed-in user's follow suggestions, and a visitor \
+has none."""
+eunha = """
+Signed out, Explore's People tab (`/explore/suggestions`) lists the local \
+profile directory, the most recently active first, while `profile_directory` \
+is on and someone is in it, as the page's `directory-has-people` says. The \
+rail then offers a visitor Explore even while nothing trends."""
+why = """
+On a small instance the people are what a visitor can usefully explore, and \
+the directory lists only those who asked to be found."""
+evidence = "tests/integration/c2s/accounts.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
 id = "web-counts-link-beside-buttons"
 kind = "behaviour"
 summary = "A post's page shows each count once, beside its button, as a link"

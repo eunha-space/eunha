@@ -8,9 +8,34 @@ the dashboard. None of them has an API upstream. eunha serves each over REST
 endpoints of its own, at the paths Mastodon's admin API would use, asking for
 the permission Mastodon's policy asks for and writing the audit log entries
 Mastodon's controllers write. The web client's administration pages under
-`/admin` are built on them. They are recorded as
+`/admin` are built on them. They have a window of their own rather than the
+reading column: a bar across the top with the way back, every page the role
+may open down the side, and the page across the rest. `/admin` is the
+dashboard; a role without `view_dashboard` goes on to the first page it may
+open. They are recorded as
 `server-administration-rest-api` in *divergences.toml*; no Mastodon client
 calls them. For the moderation half, see [moderation](./moderation).
+
+The side lists each page as a row of its own, grouped by what it is for
+rather than by Mastodon's menu:
+
+ -  Dashboard and Audit log, under no heading
+ -  *Moderation*: Reports, Accounts, Appeals, Warning presets
+ -  *Blocks*: domains, IP rules, email domains, email addresses, usernames
+ -  *Federation*: Instances, Domain allows, Relays, Follow recommendations,
+    and moderation subscriptions and FASP while they are turned on
+ -  *Trends*: Links, Posts, Hashtags, Publishers
+ -  *Community*: Registrations, Invites, Roles, Server rules, Terms of
+    service, Announcements, Email newsletters, All hashtags
+ -  *Look and feel*: Branding, Appearance, Custom emoji
+ -  *Server*: About, Discovery, Crawler controls, Content retention,
+    Webhooks, Software updates, Server health
+
+A group's heading folds it, and the browser remembers which are folded; a
+folded group still shows the page that is open. A filter at the top finds a
+page by its name or its group's, folded or not, and the theme switch and the
+language sit at the foot. Reports, Accounts, Trends › Hashtags, Appeals and
+Server health show what waits in them.
 
 
 Server settings
@@ -91,8 +116,10 @@ Mastodon's web client, the sidebar shows it only while the `trends` setting is
 on. Unlike Mastodon's, it also leaves Explore out while nothing is allowed to
 trend: on a small instance few things reach the trend thresholds, and the
 page would be empty. Either way, for a member Search takes its place and
-leaves the **More** menu; signed out, nothing takes its place, since eunha
-offers visitors no Search, in the rail or as the wide window's search box.
+leaves the **More** menu. Signed out, nothing takes its place, since eunha
+offers visitors no Search, in the rail or as the wide window's search box,
+and a visitor still has Explore while the profile directory has someone in it
+(see People, below).
 `/explore` itself still answers. Explore comes back on the next page load
 after a trend is allowed, which the five-minute rescoring decides.
 
@@ -108,7 +135,12 @@ Signed in, Explore also has Mastodon's **People** tab
 who is followed and active here, not from a threshold, so this tab has
 people in it even when nothing trends yet; the right sidebar's **Who to
 follow** links to it with **View all**, while the sidebar leaves Explore out.
-Signed out, there is no People tab, and its address shows the posts.
+Signed out, the People tab lists the local [profile directory] instead, the
+most recently active first, while `profile_directory` is on and someone is in
+it; Mastodon has no People tab for visitors. The directory lists only
+discoverable accounts, so those are the people a visitor sees. While it has
+someone, the sidebar offers visitors Explore even when nothing trends.
+Without it, there is no People tab, and its address shows the posts.
 
 | Setting                                                          | What reads it                                                                                    |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -170,6 +202,8 @@ eunha yet: `theme` (Mastodon 4.7 has only the default), `landing_page`,
 CAPTCHA). The web client's settings form offers neither `theme`, which has
 one choice, nor the mascot, which Mastodon draws in its advanced interface and
 eunha's has no place for; the API still takes both.
+
+[profile directory]: https://docs.joinmastodon.org/methods/directory/
 
 ### Settings and the instance configuration
 
@@ -791,7 +825,10 @@ users await approval, hashtags await review and appeals await a decision, and
 in `pending_server_checks`, how many of the [server health](#server-health)
 checks the role may see want attention: pending, not ignored, and critical or
 a warning. The web client's dashboard shows each count to a role that may act
-on it, and the checks as a link to the server health page.
+on it, beside its charts with the audit log's latest entries, and the checks
+as a link to the server health page. The side of every administration page
+shows the same counts against their sections. The charts count over the last
+7, 30 or 90 days, against as many before.
 
 
 Mail
