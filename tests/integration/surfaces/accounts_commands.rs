@@ -264,14 +264,9 @@ async fn test_invalid_accounts_are_refused() {
 
     let refusals = [
         (owner("Alice"), "username has already been taken"),
-        (
-            owner("-hyphen"),
-            "letters, numbers, underscores and hyphens",
-        ),
-        (
-            owner("hyphen-"),
-            "letters, numbers, underscores and hyphens",
-        ),
+        (owner("-hyphen"), "either underscores or hyphens"),
+        (owner("hyphen-"), "either underscores or hyphens"),
+        (owner("mixed_up-name"), "either underscores or hyphens"),
         (owner(&"a".repeat(31)), "too long"),
         (
             CreateOptions {

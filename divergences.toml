@@ -2923,8 +2923,9 @@ taken by another local account only in the same letters, case aside \
 (`UniqueUsernameValidator`). A remote username may hold dots and hyphens \
 (`Account::USERNAME_RE`)."""
 eunha = """
-A local username may also hold hyphens, each between two letters, digits or \
-underscores (`foo-bar`, not `-foo`, `foo-` or `foo--bar`), in sign-up, \
+A local username may instead join letters and digits with hyphens, each \
+between two of them, but never hold both hyphens and underscores \
+(`foo-bar`, not `-foo`, `foo-`, `foo--bar` or `jane_doe-art`), in sign-up, \
 `eunha accounts create` and the unused Owner's rename. Whether one is taken, \
 and whether a username block reserves it, ignore case and read hyphens as \
 underscores, so `foo-bar` is taken once `foo_bar` is. Dots stay out: the \
@@ -2932,7 +2933,8 @@ underscores, so `foo-bar` is taken once `foo_bar` is. Dots stay out: the \
 why = """
 People want hyphens in their handles, and every Mastodon server already \
 reads them in a remote one, so the account federates as any other. Reading \
-hyphens as underscores keeps two people from holding names that look alike. \
+hyphens as underscores keeps two people from holding names that look alike, \
+and one kind of separator per name leaves one thing to remember about it. \
 Mastodon booting on the database checks a local username's format only when \
 it changes, which it never does, so the accounts keep working there."""
 evidence = "tests/integration/surfaces/sign_up.rs"

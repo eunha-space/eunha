@@ -32,7 +32,7 @@
     <label for="username">{{ t_username }}</label>
     <input type="text" id="username" name="username" required autocomplete="off"
            autocapitalize="none" spellcheck="false" maxlength="30"
-           pattern="[a-zA-Z0-9_]+(-[a-zA-Z0-9_]+)*" title="{{ t_err_username_chars }}"
+           pattern="[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*|[a-zA-Z0-9_]+" title="{{ t_err_username_chars }}"
            aria-describedby="username-handle username-error username-ok">
     <p class="field-note" id="username-handle" hidden>{{ t_handle_hint }} <strong>@<span id="username-handle-name"></span>@{{ instance_domain }}</strong></p>
     <p class="field-note field-error" id="username-error" hidden></p>
@@ -120,7 +120,7 @@
     ok.hidden = true;
     clearTimeout(timer);
     if (!value) { note('username', ''); return; }
-    if (!/^[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*$/.test(value)) {
+    if (!/^(?:[A-Za-z0-9]+(-[A-Za-z0-9]+)*|[A-Za-z0-9_]+)$/.test(value)) {
       note('username', username.title || '');
       return;
     }

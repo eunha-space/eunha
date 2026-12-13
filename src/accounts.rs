@@ -22,21 +22,27 @@ use crate::{
 /// Mastodon's `Account::USERNAME_LENGTH_LIMIT`, which applies to local accounts.
 pub const USERNAME_LENGTH_LIMIT: usize = 30;
 
-/// What a local username may be made of: Mastodon's `/\A[a-z0-9_]+\z/i`, and
-/// hyphens, each between two letters, digits or underscores. Mastodon's
-/// `USERNAME_RE` reads such a name everywhere it reads a remote one, so other
-/// servers can mention and follow it. The length is checked apart.
+/// What a local username may be made of: Mastodon's `/\A[a-z0-9_]+\z/i`, or
+/// letters and digits joined by hyphens, each hyphen between two of them, but
+/// never hyphens and underscores in one name, so there is one separator to
+/// remember. Mastodon's `USERNAME_RE` reads such a name everywhere it reads a
+/// remote one, so other servers can mention and follow it. The length is
+/// checked apart.
 pub fn valid_local_username(username: &str) -> bool {
-    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    !username.is_empty()
-        && username
+    if username.contains('-') {
+        username
             .split('-')
-            .all(|part| !part.is_empty() && part.chars().all(word))
+            .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric()))
+    } else {
+        !username.is_empty()
+            && username
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    }
 }
 
 /// The message for a username [`valid_local_username`] refuses.
-pub const INVALID_USERNAME_MESSAGE: &str =
-    "must contain only letters, numbers, underscores and hyphens, with each hyphen between two of the others";
+pub const INVALID_USERNAME_MESSAGE: &str = "must contain only letters, numbers, and either underscores or hyphens, with each hyphen between two letters or numbers";
 
 // Every query that asks whether a local username is taken compares
 // `replace(lower(username), '-', '_')` with the same of the new one: case
@@ -2010,12 +2016,24 @@ mod tests {
     use super::{valid_email, valid_local_username};
 
     #[test]
-    fn test_local_usernames_take_hyphens_only_between_other_characters() {
-        for valid in ["alice", "Alice_2", "_", "foo-bar", "a-b-c", "foo_-_bar"] {
+    fn test_local_usernames_take_underscores_or_hyphens_but_not_both() {
+        for valid in [
+            "alice", "Alice_2", "_", "_foo_", "foo-bar", "a-b-c", "Foo-2",
+        ] {
             assert!(valid_local_username(valid), "{valid}");
         }
         for invalid in [
-            "", "-", "-foo", "foo-", "foo--bar", "foo.bar", "foo bar", "fóo",
+            "",
+            "-",
+            "-foo",
+            "foo-",
+            "foo--bar",
+            "foo.bar",
+            "foo bar",
+            "fóo",
+            "foo_-_bar",
+            "jane_doe-art",
+            "a-b_c",
         ] {
             assert!(!valid_local_username(invalid), "{invalid}");
         }

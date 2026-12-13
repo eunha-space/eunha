@@ -354,9 +354,16 @@ async fn test_hyphens_are_allowed_and_read_as_underscores() {
         assert_eq!(details(&refused, "username"), ["ERR_TAKEN"], "{lookalike}");
     }
 
-    for (n, invalid) in ["-carol", "carol-", "carol--day", "carol-.day"]
-        .into_iter()
-        .enumerate()
+    for (n, invalid) in [
+        "-carol",
+        "carol-",
+        "carol--day",
+        "carol-.day",
+        "carol_day-x",
+        "carol-day_x",
+    ]
+    .into_iter()
+    .enumerate()
     {
         let mut again = carol();
         again["username"] = json!(invalid);

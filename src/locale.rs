@@ -209,10 +209,10 @@ impl Locale {
             (Self::En, "err_invite_expired") => "This invite has expired.",
             (Self::Ko, "err_invite_expired") => "이 초대는 만료되었습니다.",
             (Self::En, "err_username_chars") => {
-                "Username may only contain letters, numbers, underscores, and hyphens between them."
+                "Username may only contain letters, numbers, and either underscores or hyphens between letters and numbers."
             }
             (Self::Ko, "err_username_chars") => {
-                "사용자 이름은 영문자, 숫자, 밑줄과 그 사이의 하이픈만 사용할 수 있습니다."
+                "사용자 이름은 영문자, 숫자, 그리고 밑줄이나 하이픈 중 한 가지만 쓸 수 있으며, 하이픈은 영문자나 숫자 사이에만 쓸 수 있습니다."
             }
             (Self::En, "err_invalid_email") => "Enter a valid email address.",
             (Self::Ko, "err_invalid_email") => "유효한 이메일 주소를 입력해주세요.",
