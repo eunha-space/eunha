@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO identities (provider, uid, user_id, created_at, updated_at)\n           VALUES ($1, $2, $3, now(), now())\n           ON CONFLICT (uid, provider) DO UPDATE\n             SET user_id = EXCLUDED.user_id, updated_at = now()\n             WHERE identities.user_id IS NULL\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "identities",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "023bb52e85cf7a74b1cda5dac258aa47a69f359281a675ba9a3e5c8c059223a0"
+}

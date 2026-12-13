@@ -17,6 +17,7 @@
   <h1>{{ t_sign_in_to }}</h1>
   {% if continue_to %}<p class="sub">{{ continue_to }}</p>{% endif %}
   {% if error %}<div class="error">{{ error }}</div>{% endif %}
+  {% if not (oidc and oidc.only) %}
   <form method="POST" action="/oauth/authorize">
     <input type="hidden" name="client_id" value="{{ client_id }}">
     <input type="hidden" name="redirect_uri" value="{{ redirect_uri }}">
@@ -34,6 +35,13 @@
     <button type="submit">{{ t_sign_in }}</button>
   </form>
   <p class="footer"><a href="/auth/password/new">{{ t_forgot_password }}</a></p>
+  {% endif %}
+  {% if oidc %}
+  <form class="sso" method="POST" action="/auth/auth/openid_connect">
+    <input type="hidden" name="return_to" value="{{ return_to }}">
+    <button type="submit"{% if not oidc.only %} class="outline"{% endif %}>{{ oidc.label }}</button>
+  </form>
+  {% endif %}
   {% if registrations_open %}
   <div class="signup">
     {{ t_no_account }}

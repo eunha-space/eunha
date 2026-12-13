@@ -1,0 +1,840 @@
+//! Signing in through an OpenID Connect provider: Mastodon's OmniAuth
+//! `openid_connect` strategy, its callback, and the accounts it finds or makes
+//! (docs/operating/single-sign-on.md).
+//!
+//! The authorization code flow with PKCE (S256), `state` and `nonce`, through
+//! the `openidconnect` crate. A browser starts at `/auth/auth/openid_connect`,
+//! signs in at the provider, and comes back to its `/callback`, where the ID
+//! token and the user info say who it is. The account is found by its
+//! `identities` row (`provider = 'openid_connect'`, `uid` the
+//! `uid_field` claim), or made, as Mastodon makes one, then signed in.
+//!
+//! Mastodon: app/controllers/auth/omniauth_callbacks_controller.rb
+//! Mastodon: app/models/concerns/user/omniauthable.rb
+//! Mastodon: config/initializers/3_omniauth.rb
+
+use std::{
+    collections::HashMap,
+    sync::{LazyLock, Mutex, OnceLock},
+    time::{Duration, Instant},
+};
+
+use axum::{
+    extract::Query,
+    http::{header, HeaderMap, HeaderValue, StatusCode},
+    response::{Html, IntoResponse, Response},
+    Form,
+};
+use openidconnect::{
+    core::{CoreAuthenticationFlow, CoreClient, CoreGenderClaim, CoreProviderMetadata},
+    AccessTokenHash, AdditionalClaims, AuthorizationCode, ClientId, ClientSecret, CsrfToken,
+    IssuerUrl, Nonce, OAuth2TokenResponse, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope,
+    TokenResponse, UserInfoClaims,
+};
+use serde::{Deserialize, Serialize};
+
+use super::{accept_language, client_addr, set_cookie, stored_location, ClientIpExt};
+use crate::{locale::Locale, state::AppState, templates};
+
+/// OmniAuth's name for the strategy: `identities.provider` and
+/// `login_activities.provider`.
+pub const PROVIDER: &str = "openid_connect";
+/// `omniauth_authorize_path(:user, :openid_connect)`.
+pub const START_PATH: &str = "/auth/auth/openid_connect";
+/// `omniauth_callback_path`.
+pub const CALLBACK_PATH: &str = "/auth/auth/openid_connect/callback";
+
+/// The longest username a provider's `username_claim` may give: the most
+/// that fits in a DNS label, where Mastodon's local limit is 30
+/// (`oidc-username-claim` in divergences.toml).
+pub const USERNAME_LENGTH_LIMIT: usize = 63;
+/// `Account::DISPLAY_NAME_LENGTH_LIMIT`.
+const DISPLAY_NAME_LENGTH_LIMIT: usize = 30;
+/// `User::Omniauthable::TEMP_EMAIL_PREFIX`.
+const TEMP_EMAIL_PREFIX: &str = "change@me";
+
+/// The cookie that ties a callback to the browser that started it: the
+/// `state` the provider is to send back.
+const STATE_COOKIE: &str = "oidc_state";
+/// How long a started sign-in waits for its callback.
+const STATE_TTL_SECONDS: u64 = 600;
+/// How long a provider's discovery document and keys are kept.
+const METADATA_TTL: Duration = Duration::from_secs(3600);
+
+// ── The provider ───────────────────────────────────────────────────────────────
+
+/// The client for the provider's endpoints: eunha's own, which follows no
+/// redirect, as an OAuth client must not when it sends a code or a secret.
+fn http() -> &'static reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .user_agent(crate::version::USER_AGENT)
+            .timeout(Duration::from_secs(15))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .expect("building the OpenID Connect HTTP client")
+    })
+}
+
+/// `openidconnect`'s HTTP requests, sent with eunha's reqwest.
+async fn send(
+    request: openidconnect::HttpRequest,
+) -> Result<openidconnect::HttpResponse, reqwest::Error> {
+    let (parts, body) = request.into_parts();
+    let response = http()
+        .request(parts.method, parts.uri.to_string())
+        .headers(parts.headers)
+        .body(body)
+        .send()
+        .await?;
+    let status = response.status();
+    let headers = response.headers().clone();
+    let mut answer = openidconnect::http::Response::new(response.bytes().await?.to_vec());
+    *answer.status_mut() = status;
+    *answer.headers_mut() = headers;
+    Ok(answer)
+}
+
+static METADATA: LazyLock<Mutex<HashMap<String, (Instant, CoreProviderMetadata)>>> =
+    LazyLock::new(Default::default);
+
+/// The provider's discovery document and keys, fetched at most hourly.
+async fn metadata(issuer: &str) -> anyhow::Result<CoreProviderMetadata> {
+    if let Some((at, metadata)) = METADATA.lock().unwrap().get(issuer) {
+        if at.elapsed() < METADATA_TTL {
+            return Ok(metadata.clone());
+        }
+    }
+    let metadata =
+        CoreProviderMetadata::discover_async(IssuerUrl::new(issuer.to_owned())?, &send).await?;
+    METADATA
+        .lock()
+        .unwrap()
+        .insert(issuer.to_owned(), (Instant::now(), metadata.clone()));
+    Ok(metadata)
+}
+
+/// Forget the provider's keys, so that the next sign-in fetches them again:
+/// after an ID token signed with a key they lacked.
+fn forget_metadata(issuer: &str) {
+    METADATA.lock().unwrap().remove(issuer);
+}
+
+/// `OIDC_REDIRECT_URI`, or the callback on the web domain.
+fn redirect_uri(state: &AppState) -> String {
+    state
+        .instance
+        .oidc
+        .redirect_uri
+        .clone()
+        .filter(|uri| !uri.is_empty())
+        .unwrap_or_else(|| format!("https://{}{CALLBACK_PATH}", state.instance.web_domain()))
+}
+
+type Client = CoreClient<
+    openidconnect::EndpointSet,
+    openidconnect::EndpointNotSet,
+    openidconnect::EndpointNotSet,
+    openidconnect::EndpointNotSet,
+    openidconnect::EndpointMaybeSet,
+    openidconnect::EndpointMaybeSet,
+>;
+
+async fn client(state: &AppState) -> anyhow::Result<Client> {
+    let config = &state.instance.oidc;
+    let metadata = metadata(&config.issuer).await?;
+    Ok(CoreClient::from_provider_metadata(
+        metadata,
+        ClientId::new(config.client_id.clone()),
+        Some(ClientSecret::new(config.client_secret.clone())),
+    )
+    .set_redirect_uri(RedirectUrl::new(redirect_uri(state))?))
+}
+
+// ── Starting: POST /auth/auth/openid_connect ───────────────────────────────────
+
+/// What a started sign-in keeps for its callback.
+#[derive(Serialize, Deserialize)]
+struct Pending {
+    nonce: String,
+    verifier: String,
+    /// Where to go once signed in: the page that sent the browser here.
+    return_to: Option<String>,
+}
+
+fn pending_key(state: &AppState, token: &str) -> String {
+    state.redis_keys.key(format!("oidc_sign_in:{token}"))
+}
+
+/// A path on this site, as a place to come back to.
+fn local_path(path: &str) -> Option<String> {
+    (path.starts_with('/') && !path.starts_with("//") && !path.contains('\\'))
+        .then(|| path.to_owned())
+}
+
+/// The redirect to the provider, remembering `return_to`: OmniAuth's request
+/// phase.
+pub(crate) async fn begin(state: &AppState, locale: Locale, return_to: Option<String>) -> Response {
+    if !state.instance.oidc.active() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let client = match client(state).await {
+        Ok(client) => client,
+        Err(error) => {
+            tracing::error!(%error, "could not reach the OpenID Connect provider");
+            return failure_page(state, locale, Failure::Provider);
+        }
+    };
+    let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
+    let mut request = client.authorize_url(
+        CoreAuthenticationFlow::AuthorizationCode,
+        CsrfToken::new_random,
+        Nonce::new_random,
+    );
+    for scope in state.instance.oidc.scopes() {
+        if scope != "openid" {
+            request = request.add_scope(Scope::new(scope));
+        }
+    }
+    if let Some(prompt) = state.instance.oidc.prompt.as_deref() {
+        if !prompt.is_empty() {
+            request = request.add_extra_param("prompt", prompt.to_owned());
+        }
+    }
+    let (url, csrf, nonce) = request.set_pkce_challenge(challenge).url();
+    let pending = Pending {
+        nonce: nonce.secret().clone(),
+        verifier: verifier.secret().clone(),
+        return_to: return_to.as_deref().and_then(local_path),
+    };
+    let stored: redis::RedisResult<()> = redis::cmd("SET")
+        .arg(pending_key(state, csrf.secret()))
+        .arg(serde_json::to_string(&pending).unwrap_or_default())
+        .arg("EX")
+        .arg(STATE_TTL_SECONDS)
+        .query_async(&mut state.redis_coordination.clone())
+        .await;
+    if let Err(error) = stored {
+        tracing::warn!(%error, "could not store a pending sign-in");
+        return failure_page(state, locale, Failure::Server);
+    }
+    let cookie = format!(
+        "{STATE_COOKIE}={}; HttpOnly; SameSite=Lax; Path={START_PATH}; Max-Age={STATE_TTL_SECONDS}",
+        csrf.secret()
+    );
+    (
+        StatusCode::FOUND,
+        [
+            (header::LOCATION, url.to_string()),
+            (header::SET_COOKIE, cookie),
+            (header::CACHE_CONTROL, "no-store".to_owned()),
+        ],
+    )
+        .into_response()
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct StartForm {
+    /// The page to come back to, as the sign-in forms send it.
+    return_to: Option<String>,
+}
+
+/// `POST /auth/auth/openid_connect`: the sign-in pages' button.
+pub async fn start(state: AppState, headers: HeaderMap, Form(form): Form<StartForm>) -> Response {
+    let locale = Locale::detect(None, accept_language(&headers));
+    begin(
+        &state,
+        locale,
+        form.return_to.or_else(|| stored_location(&headers)),
+    )
+    .await
+}
+
+// ── Coming back: GET /auth/auth/openid_connect/callback ───────────────────────
+
+#[derive(Debug, Deserialize)]
+pub struct CallbackQuery {
+    code: Option<String>,
+    state: Option<String>,
+    error: Option<String>,
+}
+
+/// Claims other than the standard ones, for a `uid_field` or
+/// `username_claim` that names one.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct OtherClaims(HashMap<String, serde_json::Value>);
+impl AdditionalClaims for OtherClaims {}
+
+type Info = UserInfoClaims<OtherClaims, CoreGenderClaim>;
+
+/// A claim by name, as a string.
+fn claim(info: &Info, name: &str) -> Option<String> {
+    let value = match name {
+        "sub" => Some(info.subject().as_str().to_owned()),
+        "preferred_username" => info.preferred_username().map(|u| u.as_str().to_owned()),
+        "email" => info.email().map(|e| e.as_str().to_owned()),
+        "name" => info
+            .name()
+            .and_then(|n| n.get(None))
+            .map(|n| n.as_str().to_owned()),
+        "nickname" => info
+            .nickname()
+            .and_then(|n| n.get(None))
+            .map(|n| n.as_str().to_owned()),
+        other => match info.additional_claims().0.get(other)? {
+            serde_json::Value::String(value) => Some(value.clone()),
+            serde_json::Value::Number(value) => Some(value.to_string()),
+            _ => None,
+        },
+    };
+    value.filter(|value| !value.is_empty())
+}
+
+/// Who the provider says signed in: OmniAuth's `auth` hash, as much as eunha
+/// reads of it.
+#[derive(Debug, Clone)]
+pub struct Identity {
+    /// `auth.uid`: the `uid_field` claim.
+    pub uid: String,
+    /// The `username_claim` claim, when one is configured.
+    pub username: Option<String>,
+    pub email: Option<String>,
+    /// `auth.info.email_verified`, or `assume_email_is_verified`.
+    pub email_verified: bool,
+    /// `auth.info.name`.
+    pub display_name: Option<String>,
+}
+
+/// Why a sign-in through the provider did not happen.
+#[derive(Debug)]
+pub enum Failure {
+    /// The provider could not be reached, or answered wrongly.
+    Provider,
+    /// The provider said no, or the person turned it down there.
+    Denied,
+    /// No sign-in started here, or it timed out.
+    Expired,
+    /// `omniauth_user_creation_failure`: the account could not be made, its
+    /// username or address being taken or unusable.
+    Creation,
+    /// The instance is over its user allowance.
+    OverAllowance,
+    /// The account is suspended, disabled or being deleted.
+    Unavailable,
+    Server,
+}
+
+/// `GET /auth/auth/openid_connect/callback`.
+pub async fn callback(
+    state: AppState,
+    client_ip: ClientIpExt,
+    headers: HeaderMap,
+    Query(query): Query<CallbackQuery>,
+) -> Response {
+    let locale = Locale::detect(None, accept_language(&headers));
+    let ip = client_addr(client_ip);
+    let user_agent = headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned);
+    let fail = |failure: Failure| clear_state(failure_page(&state, locale, failure));
+    if !state.instance.oidc.active() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+
+    // The browser that started this sign-in, and what it kept.
+    let Some(token) = query.state.as_deref().filter(|token| {
+        !token.is_empty() && super::cookie(&headers, STATE_COOKIE).as_deref() == Some(*token)
+    }) else {
+        return fail(Failure::Expired);
+    };
+    let key = pending_key(&state, token);
+    let mut redis = state.redis_coordination.clone();
+    let stored: Option<String> = redis::cmd("GET")
+        .arg(&key)
+        .query_async(&mut redis)
+        .await
+        .ok()
+        .flatten();
+    let _: redis::RedisResult<()> = redis::cmd("DEL").arg(&key).query_async(&mut redis).await;
+    let Some(pending) = stored.and_then(|value| serde_json::from_str::<Pending>(&value).ok())
+    else {
+        return fail(Failure::Expired);
+    };
+    if query.error.is_some() {
+        return fail(Failure::Denied);
+    }
+    let Some(code) = query.code else {
+        return fail(Failure::Denied);
+    };
+
+    let identity = match identify(&state, code, &pending).await {
+        Ok(identity) => identity,
+        Err(failure) => return fail(failure),
+    };
+    let user_id = match find_for_oidc(&state, &identity, ip).await {
+        Ok(user_id) => user_id,
+        Err(failure) => {
+            tracing::info!(
+                ?failure,
+                "a sign-in through the OpenID Connect provider failed"
+            );
+            return fail(failure);
+        }
+    };
+
+    // `record_login_activity`.
+    record_login(&state, user_id, ip, user_agent.as_deref()).await;
+    // `after_sign_in_path_for`: where the browser was going, or the account
+    // pages, or `auth/setup` for an address still unconfirmed.
+    let target = if !super::user_confirmed(&state, user_id).await {
+        "/auth/setup".to_owned()
+    } else {
+        pending.return_to.unwrap_or_else(|| "/account".to_owned())
+    };
+    let session_id =
+        match crate::sessions::activate(&state.db, user_id, ip, user_agent.as_deref()).await {
+            Ok(id) => id,
+            Err(error) => {
+                tracing::error!(%error, "could not activate a session");
+                return fail(Failure::Server);
+            }
+        };
+    let mut response = (StatusCode::FOUND, [(header::LOCATION, target)]).into_response();
+    let h = response.headers_mut();
+    if let Ok(value) = set_cookie(&session_id).parse() {
+        h.append(header::SET_COOKIE, value);
+    }
+    h.append(
+        header::SET_COOKIE,
+        HeaderValue::from_static(super::CLEAR_RETURN_TO),
+    );
+    clear_state(response)
+}
+
+fn clear_state(mut response: Response) -> Response {
+    if let Ok(value) =
+        format!("{STATE_COOKIE}=; HttpOnly; SameSite=Lax; Path={START_PATH}; Max-Age=0").parse()
+    {
+        response.headers_mut().append(header::SET_COOKIE, value);
+    }
+    response
+}
+
+/// The code for tokens, the ID token checked, and the user info.
+async fn identify(state: &AppState, code: String, pending: &Pending) -> Result<Identity, Failure> {
+    let config = &state.instance.oidc;
+    let provider = |error: &dyn std::fmt::Display| {
+        tracing::warn!(%error, "the OpenID Connect provider's answer was refused");
+        Failure::Provider
+    };
+    let client = client(state).await.map_err(|e| provider(&e))?;
+    let tokens = client
+        .exchange_code(AuthorizationCode::new(code))
+        .map_err(|e| provider(&e))?
+        .set_pkce_verifier(PkceCodeVerifier::new(pending.verifier.clone()))
+        .request_async(&send)
+        .await
+        .map_err(|e| provider(&e))?;
+    let id_token = tokens.id_token().ok_or_else(|| provider(&"no ID token"))?;
+    let verifier = client.id_token_verifier();
+    let claims = match id_token.claims(&verifier, &Nonce::new(pending.nonce.clone())) {
+        Ok(claims) => claims,
+        Err(error) => {
+            // A key the provider rotated in since the keys were fetched.
+            forget_metadata(&config.issuer);
+            return Err(provider(&error));
+        }
+    };
+    // `at_hash`, when the ID token has one, binds the access token to it.
+    if let Some(expected) = claims.access_token_hash() {
+        let signing = id_token
+            .signing_alg()
+            .and_then(|alg| id_token.signing_key(&verifier).map(|key| (alg, key)));
+        let actual = signing.ok().and_then(|(alg, key)| {
+            AccessTokenHash::from_token(tokens.access_token(), alg, key).ok()
+        });
+        if actual.as_ref() != Some(expected) {
+            return Err(provider(&"the access token does not match the ID token"));
+        }
+    }
+    let info: Info = client
+        .user_info(
+            tokens.access_token().clone(),
+            Some(claims.subject().clone()),
+        )
+        .map_err(|e| provider(&e))?
+        .request_async(&send)
+        .await
+        .map_err(|e| provider(&e))?;
+
+    let uid = claim(&info, config.uid_field()).ok_or_else(|| provider(&"no uid claim"))?;
+    let username = match config.username_claim.as_deref().filter(|c| !c.is_empty()) {
+        Some(name) => Some(claim(&info, name).ok_or_else(|| provider(&"no username claim"))?),
+        None => None,
+    };
+    Ok(Identity {
+        uid,
+        username,
+        email: info.email().map(|e| e.as_str().trim().to_lowercase()),
+        email_verified: info.email_verified().unwrap_or(false) || config.assume_email_is_verified,
+        display_name: claim(&info, "name").or_else(|| claim(&info, "nickname")),
+    })
+}
+
+// ── The account ────────────────────────────────────────────────────────────────
+
+/// `User.find_for_omniauth`: the user the identity is linked to, made if there
+/// is none; with a `username_claim`, its username brought in line with it.
+pub async fn find_for_oidc(
+    state: &AppState,
+    identity: &Identity,
+    ip: Option<std::net::IpAddr>,
+) -> Result<i64, Failure> {
+    let linked = sqlx::query!(
+        r#"SELECT u.id AS user_id, a.id AS account_id, a.username,
+                  (u.disabled = false
+                   OR (u.confirmed_at IS NULL AND u.confirmation_sent_at IS NULL))
+                  AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
+                  AS "active!"
+           FROM identities i
+           JOIN users u ON u.id = i.user_id
+           JOIN accounts a ON a.id = u.account_id
+           WHERE i.provider = $1 AND i.uid = $2 AND a.domain IS NULL"#,
+        PROVIDER,
+        identity.uid,
+    )
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|error| {
+        tracing::error!(%error, "could not look up an identity");
+        Failure::Server
+    })?;
+
+    let Some(linked) = linked else {
+        return create_for_oidc(state, identity, ip).await;
+    };
+    if !linked.active {
+        return Err(Failure::Unavailable);
+    }
+    // The provider renamed the person: rename the account to match. One that
+    // can't be (the name taken here) signs in under the name it has.
+    if let Some(username) = identity.username.as_deref() {
+        if username != linked.username {
+            match crate::accounts::rename_local(
+                state,
+                linked.account_id,
+                username,
+                USERNAME_LENGTH_LIMIT,
+            )
+            .await
+            {
+                Ok(_) => tracing::info!(
+                    account_id = linked.account_id,
+                    "renamed an account to the provider's username"
+                ),
+                Err(error) => tracing::warn!(
+                    account_id = linked.account_id,
+                    %error,
+                    "could not rename an account to the provider's username"
+                ),
+            }
+        }
+    }
+    Ok(linked.user_id)
+}
+
+/// `ensure_valid_username(auth.uid)`: the part before an `@`, with whatever
+/// isn't a letter, digit or underscore taken out, cut to 30.
+fn username_from_uid(uid: &str) -> String {
+    uid.split('@')
+        .next()
+        .unwrap_or_default()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .take(crate::accounts::USERNAME_LENGTH_LIMIT)
+        .collect()
+}
+
+async fn username_taken(state: &AppState, username: &str) -> Result<bool, Failure> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM accounts
+             WHERE replace(lower(username), '-', '_') = replace(lower($1), '-', '_')
+               AND domain IS NULL) AS "taken!""#,
+        username,
+    )
+    .fetch_one(&state.db)
+    .await
+    .map_err(|error| {
+        tracing::error!(%error, "could not check a username");
+        Failure::Server
+    })
+}
+
+/// `create_for_auth`: a new account for the identity, linked to it.
+async fn create_for_oidc(
+    state: &AppState,
+    identity: &Identity,
+    ip: Option<std::net::IpAddr>,
+) -> Result<i64, Failure> {
+    if !state.growth_limits.registrations() {
+        return Err(Failure::OverAllowance);
+    }
+    let username = match identity.username.as_deref() {
+        // The provider's username, exactly, or no account.
+        Some(username) => {
+            if !crate::accounts::valid_local_username(username)
+                || username.chars().count() > USERNAME_LENGTH_LIMIT
+                || username_taken(state, username).await?
+            {
+                return Err(Failure::Creation);
+            }
+            username.to_owned()
+        }
+        // `ensure_unique_username`: `_1`, `_2`, … until one is free.
+        None => {
+            let base = username_from_uid(&identity.uid);
+            if base.is_empty() {
+                return Err(Failure::Creation);
+            }
+            let mut username = base.clone();
+            let mut i = 0;
+            while username_taken(state, &username).await? {
+                i += 1;
+                username = format!("{base}_{i}");
+            }
+            username
+        }
+    };
+    // `email || "#{TEMP_EMAIL_PREFIX}-#{auth.uid}-#{auth.provider}.com"`.
+    let temporary = identity.email.is_none();
+    let email = identity
+        .email
+        .clone()
+        .unwrap_or_else(|| format!("{TEMP_EMAIL_PREFIX}-{}-{PROVIDER}.com", identity.uid));
+    let confirmed = identity.email_verified && !temporary;
+    if !temporary && !crate::accounts::valid_email(&email) {
+        return Err(Failure::Creation);
+    }
+    let email_taken = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower($1)) AS "taken!""#,
+        email,
+    )
+    .fetch_one(&state.db)
+    .await
+    .map_err(|_| Failure::Server)?;
+    if email_taken {
+        return Err(Failure::Creation);
+    }
+    // `BlacklistedEmailValidator`, for an address not yet confirmed.
+    if !confirmed
+        && !temporary
+        && crate::moderation::signup::check_email(state, &email, false)
+            .await
+            .is_err()
+    {
+        return Err(Failure::Creation);
+    }
+    // `set_approved`: an external user is approved unless a block asks for
+    // review.
+    let approved =
+        !crate::moderation::signup::requires_approval(state, &username, &email, ip).await;
+    let display_name: String = identity
+        .display_name
+        .as_deref()
+        .unwrap_or_default()
+        .chars()
+        .take(DISPLAY_NAME_LENGTH_LIMIT)
+        .collect();
+
+    let server = |error: &dyn std::fmt::Display| {
+        tracing::error!(%error, "could not make an account for a provider's identity");
+        Failure::Server
+    };
+    let prepared = crate::accounts::prepare_local(&state.db, true)
+        .await
+        .map_err(|e| server(&e))?;
+    let mut tx = state.db.begin().await.map_err(|e| server(&e))?;
+    let created = crate::accounts::insert_local(
+        &mut tx,
+        state.encryptor.as_ref(),
+        state.instance.web_domain(),
+        crate::accounts::NewLocalUser {
+            username: &username,
+            email: &email,
+            // `password_required?` is false for an external user.
+            password_hash: "",
+            role_id: None,
+            approved,
+            disabled: false,
+            invite_id: None,
+            locale: None,
+            app_id: None,
+            sign_up_ip: ip,
+            invite_request: None,
+            time_zone: None,
+            confirmed: false,
+            confirmation_token: None,
+            account_id: None,
+        },
+        prepared,
+    )
+    .await
+    // A username or address taken since it was checked.
+    .map_err(|_| Failure::Creation)?;
+    if !display_name.is_empty() {
+        sqlx::query!(
+            "UPDATE accounts SET display_name = $2 WHERE id = $1",
+            created.account_id,
+            display_name,
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| server(&e))?;
+    }
+    // `identity.user = user; identity.save!`, over a row left without one.
+    let linked = sqlx::query_scalar!(
+        r#"INSERT INTO identities (provider, uid, user_id, created_at, updated_at)
+           VALUES ($1, $2, $3, now(), now())
+           ON CONFLICT (uid, provider) DO UPDATE
+             SET user_id = EXCLUDED.user_id, updated_at = now()
+             WHERE identities.user_id IS NULL
+           RETURNING id"#,
+        PROVIDER,
+        identity.uid,
+        created.user_id,
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| server(&e))?;
+    // Another sign-in linked the identity first.
+    if linked.is_none() {
+        return Err(Failure::Creation);
+    }
+    tx.commit().await.map_err(|e| server(&e))?;
+
+    crate::moderation::webhooks::trigger(
+        state,
+        "account.created",
+        crate::moderation::webhooks::Object::Account(created.account_id),
+    )
+    .await;
+    crate::fasp::events::account_created(state, created.account_id).await;
+    if confirmed {
+        // `user.mark_email_as_confirmed!`.
+        if let Err(error) = crate::accounts::confirm_user(state, created.user_id, false).await {
+            tracing::warn!(%error, "could not confirm a new external account");
+        }
+    } else if !temporary {
+        if let Err(error) =
+            crate::accounts::send_confirmation_instructions(state, created.user_id).await
+        {
+            tracing::warn!(%error, "could not mail a new external account its confirmation");
+        }
+    }
+    Ok(created.user_id)
+}
+
+/// `login_activities.create(authentication_method: :omniauth, provider:)`.
+async fn record_login(
+    state: &AppState,
+    user_id: i64,
+    ip: Option<std::net::IpAddr>,
+    user_agent: Option<&str>,
+) {
+    let result = sqlx::query!(
+        r#"INSERT INTO login_activities
+             (user_id, authentication_method, provider, success, ip, user_agent, created_at)
+           VALUES ($1, 'omniauth', $2, true, $3::text::inet, $4, now())"#,
+        user_id,
+        PROVIDER,
+        ip.map(|ip| ip.to_string()),
+        user_agent.unwrap_or_default(),
+    )
+    .execute(&state.db)
+    .await;
+    if let Err(error) = result {
+        tracing::warn!(%error, "could not record a sign-in");
+    }
+}
+
+// ── The sign-in pages ──────────────────────────────────────────────────────────
+
+/// What the sign-in pages show of the provider: its button, and whether it
+/// is the only way in.
+#[derive(Debug, Serialize)]
+pub struct Button {
+    pub label: String,
+    pub only: bool,
+}
+
+/// The provider's button for a sign-in page, when one is set up.
+pub fn button(instance: &crate::config::InstanceConfig, locale: Locale) -> Option<Button> {
+    let config = &instance.oidc;
+    config.active().then(|| {
+        let name = config
+            .display_name
+            .clone()
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| "OpenID Connect".to_owned());
+        Button {
+            label: locale.t("sign_in_with").replace("%{provider}", &name),
+            only: config.only(),
+        }
+    })
+}
+
+fn failure_page(state: &AppState, locale: Locale, failure: Failure) -> Response {
+    let (status, message) = match failure {
+        Failure::Provider => (StatusCode::BAD_GATEWAY, locale.t("oidc_provider_error")),
+        Failure::Denied | Failure::Expired => (StatusCode::BAD_REQUEST, locale.t("oidc_failed")),
+        Failure::Creation => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            locale.t("omniauth_user_creation_failure"),
+        ),
+        Failure::OverAllowance => (StatusCode::FORBIDDEN, locale.t("oidc_over_allowance")),
+        Failure::Unavailable => (StatusCode::FORBIDDEN, locale.t("oidc_unavailable")),
+        Failure::Server => (StatusCode::INTERNAL_SERVER_ERROR, locale.t("err_server")),
+    };
+    let html = templates::render(
+        "account_login.html",
+        minijinja::context! {
+            lang => locale.as_str(),
+            domain => state.instance.local_domain.clone(),
+            error => message,
+            oidc => button(&state.instance, locale),
+            t_email => locale.t("email"),
+            t_password => locale.t("password"),
+            t_sign_in => locale.t("sign_in"),
+            t_account => locale.t("account"),
+            t_forgot_password => locale.t("forgot_password"),
+        },
+    );
+    (status, Html(html)).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn usernames_from_uids_are_made_as_mastodon_makes_them() {
+        assert_eq!(username_from_uid("alice@example.com"), "alice");
+        assert_eq!(username_from_uid("my-site"), "mysite");
+        assert_eq!(username_from_uid("Ünïcode_9"), "ncode_9");
+        assert_eq!(username_from_uid(&"a".repeat(40)).len(), 30);
+        assert_eq!(username_from_uid("@x"), "");
+    }
+
+    #[test]
+    fn only_local_paths_are_returned_to() {
+        assert_eq!(
+            local_path("/oauth/authorize?x=1").as_deref(),
+            Some("/oauth/authorize?x=1")
+        );
+        assert_eq!(local_path("//evil.example"), None);
+        assert_eq!(local_path("https://evil.example"), None);
+        assert_eq!(local_path("/\\evil.example"), None);
+    }
+}

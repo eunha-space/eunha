@@ -16,6 +16,7 @@ use axum::{
 };
 use serde::Deserialize;
 
+pub mod oidc;
 pub mod password_reset;
 pub mod sign_in;
 
@@ -48,6 +49,8 @@ pub fn router() -> Router {
         )
         .route("/account/logout", post(logout_post))
         .route("/account/sso", post(sso_post))
+        .route(oidc::START_PATH, post(oidc::start))
+        .route(oidc::CALLBACK_PATH, get(oidc::callback))
         .route("/backups/{id}/download", get(backup_download))
         .route("/account/password", get(password_page).post(password_post))
         .route("/account/delete", get(delete_page).post(delete_post))
@@ -211,6 +214,7 @@ pub struct LoginQuery {
 }
 
 pub async fn login_page(
+    state: AppState,
     axum::extract::Extension(ResolvedInstance(instance)): axum::extract::Extension<
         ResolvedInstance,
     >,
@@ -227,6 +231,11 @@ pub async fn login_page(
         _ if query.deleted.as_deref() == Some("1") => (locale.t("delete_success"), ""),
         _ => ("", ""),
     };
+    // `ONE_CLICK_SSO_LOGIN`: straight to the provider, unless there is
+    // something to say first.
+    if instance.oidc.one_click() && notice.is_empty() && error.is_empty() {
+        return oidc::begin(&state, locale, stored_location(&headers)).await;
+    }
 
     let html = templates::render(
         "account_login.html",
@@ -235,6 +244,7 @@ pub async fn login_page(
             domain,
             error,
             notice,
+            oidc => oidc::button(&instance, locale),
             t_email => locale.t("email"),
             t_password => locale.t("password"),
             t_sign_in => locale.t("sign_in"),
@@ -284,6 +294,7 @@ pub async fn login_post(
                 lang => locale.as_str(),
                 domain => domain.clone(),
                 error,
+                oidc => oidc::button(&instance, locale),
                 t_email => locale.t("email"),
                 t_password => locale.t("password"),
                 t_sign_in => locale.t("sign_in"),

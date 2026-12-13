@@ -2152,15 +2152,16 @@ reviewed_for = "5.0.0"
 [[divergence]]
 id = "no-single-sign-on"
 kind = "omission"
-summary = "Signs in with a password only: no OIDC, SAML, CAS, LDAP or PAM"
+summary = "Signs in with a password or OpenID Connect only: no SAML, CAS, LDAP or PAM"
 mastodon = """
 Can sign members in through OmniAuth's OIDC, SAML and CAS strategies, and \
 through LDAP and PAM, and can be limited to them (`OMNIAUTH_ONLY`)."""
 eunha = """
-Has only email and password, with its second factors. `users.provider`, \
-`users.uid` and `identities` are kept as the schema has them and not read, so \
-a member who has only ever signed in through one of these has to reset a \
-password before eunha can sign them in."""
+Has email and password, with its second factors, and OpenID Connect \
+(docs/operating/single-sign-on.md). `users.provider` and `users.uid`, and \
+`identities` rows of any other provider, are kept as the schema has them and \
+not read, so a member who has only ever signed in through SAML, CAS, LDAP or \
+PAM has to reset a password before eunha can sign them in."""
 why = """
 Left out on purpose. eunha keeps its own accounts and signs them in itself; \
 each of these is a separate protocol with its own security surface, for few \
@@ -2958,5 +2959,58 @@ and one kind of separator per name leaves one thing to remember about it. \
 Mastodon booting on the database checks a local username's format only when \
 it changes, which it never does, so the accounts keep working there."""
 evidence = "tests/integration/surfaces/sign_up.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "oidc-username-claim"
+kind = "addition"
+summary = "Single sign-on can take the username from a claim of its own, exactly, and rename the account when it changes"
+mastodon = """
+`User::Omniauthable` links an account by `auth.uid` (`OIDC_UID_FIELD`) and \
+makes its username from the same value: the part before an `@`, with what \
+isn't `[a-z0-9_]` taken out, cut to 30, and `_1`, `_2` added while it is \
+taken. A local account is never renamed."""
+eunha = """
+Does the same, unless `[instance.oidc] username_claim` names a claim. Then \
+the username is that claim exactly, hyphens and up to 63 characters \
+allowed, and a name that is taken or unusable makes no account rather than \
+another name; at each later sign-in, an account whose name differs from the \
+claim is renamed to it (`accounts::rename_local`): its actor id stays, and \
+an `Update` tells the servers that know it, which find the new handle at \
+WebFinger."""
+why = """
+A provider's stable id, the right link, makes a poor handle (`0190f3a2…`), \
+and its username, the right handle, can change, which would break a link \
+made by it. Naru (naru.pub) signs its members in to their fediverse \
+accounts this way, with handles that match their sites'. Mastodon checks a \
+local username's format only when it changes, so the accounts keep working \
+on it."""
+evidence = "tests/integration/surfaces/single_sign_on.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "oidc-discovery-and-pkce-always"
+kind = "behaviour"
+summary = "OpenID Connect always discovers the provider and uses PKCE, and does not take the avatar"
+mastodon = """
+`omniauth_openid_connect` discovers the provider only with \
+`OIDC_DISCOVERY=true` and otherwise reads each endpoint from its own \
+variable, uses PKCE only with `OIDC_USE_PKCE=true`, and can authenticate to \
+the token endpoint other ways (`OIDC_CLIENT_AUTH_METHOD`). A new account \
+downloads the provider's `picture` as its avatar."""
+eunha = """
+Reads the provider's discovery document always, uses PKCE (S256), a nonce \
+and HTTP Basic client authentication always, and reads none of the \
+endpoint, response type, response mode or client authentication \
+variables. A new account has no avatar until its owner sets one."""
+why = """
+Discovery is part of every provider worth signing in with, and PKCE costs \
+nothing a provider would refuse; the settings they replace are what make a \
+configuration go wrong. Fetching an avatar from a URL a provider names is \
+work, and a request someone else chose, for a picture the owner sets in a \
+moment anyway."""
+evidence = "src/api/account/oidc.rs"
 since = "5.0.0"
 reviewed_for = "5.0.0"

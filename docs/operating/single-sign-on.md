@@ -1,0 +1,105 @@
+Single sign-on
+==============
+
+An instance can sign its members in through an OpenID Connect provider, as
+Mastodon does with OmniAuth's `openid_connect` strategy. eunha keeps
+Mastodon's contract, so a database moves between the two with its
+sign-ins: the same `identities` rows, the same paths, and the same
+settings, read from Mastodon's `OIDC_*` variables or from `[instance.oidc]`.
+
+
+Settings
+--------
+
+~~~~ toml
+[instance.oidc]
+enabled = true
+display_name = "Naru"
+issuer = "https://naru.pub/oidc"
+client_id = "…"
+client_secret = "…"
+~~~~
+
+| `[instance.oidc]`          | Mastodon                                 | Unset                             |
+| -------------------------- | ---------------------------------------- | --------------------------------- |
+| `enabled`                  | `OIDC_ENABLED`                           | off                               |
+| `display_name`             | `OIDC_DISPLAY_NAME`                      | `OpenID Connect`                  |
+| `issuer`                   | `OIDC_ISSUER`                            | required                          |
+| `client_id`                | `OIDC_CLIENT_ID`                         | required                          |
+| `client_secret`            | `OIDC_CLIENT_SECRET`                     | required                          |
+| `redirect_uri`             | `OIDC_REDIRECT_URI`                      | the callback on `web_domain`      |
+| `scope`                    | `OIDC_SCOPE`                             | `openid,profile,email`            |
+| `prompt`                   | `OIDC_PROMPT`                            | none                              |
+| `uid_field`                | `OIDC_UID_FIELD`                         | `sub`                             |
+| `assume_email_is_verified` | `OIDC_SECURITY_ASSUME_EMAIL_IS_VERIFIED` | off                               |
+| `only`                     | `OMNIAUTH_ONLY`                          | off                               |
+| `one_click`                | `ONE_CLICK_SSO_LOGIN`                    | off                               |
+| `username_claim`           | none                                     | the username is made from the uid |
+
+The provider is registered with the callback,
+`https://{web_domain}/auth/auth/openid_connect/callback`. eunha always reads
+its discovery document, at `{issuer}/.well-known/openid-configuration`,
+and uses PKCE (S256), a nonce, and HTTP Basic authentication at the token
+endpoint, so Mastodon's settings for each endpoint, the response type and
+mode, and the client authentication method are not read
+(`oidc-discovery-and-pkce-always` in `divergences.toml`). The discovery
+document and the provider's keys are kept for an hour.
+
+
+Signing in
+----------
+
+The sign-in page and the authorization page show a **Sign in with**
+button beside the password form. It posts to `/auth/auth/openid_connect`,
+which keeps where the browser was going and sends it to the provider; the
+provider sends it back to the callback, which checks that the same browser
+started the sign-in (a cookie holding the `state`), exchanges the code,
+checks the ID token, and asks the provider's user info endpoint who signed
+in. A started sign-in waits ten minutes, in Redis, for its callback.
+
+With `only`, the button is all the pages show, and nobody signs up here, by
+the form or the API. With `one_click` as well, signing in skips the page
+and goes straight to the provider, as Mastodon's web client does.
+
+An account signed in this way skips the second factor, as on Mastodon, and
+its sign-in is recorded as `omniauth` from `openid_connect` among its
+sessions.
+
+
+Accounts
+--------
+
+The account is the one whose `identities` row (`provider = 'openid_connect'`)
+holds the `uid_field` claim. With none, one is made, as `User::Omniauthable`
+makes it, and linked:
+
+ -  The address is the provider's `email`, confirmed when `email_verified`
+    says so or `assume_email_is_verified` is on; otherwise a confirmation
+    is mailed. Without an address it is Mastodon's placeholder,
+    `change@me-{uid}-openid_connect.com`, which setup asks to replace.
+ -  The display name is the `name` claim, cut to 30 characters. The avatar is
+    not taken from `picture`.
+ -  It has no password. It is approved unless a block asks for review,
+    whatever the registrations mode, and it is refused when the address is
+    taken or the instance is over its user allowance.
+ -  Without `username_claim`, the username is the uid's part before an
+    `@`, with what isn't a letter, digit or underscore taken out, cut to 30,
+    and `_1`, `_2` added while it is taken.
+
+A suspended, disabled or deleted account is not signed in.
+
+
+Usernames from the provider
+---------------------------
+
+`username_claim` names a claim, such as `preferred_username`, that the
+username is taken from exactly: letters and digits joined by hyphens or
+underscores, up to 63 characters. A name that is taken, or one eunha cannot
+use, makes no account rather than another name.
+
+At every later sign-in an account whose username differs from the claim is
+renamed to it, when the new name is free. Its actor id is numeric, so only
+the handle changes: the username and profile URL, then an `Update` to the
+servers that know the account, which look the new handle up at WebFinger and
+rename their copy. The old `@name` stops answering. Mastodon renames no local
+account (`oidc-username-claim` in `divergences.toml`).

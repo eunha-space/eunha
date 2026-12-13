@@ -30,6 +30,7 @@ mod sign_up;
 mod sign_up_form;
 mod signup_approval;
 mod signup_requirements;
+mod single_sign_on;
 mod software_updates;
 mod statuses_cleanup_settings;
 mod streaming;

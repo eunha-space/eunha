@@ -55,6 +55,7 @@ export default defineConfig({
         text: "Member accounts and data",
         items: [
           { text: "Account security", link: "/operating/accounts" },
+          { text: "Single sign-on", link: "/operating/single-sign-on" },
           { text: "Account moves", link: "/operating/account-moves" },
           { text: "Data export and import", link: "/operating/import-export" },
           { text: "Email subscriptions", link: "/operating/email-subscriptions" },

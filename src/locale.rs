@@ -127,6 +127,29 @@ impl Locale {
             (Self::Ko, "sign_in") => "로그인",
             (Self::En, "invalid_credentials") => "Invalid email or password.",
             (Self::Ko, "invalid_credentials") => "이메일 또는 비밀번호가 올바르지 않습니다.",
+            // ── single sign-on (api::account::oidc) ─────────────────────────
+            (Self::En, "sign_in_with") => "Sign in with %{provider}",
+            (Self::Ko, "sign_in_with") => "%{provider}(으)로 로그인",
+            (Self::En, "oidc_failed") => "Could not sign in. Please try again.",
+            (Self::Ko, "oidc_failed") => "로그인하지 못했습니다. 다시 시도해 주세요.",
+            (Self::En, "oidc_provider_error") => {
+                "Could not reach the sign-in service. Please try again later."
+            }
+            (Self::Ko, "oidc_provider_error") => {
+                "로그인 서비스에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요."
+            }
+            (Self::En, "omniauth_user_creation_failure") => {
+                "Error creating an account for this identity."
+            }
+            (Self::Ko, "omniauth_user_creation_failure") => {
+                "이 신원으로 계정을 만드는데 실패했습니다."
+            }
+            (Self::En, "oidc_over_allowance") => {
+                "No new accounts can be made here right now."
+            }
+            (Self::Ko, "oidc_over_allowance") => "지금은 새 계정을 만들 수 없습니다.",
+            (Self::En, "oidc_unavailable") => "This account can't sign in.",
+            (Self::Ko, "oidc_unavailable") => "이 계정으로는 로그인할 수 없습니다.",
             // ── auth.setup ───────────────────────────────────────────────────
             (Self::En, "setup_title_wait") => "Keep an eye on your inbox",
             (Self::Ko, "setup_title_wait") => "수신함을 지켜봐 주세요",

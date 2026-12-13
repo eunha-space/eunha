@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id AS user_id, a.id AS account_id, a.username,\n                  (u.disabled = false\n                   OR (u.confirmed_at IS NULL AND u.confirmation_sent_at IS NULL))\n                  AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL\n                  AS \"active!\"\n           FROM identities i\n           JOIN users u ON u.id = i.user_id\n           JOIN accounts a ON a.id = u.account_id\n           WHERE i.provider = $1 AND i.uid = $2 AND a.domain IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "account_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "accounts",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "username",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "accounts",
+            "name": "username"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "active!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "ff0216d047944663b3fe63d0a95a7f9ca36831c3628265cc1f9a98cb93ab3e14"
+}

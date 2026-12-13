@@ -233,6 +233,15 @@ button.danger,
   margin-top: 0.6rem;
 }
 
+/* A single sign-on provider's button: outlined under the password form, the
+   page's one button when the provider is the only way in. */
+form.sso button.outline {
+  margin-top: 0.6rem;
+  background: transparent;
+  color: var(--foreground);
+  border: 1px solid var(--border);
+}
+
 /* A line under a sign-up field: what it will look like, or what is wrong
    with it. */
 .field-note {

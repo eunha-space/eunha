@@ -747,7 +747,9 @@ async fn register_once(
         !invite_code.is_empty() && validate_invite(state, &invite_code).await.is_ok();
     // `check_enabled_registrations`: `allowed_registration?` — registrations
     // open, or an invite good for use, and no IP block on signing up.
-    if !(instance.registrations_open || valid_invitation)
+    // `omniauth_only?`: no one signs up but through the provider.
+    if instance.oidc.only()
+        || !(instance.registrations_open || valid_invitation)
         || crate::remote_ip::sign_up_blocked(state, sign_up_ip).await
     {
         return Err(AppError::Forbidden.into());

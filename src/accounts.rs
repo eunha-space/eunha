@@ -378,6 +378,74 @@ pub async fn rename_unused_owner(
     Ok(())
 }
 
+/// Rename a local account whose actor id is numeric, so that only its handle
+/// changes: its username and profile URL, then the `Update` that tells the
+/// servers that know it, which find the new handle at WebFinger and rename
+/// their copy. Mastodon renames no local account; eunha renames one for its
+/// single sign-on provider (`oidc-username-claim` in divergences.toml).
+/// `limit` is the longest username allowed. Returns whether it changed.
+pub async fn rename_local(
+    state: &crate::state::AppState,
+    account_id: i64,
+    new_username: &str,
+    limit: usize,
+) -> Result<bool> {
+    anyhow::ensure!(
+        valid_local_username(new_username) && new_username.chars().count() <= limit,
+        "invalid new username"
+    );
+    let mut tx = state.db.begin().await?;
+    let current = sqlx::query_scalar!(
+        "SELECT username FROM accounts
+         WHERE id = $1 AND domain IS NULL AND id_scheme = $2
+         FOR UPDATE",
+        account_id,
+        crate::federation::tag::NUMERIC_AP_ID,
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| anyhow!("not a local account with a numeric actor ID"))?;
+    if current == new_username {
+        return Ok(false);
+    }
+    let taken = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM accounts
+             WHERE replace(lower(username), '-', '_') = replace(lower($1), '-', '_')
+               AND domain IS NULL AND id <> $2) AS "taken!""#,
+        new_username,
+        account_id,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    anyhow::ensure!(!taken, "username has already been taken");
+    let url = format!("https://{}/@{new_username}", state.instance.web_domain());
+    sqlx::query!(
+        "UPDATE accounts SET username = $2, url = $3, updated_at = now() WHERE id = $1",
+        account_id,
+        new_username,
+        url,
+    )
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+
+    // What a profile change sets off (`Account#update`'s callbacks and
+    // `ActivityPub::UpdateDistributionWorker`).
+    crate::search::elasticsearch::indexing::account(state, account_id).await;
+    crate::moderation::webhooks::account_updated(state, account_id).await;
+    crate::fasp::events::account_updated(state, account_id, false).await;
+    let account: crate::db::models::Account =
+        sqlx::query_as("SELECT * FROM accounts WHERE id = $1")
+            .bind(account_id)
+            .fetch_one(&state.db)
+            .await?;
+    if let Err(error) = distribute_profile(state, state.instance.web_domain(), &account, None).await
+    {
+        tracing::warn!(%error, "failed to enqueue the renamed account's Update");
+    }
+    Ok(true)
+}
+
 /// `tootctl accounts create`: make a local account outside the sign-up flow.
 ///
 /// Like upstream it bypasses the registration checks — whether sign-ups are

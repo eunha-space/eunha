@@ -572,6 +572,98 @@ pub struct InstanceConfig {
     /// asks for the campaign to show. Unset, there is none.
     #[serde(default)]
     pub donation_campaigns: DonationCampaignsConfig,
+    /// Signing in through an OpenID Connect provider (`[instance.oidc]`),
+    /// Mastodon's `OIDC_*`, `OMNIAUTH_ONLY` and `ONE_CLICK_SSO_LOGIN`
+    /// (docs/operating/single-sign-on.md). Off unless `enabled` is set.
+    #[serde(default)]
+    pub oidc: OidcConfig,
+}
+
+/// Mastodon's `OIDC_*` settings (`config/initializers/3_omniauth.rb`), under
+/// `[instance.oidc]`; the variables themselves are read too.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct OidcConfig {
+    /// `OIDC_ENABLED=true`.
+    pub enabled: bool,
+    /// `OIDC_DISPLAY_NAME`: the provider's name on the sign-in button.
+    pub display_name: Option<String>,
+    /// `OIDC_ISSUER`: the provider, whose discovery document
+    /// (`/.well-known/openid-configuration`) says the rest.
+    pub issuer: String,
+    /// `OIDC_CLIENT_ID`.
+    pub client_id: String,
+    /// `OIDC_CLIENT_SECRET`, sent with HTTP Basic authentication.
+    pub client_secret: String,
+    /// `OIDC_REDIRECT_URI`. Unset, it is
+    /// `https://{web_domain}/auth/auth/openid_connect/callback`.
+    pub redirect_uri: Option<String>,
+    /// `OIDC_SCOPE`: the scopes asked for, split on commas, as Mastodon
+    /// splits them, or spaces. Unset, `openid,profile,email`.
+    pub scope: Option<String>,
+    /// `OIDC_PROMPT`, passed on to the provider when set.
+    pub prompt: Option<String>,
+    /// `OIDC_UID_FIELD`: the claim an account is linked by, its
+    /// `identities.uid`. Unset, `sub`.
+    pub uid_field: Option<String>,
+    /// The claim the username is taken from, exactly, and kept in step with
+    /// at every sign-in: an eunha addition. Unset, the username is made from
+    /// the uid, as Mastodon makes it (`oidc-username-claim` in
+    /// divergences.toml).
+    pub username_claim: Option<String>,
+    /// `OIDC_SECURITY_ASSUME_EMAIL_IS_VERIFIED=true`: take the provider's
+    /// address as confirmed even without `email_verified`.
+    pub assume_email_is_verified: bool,
+    /// `OMNIAUTH_ONLY=true`: the provider is the only way in. The sign-in
+    /// pages show its button alone, and no one signs up here.
+    pub only: bool,
+    /// `ONE_CLICK_SSO_LOGIN=true`, with `only`: signing in goes straight to
+    /// the provider, without the page with its button.
+    pub one_click: bool,
+}
+
+impl OidcConfig {
+    /// Whether the provider is set up to sign people in.
+    pub fn active(&self) -> bool {
+        self.enabled
+            && !self.issuer.is_empty()
+            && !self.client_id.is_empty()
+            && !self.client_secret.is_empty()
+    }
+
+    /// `OMNIAUTH_ONLY`, for a provider that is on.
+    pub fn only(&self) -> bool {
+        self.active() && self.only
+    }
+
+    /// `ONE_CLICK_SSO_LOGIN`, which Mastodon honours only with `only`.
+    pub fn one_click(&self) -> bool {
+        self.only() && self.one_click
+    }
+
+    /// The scopes asked for, `openid` first.
+    pub fn scopes(&self) -> Vec<String> {
+        let mut scopes: Vec<String> = self
+            .scope
+            .as_deref()
+            .unwrap_or("openid,profile,email")
+            .split([',', ' '])
+            .map(str::trim)
+            .filter(|scope| !scope.is_empty())
+            .map(str::to_owned)
+            .collect();
+        if !scopes.iter().any(|scope| scope == "openid") {
+            scopes.insert(0, "openid".to_owned());
+        }
+        scopes
+    }
+
+    pub fn uid_field(&self) -> &str {
+        self.uid_field
+            .as_deref()
+            .filter(|field| !field.is_empty())
+            .unwrap_or("sub")
+    }
 }
 
 /// `Rails.configuration.x.donation_campaigns`.
@@ -824,6 +916,7 @@ impl Config {
         dotenvy::dotenv().ok();
         adopt_mastodon_env();
         adopt_mastodon_elasticsearch_env();
+        adopt_mastodon_oidc_env();
         let cfg = config::Config::builder()
             .add_source(config::File::with_name("config").required(false))
             .add_source(config::Environment::default().separator("__"))
@@ -838,6 +931,7 @@ impl Config {
         dotenvy::dotenv().ok();
         adopt_mastodon_env();
         adopt_mastodon_elasticsearch_env();
+        adopt_mastodon_oidc_env();
         let cfg = config::Config::builder()
             .add_source(config::File::with_name("config").required(false))
             .add_source(config::Environment::default().separator("__"))
@@ -850,6 +944,51 @@ impl Config {
             .add_source(config::File::from(std::path::Path::new(path)))
             .build()?;
         Ok(cfg.try_deserialize()?)
+    }
+}
+
+/// Accept Mastodon's `OIDC_*`, `OMNIAUTH_ONLY` and `ONE_CLICK_SSO_LOGIN`
+/// for `[instance.oidc]`, as [`adopt_mastodon_elasticsearch_env`] does for
+/// search.
+fn adopt_mastodon_oidc_env() {
+    for (mastodon, field) in [
+        ("OIDC_ENABLED", "ENABLED"),
+        ("OIDC_DISPLAY_NAME", "DISPLAY_NAME"),
+        ("OIDC_ISSUER", "ISSUER"),
+        ("OIDC_CLIENT_ID", "CLIENT_ID"),
+        ("OIDC_CLIENT_SECRET", "CLIENT_SECRET"),
+        ("OIDC_REDIRECT_URI", "REDIRECT_URI"),
+        ("OIDC_SCOPE", "SCOPE"),
+        ("OIDC_PROMPT", "PROMPT"),
+        ("OIDC_UID_FIELD", "UID_FIELD"),
+        (
+            "OIDC_SECURITY_ASSUME_EMAIL_IS_VERIFIED",
+            "ASSUME_EMAIL_IS_VERIFIED",
+        ),
+        ("OMNIAUTH_ONLY", "ONLY"),
+        ("ONE_CLICK_SSO_LOGIN", "ONE_CLICK"),
+    ] {
+        let eunha = format!("INSTANCE__OIDC__{field}");
+        if std::env::var_os(&eunha).is_some() {
+            continue;
+        }
+        let Ok(value) = std::env::var(mastodon) else {
+            continue;
+        };
+        if value.trim().is_empty() {
+            continue;
+        }
+        // `ENV[...] == 'true'`: anything else is off.
+        let value = if matches!(
+            field,
+            "ENABLED" | "ASSUME_EMAIL_IS_VERIFIED" | "ONLY" | "ONE_CLICK"
+        ) {
+            (value == "true").to_string()
+        } else {
+            value
+        };
+        // Safety: called once, before any threads read the environment.
+        unsafe { std::env::set_var(eunha, value) };
     }
 }
 

@@ -1290,6 +1290,18 @@ pub async fn authorize_form(
             );
             return response;
         }
+        // `ONE_CLICK_SSO_LOGIN`: straight to the provider, coming back here.
+        if instance.oidc.one_click() {
+            let mut response = crate::api::account::oidc::begin(&state, locale, Some(here)).await;
+            if reauthenticates {
+                set_cookie(
+                    &mut response,
+                    REQUIRE_REAUTH_COOKIE,
+                    &reauth_cookie(&reauth_key, None),
+                );
+            }
+            return response;
+        }
         let mut response = render_authorize(
             &instance,
             &app.name,
@@ -1742,8 +1754,10 @@ fn render_authorize(
             lang => locale.as_str(),
             toggle_en_url => toggle_en_url,
             toggle_ko_url => toggle_ko_url,
-            registrations_open => instance.registrations_open,
+            registrations_open => instance.registrations_open && !instance.oidc.only(),
             signup_url => signup_url,
+            oidc => crate::api::account::oidc::button(instance, locale),
+            return_to => base,
             t_sign_in_to => locale.t("sign_in_to").replace("%{domain}", &instance.local_domain),
             t_email => locale.t("email"),
             t_password => locale.t("password"),
