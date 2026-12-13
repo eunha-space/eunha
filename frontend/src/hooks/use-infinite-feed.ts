@@ -116,8 +116,18 @@ export function useInfiniteFeed<T extends { id: string }>(
     try {
       const page = await fetchRef.current(cur[cur.length - 1].id)
       if (run !== runRef.current) return
-      if (page.length === 0) setDone(true)
-      else setItems((prev) => [...(prev ?? []), ...page])
+      // An item the feed already holds is not drawn twice: a server should
+      // not send one below `max_id`, but a post drawn twice is wrong whoever
+      // is at fault. A page of nothing new ends the feed, as asking again
+      // from the same last item would only bring the same page.
+      const held = new Set(cur.map((item) => item.id))
+      const fresh = page.filter((item) => !held.has(item.id))
+      if (fresh.length === 0) setDone(true)
+      else
+        setItems((prev) => {
+          const shown = new Set((prev ?? []).map((item) => item.id))
+          return [...(prev ?? []), ...fresh.filter((item) => !shown.has(item.id))]
+        })
     } catch (e) {
       if (run === runRef.current) setError(String(e))
     } finally {
