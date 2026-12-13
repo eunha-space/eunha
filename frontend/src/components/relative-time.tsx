@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { currentLocale } from '@/i18n.tsx'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip.tsx'
 
 const SECOND = 1000
 const MINUTE = 60 * SECOND
@@ -59,8 +60,23 @@ export function RelativeTime({ value }: { value: string | Date }) {
   if (!label) return null
 
   return (
-    <time dateTime={date.toISOString()} title={date.toLocaleString(currentLocale())}>
-      {label}
-    </time>
+    <Tooltip>
+      <TooltipTrigger render={<time dateTime={date.toISOString()} />}>
+        {label}
+      </TooltipTrigger>
+      <TooltipContent className="tabular-nums">{exactTime(date)}</TooltipContent>
+    </Tooltip>
   )
+}
+
+/** The moment in the browser's timezone, naming the zone. */
+export function exactTime(date: Date): string {
+  return date.toLocaleString(currentLocale(), {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  })
 }
