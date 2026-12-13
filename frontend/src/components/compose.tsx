@@ -318,6 +318,20 @@ export function Compose({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messageTo?.id])
 
+  // A draft that starts with text, such as a mention from a profile, is
+  // written after it.
+  useEffect(() => {
+    if (!initialText || replyTo || messageTo) return
+    requestAnimationFrame(() => {
+      const el = textareaRef.current
+      if (!el) return
+      el.focus()
+      el.setSelectionRange(initialText.length, initialText.length)
+    })
+    // Once, when the composer opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // Mastodon's `quoteCompose` carries the quoted post's content warning over
   // to the quote, unless the draft has one of its own.
   useEffect(() => {

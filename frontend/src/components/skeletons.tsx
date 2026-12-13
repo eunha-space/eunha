@@ -237,7 +237,7 @@ export function DetailSkeleton() {
 export function ProfileSkeleton() {
   return (
     <Loading className="space-y-4">
-      <Skeleton className="aspect-[3/1] w-full rounded-xl" />
+      <Skeleton className="frame-bleed frame-bleed-top h-32 rounded-none" />
       <div className="-mt-12 flex items-end gap-3 px-4">
         <Skeleton className="size-20 shrink-0 rounded-full border-4 border-background" />
         <Skeleton className="ml-auto h-9 w-24" />

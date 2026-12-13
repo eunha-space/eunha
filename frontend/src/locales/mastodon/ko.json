@@ -19,6 +19,7 @@
   "account.following_counter": "{count, plural, other {팔로잉 {counter}명}}",
   "account.media": "미디어",
   "account.menu.copy": "링크 복사하기",
+  "account.menu.mention": "멘션",
   "account.menu.message": "메시지",
   "account.menu.report": "계정 신고",
   "account.mute": "@{name} 뮤트",
