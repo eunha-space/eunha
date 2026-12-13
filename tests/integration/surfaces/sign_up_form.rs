@@ -125,7 +125,9 @@ async fn test_the_username_is_checked_as_it_is_typed() {
     };
     assert!(check("newcomer").await.is_empty());
     assert_eq!(check("BOB").await, ["ERR_TAKEN"]);
-    assert_eq!(check("not-ok").await, ["ERR_INVALID"]);
+    assert!(check("now-ok").await.is_empty());
+    assert_eq!(check("not-").await, ["ERR_INVALID"]);
+    assert_eq!(check("not.ok").await, ["ERR_INVALID"]);
 }
 
 /// Mastodon's invite link, opened in a browser, is the sign-up form with the

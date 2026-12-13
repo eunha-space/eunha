@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n             SELECT 1 FROM username_blocks\n             WHERE allow_with_approval = $2\n               AND ((exact AND replace(normalized_username, '-', '_') = $1)\n                    OR (NOT exact AND $1 ILIKE '%' || replace(normalized_username, '-', '_') || '%'))\n           ) AS \"e!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "e!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "095d636a361de8059364249d8a1a0b4151f524d01e5508654c3c15296ed58a1c"
+}

@@ -554,7 +554,8 @@ fn validate_password(errors: &mut crate::email_subscriptions::ValidationErrors, 
 }
 
 /// The account's validations of its username: present, not taken (whatever
-/// the case), of the right characters and length, and not reserved.
+/// the case, and with hyphens read as underscores), of the right characters
+/// and length, and not reserved.
 async fn validate_username(
     state: &AppState,
     errors: &mut crate::email_subscriptions::ValidationErrors,
@@ -563,27 +564,25 @@ async fn validate_username(
     if username.is_empty() {
         errors.add_as("username", "Username", "blank", "can't be blank");
     } else {
-        // `UniqueUsernameValidator`, which ignores case.
-        let taken = sqlx::query_scalar!(
-            r#"SELECT EXISTS (
-                 SELECT 1 FROM accounts WHERE lower(username) = lower($1) AND domain IS NULL
-               ) AS "e!""#,
-            username,
+        // `UniqueUsernameValidator`, which ignores case; eunha also reads
+        // hyphens as underscores.
+        let taken: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM accounts
+                            WHERE replace(lower(username), '-', '_') = replace(lower($1), '-', '_')
+                              AND domain IS NULL)",
         )
+        .bind(username)
         .fetch_one(&state.db)
         .await?;
         if taken {
             errors.add_as("username", "Username", "taken", "has already been taken");
         }
-        if !username
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_')
-        {
+        if !crate::accounts::valid_local_username(username) {
             errors.add_as(
                 "username",
                 "Username",
                 "invalid",
-                "must contain only letters, numbers and underscores",
+                crate::accounts::INVALID_USERNAME_MESSAGE,
             );
         }
         if username.chars().count() > 30 {
@@ -1330,6 +1329,7 @@ fn render(
             t_reason_hint => locale.t("reason_hint"),
             t_apply_for_account => locale.t("apply_for_account"),
             t_err_password_mismatch => locale.t("err_password_mismatch"),
+            t_err_username_chars => locale.t("err_username_chars"),
             t_err_server => locale.t("err_server"),
             min_age => form.min_age,
             reason_required => form.reason_required,

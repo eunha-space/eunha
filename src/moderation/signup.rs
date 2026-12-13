@@ -139,13 +139,15 @@ pub fn normalize_username(username: &str) -> String {
 /// partial match is Arel's `matches`, which is `ILIKE` on PostgreSQL, with the
 /// block's own `%` and `_` left as wildcards as upstream leaves them.
 pub async fn username_blocked(state: &AppState, username: &str, allow_with_approval: bool) -> bool {
-    let normalized = normalize_username(username);
+    // Hyphens read as underscores on both sides, as they are when eunha asks
+    // whether a username is taken, so blocking `foo_bar` blocks `foo-bar`.
+    let normalized = normalize_username(username).replace('-', "_");
     sqlx::query_scalar!(
         r#"SELECT EXISTS (
              SELECT 1 FROM username_blocks
              WHERE allow_with_approval = $2
-               AND ((exact AND normalized_username = $1)
-                    OR (NOT exact AND $1 ILIKE '%' || normalized_username || '%'))
+               AND ((exact AND replace(normalized_username, '-', '_') = $1)
+                    OR (NOT exact AND $1 ILIKE '%' || replace(normalized_username, '-', '_') || '%'))
            ) AS "e!""#,
         normalized,
         allow_with_approval,

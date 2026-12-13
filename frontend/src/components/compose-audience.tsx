@@ -34,7 +34,7 @@ const leadingCheck =
 
 // Handles as they are written in a post. Mastodon's own pattern, minus the
 // lookahead cases that only matter inside rendered HTML.
-const MENTION = /@([a-z0-9_]+(?:@[\w.-]+\w)?)/gi
+const MENTION = /@([a-z0-9_]+(?:[.-]+[a-z0-9_]+)*(?:@[\w.-]+\w)?)/gi
 
 /**
  * Who this post will reach, in the order the label names them.

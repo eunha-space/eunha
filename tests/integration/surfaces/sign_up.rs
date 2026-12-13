@@ -322,6 +322,78 @@ async fn test_the_username_keeps_its_case() {
     assert_eq!(found.status(), StatusCode::OK);
 }
 
+/// A local username may hold hyphens between its other characters, and one
+/// that differs from a taken username only in its case or in hyphens for
+/// underscores is taken too: `foo-bar` and `foo_bar` cannot be two people.
+#[tokio::test]
+async fn test_hyphens_are_allowed_and_read_as_underscores() {
+    let ctx = TestContext::new("signup-username-hyphens").await;
+    let mut body = carol();
+    body["username"] = json!("carol-day");
+    assert_eq!(ctx.sign_up(&body).await.status(), StatusCode::OK);
+    let found = ctx
+        .api
+        .get(
+            &format!(
+                "/.well-known/webfinger?resource=acct:carol-day@{}",
+                ctx.domain
+            ),
+            None,
+        )
+        .await;
+    assert_eq!(found.status(), StatusCode::OK);
+
+    for (n, lookalike) in ["Carol_Day", "carol-DAY", "carol_day"]
+        .into_iter()
+        .enumerate()
+    {
+        let mut again = carol();
+        again["username"] = json!(lookalike);
+        again["email"] = json!(format!("other{n}@example.com"));
+        let refused: Value = ctx.sign_up(&again).await.json().await.unwrap();
+        assert_eq!(details(&refused, "username"), ["ERR_TAKEN"], "{lookalike}");
+    }
+
+    for (n, invalid) in ["-carol", "carol-", "carol--day", "carol-.day"]
+        .into_iter()
+        .enumerate()
+    {
+        let mut again = carol();
+        again["username"] = json!(invalid);
+        again["email"] = json!(format!("invalid{n}@example.com"));
+        let refused: Value = ctx.sign_up(&again).await.json().await.unwrap();
+        assert_eq!(details(&refused, "username"), ["ERR_INVALID"], "{invalid}");
+    }
+}
+
+/// A username block reads hyphens as underscores too, on either side.
+#[tokio::test]
+async fn test_a_username_block_covers_its_hyphenated_lookalikes() {
+    let ctx = TestContext::new("signup-username-block-hyphens").await;
+    sqlx::query(
+        "INSERT INTO username_blocks (username, normalized_username, exact, allow_with_approval, created_at, updated_at)
+         VALUES ('help_desk', 'help_desk', true, false, now(), now()),
+                ('staff-only', 'staff-only', true, false, now(), now())",
+    )
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    for (n, reserved) in ["help-desk", "Help_Desk", "staff_only"]
+        .into_iter()
+        .enumerate()
+    {
+        let mut body = carol();
+        body["username"] = json!(reserved);
+        body["email"] = json!(format!("reserved{n}@example.com"));
+        let refused: Value = ctx.sign_up(&body).await.json().await.unwrap();
+        assert_eq!(
+            details(&refused, "username"),
+            ["ERR_RESERVED"],
+            "{reserved}"
+        );
+    }
+}
+
 /// Every validation runs, the moderation ones with the rest, as the model's
 /// do, so one refusal names all that is wrong.
 #[tokio::test]

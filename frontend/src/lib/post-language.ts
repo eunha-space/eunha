@@ -90,7 +90,7 @@ function replaceRemoteMentions(text: string, keepUsername: boolean) {
 }
 
 export async function guessPostLanguage(text: string) {
-  const prose = replaceRemoteMentions(replaceUrls(text, ''), false).replace(/(?<![\p{L}\p{N}_])@[a-z0-9_]+/giu, '').trim()
+  const prose = replaceRemoteMentions(replaceUrls(text, ''), false).replace(/(?<![\p{L}\p{N}_])@[a-z0-9_]+(?:[.-]+[a-z0-9_]+)*/giu, '').trim()
   if (prose.length <= 20) return
   const { default: detect } = await import('lande')
   const best = detect(prose)[0]

@@ -494,11 +494,20 @@ locale names it (`E-mail address`, `Service agreement`, `Reason`). Every
 validation runs, the moderation ones among them, so a refusal names
 everything wrong with the sign-up at once. The username is kept as entered,
 case and all; whether it is taken ignores case, as every lookup by username
-does.
+does, and also reads hyphens as underscores.
 
- -  The username is letters, digits and underscores, at most 30 characters,
-    and not taken by another local account in any case (`ERR_TAKEN`), nor
-    reserved by a username block (`ERR_RESERVED`).
+ -  The username is letters, digits, underscores and hyphens, at most 30
+    characters, with each hyphen between two of the others: `foo-bar`, but
+    not `-foo`, `foo-` or `foo--bar` (`ERR_INVALID`). Mastodon allows no
+    hyphens in a local username, though it reads them in a remote one, so
+    other servers can mention and follow such an account.
+ -  It is not taken by another local account (`ERR_TAKEN`) once case is
+    ignored and hyphens are read as underscores, so `foo-bar`, `foo_bar` and
+    `Foo_Bar` cannot belong to three people. Nor is it reserved by a username
+    block (`ERR_RESERVED`), which reads hyphens as underscores in the same
+    way: blocking `help_desk` also blocks `help-desk`. `eunha accounts create`
+    checks the same, and its `--reattach` takes back only the username itself,
+    not one that only passes for it.
  -  The address is not taken by another user, confirmed or not (`ERR_TAKEN`),
     resolves to a mail server, and is not under an email domain block or a
     canonical email block.

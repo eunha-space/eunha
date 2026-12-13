@@ -2872,3 +2872,29 @@ there showed an empty page while another tab had something."""
 evidence = "frontend/e2e/explore.spec.ts"
 since = "5.0.0"
 reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "local-usernames-may-hold-hyphens"
+kind = "behaviour"
+summary = "Local usernames may hold hyphens, and hyphens read as underscores when a name is taken or reserved"
+mastodon = """
+A local username is `/\\A[a-z0-9_]+\\z/i`, at most 30 characters, and \
+taken by another local account only in the same letters, case aside \
+(`UniqueUsernameValidator`). A remote username may hold dots and hyphens \
+(`Account::USERNAME_RE`)."""
+eunha = """
+A local username may also hold hyphens, each between two letters, digits or \
+underscores (`foo-bar`, not `-foo`, `foo-` or `foo--bar`), in sign-up, \
+`eunha accounts create` and the unused Owner's rename. Whether one is taken, \
+and whether a username block reserves it, ignore case and read hyphens as \
+underscores, so `foo-bar` is taken once `foo_bar` is. Dots stay out: the \
+`/@:username` routes refuse them."""
+why = """
+People want hyphens in their handles, and every Mastodon server already \
+reads them in a remote one, so the account federates as any other. Reading \
+hyphens as underscores keeps two people from holding names that look alike. \
+Mastodon booting on the database checks a local username's format only when \
+it changes, which it never does, so the accounts keep working there."""
+evidence = "tests/integration/surfaces/sign_up.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"

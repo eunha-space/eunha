@@ -264,7 +264,14 @@ async fn test_invalid_accounts_are_refused() {
 
     let refusals = [
         (owner("Alice"), "username has already been taken"),
-        (owner("has-hyphen"), "letters, numbers and underscores"),
+        (
+            owner("-hyphen"),
+            "letters, numbers, underscores and hyphens",
+        ),
+        (
+            owner("hyphen-"),
+            "letters, numbers, underscores and hyphens",
+        ),
         (owner(&"a".repeat(31)), "too long"),
         (
             CreateOptions {
@@ -305,6 +312,45 @@ async fn test_invalid_accounts_are_refused() {
         .await
         .unwrap();
     assert_eq!(local, 2, "only alice and bob");
+}
+
+/// A username may hold hyphens, and one that passes for a taken username,
+/// hyphens read as underscores, is taken: even `--reattach` takes back only
+/// the name itself.
+#[tokio::test]
+async fn test_a_hyphenated_username_and_its_lookalikes() {
+    let ctx = TestContext::new("accounts-create-hyphens").await;
+    create(&ctx, owner("garden-path")).await.unwrap();
+    assert!(account_id(&ctx, "garden-path").await.is_some());
+
+    for lookalike in ["garden_path", "Garden-Path"] {
+        let error = create(
+            &ctx,
+            CreateOptions {
+                email: format!("{}@other.example", lookalike.to_lowercase()),
+                role: None,
+                ..owner(lookalike)
+            },
+        )
+        .await
+        .expect_err(lookalike);
+        assert!(
+            error.to_string().contains("already been taken"),
+            "{lookalike}: {error}"
+        );
+    }
+    let error = create(
+        &ctx,
+        CreateOptions {
+            email: "reattach@other.example".to_string(),
+            role: None,
+            reattach: true,
+            ..owner("garden_path")
+        },
+    )
+    .await
+    .expect_err("garden_path is not garden-path");
+    assert!(error.to_string().contains("already been taken"), "{error}");
 }
 
 /// `User#change_password!`: the old password stops working, and so does every

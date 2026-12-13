@@ -20,7 +20,28 @@ use crate::{
 };
 
 /// Mastodon's `Account::USERNAME_LENGTH_LIMIT`, which applies to local accounts.
-const USERNAME_LENGTH_LIMIT: usize = 30;
+pub const USERNAME_LENGTH_LIMIT: usize = 30;
+
+/// What a local username may be made of: Mastodon's `/\A[a-z0-9_]+\z/i`, and
+/// hyphens, each between two letters, digits or underscores. Mastodon's
+/// `USERNAME_RE` reads such a name everywhere it reads a remote one, so other
+/// servers can mention and follow it. The length is checked apart.
+pub fn valid_local_username(username: &str) -> bool {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    !username.is_empty()
+        && username
+            .split('-')
+            .all(|part| !part.is_empty() && part.chars().all(word))
+}
+
+/// The message for a username [`valid_local_username`] refuses.
+pub const INVALID_USERNAME_MESSAGE: &str =
+    "must contain only letters, numbers, underscores and hyphens, with each hyphen between two of the others";
+
+// Every query that asks whether a local username is taken compares
+// `replace(lower(username), '-', '_')` with the same of the new one: case
+// aside and hyphens read as underscores, so `foo-bar`, `foo_bar` and `Foo_Bar`
+// cannot belong to three people. Upstream ignores only the case.
 
 /// The `User` half of a new local account.
 pub struct NewLocalUser<'a> {
@@ -271,6 +292,14 @@ pub enum Created {
     UsernameInUse,
 }
 
+/// An account holding a username that passes for one being created.
+struct Existing {
+    id: i64,
+    has_user: bool,
+    /// Whether it is the same username, case aside.
+    same: bool,
+}
+
 /// Change the public handle of an unused Owner with a stable numeric actor ID.
 pub async fn rename_unused_owner(
     state: &crate::state::AppState,
@@ -279,10 +308,7 @@ pub async fn rename_unused_owner(
     email: Option<&str>,
 ) -> Result<()> {
     anyhow::ensure!(
-        (1..=USERNAME_LENGTH_LIMIT).contains(&new_username.len())
-            && new_username
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || c == b'_'),
+        new_username.len() <= USERNAME_LENGTH_LIMIT && valid_local_username(new_username),
         "invalid new username"
     );
 
@@ -324,6 +350,17 @@ pub async fn rename_unused_owner(
     .await?;
     anyhow::ensure!(!has_activity, "the Owner account already has activity");
 
+    let taken: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM accounts
+                        WHERE replace(lower(username), '-', '_') = replace(lower($1), '-', '_')
+                          AND domain IS NULL AND id <> $2)",
+    )
+    .bind(new_username)
+    .bind(account_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    anyhow::ensure!(!taken, "username has already been taken");
+
     let url = format!("https://{}/@{new_username}", state.instance.web_domain());
     sqlx::query("UPDATE accounts SET username = $2, url = $3, updated_at = now() WHERE id = $1")
         .bind(account_id)
@@ -351,12 +388,8 @@ pub async fn create_from_command(
 ) -> Result<Created> {
     let db = &state.db;
     let username = options.username.trim();
-    if username.is_empty()
-        || !username
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_')
-    {
-        bail!("username must contain only letters, numbers and underscores");
+    if !valid_local_username(username) {
+        bail!("username {INVALID_USERNAME_MESSAGE}");
     }
     if username.chars().count() > USERNAME_LENGTH_LIMIT {
         bail!("username is too long (maximum is {USERNAME_LENGTH_LIMIT} characters)");
@@ -381,18 +414,27 @@ pub async fn create_from_command(
         ),
     };
 
-    let existing = sqlx::query!(
-        r#"SELECT a.id, EXISTS (SELECT 1 FROM users u WHERE u.account_id = a.id) AS "has_user!"
-           FROM accounts a WHERE lower(a.username) = lower($1) AND a.domain IS NULL"#,
-        username,
+    // An account whose username only passes for this one is never reattached:
+    // `--reattach` takes back the name itself.
+    let existing = sqlx::query_as::<_, (i64, bool, bool)>(
+        "SELECT a.id, EXISTS (SELECT 1 FROM users u WHERE u.account_id = a.id),
+                lower(a.username) = lower($1)
+         FROM accounts a
+         WHERE replace(lower(a.username), '-', '_') = replace(lower($1), '-', '_')
+           AND a.domain IS NULL
+         ORDER BY lower(a.username) = lower($1) DESC LIMIT 1",
     )
+    .bind(username)
     .fetch_optional(db)
-    .await?;
+    .await?
+    .map(|(id, has_user, same)| Existing { id, has_user, same });
     // The account to attach the user to, and the one whose user `--force`
     // deletes.
     let (reattach, replace) = match existing {
         None => (None, None),
-        Some(_) if !options.reattach => bail!("username has already been taken"),
+        Some(account) if !options.reattach || !account.same => {
+            bail!("username has already been taken")
+        }
         Some(account) if !account.has_user => (Some(account.id), None),
         Some(_) if !options.force => return Ok(Created::UsernameInUse),
         Some(account) => (None, Some(account.id)),
@@ -1652,7 +1694,9 @@ pub async fn convert_pending_signups(
     ) in rows
     {
         let taken: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM accounts WHERE lower(username) = lower($1) AND domain IS NULL)
+            "SELECT EXISTS (SELECT 1 FROM accounts
+                            WHERE replace(lower(username), '-', '_') = replace(lower($1), '-', '_')
+                              AND domain IS NULL)
                  OR EXISTS (SELECT 1 FROM users WHERE lower(email) = lower($2))",
         )
         .bind(&username)
@@ -1963,7 +2007,19 @@ pub async fn record_login(
 
 #[cfg(test)]
 mod tests {
-    use super::valid_email;
+    use super::{valid_email, valid_local_username};
+
+    #[test]
+    fn test_local_usernames_take_hyphens_only_between_other_characters() {
+        for valid in ["alice", "Alice_2", "_", "foo-bar", "a-b-c", "foo_-_bar"] {
+            assert!(valid_local_username(valid), "{valid}");
+        }
+        for invalid in [
+            "", "-", "-foo", "foo-", "foo--bar", "foo.bar", "foo bar", "fóo",
+        ] {
+            assert!(!valid_local_username(invalid), "{invalid}");
+        }
+    }
 
     #[test]
     fn test_valid_email_requires_one_at_between_two_parts() {
