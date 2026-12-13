@@ -718,3 +718,93 @@
 .refresh-bar-edge.refresh-bar-gap {
   bottom: calc(-0.25rem - 1px);
 }
+
+/* Small motions (`lib/motion.ts`): each is played by an element added for
+   it, when the reader did something or something new arrived, and never when
+   a page is first drawn. Only transform and opacity move, so nothing around
+   them is laid out again, and `web.reduce_motion` above cuts them all short. */
+
+/* A favourite, boost or bookmark taking hold: the icon swells once. Undoing
+   it does not. */
+.motion-pop {
+  display: inline-flex;
+  animation: motion-pop 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes motion-pop {
+  40% { transform: scale(1.25); }
+}
+
+/* `RollingCount`: the old number leaves the way the count went, the new one
+   comes in after it. */
+.count-roll {
+  position: relative;
+  display: inline-flex;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.count-roll > [data-leaving] {
+  position: absolute;
+  inset: 0;
+  animation: count-out-up 180ms ease-in both;
+}
+
+.count-roll > [data-entering] {
+  animation: count-in-up 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.count-roll[data-down] > [data-leaving] {
+  animation-name: count-out-down;
+}
+
+.count-roll[data-down] > [data-entering] {
+  animation-name: count-in-down;
+}
+
+@keyframes count-out-up { to { transform: translateY(-100%); opacity: 0; } }
+@keyframes count-out-down { to { transform: translateY(100%); opacity: 0; } }
+@keyframes count-in-up { from { transform: translateY(100%); opacity: 0; } }
+@keyframes count-in-down { from { transform: translateY(-100%); opacity: 0; } }
+
+/* A poll's bars: drawn at their share, and grown to it from nothing when the
+   reader has just voted or asked for the results. Later counts move them. */
+.poll-bar {
+  transform: scaleX(var(--share, 0));
+  transform-origin: left;
+  transition: transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@starting-style {
+  .poll-bar[data-grow] {
+    transform: scaleX(0);
+  }
+}
+
+/* A post that just arrived at the top of a timeline the reader is at the top
+   of: it settles down into place. */
+.motion-arrive {
+  animation: motion-arrive 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes motion-arrive {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+
+/* What a content warning hid, as it is shown. */
+.motion-reveal {
+  animation: motion-reveal 180ms ease-out;
+}
+
+@keyframes motion-reveal {
+  from { opacity: 0; transform: translateY(-3px); }
+}
+
+/* Content taking a loading placeholder's place, and a label changing. */
+.motion-settle {
+  animation: motion-settle 150ms ease-out;
+}
+
+@keyframes motion-settle {
+  from { opacity: 0; }
+}

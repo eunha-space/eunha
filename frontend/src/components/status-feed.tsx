@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
@@ -10,6 +10,7 @@ import { StatusCard } from '@/components/status-card.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
+import { useArrivedIds, useTurnedOn } from '@/lib/motion.ts'
 import { t } from '@/i18n.tsx'
 
 export type TimelineKind = 'home' | 'local' | 'public'
@@ -68,6 +69,12 @@ export function StatusFeed({
   // Messages are kept out of the home timeline; the public ones never carry
   // them, so the filter is harmless there and applied uniformly.
   const statuses = withoutMessages(feed.items)
+  // Posts that come in at the top while the reader is there settle into
+  // place; the first page takes its placeholder's place with a fade.
+  const top = useRef<HTMLDivElement>(null)
+  const ids = useMemo(() => withoutMessages(feed.items)?.map((s) => s.id) ?? null, [feed.items])
+  const arrived = useArrivedIds(ids, top)
+  const settle = useTurnedOn(statuses !== null) > 0
   const card = (s: mastodon.v1.Status) => (
     <StatusCard
       key={s.id}
@@ -86,17 +93,22 @@ export function StatusFeed({
         <FeedSkeleton />
       )}
       {!!statuses?.length && (
-        <TimelineStack>
+        <TimelineStack ref={top} className={settle ? 'motion-settle' : undefined}>
           {(kind === 'home'
             ? gatherThreads(statuses)
             : statuses.map((status) => ({ kind: 'status' as const, status }))
           ).map((row) =>
             row.kind === 'status' ? (
-              card(row.status)
+              <div key={row.status.id} className={arrived.has(row.status.id) ? 'motion-arrive' : undefined}>
+                {card(row.status)}
+              </div>
             ) : (
               // A thread of one author's own, X's way: its first few posts,
               // then the way to the rest, where there is a rest.
-              <div key={`thread-${row.posts[0].id}`}>
+              <div
+                key={`thread-${row.posts[0].id}`}
+                className={row.posts.some((p) => arrived.has(p.id)) ? 'motion-arrive' : undefined}
+              >
                 {row.posts.slice(0, THREAD_PREVIEW).map(card)}
                 {threadHasMore(row.posts) && (
                   <Link

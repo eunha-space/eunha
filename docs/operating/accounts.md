@@ -696,8 +696,14 @@ Boosts in timelines](#boosts-in-timelines)).
     has been chosen and the site's is drawn. Mastodon's own colours are
     refused (`theme-color-palettes`).
  -  `reduce_motion` and `contrast` (`auto` or `high`) are the appearance
-    page's `web.reduce_motion` and `web.contrast`. The web client cuts every
-    animation and transition short while `reduce_motion` is on, as it also
+    page's `web.reduce_motion` and `web.contrast`. The web client's
+    motions are few and short, and play only when the member did something
+    or something new arrived: a favourite, boost or bookmark taking hold,
+    counts rolling, a poll's bars growing after a vote, a content warning
+    or **Read more** opening, an image fading in over its blurhash, a follow
+    button's label changing, a post arriving at the top of a timeline the
+    member is at the top of, and a first page replacing its placeholder.
+    It cuts every one of them short while `reduce_motion` is on, as it also
     does when the system asks for reduced motion, and with `high` darkens
     secondary text and borders (lightens them in the dark theme). It mirrors
     both into the browser so the next load draws with them before the

@@ -19,6 +19,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EmojiHtml, type EmojiList } from '@/components/emoji.tsx'
 import { t } from '@/i18n.tsx'
 import { truncateHtml } from '@/lib/content.ts'
+import { motionReduced } from '@/lib/motion.ts'
 import { cn } from '@/lib/utils.ts'
 
 /** Text taller than this many of its lines is cut to that many. */
@@ -76,6 +77,30 @@ export function PostContent({
     return () => observer.disconnect()
   }, [whole, open, short])
 
+  // The height the text was cut to when "Read more" was pressed: it opens
+  // from there to its whole height, rather than jumping. "Show less" does
+  // jump, as the place the reader is reading moves with it anyway.
+  const openedFrom = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const node = ref.current
+    const from = openedFrom.current
+    openedFrom.current = null
+    if (!open || !node || from === null || motionReduced()) return
+    const to = node.scrollHeight
+    if (to <= from) return
+    node.style.overflow = 'hidden'
+    const opening = node.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+      duration: 220,
+      easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+    })
+    const done = () => {
+      node.style.overflow = ''
+    }
+    opening.onfinish = done
+    opening.oncancel = done
+    return () => opening.cancel()
+  }, [open])
+
   const cut = limit !== null && !open
   return (
     <div className={wrapperClassName}>
@@ -90,7 +115,10 @@ export function PostContent({
         <button
           type="button"
           aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => {
+            openedFrom.current = open ? null : (ref.current?.offsetHeight ?? null)
+            setOpen((o) => !o)
+          }}
           className={cn('text-primary mt-1 text-xs font-medium underline', buttonClassName)}
         >
           {open
