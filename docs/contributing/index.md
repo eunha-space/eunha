@@ -165,5 +165,9 @@ pnpm run build
 pnpm exec playwright test
 ~~~~
 
+The dev server they start listens on a port derived from the checkout's path,
+not Vite's 5173, so a `pnpm run dev` left running in another checkout is never
+mistaken for this one's. Set `E2E_PORT` to choose the port yourself.
+
 A fake API response should have every field the real one always has. The
 client reads them without checking, as it may.
