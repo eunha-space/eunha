@@ -724,6 +724,13 @@
   margin-inline: calc(var(--frame-gutter, 0px) * -1);
 }
 
+/* `PageHeader`'s line, when what follows starts with a timeline (or its
+   placeholder): the first row meets the line, as the rows meet each other,
+   since each carries its own padding. The margin stays for body text. */
+.page-rule:has(+ * > .timeline-stack:first-child, + * > [role='status']:first-child > .timeline-stack) {
+  margin-bottom: 0;
+}
+
 /* `PageHeader`'s bar: in the middle of the 0.5rem gap below the heading. */
 .refresh-bar-edge.refresh-bar-gap {
   bottom: calc(-0.25rem - 1px);
