@@ -5,6 +5,7 @@ import { beginLogin, getToken } from '../auth.ts'
 import { restClient } from '../masto.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { Button } from '@/components/ui/button.tsx'
+import { LoadMoreButton } from '@/components/load-more-button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
@@ -64,7 +65,7 @@ function ManageDomainBlocks({ token }: { token: string }) {
         </div>
       ))}
       {feed.items && !feed.done && !feed.error && (
-        <Button variant="outline" disabled={feed.loadingMore} onClick={feed.loadMore}>{t({ id: 'status.load_more', defaultMessage: 'Load more' })}</Button>
+        <LoadMoreButton disabled={feed.loadingMore} onClick={feed.loadMore}>{t({ id: 'status.load_more', defaultMessage: 'Load more' })}</LoadMoreButton>
       )}
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>

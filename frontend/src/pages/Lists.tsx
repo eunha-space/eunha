@@ -11,6 +11,7 @@ import { StatusCard } from '@/components/status-card.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { LoadMoreButton } from '@/components/load-more-button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
@@ -145,7 +146,7 @@ function ListDetail({ id, token }: { id: string; token: string }) {
             } />
           ))}
           {members.items && !members.done && !members.error && (
-            <Button variant="outline" disabled={members.loadingMore} onClick={members.loadMore}>{t({ id: 'eunha.lists.load_more_members', defaultMessage: 'Load more members' })}</Button>
+            <LoadMoreButton disabled={members.loadingMore} onClick={members.loadMore}>{t({ id: 'eunha.lists.load_more_members', defaultMessage: 'Load more members' })}</LoadMoreButton>
           )}
           {confirmDelete ? (
             <div className="flex flex-wrap items-center gap-2">

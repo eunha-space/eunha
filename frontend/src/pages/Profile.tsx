@@ -1618,17 +1618,18 @@ export default function Profile() {
                       onPinChange={loadPinned}
                     />
                   ))}
+                  {/* A row of the stack rather than a button under it, so it
+                      takes the rule between rows and lines up with their text. */}
+                  {pinned.length > 1 && !showAllPinned && (
+                    <Button
+                      variant="ghost"
+                      className="text-primary hover:text-primary h-11 w-full justify-start rounded-none px-3 sm:px-4"
+                      onClick={() => setShowAllPinned(true)}
+                    >
+                      {t({ id: 'account.timeline.pinned.view_all', defaultMessage: 'View all pinned posts' })}
+                    </Button>
+                  )}
                 </TimelineStack>
-                {pinned.length > 1 && !showAllPinned && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => setShowAllPinned(true)}
-                  >
-                    <Pin /> {t({ id: 'account.timeline.pinned.view_all', defaultMessage: 'View all pinned posts' })}
-                  </Button>
-                )}
               </section>
             )}
             {statuses === null && !error && (

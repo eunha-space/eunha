@@ -9,6 +9,7 @@ import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { LoadMoreButton } from '@/components/load-more-button.tsx'
 import { TagsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
@@ -86,9 +87,9 @@ function FollowedTagList({ token }: { token: string }) {
         </ul>
       )}
       {items && !done && !error && (
-        <Button variant="outline" disabled={loadingMore} onClick={loadMore}>
+        <LoadMoreButton disabled={loadingMore} onClick={loadMore}>
           {loadingMore ? t({ id: 'loading_indicator.label', defaultMessage: 'Loading…' }) : t({ id: 'status.load_more', defaultMessage: 'Load more' })}
-        </Button>
+        </LoadMoreButton>
       )}
     </div>
   )

@@ -10,6 +10,7 @@ import { cancelScheduledStatus, listScheduledStatuses, rescheduleStatus } from '
 import type { mastodon } from '../masto.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { Button } from '@/components/ui/button.tsx'
+import { LoadMoreButton } from '@/components/load-more-button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import {
   AlertDialog,
@@ -192,9 +193,9 @@ function ManageScheduled({ token }: { token: string }) {
           />
         ))}
       {feed.items && !feed.done && !feed.error && (
-        <Button variant="outline" disabled={feed.loadingMore} onClick={feed.loadMore}>
+        <LoadMoreButton disabled={feed.loadingMore} onClick={feed.loadMore}>
           {t({ id: 'status.load_more', defaultMessage: 'Load more' })}
-        </Button>
+        </LoadMoreButton>
       )}
     </div>
   )
