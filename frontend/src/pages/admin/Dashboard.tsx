@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { FormattedMessage } from 'react-intl'
 import { Link } from 'react-router-dom'
 
@@ -7,6 +8,8 @@ import {
   getDimensions,
   getMeasures,
   getRetention,
+  listActionLogs,
+  type ActionLog,
   type Cohort,
   type Dimension,
   type Measure,
@@ -15,7 +18,9 @@ import {
 import { getDashboard } from '../../admin-server-api.ts'
 import { getToken } from '../../auth.ts'
 import { AdminError, AdminLayout, useHosted, useRolePermissions } from '@/components/admin/admin-layout.tsx'
+import { ActionLogEntry } from '@/components/admin/action-log-entry.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group.tsx'
 import { Skeleton } from '@/components/ui/skeleton.tsx'
 import { LinesSkeleton } from '@/components/skeletons.tsx'
 import {
@@ -47,6 +52,10 @@ const DIMENSIONS: { key: string; label: string; server?: true }[] = [
 ]
 
 const DAY = 24 * 60 * 60 * 1000
+
+/** The periods the dashboard counts over, in days. */
+const PERIODS = [7, 30, 90] as const
+type Period = (typeof PERIODS)[number]
 
 function isoDate(d: Date): string {
   return d.toISOString().slice(0, 10)
@@ -264,19 +273,48 @@ export default function Dashboard() {
   const [error, setError] = useState<string | null>(null)
   const [loadingMeasures, setLoadingMeasures] = useState(true)
   const [loadingDimensions, setLoadingDimensions] = useState(true)
+  const [period, setPeriod] = useState<Period>(30)
+  const [logs, setLogs] = useState<ActionLog[] | null>(null)
+  const auditLog = can(permissions, 'view_audit_log')
+
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+    const end = new Date()
+    const start = new Date(end.getTime() - (period - 1) * DAY)
+    setLoadingMeasures(true)
+    setLoadingDimensions(true)
+    getMeasures(token, MEASURES.map((m) => m.key), isoDate(start), isoDate(end))
+      .then((m) => { if (!cancelled) setMeasures(m) })
+      .catch((e) => { if (!cancelled) setError(String(e)) })
+      .finally(() => { if (!cancelled) setLoadingMeasures(false) })
+    getDimensions(token, DIMENSIONS.map((d) => d.key), isoDate(start), isoDate(end))
+      .then((d) => { if (!cancelled) setDimensions(d) })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setLoadingDimensions(false) })
+    return () => {
+      cancelled = true
+    }
+  }, [token, period])
+
+  // The audit log's latest few, for the side.
+  useEffect(() => {
+    if (!token || !auditLog) return
+    let cancelled = false
+    ;(async () => {
+      for await (const page of listActionLogs(token, {})) {
+        if (!cancelled) setLogs(page.slice(0, 5))
+        break
+      }
+    })().catch(() => { if (!cancelled) setLogs([]) })
+    return () => {
+      cancelled = true
+    }
+  }, [token, auditLog])
 
   useEffect(() => {
     if (!token) return
     const end = new Date()
-    const start = new Date(end.getTime() - 29 * DAY)
-    getMeasures(token, MEASURES.map((m) => m.key), isoDate(start), isoDate(end))
-      .then(setMeasures)
-      .catch((e) => setError(String(e)))
-      .finally(() => setLoadingMeasures(false))
-    getDimensions(token, DIMENSIONS.map((d) => d.key), isoDate(start), isoDate(end))
-      .then(setDimensions)
-      .catch(() => {})
-      .finally(() => setLoadingDimensions(false))
     const retentionStart = new Date(end.getFullYear(), end.getMonth() - 5, 1)
     getRetention(token, isoDate(retentionStart), isoDate(end), 'month')
       .then(setCohorts)
@@ -325,70 +363,131 @@ export default function Dashboard() {
   const byKey = <T extends { key: string }>(list: T[], key: string) =>
     list.find((x) => x.key === key)
 
+  const health = pendingChecks > 0 && (
+    <p className="text-sm">
+      {hosted ? (
+        // A hosted instance has no server health page; the one check it
+        // runs is that there are rules.
+        <FormattedMessage
+          id="eunha.admin.dashboard.no_rules"
+          defaultMessage="You haven't defined any server rules. <link>Manage server rules</link>"
+          values={{ link: (chunks) => <Link to="/admin/rules">{chunks}</Link> }}
+        />
+      ) : (
+        <FormattedMessage
+          id="eunha.admin.dashboard.pending_server_checks"
+          defaultMessage="{count, plural, one {There is <strong>#</strong> pending issue with the server.} other {There are <strong>#</strong> pending issues with the server.}} Go to the <link>Server health page</link> to see more details."
+          values={{
+            count: pendingChecks,
+            strong: (chunks) => <strong>{chunks}</strong>,
+            link: (chunks) => <Link to="/admin/server_checks">{chunks}</Link>,
+          }}
+        />
+      )}
+    </p>
+  )
+
+  const periodPicker = (
+    <ToggleGroup
+      variant="outline"
+      size="sm"
+      value={[String(period)]}
+      onValueChange={(v: string[]) => { if (v[0]) setPeriod(Number(v[0]) as Period) }}
+      aria-label={t({ id: 'eunha.admin.dashboard.period', defaultMessage: 'Period' })}
+    >
+      {PERIODS.map((p) => (
+        <ToggleGroupItem key={p} value={String(p)}>
+          {t({ id: 'eunha.admin.dashboard.days', defaultMessage: '{days} days' }, { days: p })}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+
   return (
-    <AdminLayout title={t({ id: 'mastodon.admin.dashboard.title', defaultMessage: 'Dashboard' })} permission="view_dashboard">
+    <AdminLayout title={t({ id: 'mastodon.admin.dashboard.title', defaultMessage: 'Dashboard' })} permission="view_dashboard" actions={periodPicker}>
       <AdminError error={error} />
-      <div className="space-y-4">
-        {pendingChecks > 0 && (
-          <p className="rounded-lg border border-amber-500/50 px-3 py-2 text-sm">
-            {hosted ? (
-              // A hosted instance has no server health page; the one check it
-              // runs is that there are rules.
-              <FormattedMessage
-                id="eunha.admin.dashboard.no_rules"
-                defaultMessage="You haven't defined any server rules. <link>Manage server rules</link>"
-                values={{ link: (chunks) => <Link to="/admin/rules">{chunks}</Link> }}
-              />
-            ) : (
-              <FormattedMessage
-                id="eunha.admin.dashboard.pending_server_checks"
-                defaultMessage="{count, plural, one {There is <strong>#</strong> pending issue with the server.} other {There are <strong>#</strong> pending issues with the server.}} Go to the <link>Server health page</link> to see more details."
-                values={{
-                  count: pendingChecks,
-                  strong: (chunks) => <strong>{chunks}</strong>,
-                  link: (chunks) => <Link to="/admin/server_checks">{chunks}</Link>,
-                }}
-              />
-            )}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="min-w-0 space-y-4">
+          <p className="text-muted-foreground text-xs">
+            {t({ id: 'eunha.admin.dashboard.last_days', defaultMessage: 'Last {days} days, against the {days} before.' }, { days: period })}
           </p>
-        )}
-        {pending.length > 0 && (
-          <div className="grid gap-2 sm:grid-cols-3">
-            {pending.map((p) => (
-              <Link
-                key={p.label}
-                to={p.href}
-                className="hover:bg-muted/40 flex items-center justify-between rounded-lg border px-3 py-2 no-underline"
-              >
-                <span className="text-sm">{p.label}</span>
-                <span className="font-semibold tabular-nums">{p.count}</span>
-              </Link>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {MEASURES.map((m) => (
+              <MeasureTile
+                key={m.key}
+                measure={byKey(measures, m.key)}
+                label={m.label}
+                href={m.href}
+                loading={loadingMeasures}
+              />
             ))}
           </div>
-        )}
-        <p className="text-muted-foreground text-xs">{t({ id: 'eunha.admin.dashboard.last_30_days_against_the_30', defaultMessage: 'Last 30 days, against the 30 before.' })}</p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {MEASURES.map((m) => (
-            <MeasureTile
-              key={m.key}
-              measure={byKey(measures, m.key)}
-              label={m.label}
-              href={m.href}
-              loading={loadingMeasures}
-            />
-          ))}
+          <div className="grid gap-2 sm:grid-cols-2">
+            {DIMENSIONS.filter((d) => !(d.server && hosted)).map((d) => (
+              <DimensionCard
+                key={d.key}
+                dimension={byKey(dimensions, d.key)}
+                label={d.label}
+                loading={loadingDimensions}
+              />
+            ))}
+          </div>
+          <RetentionTable cohorts={cohorts} />
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {DIMENSIONS.filter((d) => !(d.server && hosted)).map((d) => (
-            <DimensionCard
-              key={d.key}
-              dimension={byKey(dimensions, d.key)}
-              label={d.label}
-              loading={loadingDimensions}
-            />
-          ))}
-        </div>
-        <RetentionTable cohorts={cohorts} />
+
+        {/* What wants a moderator, beside the figures; above them on a
+            narrower window, as what to do comes before how things stand. */}
+        <aside aria-label={t({ id: 'eunha.admin.dashboard.waiting', defaultMessage: 'Waiting for review' })} className="order-first space-y-4 xl:order-none">
+          {pending.length > 0 && (
+            <Card className="gap-1 py-3">
+              <CardContent className="px-3">
+                <h2 className="mb-1 text-sm font-semibold">
+                  {t({ id: 'eunha.admin.dashboard.waiting', defaultMessage: 'Waiting for review' })}
+                </h2>
+                <ul>
+                  {pending.map((p) => (
+                    <li key={p.label}>
+                      <Link
+                        to={p.href}
+                        className="hover:bg-muted/60 -mx-2 flex min-h-9 items-center gap-2 rounded-md px-2 text-sm no-underline"
+                      >
+                        <span className="flex-1">{p.label}</span>
+                        <span className={p.count === '0' ? 'text-muted-foreground tabular-nums' : 'text-primary font-semibold tabular-nums'}>
+                          {p.count}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+          {health && (
+            <Card className="border-amber-500/50 py-3">
+              <CardContent className="px-3">{health}</CardContent>
+            </Card>
+          )}
+          {auditLog && (
+            <Card className="gap-1 py-3">
+              <CardContent className="px-3">
+                <h2 className="mb-1 text-sm font-semibold">
+                  {t({ id: 'eunha.admin.dashboard.recent_actions', defaultMessage: 'Recent actions' })}
+                </h2>
+                {logs === null && <LinesSkeleton count={3} />}
+                {logs?.length === 0 && (
+                  <p className="text-muted-foreground text-xs">{t({ id: 'eunha.admin.dashboard.no_data', defaultMessage: 'No data' })}</p>
+                )}
+                <div className="-mx-2.5">
+                  {logs?.map((log) => <ActionLogEntry key={log.id} log={log} />)}
+                </div>
+                <Link to="/admin/action_logs" className="text-primary mt-1 inline-flex items-center gap-0.5 text-sm no-underline hover:underline">
+                  {t({ id: 'mastodon.admin.action_logs.title', defaultMessage: 'Audit log' })}
+                  <ChevronRight className="size-3.5" aria-hidden />
+                </Link>
+              </CardContent>
+            </Card>
+          )}
+        </aside>
       </div>
     </AdminLayout>
   )

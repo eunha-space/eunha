@@ -8,7 +8,11 @@ the dashboard. None of them has an API upstream. eunha serves each over REST
 endpoints of its own, at the paths Mastodon's admin API would use, asking for
 the permission Mastodon's policy asks for and writing the audit log entries
 Mastodon's controllers write. The web client's administration pages under
-`/admin` are built on them. They are recorded as
+`/admin` are built on them. They have a window of their own rather than the
+reading column: a bar across the top with the way back, every section the
+role may open down the side, which a filter narrows to the pages it names,
+and the page across the rest. `/admin` is the dashboard; a role without
+`view_dashboard` goes on to the first section it may open. They are recorded as
 `server-administration-rest-api` in *divergences.toml*; no Mastodon client
 calls them. For the moderation half, see [moderation](./moderation).
 
@@ -791,7 +795,10 @@ users await approval, hashtags await review and appeals await a decision, and
 in `pending_server_checks`, how many of the [server health](#server-health)
 checks the role may see want attention: pending, not ignored, and critical or
 a warning. The web client's dashboard shows each count to a role that may act
-on it, and the checks as a link to the server health page.
+on it, beside its charts with the audit log's latest entries, and the checks
+as a link to the server health page. The side of every administration page
+shows the same counts against their sections. The charts count over the last
+7, 30 or 90 days, against as many before.
 
 
 Mail
