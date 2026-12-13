@@ -6,6 +6,7 @@ import { getInviteTree, nestInviteTree, type InviteNode, type InviteTree } from 
 import { getInvitePermissions } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { Button } from '@/components/ui/button.tsx'
@@ -296,10 +297,9 @@ function InviteTreePage() {
   return (
     <div className="page-frame">
       <TopBar />
-      <div className="mb-2 flex items-center gap-2">
-        <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{t({ id: 'eunha.invite_tree.invite_tree', defaultMessage: 'Invite tree' })}</h1>
+      <PageHeader title={t({ id: 'eunha.invite_tree.invite_tree', defaultMessage: 'Invite tree' })}>
         <Button variant="outline" size="sm" render={<Link to="/invites" />}>{t({ id: 'eunha.invite_tree.your_invites', defaultMessage: 'Your invites' })}</Button>
-      </div>
+      </PageHeader>
       <p className="text-muted-foreground mb-4 text-sm">{t({ id: 'eunha.invite_tree.who_joined_through_whose_invite_a', defaultMessage: 'Who joined through whose invite. A former member stands in for an inviter no longer here, and members who hide their network appear without their name.' })}</p>
       {!token ? <div className="space-y-2"><p className="text-sm">{t({ id: 'eunha.invite_tree.sign_in_to_view_the_invite', defaultMessage: 'Sign in to view the invite tree.' })}</p><Button onClick={() => beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button></div> : <>
         {error && <div role="alert" className="text-destructive mb-3 text-sm">{error} <Button size="sm" variant="outline" onClick={() => setReload(n => n + 1)}>{t({ id: 'bundle_column_error.retry', defaultMessage: 'Try again' })}</Button></div>}

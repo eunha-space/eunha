@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ImagePlus, Pencil } from 'lucide-react'
+import { PageHeader } from '@/components/page-header.tsx'
 
 import { getCurrentAccount } from '../api.ts'
 import { beginLogin, getToken } from '../auth.ts'
@@ -147,7 +148,7 @@ export default function OnboardingProfile() {
 
   return (
     <div className="page-frame">
-      <h1 className="mb-3 text-lg font-bold">{title}</h1>
+      <PageHeader title={title} />
       {!draft ? (
         error ? (
           <p className="text-destructive text-sm">{error}</p>

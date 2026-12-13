@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { beginLogin, getToken } from '../auth.ts'
 import { restClient, type mastodon } from '../masto.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
@@ -118,9 +119,9 @@ function FilterForm({ token, filter, onSaved, onCancel }: {
   )
 }
 
-// The page's title comes in as `heading` so that New filter can sit at the
-// end of its row, beside it, while this component owns the editing state.
-function ManageFilters({ token, heading }: { token: string; heading: ReactNode }) {
+// The page's title comes in as `heading` so that New filter can sit in its
+// header, beside it, while this component owns the editing state.
+function ManageFilters({ token, heading }: { token: string; heading: string }) {
   const [revision, setRevision] = useState(0)
   const [editing, setEditing] = useState<mastodon.v2.Filter | 'new'>()
   const [deleting, setDeleting] = useState<string>()
@@ -142,7 +143,7 @@ function ManageFilters({ token, heading }: { token: string; heading: ReactNode }
   }
 
   if (editing) return <>
-    {heading}
+    <PageHeader title={heading} />
     <FilterForm token={token} filter={editing === 'new' ? undefined : editing}
       onCancel={() => setEditing(undefined)} onSaved={() => {
         setEditing(undefined)
@@ -152,10 +153,9 @@ function ManageFilters({ token, heading }: { token: string; heading: ReactNode }
 
   return (
     <>
-      <div className="flex items-center gap-2">
-        {heading}
+      <PageHeader title={heading}>
         <Button variant="outline" size="sm" onClick={() => setEditing('new')}>{t({ id: 'eunha.filters.new_filter', defaultMessage: 'New filter' })}</Button>
-      </div>
+      </PageHeader>
       {feed.error && <p role="alert">{feed.error}</p>}
       {!feed.items && !feed.error && <RowsSkeleton count={3} />}
       {feed.items?.length === 0 && <p>{t({ id: 'eunha.filters.no_filters_yet', defaultMessage: 'No filters yet.' })}</p>}
@@ -182,11 +182,11 @@ function ManageFilters({ token, heading }: { token: string; heading: ReactNode }
 
 export default function Filters() {
   const token = getToken()
-  const heading = <h1 className="min-w-0 flex-1 truncate text-xl font-bold">{t({ id: 'mastodon.filters.index.title', defaultMessage: 'Filters' })}</h1>
+  const heading = t({ id: 'mastodon.filters.index.title', defaultMessage: 'Filters' })
   return (
     <div className="page-frame space-y-3">
       <TopBar />
-      {token ? <ManageFilters token={token} heading={heading} /> : <>{heading}<Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button></>}
+      {token ? <ManageFilters token={token} heading={heading} /> : <><PageHeader title={heading} /><Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button></>}
     </div>
   )
 }

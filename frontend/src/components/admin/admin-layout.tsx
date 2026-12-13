@@ -8,6 +8,7 @@ import { ADMIN_SECTIONS, type AdminSection } from '../../lib/admin-sections.ts'
 import { beginLogin, getToken } from '../../auth.ts'
 import { getMeAccount, loadMe } from '../../me.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { RowsSkeleton } from '@/components/skeletons.tsx'
@@ -153,10 +154,7 @@ export function AdminLayout({
           {t({ id: 'navigation_bar.administration', defaultMessage: 'Administration' })}
         </Link>
       )}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{title}</h1>
-        {actions}
-      </div>
+      <PageHeader title={title}>{actions}</PageHeader>
       {body}
     </div>
   )

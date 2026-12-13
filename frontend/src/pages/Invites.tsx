@@ -19,6 +19,7 @@ import {
   inviteStatusLabel,
 } from '../lib/invites.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Input } from '@/components/ui/input.tsx'
@@ -310,17 +311,14 @@ function InvitesPage() {
   return (
     <div className="page-frame">
       <TopBar />
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-bold">{t({ id: 'eunha.invites.your_invites', defaultMessage: 'Your invites' })}</h1>
-          <p className="text-muted-foreground text-sm">
-            {t({ id: 'eunha.invites.bring_someone_you_would_like_to', defaultMessage: 'Bring someone you would like to see here.' })}
-          </p>
-        </div>
+      <PageHeader title={t({ id: 'eunha.invites.your_invites', defaultMessage: 'Your invites' })}>
         <Button variant="outline" size="sm" render={<Link to="/invite-tree" />}>
           {t({ id: 'eunha.invites.invite_tree', defaultMessage: 'Invite tree' })}
         </Button>
-      </div>
+      </PageHeader>
+      <p className="text-muted-foreground mb-5 text-sm">
+        {t({ id: 'eunha.invites.bring_someone_you_would_like_to', defaultMessage: 'Bring someone you would like to see here.' })}
+      </p>
       {!token ? (
         <div className="space-y-2">
           <p className="text-muted-foreground text-sm">

@@ -7,6 +7,7 @@ import { getBlocks, getMutes, setBlock, setMute } from '../api.ts'
 import { beginLogin, getToken } from '../auth.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader, PageTabs } from '@/components/page-header.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -67,8 +68,8 @@ export default function BlockedAccounts() {
   return (
     <div className="page-frame">
       <TopBar />
-      <h1 className="mb-2 text-lg font-bold">{t({ id: 'eunha.blocked_accounts.blocked_and_muted', defaultMessage: 'Blocked and muted' })}</h1>
-      <nav className="mb-2 flex gap-1 border-b">
+      <PageHeader title={t({ id: 'eunha.blocked_accounts.blocked_and_muted', defaultMessage: 'Blocked and muted' })} rule={false} />
+      <PageTabs>
         <NavLink to="/blocked" className={cls}>
           {t({ id: 'account.blocked', defaultMessage: 'Blocked' })}
         </NavLink>
@@ -76,7 +77,7 @@ export default function BlockedAccounts() {
         <NavLink to="/muted" className={cls}>
           {t({ id: 'account.muted', defaultMessage: 'Muted' })}
         </NavLink>
-      </nav>
+      </PageTabs>
       {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
       <div className="space-y-1">
         {accounts === null && !feed.error && (

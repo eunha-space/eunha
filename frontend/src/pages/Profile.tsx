@@ -54,6 +54,7 @@ import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
 import { FollowButtonIcon, FollowLabel } from '@/components/follow-button.tsx'
 import { useWidthGlide } from '@/lib/motion.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import {
   ActivitySwitches,
   FeaturedTagFilter,
@@ -1164,6 +1165,7 @@ export default function Profile() {
   return (
     <div className="page-frame">
       <TopBar />
+      <PageHeader title={account && !account.suspended ? account.displayName || account.username : `@${handle}`} back="/" />
       {cropDraft && (
         <ProfileImageCropModal
           draft={cropDraft}

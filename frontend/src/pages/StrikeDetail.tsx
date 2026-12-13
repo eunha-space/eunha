@@ -9,6 +9,7 @@ import { useRolePermissions } from '@/components/admin/admin-layout.tsx'
 import { AdminStatus, formatDate } from '@/components/admin/admin-common.tsx'
 import { STRIKE_TITLE_ACTIONS, STRIKE_TITLES } from '@/components/admin/strike-card.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
@@ -90,31 +91,34 @@ export default function StrikeDetail() {
   return (
     <div className="page-frame">
       <TopBar />
+      {/* Named for the strike once it is in; until then, for what it is part of. */}
+      <PageHeader
+        title={s
+          ? t({ id: 'mastodon.disputes.strikes.title', defaultMessage: '{action} from {date}' }, { action: STRIKE_TITLE_ACTIONS[s.action], date: formatDate(s.created_at) })
+          : t({ id: 'mastodon.relationships.status', defaultMessage: 'Account status' })}
+        back="/disputes/strikes"
+      >
+        {s && staff && s.appeal?.state === 'pending' && (
+          <>
+            <Button size="sm" disabled={busy} onClick={() => void decide('approve')}>
+              {t({ id: 'mastodon.disputes.strikes.approve_appeal', defaultMessage: 'Approve appeal' })}
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={busy}
+              onClick={() => void decide('reject')}
+            >
+              {t({ id: 'mastodon.disputes.strikes.reject_appeal', defaultMessage: 'Reject appeal' })}
+            </Button>
+          </>
+        )}
+      </PageHeader>
       {!token && <Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>}
       {error && <p className="text-destructive text-sm">{error}</p>}
       {token && !s && !error && <DetailSkeleton />}
       {s && (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="min-w-0 flex-1 text-lg font-bold">
-              {t({ id: 'mastodon.disputes.strikes.title', defaultMessage: '{action} from {date}' }, { action: STRIKE_TITLE_ACTIONS[s.action], date: formatDate(s.created_at) })}
-            </h1>
-            {staff && s.appeal?.state === 'pending' && (
-              <>
-                <Button size="sm" disabled={busy} onClick={() => void decide('approve')}>
-                  {t({ id: 'mastodon.disputes.strikes.approve_appeal', defaultMessage: 'Approve appeal' })}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  disabled={busy}
-                  onClick={() => void decide('reject')}
-                >
-                  {t({ id: 'mastodon.disputes.strikes.reject_appeal', defaultMessage: 'Reject appeal' })}
-                </Button>
-              </>
-            )}
-          </div>
           {s.overruled_at ? (
             <p className="text-sm text-green-700 dark:text-green-400">
               {t({ id: 'mastodon.disputes.strikes.appeal_approved', defaultMessage: 'This strike has been successfully appealed and is no longer valid' })}

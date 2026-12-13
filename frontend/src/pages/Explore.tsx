@@ -1,4 +1,4 @@
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageHeader, PageTabs } from '@/components/page-header.tsx'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
@@ -139,7 +139,7 @@ export default function Explore() {
     <div className="page-frame">
       <TopBar />
       <PageHeader title={t({ id: 'tabs_bar.explore', defaultMessage: 'Explore' })} rule={false} />
-      <nav className="frame-bleed mb-2 flex gap-1 border-b px-3">
+      <PageTabs>
         <NavLink to="/explore" end className={cls}>
           {t({ id: 'account.posts', defaultMessage: 'Posts' })}
         </NavLink>
@@ -149,7 +149,7 @@ export default function Explore() {
         <NavLink to="/explore/links" className={cls}>
           {t({ id: 'eunha.explore.links', defaultMessage: 'Links' })}
         </NavLink>
-      </nav>
+      </PageTabs>
 
       {/*
         `key` is what makes switching tabs fetch. All three branches render the

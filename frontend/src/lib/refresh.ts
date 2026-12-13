@@ -9,10 +9,16 @@ import { useEffect, useSyncExternalStore } from 'react'
 // arrives, so nothing blanks. A page without one is remounted
 // (`useRefreshKey`), which is all it has to load again.
 
-// `edges`: column headers on screen, which draw the bar on their bottom
-// border, between the header and what it heads. With none, the bar runs
-// along the top of the reading column instead.
-let state = { key: 0, fetch: 0, active: false, edges: 0 }
+// `phase`: `active` while the requests are out; `finishing` while the bar
+// fills the rest of the way and fades, so it never just vanishes; `idle`
+// once it has gone.
+//
+// `edges`: headers on screen that draw the bar on their bottom line, between
+// the header and what it heads. With none, the bar runs along the top of the
+// reading column instead.
+export type RefreshPhase = 'idle' | 'active' | 'finishing'
+let state: { key: number; fetch: number; phase: RefreshPhase; edges: number } =
+  { key: 0, fetch: 0, phase: 'idle', edges: 0 }
 // Feed hooks mounted, which reload in place.
 let feeds = 0
 const listeners = new Set<() => void>()
@@ -45,19 +51,28 @@ window.fetch = (input, init) => {
 const SWEEP_MS = 1100
 const MIN_MS = SWEEP_MS
 const MAX_MS = 10_000
+// How long the bar takes to fill and fade once the requests are in; kept in
+// step with `.refresh-bar[data-finishing]` in styles.css.
+export const FINISH_MS = 450
 let run = 0
 
 export function refreshPage() {
   const mine = ++run
   window.scrollTo({ top: 0, behavior: 'instant' })
-  set(feeds > 0 ? { fetch: state.fetch + 1, active: true } : { key: state.key + 1, active: true })
+  set(feeds > 0 ? { fetch: state.fetch + 1, phase: 'active' } : { key: state.key + 1, phase: 'active' })
   const started = Date.now()
+  let finished = false
   const finish = () => {
-    if (mine !== run) return
+    if (mine !== run || finished) return
+    finished = true
     settled = null
     const elapsed = Math.max(MIN_MS, Date.now() - started)
     const end = Math.ceil(elapsed / SWEEP_MS) * SWEEP_MS
-    window.setTimeout(() => { if (mine === run) set({ active: false }) }, end - (Date.now() - started))
+    window.setTimeout(() => {
+      if (mine !== run) return
+      set({ phase: 'finishing' })
+      window.setTimeout(() => { if (mine === run) set({ phase: 'idle' }) }, FINISH_MS)
+    }, end - (Date.now() - started))
   }
   // The page sends its requests as it renders; wait a frame for
   // them to start before asking whether any are out.
@@ -82,14 +97,15 @@ export function useRefreshFetch() {
   }, [])
   return useSyncExternalStore(subscribe, () => state.fetch)
 }
-export const useRefreshing = () => useSyncExternalStore(subscribe, () => state.active)
+export const useRefreshPhase = () => useSyncExternalStore(subscribe, () => state.phase)
 
 export const useRefreshEdges = () => useSyncExternalStore(subscribe, () => state.edges)
 
-/** Marks a column header as where the bar is drawn while it is mounted. */
-export function useRefreshEdge() {
+/** Marks a header as where the bar is drawn while it is mounted (and `on`). */
+export function useRefreshEdge(on = true) {
   useEffect(() => {
+    if (!on) return
     set({ edges: state.edges + 1 })
     return () => set({ edges: state.edges - 1 })
-  }, [])
+  }, [on])
 }

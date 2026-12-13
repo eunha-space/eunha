@@ -85,7 +85,7 @@ export function ColumnHeader({
           {children}
         </div>
       )}
-      <RefreshBar edge />
+      <RefreshBar at="edge" />
     </header>
   )
 }

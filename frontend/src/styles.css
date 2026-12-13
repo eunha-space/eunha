@@ -668,8 +668,9 @@
   }
 }
 
-/* `RefreshBar`: a 2px mint bar across the top of the reading column while
-   the page reloads after its rail row is clicked again. */
+/* `RefreshBar`: a 2px mint bar while the page reloads after its rail row is
+   clicked again. This one runs across the top of the reading column, for a
+   page with no header to draw it on. */
 .refresh-bar {
   position: fixed;
   top: 0;
@@ -721,6 +722,32 @@
   to { transform: translateX(286%); }
 }
 
+/* Done: the sweep has just left the right end, so a fill from the left reads
+   as the bar running on to the end; then the whole bar fades. 200ms of fill
+   and 250ms of fade make `FINISH_MS` in lib/refresh.ts. */
+.refresh-bar[data-finishing] > span,
+.refresh-bar-edge[data-finishing] > span {
+  width: 100%;
+  transform: none;
+  transform-origin: left;
+  animation: refresh-bar-fill 200ms ease-out both;
+}
+
+.refresh-bar[data-finishing],
+.refresh-bar-edge[data-finishing] {
+  animation: refresh-bar-fade 250ms ease-in 200ms both;
+}
+
+@keyframes refresh-bar-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes refresh-bar-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
 @media (min-width: 768px) {
   .refresh-bar {
     left: max(50% - 21rem, 15.75rem);
@@ -742,11 +769,6 @@
    since each carries its own padding. The margin stays for body text. */
 .page-rule:has(+ * > .timeline-stack:first-child, + * > [role='status']:first-child > .timeline-stack) {
   margin-bottom: 0;
-}
-
-/* `PageHeader`'s bar: in the middle of the 0.5rem gap below the heading. */
-.refresh-bar-edge.refresh-bar-gap {
-  bottom: calc(-0.25rem - 1px);
 }
 
 /* Small motions (`lib/motion.ts`): each is played by an element added for

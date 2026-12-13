@@ -61,8 +61,42 @@ test('clicking Home on Home reloads the timeline in place with a bar', async ({ 
   expect(await shown!.evaluate((el) => el.isConnected)).toBe(true)
   await expect(page.getByText('still here')).toBeVisible()
   release()
+  // Once the timeline is in, the bar runs on to the end and fades rather than
+  // vanishing mid-sweep; it is no longer announced as refreshing meanwhile.
+  const fading = header.locator('.refresh-bar-edge[data-finishing]')
+  await expect(fading).toHaveCount(1)
   await expect(bar).toHaveCount(0)
+  await expect(fading).toHaveCount(0)
   await expect(page).toHaveURL(/\/$/)
+})
+
+// A page with no feed is drawn again from scratch, and its header with it: the
+// bar is on that header's line, not along the top of the window.
+test('a page of its own reloads with the bar on its header', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 900 })
+  const instance = {
+    domain: 'example.invalid', title: 'Example', version: '0.2.0 (compatible; Mastodon 4.7.3)',
+    source_url: 'https://github.com/limeburst/eunha', description: 'A place.', usage: { users: { active_month: 4 } },
+    languages: ['en'], configuration: {}, registrations: { enabled: false, approval_required: false },
+    contact: { email: 'admin@example.invalid', account: null }, rules: [], api_versions: {},
+  }
+  let hold = false
+  let release: () => void = () => {}
+  await page.route('**/api/v2/instance', async (r) => {
+    if (hold) await new Promise<void>((resolve) => { release = resolve })
+    await r.fulfill({ json: instance })
+  })
+  await page.goto('/about')
+  await expect(page.getByText('A place.')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  hold = true
+  await page.locator('.sidebar-frame').getByRole('navigation').getByRole('link', { name: 'About', exact: true }).click()
+  const header = page.getByRole('heading', { name: 'About', level: 1 }).locator('..')
+  await expect(header.getByRole('progressbar', { name: 'Refreshing' })).toBeVisible()
+  await expect(page.locator('.refresh-bar')).toHaveCount(0)
+  release()
+  await expect(page.getByText('A place.')).toBeVisible()
+  await expect(page.getByRole('progressbar', { name: 'Refreshing' })).toHaveCount(0)
 })
 
 test('a row for another page just goes there', async ({ page }) => {
