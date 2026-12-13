@@ -641,6 +641,12 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
         escape_html_attribute(&site_title)
     ));
     head.push_str(r#"<link rel="manifest" href="/manifest.json" />"#);
+    // The initial state's `trends_enabled` (`Setting.trends`): the rail shows
+    // Explore while it is on, and Search in its place while it is off.
+    head.push_str(&format!(
+        r#"<meta name="trends-enabled" content="{}" />"#,
+        settings.boolean("trends")
+    ));
     let favicon = crate::site_uploads::find(state, "favicon")
         .await
         .ok()

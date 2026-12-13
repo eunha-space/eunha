@@ -181,6 +181,14 @@ function liveFeedAccess(): { local?: string; remote?: string } {
   return configuration?.timelinesAccess?.liveFeeds ?? {}
 }
 
+/**
+ * Mastodon's `trendsEnabled`, from the `Setting.trends` the server writes into
+ * the page. A page without it (the dev server's) counts as on.
+ */
+function trendsEnabled(): boolean {
+  return document.querySelector<HTMLMetaElement>('meta[name="trends-enabled"]')?.content !== 'false'
+}
+
 // A run of rows in the rail. Signed in, the `more` group is not rows but the
 // More menu, which the rail draws above New post.
 type NavGroup = { id?: 'more'; items: NavItem[] }
@@ -208,6 +216,12 @@ function useNavGroups(
   const federated: NavItem[] = canViewFeed(!!token, account, access.remote)
     ? [{ to: '/public', icon: Globe, label: t(messages.federated) }]
     : []
+  // As in Mastodon's rail, Explore while the instance has trends, and Search
+  // in its place while it has none to show.
+  const trends = trendsEnabled()
+  const explore: NavItem = trends
+    ? { to: '/explore', icon: Compass, label: t(messages.explore) }
+    : { to: '/search', icon: Search, label: t(messages.search) }
   if (!token) {
     return [
       {
@@ -217,7 +231,7 @@ function useNavGroups(
             ? [{ to: '/local', icon: Users, label: t(messages.local), matchAlso: (p: string) => p === '/' }]
             : []),
           ...federated,
-          { to: '/explore', icon: Compass, label: t(messages.explore) },
+          explore,
           { to: '/about', icon: Info, label: t(messages.about) },
         ],
       },
@@ -243,7 +257,7 @@ function useNavGroups(
     {
       items: [
         { to: '/', end: true, icon: Home, label: t(messages.home) },
-        { to: '/explore', icon: Compass, label: t(messages.explore) },
+        explore,
         { to: '/notifications', icon: Bell, label: t(messages.notifications), badge: unread },
         { to: '/messages', icon: MessageCircle, label: t(messages.messages), badge: unreadMessages },
         { to: '/bookmarks', icon: Bookmark, label: t(messages.saved) },
@@ -267,7 +281,7 @@ function useNavGroups(
     {
       id: 'more',
       items: [
-        { to: '/search', icon: Search, label: t(messages.search) },
+        ...(trends ? [{ to: '/search', icon: Search, label: t(messages.search) }] : []),
         ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),
         ...federated,
         { to: '/lists', icon: List, label: t(messages.lists), matchAlso: (path) => path.startsWith('/lists/') },

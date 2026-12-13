@@ -198,7 +198,7 @@ test('signed in, the rail leads with your places and folds the feeds into More',
 
   const rail = page.locator('aside.sidebar-frame')
   await expect(rail.getByRole('group').first().getByRole('link')).toHaveText([
-    'Home', 'Explore', 'Notifications', 'Messages', 'Saved', 'Profile',
+    'Home', 'Explore', 'Notifications', 'Messages', 'Saved', 'Profile', 'About',
   ])
   await expect(rail.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/@alice')
   await rail.getByRole('button', { name: 'More places' }).click()
@@ -209,6 +209,36 @@ test('signed in, the rail leads with your places and folds the feeds into More',
   scheduled = [{ id: '1', scheduled_at: '2030-01-01T00:00:00Z', params: { text: 'later' }, media_attachments: [] }]
   await page.evaluate(() => window.dispatchEvent(new Event('eunha:scheduled-changed')))
   await expect(rail.getByRole('link', { name: 'Scheduled posts' })).toBeVisible()
+})
+
+// With the `trends` setting off there is nothing for Explore to show, so,
+// as in Mastodon's rail, Search takes its place and leaves More.
+test('with trends off, Search takes the place of Explore in the rail', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  // The server writes the setting into the page; the dev server does not.
+  await page.route((url) => url.pathname === '/', async (r) => {
+    const response = await r.fetch()
+    const body = (await response.text()).replace('</head>', '<meta name="trends-enabled" content="false" /></head>')
+    await r.fulfill({ response, body })
+  })
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: {
+    id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', avatar: '',
+    source: { privacy: 'public' },
+  } }))
+  await liveFeedAccess(page, 'public')
+  await page.goto('/')
+
+  const rail = page.locator('aside.sidebar-frame')
+  await expect(rail.getByRole('group').first().getByRole('link')).toHaveText([
+    'Home', 'Search', 'Notifications', 'Messages', 'Saved', 'Profile', 'About',
+  ])
+  await rail.getByRole('button', { name: 'More places' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Local', 'Federated', 'Lists', 'Hashtags'])
 })
 
 // The account card is one button: it opens the menu, and Profile is there.

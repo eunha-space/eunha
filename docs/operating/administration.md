@@ -84,6 +84,12 @@ give; Moderation, for staff, follows on its own. **More**, above the
 hashtags the member follows). Signed out, it lists Local, Federated, Explore
 and About.
 
+Explore shows the instance's [trends](./moderation#trends), so, as in
+Mastodon's web client, the sidebar shows it only while the `trends` setting is
+on. With trends off, Search takes its place and leaves the **More** menu. On
+a small instance few things reach the trend thresholds, so turning `trends`
+off keeps members from an empty page. `/explore` itself still answers.
+
 | Setting                                                          | What reads it                                                                                    |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `site_title`                                                     | both versions of `/api/v1/instance`, NodeInfo, the web client's page title                       |
