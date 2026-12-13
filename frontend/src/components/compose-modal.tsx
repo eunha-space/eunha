@@ -117,27 +117,24 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!open || closing) return
     // A menu or dialog over the composer closes first, on its own. Whether
-    // one is open is read before anything handles the key, in the capture
-    // phase: by the time the key bubbles here, the menu it was pressed in
-    // may already have marked itself closed (`data-closed`). One already on
-    // its way out when the key came, its exit animation running, is not over
-    // the composer any more: counting it swallowed an Escape pressed just
-    // after Resume draft.
-    let covered = false
-    const onCapture = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      covered = !!document.querySelector(
-        ':is([role="menu"], [role="listbox"], [role="alertdialog"]):not([data-closed])',
-      )
+    // one is open is read before anything handles the key, as one that
+    // Escape closes is marked closed (`data-closed`) by the time it reaches
+    // the composer. One already on its way out, fading after a choice in it,
+    // is not over the composer: Escape pressed then is for the composer.
+    let overlaid = false
+    const onKeyFirst = (event: KeyboardEvent) => {
+      overlaid =
+        event.key === 'Escape' &&
+        !!document.querySelector(':is([role="menu"], [role="listbox"], [role="alertdialog"]):not([data-closed])')
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || covered) return
+      if (event.key !== 'Escape' || event.defaultPrevented || overlaid) return
       requestClose()
     }
-    window.addEventListener('keydown', onCapture, true)
+    window.addEventListener('keydown', onKeyFirst, true)
     window.addEventListener('keydown', onKey)
     return () => {
-      window.removeEventListener('keydown', onCapture, true)
+      window.removeEventListener('keydown', onKeyFirst, true)
       window.removeEventListener('keydown', onKey)
     }
   }, [open, closing, requestClose])
