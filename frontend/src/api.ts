@@ -671,7 +671,7 @@ export async function dismissSuggestion(id: string, token: string): Promise<void
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  if (!res.ok) throw new Error(t({ id: 'eunha.api.request_failed', defaultMessage: 'Request failed ({status})' }, { status: res.status }))
 }
 
 export async function getPublicTimeline(
