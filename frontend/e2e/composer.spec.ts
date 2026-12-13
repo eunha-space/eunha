@@ -106,7 +106,10 @@ test('choosing Followers disables discoverability and quoting', async ({ page })
     .getByLabel('Visibility')
     .getByRole('menuitemradio', { name: 'Followers' })
     .click()
-  await audience(page).click()
+  // Choosing a visibility leaves the menu open, so what it says next is read
+  // there. Clicking the trigger again would close it, and the Escape below
+  // would then close the composer, as it should with no menu open.
+  await expect(page.locator('[role="menu"]:not([data-closed])')).toBeVisible()
 
   await expect(page.getByRole('menuitem', { name: /Discoverable/ })).toHaveAttribute(
     'aria-disabled',

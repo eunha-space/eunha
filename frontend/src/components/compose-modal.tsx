@@ -116,14 +116,30 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!open || closing) return
+    // A menu or dialog over the composer closes first, on its own. Whether
+    // one is open is read before anything handles the key, in the capture
+    // phase: by the time the key bubbles here, the menu it was pressed in
+    // may already have marked itself closed (`data-closed`). One already on
+    // its way out when the key came, its exit animation running, is not over
+    // the composer any more: counting it swallowed an Escape pressed just
+    // after Resume draft.
+    let covered = false
+    const onCapture = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      covered = !!document.querySelector(
+        ':is([role="menu"], [role="listbox"], [role="alertdialog"]):not([data-closed])',
+      )
+    }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      // A menu or dialog over the composer closes first, on its own.
-      if (document.querySelector('[role="menu"], [role="listbox"], [role="alertdialog"]')) return
+      if (event.key !== 'Escape' || event.defaultPrevented || covered) return
       requestClose()
     }
+    window.addEventListener('keydown', onCapture, true)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onCapture, true)
+      window.removeEventListener('keydown', onKey)
+    }
   }, [open, closing, requestClose])
 
   // A fresh composer, whatever was in the last one.
