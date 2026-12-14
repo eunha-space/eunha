@@ -393,6 +393,7 @@ export function StatusCard({
   onReply,
   onPinChange,
   filterContext,
+  threadLine,
 }: {
   status: mastodon.v1.Status
   token: string
@@ -410,6 +411,9 @@ export function StatusCard({
   // Pinning changes a list this card does not own — the pinned section on the
   // author's profile — so the page that shows both is told to refetch it.
   onPinChange?: () => void
+  // The next post below this one replies to it, so a line runs down from
+  // this avatar to the next one, as on X.
+  threadLine?: boolean
 }) {
   const [status, setStatus] = useState(initial)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -765,395 +769,419 @@ export function StatusCard({
       tabIndex={-1}
       className="focus-visible:ring-ring gap-0 scroll-mt-16 rounded-none border-0 bg-transparent py-0 shadow-none ring-0 outline-none focus-visible:ring-2 focus-visible:ring-inset"
     >
-      <CardContent className="space-y-1.5 px-3 py-3 sm:px-4">
+      <CardContent className="px-3 py-3 sm:px-4">
         {boostedBy && (
-          <p className="text-muted-foreground flex items-center gap-1 text-xs">
-            <Repeat2 className="size-3.5" />
-            <FormattedMessage
-              id='status.reblogged_by'
-              defaultMessage='{name} boosted'
-              values={{
-                name: (
-                  <AccountLink
-                    account={boostedBy}
-                    className="text-muted-foreground font-medium no-underline hover:underline"
-                  >
-                    <DisplayName account={boostedBy} />
-                  </AccountLink>
-                ),
-              }}
-            />
+          // The icon sits over the avatar's column and the name over the
+          // post's, so the note reads as part of the post below it.
+          <p className="text-muted-foreground mb-1.5 flex items-center gap-3 text-xs">
+            <span className="flex w-10 shrink-0 justify-end">
+              <Repeat2 className="size-3.5" />
+            </span>
+            <span className="min-w-0">
+              <FormattedMessage
+                id='status.reblogged_by'
+                defaultMessage='{name} boosted'
+                values={{
+                  name: (
+                    <AccountLink
+                      account={boostedBy}
+                      className="text-muted-foreground font-medium no-underline hover:underline"
+                    >
+                      <DisplayName account={boostedBy} />
+                    </AccountLink>
+                  ),
+                }}
+              />
+            </span>
           </p>
         )}
-        <div className="@container flex items-center gap-2 text-sm">
-          <AccountLink account={status.account} className="shrink-0" {...avatar.hover}>
-            <Avatar className="size-8">
-              <AvatarImage src={avatar.src} alt="" />
-              <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
-            </Avatar>
-          </AccountLink>
-          {/* Name and handle sit on one line where there is room for one, and
-              stack where there is not. A pane in the advanced layout is 24rem
-              wide, which is narrow enough that a long name and a remote handle
-              between them leave the time and the menu nothing to sit in; the
-              same is true of a phone held upright. Both names truncate either
-              way, so neither can push the meta off the end of the row. */}
-          <div className="@[22rem]:flex-row @[22rem]:items-center @[22rem]:gap-2 @[22rem]:leading-normal flex min-w-0 flex-col leading-tight">
-            <AccountLink
-              account={status.account}
-              className="truncate font-semibold no-underline hover:underline"
-            >
-              <DisplayName account={status.account} />
+        {/* The avatar has a column of its own and everything else of the
+            post is indented past it, as on X, so a thread's avatars line up
+            and a line can join them. */}
+        <div className="flex gap-3">
+          <div className="relative flex w-10 shrink-0 flex-col items-center">
+            <AccountLink account={status.account} className="shrink-0" {...avatar.hover}>
+              <Avatar size="lg">
+                <AvatarImage src={avatar.src} alt="" />
+                <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
+              </Avatar>
             </AccountLink>
-            <span className="text-muted-foreground truncate">
-              @{status.account.acct}
-            </span>
-          </div>
-          <div className="text-muted-foreground ml-auto flex shrink-0 items-center gap-1 text-xs">
-            <VisibilityIcon v={status.visibility} />
-            <Link to={threadPath} className="no-underline hover:underline">
-              <RelativeTime value={status.createdAt} />
-            </Link>
-            {status.editedAt && (
-              // The marker has always been here; until now it was the end of
-              // the story rather than a way to read what changed.
-              <Link
-                to={`${threadPath}/history`}
-                title={t({ id: 'eunha.status_card.show_edit_history', defaultMessage: 'Show edit history' })}
-                className="text-muted-foreground no-underline hover:underline"
-              >
-                {t({ id: 'eunha.status_card.edited', defaultMessage: '(edited)' })}
-              </Link>
+            {threadLine && (
+              // From 4px under this avatar to 4px above the next: this card's
+              // bottom padding and the next one's top padding are 12px each.
+              <span
+                aria-hidden
+                data-thread-line=""
+                className="bg-border absolute top-11 -bottom-5 left-1/2 w-0.5 -translate-x-1/2"
+              />
             )}
-            <DropdownMenu open={menuOpen} onOpenChange={onMenuOpenChange}>
-              <DropdownMenuTrigger
-                aria-label={t({ id: 'eunha.navigation_bar.more', defaultMessage: 'More' })}
-                onPointerEnter={token ? () => prefetchRelationships(status.account, booster, token) : undefined}
-                onPointerDown={token ? () => prefetchRelationships(status.account, booster, token) : undefined}
-                onFocus={token ? () => prefetchRelationships(status.account, booster, token) : undefined}
-                aria-busy={menuLoading || undefined}
-                className="hover:text-foreground ml-1"
-              >
-                <MoreHorizontal className="size-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
-                {/* In groups, each after a separator: your own post's edits,
-                    the post's links, its hashtags, the people in it, and the
-                    red rows last, as Mastodon's post menu puts them. */}
-                {isOwn && (
-                  <>
-                    <DropdownMenuItem onClick={startEdit}>
-                      <Pencil /> {t({ id: 'status.edit', defaultMessage: 'Edit' })}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={togglePin} disabled={busy}>
-                      {status.pinned ? <PinOff /> : <Pin />}
-                      {status.pinned ? t({ id: 'status.unpin', defaultMessage: 'Unpin from profile' }) : t({ id: 'eunha.status_card.pin_to_profile', defaultMessage: 'Pin to profile' })}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
-                {remoteUrl && (
-                  <DropdownMenuItem
-                    className="no-underline"
-                    render={
-                      <a
-                        href={remoteUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      />
-                    }
-                  >
-                    <ExternalLink /> {t({ id: 'account.open_original_page', defaultMessage: 'Open original page' })}
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onClick={() => void copyOriginalLink()}>
-                  <LinkIcon /> {t({ id: 'eunha.status_card.copy_original_link', defaultMessage: 'Copy original link' })}
-                </DropdownMenuItem>
-                {token && !!status.tags?.length && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger>
-                        <Hash /> {t({ id: 'eunha.status_card.follow_hashtags', defaultMessage: 'Follow hashtags' })}
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent>
-                        {status.tags.map(({ name }) => <TagFollowItem key={name} name={name} token={token} />)}
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                  </>
-                )}
-                {menuOpen && token && (
-                  <RelationshipItems
-                    key={`${status.account.id}:${booster.id}`}
-                    author={status.account}
-                    booster={booster}
-                    token={token}
-                    loaded={menuRelationships}
-                  />
-                )}
-                {(canRevokeQuote || canReport || isOwn) && <DropdownMenuSeparator />}
-                {canRevokeQuote && (
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => setRevoking(true)}
-                  >
-                    <Link2Off />{' '}
-                    {t({ id: 'status.revoke_quote', defaultMessage: 'Remove my post from @{name}’s post' }, { name: status.account.username })}
-                  </DropdownMenuItem>
-                )}
-                {canReport && (
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => setReporting(true)}
-                  >
-                    <Flag /> {t({ id: 'eunha.status_card.report_post', defaultMessage: 'Report post' })}
-                  </DropdownMenuItem>
-                )}
-                {isOwn && (
-                  <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                    <Trash2 /> {t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
-        </div>
-        {editing ? (
-          <div className="space-y-2">
-            <Input
-              value={editSpoiler}
-              onChange={(e) => setEditSpoiler(e.target.value)}
-              placeholder={t({ id: 'eunha.status_card.content_warning_optional', defaultMessage: 'Content warning (optional)' })}
-            />
-            <Textarea
-              value={editText}
-              onChange={(e) => setEditText(e.target.value)}
-              rows={4}
-              className="resize-y"
-            />
-            <div className="flex gap-2">
-              <PostLanguagePicker value={editLanguage} onChange={setEditLanguage} disabled={saving} />
-              <Button size="sm" disabled={saving || !editText.trim()} onClick={saveEdit}>
-                {t({ id: 'lists.save', defaultMessage: 'Save' })}
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-                {t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <>
-            {status.spoilerText && (
-              <AnimateEmoji className="text-sm">
-                <span>
-                  <EmojiText text={spoilerText} emojis={status.emojis} />
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRevealed(!expanded)
-                    setExpanded((e) => !e)
-                  }}
-                  className="text-primary ml-2 text-xs font-medium underline"
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="@container flex items-start gap-2 text-sm">
+              {/* Name and handle sit on one line where there is room for one, and
+                  stack where there is not. A pane in the advanced layout is 24rem
+                  wide, which is narrow enough that a long name and a remote handle
+                  between them leave the time and the menu nothing to sit in; the
+                  same is true of a phone held upright. Both names truncate either
+                  way, so neither can push the meta off the end of the row. */}
+              <div className="@[22rem]:flex-row @[22rem]:items-center @[22rem]:gap-2 @[22rem]:leading-normal flex min-w-0 flex-col leading-tight">
+                <AccountLink
+                  account={status.account}
+                  className="truncate font-semibold no-underline hover:underline"
                 >
-                  {expanded ? t({ id: 'block_modal.show_less', defaultMessage: 'Show less' }) : t({ id: 'eunha.content_warning.show_more', defaultMessage: 'Show more' })}
-                </button>
-              </AnimateEmoji>
-            )}
-            {expanded && (
-              <div className={cn('space-y-1.5', revealed && 'motion-reveal')}>
-                <PostContent
-                  key={status.id}
-                  whole={detailed}
-                  className="status-content rich-text text-sm [&_a]:font-medium [&_a]:text-primary [&_a]:underline"
-                  html={content}
-                  emojis={status.emojis}
+                  <DisplayName account={status.account} />
+                </AccountLink>
+                <span className="text-muted-foreground truncate">
+                  @{status.account.acct}
+                </span>
+              </div>
+              <div className="text-muted-foreground ml-auto flex shrink-0 items-center gap-1 text-xs">
+                <VisibilityIcon v={status.visibility} />
+                <Link to={threadPath} className="no-underline hover:underline">
+                  <RelativeTime value={status.createdAt} />
+                </Link>
+                {status.editedAt && (
+                  // The marker has always been here; until now it was the end of
+                  // the story rather than a way to read what changed.
+                  <Link
+                    to={`${threadPath}/history`}
+                    title={t({ id: 'eunha.status_card.show_edit_history', defaultMessage: 'Show edit history' })}
+                    className="text-muted-foreground no-underline hover:underline"
+                  >
+                    {t({ id: 'eunha.status_card.edited', defaultMessage: '(edited)' })}
+                  </Link>
+                )}
+                <DropdownMenu open={menuOpen} onOpenChange={onMenuOpenChange}>
+                  <DropdownMenuTrigger
+                    aria-label={t({ id: 'eunha.navigation_bar.more', defaultMessage: 'More' })}
+                    onPointerEnter={token ? () => prefetchRelationships(status.account, booster, token) : undefined}
+                    onPointerDown={token ? () => prefetchRelationships(status.account, booster, token) : undefined}
+                    onFocus={token ? () => prefetchRelationships(status.account, booster, token) : undefined}
+                    aria-busy={menuLoading || undefined}
+                    className="hover:text-foreground ml-1"
+                  >
+                    <MoreHorizontal className="size-4" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
+                    {/* In groups, each after a separator: your own post's edits,
+                        the post's links, its hashtags, the people in it, and the
+                        red rows last, as Mastodon's post menu puts them. */}
+                    {isOwn && (
+                      <>
+                        <DropdownMenuItem onClick={startEdit}>
+                          <Pencil /> {t({ id: 'status.edit', defaultMessage: 'Edit' })}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={togglePin} disabled={busy}>
+                          {status.pinned ? <PinOff /> : <Pin />}
+                          {status.pinned ? t({ id: 'status.unpin', defaultMessage: 'Unpin from profile' }) : t({ id: 'eunha.status_card.pin_to_profile', defaultMessage: 'Pin to profile' })}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                      </>
+                    )}
+                    {remoteUrl && (
+                      <DropdownMenuItem
+                        className="no-underline"
+                        render={
+                          <a
+                            href={remoteUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          />
+                        }
+                      >
+                        <ExternalLink /> {t({ id: 'account.open_original_page', defaultMessage: 'Open original page' })}
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onClick={() => void copyOriginalLink()}>
+                      <LinkIcon /> {t({ id: 'eunha.status_card.copy_original_link', defaultMessage: 'Copy original link' })}
+                    </DropdownMenuItem>
+                    {token && !!status.tags?.length && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger>
+                            <Hash /> {t({ id: 'eunha.status_card.follow_hashtags', defaultMessage: 'Follow hashtags' })}
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent>
+                            {status.tags.map(({ name }) => <TagFollowItem key={name} name={name} token={token} />)}
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                      </>
+                    )}
+                    {menuOpen && token && (
+                      <RelationshipItems
+                        key={`${status.account.id}:${booster.id}`}
+                        author={status.account}
+                        booster={booster}
+                        token={token}
+                        loaded={menuRelationships}
+                      />
+                    )}
+                    {(canRevokeQuote || canReport || isOwn) && <DropdownMenuSeparator />}
+                    {canRevokeQuote && (
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => setRevoking(true)}
+                      >
+                        <Link2Off />{' '}
+                        {t({ id: 'status.revoke_quote', defaultMessage: 'Remove my post from @{name}’s post' }, { name: status.account.username })}
+                      </DropdownMenuItem>
+                    )}
+                    {canReport && (
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => setReporting(true)}
+                      >
+                        <Flag /> {t({ id: 'eunha.status_card.report_post', defaultMessage: 'Report post' })}
+                      </DropdownMenuItem>
+                    )}
+                    {isOwn && (
+                      <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                        <Trash2 /> {t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+            {editing ? (
+              <div className="space-y-2">
+                <Input
+                  value={editSpoiler}
+                  onChange={(e) => setEditSpoiler(e.target.value)}
+                  placeholder={t({ id: 'eunha.status_card.content_warning_optional', defaultMessage: 'Content warning (optional)' })}
                 />
-                {canTranslate && (
-                  <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
-                    <Button
-                      variant="link"
-                      size="sm"
-                      className="h-auto gap-1 p-0 text-xs"
-                      disabled={translating}
-                      onClick={toggleTranslation}
+                <Textarea
+                  value={editText}
+                  onChange={(e) => setEditText(e.target.value)}
+                  rows={4}
+                  className="resize-y"
+                />
+                <div className="flex gap-2">
+                  <PostLanguagePicker value={editLanguage} onChange={setEditLanguage} disabled={saving} />
+                  <Button size="sm" disabled={saving || !editText.trim()} onClick={saveEdit}>
+                    {t({ id: 'lists.save', defaultMessage: 'Save' })}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                    {t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {status.spoilerText && (
+                  <AnimateEmoji className="text-sm">
+                    <span>
+                      <EmojiText text={spoilerText} emojis={status.emojis} />
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRevealed(!expanded)
+                        setExpanded((e) => !e)
+                      }}
+                      className="text-primary ml-2 text-xs font-medium underline"
                     >
-                      <Languages className="size-3.5" />
-                      {translating
-                        ? t({ id: 'eunha.status_card.translating', defaultMessage: 'Translating…' })
-                        : showTranslation
-                          ? t({ id: 'status.show_original', defaultMessage: 'Show original' })
-                          : t({ id: 'status.translate', defaultMessage: 'Translate' })}
-                    </Button>
-                    {shown && (
-                      <span>
-                        {shown.provider
-                          ? t(
-                              { id: 'status.translated_from_with', defaultMessage: 'Translated from {lang} using {provider}' },
-                              { lang: languageName(shown.detected_source_language || status.language || 'und'), provider: shown.provider },
-                            )
-                          : t(
-                              { id: 'eunha.status_card.translated_from', defaultMessage: 'Translated from {lang}' },
-                              { lang: languageName(shown.detected_source_language || status.language || 'und') },
-                            )}
-                      </span>
+                      {expanded ? t({ id: 'block_modal.show_less', defaultMessage: 'Show less' }) : t({ id: 'eunha.content_warning.show_more', defaultMessage: 'Show more' })}
+                    </button>
+                  </AnimateEmoji>
+                )}
+                {expanded && (
+                  <div className={cn('space-y-1.5', revealed && 'motion-reveal')}>
+                    <PostContent
+                      key={status.id}
+                      whole={detailed}
+                      className="status-content rich-text text-sm [&_a]:font-medium [&_a]:text-primary [&_a]:underline"
+                      html={content}
+                      emojis={status.emojis}
+                    />
+                    {canTranslate && (
+                      <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
+                        <Button
+                          variant="link"
+                          size="sm"
+                          className="h-auto gap-1 p-0 text-xs"
+                          disabled={translating}
+                          onClick={toggleTranslation}
+                        >
+                          <Languages className="size-3.5" />
+                          {translating
+                            ? t({ id: 'eunha.status_card.translating', defaultMessage: 'Translating…' })
+                            : showTranslation
+                              ? t({ id: 'status.show_original', defaultMessage: 'Show original' })
+                              : t({ id: 'status.translate', defaultMessage: 'Translate' })}
+                        </Button>
+                        {shown && (
+                          <span>
+                            {shown.provider
+                              ? t(
+                                  { id: 'status.translated_from_with', defaultMessage: 'Translated from {lang} using {provider}' },
+                                  { lang: languageName(shown.detected_source_language || status.language || 'und'), provider: shown.provider },
+                                )
+                              : t(
+                                  { id: 'eunha.status_card.translated_from', defaultMessage: 'Translated from {lang}' },
+                                  { lang: languageName(shown.detected_source_language || status.language || 'und') },
+                                )}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {mediaAttachments.length > 0 && (
+                      <MediaAttachments
+                        attachments={mediaAttachments}
+                        sensitive={status.sensitive}
+                        filteredBy={blurredBy}
+                      />
+                    )}
+                    {status.poll && (
+                      <Poll
+                        poll={status.poll}
+                        token={token}
+                        titles={pollTitles}
+                        onVisitorVote={() => interactRemotely('vote')}
+                      />
+                    )}
+                    {/* Mastodon's `StatusAttachments`: a post's card shows only
+                        when it has no media and quotes nothing. */}
+                    {mediaAttachments.length === 0 && !status.quote && status.card && (
+                      <PreviewCard
+                        key={`${status.id}-${status.editedAt}`}
+                        card={status.card}
+                        sensitive={status.sensitive}
+                      />
+                    )}
+                    {status.quote && (
+                      <QuotedStatus
+                        quote={status.quote}
+                        token={token}
+                        filterContext={filterContext}
+                        detailed={detailed}
+                      />
                     )}
                   </div>
                 )}
-                {mediaAttachments.length > 0 && (
-                  <MediaAttachments
-                    attachments={mediaAttachments}
-                    sensitive={status.sensitive}
-                    filteredBy={blurredBy}
-                  />
-                )}
-                {status.poll && (
-                  <Poll
-                    poll={status.poll}
-                    token={token}
-                    titles={pollTitles}
-                    onVisitorVote={() => interactRemotely('vote')}
-                  />
-                )}
-                {/* Mastodon's `StatusAttachments`: a post's card shows only
-                    when it has no media and quotes nothing. */}
-                {mediaAttachments.length === 0 && !status.quote && status.card && (
-                  <PreviewCard
-                    key={`${status.id}-${status.editedAt}`}
-                    card={status.card}
-                    sensitive={status.sensitive}
-                  />
-                )}
-                {status.quote && (
-                  <QuotedStatus
-                    quote={status.quote}
-                    token={token}
-                    filterContext={filterContext}
-                    detailed={detailed}
-                  />
-                )}
-              </div>
+              </>
             )}
-          </>
-        )}
-        <ReactionBar
-          status={status}
-          token={token}
-          disabled={busy}
-          act={(fn) => void act(fn)}
-          onVisitor={() => interactRemotely('favourite')}
-        />
-        <div className="-mb-1 flex items-center gap-1">
-          <ActionButton
-            icon={<Reply />}
-            count={counted ? status.repliesCount : undefined}
-            label={t({ id: 'status.reply', defaultMessage: 'Reply' })}
-            onClick={reply}
-          />
-          {!token ? (
-            <ActionButton
-              icon={<Repeat2 />}
-              count={counted ? status.reblogsCount : undefined}
-              active={status.reblogged ?? false}
-              activeClass="text-primary"
-              label={t({ id: 'status.reblog', defaultMessage: 'Boost' })}
-              list={reblogsList}
-              onClick={() => interactRemotely('reblog')}
+            <ReactionBar
+              status={status}
+              token={token}
+              disabled={busy}
+              act={(fn) => void act(fn)}
+              onVisitor={() => interactRemotely('favourite')}
             />
-          ) : (
-            // Boosting asks first, and offers quoting beside it, as
-            // Mastodon's `BoostButton` does, with its labels.
-            <span className="flex items-center">
-            <DropdownMenu open={boostOpen} onOpenChange={onBoostMenuOpenChange}>
-              <DropdownMenuTrigger
-                disabled={busy || boostMenuDisabled}
-                render={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={boostMenuLabel}
-                    title={boostMenuLabel}
-                    className={cn(
-                      'text-muted-foreground gap-1.5',
-                      status.reblogged && 'text-primary',
-                    )}
-                  />
-                }
-              >
-                <PoppingIcon pops={boostPops}>
-                  <Repeat2 />
-                </PoppingIcon>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                <DropdownMenuItem
-                  disabled={boostItem.disabled}
-                  onClick={() => act(() => setReblog(token, status.id, !status.reblogged))}
-                >
-                  {boostItem.disabled ? <Lock /> : <Repeat2 />}
-                  <span className="flex flex-col">
-                    {boostItem.title}
-                    {boostItem.meta && (
-                      <span className="text-muted-foreground text-xs">{boostItem.meta}</span>
-                    )}
-                  </span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={quoteItem.disabled}
-                  onClick={() => openCompose({ quoteOf: status })}
-                >
-                  <Quote />
-                  <span className="flex flex-col">
-                    {quoteItem.title}
-                    {quoteItem.meta && (
-                      <span className="text-muted-foreground text-xs">{quoteItem.meta}</span>
-                    )}
-                  </span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {counted && status.reblogsCount ? (
-              <CountLink
-                to={reblogsList.to}
-                label={reblogsList.label}
-                value={status.reblogsCount}
-                className={cn(status.reblogged && 'text-primary')}
+            <div className="-mb-1 -ml-2.5 flex items-center gap-1">
+              <ActionButton
+                icon={<Reply />}
+                count={counted ? status.repliesCount : undefined}
+                label={t({ id: 'status.reply', defaultMessage: 'Reply' })}
+                onClick={reply}
               />
-            ) : null}
-            </span>
-          )}
-          <ActionButton
-            icon={<Star />}
-            count={counted ? status.favouritesCount : undefined}
-            active={status.favourited ?? false}
-            activeClass="text-yellow-500"
-            disabled={busy}
-            label={t({ id: 'eunha.status_card.favourite', defaultMessage: 'Favourite' })}
-            list={favouritesList}
-            onClick={() =>
-              token
-                ? act(() => setFavourite(token, status.id, !status.favourited))
-                : interactRemotely('favourite')
-            }
-          />
-          <ReactButton
-            status={status}
-            token={token}
-            disabled={busy}
-            act={(fn) => void act(fn)}
-            onVisitor={() => interactRemotely('favourite')}
-          />
-          <ActionButton
-            icon={<Bookmark />}
-            active={status.bookmarked ?? false}
-            activeClass="text-complement"
-            disabled={busy || !token}
-            label={t({ id: 'eunha.status.bookmark', defaultMessage: 'Bookmark' })}
-            onClick={() => act(() => setBookmark(token, status.id, !status.bookmarked))}
-          />
+              {!token ? (
+                <ActionButton
+                  icon={<Repeat2 />}
+                  count={counted ? status.reblogsCount : undefined}
+                  active={status.reblogged ?? false}
+                  activeClass="text-primary"
+                  label={t({ id: 'status.reblog', defaultMessage: 'Boost' })}
+                  list={reblogsList}
+                  onClick={() => interactRemotely('reblog')}
+                />
+              ) : (
+                // Boosting asks first, and offers quoting beside it, as
+                // Mastodon's `BoostButton` does, with its labels.
+                <span className="flex items-center">
+                <DropdownMenu open={boostOpen} onOpenChange={onBoostMenuOpenChange}>
+                  <DropdownMenuTrigger
+                    disabled={busy || boostMenuDisabled}
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={boostMenuLabel}
+                        title={boostMenuLabel}
+                        className={cn(
+                          'text-muted-foreground gap-1.5',
+                          status.reblogged && 'text-primary',
+                        )}
+                      />
+                    }
+                  >
+                    <PoppingIcon pops={boostPops}>
+                      <Repeat2 />
+                    </PoppingIcon>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuItem
+                      disabled={boostItem.disabled}
+                      onClick={() => act(() => setReblog(token, status.id, !status.reblogged))}
+                    >
+                      {boostItem.disabled ? <Lock /> : <Repeat2 />}
+                      <span className="flex flex-col">
+                        {boostItem.title}
+                        {boostItem.meta && (
+                          <span className="text-muted-foreground text-xs">{boostItem.meta}</span>
+                        )}
+                      </span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={quoteItem.disabled}
+                      onClick={() => openCompose({ quoteOf: status })}
+                    >
+                      <Quote />
+                      <span className="flex flex-col">
+                        {quoteItem.title}
+                        {quoteItem.meta && (
+                          <span className="text-muted-foreground text-xs">{quoteItem.meta}</span>
+                        )}
+                      </span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                {counted && status.reblogsCount ? (
+                  <CountLink
+                    to={reblogsList.to}
+                    label={reblogsList.label}
+                    value={status.reblogsCount}
+                    className={cn(status.reblogged && 'text-primary')}
+                  />
+                ) : null}
+                </span>
+              )}
+              <ActionButton
+                icon={<Star />}
+                count={counted ? status.favouritesCount : undefined}
+                active={status.favourited ?? false}
+                activeClass="text-yellow-500"
+                disabled={busy}
+                label={t({ id: 'eunha.status_card.favourite', defaultMessage: 'Favourite' })}
+                list={favouritesList}
+                onClick={() =>
+                  token
+                    ? act(() => setFavourite(token, status.id, !status.favourited))
+                    : interactRemotely('favourite')
+                }
+              />
+              <ReactButton
+                status={status}
+                token={token}
+                disabled={busy}
+                act={(fn) => void act(fn)}
+                onVisitor={() => interactRemotely('favourite')}
+              />
+              <ActionButton
+                icon={<Bookmark />}
+                active={status.bookmarked ?? false}
+                activeClass="text-complement"
+                disabled={busy || !token}
+                label={t({ id: 'eunha.status.bookmark', defaultMessage: 'Bookmark' })}
+                onClick={() => act(() => setBookmark(token, status.id, !status.bookmarked))}
+              />
+            </div>
+            <RemoveQuoteHint
+              canShow={canRevokeQuote && filterContext === 'notifications'}
+            />
+          </div>
         </div>
-        <RemoveQuoteHint
-          canShow={canRevokeQuote && filterContext === 'notifications'}
-        />
       </CardContent>
       {canRevokeQuote && (
         <AlertDialog open={revoking} onOpenChange={setRevoking}>

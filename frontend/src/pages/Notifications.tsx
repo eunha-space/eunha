@@ -152,9 +152,8 @@ function NotificationItem({
   }
 
   const { icon, verb } = describe(n.type)
-  const header = (
-    <div className="text-muted-foreground flex items-center gap-1.5 text-sm">
-      {icon}
+  const who = (
+    <>
       <AccountLink
         account={n.account}
         className="text-foreground font-medium no-underline hover:underline"
@@ -162,13 +161,24 @@ function NotificationItem({
         <DisplayName account={n.account} />
       </AccountLink>
       <span>{verb}</span>
+    </>
+  )
+  const header = (
+    <div className="text-muted-foreground flex items-center gap-1.5 text-sm">
+      {icon}
+      {who}
     </div>
   )
 
   if (n.status) {
     return (
       <div>
-        <div className="px-3 pt-3 sm:px-4">{header}</div>
+        {/* The icon sits over the post's avatar and the words over its
+            text, as the post below is indented past its avatar. */}
+        <div className="text-muted-foreground flex items-center gap-3 px-3 pt-3 text-sm sm:px-4">
+          <span className="flex w-10 shrink-0 justify-end">{icon}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">{who}</span>
+        </div>
         <StatusCard
           status={n.status.reblog ?? n.status}
           token={token}

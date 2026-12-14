@@ -40,3 +40,12 @@ test('a thread with replies by others links to them', async ({ page }) => {
   await home(page, [post('11', '10', 1), post('10', null, 1)])
   await expect(page.getByRole('link', { name: 'Show this thread' })).toBeVisible()
 })
+
+test("a thread's posts are joined by a line between their avatars", async ({ page }) => {
+  await home(page, [post('12', '11', 0), post('11', '10', 0), post('10', null, 1)])
+  await expect(page.getByText('post 12')).toBeVisible()
+  // From the first post to the second, and the second to the third; none
+  // runs on from the last.
+  await expect(page.locator('[data-thread-line]')).toHaveCount(2)
+  await expect(page.locator('[data-post]').filter({ hasText: 'post 12' }).locator('[data-thread-line]')).toHaveCount(0)
+})

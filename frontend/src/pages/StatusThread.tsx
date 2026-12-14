@@ -112,7 +112,9 @@ export default function StatusThread() {
     setPin((n) => n + 1)
   }
 
-  const render = (s: mastodon.v1.Status, detailed = false) => (
+  const ancestors = context?.ancestors ?? []
+
+  const render = (s: mastodon.v1.Status, detailed = false, threadLine = false) => (
     <StatusCard
       key={s.id}
       status={s.reblog ?? s}
@@ -120,6 +122,7 @@ export default function StatusThread() {
       filterContext="thread"
       boostedBy={s.reblog ? s.account : undefined}
       detailed={detailed}
+      threadLine={threadLine}
       onReply={(replyTo) =>
         openCompose({
           replyTo,
@@ -210,22 +213,42 @@ export default function StatusThread() {
       <PageHeader title={t({ id: 'eunha.status_thread.post', defaultMessage: 'Post' })} back="/" />
       {error && <p className="text-destructive text-sm">{error}</p>}
 
-      <div className="space-y-2">
-        {!!context?.ancestors.length && (
-          <TimelineStack>{context.ancestors.map((s) => render(s))}</TimelineStack>
-        )}
-
-        {!status && !error && <FeedSkeleton count={2} />}
-        {status && (
-          <div className="ring-primary/40 overflow-hidden rounded-md border ring-2">
-            {render(status, true)}
+      {!status && !error && <FeedSkeleton count={2} />}
+      {(status || !!context?.ancestors.length || !!context?.descendants.length) && (
+        <TimelineStack>
+          {/* The posts above lead into the focused one, each joined to the
+              next by a line between their avatars, as on X. */}
+          <div>
+            {ancestors.map((s, i) =>
+              render(s, false, (ancestors[i + 1] ?? status)?.inReplyToId === s.id),
+            )}
+            {status && (
+              // Full width, as the posts around it are, so its avatar stays
+              // on the line that leads into it.
+              <div className="ring-primary/40 ring-2 ring-inset">{render(status, true)}</div>
+            )}
           </div>
-        )}
-
-        {!!context?.descendants.length && (
-          <TimelineStack>{context.descendants.map((s) => render(s))}</TimelineStack>
-        )}
-      </div>
+          {/* Replies come in runs: a reply to the post just above it joins
+              that post's run, with a line between them and no rule. */}
+          {replyRuns(context?.descendants ?? []).map((run) => (
+            <div key={run[0].id}>
+              {run.map((s, i) => render(s, false, i < run.length - 1))}
+            </div>
+          ))}
+        </TimelineStack>
+      )}
     </div>
   )
+}
+
+// Splits a thread's replies, in the order the server sends them, into runs in
+// which each post replies to the one before it.
+function replyRuns(statuses: mastodon.v1.Status[]): mastodon.v1.Status[][] {
+  const runs: mastodon.v1.Status[][] = []
+  for (const s of statuses) {
+    const run = runs.at(-1)
+    if (run && s.inReplyToId === run.at(-1)!.id) run.push(s)
+    else runs.push([s])
+  }
+  return runs
 }

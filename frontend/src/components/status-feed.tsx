@@ -75,7 +75,7 @@ export function StatusFeed({
   const ids = useMemo(() => withoutMessages(feed.items)?.map((s) => s.id) ?? null, [feed.items])
   const arrived = useArrivedIds(ids, top)
   const settle = useTurnedOn(statuses !== null) > 0
-  const card = (s: mastodon.v1.Status) => (
+  const card = (s: mastodon.v1.Status, threadLine = false) => (
     <StatusCard
       key={s.id}
       status={s.reblog ?? s}
@@ -83,6 +83,7 @@ export function StatusFeed({
       filterContext={kind === 'home' ? 'home' : 'public'}
       boostedBy={s.reblog ? s.account : undefined}
       onReply={onReply ? (status) => onReply(status, feed.prepend) : undefined}
+      threadLine={threadLine}
     />
   )
 
@@ -104,16 +105,20 @@ export function StatusFeed({
               </div>
             ) : (
               // A thread of one author's own, X's way: its first few posts,
-              // then the way to the rest, where there is a rest.
+              // joined by a line between their avatars, then the way to the
+              // rest, where there is a rest.
               <div
                 key={`thread-${row.posts[0].id}`}
                 className={row.posts.some((p) => arrived.has(p.id)) ? 'motion-arrive' : undefined}
               >
-                {row.posts.slice(0, THREAD_PREVIEW).map(card)}
+                {row.posts
+                  .slice(0, THREAD_PREVIEW)
+                  .map((p, i, shown) => card(p, i < shown.length - 1))}
                 {threadHasMore(row.posts) && (
                   <Link
                     to={`/@${row.posts[0].account.acct}/${row.posts[0].id}`}
-                    className="text-primary block px-3 pb-3 text-sm hover:underline"
+                    // Indented past the avatars, under the posts' text.
+                    className="text-primary block pr-3 pb-3 pl-16 text-sm hover:underline sm:pl-[68px]"
                   >
                     {row.posts.length > THREAD_PREVIEW
                       ? t(
