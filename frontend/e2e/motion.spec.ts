@@ -56,8 +56,10 @@ test('favouriting swells the star once and rolls the count up', async ({ page })
   const favourite = page.getByRole('button', { name: 'Favourite' })
   await favourite.click()
   await expect(favourite.locator('.motion-pop')).toHaveCount(1)
-  await expect(favourite.locator('.count-roll')).not.toHaveAttribute('data-down')
-  await expect(favourite.locator('.count-roll > :not([data-leaving])')).toHaveText('5')
+  // The count is not on the button but beside it, a link to who favourited.
+  const count = page.getByRole('link', { name: '5 favourites' })
+  await expect(count.locator('.count-roll')).not.toHaveAttribute('data-down')
+  await expect(count.locator('.count-roll > :not([data-leaving])')).toHaveText('5')
 })
 
 test('a vote grows the bars from nothing', async ({ page }) => {

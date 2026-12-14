@@ -131,7 +131,9 @@ test('a visitor finds the local directory under People', async ({ page }) => {
     const response = await r.fetch()
     const body = (await response.text()).replace(
       '</head>',
-      '<meta name="trends-enabled" content="false" /><meta name="directory-has-people" content="true" /></head>',
+      // A visitor goes by `directory-for-visitors`, which the server writes
+      // as true only where the directory has people and is open to them.
+      '<meta name="trends-enabled" content="false" /><meta name="directory-has-people" content="true" /><meta name="directory-for-visitors" content="true" /></head>',
     )
     await r.fulfill({ response, body })
   })

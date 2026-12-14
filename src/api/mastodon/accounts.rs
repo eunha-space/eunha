@@ -1248,6 +1248,14 @@ pub async fn local_directory_has_people(state: &AppState) -> bool {
     .unwrap_or(false)
 }
 
+/// Whether a visitor's web client is offered the local directory, given
+/// whether [`local_directory_has_people`]: only when the instance also lets
+/// visitors call the API that lists them (not in limited federation mode or
+/// with `disallow_unauthenticated_api_access`).
+pub fn local_directory_for_visitors(state: &AppState, has_people: bool) -> bool {
+    has_people && !state.instance.disallows_unauthenticated_api_access()
+}
+
 // ── GET /api/v1/accounts (batch lookup) ──────────────────────────────────
 
 /// `AccountsController#index`: the accounts of `id[]` (`params.permit(id:

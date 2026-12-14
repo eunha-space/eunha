@@ -656,7 +656,8 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
     // them (limited federation mode or `disallow_unauthenticated_api_access`),
     // whose API refuses them the directory.
     let directory = crate::api::mastodon::accounts::local_directory_has_people(state).await;
-    let for_visitors = directory && !state.instance.disallows_unauthenticated_api_access();
+    let for_visitors =
+        crate::api::mastodon::accounts::local_directory_for_visitors(state, directory);
     head.push_str(&format!(
         r#"<meta name="directory-has-people" content="{directory}" />"#
     ));

@@ -2415,9 +2415,15 @@ async fn test_local_directory_has_people_not_when_closed_to_visitors() {
         ctx.api
             .post_status(&ctx.alice_token, "hello", "public")
             .await;
-        let page = ctx.api.get("/explore", None).await.text().await.unwrap();
-        assert!(page.contains(r#"<meta name="directory-has-people" content="true" />"#));
-        assert!(page.contains(r#"<meta name="directory-for-visitors" content="false" />"#));
+        // What the page's `directory-has-people` and `directory-for-visitors`
+        // say; the page itself needs the built web client, which these tests
+        // run without.
+        let has_people =
+            eunha::api::mastodon::accounts::local_directory_has_people(&ctx.state).await;
+        assert!(has_people);
+        assert!(
+            !eunha::api::mastodon::accounts::local_directory_for_visitors(&ctx.state, has_people)
+        );
         assert_eq!(
             ctx.api
                 .get("/api/v1/directory?local=true", None)
