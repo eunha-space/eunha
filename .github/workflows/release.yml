@@ -56,21 +56,28 @@ jobs:
       # client's node_modules/ survive between builds rather than coming from
       # GitHub's cache, which it skips. A fresh hosted workspace has nothing
       # to clean.
-      - uses: actions/checkout@v4
+      # Every action is pinned to a commit, not a tag: whatever it runs runs
+      # on the self-hosted runner as the host's account, so a moved tag would
+      # be code on the host. Update a pin by hand, after reading the diff.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           clean: false
       - name: Clean the checkout but for build outputs
         run: git clean -ffdx -e /target/ -e /frontend/node_modules/
 
-      - uses: dtolnay/rust-toolchain@stable
+      # The stable branch as of 2026-12-10. Pinned, the action no longer
+      # takes the toolchain from its ref's name, so it is named here.
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: runner.environment == 'github-hosted'
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: lts/*
           cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
@@ -121,7 +128,7 @@ jobs:
           cp target/release/eunha package/
           tar -czf eunha-macos-arm64.tar.gz -C package eunha
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: eunha-macos-arm64
           path: eunha-macos-arm64.tar.gz
