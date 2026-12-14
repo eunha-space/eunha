@@ -211,6 +211,9 @@ pub struct LoginQuery {
     /// already been used or had expired. The sign-in form is what the person
     /// needs next in every one of those cases, so they all land here.
     pub confirmed: Option<String>,
+    /// `1`: the password form, even with `only`, for staff
+    /// (`oidc::password_allowed`), where `one_click` would go to the provider.
+    pub password: Option<String>,
 }
 
 pub async fn login_page(
@@ -231,9 +234,10 @@ pub async fn login_page(
         _ if query.deleted.as_deref() == Some("1") => (locale.t("delete_success"), ""),
         _ => ("", ""),
     };
+    let password_form = query.password.as_deref() == Some("1");
     // `ONE_CLICK_SSO_LOGIN`: straight to the provider, unless there is
-    // something to say first.
-    if instance.oidc.one_click() && notice.is_empty() && error.is_empty() {
+    // something to say first, or the password form was asked for.
+    if instance.oidc.one_click() && notice.is_empty() && error.is_empty() && !password_form {
         return oidc::begin(&state, locale, stored_location(&headers), None).await;
     }
 
@@ -244,6 +248,7 @@ pub async fn login_page(
             domain,
             error,
             notice,
+            password_form,
             oidc => oidc::button(&instance, locale),
             t_email => locale.t("email"),
             t_password => locale.t("password"),
@@ -294,6 +299,8 @@ pub async fn login_post(
                 lang => locale.as_str(),
                 domain => domain.clone(),
                 error,
+                // The form posted, so it stays.
+                password_form => true,
                 oidc => oidc::button(&instance, locale),
                 t_email => locale.t("email"),
                 t_password => locale.t("password"),
@@ -353,6 +360,9 @@ pub async fn login_post(
             )
             .await;
             return render_error(locale.t("invalid_credentials"));
+        }
+        if !oidc::password_allowed(&state, row.id).await {
+            return render_error(locale.t("password_sign_in_staff_only"));
         }
         sign_in::after_password(
             &state,

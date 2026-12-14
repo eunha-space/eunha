@@ -2028,6 +2028,10 @@ async fn check_password(
         .await;
         return None;
     }
+    // With `only`, staff's alone (`oidc::password_allowed`).
+    if !crate::api::account::oidc::password_allowed(state, user.id).await {
+        return None;
+    }
     Some(user.id)
 }
 

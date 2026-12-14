@@ -159,6 +159,29 @@ async fn refetch_keys(issuer: &str) -> anyhow::Result<CoreProviderMetadata> {
     Ok(cached.metadata.clone())
 }
 
+/// Whether a password may sign the user in, or be reset for them. With
+/// `only`, only staff's may (`UserRole.that_can(:manage_reports)`, Mastodon's
+/// staff), so that the provider alone decides who else signs in, and staff
+/// keep a way in while it is down (`oidc-only-refuses-passwords`).
+pub(crate) async fn password_allowed(state: &AppState, user_id: i64) -> bool {
+    if !state.instance.oidc.only() {
+        return true;
+    }
+    let account_id: Option<i64> = sqlx::query_scalar("SELECT account_id FROM users WHERE id = $1")
+        .bind(user_id)
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten();
+    let Some(account_id) = account_id else {
+        return false;
+    };
+    match crate::moderation::role::of_account(&state.db, account_id).await {
+        Ok(Some(role)) => role.can(&[crate::moderation::role::flag::MANAGE_REPORTS]),
+        _ => false,
+    }
+}
+
 /// `OIDC_REDIRECT_URI`, or the callback on the web domain.
 fn redirect_uri(state: &AppState) -> String {
     state

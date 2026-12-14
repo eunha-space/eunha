@@ -130,6 +130,12 @@ impl Locale {
             // ── single sign-on (api::account::oidc) ─────────────────────────
             (Self::En, "sign_in_with") => "Sign in with %{provider}",
             (Self::Ko, "sign_in_with") => "%{provider}(으)로 로그인",
+            (Self::En, "password_sign_in_staff_only") => {
+                "Only staff can sign in with a password here. Use the button below."
+            }
+            (Self::Ko, "password_sign_in_staff_only") => {
+                "이곳에서는 운영진만 비밀번호로 로그인할 수 있습니다. 아래 버튼을 사용하세요."
+            }
             (Self::En, "oidc_failed") => "Could not sign in. Please try again.",
             (Self::Ko, "oidc_failed") => "로그인하지 못했습니다. 다시 시도해 주세요.",
             (Self::En, "oidc_provider_error") => {

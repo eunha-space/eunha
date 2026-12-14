@@ -3017,6 +3017,31 @@ since = "5.0.0"
 reviewed_for = "5.0.0"
 
 [[divergence]]
+id = "oidc-only-refuses-passwords"
+kind = "behaviour"
+summary = "OMNIAUTH_ONLY refuses passwords and their resets to everyone but staff"
+mastodon = """
+`omniauth_only?` hides the password form and closes sign-ups, but \
+`Auth::SessionsController` still signs in with a posted email and \
+password, and `Auth::PasswordsController` still mails a reset and sets the \
+password it leads to, for any account."""
+eunha = """
+With `only`, a password signs in, at `POST /account/login` or the \
+authorization page, only an account whose role can manage reports \
+(`UserRole.that_can(:manage_reports)`, Mastodon's staff); a reset is mailed \
+only to such an account, with the same answer for the rest, and a mailed \
+link sets only such an account's password. `/account/login?password=1` \
+shows staff the form, and skips `one_click`."""
+why = """
+An instance that signs in only through a provider means the provider to \
+decide who comes in: a person it disables should not keep signing in by a \
+password reset beforehand. Staff keep their passwords so that the instance \
+can be run while the provider is down, without a switch to flip."""
+evidence = "tests/integration/surfaces/single_sign_on.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
 id = "oidc-link-started-signed-in"
 kind = "behaviour"
 summary = "Single sign-on links a signed-in account only when the sign-in started signed in to it"

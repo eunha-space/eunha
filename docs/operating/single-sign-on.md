@@ -69,6 +69,17 @@ With `only`, the button is all the pages show, and nobody signs up here, by
 the form or the API. With `one_click` as well, signing in skips the page
 and goes straight to the provider, as Mastodon's web client does.
 
+`only` also refuses passwords, which Mastodon only hides: a password signs
+in, at the account pages or the authorization page, only an account whose
+role can manage reports (Mastodon's staff), and a password reset is mailed,
+or a mailed link sets a password, only for such an account. Everyone else
+signs in through the provider, so an account the provider disables can't
+come in by a password set beforehand or by a reset
+(`oidc-only-refuses-passwords` in `divergences.toml`). Staff keep a way in
+while the provider is down: `/account/login?password=1` shows the password
+form, and skips `one_click`. A staff account made through the provider has
+no password; give it one with **Forgot password** while the provider is up.
+
 An account signed in this way skips the second factor, as on Mastodon, and
 its sign-in is recorded as `omniauth` from `openid_connect` among its
 sessions.
@@ -105,8 +116,9 @@ linked to the provider by signing in through it while signed in here: sign
 in with the password, then use the **Sign in with** button on the sign-in
 page. The callback links the identity to the signed-in account, as
 Mastodon's `signed_in_resource` does, instead of making another one, and
-from then on the provider alone signs that account in. Link the Owner's
-account before turning `only` on, which hides the password form.
+from then on the provider signs that account in. Link the Owner's account
+before turning `only` on, which hides the password form; the Owner's
+password still works at `/account/login?password=1`.
 
 The link is made only when the same account was signed in when the sign-in
 started and still is at the callback. A sign-in another site starts, with a

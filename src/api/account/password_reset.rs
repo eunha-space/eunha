@@ -106,10 +106,14 @@ pub async fn request(
         .ok()
         .flatten();
         if let Some(user_id) = user_id {
-            if let Err(error) =
-                crate::accounts::send_reset_password_instructions(&state, user_id).await
-            {
-                tracing::error!(%error, "could not send password reset instructions");
+            // With `only`, none is sent but to staff
+            // (`oidc::password_allowed`), and the answer is the same.
+            if crate::api::account::oidc::password_allowed(&state, user_id).await {
+                if let Err(error) =
+                    crate::accounts::send_reset_password_instructions(&state, user_id).await
+                {
+                    tracing::error!(%error, "could not send password reset instructions");
+                }
             }
         }
     }
@@ -117,6 +121,17 @@ pub async fn request(
         return render(&state, locale(&headers), "sent", "", Some(SENT), None);
     }
     StatusCode::OK.into_response()
+}
+
+/// The user a reset token is good for: none, with `only`, but staff
+/// (`oidc::password_allowed`), so that a link mailed before it was turned on
+/// sets no member's password.
+async fn reset_user(state: &AppState, token: &str) -> Result<i64, &'static str> {
+    let user_id = crate::accounts::reset_password_user(state, token).await?;
+    if !crate::api::account::oidc::password_allowed(state, user_id).await {
+        return Err("Reset password token is invalid");
+    }
+    Ok(user_id)
 }
 
 #[derive(Debug, Deserialize)]
@@ -132,10 +147,7 @@ pub async fn edit_page(
     Query(query): Query<EditQuery>,
 ) -> Response {
     let token = query.reset_password_token.unwrap_or_default();
-    if crate::accounts::reset_password_user(&state, &token)
-        .await
-        .is_err()
-    {
+    if reset_user(&state, &token).await.is_err() {
         return Redirect::to("/auth/password/new?invalid=1").into_response();
     }
     render(&state, locale(&headers), "edit", &token, None, None)
@@ -160,13 +172,18 @@ pub async fn update(
     >,
 ) -> Response {
     let token = form.reset_password_token.or(form.token).unwrap_or_default();
-    let result = crate::accounts::reset_password_by_token(
-        &state,
-        &token,
-        form.password.as_deref().unwrap_or(""),
-        form.password_confirmation.as_deref(),
-    )
-    .await;
+    let result = match reset_user(&state, &token).await {
+        Err(message) => Err(message),
+        Ok(_) => {
+            crate::accounts::reset_password_by_token(
+                &state,
+                &token,
+                form.password.as_deref().unwrap_or(""),
+                form.password_confirmation.as_deref(),
+            )
+            .await
+        }
+    };
     let html = wants_html(&headers);
     match result {
         Ok(_) if html => render(&state, locale(&headers), "done", "", Some(UPDATED), None),

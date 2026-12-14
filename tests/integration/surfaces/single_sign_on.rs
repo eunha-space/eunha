@@ -488,6 +488,102 @@ async fn test_a_sign_in_started_elsewhere_links_nothing() {
     assert_ne!(linked, Some(owner_user));
 }
 
+async fn password_sign_in(ctx: &TestContext, email: &str) -> reqwest::Response {
+    ctx.api
+        .http
+        .post(ctx.api.url("/account/login"))
+        .header("host", &ctx.api.host)
+        .form(&[("email", email), ("password", "testpassword123")])
+        .send()
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn test_only_takes_passwords_from_staff_alone() {
+    let provider = spawn_provider().await;
+    let ctx = context("oidc-only-passwords", &provider, true).await;
+    let (staff, _) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "staff", "staff@test.invalid").await;
+    crate::helpers::make_admin(&ctx.db, staff).await;
+    let (member, _) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "member", "member@test.invalid").await;
+    let member_user = crate::helpers::user_id_for(&ctx.db, member).await;
+
+    // The password form is there for staff to ask for, where `one_click`
+    // otherwise goes straight to the provider.
+    let page = ctx.api.get("/account/login?password=1", None).await;
+    assert_eq!(page.status(), StatusCode::OK);
+    assert!(page.text().await.unwrap().contains("name=\"password\""));
+
+    // A member's right password signs nobody in: the provider decides.
+    let refused = password_sign_in(&ctx, "member@test.invalid").await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(crate::helpers::session_cookie_of(&refused).is_none());
+    assert!(refused.text().await.unwrap().contains("Only staff"));
+
+    // Staff keep a way in while the provider is down.
+    let staff_in = password_sign_in(&ctx, "staff@test.invalid").await;
+    assert_eq!(staff_in.status(), StatusCode::SEE_OTHER);
+    assert!(crate::helpers::session_cookie_of(&staff_in).is_some());
+
+    // No reset is mailed to a member, and the answer is the same.
+    for email in ["member@test.invalid", "staff@test.invalid"] {
+        let asked = ctx
+            .api
+            .http
+            .post(ctx.api.url("/auth/password"))
+            .header("host", &ctx.api.host)
+            .form(&[("email", email)])
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(asked.status(), StatusCode::OK);
+    }
+    assert!(ctx
+        .mail_to("staff@test.invalid", "Reset password instructions")
+        .await
+        .is_some());
+    assert!(ctx.sent_to("member@test.invalid").is_empty());
+
+    // Nor does a link mailed before `only` set a member's password.
+    let token = "reset-token-before-only";
+    sqlx::query(
+        "UPDATE users SET reset_password_token = $1, reset_password_sent_at = now()
+         WHERE id = $2",
+    )
+    .bind(hex::encode(sha2::Sha256::digest(token.as_bytes())))
+    .bind(member_user)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let before: String = sqlx::query_scalar("SELECT encrypted_password FROM users WHERE id = $1")
+        .bind(member_user)
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    let reset = ctx
+        .api
+        .http
+        .put(ctx.api.url("/auth/password"))
+        .header("host", &ctx.api.host)
+        .json(&serde_json::json!({
+            "reset_password_token": token,
+            "password": "a-brand-new-password",
+            "password_confirmation": "a-brand-new-password",
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(reset.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let after: String = sqlx::query_scalar("SELECT encrypted_password FROM users WHERE id = $1")
+        .bind(member_user)
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(before, after);
+}
+
 #[tokio::test]
 async fn test_a_sign_in_going_nowhere_lands_on_the_web_client() {
     let provider = spawn_provider().await;
