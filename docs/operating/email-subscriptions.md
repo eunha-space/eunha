@@ -66,7 +66,13 @@ same MX check and email domain blocks sign-ups get), or `{}`. The address is
 squished and lowercased first, and stored with the request's locale.
 
 The subscriber is mailed a link to `/email_subscriptions/confirmation`;
-following it confirms the subscription. Nobody is mailed posts until then, and
+following it confirms the subscription. Beside it is a six-digit
+[code](./accounts.md#email-codes), which confirms it too: typed into the
+profile's form, which then sends it with the address to
+`POST /api/eunha/v1/accounts/:id/email_subscriptions/confirmation` (no token;
+`{}`, or `422` with `locked` when too many wrong codes were typed), or into
+`/email_subscriptions/confirmation/code`, which the mail links to. Nobody is
+mailed posts until then, and
 a subscription nobody confirms within seven days is deleted by a daily pass,
 as Mastodon's `UserCleanupScheduler` does.
 

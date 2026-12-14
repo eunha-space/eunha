@@ -1361,6 +1361,10 @@ pub fn router() -> Router {
             get(email_subscriptions::confirmation),
         )
         .route(
+            "/email_subscriptions/confirmation/code",
+            get(email_subscriptions::code_form).post(email_subscriptions::code_post),
+        )
+        .route(
             "/unsubscribe",
             get(email_subscriptions::unsubscribe_page).post(email_subscriptions::unsubscribe),
         )

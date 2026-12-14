@@ -104,6 +104,16 @@ pub fn verify_message(secret: &str, purpose: &[u8], signed: &str) -> Option<Stri
 
 type HmacSha256 = hmac::Hmac<sha2::Sha256>;
 
+/// An HMAC-SHA256 of `data` under a key derived from `secret` for `purpose`:
+/// what to store in place of a short secret, so the stored value alone does
+/// not give it away.
+pub fn keyed_digest(secret: &str, purpose: &[u8], data: &[u8]) -> Vec<u8> {
+    use hmac::Mac;
+    let mut mac = message_signer(secret, purpose);
+    mac.update(data);
+    mac.finalize().into_bytes().to_vec()
+}
+
 /// A key for this purpose rather than the secret itself, as Rails derives one
 /// per verifier name from its secret.
 fn message_signer(secret: &str, purpose: &[u8]) -> HmacSha256 {

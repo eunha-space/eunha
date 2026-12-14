@@ -3213,3 +3213,49 @@ who someone is offers the one step to their own server."""
 evidence = "frontend/e2e/content-links.spec.ts"
 since = "5.0.0"
 reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "email-verification-codes"
+kind = "addition"
+summary = "Mails a six-digit code beside each link that proves an address"
+mastodon = """
+Confirmation, reconfirmation, password reset and email subscription mails carry \
+only a link, which must be followed to prove the address."""
+eunha = """
+Each of those mails also carries a six-digit code, typed into `/auth/setup`, \
+`/auth/confirmation/code`, the page that asked for a reset, \
+`/auth/password/code`, the profile's subscription form \
+(`POST /api/eunha/v1/accounts/:id/email_subscriptions/confirmation`) or \
+`/email_subscriptions/confirmation/code`. A right code does what the link does, \
+and the link still works. Codes are kept as keyed digests in \
+`eunha.email_codes`; five wrong entries spend one, twenty in a day against one \
+account or subscription refuse all of its codes until the day is out, and \
+`throttle_email_codes/ip` counts every entry."""
+why = """
+A link opens wherever the mail client opens links, often another browser or an \
+in-app web view without the session or the page the person started from, and a \
+mail read on a phone cannot be followed on a computer. A code is typed where \
+the person already is. The link is kept for Mastodon apps, whose own screens \
+tell people to follow it and cannot take a code."""
+evidence = "tests/integration/surfaces/email_codes.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "one-confirmation-mail-per-correction"
+kind = "behaviour"
+summary = "Correcting an unconfirmed address sends one confirmation mail, not two"
+mastodon = """
+`POST /api/v1/emails/confirmations` with an `email`, and `Auth::SetupController` \
+with a new address, mail the new address twice: Devise's reconfirmable sends \
+the reconfirmation for the address held back, then the controller calls \
+`resend_confirmation_instructions`. Both carry the same link."""
+eunha = """
+Sends the mail for the address held back and skips the resend, so the new \
+address gets one mail. A request without a new address still resends."""
+why = """
+Each confirmation mail carries a new code (`email-verification-codes`), so a \
+second mail would leave the first one's code refused while it still looks good."""
+evidence = "tests/integration/surfaces/sign_up.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"

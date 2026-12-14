@@ -536,17 +536,14 @@ async fn test_the_app_can_resend_the_link_and_correct_the_address() {
             .unwrap();
     assert_eq!(unconfirmed.as_deref(), Some("carol@elsewhere.example"));
     // Devise sends the reconfirmation for the address held back, then the
-    // resend: two mails, the same link.
-    let mut to_new = Vec::new();
-    for _ in 0..50 {
-        to_new = ctx.sent_to("carol@elsewhere.example");
-        if to_new.len() == 2 {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    }
-    assert_eq!(to_new.len(), 2);
-    assert_eq!(to_new[0].html, to_new[1].html);
+    // resend; eunha sends the one, since a second would spend the first's
+    // code (`one-confirmation-mail-per-correction`).
+    assert!(ctx
+        .mail_to("carol@elsewhere.example", "Confirm your email")
+        .await
+        .is_some());
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert_eq!(ctx.sent_to("carol@elsewhere.example").len(), 1);
     let confirmation = ctx.confirmation_token("carol").await;
     ctx.api
         .get(&format!("/auth/confirm?token={confirmation}"), None)
@@ -663,6 +660,10 @@ async fn test_the_web_sign_up_waits_on_the_setup_page() {
         .mail_to("carol@elsewhere.example", "Confirm email")
         .await
         .is_some());
+    // One mail, whose code works, not the two Mastodon sends
+    // (`one-confirmation-mail-per-correction`).
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert_eq!(ctx.sent_to("carol@elsewhere.example").len(), 1);
 
     // Signing in again, still unconfirmed.
     let signed_in = ctx

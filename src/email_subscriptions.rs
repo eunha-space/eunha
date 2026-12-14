@@ -528,6 +528,15 @@ pub fn confirmation_url(state: &AppState, token: &str) -> String {
     )
 }
 
+/// The page that takes a subscription's code ([`crate::email_codes`]), for
+/// someone who has closed the one they subscribed on.
+pub fn code_url(state: &AppState, id: i64) -> String {
+    format!(
+        "https://{}/email_subscriptions/confirmation/code?id={id}",
+        state.instance.web_domain(),
+    )
+}
+
 /// What every one of these emails carries besides its body.
 async fn envelope(
     state: &AppState,
@@ -570,6 +579,13 @@ pub async fn send_confirmation(state: &AppState, id: i64) -> anyhow::Result<()> 
         return Ok(());
     };
     let token = sub.confirmation_token.clone().unwrap_or_default();
+    let code = crate::email_codes::issue(
+        state,
+        crate::email_codes::Purpose::EmailSubscription,
+        sub.id,
+        &sub.email,
+    )
+    .await?;
     let envelope = envelope(state, &sub, &account).await;
     let avatar = crate::api::mastodon::convert::account_avatar_url_for(&state.urls, &account);
     state
@@ -578,7 +594,9 @@ pub async fn send_confirmation(state: &AppState, id: i64) -> anyhow::Result<()> 
             &envelope,
             &format!("{}@{}", account.username, state.instance.local_domain),
             &avatar,
+            &code,
             &confirmation_url(state, &token),
+            &code_url(state, sub.id),
         )
         .await
 }
@@ -607,9 +625,36 @@ pub async fn confirm(state: &AppState, token: &str) -> anyhow::Result<Option<(i6
         .execute(&state.db)
         .await?;
     }
+    crate::email_codes::clear(
+        &state.db,
+        crate::email_codes::Purpose::EmailSubscription,
+        row.id,
+    )
+    .await?;
     Ok(load_account(state, row.account_id)
         .await?
         .map(|account| (row.id, account)))
+}
+
+/// A subscription confirmed by its code ([`crate::email_codes`]) rather than
+/// its link: the code was right for `id`, so confirm it as the link would,
+/// and give back its token for the page's unsubscribe link.
+pub async fn confirm_by_code(
+    state: &AppState,
+    id: i64,
+) -> anyhow::Result<Option<(Account, String)>> {
+    let token: Option<String> =
+        sqlx::query_scalar("SELECT confirmation_token FROM email_subscriptions WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&state.db)
+            .await?
+            .flatten();
+    let Some(token) = token else {
+        return Ok(None);
+    };
+    Ok(confirm(state, &token)
+        .await?
+        .map(|(_, account)| (account, token)))
 }
 
 /// The account a link to unsubscribe is for, without unsubscribing: what

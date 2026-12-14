@@ -825,7 +825,7 @@ pub async fn set_password(
 }
 
 /// Devise's `reset_password_within`.
-const RESET_PASSWORD_WITHIN_HOURS: i32 = 6;
+pub const RESET_PASSWORD_WITHIN_HOURS: i32 = 6;
 
 /// What `users.reset_password_token` holds for a token mailed out, so the
 /// column alone cannot reset anyone's password: Devise's HMAC
@@ -841,6 +841,25 @@ async fn reset_password_digest(state: &crate::state::AppState, token: &str) -> S
 fn reset_password_sha256(token: &str) -> String {
     use sha2::Digest as _;
     hex::encode(sha2::Sha256::digest(token.as_bytes()))
+}
+
+/// `set_reset_password_token`: `Devise.friendly_token`, stored as its digest,
+/// replacing any token mailed before. Also what a right reset code
+/// ([`crate::email_codes`]) is exchanged for, so the new password form takes
+/// the same token whichever way the address was proven.
+pub async fn set_reset_password_token(
+    state: &crate::state::AppState,
+    user_id: i64,
+) -> Result<String> {
+    let token = crate::email_subscriptions::friendly_token();
+    sqlx::query!(
+        "UPDATE users SET reset_password_token = $1, reset_password_sent_at = now() WHERE id = $2",
+        reset_password_digest(state, &token).await,
+        user_id,
+    )
+    .execute(&state.db)
+    .await?;
+    Ok(token)
 }
 
 /// `User#send_reset_password_instructions`: a reset token, and a mail with the
@@ -864,23 +883,22 @@ pub async fn send_reset_password_instructions(
     if user.encrypted_password.is_empty() {
         return Ok(());
     }
-    // `set_reset_password_token`: `Devise.friendly_token`, stored as its digest.
-    let token = crate::email_subscriptions::friendly_token();
-    sqlx::query!(
-        "UPDATE users SET reset_password_token = $1, reset_password_sent_at = now() WHERE id = $2",
-        reset_password_digest(state, &token).await,
-        user_id,
-    )
-    .execute(&state.db)
-    .await?;
+    let token = set_reset_password_token(state, user_id).await?;
     if user.memorial {
         return Ok(());
     }
+    // The code beside the link ([`crate::email_codes`]).
+    let code = crate::email_codes::issue(
+        state,
+        crate::email_codes::Purpose::PasswordReset,
+        user_id,
+        &user.email,
+    )
+    .await?;
     // `edit_password_url(reset_password_token:)`.
-    let url = format!(
-        "https://{}/auth/password/edit?reset_password_token={token}",
-        state.instance.web_domain()
-    );
+    let web_domain = state.instance.web_domain();
+    let url = format!("https://{web_domain}/auth/password/edit?reset_password_token={token}");
+    let code_url = format!("https://{web_domain}/auth/password/code");
     // `@resource.locale.presence || I18n.default_locale`.
     let locale = user
         .locale
@@ -888,7 +906,7 @@ pub async fn send_reset_password_instructions(
         .unwrap_or_else(|| state.instance.default_locale().into());
     if let Err(error) = state
         .mailer()
-        .send_password_reset(&user.email, &user.username, &url, &locale)
+        .send_password_reset(&user.email, &user.username, &code, &url, &code_url, &locale)
         .await
     {
         tracing::error!(%error, "failed to send password reset email");
@@ -971,6 +989,16 @@ pub async fn reset_password_by_token(
     .execute(&state.db)
     .await
     .map_err(|_| "Could not set the password")?;
+    // The code mailed beside the link is spent with it.
+    if let Err(error) = crate::email_codes::clear(
+        &state.db,
+        crate::email_codes::Purpose::PasswordReset,
+        user_id,
+    )
+    .await
+    {
+        tracing::warn!(%error, "could not clear a password reset code");
+    }
     if let Ok(tokens) = crate::sessions::destroy_all(&state.db, user_id).await {
         crate::sessions::kill_streams(state, tokens).await;
     }
@@ -1019,12 +1047,18 @@ pub async fn send_confirmation_instructions(
     else {
         return Ok(());
     };
-    // `confirmation_url`.
-    let url = format!(
-        "https://{}/auth/confirm?token={}",
-        state.instance.web_domain(),
-        user.token
-    );
+    // `confirmation_url`, and the code mailed beside it
+    // ([`crate::email_codes`]), which proves only the address it goes to.
+    let web_domain = state.instance.web_domain();
+    let url = format!("https://{web_domain}/auth/confirm?token={}", user.token);
+    let code_url = format!("https://{web_domain}/auth/confirmation/code");
+    let code = crate::email_codes::issue(
+        state,
+        crate::email_codes::Purpose::Confirmation,
+        user_id,
+        &user.to,
+    )
+    .await?;
     // `@resource.locale.presence || I18n.default_locale`.
     let locale = user
         .locale
@@ -1034,11 +1068,11 @@ pub async fn send_confirmation_instructions(
     let email = state.mailer();
     let sent = if user.reconfirming {
         email
-            .send_reconfirmation_instructions(&user.to, domain, &url)
+            .send_reconfirmation_instructions(&user.to, domain, &code, &url, &code_url)
             .await
     } else {
         email
-            .send_confirmation(&user.to, &user.username, "", &url, &locale)
+            .send_confirmation(&user.to, &user.username, &code, &url, &code_url, &locale)
             .await
     };
     if let Err(error) = sent {
@@ -1123,6 +1157,13 @@ pub async fn confirm_user(
     let Some(row) = row else {
         return Ok(());
     };
+    // The code mailed beside the link is spent with it, whichever was used.
+    crate::email_codes::clear(
+        &state.db,
+        crate::email_codes::Purpose::Confirmation,
+        user_id,
+    )
+    .await?;
     if row.new_user {
         if row.approved {
             prepare_new_user(state, row.account_id).await;

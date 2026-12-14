@@ -23,6 +23,14 @@
   {% if sent %}<div class="success">{{ t_setup_sent }}</div>{% endif %}
   {% if error %}<div class="error">{{ error }}</div>{% endif %}
   <p>{{ email_hint }}</p>
+  {% if takes_code %}
+  <form method="POST" action="/auth/setup/code">
+    <p>{{ t_setup_code_hint }}</p>
+    <label for="code">{{ t_code }}</label>
+    <input type="text" id="code" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="9" autofocus>
+    <button type="submit">{{ t_confirm_code_button }}</button>
+  </form>
+  {% endif %}
   <details>
     <summary><strong>{{ t_link_not_received }}</strong></summary>
     <p>{{ t_below_hint }}</p>

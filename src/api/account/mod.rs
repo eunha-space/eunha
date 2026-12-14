@@ -16,6 +16,7 @@ use axum::{
 };
 use serde::Deserialize;
 
+pub mod email_codes;
 pub mod oidc;
 pub mod password_reset;
 pub mod sign_in;
@@ -59,6 +60,15 @@ pub fn router() -> Router {
             post(sign_in::security_key_options),
         )
         .route("/auth/password/new", get(password_reset::new_page))
+        .route(
+            "/auth/password/code",
+            get(email_codes::reset_form).post(email_codes::reset_post),
+        )
+        .route(
+            "/auth/confirmation/code",
+            get(email_codes::confirmation_form).post(email_codes::confirmation_post),
+        )
+        .route("/auth/setup/code", post(email_codes::setup_post))
         .route(
             "/auth/password",
             post(password_reset::request)
@@ -1144,6 +1154,9 @@ pub async fn registration_post(
 #[derive(Debug, Deserialize, Default)]
 pub struct SetupQuery {
     pub sent: Option<String>,
+    /// What a code typed on this page came to (`wrong` or `locked`), when it
+    /// did not confirm the address.
+    pub code: Option<String>,
 }
 
 /// `GET /auth/setup`: `Auth::SetupController#show`, for a signed-in user
@@ -1158,13 +1171,19 @@ pub async fn setup_page(
     headers: HeaderMap,
     Query(query): Query<SetupQuery>,
 ) -> Response {
+    let locale = Locale::detect(None, accept_language(&headers));
+    let error = match query.code.as_deref() {
+        Some("locked") => Some(locale.t("code_locked").to_owned()),
+        Some(_) => Some(locale.t("code_wrong").to_owned()),
+        None => None,
+    };
     render_setup(
         &state,
         &instance,
         client_ip,
         &headers,
         query.sent.as_deref() == Some("1"),
-        None,
+        error,
     )
     .await
 }
@@ -1217,6 +1236,12 @@ async fn render_setup(
             t_email => locale.t("email"),
             t_resend_confirmation => locale.t(if user.mails_disabled { "setup_correct_email" } else { "resend_confirmation" }),
             t_sign_out => locale.t("sign_out"),
+            // The code mailed beside the link (`crate::email_codes`), while
+            // there is an address to confirm and a mail went to it.
+            takes_code => !user.confirmed && !user.mails_disabled,
+            t_setup_code_hint => locale.t("setup_code_hint"),
+            t_code => locale.t("code"),
+            t_confirm_code_button => locale.t("confirm_code_button"),
         },
     );
     Html(html).into_response()
@@ -1259,6 +1284,7 @@ pub async fn setup_post(
         return Redirect::to("/").into_response();
     }
     let email = form.email.trim().to_lowercase();
+    let mut mailed = false;
     if email != user.email {
         let problem = if !crate::accounts::valid_email(&email) {
             Some("E-mail address is invalid".to_owned())
@@ -1297,8 +1323,12 @@ pub async fn setup_post(
         {
             tracing::error!(error = %format!("{error:#}"), "could not send reconfirmation instructions");
         }
+        mailed = true;
     }
-    if !user.confirmed {
+    // Not again for an address just mailed, as Mastodon would: a second mail
+    // carries a new code and leaves the first one's spent
+    // (`one-confirmation-mail-per-correction`).
+    if !user.confirmed && !mailed {
         if let Err(error) =
             crate::accounts::send_confirmation_instructions(&state, session.user_id).await
         {

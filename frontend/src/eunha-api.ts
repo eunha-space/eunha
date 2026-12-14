@@ -296,6 +296,34 @@ export async function subscribeByEmail(accountId: string, email: string): Promis
   throw new SubscribeError(res.status, message, details)
 }
 
+/** A code that did not confirm a subscription; `locked` when too many wrong ones were typed. */
+export class ConfirmCodeError extends Error {
+  constructor(public locked: boolean) {
+    super(locked ? 'Too many wrong codes' : 'Wrong code') // i18n-ignore: never shown
+    this.name = 'ConfirmCodeError'
+  }
+}
+
+/** Confirm a subscription with the code mailed beside its link. */
+export async function confirmEmailSubscription(accountId: string, email: string, code: string): Promise<void> {
+  const res = await fetch(
+    `${window.location.origin}/api/eunha/v1/accounts/${accountId}/email_subscriptions/confirmation`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, code }),
+    },
+  )
+  if (res.ok) return
+  let locked = false
+  try {
+    locked = ((await res.json()) as { locked?: boolean }).locked === true
+  } catch {
+    // A throttled request has no JSON body.
+  }
+  throw new ConfirmCodeError(locked)
+}
+
 export interface OwnEmailSubscriptions {
   /** The feature is enabled and this account's role may use it. */
   available: boolean

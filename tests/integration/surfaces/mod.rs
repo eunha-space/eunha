@@ -5,6 +5,7 @@ mod auth_pages;
 mod counter_semantics;
 mod divergences;
 mod email_change;
+mod email_codes;
 mod entity_parity;
 mod error_contract;
 mod fix_duplicates;

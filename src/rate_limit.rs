@@ -283,6 +283,20 @@ impl Facts {
         (self.put_or_patch() || self.post()) && self.path_matches("/auth/setup")
     }
 
+    /// A code mailed beside a verification link, typed in
+    /// (`crate::email_codes`).
+    fn email_code(&self) -> bool {
+        self.post()
+            && (matches!(
+                self.path.as_str(),
+                "/auth/confirmation/code"
+                    | "/auth/setup/code"
+                    | "/auth/password/code"
+                    | "/email_subscriptions/confirmation/code"
+            ) || (self.path.starts_with("/api/eunha/v1/accounts/")
+                && self.path.ends_with("/email_subscriptions/confirmation")))
+    }
+
     /// `PUT /auth` and `PUT /auth/password`: a password changed, which
     /// eunha's account page posts to `/account/password`.
     fn password_change(&self) -> bool {
@@ -306,7 +320,7 @@ fn id(id: Option<i64>) -> Option<String> {
 
 /// Mastodon's throttles, in the order it declares them: a request is
 /// counted by each until one has had too many.
-static THROTTLES: [Throttle; 21] = [
+static THROTTLES: [Throttle; 22] = [
     Throttle {
         name: "throttle_authenticated_api",
         limit: 1_500,
@@ -444,6 +458,14 @@ static THROTTLES: [Throttle; 21] = [
                 None
             }
         },
+    },
+    // eunha's own: the codes mailed beside verification links, typed in
+    // (`crate::email_codes`), which also caps the wrong ones per subject.
+    Throttle {
+        name: "throttle_email_codes/ip",
+        limit: 25,
+        period: 300,
+        discriminator: |r| r.ip.clone().filter(|_| r.email_code()),
     },
     Throttle {
         name: "throttle_auth_setup/email",
@@ -824,6 +846,34 @@ mod tests {
             ..Facts::default()
         };
         assert!(!facts.path_matches("/auth"));
+    }
+
+    /// Every page that takes a mailed code counts toward its own throttle, and
+    /// none of them toward the password resets' or setup's.
+    #[test]
+    fn codes_typed_in_are_counted_apart() {
+        for path in [
+            "/auth/confirmation/code",
+            "/auth/setup/code",
+            "/auth/password/code",
+            "/email_subscriptions/confirmation/code",
+            "/api/eunha/v1/accounts/1/email_subscriptions/confirmation",
+        ] {
+            let facts = Facts {
+                method: Method::POST,
+                path: path.into(),
+                ..Facts::default()
+            };
+            assert!(facts.email_code(), "{path}");
+            assert!(!facts.path_matches("/auth/password"), "{path}");
+            assert!(!facts.auth_setup(), "{path}");
+        }
+        let facts = Facts {
+            method: Method::GET,
+            path: "/auth/confirmation/code".into(),
+            ..Facts::default()
+        };
+        assert!(!facts.email_code());
     }
 
     #[test]

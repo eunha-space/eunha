@@ -1115,7 +1115,18 @@ pub async fn confirm_email(
                 .into_response();
         }
     }
-    let approved = sqlx::query_scalar!("SELECT approved FROM users WHERE id = $1", user.id)
+    after_confirmation(&state, &headers, user.id).await
+}
+
+/// `after_confirmation_path_for`, short of the signup app: the sign-in page
+/// with the confirmation result, which goes on into the web app. Where a
+/// mailed link and a mailed code ([`crate::email_codes`]) both end.
+pub async fn after_confirmation(
+    state: &AppState,
+    headers: &axum::http::HeaderMap,
+    user_id: i64,
+) -> Response {
+    let approved = sqlx::query_scalar!("SELECT approved FROM users WHERE id = $1", user_id)
         .fetch_one(&state.db)
         .await
         .unwrap_or(false);
@@ -1124,7 +1135,7 @@ pub async fn confirm_email(
         // unless the browser was already on its way somewhere, such as an
         // app's authorization page.
         let mut response = Redirect::to("/account/login?confirmed=1").into_response();
-        if crate::api::account::stored_location(&headers).is_none() {
+        if crate::api::account::stored_location(headers).is_none() {
             if let Ok(cookie) = crate::api::account::return_to_cookie("/start").parse() {
                 response
                     .headers_mut()
@@ -1222,6 +1233,10 @@ pub async fn resend_email_confirmation(
             // `after_commit :send_reconfirmation_instructions`, for the
             // address `update!` held back.
             crate::accounts::send_confirmation_instructions(&state, user.id).await?;
+            // Not again, as Mastodon would: a second mail carries a new code
+            // and leaves the first one's spent
+            // (`one-confirmation-mail-per-correction`).
+            return Ok(Json(serde_json::json!({})));
         }
     }
     // `resend_confirmation_instructions`: the same link, once more.

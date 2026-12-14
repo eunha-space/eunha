@@ -53,6 +53,11 @@ static ENV: Lazy<Environment<'static>> = Lazy::new(|| {
     )
     .expect("auth_setup.html template is invalid");
     env.add_template_owned(
+        "email_code.html",
+        include_str!("templates/email_code.html").to_string(),
+    )
+    .expect("email_code.html template is invalid");
+    env.add_template_owned(
         "account_delete.html",
         include_str!("templates/account_delete.html").to_string(),
     )

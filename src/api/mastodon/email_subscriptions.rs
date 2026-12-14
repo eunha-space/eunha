@@ -178,7 +178,18 @@ pub async fn confirmation(
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
-    let locale = page_locale(&headers);
+    signed_up(&state, &headers, id, &account, &token)
+}
+
+/// What confirming says, by link or by code: what comes next, and the way out.
+fn signed_up(
+    state: &AppState,
+    headers: &HeaderMap,
+    id: i64,
+    account: &Account,
+    token: &str,
+) -> Response {
+    let locale = page_locale(headers);
     let ko = locale == Locale::Ko;
     let sender = format!(
         "<strong>{}</strong>",
@@ -191,11 +202,11 @@ pub async fn confirmation(
         } else {
             "Changed your mind?"
         },
-        crate::email::html_escape(&subs::unsubscribe_url(&state, id, &token)),
+        crate::email::html_escape(&subs::unsubscribe_url(state, id, token)),
         if ko { "구독 해제" } else { "Unsubscribe" },
     );
     render(
-        &state,
+        state,
         locale,
         Page {
             title: if ko {
@@ -208,7 +219,7 @@ pub async fn confirmation(
                 format!(
                     "You'll now start receiving emails when {} publishes new posts. Add {sender} \
                      to your contacts so these posts don't end up in your Spam folder.",
-                    strong_name(&account)
+                    strong_name(account)
                 ),
                 unsubscribe,
             ],
@@ -218,6 +229,93 @@ pub async fn confirmation(
             link: None,
         },
     )
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CodeQuery {
+    pub id: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CodeForm {
+    pub id: Option<i64>,
+    pub code: Option<String>,
+}
+
+fn code_page(state: &AppState, locale: Locale, id: i64, error: Option<&str>) -> Response {
+    crate::api::account::email_codes::render(
+        state,
+        locale,
+        crate::api::account::email_codes::CodePage {
+            title: locale.t("subscription_code_title"),
+            hint: locale.t("subscription_code_hint"),
+            notice: None,
+            error,
+            action: "/email_subscriptions/confirmation/code",
+            hidden: vec![("id", id.to_string())],
+            ask_email: false,
+            email: "",
+            button: locale.t("confirm_code_button"),
+            footer: None,
+        },
+    )
+}
+
+/// GET /email_subscriptions/confirmation/code: the code mailed beside the
+/// link ([`crate::email_codes`]), for a subscriber who has closed the page
+/// they subscribed on. The id says which subscription, not whether it exists.
+pub async fn code_form(
+    state: AppState,
+    headers: HeaderMap,
+    Query(q): Query<CodeQuery>,
+) -> Response {
+    let Some(id) = q.id else {
+        return not_found();
+    };
+    code_page(&state, page_locale(&headers), id, None)
+}
+
+/// POST /email_subscriptions/confirmation/code: a right code confirms as the
+/// link does.
+pub async fn code_post(
+    state: AppState,
+    headers: HeaderMap,
+    axum::extract::Form(form): axum::extract::Form<CodeForm>,
+) -> Response {
+    let Some(id) = form.id else {
+        return not_found();
+    };
+    let locale = page_locale(&headers);
+    let code = form.code.as_deref().unwrap_or("");
+    let outcome = match crate::email_codes::check(
+        &state,
+        crate::email_codes::Purpose::EmailSubscription,
+        id,
+        code,
+    )
+    .await
+    {
+        Ok(outcome) => outcome,
+        Err(error) => {
+            tracing::error!(%error, "could not check an email subscription code");
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
+    let error = match outcome {
+        crate::email_codes::Outcome::Good { .. } => {
+            return match subs::confirm_by_code(&state, id).await {
+                Ok(Some((account, token))) => signed_up(&state, &headers, id, &account, &token),
+                Ok(None) => not_found(),
+                Err(error) => {
+                    tracing::error!(%error, "could not confirm an email subscription");
+                    StatusCode::INTERNAL_SERVER_ERROR.into_response()
+                }
+            };
+        }
+        crate::email_codes::Outcome::Locked => locale.t("code_locked"),
+        crate::email_codes::Outcome::Wrong => locale.t("code_wrong"),
+    };
+    code_page(&state, locale, id, Some(error))
 }
 
 #[derive(Debug, Deserialize)]

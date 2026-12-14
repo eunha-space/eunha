@@ -209,6 +209,59 @@ impl Locale {
             }
             (Self::En, "resend_confirmation") => "Resend confirmation link",
             (Self::Ko, "resend_confirmation") => "확인 링크 다시 보내기",
+            // ── codes mailed beside links (`crate::email_codes`) ───────────────
+            (Self::En, "code") => "Code",
+            (Self::Ko, "code") => "코드",
+            (Self::En, "code_wrong") => {
+                "That code is wrong or has expired. Check that it is from the newest email, or ask for a new one."
+            }
+            (Self::Ko, "code_wrong") => {
+                "코드가 틀렸거나 만료되었습니다. 가장 최근 이메일의 코드인지 확인하거나 새 코드를 요청하세요."
+            }
+            (Self::En, "code_locked") => {
+                "Too many wrong codes. Follow the link in the email instead, or try again tomorrow."
+            }
+            (Self::Ko, "code_locked") => {
+                "틀린 코드를 너무 많이 입력했습니다. 이메일의 링크를 따라가거나 내일 다시 시도하세요."
+            }
+            (Self::En, "confirm_code_title") => "Confirm your email address",
+            (Self::Ko, "confirm_code_title") => "이메일 주소 인증",
+            (Self::En, "confirm_code_hint") => {
+                "Enter your email address and the six-digit code we sent to it. The link in the same email works too."
+            }
+            (Self::Ko, "confirm_code_hint") => {
+                "이메일 주소와 그 주소로 보낸 여섯 자리 코드를 입력하세요. 같은 이메일의 링크를 따라가도 됩니다."
+            }
+            (Self::En, "setup_code_hint") => {
+                "Enter the six-digit code from the email, or follow its link."
+            }
+            (Self::Ko, "setup_code_hint") => {
+                "이메일의 여섯 자리 코드를 입력하거나 링크를 따라가세요."
+            }
+            (Self::En, "confirm_code_button") => "Confirm",
+            (Self::Ko, "confirm_code_button") => "인증",
+            (Self::En, "reset_code_title") => "Enter your reset code",
+            (Self::Ko, "reset_code_title") => "재설정 코드 입력",
+            (Self::En, "reset_code_hint") => {
+                "Enter your email address and the six-digit code we sent to it. The link in the same email works too."
+            }
+            (Self::Ko, "reset_code_hint") => {
+                "이메일 주소와 그 주소로 보낸 여섯 자리 코드를 입력하세요. 같은 이메일의 링크를 따라가도 됩니다."
+            }
+            (Self::En, "reset_code_sent_hint") => {
+                "Enter the six-digit code from the email here, or follow its link."
+            }
+            (Self::Ko, "reset_code_sent_hint") => {
+                "이메일의 여섯 자리 코드를 여기에 입력하거나 링크를 따라가세요."
+            }
+            (Self::En, "subscription_code_title") => "Confirm your email address",
+            (Self::Ko, "subscription_code_title") => "이메일 주소 확인",
+            (Self::En, "subscription_code_hint") => {
+                "Enter the six-digit code we sent to your email address. The link in the same email works too."
+            }
+            (Self::Ko, "subscription_code_hint") => {
+                "이메일 주소로 보낸 여섯 자리 코드를 입력하세요. 같은 이메일의 링크를 따라가도 됩니다."
+            }
             (Self::En, "no_account") => "Don't have an account?",
             (Self::Ko, "no_account") => "계정이 없으신가요?",
             (Self::En, "sign_up") => "Sign up",

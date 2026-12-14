@@ -129,31 +129,31 @@ impl EmailSender {
         Ok(self)
     }
 
-    /// `code` — when non-empty, displayed prominently for manual entry.
-    ///          Leave empty when only the confirmation link is needed.
+    /// Devise's `confirmation_instructions`: the code to type
+    /// ([`crate::email_codes`]) and the link that does the same, good for
+    /// `CONFIRM_WITHIN_DAYS`. `code_url` is the page that takes the code.
     pub async fn send_confirmation(
         &self,
         to: &str,
         name: &str,
         code: &str,
         confirm_url: &str,
+        code_url: &str,
         locale: &str,
     ) -> anyhow::Result<()> {
-        let code_block = if code.is_empty() {
-            String::new()
-        } else if locale == "ko" {
-            format!("<p>인증 코드: <strong style=\"font-size:1.5em;letter-spacing:0.15em\">{code}</strong></p>")
-        } else {
-            format!("<p>Your confirmation code: <strong style=\"font-size:1.5em;letter-spacing:0.15em\">{code}</strong></p>")
-        };
-
-        let (subject, body) = if locale == "ko" {
+        let name = html_escape(name);
+        let code = code_block(code);
+        let confirm_url = html_escape(confirm_url);
+        let code_url = html_escape(code_url);
+        let (subject, body) = if locale.starts_with("ko") {
             (
                 "이메일 주소를 인증해 주세요".to_string(),
                 format!(
                     "<p>안녕하세요 {name},</p>\
-                     {code_block}\
-                     <p>또는 아래 링크를 클릭하여 자동으로 인증하세요.</p>\
+                     <p>아래 인증 코드를 입력하세요.</p>{code}\
+                     <p>코드는 이틀 동안 쓸 수 있습니다. 코드를 입력할 화면을 닫았다면 \
+                     <a href=\"{code_url}\">{code_url}</a>에서 입력하세요.</p>\
+                     <p>또는 아래 링크를 눌러 인증하세요.</p>\
                      <p><a href=\"{confirm_url}\">{confirm_url}</a></p>"
                 ),
             )
@@ -162,8 +162,10 @@ impl EmailSender {
                 "Confirm your email address".to_string(),
                 format!(
                     "<p>Hi {name},</p>\
-                     {code_block}\
-                     <p>Or click the link below to confirm automatically.</p>\
+                     <p>Enter this code to confirm your email address.</p>{code}\
+                     <p>The code works for two days. If you closed the page that asks for it, \
+                     enter it at <a href=\"{code_url}\">{code_url}</a>.</p>\
+                     <p>Or follow the link below to confirm.</p>\
                      <p><a href=\"{confirm_url}\">{confirm_url}</a></p>"
                 ),
             )
@@ -173,23 +175,31 @@ impl EmailSender {
     }
 
     /// `UserMailer#confirmation_instructions` for a pending reconfirmation:
-    /// the `reconfirmation_instructions` template, to the new address.
+    /// the `reconfirmation_instructions` template, to the new address, with
+    /// the code beside the link.
     pub async fn send_reconfirmation_instructions(
         &self,
         to: &str,
         instance: &crate::config::InstanceConfig,
+        code: &str,
         confirm_url: &str,
+        code_url: &str,
     ) -> anyhow::Result<()> {
         // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
         // links are on `WEB_DOMAIN`.
         let instance_domain = instance.local_domain.as_str();
         let url = html_escape(confirm_url);
+        let code_url = html_escape(code_url);
         let body = format!(
             "<h1>Verify email address</h1>\
-             <p>Confirm the new address to change your email.</p>\
-             <p><a href=\"{url}\">Verify email address</a></p>\
+             <p>Confirm the new address to change your email. Enter this code:</p>{code}\
+             <p>The code works for two days. If you closed the page that asks for it, enter \
+             it at <a href=\"{code_url}\">{code_url}</a>.</p>\
+             <p>Or <a href=\"{url}\">verify the email address</a> with this link.</p>\
              <p>If this change wasn't initiated by you, please ignore this email. The email \
-             address for your account won't change until you access the link above.</p>"
+             address for your account won't change until you enter the code or access the \
+             link above.</p>",
+            code = code_block(code),
         );
         self.send(
             to,
@@ -199,25 +209,34 @@ impl EmailSender {
         .await
     }
 
-    /// Devise's `reset_password_instructions`, in Mastodon's words.
+    /// Devise's `reset_password_instructions`, in Mastodon's words, with the
+    /// code beside the link.
     pub async fn send_password_reset(
         &self,
         to: &str,
         name: &str,
+        code: &str,
         reset_url: &str,
+        code_url: &str,
         locale: &str,
     ) -> anyhow::Result<()> {
         let name = html_escape(name);
-        let (subject, body) = if locale == "ko" {
+        let code = code_block(code);
+        let reset_url = html_escape(reset_url);
+        let code_url = html_escape(code_url);
+        let (subject, body) = if locale.starts_with("ko") {
             (
                 "eunha: 비밀번호 재설정 안내".to_string(),
                 format!(
                     "<h1>비밀번호 재설정</h1>\
                      <p>안녕하세요 {name},</p>\
-                     <p>계정의 새 비밀번호를 요청하셨습니다.</p>\
-                     <p><a href=\"{reset_url}\">비밀번호 변경</a></p>\
-                     <p>요청하지 않으셨다면 이 메일을 무시하세요. 위 링크로 들어가 새 비밀번호를 \
-                     만들기 전까지 비밀번호는 바뀌지 않습니다.</p>"
+                     <p>계정의 새 비밀번호를 요청하셨습니다. 아래 코드를 입력하세요.</p>{code}\
+                     <p>코드는 6시간 동안 쓸 수 있습니다. 코드를 입력할 화면을 닫았다면 \
+                     <a href=\"{code_url}\">{code_url}</a>에서 입력하세요. \
+                     이 코드를 묻는 사람에게 알려 주지 마세요.</p>\
+                     <p>또는 <a href=\"{reset_url}\">비밀번호 변경</a> 링크를 따라가세요.</p>\
+                     <p>요청하지 않으셨다면 이 메일을 무시하세요. 코드를 입력하거나 위 링크로 \
+                     들어가 새 비밀번호를 만들기 전까지 비밀번호는 바뀌지 않습니다.</p>"
                 ),
             )
         } else {
@@ -226,10 +245,15 @@ impl EmailSender {
                 format!(
                     "<h1>Password reset</h1>\
                      <p>Hi {name},</p>\
-                     <p>You requested a new password for your account.</p>\
-                     <p><a href=\"{reset_url}\">Change password</a></p>\
+                     <p>You requested a new password for your account. Enter this code:</p>\
+                     {code}\
+                     <p>The code works for six hours. If you closed the page that asks for it, \
+                     enter it at <a href=\"{code_url}\">{code_url}</a>. Don't give it to \
+                     anyone who asks for it.</p>\
+                     <p>Or follow this link: <a href=\"{reset_url}\">Change password</a></p>\
                      <p>If you didn't request this, please ignore this email. Your password won't \
-                     change until you access the link above and create a new one.</p>"
+                     change until you enter the code or access the link above and create a new \
+                     one.</p>"
                 ),
             )
         };
@@ -966,7 +990,9 @@ impl EmailSender {
         envelope: &SubscriptionEnvelope,
         acct: &str,
         avatar_url: &str,
+        code: &str,
         confirm_url: &str,
+        code_url: &str,
     ) -> anyhow::Result<()> {
         let ko = envelope.locale.starts_with("ko");
         let name = html_escape(&envelope.name);
@@ -986,16 +1012,21 @@ impl EmailSender {
             "Confirm email address"
         };
         let confirm_url = html_escape(confirm_url);
+        let code_url = html_escape(code_url);
         let body = format!(
             "<p><img src=\"{avatar}\" alt=\"\" width=\"64\" height=\"64\"></p>\
              <h1>{title}</h1>\
              <p>Confirm you'd like to receive emails from {name} (@{acct}) when they \
-             publish new posts.</p>\
-             <p><a href=\"{confirm_url}\">{action}</a></p>\
+             publish new posts. Enter this code where you signed up:</p>{code}\
+             <p>The code works for seven days. If you closed that page, enter it at \
+             <a href=\"{code_url}\">{code_url}</a>.</p>\
+             <p>Or follow this link: <a href=\"{confirm_url}\">{action}</a></p>\
              <p>If you're not sure why you received this email, you can delete it. You \
-             will not be subscribed if you don't click on the link above.</p>{footer}",
+             will not be subscribed if you don't enter the code or click on the link \
+             above.</p>{footer}",
             avatar = html_escape(avatar_url),
             acct = html_escape(acct),
+            code = code_block(code),
             footer = subscription_footer(envelope),
         );
         self.send_with_headers(&envelope.to, subject, &body, &list_headers(envelope))
@@ -1582,6 +1613,14 @@ pub struct WelcomeMail {
 }
 
 /// Escape text for an HTML email body.
+/// A code from [`crate::email_codes`], large and grouped, for a mail.
+fn code_block(code: &str) -> String {
+    format!(
+        "<p><strong style=\"font-size:1.5em;letter-spacing:0.15em\">{}</strong></p>",
+        html_escape(&crate::email_codes::display(code))
+    )
+}
+
 pub fn html_escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -2121,12 +2160,26 @@ mod smtp_tests {
     async fn user_mail_is_html_and_text() {
         let sender = capturing();
         sender
-            .send_password_reset("a@example.com", "x.test", "https://x.test/r?t=1", "en")
+            .send_password_reset(
+                "a@example.com",
+                "x.test",
+                "012345",
+                "https://x.test/r?t=1",
+                "https://x.test/auth/password/code",
+                "en",
+            )
             .await
             .unwrap();
         let mail = sender.sent().pop().unwrap();
         assert!(!mail.html.is_empty());
         assert!(mail.text.contains("https://x.test/r?t=1"), "{}", mail.text);
+        // The code beside the link, grouped, and where to type it.
+        assert!(mail.text.contains("012 345"), "{}", mail.text);
+        assert!(
+            mail.text.contains("https://x.test/auth/password/code"),
+            "{}",
+            mail.text
+        );
         assert_eq!(mail.header("Auto-Submitted"), None);
     }
 

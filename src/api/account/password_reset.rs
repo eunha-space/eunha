@@ -32,7 +32,7 @@ fn locale(headers: &HeaderMap) -> Locale {
 }
 
 /// Whether the request came from a browser's form rather than an API client.
-fn wants_html(headers: &HeaderMap) -> bool {
+pub(super) fn wants_html(headers: &HeaderMap) -> bool {
     headers
         .get(header::ACCEPT)
         .and_then(|v| v.to_str().ok())
@@ -65,6 +65,11 @@ fn render(
         },
     );
     Html(html).into_response()
+}
+
+/// The new password form, for a token a right code was exchanged for.
+pub(super) fn edit_form(state: &AppState, locale: Locale, token: &str) -> Response {
+    render(state, locale, "edit", token, None, None)
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -118,7 +123,14 @@ pub async fn request(
         }
     }
     if wants_html(&headers) {
-        return render(&state, locale(&headers), "sent", "", Some(SENT), None);
+        // The form for the code mailed beside the link.
+        return super::email_codes::reset_page(
+            &state,
+            locale(&headers),
+            Some(email),
+            Some(SENT),
+            None,
+        );
     }
     StatusCode::OK.into_response()
 }

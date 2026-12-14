@@ -35,6 +35,7 @@ describes, an IPv6 one cut to its /64:
 | `throttle_password_resets/email`              | the same, per email address                                       |     5 | 30 min |
 | `throttle_email_confirmations/ip`             | confirmation mail asked for again, and `/auth/setup`, per address |    25 |  5 min |
 | `throttle_email_confirmations/email`          | confirmation mail asked for again, per address or user            |     5 | 30 min |
+| `throttle_email_codes/ip`                     | mailed codes typed in, per address                                |    25 |  5 min |
 | `throttle_auth_setup/email`                   | `/auth/setup`, per email address given                            |     5 | 10 min |
 | `throttle_auth_setup/account`                 | `/auth/setup`, per signed-in user                                 |     5 | 10 min |
 | `throttle_login_attempts/ip`                  | sign-ins, per address                                             |    25 |  5 min |
@@ -60,6 +61,14 @@ and `/auth/setup` is counted for a `POST` as for a `PUT`. A pending sign-in's
 user, which Mastodon keeps in the session as `attempt_user_id`, is the one
 eunha keeps for the form's `attempt` token. The streaming API is not
 throttled, as Mastodon's separate streaming server is not.
+
+`throttle_email_codes/ip` is eunha's own. It counts the six-digit codes eunha
+mails beside each verification link, typed into `/auth/confirmation/code`,
+`/auth/setup/code`, `/auth/password/code`,
+`/email_subscriptions/confirmation/code` or
+`/api/eunha/v1/accounts/:id/email_subscriptions/confirmation`. The wrong codes
+against one account or subscription are capped too, whatever address they
+come from; see [accounts](./accounts.md#email-codes).
 
 The counts are kept where Mastodon's `Rails.cache` keeps them, in the
 `cache` namespace:

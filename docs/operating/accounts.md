@@ -489,9 +489,10 @@ There are two ways in, as on Mastodon:
 `POST /api/v1/emails/confirmations` is Mastodon's: for the app the user signed
 up through, while the address awaits confirmation, it sends the link again,
 and with `email` it puts the address right first; the new address waits in
-`unconfirmed_email` and the link goes to it, twice, as Devise sends it: once
-for the address held back, once as the resend. Correcting the address on
-`/auth/setup` does the same.
+`unconfirmed_email` and the link goes to it once. Mastodon sends it twice, as
+Devise does, once for the address held back and once as the resend, but each
+mail carries a new [code](#email-codes), so the second would spend the first's.
+Correcting the address on `/auth/setup` does the same.
 `GET /api/v1/emails/check_confirmation` answers whether the address is
 confirmed.
 
@@ -580,6 +581,13 @@ A forgotten password is Devise's recoverable module, as Mastodon's
     session, revokes every token and grant with their push subscriptions and
     streams (`User#revoke_access!`), and mails `password_change`. The person is
     not signed in afterwards (`sign_in_after_reset_password = false`).
+ -  The mail also carries a six-digit [code](#email-codes). After asking,
+    the page asks for it; `/auth/password/code` takes the address and the
+    code for someone who closed that page. A right code leads to the same new
+    password form, with a fresh reset token in place of the mailed one, so the
+    link stops working. `POST /auth/password/code` without `text/html` in
+    `Accept` answers `{"reset_password_token": …}` for `PUT /auth/password`,
+    or `422`.
 
 
 Changing the email address
@@ -608,6 +616,42 @@ token), and `GET` says what the address is and which one is waiting:
 The admin's change of address (`POST /api/v1/admin/accounts/:id/change_email`)
 writes `unconfirmed_email` the same way and mails the same reconfirmation
 link, without the notice to the old address, as upstream's does.
+
+
+Email codes
+-----------
+
+Each mail that proves an address carries a six-digit code beside its link: a
+new account's confirmation, a changed address's reconfirmation, a password
+reset, and an [email subscription](./email-subscriptions.md)'s confirmation.
+Mastodon mails only the link. Typing the code does what following the link
+does, on the page the person is already on:
+
+| Mail               | Where the code is typed                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Confirmation       | `/auth/setup`, while signed in; `/auth/confirmation/code`, with the address, otherwise (someone who signed up in an app, or changed address) |
+| Password reset     | the page that asked for the reset; `/auth/password/code`, with the address                                                                   |
+| Email subscription | the form on the profile; `/email_subscriptions/confirmation/code?id=…`, which the mail links to                                              |
+
+Each mail names the second page, so the code can be typed after the first one
+is closed. The link works as it always has, and whichever is used spends the
+other.
+
+A code is good for as long as its link: two days for a confirmation, six
+hours for a reset, seven days for a subscription. Asking again mails a new
+code, and only the newest works; a confirmation link asked for again is the
+same link while it is good, as Devise's is. A code proves only the address it
+was mailed to: once a different address awaits confirmation, or the account's
+address has changed, the code is refused.
+
+Codes are kept in `eunha.email_codes`, one per purpose and account or
+subscription, as an HMAC-SHA256 keyed from the instance's
+`vapid_private_key`, never as the code. Six digits are a million values, so
+wrong codes are limited three ways. Five wrong entries spend a code. Twenty
+against one account or subscription in a day refuse every code for it until
+the day is out, and asking for a new code does not start the day over. Every
+address is held to `throttle_email_codes/ip` ([rate limits](./rate-limits.md)).
+The link is never refused for wrong codes, so they cannot lock the owner out.
 
 
 Deleting the account
