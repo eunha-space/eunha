@@ -332,12 +332,9 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
               <div
                 aria-hidden
                 data-closing={closing || undefined}
-                className={cn(
-                  'compose-backdrop fixed inset-0 z-50',
-                  closing
-                    ? 'motion-safe:animate-out motion-safe:fade-out motion-safe:duration-150 fill-mode-forwards'
-                    : 'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200',
-                )}
+                // Its fade is in styles.css: by colour, so Safari's bars
+                // above and below the page fade with it.
+                className="compose-backdrop fixed inset-0 z-50"
                 onClick={requestClose}
               />
             <section

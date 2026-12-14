@@ -405,12 +405,27 @@
     max-height: calc(100dvh - 1.5rem);
   }
 
+  /* The dim fades in and out by its colour, not by `opacity`. Safari 26 on
+     iPhone paints the strips under its status bar and toolbar, where the
+     page can't draw, in the background colour of a fixed element covering
+     the screen, and it reads that colour without the element's opacity: an
+     opacity fade left those strips fully dimmed the moment the window
+     opened, and dimmed until it was gone after it closed, while the page
+     between them was still fading. Fading the colour itself lets the strips
+     fade with the page. Reduced motion stops both animations, as it does
+     every other. */
   .compose-backdrop {
-    background: color-mix(in oklch, var(--brand-navy) 40%, transparent);
+    --compose-dim: color-mix(in oklch, var(--brand-navy) 40%, transparent);
+    background-color: var(--compose-dim);
+    animation: compose-dim-in 200ms ease-out both;
   }
 
   .dark .compose-backdrop {
-    background: oklch(0 0 0 / 55%);
+    --compose-dim: oklch(0 0 0 / 55%);
+  }
+
+  .compose-backdrop[data-closing] {
+    animation: compose-dim-out 150ms ease-in forwards;
   }
 
   @media (min-width: 768px) {
@@ -734,6 +749,18 @@
 
 .account-menu [data-slot='dropdown-menu-separator'] {
   margin-block: 0.375rem;
+}
+
+@keyframes compose-dim-in {
+  from {
+    background-color: transparent;
+  }
+}
+
+@keyframes compose-dim-out {
+  to {
+    background-color: transparent;
+  }
 }
 
 @keyframes account-menu-extend {
