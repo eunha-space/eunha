@@ -108,6 +108,7 @@ import { Separator } from '@/components/ui/separator.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip.tsx'
 import { useAnimatedHeader, useAnimatedImage } from '@/hooks/use-animated-image.ts'
+import { useContentLinks } from '@/hooks/use-content-links.ts'
 import { FeedSkeleton, LinesSkeleton, ProfileSkeleton } from '@/components/skeletons.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
@@ -1043,6 +1044,7 @@ export default function Profile() {
   const handle = acct.replace(/^@/, '')
   const token = getToken()
   const { pathname } = useLocation()
+  const onLinkClick = useContentLinks()
   const view = profileView(pathname)
   // `/@acct/with_replies` is the activity tab with replies, whatever the
   // switch says.
@@ -1512,6 +1514,7 @@ export default function Profile() {
               className="rich-text mt-4 text-[15px] leading-relaxed [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:decoration-primary [&_a]:decoration-2 [&_a]:underline-offset-2"
               html={account.note}
               emojis={account.emojis}
+              onClick={onLinkClick}
             />
           )}
           {account.fields.length > 0 && (
@@ -1535,6 +1538,7 @@ export default function Profile() {
                       className="[&_a]:text-primary min-w-0 truncate [&_a]:underline"
                       html={field.value}
                       emojis={account.emojis}
+                      onClick={onLinkClick}
                     />
                     {field.verifiedAt && (
                       <CheckCircle2

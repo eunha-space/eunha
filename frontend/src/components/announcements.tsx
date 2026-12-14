@@ -10,6 +10,7 @@ import type { mastodon } from '../masto.ts'
 import { dismissAnnouncement, getAnnouncements, setAnnouncementReaction } from '../api.ts'
 import { AnimateEmoji, EmojiHtml, EmojiText } from '@/components/emoji.tsx'
 import { EmojiPicker } from '@/components/emoji-picker.tsx'
+import { useContentLinks } from '@/hooks/use-content-links.ts'
 import { useStreamingSubscription } from '@/hooks/use-streaming-subscription.ts'
 import { Button } from '@/components/ui/button.tsx'
 import {
@@ -20,6 +21,7 @@ import {
   CarouselPrevious,
   type CarouselApi,
 } from '@/components/ui/carousel.tsx'
+import { localizeLinks } from '@/lib/content.ts'
 import { cn } from '@/lib/utils.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
@@ -300,6 +302,12 @@ function AnnouncementItem({
     }
   }, [active, announcement.id, announcement.read, token])
   const [visuallyRead, setVisuallyRead] = useState(!!announcement.read)
+  // Its mentions and hashtags open here, as a post's do.
+  const onLinkClick = useContentLinks()
+  const content = useMemo(
+    () => localizeLinks(announcement.content, announcement.mentions, announcement.tags),
+    [announcement.content, announcement.mentions, announcement.tags],
+  )
   const [activeBefore, setActiveBefore] = useState(active)
   if (activeBefore !== active) {
     setActiveBefore(active)
@@ -320,8 +328,9 @@ function AnnouncementItem({
       </p>
       <EmojiHtml
         className="announcement-content rich-text mt-1 text-sm [&_a]:font-medium [&_a]:text-primary [&_a]:underline"
-        html={announcement.content}
+        html={content}
         emojis={announcement.emojis}
+        onClick={onLinkClick}
       />
       <Reactions
         announcement={announcement}

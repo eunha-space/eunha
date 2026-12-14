@@ -11,6 +11,7 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/h
 import { DisplayName, EmojiHtml } from '@/components/emoji.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
+import { useContentLinks } from '@/hooks/use-content-links.ts'
 
 /** A link to an account's profile that, hovered for a moment, shows a card
  *  of the account with a follow button, as Mastodon's web client does
@@ -44,6 +45,7 @@ export function AccountLink({
 function AccountCard({ account }: { account: mastodon.v1.Account }) {
   const token = getToken()
   const isSelf = account.id === getMeId()
+  const onLinkClick = useContentLinks()
   const [relationship, setRelationship] = useState<mastodon.v1.Relationship | null>(null)
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
   const name = account.displayName || account.username
@@ -92,6 +94,7 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
         <EmojiHtml
           html={account.note}
           emojis={account.emojis}
+          onClick={onLinkClick}
           className="prose-sm line-clamp-4 break-words [&_p]:m-0"
         />
       )}
