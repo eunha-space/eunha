@@ -32,6 +32,29 @@ use crate::{middleware::AuthenticatedUser, state::AppState};
 
 const DIST: &str = "frontend/dist";
 
+/// The built SPA carried in the executable, sorted by path. A build from the
+/// crates.io package fills it (see *build.rs*), so `cargo install eunha` serves
+/// the web frontend with nothing beside it; a build in the repository leaves it
+/// empty. A *frontend/dist* on disk always comes first.
+static EMBEDDED_DIST: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/frontend_dist.rs"));
+
+/// A file of the built SPA: from *frontend/dist* beside the running process,
+/// or else from the copy built into the executable.
+async fn dist_file(path: &str) -> Option<std::borrow::Cow<'static, [u8]>> {
+    if let Ok(bytes) = tokio::fs::read(format!("{DIST}/{path}")).await {
+        return Some(bytes.into());
+    }
+    EMBEDDED_DIST
+        .binary_search_by(|(name, _)| (*name).cmp(path))
+        .ok()
+        .map(|found| EMBEDDED_DIST[found].1.into())
+}
+
+/// A page of the built SPA, as text.
+async fn dist_html(path: &str) -> Option<String> {
+    String::from_utf8(dist_file(path).await?.into_owned()).ok()
+}
+
 pub async fn serve(state: AppState, uri: Uri, viewer: Option<AuthenticatedUser>) -> Response {
     let path = uri.path().trim_start_matches('/');
 
@@ -76,9 +99,8 @@ pub async fn serve(state: AppState, uri: Uri, viewer: Option<AuthenticatedUser>)
 
     // Serve static assets directly. Path traversal guard: reject anything with "..".
     if !path.is_empty() && !path.contains("..") {
-        let file_path = format!("{DIST}/{path}");
-        if let Ok(bytes) = tokio::fs::read(&file_path).await {
-            let mime = mime_guess::from_path(&file_path)
+        if let Some(bytes) = dist_file(path).await {
+            let mime = mime_guess::from_path(path)
                 .first_or_octet_stream()
                 .to_string();
             return ([(header::CONTENT_TYPE, mime)], bytes).into_response();
@@ -559,18 +581,17 @@ const REMOTE_INTERACTION_HELPER_CSP: &str = "default-src 'none'; form-action 'no
 /// interaction dialog frames to look up a visitor's own server by WebFinger,
 /// built from `frontend/remote_interaction_helper.html`.
 async fn remote_interaction_helper() -> Response {
-    let mut response =
-        match tokio::fs::read_to_string(format!("{DIST}/remote_interaction_helper.html")).await {
-            Ok(html) => with_cache(
-                Html(html).into_response(),
-                "max-age=300, public, stale-while-revalidate=30, stale-if-error=86400",
-            ),
-            Err(_) => (
-                StatusCode::SERVICE_UNAVAILABLE,
-                "The eunha web frontend is not built yet.",
-            )
-                .into_response(),
-        };
+    let mut response = match dist_html("remote_interaction_helper.html").await {
+        Some(html) => with_cache(
+            Html(html).into_response(),
+            "max-age=300, public, stale-while-revalidate=30, stale-if-error=86400",
+        ),
+        None => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "The eunha web frontend is not built yet.",
+        )
+            .into_response(),
+    };
     let headers = response.headers_mut();
     headers.insert(
         header::CONTENT_SECURITY_POLICY,
@@ -601,7 +622,7 @@ async fn serve_index(state: &AppState) -> Response {
 }
 
 async fn serve_page(state: &AppState, page: Page) -> Response {
-    let Ok(html) = tokio::fs::read_to_string(format!("{DIST}/index.html")).await else {
+    let Some(html) = dist_html("index.html").await else {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
             "The eunha web frontend is not built yet.",

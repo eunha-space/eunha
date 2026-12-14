@@ -14,6 +14,14 @@ run = "cargo watch -x run -w src -w migrations"
 description = "Build the eunha web frontend (SPA) into frontend/dist"
 run = "cd frontend && pnpm install && pnpm run build"
 
+[tasks."crate:package"]
+description = "Build the web frontend and the crates.io package, and check that the package builds"
+run = ["mise run frontend", "SQLX_OFFLINE=true cargo package --locked"]
+
+[tasks."crate:publish"]
+description = "Build the web frontend and publish eunha to crates.io"
+run = ["mise run frontend", "SQLX_OFFLINE=true cargo publish --locked"]
+
 [tasks."mastodon:status"]
 description = "Compare the tracked Mastodon release against the newest one upstream"
 run = "SQLX_OFFLINE=true cargo run --quiet --bin eunha-schema -- status"

@@ -81,6 +81,25 @@ Running the server directly instead requires the
 
 [mise]: https://mise.jdx.dev/
 
+### Installing with Cargo
+
+eunha is also published on [crates.io]. With Rust and the native build tools
+above installed:
+
+~~~~ sh
+SQLX_OFFLINE=true cargo install eunha --locked
+eunha try --email you@example.com
+~~~~
+
+The published package carries the built web frontend, and the executable it
+builds includes it, so a server run directly needs no *frontend/dist* beside
+it. A *frontend/dist* in the working directory still comes first when there
+is one. Running the server directly still needs ffmpeg for media processing.
+`cargo install` also installs the repository's other executables, such as
+`eunha-schema`; only `eunha` is needed to run an instance.
+
+[crates.io]: https://crates.io/crates/eunha
+
 
 Public HTTPS
 ------------

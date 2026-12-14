@@ -47,6 +47,70 @@ fn main() {
     println!("cargo:rustc-env=EUNHA_VERSION={semver}");
     println!("cargo:rustc-env=EUNHA_MASTODON_VERSION={mastodon_version}");
     println!("cargo:rustc-env=EUNHA_MASTODON_SCHEMA_VERSION={schema_version}");
+
+    embed_frontend(Path::new(&manifest_dir));
+}
+
+/// Writes `frontend_dist.rs` into `OUT_DIR`: the built web frontend as a table
+/// of `(path, bytes)`, sorted by path, for `web.rs` to serve when no
+/// *frontend/dist* sits beside the running executable.
+///
+/// Only a build from the crates.io package fills the table. `cargo package`
+/// always writes *Cargo.toml.orig*, so its presence tells that build apart
+/// from one in the repository, which keeps an empty table: there the frontend
+/// is served from disk as before, and rebuilding it never recompiles the
+/// crate. The package has to carry *frontend/dist*, so a package built without
+/// it fails here, during `cargo publish`'s own verification build, instead of
+/// shipping an executable with no web frontend.
+fn embed_frontend(manifest_dir: &Path) {
+    let out = Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR")).join("frontend_dist.rs");
+    let packaged = manifest_dir.join("Cargo.toml.orig").is_file();
+    let dist = manifest_dir.join("frontend").join("dist");
+
+    let mut files = Vec::new();
+    if packaged {
+        println!("cargo:rerun-if-changed=frontend/dist");
+        assert!(
+            dist.join("index.html").is_file(),
+            "this package has no built web frontend in frontend/dist; \
+             publish with `mise run crate:publish`, which builds it first"
+        );
+        collect(&dist, &dist, &mut files);
+        files.sort();
+    }
+
+    let mut table = String::from("&[\n");
+    for (relative, absolute) in &files {
+        table.push_str(&format!(
+            "    ({relative:?}, include_bytes!({:?}).as_slice()),\n",
+            absolute.display().to_string()
+        ));
+    }
+    table.push_str("]\n");
+    std::fs::write(&out, table)
+        .unwrap_or_else(|e| panic!("failed to write {}: {e}", out.display()));
+}
+
+/// Every file under `dir`, as its `/`-separated path below `root` and its
+/// absolute path.
+fn collect(root: &Path, dir: &Path, files: &mut Vec<(String, std::path::PathBuf)>) {
+    let entries =
+        std::fs::read_dir(dir).unwrap_or_else(|e| panic!("failed to read {}: {e}", dir.display()));
+    for entry in entries {
+        let path = entry.expect("directory entry").path();
+        if path.is_dir() {
+            collect(root, &path, files);
+        } else {
+            let relative = path
+                .strip_prefix(root)
+                .expect("under root")
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/");
+            files.push((relative, path));
+        }
+    }
 }
 
 /// Pull a bare `key = "value"` out of `mastodon.toml`.

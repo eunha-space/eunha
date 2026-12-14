@@ -3,7 +3,30 @@ name = "eunha"
 version = "0.2.0+mastodon.5.0.0"
 edition = "2021"
 license = "AGPL-3.0-only"
+description = "A Rust re-implementation of Mastodon that runs on an existing Mastodon database"
+repository = "https://github.com/eunha-space/eunha"
+homepage = "https://eunha.social/"
+documentation = "https://eunha.social/docs/"
+readme = "README.md"
+keywords = ["mastodon", "activitypub", "fediverse", "server"]
+categories = ["web-programming::http-server", "command-line-utilities"]
 default-run = "eunha"
+# What the crates.io package carries: the server, what it compiles in, and the
+# built web frontend, which *build.rs* puts into the executable. The frontend
+# is built, not committed, so `mise run crate:publish` builds it first.
+include = [
+    "/src/**/*",
+    "/build.rs",
+    "/migrations/**/*",
+    "/.sqlx/*.json",
+    "/mastodon/**/*",
+    "/mastodon.toml",
+    "/divergences.toml",
+    "/assets/**/*",
+    "/frontend/dist/**/*",
+    "/README.md",
+    "/LICENSE",
+]
 
 [[bin]]
 name = "eunha"
