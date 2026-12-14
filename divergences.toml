@@ -2561,8 +2561,11 @@ replies to no one and opens with no mention, and the follower follows \
 everyone the thread addresses: the accounts its replies mention that the top \
 post does not, and the groups any of its posts mention. A reply that mentions the follower goes \
 in whomever it answers. The web client's home timeline gathers the loaded \
-posts of a thread of one's own into one row showing its first three, \
-joined by a line between their avatars as X joins them."""
+posts of a thread of one's own into one row, joined by a line between their \
+avatars as X joins them: the whole thread when it is three posts or fewer, \
+and otherwise its first post, a link to the posts between, and its newest \
+post. A row whose first post continues a thread fetches the thread's first \
+post and starts there."""
 why = "An author answering their own reply in someone else's conversation, or in a group's, put the middle of a conversation the follower is not part of into their home feed. X's Following timeline shows a reply only when it is addressed to the reader or continues a thread that is wholly its author's, and people expect that."
 evidence = "tests/integration/c2s/timelines.rs"
 since = "5.0.0"
@@ -3015,5 +3018,23 @@ configuration go wrong. Fetching an avatar from a URL a provider names is \
 work, and a request someone else chose, for a picture the owner sets in a \
 moment anyway."""
 evidence = "src/api/account/oidc.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "web-home-reply-context"
+kind = "behaviour"
+summary = "The web client's home timeline shows a reply under the post it answers"
+mastodon = """
+The web client's home timeline shows a reply on its own, with nothing of the \
+post it answers."""
+eunha = """
+A reply in the home timeline comes under the post it answers, fetched with \
+`GET /api/v1/statuses` twenty at a time, joined to it by a line between \
+their avatars. A reply whose post cannot be fetched is shown on its own."""
+why = """
+A reply read alone leaves the reader to guess what it answers. X's home \
+timeline shows the post above a reply, and people coming from X expect it."""
+evidence = "frontend/e2e/threads.spec.ts"
 since = "5.0.0"
 reviewed_for = "5.0.0"

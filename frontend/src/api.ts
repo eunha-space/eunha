@@ -544,6 +544,12 @@ export function revokeQuote(
   return quotes.$select(quotingId).revoke()
 }
 
+// Several statuses at once (`GET /api/v1/statuses?id[]=…`), at most 20, as
+// the server allows. Those the reader may not see are left out.
+export function getStatuses(ids: string[], token?: string): Promise<mastodon.v1.Status[]> {
+  return restClient(token).v1.statuses.fetch({ id: ids })
+}
+
 export function getStatusContext(
   id: string,
   token?: string,

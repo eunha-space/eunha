@@ -5,7 +5,8 @@ import type { mastodon } from '../masto.ts'
 import { getHomeTimeline, getPublicTimeline } from '../api.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
-import { gatherThreads, THREAD_PREVIEW, threadHasMore, withoutMessages } from '../lib/statuses.ts'
+import { gatherThreads, THREAD_PREVIEW, threadHasMore, withoutMessages, type TimelineRow } from '../lib/statuses.ts'
+import { rowLead, usePostsAbove } from '../hooks/use-posts-above.ts'
 import { StatusCard } from '@/components/status-card.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
@@ -68,13 +69,24 @@ export function StatusFeed({
 
   // Messages are kept out of the home timeline; the public ones never carry
   // them, so the filter is harmless there and applied uniformly.
-  const statuses = withoutMessages(feed.items)
+  const statuses = useMemo(() => withoutMessages(feed.items), [feed.items])
   // Posts that come in at the top while the reader is there settle into
   // place; the first page takes its placeholder's place with a fade.
   const top = useRef<HTMLDivElement>(null)
-  const ids = useMemo(() => withoutMessages(feed.items)?.map((s) => s.id) ?? null, [feed.items])
+  const ids = useMemo(() => statuses?.map((s) => s.id) ?? null, [statuses])
   const arrived = useArrivedIds(ids, top)
   const settle = useTurnedOn(statuses !== null) > 0
+  const rows = useMemo<TimelineRow[] | null>(
+    () =>
+      statuses &&
+      (kind === 'home'
+        ? gatherThreads(statuses)
+        : statuses.map((status) => ({ kind: 'status' as const, status }))),
+    [kind, statuses],
+  )
+  // Home shows a reply under the post it answers, and a thread of one's own
+  // from its first post, as X does; the other timelines show posts alone.
+  const above = usePostsAbove(kind === 'home' ? rows : null, token)
   const card = (s: mastodon.v1.Status, threadLine = false) => (
     <StatusCard
       key={s.id}
@@ -95,46 +107,54 @@ export function StatusFeed({
       )}
       {!!statuses?.length && (
         <TimelineStack ref={top} className={settle ? 'motion-settle' : undefined}>
-          {(kind === 'home'
-            ? gatherThreads(statuses)
-            : statuses.map((status) => ({ kind: 'status' as const, status }))
-          ).map((row) =>
-            row.kind === 'status' ? (
-              <div key={row.status.id} className={arrived.has(row.status.id) ? 'motion-arrive' : undefined}>
-                {card(row.status)}
-              </div>
-            ) : (
-              // A thread of one author's own, X's way: its first few posts,
-              // joined by a line between their avatars, then the way to the
-              // rest, where there is a rest.
-              <div
-                key={`thread-${row.posts[0].id}`}
-                className={row.posts.some((p) => arrived.has(p.id)) ? 'motion-arrive' : undefined}
-              >
-                {row.posts
-                  .slice(0, THREAD_PREVIEW)
-                  .map((p, i, shown) => card(p, i < shown.length - 1))}
-                {threadHasMore(row.posts) && (
+          {rows!.map((row) => {
+            const posts = row.kind === 'thread' ? row.posts : [row.status]
+            const lead = rowLead(row)
+            const before = lead && above.get(lead.id)
+            const chain = before ? [before.post, ...posts] : posts
+            const skipped = before?.skipped ?? 0
+            const own = chain.every((p) => p.account.id === chain[0].account.id)
+            const key = row.kind === 'thread' ? `thread-${posts[0].id}` : posts[0].id
+            const className = posts.some((p) => arrived.has(p.id)) ? 'motion-arrive' : undefined
+            if (chain.length === 1) {
+              return (
+                <div key={key} className={className}>
+                  {card(chain[0])}
+                </div>
+              )
+            }
+            const root = chain[0]
+            const rootPath = `/@${root.account.acct}/${root.id}`
+            // A long thread, X's way: its first post, the way to the rest, and
+            // its newest post, the one that brought it here.
+            if (skipped > 0 || chain.length > THREAD_PREVIEW) {
+              const hidden = skipped + chain.length - 2
+              return (
+                <div key={key} className={className}>
+                  {card(root, true)}
+                  <ThreadGap to={rootPath} count={hidden} />
+                  {card(chain.at(-1)!)}
+                </div>
+              )
+            }
+            // A short one whole, or a reply under the post it answers, joined
+            // by a line between their avatars; then the way to the thread's
+            // replies by others, where it has some.
+            return (
+              <div key={key} className={className}>
+                {chain.map((p, i) => card(p, i < chain.length - 1))}
+                {own && threadHasMore(chain) && (
                   <Link
-                    to={`/@${row.posts[0].account.acct}/${row.posts[0].id}`}
+                    to={rootPath}
                     // Indented past the avatars, under the posts' text.
                     className="text-primary block pr-3 pb-3 pl-16 text-sm hover:underline sm:pl-[68px]"
                   >
-                    {row.posts.length > THREAD_PREVIEW
-                      ? t(
-                          {
-                            id: 'eunha.status_feed.show_more_of_thread',
-                            defaultMessage:
-                              'Show {count, plural, one {# more post} other {# more posts}} in this thread',
-                          },
-                          { count: row.posts.length - THREAD_PREVIEW },
-                        )
-                      : t({ id: 'eunha.status_feed.show_this_thread', defaultMessage: 'Show this thread' })}
+                    {t({ id: 'eunha.status_feed.show_this_thread', defaultMessage: 'Show this thread' })}
                   </Link>
                 )}
               </div>
-            ),
-          )}
+            )
+          })}
         </TimelineStack>
       )}
       {statuses?.length === 0 && (
@@ -147,5 +167,29 @@ export function StatusFeed({
         hasItems={!!statuses?.length}
       />
     </>
+  )
+}
+
+// Where a thread's middle is left out: dots carry the line between the
+// avatars on either side, and the count beside them leads to the thread.
+function ThreadGap({ to, count }: { to: string; count: number }) {
+  return (
+    <div className="flex gap-3 px-3 sm:px-4">
+      <div aria-hidden className="relative flex w-10 shrink-0 flex-col items-center gap-1 pt-6 pb-1">
+        <span className="bg-border size-1 rounded-full" />
+        <span className="bg-border size-1 rounded-full" />
+        <span className="bg-border size-1 rounded-full" />
+        <span data-thread-line="" className="bg-border absolute -bottom-2 left-1/2 h-2 w-0.5 -translate-x-1/2" />
+      </div>
+      <Link to={to} className="text-primary self-center pt-4 text-sm hover:underline">
+        {t(
+          {
+            id: 'eunha.status_feed.show_more_of_thread',
+            defaultMessage: 'Show {count, plural, one {# more post} other {# more posts}} in this thread',
+          },
+          { count },
+        )}
+      </Link>
+    </div>
   )
 }

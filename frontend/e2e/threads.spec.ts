@@ -72,3 +72,30 @@ test("a post's page draws the focused post the way X does", async ({ page }) => 
   // Its time is given in full under it, not as a relative time beside the name.
   await expect(focused.locator('time')).toHaveText(/2026/)
 })
+
+test('a long thread shows its first and newest posts, and the way to the rest', async ({ page }) => {
+  await home(page, [post('14', '13', 0), post('13', '12', 0), post('12', '11', 0), post('11', '10', 0), post('10', null, 1)])
+  await expect(page.getByText('post 14')).toBeVisible()
+  await expect(page.getByText('post 12')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Show 3 more posts in this thread' })).toBeVisible()
+})
+
+test('a reply comes under the post it answers', async ({ page }) => {
+  const bob = { ...account, id: '2', username: 'bob', acct: 'bob', display_name: 'Bob' }
+  const theirs = { ...post('20', null, 1), account: bob, content: '<p>the question</p>' }
+  const reply = { ...post('10', '20', 0), in_reply_to_account_id: '2' }
+  await page.route((url) => url.pathname === '/api/v1/statuses', (r) => r.fulfill({ json: [theirs] }))
+  await home(page, [reply])
+  await expect(page.getByText('the question')).toBeVisible()
+  await expect(page.locator('[data-post]').filter({ hasText: 'the question' }).locator('[data-thread-line]')).toHaveCount(1)
+})
+
+test('a thread whose start is not loaded starts from its first post', async ({ page }) => {
+  await page.route('**/api/v1/statuses/12/context', (r) =>
+    r.fulfill({ json: { ancestors: [post('10', null, 1), post('11', '10', 1)], descendants: [] } }),
+  )
+  await home(page, [post('12', '11', 0)])
+  await expect(page.getByText('post 12')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Show 1 more post in this thread' })).toBeVisible()
+  await expect(page.getByText('post 11')).toHaveCount(0)
+})
