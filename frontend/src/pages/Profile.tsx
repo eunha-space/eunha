@@ -1419,50 +1419,47 @@ export default function Profile() {
               />
             </div>
           )}
-          {/* The buttons sit beside the name where there is room for both and
-              wrap under it where there is not: a phone held upright, or a pane
-              of the advanced layout, would otherwise leave the name and handle a
-              column a few letters wide beside four buttons. The name side wraps
-              them once it would get less than its basis, room for the avatar and
-              about 12rem of handle. */}
-          <div className="mt-4 flex flex-wrap items-start gap-x-4 gap-y-3">
-            <div className="flex min-w-0 grow basis-68 items-start gap-4">
-              <div className="flex flex-col items-center gap-1">
-                <Avatar className="size-16" {...avatar.hover}>
-                  <AvatarImage src={avatar.src} alt="" />
-                  <AvatarFallback>
-                    {(account.displayName || account.username).slice(0, 1).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-              </div>
-              <div className="min-w-0 flex-1 pt-1">
-                <div className="text-xl leading-tight font-bold">
-                  <DisplayName account={account} />
-                </div>
-                <div className="text-muted-foreground flex items-center gap-0.5 text-sm">
-                  <HandleText acct={account.acct} />
-                  <CopyHandleButton acct={account.acct} />
-                </div>
-              </div>
-            </div>
+          {/* The buttons share the avatar's row, at its foot, and the name and
+              handle get the whole width under it, as on X and in Mastodon's
+              apps. Beside the name, four buttons left a phone (or a pane of
+              the advanced layout) a column a few letters wide for the handle;
+              wrapped under it, they took a row of their own and left most of
+              it empty. The avatar's row has room for them at every width. */}
+          <div className="mt-4 flex items-end justify-between gap-4">
+            <Avatar className="size-16 shrink-0" {...avatar.hover}>
+              <AvatarImage src={avatar.src} alt="" />
+              <AvatarFallback>
+                {(account.displayName || account.username).slice(0, 1).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
             {(isSelf || !token || !!actionsMenu || signedInOther) && (
-              <div className="ml-auto flex items-start gap-4">
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                 {isSelf && (
-                  <div className="flex flex-col items-end gap-2">
+                  <>
                     <Button size="sm" variant="outline" onClick={() => setEditingProfile(true)}>
                       <Pencil /> {t({ id: 'account.edit_profile', defaultMessage: 'Edit profile' })}
                     </Button>
-                    <Button
-                      render={<Link to="/follow-requests" className="no-underline" />}
-                      size="sm"
-                      variant="outline"
-                    >
-                      <UserPlus /> {t({ id: 'column.follow_requests', defaultMessage: 'Follow requests' })}
-                    </Button>
-                  </div>
+                    {/* An icon, so that it fits beside "Edit profile" on a
+                        phone in every language. */}
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            render={<Link to="/follow-requests" className="no-underline" />}
+                            size="sm"
+                            variant="outline"
+                            aria-label={t({ id: 'column.follow_requests', defaultMessage: 'Follow requests' })}
+                          />
+                        }
+                      >
+                        <UserPlus />
+                      </TooltipTrigger>
+                      <TooltipContent>{t({ id: 'column.follow_requests', defaultMessage: 'Follow requests' })}</TooltipContent>
+                    </Tooltip>
+                  </>
                 )}
                 {!token && !isSelf && (
-                  <div className="flex items-center gap-2">
+                  <>
                     <Button
                       size="sm"
                       onClick={() =>
@@ -1476,62 +1473,69 @@ export default function Profile() {
                       {t({ id: 'account.follow', defaultMessage: 'Follow' })}
                     </Button>
                     {actionsMenu}
-                  </div>
+                  </>
                 )}
                 {!signedInOther && (token || isSelf) && actionsMenu}
                 {signedInOther && rel && (
-                  <div className="flex flex-col items-end gap-2">
-                    <div className="flex items-center gap-2">
-                      <Button
-                        ref={followGlide}
-                        size="sm"
-                        variant={rel.following || rel.requested ? 'outline' : 'default'}
-                        onClick={toggleFollow}
-                        disabled={relationshipBusy}
-                        aria-busy={followBusy || followSettling}
-                        title={rel.requested && !rel.following ? t({ id: 'eunha.profile.withdraw_follow_request', defaultMessage: 'Withdraw follow request' }) : undefined}
-                      >
-                        <FollowButtonIcon busy={followBusy || followSettling} requested={rel.requested && !rel.following} />
-                        <FollowLabel text={followLabel} />
-                      </Button>
-                      {!rel.blocking && (
-                        <>
-                          <ProfileIconAction
-                            label={t({ id: 'account.menu.mention', defaultMessage: 'Mention' })}
-                            onClick={() => openCompose({ mention: account })}
-                          >
-                            <AtSign />
-                          </ProfileIconAction>
-                          <ProfileIconAction
-                            label={t({ id: 'account.menu.message', defaultMessage: 'Message' })}
-                            onClick={() => navigate(`/messages/@${account.acct}`, { state: { account } })}
-                          >
-                            <MessageCircle />
-                          </ProfileIconAction>
-                        </>
-                      )}
-                      {actionsMenu}
-                    </div>
-                    {rel.muting && (
-                      <p className="text-muted-foreground max-w-64 text-right text-xs">
-                        {t({ id: 'eunha.profile.muted_their_posts_are_hidden_from_2', defaultMessage: 'Muted — their posts are hidden from your timelines. They can still mention you and react to your posts.' })}
-                      </p>
+                  <>
+                    <Button
+                      ref={followGlide}
+                      size="sm"
+                      variant={rel.following || rel.requested ? 'outline' : 'default'}
+                      onClick={toggleFollow}
+                      disabled={relationshipBusy}
+                      aria-busy={followBusy || followSettling}
+                      title={rel.requested && !rel.following ? t({ id: 'eunha.profile.withdraw_follow_request', defaultMessage: 'Withdraw follow request' }) : undefined}
+                    >
+                      <FollowButtonIcon busy={followBusy || followSettling} requested={rel.requested && !rel.following} />
+                      <FollowLabel text={followLabel} />
+                    </Button>
+                    {!rel.blocking && (
+                      <>
+                        <ProfileIconAction
+                          label={t({ id: 'account.menu.mention', defaultMessage: 'Mention' })}
+                          onClick={() => openCompose({ mention: account })}
+                        >
+                          <AtSign />
+                        </ProfileIconAction>
+                        <ProfileIconAction
+                          label={t({ id: 'account.menu.message', defaultMessage: 'Message' })}
+                          onClick={() => navigate(`/messages/@${account.acct}`, { state: { account } })}
+                        >
+                          <MessageCircle />
+                        </ProfileIconAction>
+                      </>
                     )}
-                    {rel.blocking && (
-                      <p className="text-muted-foreground max-w-64 text-right text-xs">
-                        {t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or_2', defaultMessage: 'Blocked — they cannot follow you or see your posts, and you will not see theirs.' })}
-                      </p>
-                    )}
-                    {rel.blockedBy && !rel.blocking && (
-                      <p className="text-muted-foreground max-w-64 text-right text-xs">
-                        {t({ id: 'eunha.profile.this_account_has_blocked_you', defaultMessage: 'This account has blocked you.' })}
-                      </p>
-                    )}
-                  </div>
+                    {actionsMenu}
+                  </>
                 )}
               </div>
             )}
           </div>
+          <div className="mt-3 min-w-0">
+            <div className="text-xl leading-tight font-bold">
+              <DisplayName account={account} />
+            </div>
+            <div className="text-muted-foreground flex items-center gap-0.5 text-sm">
+              <HandleText acct={account.acct} />
+              <CopyHandleButton acct={account.acct} />
+            </div>
+          </div>
+          {signedInOther && rel?.muting && (
+            <p className="text-muted-foreground mt-2 text-xs">
+              {t({ id: 'eunha.profile.muted_their_posts_are_hidden_from_2', defaultMessage: 'Muted — their posts are hidden from your timelines. They can still mention you and react to your posts.' })}
+            </p>
+          )}
+          {signedInOther && rel?.blocking && (
+            <p className="text-muted-foreground mt-2 text-xs">
+              {t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or_2', defaultMessage: 'Blocked — they cannot follow you or see your posts, and you will not see theirs.' })}
+            </p>
+          )}
+          {signedInOther && rel?.blockedBy && !rel.blocking && (
+            <p className="text-muted-foreground mt-2 text-xs">
+              {t({ id: 'eunha.profile.this_account_has_blocked_you', defaultMessage: 'This account has blocked you.' })}
+            </p>
+          )}
           {token && rel && !isSelf && (
             <PrivateNote accountId={account.id} token={token} note={rel.note ?? ''}
               draft={noteDraft} onDraft={setNoteDraft} onSaved={setRel} />

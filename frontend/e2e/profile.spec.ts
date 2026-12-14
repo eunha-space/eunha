@@ -591,12 +591,10 @@ test('the header and avatar are changed in the edit profile dialog', async ({ pa
 
 // Beside four buttons on a phone, the name and handle used to get a column a
 // few letters wide, and a remote handle broke mid-word over two or three
-// lines. The buttons now wrap under the name where both do not fit, and stay
-// beside it where they do.
-for (const { width, wraps } of [
-  { width: 390, wraps: true },
-  { width: 1280, wraps: false },
-]) {
+// lines; wrapped under the name, the buttons took a row of their own. They
+// now share the avatar's row at every width, and the handle has the whole
+// width under it.
+for (const width of [390, 1280]) {
   test(`a remote handle stays on one line at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await page.addInitScript(() => {
@@ -631,14 +629,14 @@ for (const { width, wraps } of [
     const handle = page.getByText('@tirr@mitir.social', { exact: true })
     const handleBox = (await handle.boundingBox())!
     const buttonBox = (await following.boundingBox())!
+    const avatarBox = (await page.locator('.page-frame [data-slot="avatar"]').first().boundingBox())!
 
     // One line of `text-sm` is 20px.
     expect(handleBox.height).toBeLessThan(30)
     expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(width)
-    if (wraps) {
-      expect(buttonBox.y).toBeGreaterThanOrEqual(handleBox.y + handleBox.height)
-    } else {
-      expect(buttonBox.y).toBeLessThan(handleBox.y)
-    }
+    // Beside the avatar, above the name.
+    expect(buttonBox.y).toBeGreaterThanOrEqual(avatarBox.y)
+    expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(avatarBox.y + avatarBox.height + 1)
+    expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(handleBox.y)
   })
 }
