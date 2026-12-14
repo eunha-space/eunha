@@ -76,7 +76,7 @@ import {
 import { MediaAttachments } from '@/components/media-attachments.tsx'
 import { Poll } from '@/components/poll.tsx'
 import { QuotedStatus } from '@/components/quoted-post.tsx'
-import { RelativeTime } from '@/components/relative-time.tsx'
+import { exactTime, RelativeTime } from '@/components/relative-time.tsx'
 import { AnimateEmoji, DisplayName, EmojiText } from '@/components/emoji.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
@@ -256,6 +256,14 @@ const VISIBILITY: Record<
   unlisted: { Icon: LockOpen, get label() { return t({ id: 'collections.visibility_unlisted', defaultMessage: 'Unlisted' }) } },
   private: { Icon: Lock, get label() { return t({ id: 'mastodon.statuses.quote_policies.followers', defaultMessage: 'Followers only' }) } },
   direct: { Icon: AtSign, get label() { return t({ id: 'eunha.status_card.direct_message', defaultMessage: 'Direct message' }) } },
+}
+
+// "6:24 PM · Dec 14, 2026", as X dates the post a page is about.
+function postedAt(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  const locale = currentLocale()
+  return `${new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(date)} · ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date)}`
 }
 
 function VisibilityIcon({ v }: { v: mastodon.v1.StatusVisibility }) {
@@ -797,8 +805,10 @@ export function StatusCard({
         )}
         {/* The avatar has a column of its own and everything else of the
             post is indented past it, as on X, so a thread's avatars line up
-            and a line can join them. */}
-        <div className="flex gap-3">
+            and a line can join them. The focused post of a thread keeps only
+            its names beside the avatar, and its text and the rest run the
+            full width under them, as X draws the post a page is about. */}
+        <div className={detailed ? 'grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3' : 'flex gap-3'}>
           <div className="relative flex w-10 shrink-0 flex-col items-center">
             <AccountLink account={status.account} className="shrink-0" {...avatar.hover}>
               <Avatar size="lg">
@@ -816,15 +826,27 @@ export function StatusCard({
               />
             )}
           </div>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="@container flex items-start gap-2 text-sm">
+          <div
+            className={
+              detailed
+                ? 'contents [&>*]:mb-2 [&>*:last-child]:mb-0 [&>*:not(:first-child)]:col-span-2'
+                : 'min-w-0 flex-1 space-y-1.5'
+            }
+          >
+            <div className={cn('@container flex items-start gap-2 text-sm', detailed && 'min-h-10 items-center')}>
               {/* Name and handle sit on one line where there is room for one, and
                   stack where there is not. A pane in the advanced layout is 24rem
                   wide, which is narrow enough that a long name and a remote handle
                   between them leave the time and the menu nothing to sit in; the
                   same is true of a phone held upright. Both names truncate either
                   way, so neither can push the meta off the end of the row. */}
-              <div className="@[22rem]:flex-row @[22rem]:items-center @[22rem]:gap-2 @[22rem]:leading-normal flex min-w-0 flex-col leading-tight">
+              <div
+                className={cn(
+                  'flex min-w-0 flex-col leading-tight',
+                  // The focused post stacks them always, as X does.
+                  !detailed && '@[22rem]:flex-row @[22rem]:items-center @[22rem]:gap-2 @[22rem]:leading-normal',
+                )}
+              >
                 <AccountLink
                   account={status.account}
                   className="truncate font-semibold no-underline hover:underline"
@@ -836,11 +858,16 @@ export function StatusCard({
                 </span>
               </div>
               <div className="text-muted-foreground ml-auto flex shrink-0 items-center gap-1 text-xs">
-                <VisibilityIcon v={status.visibility} />
-                <Link to={threadPath} className="no-underline hover:underline">
-                  <RelativeTime value={status.createdAt} />
-                </Link>
-                {status.editedAt && (
+                {/* The focused post gives its time in full under it. */}
+                {!detailed && (
+                  <>
+                    <VisibilityIcon v={status.visibility} />
+                    <Link to={threadPath} className="no-underline hover:underline">
+                      <RelativeTime value={status.createdAt} />
+                    </Link>
+                  </>
+                )}
+                {!detailed && status.editedAt && (
                   // The marker has always been here; until now it was the end of
                   // the story rather than a way to read what changed.
                   <Link
@@ -991,7 +1018,10 @@ export function StatusCard({
                     <PostContent
                       key={status.id}
                       whole={detailed}
-                      className="status-content rich-text text-sm [&_a]:font-medium [&_a]:text-primary [&_a]:underline"
+                      className={cn(
+                        'status-content rich-text [&_a]:font-medium [&_a]:text-primary [&_a]:underline',
+                        detailed ? 'text-base' : 'text-sm',
+                      )}
                       html={content}
                       emojis={status.emojis}
                     />
@@ -1061,6 +1091,29 @@ export function StatusCard({
                   </div>
                 )}
               </>
+            )}
+            {detailed && (
+              // Where X puts the moment a post was made on its own page: under
+              // the post, in full, with a rule before the buttons.
+              <p className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 border-b pb-3 text-sm">
+                <time dateTime={status.createdAt} title={exactTime(new Date(status.createdAt))}>
+                  {postedAt(status.createdAt)}
+                </time>
+                <span aria-hidden>·</span>
+                <VisibilityIcon v={status.visibility} />
+                {status.editedAt && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <Link
+                      to={`${threadPath}/history`}
+                      title={t({ id: 'eunha.status_card.show_edit_history', defaultMessage: 'Show edit history' })}
+                      className="text-muted-foreground no-underline hover:underline"
+                    >
+                      {t({ id: 'eunha.status_card.edited', defaultMessage: '(edited)' })}
+                    </Link>
+                  </>
+                )}
+              </p>
             )}
             <ReactionBar
               status={status}

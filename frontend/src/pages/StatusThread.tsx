@@ -222,11 +222,9 @@ export default function StatusThread() {
             {ancestors.map((s, i) =>
               render(s, false, (ancestors[i + 1] ?? status)?.inReplyToId === s.id),
             )}
-            {status && (
-              // Full width, as the posts around it are, so its avatar stays
-              // on the line that leads into it.
-              <div className="ring-primary/40 ring-2 ring-inset">{render(status, true)}</div>
-            )}
+            {/* The focused post needs no frame: X marks it by its larger
+                text and the full date under it. */}
+            {status && render(status, true)}
           </div>
           {/* Replies come in runs: a reply to the post just above it joins
               that post's run, with a line between them and no rule. */}

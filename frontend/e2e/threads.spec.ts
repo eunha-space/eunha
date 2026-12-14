@@ -49,3 +49,26 @@ test("a thread's posts are joined by a line between their avatars", async ({ pag
   await expect(page.locator('[data-thread-line]')).toHaveCount(2)
   await expect(page.locator('[data-post]').filter({ hasText: 'post 12' }).locator('[data-thread-line]')).toHaveCount(0)
 })
+
+test("a post's page draws the focused post the way X does", async ({ page }) => {
+  await page.route('**/api/v1/statuses/11', (r) => r.fulfill({ json: post('11', '10', 0) }))
+  await page.route('**/api/v1/statuses/11/context', (r) =>
+    r.fulfill({ json: { ancestors: [post('10', null, 1)], descendants: [] } }),
+  )
+  await page.goto('/@alice/11')
+  const above = page.locator('[data-post]').filter({ hasText: 'post 10' })
+  const focused = page.locator('[data-post]').filter({ hasText: 'post 11' })
+  await expect(focused).toBeVisible()
+  // The post above leads into the focused one by a line between avatars.
+  await expect(above.locator('[data-thread-line]')).toHaveCount(1)
+
+  const left = async (post: typeof above, selector: string) =>
+    (await post.locator(selector).first().boundingBox())!.x
+  // A post's text is indented past its avatar; the focused post's runs the
+  // full width, from under its avatar.
+  expect(await left(above, '.status-content')).toBeGreaterThan(await left(above, '[data-slot="avatar"]') + 40)
+  expect(Math.abs((await left(focused, '.status-content')) - (await left(focused, '[data-slot="avatar"]')))).toBeLessThan(2)
+
+  // Its time is given in full under it, not as a relative time beside the name.
+  await expect(focused.locator('time')).toHaveText(/2026/)
+})
