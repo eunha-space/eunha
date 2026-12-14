@@ -82,9 +82,15 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         run: pnpm install --frozen-lockfile && pnpm run build
 
+      # Incremental on the self-hosted runner, whose target/ survives: rustc
+      # then recompiles only the parts of eunha a commit changed. On an M5,
+      # eunha alone took 166 s to build from scratch and 9 s after a one-line
+      # edit. Incremental release code is a little slower, from the 256
+      # codegen units it implies; a hosted runner keeps nothing to reuse.
       - name: Build eunha
         env:
           EUNHA_EMBED_FRONTEND: "1"
+          CARGO_PROFILE_RELEASE_INCREMENTAL: ${{ runner.environment == 'github-hosted' && 'false' || 'true' }}
         run: cargo build --release --locked --bin eunha
 
       # Anything outside the OS would have to be installed on the host at the
