@@ -588,3 +588,57 @@ test('the header and avatar are changed in the edit profile dialog', async ({ pa
   expect(sent).toEqual(['PATCH avatar', 'DELETE header', 'PATCH profile'])
   await expect(page.locator('.page-frame img[src$="/header.svg"]')).toHaveCount(0)
 })
+
+// Beside four buttons on a phone, the name and handle used to get a column a
+// few letters wide, and a remote handle broke mid-word over two or three
+// lines. The buttons now wrap under the name where both do not fit, and stay
+// beside it where they do.
+for (const { width, wraps } of [
+  { width: 390, wraps: true },
+  { width: 1280, wraps: false },
+]) {
+  test(`a remote handle stays on one line at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.addInitScript(() => {
+      localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+      localStorage.setItem('eunha:active-account', '1')
+    })
+    const remote = {
+      ...account,
+      id: '4',
+      acct: 'tirr@mitir.social',
+      username: 'tirr',
+      display_name: 'Tirr',
+      url: 'https://mitir.social/@tirr',
+      uri: 'https://mitir.social/users/tirr',
+    }
+    await page.route('**/api/v1/accounts/lookup**', (route) =>
+      route.fulfill({ json: remote }),
+    )
+    await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+      route.fulfill({ json: { ...account, id: '1', username: 'alice', acct: 'alice' } }),
+    )
+    await page.route('**/api/v1/accounts/relationships**', (route) =>
+      route.fulfill({ json: [{ ...relationship(false), id: '4' }] }),
+    )
+    await page.route('**/api/v1/accounts/4/statuses**', (route) =>
+      route.fulfill({ json: [] }),
+    )
+
+    await page.goto('/@tirr@mitir.social')
+    const following = page.getByRole('button', { name: 'Following' })
+    await expect(following).toBeVisible()
+    const handle = page.getByText('@tirr@mitir.social', { exact: true })
+    const handleBox = (await handle.boundingBox())!
+    const buttonBox = (await following.boundingBox())!
+
+    // One line of `text-sm` is 20px.
+    expect(handleBox.height).toBeLessThan(30)
+    expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(width)
+    if (wraps) {
+      expect(buttonBox.y).toBeGreaterThanOrEqual(handleBox.y + handleBox.height)
+    } else {
+      expect(buttonBox.y).toBeLessThan(handleBox.y)
+    }
+  })
+}
