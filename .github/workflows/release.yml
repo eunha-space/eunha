@@ -27,14 +27,15 @@ on:
 permissions:
   contents: read
 
-# One build at a time: the control plane deploys the newest successful build,
-# so an older one is wasted once a newer commit arrives. On the self-hosted
-# runner (RELEASE_RUNS_ON set) a newer push cancels the build in progress, as
-# a build there is short; on GitHub's runners a build already running
-# finishes, so a run of pushes cannot keep every 15-minute build from ending.
+# One build at a time, and a build already running finishes: the control
+# plane deploys the newest successful build, and a build that changes eunha
+# takes half an hour even on the self-hosted runner, so cancelling it for each
+# newer push let a run of pushes keep every build from ending (on
+# 2026-12-14, none ended for seven hours). A newer push waits, and replaces
+# any push still waiting, so the next build is of the newest commit.
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: ${{ vars.RELEASE_RUNS_ON != '' }}
+  cancel-in-progress: false
 
 jobs:
   macos-arm64:
