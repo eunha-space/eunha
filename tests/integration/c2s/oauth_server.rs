@@ -944,3 +944,35 @@ async fn the_web_app_signs_in_without_being_asked_to_authorize() {
     let token: Value = token.json().await.unwrap();
     assert_eq!(token["scope"], scopes);
 }
+
+/// The web app asks whether the browser is signed in to the account pages,
+/// whose cookie it can't read, to sign itself in after a sign-in there.
+#[tokio::test]
+async fn the_web_app_hears_whether_the_browser_is_signed_in() {
+    let ctx = TestContext::new("oauth-web-app-session").await;
+    let session = |cookie: Option<String>| {
+        let ctx = &ctx;
+        async move {
+            let mut request = ctx
+                .api
+                .http
+                .get(ctx.api.url("/api/eunha/v1/web_app/session"))
+                .header("host", &ctx.api.host);
+            if let Some(cookie) = cookie {
+                request = request.header("cookie", cookie);
+            }
+            let resp = request.send().await.unwrap();
+            assert_eq!(resp.status(), StatusCode::OK);
+            assert_eq!(resp.headers()["cache-control"], "no-store");
+            resp.json::<Value>().await.unwrap()
+        }
+    };
+    assert_eq!(session(None).await["signed_in"], false);
+    let cookie =
+        crate::helpers::account_session_cookie(&ctx.api, "alice@test.invalid", PASSWORD).await;
+    assert_eq!(session(Some(cookie)).await["signed_in"], true);
+    assert_eq!(
+        session(Some("account_session=not-a-session".into())).await["signed_in"],
+        false
+    );
+}

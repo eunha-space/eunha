@@ -31,6 +31,7 @@ pub fn router() -> Router {
         )
         .route("/api/eunha/v1/invite_tree", get(invite_tree::invite_tree))
         .route("/api/eunha/v1/web_app", get(web_app::show))
+        .route("/api/eunha/v1/web_app/session", get(web_app::session))
         .route(
             "/api/eunha/v1/terms_of_service/interstitial",
             get(terms_of_service::show).delete(terms_of_service::dismiss),

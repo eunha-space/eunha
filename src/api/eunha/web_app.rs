@@ -85,3 +85,26 @@ pub async fn show(state: AppState) -> AppResult<Json<WebApp>> {
         scopes: SCOPES.to_owned(),
     }))
 }
+
+#[derive(Debug, Serialize)]
+pub struct Session {
+    pub signed_in: bool,
+}
+
+/// GET /api/eunha/v1/web_app/session: whether this browser is signed in to
+/// the account pages (`account_session`, which is `HttpOnly`), so that the
+/// web app, holding no token, signs itself in too. A sign-in through the
+/// provider or with a password lands on the web app with that session only;
+/// Mastodon's web client is that session. Never cached: it is the browser's.
+pub async fn session(
+    state: AppState,
+    headers: axum::http::HeaderMap,
+) -> impl axum::response::IntoResponse {
+    let signed_in = crate::api::account::signed_in_user(&headers, &state)
+        .await
+        .is_some();
+    (
+        [(axum::http::header::CACHE_CONTROL, "no-store")],
+        Json(Session { signed_in }),
+    )
+}

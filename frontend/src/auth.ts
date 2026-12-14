@@ -15,6 +15,7 @@ const ACTIVE_ACCOUNT_KEY = 'eunha:active-account'
 const ACCOUNTS_KEY = 'eunha:accounts'
 const RETURN_PATH_KEY = 'eunha:return-path'
 const VERIFIER_KEY = 'eunha:code-verifier'
+const RESUME_KEY = 'eunha:resume-session'
 
 export interface SavedAccount {
   token: string
@@ -208,6 +209,28 @@ export async function beginLogin(addAccount = false, returnPath?: string) {
 
 // Where to go once signed in: the page that asked for it, which is always one
 // of this site's own paths, or home.
+// Signed in on this browser's account pages but holding no token here, as
+// after signing in through the provider or with a password, which land on
+// the web app: sign in here too, back to this page. The instance's own app is
+// answered at once, so it is a redirect there and back, not a page to answer.
+// Once a tab, so a sign-in that cannot finish (the account must confirm its
+// address, say) is not started again on every page.
+export async function resumeSession(): Promise<boolean> {
+  if (getToken() || sessionStorage.getItem(RESUME_KEY)) return false
+  if (window.location.pathname.startsWith('/auth/')) return false
+  const session = await fetch('/api/eunha/v1/web_app/session', {
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+  })
+    .then((res) => (res.ok ? res.json() : null))
+    .catch(() => null) as { signed_in?: boolean } | null
+  if (!session?.signed_in) return false
+  sessionStorage.setItem(RESUME_KEY, '1')
+  const { pathname, search, hash } = window.location
+  await beginLogin(false, pathname + search + hash)
+  return true
+}
+
 export function takeReturnPath(): string {
   const path = sessionStorage.getItem(RETURN_PATH_KEY)
   sessionStorage.removeItem(RETURN_PATH_KEY)

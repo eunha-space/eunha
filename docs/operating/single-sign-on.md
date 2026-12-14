@@ -63,7 +63,9 @@ checks the ID token, and asks the provider's user info endpoint who signed
 in. A started sign-in waits ten minutes, in Redis, for its callback. The
 browser goes on to where it was going, or to `/`, the web client, when it
 was going nowhere, such as from a link to `/auth/sign_in` on the provider's
-site; an account whose address is not confirmed goes to `/auth/setup`.
+site, where the web client signs itself in with the session (see
+[accounts](./accounts.md)); an account whose address is not confirmed goes
+to `/auth/setup`.
 
 With `only`, the button is all the pages show, and nobody signs up here, by
 the form or the API. With `one_click` as well, signing in skips the page

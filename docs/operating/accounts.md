@@ -210,6 +210,14 @@ each code its own with PKCE (`S256`). Served from another origin, as on a
 development server, the web app registers an app of its own from the browser
 instead, which the page asks the person to authorize.
 
+A browser signed in to the account pages is signed in to the web app as well,
+as Mastodon's web client is that session. Signing in through the provider or
+with a password signs in the account pages; the web app, holding no token
+there, asks `GET /api/eunha/v1/web_app/session` (`{"signed_in": true}`, never
+cached) and signs itself in through the instance's own app, a redirect there
+and back. It tries once a tab, so a sign-in that can't finish, such as for an
+address not yet confirmed, doesn't start again on every page.
+
 `prompt=login` asks for a fresh sign-in: a browser already signed in is asked to
 log out and continue, and the page goes on once a session has begun since it
 asked. `prompt=create` does the same, and a signed-out browser goes to the

@@ -103,7 +103,7 @@ import { ComposeModalProvider } from './components/compose-modal.tsx'
 import { KeyboardShortcuts } from '@/components/keyboard-shortcuts.tsx'
 import { InteractionDialogProvider } from './components/interaction-dialog.tsx'
 import { Toaster } from './components/ui/sonner.tsx'
-import { getToken } from './auth.ts'
+import { getToken, resumeSession } from './auth.ts'
 import { loadMe } from './me.ts'
 import { loadReadingPreferences } from './reading-preferences.ts'
 import { NavigationScroll } from './components/navigation-scroll.tsx'
@@ -290,6 +290,10 @@ function Root() {
 }
 
 const router = createBrowserRouter([{ element: <Root />, children: routes }])
+
+// Signed in on the account pages but not here (after single sign-on, say):
+// the web app signs itself in, leaving this page for a moment.
+void resumeSession()
 
 // The interface language's messages load before the first render, so the
 // page never paints in English on its way to another language.
