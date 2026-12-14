@@ -28,6 +28,11 @@ struct Provider {
     claims: serde_json::Value,
     nonce: String,
     challenge: String,
+    /// The key ID tokens are signed with, the only one the keys list.
+    kid: String,
+    key: Option<rsa::RsaPrivateKey>,
+    /// How many times the keys were fetched.
+    jwks_fetches: usize,
 }
 
 type Shared = Arc<Mutex<Provider>>;
@@ -37,9 +42,33 @@ struct FakeProvider {
     shared: Shared,
 }
 
-fn jwt(key: &rsa::RsaPrivateKey, claims: &serde_json::Value) -> String {
+fn new_key() -> rsa::RsaPrivateKey {
+    let (pem, _) = ojak::sig::signature::generate_rsa_keypair(&mut rand::rand_core::UnwrapErr(
+        rand::rngs::SysRng,
+    ))
+    .unwrap();
+    rsa::RsaPrivateKey::from_pkcs8_pem(&pem).unwrap()
+}
+
+impl FakeProvider {
+    /// Sign with a new key from now on, and list only it.
+    fn rotate(&self, kid: &str) {
+        let mut shared = self.shared.lock().unwrap();
+        shared.kid = kid.to_owned();
+        shared.key = Some(new_key());
+    }
+
+    fn jwks_fetches(&self) -> usize {
+        self.shared.lock().unwrap().jwks_fetches
+    }
+}
+
+fn jwt(key: &rsa::RsaPrivateKey, kid: &str, claims: &serde_json::Value) -> String {
     use rsa::signature::{SignatureEncoding as _, Signer as _};
-    let header = B64.encode(br#"{"alg":"RS256","typ":"JWT","kid":"k1"}"#);
+    let header = B64.encode(
+        serde_json::to_vec(&serde_json::json!({ "alg": "RS256", "typ": "JWT", "kid": kid }))
+            .unwrap(),
+    );
     let payload = B64.encode(serde_json::to_vec(claims).unwrap());
     let input = format!("{header}.{payload}");
     let signer = rsa::pkcs1v15::SigningKey::<sha2::Sha256>::new(key.clone());
@@ -50,25 +79,15 @@ fn jwt(key: &rsa::RsaPrivateKey, claims: &serde_json::Value) -> String {
 }
 
 async fn spawn_provider() -> FakeProvider {
-    let (pem, _) = ojak::sig::signature::generate_rsa_keypair(&mut rand::rand_core::UnwrapErr(
-        rand::rngs::SysRng,
-    ))
-    .unwrap();
-    let key = rsa::RsaPrivateKey::from_pkcs8_pem(&pem).unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let issuer = format!("http://{}", listener.local_addr().unwrap());
     let shared: Shared = Arc::new(Mutex::new(Provider {
         issuer: issuer.clone(),
+        kid: "k1".into(),
+        key: Some(new_key()),
         ..Default::default()
     }));
 
-    let public = rsa::RsaPublicKey::from(&key);
-    let jwks = serde_json::json!({ "keys": [{
-        "kty": "RSA", "use": "sig", "alg": "RS256", "kid": "k1",
-        "n": B64.encode(public.n().to_bytes_be()),
-        "e": B64.encode(public.e().to_bytes_be()),
-    }]});
-    let token_key = key;
     let app = Router::new()
         .route(
             "/.well-known/openid-configuration",
@@ -86,14 +105,25 @@ async fn spawn_provider() -> FakeProvider {
                 }))
             }),
         )
-        .route("/jwks", get(move || async move { Json(jwks) }))
+        .route(
+            "/jwks",
+            get(|State(shared): State<Shared>| async move {
+                let mut provider = shared.lock().unwrap();
+                provider.jwks_fetches += 1;
+                let public = rsa::RsaPublicKey::from(provider.key.as_ref().unwrap());
+                Json(serde_json::json!({ "keys": [{
+                    "kty": "RSA", "use": "sig", "alg": "RS256", "kid": provider.kid,
+                    "n": B64.encode(public.n().to_bytes_be()),
+                    "e": B64.encode(public.e().to_bytes_be()),
+                }]}))
+            }),
+        )
         .route(
             "/token",
             post(
                 move |State(shared): State<Shared>,
                       headers: HeaderMap,
                       Form(form): Form<std::collections::HashMap<String, String>>| {
-                    let key = token_key.clone();
                     async move {
                         let basic = format!(
                             "Basic {}",
@@ -124,7 +154,8 @@ async fn spawn_provider() -> FakeProvider {
                             .unwrap()
                             .as_secs();
                         let id_token = jwt(
-                            &key,
+                            provider.key.as_ref().unwrap(),
+                            &provider.kid,
                             &serde_json::json!({
                                 "iss": provider.issuer,
                                 "aud": CLIENT_ID,
@@ -321,6 +352,45 @@ async fn test_signing_in_makes_links_and_renames_an_account() {
             .await
             .unwrap();
     assert_eq!(made, 0);
+}
+
+#[tokio::test]
+async fn test_a_rotated_key_is_fetched_again() {
+    let provider = spawn_provider().await;
+    let ctx = context("oidc-key-rotation", &provider, false).await;
+    let claims = serde_json::json!({
+        "sub": "rotating-uid",
+        "preferred_username": "rotating",
+        "email": "rotating@example.com",
+        "email_verified": true,
+    });
+
+    let first = sign_in(&ctx, &provider, claims.clone()).await;
+    assert_eq!(first.status(), StatusCode::FOUND);
+    assert_eq!(provider.jwks_fetches(), 1);
+
+    // The provider rotated its key within the hour the keys are kept: the
+    // same sign-in fetches them again and goes through.
+    provider.rotate("k2");
+    let rotated = sign_in(&ctx, &provider, claims.clone()).await;
+    assert_eq!(
+        rotated.status(),
+        StatusCode::FOUND,
+        "{:?}",
+        rotated.text().await
+    );
+    assert_eq!(provider.jwks_fetches(), 2);
+
+    // A known key needs no fetch.
+    let known = sign_in(&ctx, &provider, claims.clone()).await;
+    assert_eq!(known.status(), StatusCode::FOUND);
+    assert_eq!(provider.jwks_fetches(), 2);
+
+    // Right after one refetch, another unknown key waits for the next.
+    provider.rotate("k3");
+    let soon = sign_in(&ctx, &provider, claims).await;
+    assert_eq!(soon.status(), StatusCode::BAD_GATEWAY);
+    assert_eq!(provider.jwks_fetches(), 2);
 }
 
 #[tokio::test]

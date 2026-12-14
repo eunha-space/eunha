@@ -27,8 +27,9 @@ use axum::{
 };
 use openidconnect::{
     core::{CoreAuthenticationFlow, CoreClient, CoreGenderClaim, CoreProviderMetadata},
-    AccessTokenHash, AdditionalClaims, AuthorizationCode, ClientId, ClientSecret, CsrfToken,
-    IssuerUrl, Nonce, OAuth2TokenResponse, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope,
+    AccessTokenHash, AdditionalClaims, AuthorizationCode, ClaimsVerificationError, ClientId,
+    ClientSecret, CsrfToken, IssuerUrl, JsonWebKeySet, Nonce, OAuth2TokenResponse,
+    PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope, SignatureVerificationError,
     TokenResponse, UserInfoClaims,
 };
 use serde::{Deserialize, Serialize};
@@ -60,6 +61,9 @@ const STATE_COOKIE: &str = "oidc_state";
 const STATE_TTL_SECONDS: u64 = 600;
 /// How long a provider's discovery document and keys are kept.
 const METADATA_TTL: Duration = Duration::from_secs(3600);
+/// How long after one refetch of the provider's keys, for an ID token signed
+/// with a key they lacked, another waits.
+const KEYS_REFETCH_INTERVAL: Duration = Duration::from_secs(30);
 
 // ── The provider ───────────────────────────────────────────────────────────────
 
@@ -96,29 +100,63 @@ async fn send(
     Ok(answer)
 }
 
-static METADATA: LazyLock<Mutex<HashMap<String, (Instant, CoreProviderMetadata)>>> =
-    LazyLock::new(Default::default);
+/// A provider's discovery document and keys, as last fetched.
+struct Cached {
+    /// When the discovery document was fetched.
+    fetched: Instant,
+    /// When the keys were last fetched again for an unknown key.
+    refetched: Option<Instant>,
+    metadata: CoreProviderMetadata,
+}
+
+static METADATA: LazyLock<Mutex<HashMap<String, Cached>>> = LazyLock::new(Default::default);
 
 /// The provider's discovery document and keys, fetched at most hourly.
 async fn metadata(issuer: &str) -> anyhow::Result<CoreProviderMetadata> {
-    if let Some((at, metadata)) = METADATA.lock().unwrap().get(issuer) {
-        if at.elapsed() < METADATA_TTL {
-            return Ok(metadata.clone());
+    if let Some(cached) = METADATA.lock().unwrap().get(issuer) {
+        if cached.fetched.elapsed() < METADATA_TTL {
+            return Ok(cached.metadata.clone());
         }
     }
     let metadata =
         CoreProviderMetadata::discover_async(IssuerUrl::new(issuer.to_owned())?, &send).await?;
-    METADATA
-        .lock()
-        .unwrap()
-        .insert(issuer.to_owned(), (Instant::now(), metadata.clone()));
+    METADATA.lock().unwrap().insert(
+        issuer.to_owned(),
+        Cached {
+            fetched: Instant::now(),
+            refetched: None,
+            metadata: metadata.clone(),
+        },
+    );
     Ok(metadata)
 }
 
-/// Forget the provider's keys, so that the next sign-in fetches them again:
-/// after an ID token signed with a key they lacked.
-fn forget_metadata(issuer: &str) {
-    METADATA.lock().unwrap().remove(issuer);
+/// The provider's keys fetched again, after an ID token signed with a key
+/// they lacked: one the provider rotated in since they were fetched. Within
+/// `KEYS_REFETCH_INTERVAL` of the last refetch, the keys that one brought.
+async fn refetch_keys(issuer: &str) -> anyhow::Result<CoreProviderMetadata> {
+    let jwks_uri = match METADATA.lock().unwrap().get(issuer) {
+        Some(cached)
+            if cached
+                .refetched
+                .is_some_and(|at| at.elapsed() < KEYS_REFETCH_INTERVAL) =>
+        {
+            return Ok(cached.metadata.clone());
+        }
+        Some(cached) => Some(cached.metadata.jwks_uri().clone()),
+        None => None,
+    };
+    let Some(jwks_uri) = jwks_uri else {
+        return metadata(issuer).await;
+    };
+    let jwks = JsonWebKeySet::fetch_async(&jwks_uri, &send).await?;
+    let mut cache = METADATA.lock().unwrap();
+    let cached = cache
+        .get_mut(issuer)
+        .ok_or_else(|| anyhow::anyhow!("the provider's metadata was dropped"))?;
+    cached.metadata = cached.metadata.clone().set_jwks(jwks);
+    cached.refetched = Some(Instant::now());
+    Ok(cached.metadata.clone())
 }
 
 /// `OIDC_REDIRECT_URI`, or the callback on the web domain.
@@ -142,8 +180,11 @@ type Client = CoreClient<
 >;
 
 async fn client(state: &AppState) -> anyhow::Result<Client> {
+    client_from(state, metadata(&state.instance.oidc.issuer).await?)
+}
+
+fn client_from(state: &AppState, metadata: CoreProviderMetadata) -> anyhow::Result<Client> {
     let config = &state.instance.oidc;
-    let metadata = metadata(&config.issuer).await?;
     Ok(CoreClient::from_provider_metadata(
         metadata,
         ClientId::new(config.client_id.clone()),
@@ -429,7 +470,7 @@ async fn identify(state: &AppState, code: String, pending: &Pending) -> Result<I
         tracing::warn!(%error, "the OpenID Connect provider's answer was refused");
         Failure::Provider
     };
-    let client = client(state).await.map_err(|e| provider(&e))?;
+    let mut client = client(state).await.map_err(|e| provider(&e))?;
     let tokens = client
         .exchange_code(AuthorizationCode::new(code))
         .map_err(|e| provider(&e))?
@@ -438,15 +479,26 @@ async fn identify(state: &AppState, code: String, pending: &Pending) -> Result<I
         .await
         .map_err(|e| provider(&e))?;
     let id_token = tokens.id_token().ok_or_else(|| provider(&"no ID token"))?;
-    let verifier = client.id_token_verifier();
-    let claims = match id_token.claims(&verifier, &Nonce::new(pending.nonce.clone())) {
+    let nonce = Nonce::new(pending.nonce.clone());
+    let verified = id_token.claims(&client.id_token_verifier(), &nonce);
+    let claims = match verified {
         Ok(claims) => claims,
-        Err(error) => {
-            // A key the provider rotated in since the keys were fetched.
-            forget_metadata(&config.issuer);
-            return Err(provider(&error));
+        // Signed with a key the provider rotated in since its keys were
+        // fetched: fetch them again, and check the same ID token with them.
+        Err(ClaimsVerificationError::SignatureVerification(
+            SignatureVerificationError::NoMatchingKey | SignatureVerificationError::CryptoError(_),
+        )) => {
+            let metadata = refetch_keys(&config.issuer)
+                .await
+                .map_err(|e| provider(&e))?;
+            client = client_from(state, metadata).map_err(|e| provider(&e))?;
+            id_token
+                .claims(&client.id_token_verifier(), &nonce)
+                .map_err(|e| provider(&e))?
         }
+        Err(error) => return Err(provider(&error)),
     };
+    let verifier = client.id_token_verifier();
     // `at_hash`, when the ID token has one, binds the access token to it.
     if let Some(expected) = claims.access_token_hash() {
         let signing = id_token

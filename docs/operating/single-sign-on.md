@@ -43,7 +43,12 @@ and uses PKCE (S256), a nonce, and HTTP Basic authentication at the token
 endpoint, so Mastodon's settings for each endpoint, the response type and
 mode, and the client authentication method are not read
 (`oidc-discovery-and-pkce-always` in `divergences.toml`). The discovery
-document and the provider's keys are kept for an hour.
+document and the provider's keys are kept for an hour. An ID token signed
+with a key they lack, one the provider rotated in since, has eunha fetch
+the keys from the `jwks_uri` again and check the same token with them, so
+the sign-in goes through. Another such refetch waits 30 seconds; an ID
+token that arrives in that time is checked with the keys the last one
+brought.
 
 
 Signing in
