@@ -491,7 +491,7 @@ function ProfileEditModal({
           className="hidden"
           onChange={onImageSelected('header')}
         />
-        <div className="bg-popover/90 sticky top-0 z-10 flex items-center gap-3 px-3 py-2 backdrop-blur">
+        <div className="bg-popover sticky top-0 z-10 flex items-center gap-3 px-3 py-2">
           <DialogClose
             disabled={busy}
             render={
