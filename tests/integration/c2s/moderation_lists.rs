@@ -291,6 +291,10 @@ async fn suggestions_are_mailed_confirmed_applied_and_dismissed() {
     let (url, _list) =
         list_server("#domain,#severity\nbad.example,suspend\nmeh.example,limit\n").await;
     subscribe(&ctx, &url, json!({"apply_conditions": "never"})).await;
+    // The digest's summary waits until it is due, as the admin digest tests
+    // have it: run at once, it raced the look at what is held below, and
+    // sometimes mailed and took the suggestions first.
+    ctx.state.jobs.set_mode(eunha::jobs::Mode::Durable);
     lists::run_scheduled(&ctx.state).await.unwrap();
 
     assert!(block_of(&ctx, "bad.example").await.is_none());
@@ -300,6 +304,7 @@ async fn suggestions_are_mailed_confirmed_applied_and_dismissed() {
         eunha::admin_digest::held(&ctx.state, alice).await,
         vec![eunha::admin_digest::Alert::ModerationSuggestions]
     );
+    ctx.state.jobs.set_mode(eunha::jobs::Mode::Immediate);
     let waiting = suggestions(&ctx).await;
     assert_eq!(waiting.as_array().unwrap().len(), 2);
     assert_eq!(waiting[0]["target_key"], "bad.example");
