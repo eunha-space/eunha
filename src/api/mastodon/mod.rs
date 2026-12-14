@@ -882,7 +882,9 @@ pub fn router() -> Router {
             "/api/v1/admin/settings",
             get(admin::get_admin_settings)
                 .put(admin::update_admin_settings)
-                .patch(admin::update_admin_settings),
+                .patch(admin::update_admin_settings)
+                // A settings page's uploads, as Mastodon's nginx takes them.
+                .layer(DefaultBodyLimit::max(crate::site_uploads::BODY_LIMIT)),
         )
         .route(
             "/api/v1/admin/site_uploads/{id}",

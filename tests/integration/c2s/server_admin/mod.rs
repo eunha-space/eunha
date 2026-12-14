@@ -583,6 +583,39 @@ async fn test_site_uploads() {
         "Validation failed: Favicon is invalid"
     );
 
+    // A camera's photo is larger than axum's default two megabytes.
+    let noisy = image::RgbImage::from_fn(1600, 1200, |x, y| {
+        let n = (x.wrapping_mul(2_654_435_761) ^ y.wrapping_mul(40_503)).rotate_left(x % 31);
+        image::Rgb([n as u8, (n >> 8) as u8, (n >> 16) as u8])
+    });
+    let mut big = std::io::Cursor::new(Vec::new());
+    noisy.write_to(&mut big, image::ImageFormat::Png).unwrap();
+    let big = big.into_inner();
+    assert!(big.len() > 4 * 1024 * 1024, "{}", big.len());
+    let form = reqwest::multipart::Form::new().part(
+        "mascot",
+        reqwest::multipart::Part::bytes(big)
+            .file_name("mascot.png")
+            .mime_str("image/png")
+            .unwrap(),
+    );
+    let settings = json_ok(
+        ctx.api
+            .http
+            .patch(ctx.api.url("/api/v1/admin/settings"))
+            .header("host", &ctx.api.host)
+            .bearer_auth(&ctx.alice_token)
+            .multipart(form)
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(
+        settings["mascot"]["meta"],
+        json!({"width": 1600, "height": 1200})
+    );
+
     let upload_id = thumbnail["id"].as_str().unwrap();
     json_ok(
         ctx.api

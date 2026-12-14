@@ -65,6 +65,16 @@ Paperclip stores it and rendered in Mastodon's styles: the thumbnail at
 size, the favicon at 16, 32 and 48 pixels.
 `DELETE /api/v1/admin/site_uploads/:id` removes one.
 
+A settings page's body may be up to 99 MB, as Mastodon's nginx configuration
+takes, so a camera's photo can be uploaded as it is. Each file is decoded
+once, on a blocking thread, turned upright as its Exif orientation says, and
+recorded under the type its bytes are rather than the one the browser sent.
+A large picture is shrunk once to twice its largest style before the styles
+are drawn from it, so an app icon's nineteen styles of a 48-megapixel photo
+take under a second rather than several. HEIC, HEIF and AVIF (a phone's
+`.heic`, a camera's `.hif`) are refused, as Mastodon refuses them, with a
+reason in the log; export them as JPEG or PNG first.
+
 eunha adds a fifth, `background`, kept as it was given: its web client draws
 it behind every page, as large as the window, as Misskey draws an instance's
 background (`site-background`). The reading column, the advanced layout's

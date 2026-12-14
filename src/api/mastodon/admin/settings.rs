@@ -253,6 +253,17 @@ pub async fn update_admin_settings(
             given.insert(key, part);
         }
     }
+    // The files, taken out whole rather than copied: a camera's photo is
+    // tens of megabytes. A blank field leaves the upload as it is.
+    let files: Vec<(&str, String, Vec<u8>)> = site_uploads::VARS
+        .into_iter()
+        .filter_map(|var| match given.remove(var)? {
+            Part::File {
+                content_type, data, ..
+            } if !data.is_empty() => Some((var, content_type, data)),
+            _ => None,
+        })
+        .collect();
     let text = |key: &str| given.get(key).map(|p| p.text());
 
     let snapshot = Snapshot::load(&state).await;
@@ -345,27 +356,26 @@ pub async fn update_admin_settings(
     if !status_page_url.trim().is_empty() && !compliant_url(&status_page_url) {
         error("status_page_url", "is invalid".into());
     }
-    // `validate_site_uploads`.
-    let mut uploads: Vec<(&str, String, Vec<u8>)> = vec![];
-    for var in site_uploads::VARS {
-        let Some(part) = given.get(var) else { continue };
-        let Part::File {
-            content_type, data, ..
-        } = part
-        else {
-            // A blank field leaves the upload as it is.
-            continue;
-        };
-        if data.is_empty() {
-            continue;
+    // `validate_site_uploads`, which processes each file, as Paperclip does
+    // on assignment: each is decoded and rendered once, here, on a blocking
+    // thread, all of them at once.
+    let rendered = futures::future::try_join_all(files.into_iter().map(
+        |(var, content_type, data)| async move {
+            site_uploads::prepare(var, &content_type, data)
+                .await
+                .map(|r| (var, r))
+        },
+    ))
+    .await?;
+    let mut uploads = vec![];
+    for (var, result) in rendered {
+        match result {
+            Ok(rendered) => uploads.push((var, rendered)),
+            Err(message) => {
+                tracing::info!(var, message, "refusing a site upload");
+                error(var, "is invalid".into());
+            }
         }
-        if site_uploads::validate_content_type(content_type).is_err()
-            || image::load_from_memory(data).is_err()
-        {
-            error(var, "is invalid".into());
-            continue;
-        }
-        uploads.push((var, content_type.clone(), data.clone()));
     }
     inclusion("landing_page", LANDING_PAGE, &mut error);
     inclusion("background_fit", BACKGROUND_FITS, &mut error);
@@ -404,17 +414,8 @@ pub async fn update_admin_settings(
     }
     tx.commit().await?;
 
-    for (var, content_type, data) in uploads {
-        match site_uploads::save(&state, var, &content_type, data).await {
-            Ok(_) => {}
-            Err(site_uploads::SaveError::Invalid(_)) => {
-                return Err(AppError::Unprocessable(format!(
-                    "Validation failed: {} is invalid",
-                    humanize(var)
-                )));
-            }
-            Err(site_uploads::SaveError::Internal(e)) => return Err(e),
-        }
+    for (var, rendered) in uploads {
+        site_uploads::store(&state, var, rendered).await?;
     }
 
     Ok(Json(current(&state).await?))

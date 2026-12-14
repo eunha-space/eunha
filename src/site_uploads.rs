@@ -8,7 +8,7 @@
 
 use std::io::Cursor;
 
-use image::{imageops::FilterType, DynamicImage, ImageFormat};
+use image::{imageops::FilterType, DynamicImage, ImageDecoder, ImageFormat};
 use serde::Serialize;
 
 use crate::error::{AppError, AppResult};
@@ -175,34 +175,108 @@ pub async fn all(state: &AppState) -> AppResult<Vec<SiteUpload>> {
     .await?)
 }
 
-/// The rendered styles of an upload, and what `set_meta` and the blurhash
-/// transcoder record.
-struct Rendered {
+/// The most an upload's multipart body may hold, every file and field of a
+/// settings page at once: Mastodon sets no limit of its own, and its nginx
+/// configuration takes bodies up to `client_max_body_size 99m`.
+pub const BODY_LIMIT: usize = 99 * 1024 * 1024;
+
+/// An upload decoded and rendered in its styles, ready to [`store`], and what
+/// `set_meta` and the blurhash transcoder record.
+pub struct Rendered {
+    /// `TypeCorrector`'s content type: the one the bytes are, whatever the
+    /// browser said.
+    content_type: &'static str,
     original_extension: &'static str,
+    data: Vec<u8>,
     styles: Vec<(String, Vec<u8>)>,
     width: u32,
     height: u32,
     blurhash: Option<String>,
 }
 
-fn render(var: &str, content_type: &str, data: &[u8]) -> Result<Rendered, String> {
-    let format = ImageFormat::from_mime_type(content_type)
-        .ok_or_else(|| "File content type is invalid".to_owned())?;
-    let image = image::load_from_memory_with_format(data, format)
-        .map_err(|_| "File could not be processed".to_owned())?;
+/// The content types an upload may be, the formats this build decodes.
+fn content_type_of(format: ImageFormat) -> Option<&'static str> {
+    match format {
+        ImageFormat::Jpeg => Some("image/jpeg"),
+        ImageFormat::Png => Some("image/png"),
+        ImageFormat::Gif => Some("image/gif"),
+        ImageFormat::WebP => Some("image/webp"),
+        _ => None,
+    }
+}
+
+/// Whether `data` is an ISO base media file whose brand is HEIF's or AVIF's,
+/// as a phone's or a camera's `.heic` and `.hif` are.
+fn is_heif(data: &[u8]) -> bool {
+    data.get(4..8) == Some(b"ftyp")
+        && data.get(8..12).is_some_and(|brand| {
+            matches!(
+                brand,
+                b"heic"
+                    | b"heix"
+                    | b"hevc"
+                    | b"hevx"
+                    | b"heim"
+                    | b"heis"
+                    | b"hevm"
+                    | b"hevs"
+                    | b"mif1"
+                    | b"msf1"
+                    | b"avif"
+                    | b"avis"
+            )
+        })
+}
+
+/// Decode an upload, turned upright as its Exif orientation says, and render
+/// its styles. A failure is the validation message for the setting.
+///
+/// It takes a second or so for a camera's photo, so call it off the async
+/// threads, as [`prepare`] does.
+pub fn render(var: &str, content_type: &str, data: Vec<u8>) -> Result<Rendered, String> {
+    validate_content_type(content_type)?;
+    if is_heif(&data) {
+        return Err("HEIC, HEIF and AVIF images are not supported; \
+                    export it as JPEG or PNG first"
+            .to_owned());
+    }
+    let invalid = || "File could not be processed".to_owned();
+    // The bytes say what the image is, as `TypeCorrector` corrects a
+    // browser's guess, which for an unfamiliar extension is none.
+    let reader = image::ImageReader::new(Cursor::new(&data))
+        .with_guessed_format()
+        .map_err(|_| invalid())?;
+    let format = reader.format().ok_or_else(invalid)?;
+    let content_type = content_type_of(format).ok_or_else(invalid)?;
+    let mut decoder = reader.into_decoder().map_err(|_| invalid())?;
+    let orientation = decoder.orientation().ok();
+    let mut image = DynamicImage::from_decoder(decoder).map_err(|_| invalid())?;
+    if let Some(orientation) = orientation {
+        image.apply_orientation(orientation);
+    }
+
+    let fills: Vec<(String, (u32, u32))> = styles(var)
+        .into_iter()
+        .filter_map(|s| s.fill.map(|fill| (s.name, fill)))
+        .collect();
     let mut rendered = Rendered {
+        content_type,
         original_extension: crate::media::ext_for_content_type(content_type),
+        data: vec![],
         styles: vec![],
         width: image.width(),
         height: image.height(),
         blurhash: None,
     };
-    for style in styles(var) {
-        let Some((width, height)) = style.fill else {
-            continue;
-        };
-        let resized = image.resize_to_fill(width, height, FilterType::Lanczos3);
-        if style.name == "@1x" {
+    // Shrink a large picture once, cheaply, to twice what the largest style
+    // needs, so each style's Lanczos pass reads a few megapixels rather than
+    // all of a camera's: twenty styles of a 48-megapixel photo were most of
+    // a minute.
+    let base = shrunk_for(&image, fills.iter().map(|(_, fill)| *fill));
+    let base = base.as_ref().unwrap_or(&image);
+    for (name, (width, height)) in fills {
+        let resized = base.resize_to_fill(width, height, FilterType::Lanczos3);
+        if name == "@1x" {
             // `blurhash: { x_comp: 4, y_comp: 4 }` on the `@1x` style.
             let small = resized.thumbnail(100, 100);
             rendered.blurhash = blurhash::encode(
@@ -214,9 +288,31 @@ fn render(var: &str, content_type: &str, data: &[u8]) -> Result<Rendered, String
             )
             .ok();
         }
-        rendered.styles.push((style.name, png(&resized)?));
+        rendered.styles.push((name, png(&resized)?));
     }
+    rendered.data = data;
     Ok(rendered)
+}
+
+/// `image` shrunk, keeping its proportions, to twice the size that covers
+/// every fill, when it is larger than that.
+fn shrunk_for(
+    image: &DynamicImage,
+    fills: impl Iterator<Item = (u32, u32)>,
+) -> Option<DynamicImage> {
+    let (width, height) = (f64::from(image.width()), f64::from(image.height()));
+    let scale = fills
+        .map(|(w, h)| (f64::from(w) / width).max(f64::from(h) / height))
+        .fold(0.0, f64::max)
+        * 2.0;
+    if scale == 0.0 || scale >= 1.0 {
+        return None;
+    }
+    let (w, h) = (
+        ((width * scale).ceil() as u32).max(1),
+        ((height * scale).ceil() as u32).max(1),
+    );
+    Some(image.thumbnail_exact(w, h))
 }
 
 fn png(image: &DynamicImage) -> Result<Vec<u8>, String> {
@@ -238,26 +334,21 @@ pub fn validate_content_type(content_type: &str) -> Result<(), String> {
     }
 }
 
-/// `upload.file = file; upload.save`: store the original and its styles and
-/// record them in the row for `var`, replacing what it had.
-pub async fn save(
-    state: &AppState,
+/// [`render`] on a blocking thread.
+pub async fn prepare(
     var: &str,
     content_type: &str,
     data: Vec<u8>,
-) -> Result<SiteUpload, SaveError> {
-    validate_content_type(content_type).map_err(SaveError::Invalid)?;
-    let (var_owned, ct) = (var.to_owned(), content_type.to_owned());
-    let size = data.len();
-    let rendered = crate::tenants::spawn_blocking(move || {
-        let rendered = render(&var_owned, &ct, &data);
-        rendered.map(|r| (r, data))
-    })
-    .await
-    .map_err(|e| SaveError::Internal(AppError::Internal(e.into())))?
-    .map_err(SaveError::Invalid)?;
-    let (rendered, data) = rendered;
+) -> AppResult<Result<Rendered, String>> {
+    let (var, content_type) = (var.to_owned(), content_type.to_owned());
+    crate::tenants::spawn_blocking(move || render(&var, &content_type, data))
+        .await
+        .map_err(|e| AppError::Internal(e.into()))
+}
 
+/// `upload.file = file; upload.save`: store the original and its styles and
+/// record them in the row for `var`, replacing what it had.
+pub async fn store(state: &AppState, var: &str, rendered: Rendered) -> AppResult<SiteUpload> {
     let previous = sqlx::query_as!(
         SiteUpload,
         r#"SELECT id, var, file_file_name, file_content_type, file_file_size, blurhash,
@@ -266,8 +357,7 @@ pub async fn save(
         var,
     )
     .fetch_optional(&state.db)
-    .await
-    .map_err(|e| SaveError::Internal(e.into()))?;
+    .await?;
 
     // `Attachmentable`'s randomized file name.
     let file_name = format!(
@@ -294,44 +384,38 @@ pub async fn save(
                      meta, updated_at"#,
         var,
         file_name,
-        content_type,
-        i32::try_from(size).unwrap_or(i32::MAX),
+        rendered.content_type,
+        i32::try_from(rendered.data.len()).unwrap_or(i32::MAX),
         rendered.blurhash,
         meta,
     )
     .fetch_one(&state.db)
-    .await
-    .map_err(|e| SaveError::Internal(e.into()))?;
+    .await?;
 
-    if let Some(key) = row.key("original") {
-        state
-            .storage
-            .store(&data, &key, content_type)
-            .await
-            .map_err(SaveError::Internal)?;
-    }
-    for (style, bytes) in &rendered.styles {
-        if let Some(key) = row.key(style) {
-            state
-                .storage
-                .store(bytes, &key, "image/png")
-                .await
-                .map_err(SaveError::Internal)?;
-        }
-    }
+    // The original and the styles go up together: a camera's photo is tens
+    // of megabytes, and an app icon has nineteen styles.
+    let original = row
+        .key("original")
+        .map(|key| (key, rendered.data.as_slice(), rendered.content_type));
+    let styles = rendered
+        .styles
+        .iter()
+        .filter_map(|(style, bytes)| Some((row.key(style)?, bytes.as_slice(), "image/png")));
+    futures::future::try_join_all(
+        original
+            .into_iter()
+            .chain(styles)
+            .map(|(key, bytes, content_type)| async move {
+                state.storage.store(bytes, &key, content_type).await
+            }),
+    )
+    .await?;
     if let Some(previous) = previous {
         if previous.file_file_name != row.file_file_name {
             remove_files(state, &previous).await;
         }
     }
     Ok(row)
-}
-
-#[derive(Debug)]
-pub enum SaveError {
-    /// A validation message about the file.
-    Invalid(String),
-    Internal(AppError),
 }
 
 async fn remove_files(state: &AppState, upload: &SiteUpload) {
@@ -391,5 +475,42 @@ mod tests {
         );
         assert_eq!(upload("app_icon").keys().len(), 1 + 18);
         assert_eq!(upload("mascot").keys().len(), 1);
+    }
+
+    fn png_bytes(width: u32, height: u32) -> Vec<u8> {
+        png(&DynamicImage::new_rgb8(width, height)).unwrap()
+    }
+
+    #[test]
+    fn the_bytes_say_what_an_upload_is() {
+        // A browser sends an extension it does not know as octet-stream,
+        // which is no `image/*`, as Mastodon's validation says.
+        assert!(render("favicon", "application/octet-stream", png_bytes(8, 8)).is_err());
+        let rendered = render("favicon", "image/jpeg", png_bytes(8, 8)).unwrap();
+        assert_eq!(rendered.content_type, "image/png");
+        assert_eq!(rendered.original_extension, "png");
+        assert_eq!(rendered.styles.len(), 3);
+    }
+
+    #[test]
+    fn heif_is_refused_with_a_reason() {
+        let mut heic = vec![0, 0, 0, 24];
+        heic.extend_from_slice(b"ftypheic");
+        heic.extend_from_slice(&[0; 12]);
+        let error = render("thumbnail", "image/heic", heic).err().unwrap();
+        assert!(error.contains("HEIF"), "{error}");
+    }
+
+    #[test]
+    fn a_large_picture_is_shrunk_once_to_twice_its_largest_style() {
+        let image = DynamicImage::new_rgb8(8000, 6000);
+        let base = shrunk_for(&image, [(1024, 1024), (16, 16)].into_iter()).unwrap();
+        assert_eq!((base.width(), base.height()), (2731, 2048));
+        // A small one is used as it is.
+        let small = DynamicImage::new_rgb8(1500, 1500);
+        assert!(shrunk_for(&small, [(1024, 1024)].into_iter()).is_none());
+        let rendered = render("thumbnail", "image/png", png_bytes(3000, 2000)).unwrap();
+        assert_eq!((rendered.width, rendered.height), (3000, 2000));
+        assert!(rendered.blurhash.is_some());
     }
 }
