@@ -2714,6 +2714,27 @@ since = "5.0.0-rc.2"
 reviewed_for = "5.0.0"
 
 [[divergence]]
+id = "accounts-modify-confirm-sends-no-link"
+kind = "behaviour"
+summary = "`accounts modify --email --confirm` mails no confirmation link"
+mastodon = """
+`tootctl accounts modify --email ADDRESS --confirm` saves the user, which \
+puts the address in `unconfirmed_email` and mails `reconfirmation_instructions` \
+to it, then confirms the user, which takes the address at once and spends the \
+token the mail carries."""
+eunha = """
+The address is still taken at once, but no confirmation link is mailed. \
+`--email` without `--confirm` mails it as upstream does."""
+why = """
+The link is dead before it arrives, and it asks the person to confirm an \
+address that is already in use. A hosting control plane changes an \
+instance owner's address this way, and the owner should not be told to act \
+on a mail that does nothing."""
+evidence = "tests/integration/surfaces/accounts_commands.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
 id = "accounts-create-approves-before-confirming"
 kind = "behaviour"
 summary = "`accounts create --confirmed --approve` approves before it confirms"

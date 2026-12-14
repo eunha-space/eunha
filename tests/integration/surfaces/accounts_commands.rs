@@ -689,6 +689,45 @@ async fn test_modify_changes_what_it_is_asked_to() {
     assert!(missing.to_string().contains("no user with such username"));
 }
 
+/// `--email` with `--confirm` takes the address at once and mails no link,
+/// where `tootctl` mails one `--confirm` has already spent
+/// (`accounts-modify-confirm-sends-no-link` in divergences.toml).
+#[tokio::test]
+async fn test_modify_confirmed_email_mails_no_link() {
+    let ctx = TestContext::new("accounts-modify-email-confirm").await;
+    create(&ctx, owner("rowan")).await.unwrap();
+
+    modify_from_command(
+        &ctx.state,
+        "rowan",
+        ModifyOptions {
+            email: Some(" Rowan2@Example.com ".into()),
+            confirm: true,
+            ..ModifyOptions::default()
+        },
+    )
+    .await
+    .unwrap();
+    let (email, unconfirmed, token) =
+        sqlx::query_as::<_, (String, Option<String>, Option<String>)>(
+            "SELECT u.email, u.unconfirmed_email, u.confirmation_token
+         FROM users u JOIN accounts a ON a.id = u.account_id
+         WHERE a.username = 'rowan'",
+        )
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(email, "rowan2@example.com");
+    assert_eq!(unconfirmed, None);
+    assert_eq!(token, None);
+    for address in ["rowan2@example.com", "rowan@example.com"] {
+        assert!(ctx
+            .sent_to(address)
+            .iter()
+            .all(|mail| !mail.subject.contains("Confirm")));
+    }
+}
+
 /// `--password-stdin` sets the password given, after the length check a form
 /// would make, and prints none.
 #[tokio::test]

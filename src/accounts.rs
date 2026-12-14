@@ -644,7 +644,8 @@ pub struct ModifyOptions {
 ///
 /// Each option writes what upstream's assigns, in its order: a role (which
 /// wins over `remove_role`), an address that waits in `unconfirmed_email` for
-/// the link mailed to it as Devise's reconfirmable has it, `disabled` (where
+/// the link mailed to it as Devise's reconfirmable has it (no link with
+/// `confirm`, which takes the address at once), `disabled` (where
 /// `disable` wins over `enable`), `approved`, then `User#disable_two_factor!`
 /// and `User#change_password!`; last, `User#confirm`, which confirms the
 /// address waiting and welcomes a user confirmed for the first time. Setting
@@ -748,8 +749,11 @@ pub async fn modify_from_command(
     if options.enable_sign_in_token {
         crate::sign_in_token::enable(state, user.id).await?;
     }
-    if email.is_some() {
-        // `send_reconfirmation_instructions`, after the save.
+    // `send_reconfirmation_instructions`, after the save — unless `--confirm`
+    // is about to take the address, which would leave the link mailed for it
+    // spent before it arrives (`accounts-modify-confirm-sends-no-link` in
+    // divergences.toml).
+    if email.is_some() && !options.confirm {
         send_confirmation_instructions(state, user.id).await?;
     }
 

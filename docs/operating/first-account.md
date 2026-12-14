@@ -77,7 +77,8 @@ Changing an account
 
  -  `--role NAME` gives the user a role, and `--remove-role` takes it away.
  -  `--email ADDRESS` changes the address once the link mailed to the new one
-    is followed.
+    is followed. With `--confirm` the address changes at once and no link is
+    mailed, where `tootctl` mails one that is already spent.
  -  `--confirm` confirms the user, and the address waiting for confirmation
     with it.
  -  `--enable` lets the user sign in again, and `--disable` locks them out.
