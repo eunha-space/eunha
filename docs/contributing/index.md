@@ -32,8 +32,10 @@ Publishing to crates.io
 The crates.io package carries *frontend/dist*, which *build.rs* compiles into
 the executable, so `cargo install eunha` serves the web frontend with nothing
 beside it. A build in the repository leaves that copy empty and reads
-*frontend/dist* from disk as before. The `include` list in *Cargo.toml* says
-what the package carries.
+*frontend/dist* from disk as before, unless `EUNHA_EMBED_FRONTEND=1` is set:
+then it compiles the built *frontend/dist* in too, as CI's release and
+download builds do, and fails if there is none. The `include` list in
+*Cargo.toml* says what the package carries.
 
 Publish with:
 

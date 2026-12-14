@@ -1,8 +1,9 @@
-# The build the eunha.space runtimes run: eunha and its web client, compiled
-# for the Apple Silicon host they share. The control plane downloads this
-# artifact for the commit it is releasing rather than compiling that commit
-# into a source checkout on the host, which used to leave a release target of
-# every build ever deployed behind it.
+# The build the eunha.space runtimes run: eunha, with its web client compiled
+# into the executable (EUNHA_EMBED_FRONTEND, see build.rs), for the Apple
+# Silicon host they share; the artifact is the executable alone. The control
+# plane downloads this artifact for the commit it is releasing rather than
+# compiling that commit into a source checkout on the host, which used to
+# leave a release target of every build ever deployed behind it.
 #
 # The artifact is found through this workflow's run for the commit, so its name
 # never changes. It is a tarball inside the artifact's zip because the zip
@@ -81,6 +82,8 @@ jobs:
         run: pnpm install --frozen-lockfile && pnpm run build
 
       - name: Build eunha
+        env:
+          EUNHA_EMBED_FRONTEND: "1"
         run: cargo build --release --locked --bin eunha
 
       # Anything outside the OS would have to be installed on the host at the
@@ -94,12 +97,22 @@ jobs:
             exit 1
           fi
 
+      # Nothing ships beside the executable, so it must carry the web client:
+      # the embedded table names each built file by its path.
+      - name: Carries the web client
+        run: |
+          asset=$(cd frontend/dist && ls assets/*.js | head -n 1)
+          if [ -z "$asset" ] || ! LC_ALL=C grep -qaF "$asset" target/release/eunha; then
+            echo "::error::eunha does not carry the built web client"
+            exit 1
+          fi
+
       - name: Package
         run: |
-          mkdir -p package/frontend
+          rm -rf package
+          mkdir -p package
           cp target/release/eunha package/
-          cp -R frontend/dist package/frontend/
-          tar -czf eunha-macos-arm64.tar.gz -C package eunha frontend
+          tar -czf eunha-macos-arm64.tar.gz -C package eunha
 
       - uses: actions/upload-artifact@v4
         with:

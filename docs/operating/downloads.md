@@ -3,8 +3,8 @@ Downloading eunha
 
 Download a ready-made executable from [GitHub Releases]. The **Downloads**
 workflow builds packages for macOS on Apple Silicon and for Linux on both
-Intel/AMD64 and ARM64. Each archive includes `eunha`, the web frontend, the
-license and a `REVISION` file identifying its source commit.
+Intel/AMD64 and ARM64. Each archive includes `eunha`, with the web frontend
+built into it, the license and a `REVISION` file identifying its source commit.
 
 | Platform             | Archive                    |
 | -------------------- | -------------------------- |
@@ -48,9 +48,10 @@ downloading them; download the archive and checksums again if they do not match.
 
 The [trial command](./trying.md) needs Docker Compose and OpenSSH, but no Rust,
 Node.js, PostgreSQL or Redis installed on the host. It supplies those services
-and the frontend through containers. For a server running directly, keep the
-extracted `frontend` directory beside `eunha`, run from that directory, and
-install ffmpeg for media processing.
+and the frontend through containers. A server run directly serves the web
+frontend built into `eunha`, so it needs nothing beside the executable but
+ffmpeg for media processing. A *frontend/dist* in its working directory still
+comes first when there is one.
 
 To build the executable yourself, see
 [Building the CLI](./trying.md#building-the-cli).

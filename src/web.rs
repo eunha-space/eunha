@@ -33,9 +33,10 @@ use crate::{middleware::AuthenticatedUser, state::AppState};
 const DIST: &str = "frontend/dist";
 
 /// The built SPA carried in the executable, sorted by path. A build from the
-/// crates.io package fills it (see *build.rs*), so `cargo install eunha` serves
-/// the web frontend with nothing beside it; a build in the repository leaves it
-/// empty. A *frontend/dist* on disk always comes first.
+/// crates.io package or with `EUNHA_EMBED_FRONTEND=1`, as CI's release and
+/// download builds are, fills it (see *build.rs*), so the executable serves the
+/// web frontend with nothing beside it; any other build in the repository
+/// leaves it empty. A *frontend/dist* on disk always comes first.
 static EMBEDDED_DIST: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/frontend_dist.rs"));
 
 /// A file of the built SPA: from *frontend/dist* beside the running process,

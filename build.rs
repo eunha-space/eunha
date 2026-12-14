@@ -55,25 +55,35 @@ fn main() {
 /// of `(path, bytes)`, sorted by path, for `web.rs` to serve when no
 /// *frontend/dist* sits beside the running executable.
 ///
-/// Only a build from the crates.io package fills the table. `cargo package`
-/// always writes *Cargo.toml.orig*, so its presence tells that build apart
-/// from one in the repository, which keeps an empty table: there the frontend
+/// Two builds fill the table: one from the crates.io package, and one with
+/// `EUNHA_EMBED_FRONTEND=1`, as CI's release and download builds set, so
+/// what they ship is the executable alone. `cargo package` always writes
+/// *Cargo.toml.orig*, so its presence tells the package's build apart from one
+/// in the repository, which otherwise keeps an empty table: there the frontend
 /// is served from disk as before, and rebuilding it never recompiles the
-/// crate. The package has to carry *frontend/dist*, so a package built without
-/// it fails here, during `cargo publish`'s own verification build, instead of
-/// shipping an executable with no web frontend.
+/// crate. A build that embeds has to have *frontend/dist*, so one without it
+/// fails here, during `cargo publish`'s own verification build or CI's build,
+/// instead of shipping an executable with no web frontend.
 fn embed_frontend(manifest_dir: &Path) {
     let out = Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR")).join("frontend_dist.rs");
+    println!("cargo:rerun-if-env-changed=EUNHA_EMBED_FRONTEND");
     let packaged = manifest_dir.join("Cargo.toml.orig").is_file();
+    let requested = std::env::var("EUNHA_EMBED_FRONTEND").is_ok_and(|value| value == "1");
     let dist = manifest_dir.join("frontend").join("dist");
 
     let mut files = Vec::new();
-    if packaged {
+    if packaged || requested {
         println!("cargo:rerun-if-changed=frontend/dist");
         assert!(
             dist.join("index.html").is_file(),
-            "this package has no built web frontend in frontend/dist; \
-             publish with `mise run crate:publish`, which builds it first"
+            "{}",
+            if packaged {
+                "this package has no built web frontend in frontend/dist; \
+                 publish with `mise run crate:publish`, which builds it first"
+            } else {
+                "EUNHA_EMBED_FRONTEND=1 needs the built web frontend in frontend/dist; \
+                 build it first with `mise run frontend`"
+            }
         );
         collect(&dist, &dist, &mut files);
         files.sort();
