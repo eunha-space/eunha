@@ -427,12 +427,12 @@ pub async fn callback(
 
     // `record_login_activity`.
     record_login(&state, user_id, ip, user_agent.as_deref()).await;
-    // `after_sign_in_path_for`: where the browser was going, or the account
-    // pages, or `auth/setup` for an address still unconfirmed.
+    // `after_sign_in_path_for`: where the browser was going, or `root_path`,
+    // the web client, or `auth/setup` for an address still unconfirmed.
     let target = if !super::user_confirmed(&state, user_id).await {
         "/auth/setup".to_owned()
     } else {
-        pending.return_to.unwrap_or_else(|| "/account".to_owned())
+        pending.return_to.unwrap_or_else(|| "/".to_owned())
     };
     let session_id =
         match crate::sessions::activate(&state.db, user_id, ip, user_agent.as_deref()).await {

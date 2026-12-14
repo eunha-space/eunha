@@ -219,13 +219,24 @@ async fn sign_in(
     provider: &FakeProvider,
     claims: serde_json::Value,
 ) -> reqwest::Response {
+    sign_in_from(ctx, provider, claims, Some("/settings/profile")).await
+}
+
+/// `sign_in`, started with `return_to`, or with none.
+async fn sign_in_from(
+    ctx: &TestContext,
+    provider: &FakeProvider,
+    claims: serde_json::Value,
+    return_to: Option<&str>,
+) -> reqwest::Response {
     provider.shared.lock().unwrap().claims = claims;
+    let form: Vec<(&str, &str)> = return_to.map(|to| ("return_to", to)).into_iter().collect();
     let started = ctx
         .api
         .http
         .post(ctx.api.url("/auth/auth/openid_connect"))
         .header("host", &ctx.api.host)
-        .form(&[("return_to", "/settings/profile")])
+        .form(&form)
         .send()
         .await
         .unwrap();
@@ -352,6 +363,27 @@ async fn test_signing_in_makes_links_and_renames_an_account() {
             .await
             .unwrap();
     assert_eq!(made, 0);
+}
+
+#[tokio::test]
+async fn test_a_sign_in_going_nowhere_lands_on_the_web_client() {
+    let provider = spawn_provider().await;
+    let ctx = context("oidc-root", &provider, false).await;
+    let signed_in = sign_in_from(
+        &ctx,
+        &provider,
+        serde_json::json!({
+            "sub": "landing-uid",
+            "preferred_username": "landing",
+            "email": "landing@example.com",
+            "email_verified": true,
+        }),
+        None,
+    )
+    .await;
+    assert_eq!(signed_in.status(), StatusCode::FOUND);
+    // `after_sign_in_path_for`'s `root_path`, not the account pages.
+    assert_eq!(signed_in.headers()["location"], "/");
 }
 
 #[tokio::test]
