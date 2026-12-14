@@ -202,7 +202,7 @@ test('closing a draft asks before discarding it', async ({ page }) => {
 
   await page.getByRole('button', { name: 'New post', exact: true }).click()
   await page.getByRole('textbox').fill('a draft worth keeping')
-  await page.locator('.compose-backdrop').click({ position: { x: 5, y: 5 } })
+  await page.locator('.compose-dim').first().click({ position: { x: 5, y: 5 } })
   const prompt = page.getByRole('alertdialog', { name: 'Discard your draft post?' })
   await expect(prompt).toBeVisible()
   await prompt.getByRole('button', { name: 'Resume draft' }).click()

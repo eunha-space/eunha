@@ -405,26 +405,33 @@
     max-height: calc(100dvh - 1.5rem);
   }
 
-  /* The dim fades in and out by its colour, not by `opacity`. Safari 26 on
-     iPhone paints the strips under its status bar and toolbar, where the
-     page can't draw, in the background colour of a fixed element covering
-     the screen, and it reads that colour without the element's opacity: an
-     opacity fade left those strips fully dimmed the moment the window
-     opened, and dimmed until it was gone after it closed, while the page
-     between them was still fading. Fading the colour itself lets the strips
-     fade with the page. Reduced motion stops both animations, as it does
-     every other. */
+  /* The dim fades in and out by its colour, not by `opacity`, in two
+     halves. Safari 26 on iPhone paints the strips under its status bar and
+     toolbar, where the page can't draw, itself: in the colour of the fixed
+     element at that edge of the screen, read without its opacity. It takes
+     one dim covering the whole screen for a dimming layer and keeps the
+     first colour it read from it, and it reads the colour again only when a
+     fixed element comes or goes, not while one animates. So the dim is a top
+     half and a bottom half, which Safari reads afresh each time, and while
+     they fade `ComposeModalProvider` has a fixed placeholder come and go
+     every frame so Safari reads the fading colour each frame. The halves
+     meet at the same 50% line, so they look like one. Reduced motion stops
+     both animations, as it does every other. */
   .compose-backdrop {
+    display: contents;
+  }
+
+  .compose-dim {
     --compose-dim: color-mix(in oklch, var(--brand-navy) 40%, transparent);
     background-color: var(--compose-dim);
     animation: compose-dim-in 200ms ease-out both;
   }
 
-  .dark .compose-backdrop {
+  .dark .compose-dim {
     --compose-dim: oklch(0 0 0 / 55%);
   }
 
-  .compose-backdrop[data-closing] {
+  .compose-backdrop[data-closing] .compose-dim {
     animation: compose-dim-out 150ms ease-in forwards;
   }
 
