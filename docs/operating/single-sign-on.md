@@ -97,6 +97,31 @@ makes it, and linked:
 A suspended, disabled or deleted account is not signed in.
 
 
+Linking an account that exists
+------------------------------
+
+An account made with a password, such as the instance's first Owner, is
+linked to the provider by signing in through it while signed in here: sign
+in with the password, then use the **Sign in with** button on the sign-in
+page. The callback links the identity to the signed-in account, as
+Mastodon's `signed_in_resource` does, instead of making another one, and
+from then on the provider alone signs that account in. Link the Owner's
+account before turning `only` on, which hides the password form.
+
+The link is made only when the same account was signed in when the sign-in
+started and still is at the callback. A sign-in another site starts, with a
+form posted from it, carries no session (the cookie is `SameSite=Lax`), so
+it can't link a provider account to whoever is signed in here
+(`oidc-link-started-signed-in` in `divergences.toml`). An identity another
+account already has stays with that account; the signed-in user stays
+signed in, as on Mastodon.
+
+With `username_claim`, a linked account is renamed to the claim at its next
+sign-in, as below: an Owner named `admin` linked to the provider's `alice`
+becomes `alice`. To keep the name, link a provider account whose username
+is the same.
+
+
 Usernames from the provider
 ---------------------------
 

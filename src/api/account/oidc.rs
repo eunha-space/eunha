@@ -202,6 +202,10 @@ struct Pending {
     verifier: String,
     /// Where to go once signed in: the page that sent the browser here.
     return_to: Option<String>,
+    /// The user signed in on the browser that started, whose account the
+    /// identity is linked to if they still are at the callback.
+    #[serde(default)]
+    link_user_id: Option<i64>,
 }
 
 fn pending_key(state: &AppState, token: &str) -> String {
@@ -216,7 +220,14 @@ fn local_path(path: &str) -> Option<String> {
 
 /// The redirect to the provider, remembering `return_to`: OmniAuth's request
 /// phase.
-pub(crate) async fn begin(state: &AppState, locale: Locale, return_to: Option<String>) -> Response {
+/// Sending the browser to the provider. `link_user_id` is the user signed in
+/// on it, if any: `signed_in_resource`, whose account the identity joins.
+pub(crate) async fn begin(
+    state: &AppState,
+    locale: Locale,
+    return_to: Option<String>,
+    link_user_id: Option<i64>,
+) -> Response {
     if !state.instance.oidc.active() {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -248,6 +259,7 @@ pub(crate) async fn begin(state: &AppState, locale: Locale, return_to: Option<St
         nonce: nonce.secret().clone(),
         verifier: verifier.secret().clone(),
         return_to: return_to.as_deref().and_then(local_path),
+        link_user_id,
     };
     let stored: redis::RedisResult<()> = redis::cmd("SET")
         .arg(pending_key(state, csrf.secret()))
@@ -284,10 +296,14 @@ pub struct StartForm {
 /// `POST /auth/auth/openid_connect`: the sign-in pages' button.
 pub async fn start(state: AppState, headers: HeaderMap, Form(form): Form<StartForm>) -> Response {
     let locale = Locale::detect(None, accept_language(&headers));
+    // The session cookie is `SameSite=Lax`: a form another site posts here
+    // starts a sign-in, never a link.
+    let signed_in = super::signed_in_user(&headers, &state).await;
     begin(
         &state,
         locale,
         form.return_to.or_else(|| stored_location(&headers)),
+        signed_in,
     )
     .await
 }
@@ -414,7 +430,12 @@ pub async fn callback(
         Ok(identity) => identity,
         Err(failure) => return fail(failure),
     };
-    let user_id = match find_for_oidc(&state, &identity, ip).await {
+    // `current_user`, when the same user started the sign-in signed in.
+    let signed_in = match pending.link_user_id {
+        Some(id) if super::signed_in_user(&headers, &state).await == Some(id) => Some(id),
+        _ => None,
+    };
+    let user_id = match find_for_oidc(&state, &identity, signed_in, ip).await {
         Ok(user_id) => user_id,
         Err(failure) => {
             tracing::info!(
@@ -542,8 +563,22 @@ async fn identify(state: &AppState, code: String, pending: &Pending) -> Result<I
 pub async fn find_for_oidc(
     state: &AppState,
     identity: &Identity,
+    signed_in: Option<i64>,
     ip: Option<std::net::IpAddr>,
 ) -> Result<i64, Failure> {
+    // `signed_in_resource`: the identity joins the signed-in user's account,
+    // unless another account has it.
+    if let Some(user_id) = signed_in {
+        let linked = link_identity(&state.db, &identity.uid, user_id)
+            .await
+            .map_err(|error| {
+                tracing::error!(%error, "could not link an identity");
+                Failure::Server
+            })?;
+        if linked {
+            tracing::info!(user_id, "linked an account to the OpenID Connect provider");
+        }
+    }
     let linked = sqlx::query!(
         r#"SELECT u.id AS user_id, a.id AS account_id, a.username,
                   (u.disabled = false
@@ -564,8 +599,14 @@ pub async fn find_for_oidc(
         Failure::Server
     })?;
 
-    let Some(linked) = linked else {
-        return create_for_oidc(state, identity, ip).await;
+    let linked = match (linked, signed_in) {
+        (None, None) => return create_for_oidc(state, identity, ip).await,
+        // The identity is another account's, or that account is remote:
+        // the signed-in user stays signed in, as `signed_in_resource` keeps
+        // Mastodon's, and is not renamed.
+        (None, Some(user_id)) => return Ok(user_id),
+        (Some(linked), Some(user_id)) if linked.user_id != user_id => return Ok(user_id),
+        (Some(linked), _) => linked,
     };
     if !linked.active {
         return Err(Failure::Unavailable);
@@ -595,6 +636,29 @@ pub async fn find_for_oidc(
         }
     }
     Ok(linked.user_id)
+}
+
+/// `identity.user = user; identity.save!`, over no row or a row left without
+/// a user: whether the identity is now the user's.
+async fn link_identity(
+    executor: impl sqlx::PgExecutor<'_>,
+    uid: &str,
+    user_id: i64,
+) -> sqlx::Result<bool> {
+    let linked = sqlx::query_scalar!(
+        r#"INSERT INTO identities (provider, uid, user_id, created_at, updated_at)
+           VALUES ($1, $2, $3, now(), now())
+           ON CONFLICT (uid, provider) DO UPDATE
+             SET user_id = EXCLUDED.user_id, updated_at = now()
+             WHERE identities.user_id IS NULL
+           RETURNING id"#,
+        PROVIDER,
+        uid,
+        user_id,
+    )
+    .fetch_optional(executor)
+    .await?;
+    Ok(linked.is_some())
 }
 
 /// `ensure_valid_username(auth.uid)`: the part before an `@`, with whatever
@@ -745,23 +809,11 @@ async fn create_for_oidc(
         .await
         .map_err(|e| server(&e))?;
     }
-    // `identity.user = user; identity.save!`, over a row left without one.
-    let linked = sqlx::query_scalar!(
-        r#"INSERT INTO identities (provider, uid, user_id, created_at, updated_at)
-           VALUES ($1, $2, $3, now(), now())
-           ON CONFLICT (uid, provider) DO UPDATE
-             SET user_id = EXCLUDED.user_id, updated_at = now()
-             WHERE identities.user_id IS NULL
-           RETURNING id"#,
-        PROVIDER,
-        identity.uid,
-        created.user_id,
-    )
-    .fetch_optional(&mut *tx)
-    .await
-    .map_err(|e| server(&e))?;
     // Another sign-in linked the identity first.
-    if linked.is_none() {
+    if !link_identity(&mut *tx, &identity.uid, created.user_id)
+        .await
+        .map_err(|e| server(&e))?
+    {
         return Err(Failure::Creation);
     }
     tx.commit().await.map_err(|e| server(&e))?;

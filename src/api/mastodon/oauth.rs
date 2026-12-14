@@ -1292,7 +1292,8 @@ pub async fn authorize_form(
         }
         // `ONE_CLICK_SSO_LOGIN`: straight to the provider, coming back here.
         if instance.oidc.one_click() {
-            let mut response = crate::api::account::oidc::begin(&state, locale, Some(here)).await;
+            let mut response =
+                crate::api::account::oidc::begin(&state, locale, Some(here), None).await;
             if reauthenticates {
                 set_cookie(
                     &mut response,

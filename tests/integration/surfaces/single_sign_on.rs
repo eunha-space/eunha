@@ -229,17 +229,31 @@ async fn sign_in_from(
     claims: serde_json::Value,
     return_to: Option<&str>,
 ) -> reqwest::Response {
+    sign_in_with(ctx, provider, claims, return_to, None, None).await
+}
+
+/// `sign_in_from`, with the `account_session` cookie of a browser signed in
+/// here sent when the sign-in starts and when it comes back.
+async fn sign_in_with(
+    ctx: &TestContext,
+    provider: &FakeProvider,
+    claims: serde_json::Value,
+    return_to: Option<&str>,
+    start_session: Option<&str>,
+    callback_session: Option<&str>,
+) -> reqwest::Response {
     provider.shared.lock().unwrap().claims = claims;
     let form: Vec<(&str, &str)> = return_to.map(|to| ("return_to", to)).into_iter().collect();
-    let started = ctx
+    let mut start = ctx
         .api
         .http
         .post(ctx.api.url("/auth/auth/openid_connect"))
         .header("host", &ctx.api.host)
-        .form(&form)
-        .send()
-        .await
-        .unwrap();
+        .form(&form);
+    if let Some(session) = start_session {
+        start = start.header("cookie", session);
+    }
+    let started = start.send().await.unwrap();
     assert_eq!(started.status(), StatusCode::FOUND);
     let cookie = started
         .headers()
@@ -269,7 +283,13 @@ async fn sign_in_from(
             urlencoding::encode(&query["state"])
         )))
         .header("host", &ctx.api.host)
-        .header("cookie", cookie)
+        .header(
+            "cookie",
+            match callback_session {
+                Some(session) => format!("{cookie}; {session}"),
+                None => cookie,
+            },
+        )
         .send()
         .await
         .unwrap()
@@ -363,6 +383,109 @@ async fn test_signing_in_makes_links_and_renames_an_account() {
             .await
             .unwrap();
     assert_eq!(made, 0);
+}
+
+/// The user an identity is linked to.
+async fn linked_user(ctx: &TestContext, uid: &str) -> Option<i64> {
+    sqlx::query_scalar(
+        "SELECT user_id FROM identities WHERE provider = 'openid_connect' AND uid = $1",
+    )
+    .bind(uid)
+    .fetch_optional(&ctx.db)
+    .await
+    .unwrap()
+    .flatten()
+}
+
+#[tokio::test]
+async fn test_a_signed_in_account_is_linked_to_the_provider() {
+    let provider = spawn_provider().await;
+    let ctx = context("oidc-link", &provider, false).await;
+    let (owner, _) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "owner", "owner@test.invalid").await;
+    let owner_user = crate::helpers::user_id_for(&ctx.db, owner).await;
+    let session =
+        crate::helpers::account_session_cookie(&ctx.api, "owner@test.invalid", "testpassword123")
+            .await;
+    let claims = serde_json::json!({
+        "sub": "owner-at-provider",
+        "preferred_username": "owner",
+        "email": "someone-else@example.com",
+        "email_verified": true,
+    });
+    let users = || async {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM users")
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap()
+    };
+    let before = users().await;
+
+    // Signed in with a password, the owner signs in through the provider:
+    // the identity joins the account, and no other account is made.
+    let linking = sign_in_with(
+        &ctx,
+        &provider,
+        claims.clone(),
+        None,
+        Some(&session),
+        Some(&session),
+    )
+    .await;
+    assert_eq!(
+        linking.status(),
+        StatusCode::FOUND,
+        "{:?}",
+        linking.text().await
+    );
+    assert_eq!(
+        linked_user(&ctx, "owner-at-provider").await,
+        Some(owner_user)
+    );
+    assert_eq!(users().await, before);
+
+    // From then on the provider alone signs the owner in.
+    let later = sign_in(&ctx, &provider, claims).await;
+    assert_eq!(later.status(), StatusCode::FOUND);
+    let session_user: i64 =
+        sqlx::query_scalar("SELECT user_id FROM session_activations ORDER BY id DESC LIMIT 1")
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap();
+    assert_eq!(session_user, owner_user);
+}
+
+#[tokio::test]
+async fn test_a_sign_in_started_elsewhere_links_nothing() {
+    let provider = spawn_provider().await;
+    let ctx = context("oidc-link-forged", &provider, false).await;
+    let (owner, _) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "owner", "owner@test.invalid").await;
+    let owner_user = crate::helpers::user_id_for(&ctx.db, owner).await;
+    let session =
+        crate::helpers::account_session_cookie(&ctx.api, "owner@test.invalid", "testpassword123")
+            .await;
+
+    // Started without the owner's session, as a form another site posts
+    // starts it (`SameSite=Lax`): the identity makes its own account.
+    let signed_in = sign_in_with(
+        &ctx,
+        &provider,
+        serde_json::json!({
+            "sub": "someone-at-provider",
+            "preferred_username": "someone",
+            "email": "someone@example.com",
+            "email_verified": true,
+        }),
+        None,
+        None,
+        Some(&session),
+    )
+    .await;
+    assert_eq!(signed_in.status(), StatusCode::FOUND);
+    let linked = linked_user(&ctx, "someone-at-provider").await;
+    assert!(linked.is_some());
+    assert_ne!(linked, Some(owner_user));
 }
 
 #[tokio::test]

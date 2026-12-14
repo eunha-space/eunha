@@ -234,7 +234,7 @@ pub async fn login_page(
     // `ONE_CLICK_SSO_LOGIN`: straight to the provider, unless there is
     // something to say first.
     if instance.oidc.one_click() && notice.is_empty() && error.is_empty() {
-        return oidc::begin(&state, locale, stored_location(&headers)).await;
+        return oidc::begin(&state, locale, stored_location(&headers), None).await;
     }
 
     let html = templates::render(

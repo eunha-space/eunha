@@ -3017,6 +3017,29 @@ since = "5.0.0"
 reviewed_for = "5.0.0"
 
 [[divergence]]
+id = "oidc-link-started-signed-in"
+kind = "behaviour"
+summary = "Single sign-on links a signed-in account only when the sign-in started signed in to it"
+mastodon = """
+`User.find_for_omniauth(auth, current_user)` links an identity that no \
+account has to whoever is signed in when the provider sends the browser \
+back, however the sign-in started."""
+eunha = """
+Links it only when the same user was signed in when the sign-in started \
+(`POST /auth/auth/openid_connect`) and still is at the callback. Otherwise \
+the sign-in goes on as for a browser signed in to no one: the identity's \
+account, or a new one."""
+why = """
+A form another site posts can start a sign-in in a signed-in browser, and \
+if the provider signs it in without asking, the provider account it comes \
+back with would join the signed-in account. The session cookie is \
+`SameSite=Lax`, so such a start carries no session, and a sign-in that \
+starts signed in is one the person began here."""
+evidence = "tests/integration/surfaces/single_sign_on.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
 id = "oidc-discovery-and-pkce-always"
 kind = "behaviour"
 summary = "OpenID Connect always discovers the provider and uses PKCE, and does not take the avatar"
