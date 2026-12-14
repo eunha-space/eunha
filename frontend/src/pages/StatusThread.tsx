@@ -6,6 +6,7 @@ import { getStatus, getStatusContext } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
+import { AnimateEmoji, EmojiText, type EmojiList } from '@/components/emoji.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { excerpt, isOneConversation, MessageList, readerId } from '@/components/message-bubble.tsx'
@@ -39,14 +40,19 @@ function pinToBottom(): () => void {
 // Everyone else in the thread, as the Messages list names them: by display
 // name where they have posted in it, by username where they are only
 // mentioned. The reader is left out, unless they are talking to themselves.
-function participantNames(messages: mastodon.v1.Status[], me: string | null): string {
-  const seen = new Map<string, string>()
-  for (const m of messages) seen.set(m.account.id, m.account.displayName || m.account.username)
+function participantNames(
+  messages: mastodon.v1.Status[],
+  me: string | null,
+): [string, { name: string; emojis: EmojiList }][] {
+  const seen = new Map<string, { name: string; emojis: EmojiList }>()
   for (const m of messages) {
-    for (const x of m.mentions) if (!seen.has(x.id)) seen.set(x.id, x.username)
+    seen.set(m.account.id, { name: m.account.displayName || m.account.username, emojis: m.account.emojis })
+  }
+  for (const m of messages) {
+    for (const x of m.mentions) if (!seen.has(x.id)) seen.set(x.id, { name: x.username, emojis: [] })
   }
   if (me && seen.size > 1) seen.delete(me)
-  return [...seen.values()].join(', ')
+  return [...seen.entries()]
 }
 
 export default function StatusThread() {
@@ -137,7 +143,20 @@ export default function StatusThread() {
     return (
       <div className={cn('page-frame flex flex-col', token && latest && 'pb-0')}>
         <TopBar />
-        <PageHeader title={names} back="/messages" />
+        <PageHeader
+          title={
+            // Every name with its emoji, as the Messages list draws them.
+            <AnimateEmoji as="span">
+              {names.map(([key, { name, emojis }], i) => (
+                <span key={key}>
+                  {i > 0 && ', '}
+                  <EmojiText text={name} emojis={emojis} />
+                </span>
+              ))}
+            </AnimateEmoji>
+          }
+          back="/messages"
+        />
 
         {!contextDone ? (
           <FeedSkeleton count={3} />

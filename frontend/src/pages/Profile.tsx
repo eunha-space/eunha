@@ -1380,7 +1380,7 @@ export default function Profile() {
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={account && !account.suspended ? account.displayName || account.username : `@${handle}`} back="/" />
+      <PageHeader title={account && !account.suspended ? <DisplayName account={account} /> : `@${handle}`} back="/" />
       {editingProfile && token && account && (
         <ProfileEditModal
           token={token}

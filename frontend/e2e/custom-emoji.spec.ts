@@ -162,6 +162,11 @@ test('a profile draws its emoji in the name, bio and fields, animating together 
   await bio.hover()
   await expect(page.locator('.text-xl img.custom-emoji')).toHaveAttribute('src', /\/emoji\/blob\.gif$/)
   await expect(field.locator('img.custom-emoji')).toHaveAttribute('src', /\/emoji\/blob\.gif$/)
+  // The page's heading names them with the emoji too, not the shortcode.
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(heading).toContainText('Alice')
+  await expect(heading).not.toContainText(':blob:')
+  await expect(heading.locator('img.custom-emoji')).toHaveAttribute('alt', ':blob:')
 })
 
 test('the composer suggests custom emoji on a colon and inserts the picked one', async ({ page }) => {

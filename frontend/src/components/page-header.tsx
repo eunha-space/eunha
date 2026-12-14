@@ -20,6 +20,9 @@ import { t } from '@/i18n.tsx'
  * before the title, for a page reached from another (a profile, a post),
  * going back where there is somewhere to go back to and to `back` otherwise.
  *
+ * `title` may carry custom emoji (`DisplayName`), so a profile's or a
+ * conversation's heading draws them as the name under it does.
+ *
  * The advanced layout's columns keep `ColumnHeader`, a bar that is also the
  * handle a column is dragged by.
  */
@@ -29,7 +32,7 @@ export function PageHeader({
   rule = true,
   back,
 }: {
-  title: string
+  title: ReactNode
   children?: ReactNode
   rule?: boolean
   back?: string

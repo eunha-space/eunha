@@ -6,6 +6,7 @@ import { findConversationWith, lookupAccount, markConversationRead } from '../ap
 import { beginLogin, getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
+import { DisplayName } from '@/components/emoji.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -68,7 +69,7 @@ export default function MessageWith() {
   return (
     <div className="page-frame flex flex-col pb-0">
       <TopBar />
-      <PageHeader title={name} back="/messages" />
+      <PageHeader title={account ? <DisplayName account={account} /> : name} back="/messages" />
       {!token ? (
         <Card>
           <CardContent className="space-y-3 py-6 text-center">
