@@ -451,8 +451,9 @@ for (const [name, viewport] of [
 }
 
 // Writing to someone is as easy to find on their profile as following them:
-// Mention and Message sit beside Follow, each opening the composer addressed
-// to them (the `profile-mention-message-buttons` divergence).
+// Mention and Message sit beside Follow. Mention opens the composer addressed
+// to them, Message the conversation with them (the
+// `profile-mention-message-buttons` divergence).
 test('a profile is mentioned or messaged from beside Follow', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
@@ -481,9 +482,11 @@ test('a profile is mentioned or messaged from beside Follow', async ({ page }) =
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('textbox')).toHaveCount(0)
 
+  await page.route('**/api/v1/conversations**', (route) => route.fulfill({ json: [] }))
   await page.getByRole('button', { name: 'Message', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'New message' })).toBeVisible()
-  await expect(page.getByRole('textbox')).toHaveValue('@bob ')
+  await expect(page).toHaveURL(/\/messages\/@bob$/)
+  await expect(page.getByRole('heading', { name: 'New message' })).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: 'Write a message' })).toBeFocused()
 })
 
 test('a blocked profile offers no mention or message', async ({ page }) => {

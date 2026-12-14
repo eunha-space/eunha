@@ -2828,7 +2828,9 @@ the menu only of the older header."""
 eunha = """
 Mention and Message are icon buttons beside Follow on every profile you \
 have not blocked, whether or not you follow it. Mention opens a post that \
-starts with the account's handle, Message a direct message to it."""
+starts with the account's handle. Message opens the conversation with it, \
+at `/messages/@acct`: the thread of the one you already have, or an empty \
+one whose first message starts it."""
 why = """
 Writing to someone should be as easy to find as following them; behind \
 the menu, readers took it for missing."""

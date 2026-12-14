@@ -349,3 +349,60 @@ test('a message thread is answered from the box at its foot', async ({ page }) =
   await expect.poll(() => sent.length).toBe(2)
   expect(sent[1]).toMatchObject({ status: '@bob yes', in_reply_to_id: '1' })
 })
+
+// `/messages/@acct`, where a profile's Message button leads, is the chat with
+// that person: their conversation when there is one, opened as its thread.
+test('the conversation with an account opens as its thread', async ({ page }) => {
+  await signedIn(page)
+  await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: bob }))
+  await page.route('**/api/v1/conversations**', (r) =>
+    r.fulfill({
+      json: [
+        { id: '8', unread: false, accounts: [bob, account('4', 'carol', 'Carol')], last_status: status('3', 'group', 'direct') },
+        { id: '7', unread: false, accounts: [bob], last_status: { ...status('2', 'just us', 'direct'), mentions: [mention(me)] } },
+      ],
+    }),
+  )
+  await page.route('**/api/v1/statuses/2/context', (r) =>
+    r.fulfill({ json: { ancestors: [], descendants: [] } }),
+  )
+  await page.route('**/api/v1/statuses/2', (r) =>
+    r.fulfill({ json: { ...status('2', 'just us', 'direct'), mentions: [mention(me)] } }),
+  )
+
+  await page.goto('/messages/@bob')
+  await expect(page).toHaveURL(/\/@bob\/2$/)
+  await expect(page.getByText('just us')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Write a message' })).toBeVisible()
+})
+
+// With no conversation yet, the same view waits empty, the box ready, and the
+// first message starts the thread it then moves to.
+test('a conversation with an account is started from its empty view', async ({ page }) => {
+  await signedIn(page)
+  await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: bob }))
+  await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+  const sent: Record<string, unknown>[] = []
+  await page.route('**/api/v1/statuses', async (r) => {
+    sent.push(r.request().postDataJSON())
+    await r.fulfill({ json: { ...status('9', 'hi', 'direct', me), mentions: [mention(bob)] } })
+  })
+  await page.route('**/api/v1/statuses/9/context', (r) =>
+    r.fulfill({ json: { ancestors: [], descendants: [] } }),
+  )
+  await page.route('**/api/v1/statuses/9', (r) =>
+    r.fulfill({ json: { ...status('9', 'hi', 'direct', me), mentions: [mention(bob)] } }),
+  )
+
+  await page.goto('/messages/@bob')
+  await expect(page.getByRole('heading', { name: 'Bob', exact: true })).toBeVisible()
+  await expect(page.getByText('No messages with Bob yet.')).toBeVisible()
+  const box = page.getByRole('textbox', { name: 'Write a message' })
+  await expect(box).toBeFocused()
+  await box.fill('hi')
+  await box.press('Enter')
+  await expect.poll(() => sent.length).toBe(1)
+  expect(sent[0]).toMatchObject({ status: '@bob hi', visibility: 'direct' })
+  expect(sent[0].in_reply_to_id).toBeUndefined()
+  await expect(page).toHaveURL(/\/@alice\/9$/)
+})

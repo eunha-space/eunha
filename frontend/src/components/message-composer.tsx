@@ -23,7 +23,8 @@ const MAX_ATTACHMENTS = 4
  * they are not shown here, where they would only repeat the thread's header,
  * just as the bubbles leave them off. It is always a direct message, and it
  * answers `replyTo`: the newest message, unless the reader picked another
- * with a bubble's Reply.
+ * with a bubble's Reply. With `to` in its place, there is nothing to answer
+ * yet: the message starts a conversation with that account.
  *
  * What a post can carry beyond words and media — a content warning, a poll,
  * a schedule, a different audience — is left to the full composer.
@@ -31,12 +32,14 @@ const MAX_ATTACHMENTS = 4
 export function MessageComposer({
   token,
   replyTo,
+  to,
   quoting,
   onCancelQuoting,
   onPosted,
 }: {
   token: string
-  replyTo: mastodon.v1.Status
+  replyTo?: mastodon.v1.Status
+  to?: mastodon.v1.Account
   // Set when the reader chose to answer a message other than the newest; the
   // box then says which, with a way back.
   quoting?: string
@@ -66,9 +69,16 @@ export function MessageComposer({
   // Choosing a message to answer puts the cursor here to answer it.
   useEffect(() => {
     if (quoting) textareaRef.current?.focus()
-  }, [quoting, replyTo.id])
+  }, [quoting, replyTo?.id])
 
-  const mentions = statusToTextMentions(replyTo, getMeId())
+  // Starting a conversation is why the reader came, so the cursor waits here.
+  useEffect(() => {
+    if (to) textareaRef.current?.focus()
+  }, [to?.id])
+
+  const mentions = replyTo
+    ? statusToTextMentions(replyTo, getMeId())
+    : to ? `@${to.acct} ` : ''
   const limits = getCachedInstance()?.configuration?.statuses
   const maxLength = limits?.maxCharacters ?? 500
   const length = countPostCharacters(mentions + text, '', limits?.charactersReservedPerUrl)
@@ -82,7 +92,7 @@ export function MessageComposer({
       const posted = await postStatus(token, {
         status: mentions + text,
         visibility: 'direct',
-        inReplyToId: replyTo.id,
+        inReplyToId: replyTo?.id,
         mediaIds: attachments.map((a) => a.id),
         language,
         quoteApprovalPolicy: 'nobody',

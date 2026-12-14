@@ -3,7 +3,7 @@ import { DragDropProvider, KeyboardSensor, PointerSensor } from '@dnd-kit/react'
 import { PointerActivationConstraints } from '@dnd-kit/dom'
 import { isSortable, useSortable } from '@dnd-kit/react/sortable'
 import { arrayMove } from '@dnd-kit/helpers'
-import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   AtSign,
@@ -1075,6 +1075,7 @@ export default function Profile() {
   const [reporting, setReporting] = useState(false)
   const [noteDraft, setNoteDraft] = useState<string>()
   const { openCompose } = useComposeModal()
+  const navigate = useNavigate()
   const { openInteraction } = useInteractionDialog()
   const [pinned, setPinned] = useState<mastodon.v1.Status[] | null>(null)
   const [showAllPinned, setShowAllPinned] = useState(false)
@@ -1476,7 +1477,7 @@ export default function Profile() {
                       </ProfileIconAction>
                       <ProfileIconAction
                         label={t({ id: 'account.menu.message', defaultMessage: 'Message' })}
-                        onClick={() => openCompose({ messageTo: account })}
+                        onClick={() => navigate(`/messages/@${account.acct}`, { state: { account } })}
                       >
                         <MessageCircle />
                       </ProfileIconAction>

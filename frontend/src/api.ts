@@ -698,6 +698,31 @@ export function getConversations(
   return restClient(token).v1.conversations.list()
 }
 
+/**
+ * The newest conversation the reader has with `accountId` alone, among their
+ * `pages` newest pages of conversations, or `null` when there is none. The
+ * API cannot ask for one account's conversation, so the list is read in
+ * order, as the Messages page reads it; one further back is not found, and
+ * writing then starts a new one, as a message from the composer would.
+ */
+export async function findConversationWith(
+  token: string,
+  accountId: string,
+  pages = 5,
+): Promise<mastodon.v1.Conversation | null> {
+  const iter = restClient(token).v1.conversations.list({ limit: 40 })[Symbol.asyncIterator]()
+  for (let i = 0; i < pages; i++) {
+    const { value, done } = await iter.next()
+    const page = done ? [] : (value ?? [])
+    const found = page.find(
+      (c) => c.lastStatus && c.accounts.length === 1 && c.accounts[0].id === accountId,
+    )
+    if (found) return found
+    if (done || page.length === 0) break
+  }
+  return null
+}
+
 /** Fired when a conversation is read, so the Messages badge asks again. */
 export const CONVERSATIONS_CHANGED = 'eunha:conversations-changed'
 
