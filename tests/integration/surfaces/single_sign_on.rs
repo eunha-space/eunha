@@ -705,3 +705,138 @@ async fn test_the_sign_in_pages_offer_the_provider() {
         signup.status()
     );
 }
+
+#[tokio::test]
+async fn test_another_account_at_the_provider_is_not_linked() {
+    let provider = spawn_provider().await;
+    let ctx = context("oidc-link-switch", &provider, false).await;
+    let (owner, _) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "owner", "owner@test.invalid").await;
+    let owner_user = crate::helpers::user_id_for(&ctx.db, owner).await;
+    let session =
+        crate::helpers::account_session_cookie(&ctx.api, "owner@test.invalid", "testpassword123")
+            .await;
+    let first = serde_json::json!({
+        "sub": "first-at-provider",
+        "preferred_username": "owner",
+        "email": "first@example.com",
+        "email_verified": true,
+    });
+    let linking = sign_in_with(&ctx, &provider, first, None, Some(&session), Some(&session)).await;
+    assert_eq!(linking.status(), StatusCode::FOUND);
+    assert_eq!(
+        linked_user(&ctx, "first-at-provider").await,
+        Some(owner_user)
+    );
+
+    // Still signed in here as the owner, who has an identity at the provider
+    // now, the person picks another of their accounts there: that is
+    // switching accounts, and the other account gets one of its own here.
+    let switching = sign_in_with(
+        &ctx,
+        &provider,
+        serde_json::json!({
+            "sub": "second-at-provider",
+            "preferred_username": "second",
+            "email": "second@example.com",
+            "email_verified": true,
+        }),
+        None,
+        Some(&session),
+        Some(&session),
+    )
+    .await;
+    assert_eq!(switching.status(), StatusCode::FOUND);
+    let second = linked_user(&ctx, "second-at-provider").await;
+    assert!(second.is_some());
+    assert_ne!(second, Some(owner_user));
+    let session_user: i64 =
+        sqlx::query_scalar("SELECT user_id FROM session_activations ORDER BY id DESC LIMIT 1")
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap();
+    assert_eq!(Some(session_user), second);
+}
+
+/// The `prompt` the browser is sent to the provider with, starting a sign-in
+/// that returns to `return_to`.
+async fn prompt_for(ctx: &TestContext, return_to: &str) -> Option<String> {
+    let started = ctx
+        .api
+        .http
+        .post(ctx.api.url("/auth/auth/openid_connect"))
+        .header("host", &ctx.api.host)
+        .form(&[("return_to", return_to)])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(started.status(), StatusCode::FOUND);
+    let location = url::Url::parse(started.headers()["location"].to_str().unwrap()).unwrap();
+    location
+        .query_pairs()
+        .find(|(key, _)| key == "prompt")
+        .map(|(_, value)| value.into_owned())
+}
+
+#[tokio::test]
+async fn test_adding_an_account_asks_the_provider_to_choose() {
+    let provider = spawn_provider().await;
+    let ctx = context("oidc-add-account", &provider, false).await;
+    let authorize = "/oauth/authorize?client_id=app&redirect_uri=urn%3Aietf%3Awg%3Aoauth%3A2.0%3Aoob&response_type=code";
+
+    // The web client's Add account asks with `force_login`: the provider is
+    // to let the person choose, not answer for its current account.
+    assert_eq!(
+        prompt_for(&ctx, &format!("{authorize}&force_login=true"))
+            .await
+            .as_deref(),
+        Some("select_account")
+    );
+    assert_eq!(prompt_for(&ctx, authorize).await, None);
+    assert_eq!(
+        prompt_for(&ctx, &format!("{authorize}&force_login=false")).await,
+        None
+    );
+    assert_eq!(
+        prompt_for(&ctx, "/settings/profile?force_login=true").await,
+        None
+    );
+
+    // With one-click sign-in the authorization goes to the provider itself.
+    let only = context("oidc-add-account-only", &provider, true).await;
+    let app: serde_json::Value = only
+        .api
+        .post_json(
+            "/api/v1/apps",
+            None,
+            &serde_json::json!({
+                "client_name": "web",
+                "redirect_uris": "https://client.example/cb",
+                "scopes": "read",
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let adding = only
+        .api
+        .http
+        .get(only.api.url(&format!(
+            "/oauth/authorize?client_id={}&redirect_uri={}&response_type=code&force_login=true",
+            app["client_id"].as_str().unwrap(),
+            urlencoding::encode("https://client.example/cb"),
+        )))
+        .header("host", &only.api.host)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(adding.status(), StatusCode::FOUND);
+    let location = url::Url::parse(adding.headers()["location"].to_str().unwrap()).unwrap();
+    assert!(location
+        .as_str()
+        .starts_with(&format!("{}/authorize?", provider.issuer)));
+    assert!(location
+        .query_pairs()
+        .any(|(key, value)| key == "prompt" && value == "select_account"));
+}

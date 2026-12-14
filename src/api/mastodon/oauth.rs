@@ -1040,12 +1040,9 @@ impl AuthorizationExtras {
         value.as_deref().filter(|v| !v.is_empty())
     }
 
-    /// `truthy_param?('force_login')`: `ActiveModel::Type::Boolean` casts
-    /// anything but a blank or one of its false values to true.
+    /// `truthy_param?('force_login')`.
     fn force_login(&self) -> bool {
-        Self::present(&self.force_login).is_some_and(|value| {
-            !matches!(value, "0" | "f" | "F" | "false" | "FALSE" | "off" | "OFF")
-        })
+        Self::present(&self.force_login).is_some_and(truthy)
     }
 
     /// `PreAuthorization#validate_response_mode`, `#validate_code_challenge_method`:
@@ -2297,4 +2294,17 @@ pub async fn authorize_deny(
         ],
     )
     .into_response()
+}
+
+/// `ActiveModel::Type::Boolean`, as `truthy_param?` casts: anything but a
+/// blank or one of its false values is true.
+fn truthy(value: &str) -> bool {
+    !value.is_empty() && !matches!(value, "0" | "f" | "F" | "false" | "FALSE" | "off" | "OFF")
+}
+
+/// Whether the query of an `/oauth/authorize` request says `force_login`, as
+/// the web client's **Add account** does.
+pub(crate) fn forces_login(query: &str) -> bool {
+    url::form_urlencoded::parse(query.as_bytes())
+        .any(|(key, value)| key == "force_login" && truthy(&value))
 }

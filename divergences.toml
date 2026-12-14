@@ -3044,7 +3044,7 @@ reviewed_for = "5.0.0"
 [[divergence]]
 id = "oidc-link-started-signed-in"
 kind = "behaviour"
-summary = "Single sign-on links a signed-in account only when the sign-in started signed in to it"
+summary = "Single sign-on links a signed-in account only when the sign-in started signed in to it, and the account has no identity at the provider"
 mastodon = """
 `User.find_for_omniauth(auth, current_user)` links an identity that no \
 account has to whoever is signed in when the provider sends the browser \
@@ -3053,13 +3053,36 @@ eunha = """
 Links it only when the same user was signed in when the sign-in started \
 (`POST /auth/auth/openid_connect`) and still is at the callback. Otherwise \
 the sign-in goes on as for a browser signed in to no one: the identity's \
-account, or a new one."""
+account, or a new one. It goes on so too when the signed-in account has an \
+identity at the provider already, and when the identity is another \
+account's, which Mastodon leaves the signed-in user signed in for."""
 why = """
 A form another site posts can start a sign-in in a signed-in browser, and \
 if the provider signs it in without asking, the provider account it comes \
 back with would join the signed-in account. The session cookie is \
 `SameSite=Lax`, so such a start carries no session, and a sign-in that \
-starts signed in is one the person began here."""
+starts signed in is one the person began here. A provider such as Naru \
+keeps several accounts signed in: someone signed in here through one of \
+them who picks another there means to switch accounts, and linking it would \
+put both provider accounts on one account here."""
+evidence = "tests/integration/surfaces/single_sign_on.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "oidc-select-account-on-force-login"
+kind = "behaviour"
+summary = "Single sign-on for an authorization with force_login asks the provider to let the person choose an account"
+mastodon = """
+`omniauth_openid_connect` sends the provider `OIDC_PROMPT` and nothing \
+else, whatever the authorization the sign-in is for asked."""
+eunha = """
+A sign-in through the provider that returns to an `/oauth/authorize` with \
+`force_login` adds `select_account` to `prompt`, in place of `none`."""
+why = """
+The web client's Add account asks with `force_login` and signs the browser \
+out here first, but a provider still signed in answers for the same account \
+at once, and Add account adds the account already there."""
 evidence = "tests/integration/surfaces/single_sign_on.rs"
 since = "5.0.0"
 reviewed_for = "5.0.0"

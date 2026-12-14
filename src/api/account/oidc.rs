@@ -241,6 +241,20 @@ fn local_path(path: &str) -> Option<String> {
         .then(|| path.to_owned())
 }
 
+/// The `prompt` sent to the provider: the configured one, with
+/// `select_account` when the person is to `choose` an account. `none`, which
+/// takes no other value and shows nothing, gives way to it.
+fn prompt(configured: Option<&str>, choose: bool) -> Option<String> {
+    let mut values: Vec<&str> = configured.unwrap_or_default().split_whitespace().collect();
+    if choose {
+        values.retain(|value| *value != "none");
+        if !values.contains(&"select_account") {
+            values.push("select_account");
+        }
+    }
+    (!values.is_empty()).then(|| values.join(" "))
+}
+
 /// The redirect to the provider, remembering `return_to`: OmniAuth's request
 /// phase.
 /// Sending the browser to the provider. `link_user_id` is the user signed in
@@ -272,16 +286,23 @@ pub(crate) async fn begin(
             request = request.add_scope(Scope::new(scope));
         }
     }
-    if let Some(prompt) = state.instance.oidc.prompt.as_deref() {
-        if !prompt.is_empty() {
-            request = request.add_extra_param("prompt", prompt.to_owned());
-        }
+    let return_to = return_to.as_deref().and_then(local_path);
+    // A sign-in for an authorization that says `force_login`, as the web
+    // client's Add account does, wants another account than the one the
+    // provider is signed in as: the provider is asked to let the person choose
+    // (`select_account`), and does not answer for its current account at once.
+    let choose = return_to
+        .as_deref()
+        .and_then(|path| path.strip_prefix("/oauth/authorize?"))
+        .is_some_and(crate::api::mastodon::oauth::forces_login);
+    if let Some(prompt) = prompt(state.instance.oidc.prompt.as_deref(), choose) {
+        request = request.add_extra_param("prompt", prompt);
     }
     let (url, csrf, nonce) = request.set_pkce_challenge(challenge).url();
     let pending = Pending {
         nonce: nonce.secret().clone(),
         verifier: verifier.secret().clone(),
-        return_to: return_to.as_deref().and_then(local_path),
+        return_to,
         link_user_id,
     };
     let stored: redis::RedisResult<()> = redis::cmd("SET")
@@ -590,7 +611,26 @@ pub async fn find_for_oidc(
     ip: Option<std::net::IpAddr>,
 ) -> Result<i64, Failure> {
     // `signed_in_resource`: the identity joins the signed-in user's account,
-    // unless another account has it.
+    // unless another account has it, or the signed-in account has one of this
+    // provider's already: someone signed in through it who picks another of
+    // their accounts there is switching accounts, not linking them.
+    let signed_in = match signed_in {
+        Some(user_id) => {
+            let has_identity: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND provider = $2)",
+            )
+            .bind(user_id)
+            .bind(PROVIDER)
+            .fetch_one(&state.db)
+            .await
+            .map_err(|error| {
+                tracing::error!(%error, "could not look up a user's identities");
+                Failure::Server
+            })?;
+            (!has_identity).then_some(user_id)
+        }
+        None => None,
+    };
     if let Some(user_id) = signed_in {
         let linked = link_identity(&state.db, &identity.uid, user_id)
             .await
@@ -624,11 +664,11 @@ pub async fn find_for_oidc(
 
     let linked = match (linked, signed_in) {
         (None, None) => return create_for_oidc(state, identity, ip).await,
-        // The identity is another account's, or that account is remote:
-        // the signed-in user stays signed in, as `signed_in_resource` keeps
-        // Mastodon's, and is not renamed.
+        // The identity's account is remote: the signed-in user stays signed
+        // in, and is not renamed.
         (None, Some(user_id)) => return Ok(user_id),
-        (Some(linked), Some(user_id)) if linked.user_id != user_id => return Ok(user_id),
+        // The identity is the signed-in account's, now or already, or another
+        // account's, which it signs in as.
         (Some(linked), _) => linked,
     };
     if !linked.active {

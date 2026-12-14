@@ -126,9 +126,27 @@ The link is made only when the same account was signed in when the sign-in
 started and still is at the callback. A sign-in another site starts, with a
 form posted from it, carries no session (the cookie is `SameSite=Lax`), so
 it can't link a provider account to whoever is signed in here
-(`oidc-link-started-signed-in` in `divergences.toml`). An identity another
-account already has stays with that account; the signed-in user stays
-signed in, as on Mastodon.
+(`oidc-link-started-signed-in` in `divergences.toml`).
+
+Only an account with no identity at the provider yet is linked. Signed in
+through the provider already, someone who comes back from it as another of
+their accounts there is switching accounts: they are signed in as that
+account's own here, made for it if it has none. So is anyone who comes back
+as an identity another account already has. Mastodon keeps the signed-in
+user signed in instead.
+
+
+Adding an account
+-----------------
+
+The web client keeps several accounts signed in, and **Add account** asks
+for the authorization with `force_login`. A sign-in through the provider for
+such an authorization asks the provider for `prompt=select_account`, added to
+`prompt` (in place of `none`), so that a provider signed in as one account
+lets the person choose another instead of answering for the same one again
+(`oidc-select-account-on-force-login`). A provider that ignores
+`select_account` answers for its current account, and **Add account** adds
+the account already there.
 
 With `username_claim`, a linked account is renamed to the claim at its next
 sign-in, as below: an Owner named `admin` linked to the provider's `alice`
