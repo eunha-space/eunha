@@ -885,7 +885,14 @@ export function TopBar({ title }: { title?: string }) {
   }, [documentTitle])
 
   return (
-    <SidebarProvider className="block min-h-0 w-full">
+    // `contents`, so the wrapper draws no box of its own. The small-screen
+    // header sticks to the top of the screen, and a sticky element only moves
+    // within its parent: inside a wrapper exactly as tall as the header it
+    // scrolled away with the page, and the menu and New post went with it.
+    // With no box here its parent is the page's own frame, the full length
+    // of the page. The rail and the right sidebar are fixed, so they do not
+    // notice, and the sidebar's custom properties still inherit through it.
+    <SidebarProvider className="contents">
       <TopBarInner
         token={token}
         title={siteTitle}

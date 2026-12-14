@@ -349,11 +349,29 @@
      one place the two layouts genuinely want different things. A column page
      has a `ColumnHeader` directly below and the two rules should meet; a
      `.page-frame` page has body text, which should not begin against a rule.
-     Both fall out of the gutter being 0 in the first case. */
+     Both fall out of the gutter being 0 in the first case.
+
+     It stays at the top of the screen however far the page is scrolled, as
+     Mastodon's does on a phone: it holds the menu and New post, and below
+     `md` there is no rail to reach them from instead. It sits over the
+     posts, so it has a ground of its own, translucent like `ColumnHeader`'s,
+     and `scroll-padding-top` keeps whatever is scrolled to from landing
+     under it. */
   .mobile-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
     margin-inline: calc(var(--frame-gutter, 0px) * -1);
     margin-block: calc(var(--frame-gutter, 0px) * -1) var(--frame-gutter, 0px);
     padding-inline: 0.75rem;
+    background: color-mix(in oklab, var(--background) 85%, transparent);
+    backdrop-filter: blur(8px);
+  }
+
+  @media (max-width: 767px) {
+    html {
+      scroll-padding-top: 3.5rem;
+    }
   }
 
   /* The advanced layout: a row of panes, each scrolling on its own, that

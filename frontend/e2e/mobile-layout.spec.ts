@@ -83,6 +83,35 @@ test.describe('on a phone', () => {
       expect(left.headerWidth).toBe(left.viewport)
     })
   }
+
+  // Below `md` the header is the only way to the menu and to New post, and it
+  // used to scroll away with the page: far down a timeline, both meant
+  // scrolling all the way back up. Both mountings again — `/local` puts
+  // `TopBar` inside the frame, `/share` outside it.
+  for (const path of ['/local', '/share'] as const) {
+    test(`the header stays on screen far down the page (${path})`, async ({ page }) => {
+      await signedInWithAdvancedOn(page)
+      await page.goto(path)
+      const header = page.locator('header.mobile-header')
+      await expect(header).toBeVisible()
+
+      // No backend, so no posts: make the page long enough to scroll.
+      await page.evaluate(() => {
+        const filler = document.createElement('div')
+        filler.style.height = '5000px'
+        document.querySelector('header.mobile-header')!.parentElement!.append(filler)
+        window.scrollTo({ top: 4000, behavior: 'instant' })
+      })
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(3000)
+
+      const box = await header.boundingBox()
+      expect(box?.y).toBe(0)
+      await expect(header.getByRole('button', { name: 'New post', exact: true })).toBeInViewport()
+
+      await header.getByRole('button', { name: 'Open menu' }).click()
+      await expect(page.locator('[data-mobile="true"][data-slot="sidebar"]')).toBeVisible()
+    })
+  }
 })
 
 test.describe('on a wide screen', () => {
