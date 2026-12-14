@@ -343,26 +343,30 @@ async fn test_signing_in_makes_links_and_renames_an_account() {
     assert_eq!(logins, 1);
 
     // The provider renamed the person: the account follows, by its link.
+    // Its display name, the person's own once the account is made, is not
+    // taken from the provider again, whatever `name` says now.
     let again = sign_in(
         &ctx,
         &provider,
         serde_json::json!({
             "sub": "0190f3a2-uuid",
             "preferred_username": "new-name",
+            "name": "A Site Retitled",
             "email": "me@example.com",
             "email_verified": true,
         }),
     )
     .await;
     assert_eq!(again.status(), StatusCode::FOUND);
-    let (username, url): (String, String) =
-        sqlx::query_as("SELECT username, url FROM accounts WHERE id = $1")
+    let (username, url, display_name): (String, String, String) =
+        sqlx::query_as("SELECT username, url, display_name FROM accounts WHERE id = $1")
             .bind(account_id)
             .fetch_one(&ctx.db)
             .await
             .unwrap();
     assert_eq!(username, "new-name");
     assert!(url.ends_with("/@new-name"), "{url}");
+    assert_eq!(display_name, "My Site");
 
     // A name someone here has is no account, never a suffixed one.
     let taken = sign_in(

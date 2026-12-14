@@ -96,8 +96,10 @@ makes it, and linked:
     says so or `assume_email_is_verified` is on; otherwise a confirmation
     is mailed. Without an address it is Mastodon's placeholder,
     `change@me-{uid}-openid_connect.com`, which setup asks to replace.
- -  The display name is the `name` claim, cut to 30 characters. The avatar is
-    not taken from `picture`.
+ -  The display name is the `name` claim, cut to 30 characters, taken only
+    when the account is made: it is the person's own afterwards, and a later
+    sign-in leaves it as they set it. The avatar is not taken from
+    `picture`.
  -  It has no password. It is approved unless a block asks for review,
     whatever the registrations mode, and it is refused when the address is
     taken or the instance is over its user allowance.
