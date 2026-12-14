@@ -55,22 +55,24 @@ export interface LinkedTag {
 }
 
 /**
- * `html` with each link to a person the post mentions pointed at their
- * profile here, `/@acct`, and each hashtag at `/tags/name`, as Mastodon's
- * `StatusContent` does on click: the server sends a remote post's links as
- * its own server wrote them. Rewritten links lose `target="_blank"` and get
- * `data-local`, which `PostContent` takes over the click of.
+ * `html` with its mentions and hashtags pointed here rather than at the server
+ * the text came from, as Mastodon's `StatusContent` and `useLinks` take their
+ * clicks: a hashtag at `/tags/name`, a person the text lists among its
+ * mentions at `/@acct`, and any other mention at `/resolve?uri=…`, which
+ * looks the address up and opens what it finds. The address is rewritten, not
+ * only the click, so that opening one in another tab opens the same page.
+ * Rewritten links lose `target="_blank"` and get `data-local`, whose clicks
+ * `useContentLinks` keeps in the web client.
  *
- * A mention is the link whose address is the person's profile URL, or,
- * failing that, a `mention` link whose text is their handle; a hashtag is a
- * link reading `#name` for one of the post's tags.
+ * A listed mention is the link whose address is the person's profile URL, or,
+ * failing that, a `mention` link whose text is their handle. A hashtag is a
+ * link reading `#name` that is one of the listed tags or is marked as a tag.
  */
 export function localizeLinks(
   html: string,
-  mentions: readonly LinkedMention[] | undefined,
-  tags: readonly LinkedTag[] | undefined,
+  mentions?: readonly LinkedMention[],
+  tags?: readonly LinkedTag[],
 ): string {
-  if (!mentions?.length && !tags?.length) return html
   if (!html.includes('<a')) return html
   const template = document.createElement('template')
   template.innerHTML = html
@@ -80,6 +82,7 @@ export function localizeLinks(
     if (!path) continue
     link.setAttribute('href', path)
     link.removeAttribute('target')
+    if (path.startsWith('/resolve?')) link.setAttribute('rel', 'nofollow')
     link.dataset.local = ''
     changed = true
   }
@@ -89,12 +92,15 @@ export function localizeLinks(
 function localPath(link: HTMLAnchorElement, mentions: readonly LinkedMention[], tags: readonly LinkedTag[]): string | null {
   const href = link.getAttribute('href') ?? ''
   const text = (link.textContent ?? '').trim()
-  if (text.startsWith('#') || link.classList.contains('hashtag')) {
-    const name = text.replace(/^#/, '').toLowerCase()
-    const tag = tags.find((t) => t.name.toLowerCase() === name)
-    if (tag) return `/tags/${encodeURIComponent(tag.name)}`
-    if (link.classList.contains('hashtag')) return null
+  const tagged = link.classList.contains('hashtag') || link.relList.contains('tag')
+  if (/^#[^\s#]+$/u.test(text)) {
+    const name = text.slice(1)
+    const tag = tags.find((t) => t.name.toLowerCase() === name.toLowerCase())
+    if (tag || tagged || link.classList.contains('mention')) {
+      return `/tags/${encodeURIComponent(tag?.name ?? name)}`
+    }
   }
+  if (tagged) return null
   let mention = mentions.find((m) => m.url && sameUrl(m.url, href))
   if (!mention && link.classList.contains('mention') && text.startsWith('@')) {
     const handle = text.slice(1).toLowerCase()
@@ -104,7 +110,11 @@ function localPath(link: HTMLAnchorElement, mentions: readonly LinkedMention[], 
       if (named.length === 1) mention = named[0]
     }
   }
-  return mention ? `/@${mention.acct}` : null
+  if (mention) return `/@${mention.acct}`
+  if (link.classList.contains('mention') && /^https?:\/\//i.test(href)) {
+    return `/resolve?uri=${encodeURIComponent(href)}`
+  }
+  return null
 }
 
 function sameUrl(a: string, b: string): boolean {

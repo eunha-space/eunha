@@ -44,7 +44,7 @@ async function stub(page: Page) {
 const stayed = (page: Page) => page.evaluate(() => (window as { stayed?: boolean }).stayed === true)
 const mark = (page: Page) => page.evaluate(() => { (window as { stayed?: boolean }).stayed = true })
 
-test("a bio's mentions and a field's hashtags open here", async ({ page }) => {
+test("a bio's mentions and a field's hashtags open here, in this tab or another", async ({ page, context }) => {
   await stub(page)
   const bob = person('2', 'bob@troll.example', {
     note: `<p>Friends with ${MENTION} and ${NOBODY}</p>`,
@@ -54,23 +54,46 @@ test("a bio's mentions and a field's hashtags open here", async ({ page }) => {
     const acct = new URL(r.request().url()).searchParams.get('acct')
     r.fulfill({ json: acct === carol.acct ? carol : bob })
   })
-  await page.route('https://gone.example/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>gone.example</p>' }))
   await page.goto('/@bob@troll.example')
 
+  // Every link is to a page here, so opening one in another tab opens the
+  // same page a click does.
+  const mention = page.locator('.rich-text a.mention', { hasText: 'carol' })
+  await expect(mention).toHaveAttribute('href', `/resolve?uri=${encodeURIComponent(carol.url)}`)
+  await expect(mention).not.toHaveAttribute('target')
+  await expect(page.getByRole('link', { name: '#Birds' })).toHaveAttribute('href', '/tags/Birds')
+  const [tab] = await Promise.all([
+    context.waitForEvent('page'),
+    mention.click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] }),
+  ])
+  await tab.waitForURL(/\/resolve\?uri=/)
+  await tab.close()
+  await expect(page).toHaveURL(/\/@bob@troll\.example$/)
+
   await mark(page)
-  await page.locator('.rich-text a.mention', { hasText: 'carol' }).click()
+  await mention.click()
   await expect(page).toHaveURL(/\/@carol@other\.example$/)
   expect(await stayed(page)).toBe(true)
 
   await page.goBack()
+  await expect(page).toHaveURL(/\/@bob@troll\.example$/)
   await page.getByRole('link', { name: '#Birds' }).click()
   await expect(page).toHaveURL(/\/tags\/Birds$/)
   expect(await stayed(page)).toBe(true)
 
-  // No one is found for this one, so the link is followed after all.
+  // No one is found for this one, so the page offers its address instead.
   await page.goBack()
   await page.locator('.rich-text a.mention', { hasText: 'nobody' }).click()
-  await expect(page).toHaveURL('https://gone.example/@nobody')
+  await expect(page.getByText('Nothing was found at that address.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'https://gone.example/@nobody' })).toHaveAttribute('href', 'https://gone.example/@nobody')
+})
+
+test('a signed-out visitor can follow a mention too', async ({ page }) => {
+  await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: carol }))
+  await page.route('**/api/v1/accounts/*/statuses**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v2/search**', (r) => r.fulfill({ json: { accounts: [carol], statuses: [], hashtags: [] } }))
+  await page.goto(`/resolve?uri=${encodeURIComponent(carol.url)}`)
+  await expect(page).toHaveURL(/\/@carol@other\.example$/)
 })
 
 test("an announcement's mentions and hashtags open here", async ({ page }) => {

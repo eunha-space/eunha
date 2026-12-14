@@ -127,6 +127,7 @@ const routes = [
   { path: '/', element: <Home /> },
   { path: '/auth/callback', element: <Callback /> },
   { path: '/authorize_interaction', element: <AuthorizeInteraction /> },
+  { path: '/resolve', element: <AuthorizeInteraction lookup /> },
   { path: '/share', element: <Share /> },
   { path: '/local', element: <PublicTimeline /> },
   { path: '/public', element: <PublicTimeline /> },

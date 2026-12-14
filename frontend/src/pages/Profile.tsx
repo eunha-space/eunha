@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DragDropProvider, KeyboardSensor, PointerSensor } from '@dnd-kit/react'
 import { PointerActivationConstraints } from '@dnd-kit/dom'
 import { isSortable, useSortable } from '@dnd-kit/react/sortable'
@@ -109,6 +109,7 @@ import { Textarea } from '@/components/ui/textarea.tsx'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip.tsx'
 import { useAnimatedHeader, useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { useContentLinks } from '@/hooks/use-content-links.ts'
+import { localizeLinks } from '@/lib/content.ts'
 import { FeedSkeleton, LinesSkeleton, ProfileSkeleton } from '@/components/skeletons.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
@@ -1054,6 +1055,8 @@ export default function Profile() {
   const [featuredTags, setFeaturedTags] = useState<mastodon.v1.FeaturedTag[]>([])
 
   const [account, setAccount] = useState<mastodon.v1.Account | null>(null)
+  // Its bio's mentions and hashtags open here (`localizeLinks`).
+  const note = useMemo(() => localizeLinks(account?.note ?? ''), [account?.note])
   const [rel, setRel] = useState<mastodon.v1.Relationship | null>(null)
   const [selfId, setSelfId] = useState<string | null>(null)
   const [sourceNote, setSourceNote] = useState('')
@@ -1512,7 +1515,7 @@ export default function Profile() {
           {account.note && (
             <EmojiHtml
               className="rich-text mt-4 text-[15px] leading-relaxed [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:decoration-primary [&_a]:decoration-2 [&_a]:underline-offset-2"
-              html={account.note}
+              html={note}
               emojis={account.emojis}
               onClick={onLinkClick}
             />
@@ -1536,7 +1539,7 @@ export default function Profile() {
                     <EmojiHtml
                       as="span"
                       className="[&_a]:text-primary min-w-0 truncate [&_a]:underline"
-                      html={field.value}
+                      html={localizeLinks(field.value)}
                       emojis={account.emojis}
                       onClick={onLinkClick}
                     />

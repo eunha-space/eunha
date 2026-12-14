@@ -3060,3 +3060,24 @@ already follow (`ProcessAccountService#rename_account!`)."""
 evidence = "tests/integration/c2s/moderation_tools.rs"
 since = "5.0.0"
 reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "web-mention-links-point-here"
+kind = "behaviour"
+summary = "The web client's mention and hashtag links are addresses on this server"
+mastodon = """
+The web client opens a mention or hashtag in a post, a bio or an announcement \
+in the app when it is clicked, but leaves the link's address as the server it \
+came from wrote it, so opening it in another tab or copying it goes to that \
+server."""
+eunha = """
+The web client rewrites those links: a hashtag to `/tags/name`, a mention the \
+text lists to `/@acct`, and any other mention to `/resolve?uri=…`, a page that \
+looks the address up (resolving it for a signed-in reader) and opens the \
+account, or offers the address when it finds no one. A plain click and a \
+click that opens another tab go to the same page. The remote profile stays \
+one step away, under **Open original page** on the profile."""
+why = "A modifier click should open what a click opens, only in another tab."
+evidence = "frontend/e2e/content-links.spec.ts"
+since = "5.0.0"
+reviewed_for = "5.0.0"

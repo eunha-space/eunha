@@ -16,9 +16,8 @@
 // rather than going to it.
 //
 // A post's mentions and hashtags open the person's profile and the hashtag's
-// timeline here rather than on the server the post came from: those the post
-// lists are pointed here up front (`localizeLinks`), and any other mention is
-// looked up when clicked (`useContentLinks`).
+// timeline here rather than on the server the post came from
+// (`localizeLinks`), in this tab or, with a modifier key, in another.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { EmojiHtml, type EmojiList } from '@/components/emoji.tsx'

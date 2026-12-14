@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { FormattedMessage } from 'react-intl'
 
@@ -12,6 +12,7 @@ import { DisplayName, EmojiHtml } from '@/components/emoji.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { useContentLinks } from '@/hooks/use-content-links.ts'
+import { localizeLinks } from '@/lib/content.ts'
 
 /** A link to an account's profile that, hovered for a moment, shows a card
  *  of the account with a follow button, as Mastodon's web client does
@@ -46,6 +47,7 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
   const token = getToken()
   const isSelf = account.id === getMeId()
   const onLinkClick = useContentLinks()
+  const note = useMemo(() => localizeLinks(account.note), [account.note])
   const [relationship, setRelationship] = useState<mastodon.v1.Relationship | null>(null)
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
   const name = account.displayName || account.username
@@ -92,7 +94,7 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
       </div>
       {account.note && (
         <EmojiHtml
-          html={account.note}
+          html={note}
           emojis={account.emojis}
           onClick={onLinkClick}
           className="prose-sm line-clamp-4 break-words [&_p]:m-0"
