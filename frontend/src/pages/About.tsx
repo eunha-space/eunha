@@ -13,10 +13,15 @@ import { t } from '@/i18n.tsx'
 import { useOpenRegistrations } from '../hooks/use-open-registrations.ts'
 
 // The server's banner (its thumbnail), as Mastodon's About page leads with
-// it; eunha's own picture when none was uploaded.
+// it, but only one its administrators uploaded. With none, the API names
+// eunha's own link-preview art, which says nothing about the server; that
+// answer has no `versions`, which an uploaded thumbnail always has
+// (`about-banner-only-uploaded`).
 export function ServerBanner({ instance, className }: { instance: mastodon.v2.Instance; className?: string }) {
-  const thumbnail = instance.thumbnail as { url?: string; description?: string | null } | undefined
-  if (!thumbnail?.url) return null
+  const thumbnail = instance.thumbnail as
+    | { url?: string; description?: string | null; versions?: object }
+    | undefined
+  if (!thumbnail?.url || !thumbnail.versions) return null
   return (
     <img
       src={thumbnail.url}

@@ -10,7 +10,11 @@ const instance = {
   source_url: 'https://github.com/limeburst/eunha',
   description: 'A place.',
   usage: { users: { active_month: 4 } },
-  thumbnail: { url: '/media/banner.svg', description: 'Stars over a hill' },
+  thumbnail: {
+    url: '/media/banner.svg',
+    description: 'Stars over a hill',
+    versions: { '@1x': '/media/banner.svg', '@2x': '/media/banner.svg' },
+  },
   icon: [],
   languages: ['en'],
   configuration: {},
@@ -23,8 +27,13 @@ const instance = {
 // `lib/panes.ts`'s switch for the advanced layout.
 const ENABLED_KEY = 'eunha:panes'
 
-async function stub(page: Page, background: string | null, background_options?: Record<string, unknown>) {
-  await page.route('**/api/v2/instance', (r) => r.fulfill({ json: instance }))
+async function stub(
+  page: Page,
+  background: string | null,
+  background_options?: Record<string, unknown>,
+  answer: Record<string, unknown> = instance,
+) {
+  await page.route('**/api/v2/instance', (r) => r.fulfill({ json: answer }))
   await page.route('**/api/eunha/v1/instance', (r) =>
     r.fulfill({ json: { hosting_provider: null, background, background_options } }),
   )
@@ -46,6 +55,18 @@ test('the banner leads the About page, and the rail leaves it there', async ({ p
   await expect(banners).toHaveCount(1)
   await expect(banners).toHaveAttribute('src', '/media/banner.svg')
   await expect(page.locator('aside').getByRole('img', { name: 'Stars over a hill' })).toHaveCount(0)
+})
+
+// With no thumbnail uploaded the API names eunha's own picture, with no
+// `versions`, and the About page leads with no banner at all.
+test('the About page has no banner when none was uploaded', async ({ page }) => {
+  await stub(page, null, undefined, {
+    ...instance,
+    thumbnail: { url: '/images/preview.png', description: 'A rabbit in a ring' },
+  })
+  await page.goto('/about')
+  await expect(page.getByText('A place.')).toBeVisible()
+  await expect(page.getByRole('img', { name: 'A rabbit in a ring' })).toHaveCount(0)
 })
 
 test('a member’s rail leaves the banner to the About page', async ({ page }) => {

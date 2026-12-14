@@ -1316,6 +1316,26 @@ since = "4.7.2"
 reviewed_for = "5.0.0"
 
 [[divergence]]
+id = "about-banner-only-uploaded"
+kind = "behaviour"
+summary = "The About page leads with the thumbnail only when one was uploaded"
+mastodon = """
+The web client's About page and a signed-out visitor's sidebar lead with \
+the instance API's `thumbnail`, which is Mastodon's mascots when the \
+administrators uploaded none."""
+eunha = """
+The About page shows the thumbnail only when it has `versions`, which only \
+an uploaded one has; with none uploaded it has no banner. The rail never \
+shows it. The API still names the default picture."""
+why = """
+The default picture is eunha's own link-preview art and says nothing about \
+the server, so every instance that had not uploaded one led its About page \
+with the same picture."""
+evidence = "frontend/e2e/instance-look.spec.ts"
+since = "5.0.0"
+reviewed_for = "5.0.0"
+
+[[divergence]]
 id = "instance-default-pictures"
 kind = "behaviour"
 summary = "Names eunha's own pictures for an instance that uploaded none"

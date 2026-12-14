@@ -99,9 +99,10 @@ take the background's place: `background_dark` in the dark theme, and
 subject a narrow crop would lose. On a phone the reading column fills the
 screen and hides the background, so with `background_phones = drawer` it is
 drawn behind the navigation drawer, the portrait picture if there is one.
-The thumbnail is shown as the server's banner at the top of the About page
-and, to a visitor who is not signed in, in the rail, as Mastodon's web client
-shows it.
+An uploaded thumbnail is shown as the server's banner at the top of the
+About page. Unlike Mastodon's web client, eunha shows it nowhere else, and
+with no thumbnail uploaded the About page has no banner rather than the
+default picture below.
 
 With no thumbnail uploaded, the instance API names the web frontend's own
 picture, `/images/preview.png`, and describes it, where Mastodon names and
