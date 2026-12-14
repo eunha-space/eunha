@@ -117,6 +117,7 @@ export default defineConfig({
         text: "Contributing",
         items: [
           { text: "Contributing", link: "/contributing/" },
+          { text: "Releasing", link: "/contributing/releasing" },
           { text: "Where to pick this up", link: "/contributing/next" },
         ],
       },

@@ -22,6 +22,10 @@ run = ["mise run frontend", "SQLX_OFFLINE=true cargo package --locked"]
 description = "Build the web frontend and publish eunha to crates.io"
 run = ["mise run frontend", "SQLX_OFFLINE=true cargo publish --locked"]
 
+[tasks.release]
+description = "Release eunha: bump the version (patch, minor or major), commit, tag and push; CI publishes"
+run = "scripts/release.sh"
+
 [tasks."mastodon:status"]
 description = "Compare the tracked Mastodon release against the newest one upstream"
 run = "SQLX_OFFLINE=true cargo run --quiet --bin eunha-schema -- status"

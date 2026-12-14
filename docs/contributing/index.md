@@ -26,28 +26,12 @@ server from the repository root so it can find that directory. See
 `eunha try` uses the frontend in its container image instead.
 
 
-Publishing to crates.io
------------------------
+Releasing
+---------
 
-The crates.io package carries *frontend/dist*, which *build.rs* compiles into
-the executable, so `cargo install eunha` serves the web frontend with nothing
-beside it. A build in the repository leaves that copy empty and reads
-*frontend/dist* from disk as before, unless `EUNHA_EMBED_FRONTEND=1` is set:
-then it compiles the built *frontend/dist* in too, as CI's release and
-download builds do, and fails if there is none. The `include` list in
-*Cargo.toml* says what the package carries.
-
-Publish with:
-
-~~~~ sh
-mise run crate:publish
-~~~~
-
-It builds the frontend first. A package without *frontend/dist* fails its
-own verification build, so `cargo publish` alone cannot ship an executable
-without the web frontend. `mise run crate:package` builds and checks the
-package without publishing it. crates.io ignores the `+mastodon.…` part of
-the version, so each release needs a new version before it.
+`mise run release patch` (or `minor`) releases eunha to crates.io, the
+downloads and the container image. [Releasing](./releasing.md) says which to
+pick, when to release, and how the crates.io package is built.
 
 
 Federation
