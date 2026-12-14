@@ -14,11 +14,16 @@
 //
 // Unlike Mastodon's "View full post", "Read more" opens the post in place
 // rather than going to it.
+//
+// Given the post's mentions and hashtags, their links open the person's
+// profile and the hashtag's timeline here rather than on the server the post
+// came from (`localizeLinks`).
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 
 import { EmojiHtml, type EmojiList } from '@/components/emoji.tsx'
 import { t } from '@/i18n.tsx'
-import { truncateHtml } from '@/lib/content.ts'
+import { localizeLinks, truncateHtml, type LinkedMention, type LinkedTag } from '@/lib/content.ts'
 import { motionReduced } from '@/lib/motion.ts'
 import { cn } from '@/lib/utils.ts'
 
@@ -37,10 +42,16 @@ export function PostContent({
   whole = false,
   wrapperClassName,
   buttonClassName,
+  mentions,
+  tags,
 }: {
   /** Server-sanitized HTML, as `EmojiHtml` takes it. */
   html: string
   emojis: EmojiList
+  /** The post's mentions, whose links open their profiles here. */
+  mentions?: readonly LinkedMention[]
+  /** The post's hashtags, whose links open their timelines here. */
+  tags?: readonly LinkedTag[]
   /** The text's own classes, which set the line height counted in. */
   className?: string
   /** Draw it all, as the focused post of a thread is. */
@@ -51,7 +62,9 @@ export function PostContent({
   const ref = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const full = whole || open
-  const short = useMemo(() => (full ? null : truncateHtml(html, TEXT_LIMIT)), [full, html])
+  const navigate = useNavigate()
+  const linked = useMemo(() => localizeLinks(html, mentions, tags), [html, mentions, tags])
+  const short = useMemo(() => (full ? null : truncateHtml(linked, TEXT_LIMIT)), [full, linked])
   // The height the text is cut to, or `null` while it fits.
   const [limit, setLimit] = useState<number | null>(null)
 
@@ -108,8 +121,18 @@ export function PostContent({
         ref={ref}
         className={cn(cut && 'post-content-cut overflow-hidden')}
         style={cut ? { maxHeight: limit } : undefined}
+        onClick={(event) => {
+          if (event.defaultPrevented || event.button !== 0) return
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          const link = (event.target as Element).closest('a[data-local]')
+          const path = link?.getAttribute('href')
+          if (!path) return
+          event.preventDefault()
+          event.stopPropagation()
+          navigate(path)
+        }}
       >
-        <EmojiHtml className={className} html={short ? short.html : html} emojis={emojis} />
+        <EmojiHtml className={className} html={short ? short.html : linked} emojis={emojis} />
       </div>
       {limit !== null && (
         <button

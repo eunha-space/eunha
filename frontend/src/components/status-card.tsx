@@ -1023,7 +1023,7 @@ export function StatusCard({
                         detailed ? 'text-base' : 'text-sm',
                       )}
                       html={content}
-                      emojis={status.emojis}
+                      emojis={status.emojis} mentions={status.mentions} tags={status.tags}
                     />
                     {canTranslate && (
                       <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">

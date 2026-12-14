@@ -345,7 +345,7 @@ function CompactBody({
             wrapperClassName="mt-1"
             className="rich-text text-foreground/90 text-sm [&_a]:underline"
             html={html}
-            emojis={status.emojis}
+            emojis={status.emojis} mentions={status.mentions} tags={status.tags}
           />
         ) : (
           <EmojiHtml
@@ -515,7 +515,7 @@ export function QuotedPost({
             wrapperClassName="mt-1"
             className="rich-text text-foreground/90 text-sm [&_a]:underline"
             html={status.quote ? stripQuoteFallback(status.content) : status.content}
-            emojis={status.emojis}
+            emojis={status.emojis} mentions={status.mentions} tags={status.tags}
           />
           {status.poll && <Poll poll={status.poll} token={token ?? ''} />}
           {status.mediaAttachments.length > 0 && (

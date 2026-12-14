@@ -329,7 +329,7 @@ export function MessageBubble({
                 buttonClassName="text-inherit"
                 className="status-content rich-text break-words [&_a]:font-medium"
                 html={content}
-                emojis={status.emojis}
+                emojis={status.emojis} mentions={status.mentions} tags={status.tags}
               />
             )}
             {status.poll && <Poll poll={status.poll} token={token} />}

@@ -95,3 +95,35 @@ test('the focused post of a thread is drawn whole', async ({ page }) => {
   await expect(page.getByText('line 100')).toBeAttached()
   await expect(page.getByRole('button', { name: 'Read more' })).toHaveCount(0)
 })
+
+test("a post's mentions and hashtags open here, not on the server it came from", async ({ page }) => {
+  await signIn(page)
+  const carol = { id: '3', username: 'carol', acct: 'carol@other.example', url: 'https://other.example/@carol' }
+  const content =
+    '<p><span class="h-card"><a href="https://other.example/@carol" class="u-url mention" target="_blank">@<span>carol</span></a></span> ' +
+    'see <a href="https://troll.example/tags/Birds" class="mention hashtag" rel="tag" target="_blank">#<span>Birds</span></a> ' +
+    'and <a href="https://example.com/x" target="_blank" rel="nofollow noopener">a link</a></p>'
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [
+    status('13', content, { mentions: [carol], tags: [{ name: 'birds', url: 'https://troll.example/tags/birds' }] }),
+  ] }))
+  await page.route('**/api/v1/tags/**', (r) => r.fulfill({ json: { name: 'birds', url: '', history: [], following: false } }))
+  await page.goto('/')
+
+  const mention = page.locator('.status-content a.mention:not(.hashtag)')
+  await expect(mention).toHaveAttribute('href', '/@carol@other.example')
+  await expect(mention).not.toHaveAttribute('target')
+  await expect(page.locator('.status-content a.hashtag')).toHaveAttribute('href', '/tags/birds')
+  // A link to anything else is left as it came.
+  await expect(page.getByRole('link', { name: 'a link' })).toHaveAttribute('href', 'https://example.com/x')
+
+  // A full page load would drop this.
+  await page.evaluate(() => { (window as { stayed?: boolean }).stayed = true })
+  await mention.click()
+  await expect(page).toHaveURL(/\/@carol@other\.example$/)
+  expect(await page.evaluate(() => (window as { stayed?: boolean }).stayed)).toBe(true)
+
+  await page.goBack()
+  await page.locator('.status-content a.hashtag').click()
+  await expect(page).toHaveURL(/\/tags\/birds$/)
+  expect(await page.evaluate(() => (window as { stayed?: boolean }).stayed)).toBe(true)
+})
