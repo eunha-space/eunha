@@ -283,6 +283,101 @@ pub async fn change_user_email(
     render(&state, id).await
 }
 
+// ── PUT /api/v1/admin/accounts/:id/username ───────────────────────────────
+
+#[derive(Debug, Deserialize)]
+pub struct ChangeUsernameForm {
+    pub username: Option<String>,
+    /// Check the name without changing anything: whether the account could
+    /// be renamed to it.
+    #[serde(default)]
+    pub dry_run: Option<super::super::extractors::FlexBool>,
+}
+
+/// Rename a local account, an eunha addition (`admin-account-renames` in
+/// divergences.toml): for a single sign-on provider whose usernames change.
+/// The account's actor id is numeric, so only its handle changes, and an
+/// `Update` tells the servers that know it (`accounts::rename_local`). An
+/// account linked to the OpenID Connect provider takes a name up to 63
+/// characters, as `username_claim` does; any other, up to 30.
+pub async fn change_user_username(
+    state: AppState,
+    Extension(auth): Extension<AuthenticatedUser>,
+    Path(id): Path<i64>,
+    Params(form): Params<ChangeUsernameForm>,
+) -> AppResult<Json<AdminAccount>> {
+    require_scope(&auth)?;
+    let s = subject(&state, &auth, id).await?;
+    authorize(s.acting.can(&[flag::MANAGE_USERS]) && s.acting.overrides(s.role.as_ref()))?;
+    let username = form
+        .username
+        .map(|u| u.trim().to_owned())
+        .filter(|u| !u.is_empty())
+        .ok_or_else(|| {
+            AppError::BadRequest("param is missing or the value is empty: username".into())
+        })?;
+    let single_sign_on = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND provider = $2)
+           AS "linked!""#,
+        s.user.id,
+        crate::api::account::oidc::PROVIDER,
+    )
+    .fetch_one(&state.db)
+    .await?;
+    let limit = if single_sign_on {
+        crate::api::account::oidc::USERNAME_LENGTH_LIMIT
+    } else {
+        crate::accounts::USERNAME_LENGTH_LIMIT
+    };
+    let invalid = |message: String| {
+        AppError::Invalid(serde_json::json!({
+            "error": format!("Validation failed: Username {message}"),
+            "details": { "username": [{ "error": "ERR_INVALID", "description": message }] },
+        }))
+    };
+    if !crate::accounts::valid_local_username(&username) {
+        return Err(invalid(crate::accounts::INVALID_USERNAME_MESSAGE.into()));
+    }
+    if username.chars().count() > limit {
+        return Err(invalid(format!(
+            "is too long (maximum is {limit} characters)"
+        )));
+    }
+    let current = sqlx::query_scalar!(
+        "SELECT username FROM accounts WHERE id = $1 AND id_scheme = $2",
+        id,
+        crate::federation::tag::NUMERIC_AP_ID,
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| {
+        AppError::Unprocessable("Only an account with a numeric actor ID can be renamed".into())
+    })?;
+    let taken = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM accounts
+             WHERE replace(lower(username), '-', '_') = replace(lower($1), '-', '_')
+               AND domain IS NULL AND id <> $2) AS "taken!""#,
+        username,
+        id,
+    )
+    .fetch_one(&state.db)
+    .await?;
+    if taken {
+        return Err(AppError::Invalid(serde_json::json!({
+            "error": "Validation failed: Username has already been taken",
+            "details": { "username": [{ "error": "ERR_TAKEN", "description": "has already been taken" }] },
+        })));
+    }
+    let dry_run = form.dry_run.is_some_and(|d| d.0);
+    if !dry_run && current != username {
+        crate::accounts::rename_local(&state, id, &username, limit)
+            .await
+            .map_err(|error| AppError::Unprocessable(error.to_string()))?;
+        action_log::log(&state.db, auth.account_id, "change_username", &s.target).await?;
+    }
+    render(&state, id).await
+}
+
 // ── POST /api/v1/admin/accounts/:id/confirmation ──────────────────────────
 
 /// `Admin::ConfirmationsController#create`: `UserPolicy#confirm?` (only an

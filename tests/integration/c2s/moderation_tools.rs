@@ -1357,3 +1357,111 @@ async fn test_moderation_action_form_options() {
     assert!(!mail.html.contains("Reason:"), "{}", mail.html);
     assert!(!mail.html.contains("No shouting"), "{}", mail.html);
 }
+
+/// Renaming an account, an eunha addition for single sign-on: only the
+/// handle changes, a taken or unusable name is refused, and `dry_run`
+/// checks a name without changing anything.
+#[tokio::test]
+async fn test_renaming_an_account() {
+    let ctx = TestContext::new("tools-rename").await;
+    make_admin(&ctx).await;
+    let bob = id(&ctx.bob_id);
+    let base = format!("/api/v1/admin/accounts/{}/username", ctx.bob_id);
+    let username = |db: sqlx::PgPool| async move {
+        sqlx::query_as::<_, (String, String, String)>(
+            "SELECT username, url, uri FROM accounts WHERE id = $1",
+        )
+        .bind(bob)
+        .fetch_one(&db)
+        .await
+        .unwrap()
+    };
+    // An actor id holding the username can't be renamed: its id would go.
+    let by_name = ctx
+        .api
+        .put_json(
+            &base,
+            Some(&ctx.alice_token),
+            &json!({"username": "bob-new"}),
+        )
+        .await;
+    assert_eq!(by_name.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    sqlx::query("UPDATE accounts SET id_scheme = 1 WHERE id = $1")
+        .bind(bob)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    let (_, _, uri) = username(ctx.db.clone()).await;
+
+    // Someone without the permission can't.
+    let refused = ctx
+        .api
+        .put_json(&base, Some(&ctx.bob_token), &json!({"username": "bob-new"}))
+        .await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+
+    let checked = ctx
+        .api
+        .put_json(
+            &base,
+            Some(&ctx.alice_token),
+            &json!({"username": "bob-new", "dry_run": true}),
+        )
+        .await;
+    assert_eq!(checked.status(), StatusCode::OK);
+    assert_eq!(username(ctx.db.clone()).await.0, "bob");
+
+    let renamed = json_ok(
+        ctx.api
+            .put_json(
+                &base,
+                Some(&ctx.alice_token),
+                &json!({"username": "bob-new"}),
+            )
+            .await,
+    )
+    .await;
+    assert_eq!(renamed["username"], "bob-new");
+    let (name, url, uri_after) = username(ctx.db.clone()).await;
+    assert_eq!(name, "bob-new");
+    assert!(url.ends_with("/@bob-new"), "{url}");
+    assert_eq!(uri_after, uri, "the actor id stays");
+    let logged: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM admin_action_logs WHERE action = 'change_username' AND target_type = 'User'",
+    )
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    assert_eq!(logged, 1);
+
+    for (name, why) in [
+        ("alice", "taken"),
+        ("Alice", "taken, case aside"),
+        ("-bob", "unusable"),
+        (&"b".repeat(31)[..], "too long without single sign-on"),
+    ] {
+        let resp = ctx
+            .api
+            .put_json(&base, Some(&ctx.alice_token), &json!({"username": name}))
+            .await;
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY, "{why}");
+    }
+
+    // An account the provider signs in takes the provider's longer names.
+    sqlx::query(
+        "INSERT INTO identities (provider, uid, user_id, created_at, updated_at)
+         SELECT 'openid_connect', 'bob-sub', id, now(), now() FROM users WHERE account_id = $1",
+    )
+    .bind(bob)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let long = "b".repeat(63);
+    json_ok(
+        ctx.api
+            .put_json(&base, Some(&ctx.alice_token), &json!({"username": long}))
+            .await,
+    )
+    .await;
+    assert_eq!(username(ctx.db.clone()).await.0, long);
+}

@@ -103,3 +103,23 @@ the handle changes: the username and profile URL, then an `Update` to the
 servers that know the account, which look the new handle up at WebFinger and
 rename their copy. The old `@name` stops answering. Mastodon renames no local
 account (`oidc-username-claim` in `divergences.toml`).
+
+
+Renaming from the admin API
+---------------------------
+
+A provider whose usernames change can rename the account the moment they do,
+without waiting for the person's next sign-in:
+`PUT /api/v1/admin/accounts/:id/username` with `username`, by a moderator
+with `manage_users` who outranks the user, through a token with
+`admin:write:accounts`. It answers the account, as the other admin account
+actions do, and logs `change_username`.
+
+The rename is the one sign-in makes: only an account whose actor id is
+numeric can be renamed, the name follows the local username rules, up to 63
+characters for an account linked to the provider and 30 for any other, and a
+name that is taken, case aside and hyphens read as underscores, is a 422
+with `ERR_TAKEN`. With `dry_run=true` the same checks answer and nothing
+changes, so the provider can ask before it renames on its own side.
+Mastodon's admin API renames nothing (`admin-account-renames` in
+`divergences.toml`).

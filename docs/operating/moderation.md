@@ -549,9 +549,13 @@ For a local account:
     takes over once followed.
  -  `POST …/confirmation` confirms an unconfirmed user, and
     `POST …/confirmation/resend` mails the link again.
+ -  `PUT …/username`, an eunha addition, renames the account (`username`),
+    or with `dry_run` only checks that it could be renamed; see
+    [Single sign-on](single-sign-on.md#renaming-from-the-admin-api).
 
-All but the role change need `manage_user_access`, and all but confirming need
-the moderator to outrank the user. Each is logged.
+All but the role change and the rename need `manage_user_access`; the rename
+needs `manage_users`. All but confirming need the moderator to outrank the
+user. Each is logged.
 
 
 Changes from earlier versions

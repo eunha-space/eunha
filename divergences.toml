@@ -3038,3 +3038,25 @@ timeline shows the post above a reply, and people coming from X expect it."""
 evidence = "frontend/e2e/threads.spec.ts"
 since = "5.0.0"
 reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "admin-account-renames"
+kind = "addition"
+summary = "The admin API can rename a local account whose actor id is numeric"
+mastodon = """
+Has no way to rename a local account: not in the admin pages, the admin \
+API, or `tootctl`."""
+eunha = """
+`PUT /api/v1/admin/accounts/:id/username` renames one whose actor id is \
+numeric, for a moderator with `manage_users` who outranks the user; its \
+handle and profile URL change, and an `Update` tells the servers that know \
+it. `dry_run` checks a name without changing anything. Logged as \
+`change_username`."""
+why = """
+A single sign-on provider whose usernames change (Naru renames sites) has \
+to rename the account when it does, and ask first whether the name is free \
+here. With a numeric actor id nothing but the handle moves, which servers \
+already follow (`ProcessAccountService#rename_account!`)."""
+evidence = "tests/integration/c2s/moderation_tools.rs"
+since = "5.0.0"
+reviewed_for = "5.0.0"

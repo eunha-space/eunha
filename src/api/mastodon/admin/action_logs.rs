@@ -30,6 +30,7 @@ pub const ACTION_TYPE_MAP: &[(&str, &str, &str)] = &[
     ("reject_appeal", "Appeal", "reject"),
     ("assigned_to_self_report", "Report", "assigned_to_self"),
     ("change_email_user", "User", "change_email"),
+    ("change_username_user", "User", "change_username"),
     ("change_role_user", "User", "change_role"),
     ("confirm_user", "User", "confirm"),
     ("approve_user", "User", "approve"),
@@ -118,6 +119,7 @@ const ACTION_TYPE_LABELS: &[(&str, &str)] = &[
     ("approve_user", "Approve User"),
     ("assigned_to_self_report", "Assign Report"),
     ("change_email_user", "Change Email for User"),
+    ("change_username_user", "Change Username of User"),
     ("change_role_user", "Change Role of User"),
     ("confirm_user", "Confirm User"),
     ("create_account_warning", "Create Warning"),
@@ -202,6 +204,7 @@ const ACTIONS: &[(&str, &str)] = &[
         "change_email_user",
         "%{name} changed the email address of user %{target}",
     ),
+    ("change_username_user", "%{name} renamed user %{target}"),
     ("change_role_user", "%{name} changed role of %{target}"),
     (
         "confirm_user",

@@ -862,6 +862,10 @@ pub fn router() -> Router {
             post(admin::change_user_email),
         )
         .route(
+            "/api/v1/admin/accounts/{id}/username",
+            put(admin::change_user_username).patch(admin::change_user_username),
+        )
+        .route(
             "/api/v1/admin/accounts/{id}/confirmation",
             post(admin::confirm_user),
         )
