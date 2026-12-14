@@ -145,7 +145,8 @@ test('a visitor finds the local directory under People', async ({ page }) => {
   })
 
   await page.goto('/explore')
-  await expect(page).toHaveURL(/\/explore\/suggestions$/)
+  // A visitor has no suggestions, so People is the directory alone.
+  await expect(page).toHaveURL(/\/explore\/directory$/)
   await expect(page.locator('aside.sidebar-frame').getByRole('link', { name: 'Explore' })).toBeVisible()
   await expect(page.getByRole('link', { name: /Jun/ })).toBeVisible()
   // No follow button for someone who cannot follow.
