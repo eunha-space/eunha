@@ -202,7 +202,7 @@ test('closing a draft asks before discarding it', async ({ page }) => {
 
   await page.getByRole('button', { name: 'New post', exact: true }).click()
   await page.getByRole('textbox').fill('a draft worth keeping')
-  await page.locator('.compose-dim').first().click({ position: { x: 5, y: 5 } })
+  await page.locator('.compose-backdrop').click({ position: { x: 5, y: 5 } })
   const prompt = page.getByRole('alertdialog', { name: 'Discard your draft post?' })
   await expect(prompt).toBeVisible()
   await prompt.getByRole('button', { name: 'Resume draft' }).click()
@@ -252,7 +252,7 @@ test('the sidebar button opens a post directly, with no corner button', async ({
   await expect(page.getByRole('button', { name: 'Publish' })).toBeVisible()
 })
 
-test('the composer is inset from the bottom of a phone screen', async ({ page }) => {
+test('the composer fills a phone screen, with nothing dimmed behind it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await signedIn(page)
   await page.goto('/')
@@ -262,11 +262,12 @@ test('the composer is inset from the bottom of a phone screen', async ({ page })
     return !!panel && getComputedStyle(panel).transform === 'none'
   })
 
-  const bottomGap = await page.getByRole('heading', { name: 'New post' }).evaluate((h) => {
-    const panel = h.closest('.fixed')!
-    return window.innerHeight - panel.getBoundingClientRect().bottom
+  const rect = await page.getByRole('heading', { name: 'New post' }).evaluate((h) => {
+    const { top, left, right, bottom } = h.closest('.fixed')!.getBoundingClientRect()
+    return { top, left, right, bottom }
   })
-  expect(bottomGap).toBe(12)
+  expect(rect).toEqual({ top: 0, left: 0, right: 390, bottom: 844 })
+  await expect(page.locator('.compose-backdrop')).toBeHidden()
 })
 
 // The placeholder changes with the mode, because a message needs to say the

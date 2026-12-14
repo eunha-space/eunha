@@ -29,7 +29,6 @@ import {
 import { Button } from '@/components/ui/button.tsx'
 import { dismiss, isDismissed } from '@/lib/dismissed.ts'
 import { cn } from '@/lib/utils.ts'
-import { motionReduced } from '@/lib/motion.ts'
 import { mayQuote } from '@/lib/statuses.ts'
 import { t } from '@/i18n.tsx'
 
@@ -112,22 +111,6 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   }, [finishClose])
 
   const drafting = open && dirty && !closing
-
-  // Safari 26 on iPhone reads the colour of its bars above and below the
-  // page from the dim only when a fixed element comes or goes, so while the
-  // dim fades in or out a fixed placeholder comes and goes each frame.
-  const dimNudge = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    const nudge = dimNudge.current
-    if (!open || !nudge || motionReduced()) return
-    const until = performance.now() + (closing ? 150 : 200) + 50
-    let frame = requestAnimationFrame(function step(now) {
-      nudge.hidden = !nudge.hidden
-      if (now < until) frame = requestAnimationFrame(step)
-      else nudge.hidden = true
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [open, closing])
 
   // The close button, the dimmed page and Escape: straight away when there
   // is nothing to lose, else once the writer says to discard it.
@@ -349,26 +332,25 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
               <div
                 aria-hidden
                 data-closing={closing || undefined}
-                className="compose-backdrop"
-              >
-                {/* Two halves, and the placeholder that comes and goes
-                    while they fade, so Safari's bars above and below the
-                    page fade with it: see `.compose-backdrop` in
-                    styles.css. */}
-                <div className="compose-dim fixed inset-x-0 top-0 bottom-1/2 z-50" onClick={requestClose} />
-                <div className="compose-dim fixed inset-x-0 top-1/2 bottom-0 z-50" onClick={requestClose} />
-                <span ref={dimNudge} hidden className="pointer-events-none fixed size-0" />
-              </div>
+                // Not shown on a phone, where the window fills the screen.
+                className={cn(
+                  'compose-backdrop fixed inset-0 z-50',
+                  closing
+                    ? 'motion-safe:animate-out motion-safe:fade-out motion-safe:duration-150 fill-mode-forwards'
+                    : 'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200',
+                )}
+                onClick={requestClose}
+              />
             <section
               aria-labelledby={headingId}
               data-mode={isMessage ? 'message' : 'post'}
               className={cn(
-                'compose-panel text-card-foreground fixed z-50 rounded-xl border shadow-xl',
+                'compose-panel text-card-foreground fixed z-50 md:rounded-xl md:border md:shadow-xl',
                 // Where it sits and how wide: `.compose-panel` in styles.css.
                 // Motion eunha adds: upstream swaps the panel in with none.
                 closing
-                  ? 'motion-safe:animate-out motion-safe:fade-out motion-safe:zoom-out-95 motion-safe:slide-out-to-bottom-2 md:motion-safe:slide-out-to-top-2 motion-safe:duration-150'
-                  : 'motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:slide-in-from-bottom-4 md:motion-safe:slide-in-from-top-4 motion-safe:duration-200',
+                  ? 'motion-safe:animate-out motion-safe:fade-out md:motion-safe:zoom-out-95 motion-safe:slide-out-to-bottom-2 md:motion-safe:slide-out-to-top-2 motion-safe:duration-150'
+                  : 'motion-safe:animate-in motion-safe:fade-in md:motion-safe:zoom-in-95 motion-safe:slide-in-from-bottom-4 md:motion-safe:slide-in-from-top-4 motion-safe:duration-200',
                 // The ground changes in message mode, which is the whole
                 // point of it being a mode: you can see what you are writing
                 // into without reading a label.
