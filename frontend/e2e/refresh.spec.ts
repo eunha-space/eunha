@@ -60,11 +60,24 @@ test('clicking Home on Home reloads the timeline in place with a bar', async ({ 
   expect((await next.boundingBox())?.y).toBe(nextBox?.y)
   expect(await shown!.evaluate((el) => el.isConnected)).toBe(true)
   await expect(page.getByText('still here')).toBeVisible()
-  release()
   // Once the timeline is in, the bar runs on to the end and fades rather than
   // vanishing mid-sweep; it is no longer announced as refreshing meanwhile.
+  // The fade lasts a quarter of a second, which a retrying expect can miss
+  // between two looks, so the page itself watches for it.
+  await header.evaluate((el) => {
+    const w = window as unknown as { sawFading?: boolean }
+    w.sawFading = false
+    new MutationObserver((_, observer) => {
+      if (!el.querySelector('.refresh-bar-edge[data-finishing]')) return
+      w.sawFading = true
+      observer.disconnect()
+    }).observe(el, { subtree: true, childList: true, attributes: true })
+  })
+  release()
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { sawFading?: boolean }).sawFading))
+    .toBe(true)
   const fading = header.locator('.refresh-bar-edge[data-finishing]')
-  await expect(fading).toHaveCount(1)
   await expect(bar).toHaveCount(0)
   await expect(fading).toHaveCount(0)
   await expect(page).toHaveURL(/\/$/)
