@@ -3081,3 +3081,23 @@ why = "A modifier click should open what a click opens, only in another tab."
 evidence = "frontend/e2e/content-links.spec.ts"
 since = "5.0.0"
 reviewed_for = "5.0.0"
+
+[[divergence]]
+id = "web-hover-card-original-page"
+kind = "addition"
+summary = "A remote account's hover card links to its profile on its own server"
+mastodon = """
+The web client's account hover card shows the avatar, name, handle, bio, \
+counts and a follow button; the remote profile is reached from the profile \
+page's menu."""
+eunha = """
+A remote account's hover card also ends in **Open original page**, which opens \
+the account's `url` in another tab and names the host that serves it, which \
+may differ from the handle's domain. Local accounts' cards have no such link."""
+why = """
+Every mention and hashtag link opens a page here \
+(`web-mention-links-point-here`), so the card a reader already stops at to ask \
+who someone is offers the one step to their own server."""
+evidence = "frontend/e2e/content-links.spec.ts"
+since = "5.0.0"
+reviewed_for = "5.0.0"

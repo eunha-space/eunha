@@ -130,3 +130,32 @@ test("an earlier version's mentions open here", async ({ page }) => {
   await expect(page).toHaveURL(/\/@carol@other\.example$/)
   expect(await stayed(page)).toBe(true)
 })
+
+test("a remote account's hover card links to its profile on its own server", async ({ page }) => {
+  await stub(page)
+  // The profile is served from a host other than the handle's domain.
+  const remote = person('2', 'bob@troll.example', { url: 'https://social.troll.example/@bob' })
+  const local = person('4', 'dana')
+  const post = (id: string, account: unknown) => ({
+    id, account, content: '<p>Hello</p>', created_at: '2026-01-01T00:00:00Z', sensitive: false,
+    spoiler_text: '', visibility: 'public', language: 'en', uri: `https://example.invalid/statuses/${id}`,
+    url: null, replies_count: 0, reblogs_count: 0, favourites_count: 0, edited_at: null,
+    media_attachments: [], mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null,
+  })
+  await page.unroute('**/api/v1/timelines/**')
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [post('20', remote), post('21', local)] }))
+  await page.goto('/')
+
+  await page.getByRole('link', { name: 'bob', exact: true }).hover()
+  const card = page.locator('[data-slot="hover-card-content"]')
+  const original = card.getByRole('link', { name: /Open original page/ })
+  await expect(original).toHaveAttribute('href', 'https://social.troll.example/@bob')
+  await expect(original).toHaveAttribute('target', '_blank')
+  await expect(original).toContainText('social.troll.example')
+
+  await page.mouse.move(0, 0)
+  await expect(card).toHaveCount(0)
+  await page.getByRole('link', { name: 'dana', exact: true }).hover()
+  await expect(card).toBeVisible()
+  await expect(card.getByRole('link', { name: /Open original page/ })).toHaveCount(0)
+})

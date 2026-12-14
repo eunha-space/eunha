@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { FormattedMessage } from 'react-intl'
+import { ExternalLink } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { getRelationship } from '../api.ts'
@@ -13,10 +14,14 @@ import { FollowButton } from '@/components/follow-button.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { useContentLinks } from '@/hooks/use-content-links.ts'
 import { localizeLinks } from '@/lib/content.ts'
+import { t } from '@/i18n.tsx'
 
 /** A link to an account's profile that, hovered for a moment, shows a card
  *  of the account with a follow button, as Mastodon's web client does
- *  (`HoverCardController`). A tap or a click still just follows the link. */
+ *  (`HoverCardController`). A tap or a click still just follows the link.
+ *
+ *  Unlike Mastodon's, a remote account's card ends in a link to its profile
+ *  on its own server, which the profile page otherwise keeps in its menu. */
 export function AccountLink({
   account,
   children,
@@ -51,6 +56,18 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
   const [relationship, setRelationship] = useState<mastodon.v1.Relationship | null>(null)
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
   const name = account.displayName || account.username
+  // Every link on the card opens a page here; this one says where else it
+  // goes, by the host that serves the profile, which may not be the
+  // handle's domain.
+  const remote = useMemo(() => {
+    if (!account.acct.includes('@') || !account.url) return null
+    try {
+      const url = new URL(account.url)
+      return /^https?:$/.test(url.protocol) ? { href: url.href, host: url.host } : null
+    } catch {
+      return null
+    }
+  }, [account.acct, account.url])
 
   useEffect(() => {
     if (!token || isSelf) return
@@ -116,6 +133,18 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
           />
         </Link>
       </div>
+      {remote && (
+        <a
+          href={remote.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 border-t pt-2 no-underline"
+        >
+          <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+          <span className="hover:underline">{t({ id: 'account.open_original_page', defaultMessage: 'Open original page' })}</span>
+          <span className="ml-auto truncate text-xs">{remote.host}</span>
+        </a>
+      )}
     </div>
   )
 }
