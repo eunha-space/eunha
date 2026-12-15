@@ -3,7 +3,7 @@ Emoji reactions
 
 A member can react to a post with an emoji, as on Misskey: a Unicode emoji or
 one of the instance's own custom emoji. A post shows its reactions under its
-text, each with how many reacted with it, most first. Choosing a reaction
+buttons, each with how many reacted with it, most first. Choosing a reaction
 there reacts with the same emoji, and choosing your own takes it back; the
 smiley button beside **Favourite** opens the emoji picker to react with any
 other.
@@ -59,9 +59,11 @@ cannot be chosen, as on Misskey.
 In the web client
 -----------------
 
-A post draws each reaction as a chip with its count: a Unicode emoji as text,
-a custom emoji as its image. A post's **Favourites** list shows, beside each
-person who reacted, the emoji they reacted with.
+A post draws each reaction as a small chip with its count: a Unicode emoji as
+text, a custom emoji as its image. The chips sit under the post's buttons, not
+above them, so the buttons stay where they are when a post gets its first
+reaction. A post's **Favourites** list shows, beside each person who reacted,
+the emoji they reacted with.
 
 A member who would rather not see other servers' custom emoji turns off **Show
 other servers' custom emoji reactions** in their timeline preferences

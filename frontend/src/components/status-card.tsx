@@ -1132,13 +1132,6 @@ export function StatusCard({
                 )}
               </p>
             )}
-            <ReactionBar
-              status={status}
-              token={token}
-              disabled={busy}
-              act={(fn) => void act(fn)}
-              onVisitor={() => interactRemotely('favourite')}
-            />
             <div className="-mb-1 -ml-2.5 flex items-center gap-1">
               <ActionButton
                 icon={<Reply />}
@@ -1247,6 +1240,16 @@ export function StatusCard({
                 onClick={() => act(() => setBookmark(token, status.id, !status.bookmarked))}
               />
             </div>
+            {/* Under the buttons, so reacting never moves them. The row's
+                negative margin is made up so the chips clear the icons. */}
+            <ReactionBar
+              status={status}
+              token={token}
+              disabled={busy}
+              act={(fn) => void act(fn)}
+              onVisitor={() => interactRemotely('favourite')}
+              className="mt-2"
+            />
             <RemoveQuoteHint
               canShow={canRevokeQuote && filterContext === 'notifications'}
             />

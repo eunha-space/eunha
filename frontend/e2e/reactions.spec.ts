@@ -59,6 +59,10 @@ test('a post draws its reactions, most first, with their counts', async ({ page 
   await expect(
     reactions.getByRole('button', { name: ':blobcat@misskey.invalid:, 1 reaction' }).locator('img'),
   ).toHaveAttribute('src', '/media/blobcat.svg')
+  // Under the post's buttons, so a first reaction never pushes them down.
+  const buttons = await page.getByRole('button', { name: 'Bookmark' }).boundingBox()
+  const chips = await reactions.boundingBox()
+  expect(chips!.y).toBeGreaterThanOrEqual(buttons!.y + buttons!.height)
 })
 
 test('choosing a chip reacts with it, and choosing it again takes it back', async ({ page }) => {
