@@ -62,6 +62,24 @@ test('favouriting swells the star once and rolls the count up', async ({ page })
   await expect(count.locator('.count-roll > :not([data-leaving])')).toHaveText('5')
 })
 
+test('favouriting a post moves nothing else on it', async ({ page }) => {
+  // Its first favourite, the case where a count appears where there was none.
+  await showTimeline(page, [status('10', { favourites_count: 0, replies_count: 9 })])
+  await page.route('**/api/v1/statuses/10/favourite', (r) =>
+    r.fulfill({ json: status('10', { favourites_count: 1, replies_count: 9, favourited: true }) }),
+  )
+  const post = page.locator('[data-post]')
+  const after = [
+    post.getByRole('button', { name: 'React', exact: true }),
+    post.getByRole('button', { name: 'Bookmark' }),
+  ]
+  const boxes = async () => [await post.boundingBox(), ...(await Promise.all(after.map((b) => b.boundingBox())))]
+  const before = await boxes()
+  await post.getByRole('button', { name: 'Favourite' }).click()
+  await expect(post.getByRole('link', { name: '1 favourite' })).toBeVisible()
+  expect(await boxes()).toEqual(before)
+})
+
 test('a vote grows the bars from nothing', async ({ page }) => {
   await showTimeline(page, [status('10', { poll: poll() })])
   await page.route('**/api/v1/polls/7/votes', (r) =>

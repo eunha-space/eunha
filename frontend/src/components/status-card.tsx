@@ -328,6 +328,7 @@ function ActionButton({
   onClick: () => void
 }) {
   const pops = useTurnedOn(active ?? false)
+  const counting = count !== undefined
   const button = (
     <Button
       variant="ghost"
@@ -342,15 +343,24 @@ function ActionButton({
       {count && !list ? <RollingCount value={count} className="text-xs" /> : null}
     </Button>
   )
-  return count && list ? (
-    <span className="flex items-center">
+  return counting ? (
+    <span className={COUNT_SLOT}>
       {button}
-      <CountLink to={list.to} label={list.label} value={count} className={cn(active && activeClass)} />
+      {count && list ? (
+        <CountLink to={list.to} label={list.label} value={count} className={cn(active && activeClass)} />
+      ) : null}
     </span>
   ) : (
     button
   )
 }
+
+// Where counts are shown, a counted action keeps a slot as wide as its
+// button and a three-digit count, whether its count is 0 or 999, so starring
+// a post with no favourites yet, or one that goes from 9 to 10, never pushes
+// the buttons after it along. On a phone too narrow for every slot they
+// shrink, though never below what they hold.
+const COUNT_SLOT = 'flex w-16 items-center'
 
 // A count beside its button, leading to who is behind it. Mastodon puts these
 // in a line of their own on a post's page ("12 boosts 48 favorites") and the
@@ -373,7 +383,9 @@ function CountLink({
       to={to}
       aria-label={label}
       className={cn(
-        'text-muted-foreground -ml-2 flex h-8 items-center rounded-md pr-2.5 pl-1 text-xs no-underline underline-offset-2 hover:underline',
+        // As tall as the buttons, so the row does not grow the moment a
+        // post gets its first count.
+        'text-muted-foreground -ml-2 flex h-7 items-center rounded-md pr-2.5 pl-1 text-xs no-underline underline-offset-2 hover:underline',
         className,
       )}
     >
@@ -1142,7 +1154,7 @@ export function StatusCard({
               ) : (
                 // Boosting asks first, and offers quoting beside it, as
                 // Mastodon's `BoostButton` does, with its labels.
-                <span className="flex items-center">
+                <span className={counted ? COUNT_SLOT : 'flex items-center'}>
                 <DropdownMenu open={boostOpen} onOpenChange={onBoostMenuOpenChange}>
                   <DropdownMenuTrigger
                     disabled={busy || boostMenuDisabled}
