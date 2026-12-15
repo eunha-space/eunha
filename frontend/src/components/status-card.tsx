@@ -355,6 +355,11 @@ function ActionButton({
   )
 }
 
+// An action that is on is drawn filled, not only coloured, which is hard to
+// tell from off at a glance. Boost's arrows have nothing to fill, so they are
+// drawn heavier. Neither changes the icon's size.
+const BOOSTED = '[stroke-width:2.75]'
+
 // Where counts are shown, a counted action keeps a slot as wide as its
 // button and a three-digit count, whether its count is 0 or 999, so starring
 // a post with no favourites yet, or one that goes from 9 to 10, never pushes
@@ -1143,7 +1148,7 @@ export function StatusCard({
               />
               {!token ? (
                 <ActionButton
-                  icon={<Repeat2 />}
+                  icon={<Repeat2 className={cn(status.reblogged && BOOSTED)} />}
                   count={counted ? status.reblogsCount : undefined}
                   active={status.reblogged ?? false}
                   activeClass="text-primary"
@@ -1172,7 +1177,7 @@ export function StatusCard({
                     }
                   >
                     <PoppingIcon pops={boostPops}>
-                      <Repeat2 />
+                      <Repeat2 className={cn(status.reblogged && BOOSTED)} />
                     </PoppingIcon>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
@@ -1213,7 +1218,7 @@ export function StatusCard({
                 </span>
               )}
               <ActionButton
-                icon={<Star />}
+                icon={<Star className={cn(status.favourited && 'fill-current')} />}
                 count={counted ? status.favouritesCount : undefined}
                 active={status.favourited ?? false}
                 activeClass="text-yellow-500"
@@ -1234,7 +1239,7 @@ export function StatusCard({
                 onVisitor={() => interactRemotely('favourite')}
               />
               <ActionButton
-                icon={<Bookmark />}
+                icon={<Bookmark className={cn(status.bookmarked && 'fill-current')} />}
                 active={status.bookmarked ?? false}
                 activeClass="text-complement"
                 disabled={busy || !token}

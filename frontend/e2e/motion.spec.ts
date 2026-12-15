@@ -78,6 +78,8 @@ test('favouriting a post moves nothing else on it', async ({ page }) => {
   await post.getByRole('button', { name: 'Favourite' }).click()
   await expect(post.getByRole('link', { name: '1 favourite' })).toBeVisible()
   expect(await boxes()).toEqual(before)
+  // The star is filled, not only coloured, so it reads as on at a glance.
+  await expect(post.getByRole('button', { name: 'Favourite' }).locator('svg')).toHaveClass(/fill-current/)
 })
 
 test('a vote grows the bars from nothing', async ({ page }) => {

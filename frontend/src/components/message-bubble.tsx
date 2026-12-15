@@ -196,7 +196,7 @@ export function MessageBubble({
         onClick={() => void favourite()}
         className={cn(status.favourited && 'text-yellow-500')}
       >
-        <Star />
+        <Star className={cn(status.favourited && 'fill-current')} />
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger
