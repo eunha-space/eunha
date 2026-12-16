@@ -1419,13 +1419,13 @@ export default function Profile() {
               />
             </div>
           )}
-          {/* The buttons share the avatar's row, at its foot, and the name and
+          {/* The buttons share the avatar's row, centred on it, and the name and
               handle get the whole width under it, as on X and in Mastodon's
               apps. Beside the name, four buttons left a phone (or a pane of
               the advanced layout) a column a few letters wide for the handle;
               wrapped under it, they took a row of their own and left most of
               it empty. The avatar's row has room for them at every width. */}
-          <div className="mt-4 flex items-end justify-between gap-4">
+          <div className="mt-4 flex items-center justify-between gap-4">
             <Avatar className="size-16 shrink-0" {...avatar.hover}>
               <AvatarImage src={avatar.src} alt="" />
               <AvatarFallback>

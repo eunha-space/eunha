@@ -592,8 +592,8 @@ test('the header and avatar are changed in the edit profile dialog', async ({ pa
 // Beside four buttons on a phone, the name and handle used to get a column a
 // few letters wide, and a remote handle broke mid-word over two or three
 // lines; wrapped under the name, the buttons took a row of their own. They
-// now share the avatar's row at every width, and the handle has the whole
-// width under it.
+// now share the avatar's row at every width, centred on the avatar, and the
+// handle has the whole width under it.
 for (const width of [390, 1280]) {
   test(`a remote handle stays on one line at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
@@ -638,5 +638,7 @@ for (const width of [390, 1280]) {
     expect(buttonBox.y).toBeGreaterThanOrEqual(avatarBox.y)
     expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(avatarBox.y + avatarBox.height + 1)
     expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(handleBox.y)
+    // Centred on the avatar, not sitting at its foot.
+    expect(Math.abs(buttonBox.y + buttonBox.height / 2 - (avatarBox.y + avatarBox.height / 2))).toBeLessThanOrEqual(1)
   })
 }
