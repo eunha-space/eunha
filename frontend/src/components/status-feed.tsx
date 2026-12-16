@@ -146,8 +146,10 @@ export function StatusFeed({
                 {own && threadHasMore(chain) && (
                   <Link
                     to={rootPath}
-                    // Indented past the avatars, under the posts' text.
-                    className="text-primary block pr-3 pb-3 pl-16 text-sm hover:underline sm:pl-[68px]"
+                    // Indented past the avatars, under the posts' text, and
+                    // pulled up into the last post's bottom padding so it
+                    // reads as part of the thread above, not a row of its own.
+                    className="text-primary -mt-1.5 block pr-3 pb-3 pl-16 text-sm hover:underline sm:pl-[68px]"
                   >
                     {t({ id: 'eunha.status_feed.show_this_thread', defaultMessage: 'Show this thread' })}
                   </Link>
@@ -175,13 +177,15 @@ export function StatusFeed({
 function ThreadGap({ to, count }: { to: string; count: number }) {
   return (
     <div className="flex gap-3 px-3 sm:px-4">
-      <div aria-hidden className="relative flex w-10 shrink-0 flex-col items-center gap-1 pt-6 pb-1">
+      {/* The line from the post above runs 8px into this row, so the dots
+          start 4px under it, as the next avatar starts 4px under a line. */}
+      <div aria-hidden className="relative flex w-10 shrink-0 flex-col items-center gap-1 pt-3 pb-1">
         <span className="bg-border size-1 rounded-full" />
         <span className="bg-border size-1 rounded-full" />
         <span className="bg-border size-1 rounded-full" />
         <span data-thread-line="" className="bg-border absolute -bottom-2 left-1/2 h-2 w-0.5 -translate-x-1/2" />
       </div>
-      <Link to={to} className="text-primary self-center pt-4 text-sm hover:underline">
+      <Link to={to} className="text-primary self-center text-sm hover:underline">
         {t(
           {
             id: 'eunha.status_feed.show_more_of_thread',

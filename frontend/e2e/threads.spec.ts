@@ -38,7 +38,12 @@ test('a thread shown whole has no link to itself', async ({ page }) => {
 
 test('a thread with replies by others links to them', async ({ page }) => {
   await home(page, [post('11', '10', 1), post('10', null, 1)])
-  await expect(page.getByRole('link', { name: 'Show this thread' })).toBeVisible()
+  const link = page.getByRole('link', { name: 'Show this thread' })
+  await expect(link).toBeVisible()
+  // Right under the last post's buttons, with no gap of a row's height.
+  const buttons = (await page.locator('[data-post]').filter({ hasText: 'post 11' }).getByRole('button', { name: 'Bookmark' }).boundingBox())!
+  const box = (await link.boundingBox())!
+  expect(box.y - (buttons.y + buttons.height)).toBeLessThan(6)
 })
 
 test("a thread's posts are joined by a line between their avatars", async ({ page }) => {
@@ -77,7 +82,12 @@ test('a long thread shows its first and newest posts, and the way to the rest', 
   await home(page, [post('14', '13', 0), post('13', '12', 0), post('12', '11', 0), post('11', '10', 0), post('10', null, 1)])
   await expect(page.getByText('post 14')).toBeVisible()
   await expect(page.getByText('post 12')).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Show 3 more posts in this thread' })).toBeVisible()
+  const gap = page.getByRole('link', { name: 'Show 3 more posts in this thread' })
+  await expect(gap).toBeVisible()
+  // The way to the rest sits close under the first post, beside its dots.
+  const buttons = (await page.locator('[data-post]').filter({ hasText: 'post 10' }).getByRole('button', { name: 'Bookmark' }).boundingBox())!
+  const box = (await gap.boundingBox())!
+  expect(box.y + box.height - (buttons.y + buttons.height)).toBeLessThan(36)
 })
 
 test('a reply comes under the post it answers', async ({ page }) => {
