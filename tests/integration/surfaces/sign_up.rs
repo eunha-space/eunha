@@ -536,10 +536,10 @@ async fn test_the_app_can_resend_the_link_and_correct_the_address() {
             .unwrap();
     assert_eq!(unconfirmed.as_deref(), Some("carol@elsewhere.example"));
     // Devise sends the reconfirmation for the address held back, then the
-    // resend; eunha sends the one, since a second would spend the first's
-    // code (`one-confirmation-mail-per-correction`).
+    // resend; eunha sends the reconfirmation alone, since a second would spend
+    // the first's code (`one-confirmation-mail-per-correction`).
     assert!(ctx
-        .mail_to("carol@elsewhere.example", "Confirm your email")
+        .mail_to("carol@elsewhere.example", "Confirm email for")
         .await
         .is_some());
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;

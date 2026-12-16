@@ -36,8 +36,39 @@ async fn html_post(ctx: &TestContext, path: &str, form: &[(&str, &str)]) -> reqw
         .unwrap()
 }
 
+/// How many mails to `email` have `subject` in theirs.
+fn mails_to(ctx: &TestContext, email: &str, subject: &str) -> usize {
+    ctx.sent_to(email)
+        .iter()
+        .filter(|m| m.subject.contains(subject))
+        .count()
+}
+
+/// The newest mail to `email` with `subject` in its subject, once there are
+/// more than `before`. Mail goes through the job queue, so it is waited for.
+async fn next_mail(
+    ctx: &TestContext,
+    email: &str,
+    subject: &str,
+    before: usize,
+) -> Option<eunha::email::SentMail> {
+    for _ in 0..50 {
+        let mails: Vec<_> = ctx
+            .sent_to(email)
+            .into_iter()
+            .filter(|m| m.subject.contains(subject))
+            .collect();
+        if mails.len() > before {
+            return mails.into_iter().last();
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    None
+}
+
 /// Have alice's address changed to `email`, which mails her a code for it.
 async fn change_address(ctx: &TestContext, email: &str) -> eunha::email::SentMail {
+    let before = mails_to(ctx, email, "Confirm email for");
     let resp = ctx
         .api
         .put_json(
@@ -47,11 +78,8 @@ async fn change_address(ctx: &TestContext, email: &str) -> eunha::email::SentMai
         )
         .await;
     assert_eq!(resp.status(), StatusCode::OK);
-    let mails = ctx.sent_to(email);
-    mails
-        .into_iter()
-        .rev()
-        .find(|m| m.subject.contains("Confirm email for"))
+    next_mail(ctx, email, "Confirm email for", before)
+        .await
         .expect("the reconfirmation mail")
 }
 
@@ -242,7 +270,8 @@ async fn test_a_reset_code_leads_to_the_new_password_form() {
     for email in ["alice@test.invalid", "nobody@test.invalid"] {
         let answer = html_post(&ctx, "/auth/password", &[("email", email)]).await;
         assert_eq!(answer.status(), StatusCode::OK);
-        let page = answer.text().await.unwrap();
+        // The template escapes `/` in attributes as `&#x2f;`.
+        let page = answer.text().await.unwrap().replace("&#x2f;", "/");
         assert!(page.contains("If your email address exists in our database"));
         assert!(page.contains("action=\"/auth/password/code\""));
         assert!(page.contains(&format!("name=\"email\" value=\"{email}\"")));
@@ -371,6 +400,7 @@ async fn offer(ctx: &TestContext) -> i64 {
 }
 
 async fn subscribe(ctx: &TestContext, account_id: i64, email: &str) -> eunha::email::SentMail {
+    let before = mails_to(ctx, email, "");
     let resp = ctx
         .api
         .post_json(
@@ -380,7 +410,9 @@ async fn subscribe(ctx: &TestContext, account_id: i64, email: &str) -> eunha::em
         )
         .await;
     assert_eq!(resp.status(), StatusCode::OK);
-    ctx.sent_to(email).pop().expect("the confirmation mail")
+    next_mail(ctx, email, "", before)
+        .await
+        .expect("the confirmation mail")
 }
 
 async fn confirmed(ctx: &TestContext, email: &str) -> bool {
