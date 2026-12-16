@@ -84,10 +84,11 @@ test('a long thread shows its first and newest posts, and the way to the rest', 
   await expect(page.getByText('post 12')).toHaveCount(0)
   const gap = page.getByRole('link', { name: 'Show 3 more posts in this thread' })
   await expect(gap).toBeVisible()
-  // The way to the rest sits close under the first post, beside its dots.
+  // The way to the rest starts right under the first post's buttons, beside
+  // its dots, not a post's distance below them.
   const buttons = (await page.locator('[data-post]').filter({ hasText: 'post 10' }).getByRole('button', { name: 'Bookmark' }).boundingBox())!
   const box = (await gap.boundingBox())!
-  expect(box.y + box.height - (buttons.y + buttons.height)).toBeLessThan(44)
+  expect(box.y + box.height - (buttons.y + buttons.height)).toBeLessThan(32)
 })
 
 test('a reply comes under the post it answers', async ({ page }) => {

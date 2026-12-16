@@ -437,8 +437,10 @@ export function StatusCard({
   // author's profile — so the page that shows both is told to refetch it.
   onPinChange?: () => void
   // The next post below this one replies to it, so a line runs down from
-  // this avatar to the next one, as on X.
-  threadLine?: boolean
+  // this avatar to the next one, as on X. `'gap'` is for a thread's left-out
+  // middle drawn right under this card: the line stops 8px past this card's
+  // content, where that row's dots take it on.
+  threadLine?: boolean | 'gap'
 }) {
   const [status, setStatus] = useState(initial)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -839,7 +841,10 @@ export function StatusCard({
               <span
                 aria-hidden
                 data-thread-line=""
-                className="bg-border absolute top-11 -bottom-5 left-1/2 w-0.5 -translate-x-1/2"
+                className={cn(
+                  'bg-border absolute top-11 left-1/2 w-0.5 -translate-x-1/2',
+                  threadLine === 'gap' ? '-bottom-2' : '-bottom-5',
+                )}
               />
             )}
           </div>
