@@ -55,7 +55,7 @@ import { loadMe } from '../me.ts'
 import { withoutMessages } from '../lib/statuses.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
-import { FollowButtonIcon, FollowLabel } from '@/components/follow-button.tsx'
+import { FollowButtonIcon, FollowButtonSpinner, FollowLabel } from '@/components/follow-button.tsx'
 import { useWidthGlide } from '@/lib/motion.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
@@ -1489,6 +1489,7 @@ export default function Profile() {
                     >
                       <FollowButtonIcon busy={followBusy || followSettling} requested={rel.requested && !rel.following} />
                       <FollowLabel text={followLabel} />
+                      <FollowButtonSpinner busy={followBusy || followSettling} />
                     </Button>
                     {!rel.blocking && (
                       <>

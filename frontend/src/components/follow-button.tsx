@@ -61,6 +61,7 @@ export function FollowButton({
     >
       <FollowButtonIcon busy={busy || settling} requested={requested} />
       <FollowLabel text={label} />
+      <FollowButtonSpinner busy={busy || settling} />
     </Button>
   )
 }
@@ -77,13 +78,19 @@ export function FollowLabel({ text }: { text: string }) {
   )
 }
 
-/** What goes before a follow button's label. A spinner while the follow is
- *  being sent, which for an unlocked account includes waiting a little for
- *  its server to accept. A sent request otherwise shows as sent: at once for
- *  a locked account, whose owner decides when to answer. */
+/** What goes before a follow button's label: a sent request shows as sent,
+ *  at once for a locked account, whose owner decides when to answer. Nothing
+ *  while the follow is being sent, when `FollowButtonSpinner` shows instead. */
 export function FollowButtonIcon({ busy, requested }: { busy: boolean; requested: boolean }) {
+  if (busy || !requested) return null
+  return <Send data-icon="inline-start" data-follow-request-sent="" aria-hidden />
+}
+
+/** What goes after a follow button's label: a spinner while the follow is
+ *  being sent, which for an unlocked account includes waiting a little for
+ *  its server to accept. */
+export function FollowButtonSpinner({ busy }: { busy: boolean }) {
   // Hidden from screen readers: the label and `aria-busy` already say it.
-  if (busy) return <Spinner data-icon="inline-start" className="size-3.5" aria-hidden />
-  if (requested) return <Send data-icon="inline-start" data-follow-request-sent="" aria-hidden />
-  return null
+  if (!busy) return null
+  return <Spinner data-icon="inline-end" className="size-3.5" aria-hidden />
 }

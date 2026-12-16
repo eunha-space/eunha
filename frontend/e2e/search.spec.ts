@@ -133,6 +133,8 @@ test('people found can be followed and unfollowed from the results', async ({ pa
   // A spinner while the follow is on its way.
   const sending = people.locator('button[aria-busy="true"]')
   await expect(sending.locator('[data-slot="spinner"]')).toBeVisible()
+  // It comes after the label, not before it.
+  expect(await sending.evaluate((b) => b.lastElementChild?.getAttribute('data-slot'))).toBe('spinner')
   await expect(sending).toBeDisabled()
   releaseFollow()
   await expect(people.getByRole('button', { name: 'Following' })).toBeVisible()
