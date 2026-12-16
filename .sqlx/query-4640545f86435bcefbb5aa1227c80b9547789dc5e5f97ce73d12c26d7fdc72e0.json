@@ -1,0 +1,312 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE media_attachments\n           SET description = COALESCE($2, description),\n               file_meta = CASE WHEN $3 THEN $4::jsonb::json ELSE file_meta END,\n               blurhash = CASE WHEN $5 THEN $6 ELSE blurhash END,\n               thumbnail_file_name = CASE WHEN $5 THEN $7 ELSE thumbnail_file_name END,\n               thumbnail_content_type = CASE WHEN $5 THEN $8 ELSE thumbnail_content_type END,\n               thumbnail_file_size = CASE WHEN $5 THEN $9 ELSE thumbnail_file_size END,\n               thumbnail_updated_at = CASE WHEN $5 THEN now() ELSE thumbnail_updated_at END,\n               thumbnail_storage_schema_version =\n                 CASE WHEN $5 THEN 1 ELSE thumbnail_storage_schema_version END,\n               updated_at = now()\n           WHERE id = $1\n           RETURNING\n             id, status_id, file_file_name, file_content_type, file_file_size, file_updated_at,\n             remote_url, created_at, updated_at, shortcode, \"type\", file_meta, account_id,\n             description, scheduled_status_id, blurhash, processing,\n             file_storage_schema_version, thumbnail_file_name, thumbnail_content_type,\n             thumbnail_file_size, thumbnail_updated_at, thumbnail_remote_url,\n             thumbnail_storage_schema_version\n         ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "status_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "status_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "file_file_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "file_file_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "file_content_type",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "file_content_type"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "file_file_size",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "file_file_size"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "file_updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "file_updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "remote_url",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "remote_url"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "shortcode",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "shortcode"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "type",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "file_meta",
+        "type_info": "Json",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "file_meta"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "account_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "scheduled_status_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "scheduled_status_id"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "blurhash",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "blurhash"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "processing",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "processing"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "file_storage_schema_version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "file_storage_schema_version"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "thumbnail_file_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "thumbnail_file_name"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "thumbnail_content_type",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "thumbnail_content_type"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "thumbnail_file_size",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "thumbnail_file_size"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
+        "name": "thumbnail_updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "thumbnail_updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 22,
+        "name": "thumbnail_remote_url",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "thumbnail_remote_url"
+          }
+        }
+      },
+      {
+        "ordinal": 23,
+        "name": "thumbnail_storage_schema_version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media_attachments",
+            "name": "thumbnail_storage_schema_version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Bool",
+        "Jsonb",
+        "Bool",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "4640545f86435bcefbb5aa1227c80b9547789dc5e5f97ce73d12c26d7fdc72e0"
+}

@@ -114,7 +114,7 @@
         "type_info": "Bool",
         "origin": {
           "Table": {
-            "table": "eunha.user_standings",
+            "table": "user_standings",
             "name": "functional"
           }
         }

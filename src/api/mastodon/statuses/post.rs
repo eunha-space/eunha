@@ -521,7 +521,12 @@ pub(crate) async fn process_status(
               language, sensitive, in_reply_to_id, in_reply_to_account_id, reply, uri, url,
               quote_approval_policy, ordered_media_attachment_ids, local, created_at, updated_at)
            VALUES ($1,$2,$10,$3,$4,$5,$6,$7,$8,$9,$12,$11,$14,$13,$15, true, now(), now())
-           RETURNING *"#,
+           RETURNING
+             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
+             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
+             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
+             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         "#,
         status_id,
         account.id,
         text,
@@ -880,7 +885,12 @@ async fn find_thread(state: &AppState, viewer_id: i64, id: &str) -> AppResult<Db
     let id = id.trim().parse::<i64>().map_err(|_| not_found())?;
     let thread = sqlx::query_as!(
         DbStatus,
-        "SELECT * FROM statuses WHERE id = $1 AND deleted_at IS NULL",
+        "SELECT
+         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
+         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
+         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
+         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         FROM statuses WHERE id = $1 AND deleted_at IS NULL",
         id,
     )
     .fetch_optional(&state.db)
@@ -908,7 +918,12 @@ async fn find_quotable(state: &AppState, account: &Account, id: &str) -> AppResu
     .ok_or_else(quoted_not_found)?;
     let quoted = sqlx::query_as!(
         DbStatus,
-        "SELECT * FROM statuses WHERE id = $1 AND deleted_at IS NULL",
+        "SELECT
+         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
+         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
+         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
+         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         FROM statuses WHERE id = $1 AND deleted_at IS NULL",
         found.id,
     )
     .fetch_optional(&state.db)
@@ -1122,7 +1137,12 @@ async fn replay_idempotent(
     }
     let status = sqlx::query_as!(
         DbStatus,
-        "SELECT * FROM statuses WHERE id = $1 AND account_id = $2 AND deleted_at IS NULL",
+        "SELECT
+         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
+         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
+         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
+         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         FROM statuses WHERE id = $1 AND account_id = $2 AND deleted_at IS NULL",
         id,
         account.id,
     )

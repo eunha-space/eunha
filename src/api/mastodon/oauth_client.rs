@@ -116,7 +116,10 @@ pub async fn authenticate(
 ) -> sqlx::Result<Option<crate::db::models::OauthApplication>> {
     let app = sqlx::query_as!(
         crate::db::models::OauthApplication,
-        "SELECT * FROM oauth_applications WHERE uid = $1",
+        "SELECT
+         id, name, uid, secret, redirect_uri, scopes, created_at, updated_at, superapp, website,
+         owner_type, owner_id, confidential
+         FROM oauth_applications WHERE uid = $1",
         credentials.uid,
     )
     .fetch_optional(&state.db)

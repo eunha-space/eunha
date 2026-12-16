@@ -447,7 +447,10 @@ pub async fn build_note(
     // options expose tallies only once results are visible.
     if let Some(poll) = sqlx::query_as!(
         models::Poll,
-        "SELECT * FROM polls WHERE status_id = $1",
+        "SELECT
+         id, account_id, status_id, expires_at, options, cached_tallies, multiple, hide_totals,
+         votes_count, last_fetched_at, created_at, updated_at, lock_version, voters_count
+         FROM polls WHERE status_id = $1",
         s.id,
     )
     .fetch_optional(&state.db)

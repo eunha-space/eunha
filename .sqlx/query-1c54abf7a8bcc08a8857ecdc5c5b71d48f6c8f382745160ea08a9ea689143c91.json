@@ -9,7 +9,7 @@
         "type_info": "Int8",
         "origin": {
           "Table": {
-            "table": "eunha.media_processing_jobs",
+            "table": "media_processing_jobs",
             "name": "id"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Int8",
         "origin": {
           "Table": {
-            "table": "eunha.media_processing_jobs",
+            "table": "media_processing_jobs",
             "name": "media_id"
           }
         }
@@ -31,7 +31,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "eunha.media_processing_jobs",
+            "table": "media_processing_jobs",
             "name": "media_type"
           }
         }
@@ -42,7 +42,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "eunha.media_processing_jobs",
+            "table": "media_processing_jobs",
             "name": "source_key"
           }
         }
@@ -53,7 +53,7 @@
         "type_info": "Int4",
         "origin": {
           "Table": {
-            "table": "eunha.media_processing_jobs",
+            "table": "media_processing_jobs",
             "name": "attempts"
           }
         }
@@ -64,7 +64,7 @@
         "type_info": "Int4",
         "origin": {
           "Table": {
-            "table": "eunha.media_processing_jobs",
+            "table": "media_processing_jobs",
             "name": "max_attempts"
           }
         }

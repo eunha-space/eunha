@@ -192,7 +192,20 @@ pub async fn lookup_account(
     // `Account.find_remote(username, domain)`.
     let account = sqlx::query_as!(
         Account,
-        r#"SELECT * FROM accounts
+        r#"SELECT
+             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
+             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+             header_file_name, header_content_type, header_file_size, header_updated_at,
+             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
+             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
+             also_known_as, silenced_at, suspended_at, hide_collections,
+             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
+             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
+             attribution_domains, following_url, id_scheme, feature_approval_policy,
+             avatar_description, header_description, show_media, show_media_replies,
+             show_featured, collections_url, requested_deletion_at
+          FROM accounts
            WHERE lower(username) = lower($1)
              AND (CASE WHEN $2::text IS NULL THEN domain IS NULL ELSE lower(domain) = lower($2) END)
            ORDER BY id ASC
@@ -221,7 +234,20 @@ async fn render_account(state: &AppState, account: &Account) -> ApiAccount {
     if let Some(moved_account_id) = account.moved_to_account_id {
         if let Ok(Some(moved)) = sqlx::query_as!(
             Account,
-            "SELECT * FROM accounts WHERE id = $1 LIMIT 1",
+            "SELECT
+             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
+             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+             header_file_name, header_content_type, header_file_size, header_updated_at,
+             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
+             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
+             also_known_as, silenced_at, suspended_at, hide_collections,
+             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
+             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
+             attribution_domains, following_url, id_scheme, feature_approval_policy,
+             avatar_description, header_description, show_media, show_media_replies,
+             show_featured, collections_url, requested_deletion_at
+             FROM accounts WHERE id = $1 LIMIT 1",
             moved_account_id,
         )
         .fetch_optional(&state.db)
@@ -387,7 +413,16 @@ pub async fn get_account_statuses(
     // newest first, after the pin's time when `pinned` reorders by it.
     let statuses = sqlx::query_as!(
         crate::db::models::Status,
-        r#"SELECT statuses.* FROM statuses
+        r#"SELECT
+             statuses.id, statuses.uri, statuses.text, statuses.created_at, statuses.updated_at,
+             statuses.in_reply_to_id, statuses.reblog_of_id, statuses.url, statuses.sensitive,
+             statuses.visibility, statuses.spoiler_text, statuses.reply, statuses.language,
+             statuses.conversation_id, statuses.local, statuses.account_id,
+             statuses.application_id, statuses.in_reply_to_account_id, statuses.poll_id,
+             statuses.deleted_at, statuses.edited_at, statuses.trendable,
+             statuses.ordered_media_attachment_ids, statuses.fetched_replies_at,
+             statuses.quote_approval_policy
+          FROM statuses
            WHERE account_id = $1
              AND deleted_at IS NULL
              AND ($2::bigint IS NULL OR id < $2)
@@ -615,10 +650,30 @@ pub struct AccountSearchQuery {
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 pub async fn fetch_account(state: &AppState, id: i64) -> AppResult<Account> {
-    sqlx::query_as!(Account, "SELECT * FROM accounts WHERE id = $1", id)
-        .fetch_optional(&state.db)
-        .await?
-        .ok_or(AppError::NotFound)
+    sqlx::query_as!(
+        Account,
+        "SELECT
+                              id, username, domain, public_key, created_at, updated_at, note,
+                              display_name, uri, url, avatar_file_name, avatar_content_type,
+                              avatar_file_size, avatar_updated_at, header_file_name,
+                              header_content_type, header_file_size, header_updated_at,
+                              avatar_remote_url, locked, header_remote_url, last_webfingered_at,
+                              inbox_url, outbox_url, shared_inbox_url, followers_url, protocol,
+                              memorial, moved_to_account_id, featured_collection_url, fields,
+                              actor_type, discoverable, also_known_as, silenced_at,
+                              suspended_at, hide_collections, avatar_storage_schema_version,
+                              header_storage_schema_version, suspension_origin, sensitized_at,
+                              trendable, reviewed_at, requested_review_at, indexable,
+                              attribution_domains, following_url, id_scheme,
+                              feature_approval_policy, avatar_description, header_description,
+                              show_media, show_media_replies, show_featured, collections_url,
+                              requested_deletion_at
+                              FROM accounts WHERE id = $1",
+        id
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(AppError::NotFound)
 }
 
 async fn batch_build_relationships(
@@ -1110,7 +1165,23 @@ pub async fn get_familiar_followers(
         } else {
             sqlx::query_as!(
                 crate::db::models::Account,
-                r#"SELECT a.* FROM accounts a
+                r#"SELECT
+                     a.id, a.username, a.domain, a.public_key, a.created_at, a.updated_at,
+                     a.note, a.display_name, a.uri, a.url, a.avatar_file_name,
+                     a.avatar_content_type, a.avatar_file_size, a.avatar_updated_at,
+                     a.header_file_name, a.header_content_type, a.header_file_size,
+                     a.header_updated_at, a.avatar_remote_url, a.locked, a.header_remote_url,
+                     a.last_webfingered_at, a.inbox_url, a.outbox_url, a.shared_inbox_url,
+                     a.followers_url, a.protocol, a.memorial, a.moved_to_account_id,
+                     a.featured_collection_url, a.fields, a.actor_type, a.discoverable,
+                     a.also_known_as, a.silenced_at, a.suspended_at, a.hide_collections,
+                     a.avatar_storage_schema_version, a.header_storage_schema_version,
+                     a.suspension_origin, a.sensitized_at, a.trendable, a.reviewed_at,
+                     a.requested_review_at, a.indexable, a.attribution_domains, a.following_url,
+                     a.id_scheme, a.feature_approval_policy, a.avatar_description,
+                     a.header_description, a.show_media, a.show_media_replies, a.show_featured,
+                     a.collections_url, a.requested_deletion_at
+                  FROM accounts a
                    JOIN follows f1 ON f1.account_id = a.id AND f1.target_account_id = $1
                    JOIN follows f2 ON f2.account_id = $2 AND f2.target_account_id = a.id
                    WHERE a.hide_collections IS NOT TRUE
@@ -1183,7 +1254,21 @@ pub async fn get_directory(
 
     let accounts = sqlx::query_as!(
         Account,
-        r#"SELECT a.* FROM accounts a
+        r#"SELECT
+             a.id, a.username, a.domain, a.public_key, a.created_at, a.updated_at, a.note,
+             a.display_name, a.uri, a.url, a.avatar_file_name, a.avatar_content_type,
+             a.avatar_file_size, a.avatar_updated_at, a.header_file_name, a.header_content_type,
+             a.header_file_size, a.header_updated_at, a.avatar_remote_url, a.locked,
+             a.header_remote_url, a.last_webfingered_at, a.inbox_url, a.outbox_url,
+             a.shared_inbox_url, a.followers_url, a.protocol, a.memorial, a.moved_to_account_id,
+             a.featured_collection_url, a.fields, a.actor_type, a.discoverable, a.also_known_as,
+             a.silenced_at, a.suspended_at, a.hide_collections, a.avatar_storage_schema_version,
+             a.header_storage_schema_version, a.suspension_origin, a.sensitized_at, a.trendable,
+             a.reviewed_at, a.requested_review_at, a.indexable, a.attribution_domains,
+             a.following_url, a.id_scheme, a.feature_approval_policy, a.avatar_description,
+             a.header_description, a.show_media, a.show_media_replies, a.show_featured,
+             a.collections_url, a.requested_deletion_at
+          FROM accounts a
            JOIN account_stats st ON st.account_id = a.id
            LEFT JOIN users u ON u.account_id = a.id
            WHERE a.discoverable = true
@@ -1293,7 +1378,21 @@ pub async fn get_accounts_batch(
     }
     let accounts = sqlx::query_as!(
         crate::db::models::Account,
-        r#"SELECT a.* FROM accounts a
+        r#"SELECT
+             a.id, a.username, a.domain, a.public_key, a.created_at, a.updated_at, a.note,
+             a.display_name, a.uri, a.url, a.avatar_file_name, a.avatar_content_type,
+             a.avatar_file_size, a.avatar_updated_at, a.header_file_name, a.header_content_type,
+             a.header_file_size, a.header_updated_at, a.avatar_remote_url, a.locked,
+             a.header_remote_url, a.last_webfingered_at, a.inbox_url, a.outbox_url,
+             a.shared_inbox_url, a.followers_url, a.protocol, a.memorial, a.moved_to_account_id,
+             a.featured_collection_url, a.fields, a.actor_type, a.discoverable, a.also_known_as,
+             a.silenced_at, a.suspended_at, a.hide_collections, a.avatar_storage_schema_version,
+             a.header_storage_schema_version, a.suspension_origin, a.sensitized_at, a.trendable,
+             a.reviewed_at, a.requested_review_at, a.indexable, a.attribution_domains,
+             a.following_url, a.id_scheme, a.feature_approval_policy, a.avatar_description,
+             a.header_description, a.show_media, a.show_media_replies, a.show_featured,
+             a.collections_url, a.requested_deletion_at
+          FROM accounts a
            LEFT JOIN users u ON u.account_id = a.id
            WHERE a.id = ANY($1::bigint[])
              AND (a.domain IS NOT NULL OR (u.approved = true AND u.confirmed_at IS NOT NULL))

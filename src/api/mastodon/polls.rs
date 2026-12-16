@@ -285,7 +285,12 @@ async fn fetch_shown_poll(
     let poll = fetch_poll(state, id).await?;
     let status = sqlx::query_as!(
         models::Status,
-        "SELECT * FROM statuses WHERE id = $1 AND deleted_at IS NULL",
+        "SELECT
+         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
+         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
+         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
+         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         FROM statuses WHERE id = $1 AND deleted_at IS NULL",
         poll.status_id,
     )
     .fetch_optional(&state.db)
@@ -299,10 +304,19 @@ async fn fetch_shown_poll(
 }
 
 async fn fetch_poll(state: &AppState, id: i64) -> AppResult<models::Poll> {
-    sqlx::query_as!(models::Poll, "SELECT * FROM polls WHERE id = $1", id,)
-        .fetch_optional(&state.db)
-        .await?
-        .ok_or(AppError::NotFound)
+    sqlx::query_as!(
+        models::Poll,
+        "SELECT
+                                   id, account_id, status_id, expires_at, options,
+                                   cached_tallies, multiple, hide_totals, votes_count,
+                                   last_fetched_at, created_at, updated_at, lock_version,
+                                   voters_count
+                                   FROM polls WHERE id = $1",
+        id,
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(AppError::NotFound)
 }
 
 async fn federate_poll_votes(

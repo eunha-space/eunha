@@ -307,7 +307,12 @@ pub async fn get_statuses_batch(
 
     let statuses: Vec<DbStatus> = sqlx::query_as!(
         DbStatus,
-        "SELECT * FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
+        "SELECT
+         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
+         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
+         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
+         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
         &ids,
     )
     .fetch_all(&state.db)
@@ -430,7 +435,19 @@ pub async fn get_statuses_batch(
         .collect();
     let accounts_vec: Vec<Account> = sqlx::query_as!(
         Account,
-        "SELECT * FROM accounts WHERE id = ANY($1::bigint[])",
+        "SELECT
+         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
+         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+         header_file_name, header_content_type, header_file_size, header_updated_at,
+         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
+         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
+         suspended_at, hide_collections, avatar_storage_schema_version,
+         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
+         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
+         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
+         show_media_replies, show_featured, collections_url, requested_deletion_at
+         FROM accounts WHERE id = ANY($1::bigint[])",
         &account_ids,
     )
     .fetch_all(&state.db)
@@ -1086,7 +1103,12 @@ pub async fn reblog_status(
     // Idempotent: if already reblogged, return the existing boost
     let existing = sqlx::query_as!(
         DbStatus,
-        "SELECT * FROM statuses WHERE account_id = $1 AND reblog_of_id = $2 AND deleted_at IS NULL",
+        "SELECT
+         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
+         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
+         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
+         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         FROM statuses WHERE account_id = $1 AND reblog_of_id = $2 AND deleted_at IS NULL",
         auth.account_id,
         original_id,
     )
@@ -1116,7 +1138,12 @@ pub async fn reblog_status(
         DbStatus,
         r#"INSERT INTO statuses (id, account_id, text, visibility, reblog_of_id, local, uri, created_at, updated_at)
            VALUES ($1,$2,'',$3,$4, true, $5, now(), now())
-           RETURNING *"#,
+           RETURNING
+             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
+             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
+             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
+             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         "#,
         boost_id,
         auth.account_id,
         boost_visibility,
@@ -1604,7 +1631,20 @@ pub async fn favourited_by(
     } else {
         sqlx::query_as!(
             Account,
-            "SELECT * FROM accounts WHERE id = ANY($1::bigint[])",
+            "SELECT
+             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
+             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+             header_file_name, header_content_type, header_file_size, header_updated_at,
+             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
+             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
+             also_known_as, silenced_at, suspended_at, hide_collections,
+             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
+             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
+             attribution_domains, following_url, id_scheme, feature_approval_policy,
+             avatar_description, header_description, show_media, show_media_replies,
+             show_featured, collections_url, requested_deletion_at
+             FROM accounts WHERE id = ANY($1::bigint[])",
             &account_ids
         )
         .fetch_all(&state.db)
@@ -1702,7 +1742,20 @@ pub async fn reblogged_by(
     } else {
         sqlx::query_as!(
             Account,
-            "SELECT * FROM accounts WHERE id = ANY($1::bigint[])",
+            "SELECT
+             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
+             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+             header_file_name, header_content_type, header_file_size, header_updated_at,
+             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
+             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
+             also_known_as, silenced_at, suspended_at, hide_collections,
+             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
+             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
+             attribution_domains, following_url, id_scheme, feature_approval_policy,
+             avatar_description, header_description, show_media, show_media_replies,
+             show_featured, collections_url, requested_deletion_at
+             FROM accounts WHERE id = ANY($1::bigint[])",
             &account_ids
         )
         .fetch_all(&state.db)
@@ -1781,9 +1834,21 @@ pub async fn update_interaction_policy(
         crate::moderation::webhooks::status_updated(&state, id).await;
         crate::fasp::events::status_updated(&state, id).await;
     }
-    let status = sqlx::query_as!(DbStatus, "SELECT * FROM statuses WHERE id = $1", id)
-        .fetch_one(&state.db)
-        .await?;
+    let status = sqlx::query_as!(
+        DbStatus,
+        "SELECT
+                                            id, uri, text, created_at, updated_at,
+                                            in_reply_to_id, reblog_of_id, url, sensitive,
+                                            visibility, spoiler_text, reply, language,
+                                            conversation_id, local, account_id, application_id,
+                                            in_reply_to_account_id, poll_id, deleted_at,
+                                            edited_at, trendable, ordered_media_attachment_ids,
+                                            fetched_replies_at, quote_approval_policy
+                                            FROM statuses WHERE id = $1",
+        id
+    )
+    .fetch_one(&state.db)
+    .await?;
     if changed {
         // `broadcast_updates!`: local timelines, without notifying anyone, and
         // the servers that have it.
@@ -1905,7 +1970,12 @@ pub(crate) async fn fetch_status_with_account(
 ) -> AppResult<(DbStatus, Account)> {
     let status = sqlx::query_as!(
         DbStatus,
-        "SELECT * FROM statuses WHERE id = $1 AND deleted_at IS NULL",
+        "SELECT
+         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
+         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
+         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
+         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         FROM statuses WHERE id = $1 AND deleted_at IS NULL",
         id
     )
     .fetch_optional(&state.db)
@@ -1917,7 +1987,19 @@ pub(crate) async fn fetch_status_with_account(
     // suspension lasts, rather than being deleted when it is applied.
     let account = sqlx::query_as!(
         Account,
-        "SELECT * FROM accounts WHERE id = $1 AND suspended_at IS NULL AND requested_deletion_at IS NULL",
+        "SELECT
+         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
+         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+         header_file_name, header_content_type, header_file_size, header_updated_at,
+         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
+         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
+         suspended_at, hide_collections, avatar_storage_schema_version,
+         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
+         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
+         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
+         show_media_replies, show_featured, collections_url, requested_deletion_at
+         FROM accounts WHERE id = $1 AND suspended_at IS NULL AND requested_deletion_at IS NULL",
         status.account_id
     )
     .fetch_optional(&state.db)
@@ -1928,10 +2010,30 @@ pub(crate) async fn fetch_status_with_account(
 }
 
 async fn fetch_account(state: &AppState, id: i64) -> AppResult<Account> {
-    sqlx::query_as!(Account, "SELECT * FROM accounts WHERE id = $1", id)
-        .fetch_optional(&state.db)
-        .await?
-        .ok_or(AppError::NotFound)
+    sqlx::query_as!(
+        Account,
+        "SELECT
+                              id, username, domain, public_key, created_at, updated_at, note,
+                              display_name, uri, url, avatar_file_name, avatar_content_type,
+                              avatar_file_size, avatar_updated_at, header_file_name,
+                              header_content_type, header_file_size, header_updated_at,
+                              avatar_remote_url, locked, header_remote_url, last_webfingered_at,
+                              inbox_url, outbox_url, shared_inbox_url, followers_url, protocol,
+                              memorial, moved_to_account_id, featured_collection_url, fields,
+                              actor_type, discoverable, also_known_as, silenced_at,
+                              suspended_at, hide_collections, avatar_storage_schema_version,
+                              header_storage_schema_version, suspension_origin, sensitized_at,
+                              trendable, reviewed_at, requested_review_at, indexable,
+                              attribution_domains, following_url, id_scheme,
+                              feature_approval_policy, avatar_description, header_description,
+                              show_media, show_media_replies, show_featured, collections_url,
+                              requested_deletion_at
+                              FROM accounts WHERE id = $1",
+        id
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(AppError::NotFound)
 }
 
 pub(crate) async fn federate_status_update(
@@ -2207,7 +2309,20 @@ pub async fn resolve_mention_accounts(
         let account = if let Some(d) = domain {
             sqlx::query_as!(
                 Account,
-                "SELECT * FROM accounts WHERE LOWER(username) = $1 AND domain = $2 LIMIT 1",
+                "SELECT
+                 id, username, domain, public_key, created_at, updated_at, note, display_name,
+                 uri, url, avatar_file_name, avatar_content_type, avatar_file_size,
+                 avatar_updated_at, header_file_name, header_content_type, header_file_size,
+                 header_updated_at, avatar_remote_url, locked, header_remote_url,
+                 last_webfingered_at, inbox_url, outbox_url, shared_inbox_url, followers_url,
+                 protocol, memorial, moved_to_account_id, featured_collection_url, fields,
+                 actor_type, discoverable, also_known_as, silenced_at, suspended_at,
+                 hide_collections, avatar_storage_schema_version, header_storage_schema_version,
+                 suspension_origin, sensitized_at, trendable, reviewed_at, requested_review_at,
+                 indexable, attribution_domains, following_url, id_scheme,
+                 feature_approval_policy, avatar_description, header_description, show_media,
+                 show_media_replies, show_featured, collections_url, requested_deletion_at
+                 FROM accounts WHERE LOWER(username) = $1 AND domain = $2 LIMIT 1",
                 username,
                 d,
             )
@@ -2218,7 +2333,20 @@ pub async fn resolve_mention_accounts(
         } else {
             sqlx::query_as!(
                 Account,
-                "SELECT * FROM accounts WHERE LOWER(username) = $1 AND domain IS NULL LIMIT 1",
+                "SELECT
+                 id, username, domain, public_key, created_at, updated_at, note, display_name,
+                 uri, url, avatar_file_name, avatar_content_type, avatar_file_size,
+                 avatar_updated_at, header_file_name, header_content_type, header_file_size,
+                 header_updated_at, avatar_remote_url, locked, header_remote_url,
+                 last_webfingered_at, inbox_url, outbox_url, shared_inbox_url, followers_url,
+                 protocol, memorial, moved_to_account_id, featured_collection_url, fields,
+                 actor_type, discoverable, also_known_as, silenced_at, suspended_at,
+                 hide_collections, avatar_storage_schema_version, header_storage_schema_version,
+                 suspension_origin, sensitized_at, trendable, reviewed_at, requested_review_at,
+                 indexable, attribution_domains, following_url, id_scheme,
+                 feature_approval_policy, avatar_description, header_description, show_media,
+                 show_media_replies, show_featured, collections_url, requested_deletion_at
+                 FROM accounts WHERE LOWER(username) = $1 AND domain IS NULL LIMIT 1",
                 username,
             )
             .fetch_optional(&state.db)
@@ -2244,13 +2372,43 @@ pub async fn resolve_mention_accounts(
                     )
                     .await
                     {
-                        Ok(id) => {
-                            sqlx::query_as!(Account, "SELECT * FROM accounts WHERE id = $1", id)
-                                .fetch_optional(&state.db)
-                                .await
-                                .ok()
-                                .flatten()
-                        }
+                        Ok(id) => sqlx::query_as!(
+                            Account,
+                            "SELECT
+                                                      id, username, domain, public_key,
+                                                      created_at, updated_at, note,
+                                                      display_name, uri, url, avatar_file_name,
+                                                      avatar_content_type, avatar_file_size,
+                                                      avatar_updated_at, header_file_name,
+                                                      header_content_type, header_file_size,
+                                                      header_updated_at, avatar_remote_url,
+                                                      locked, header_remote_url,
+                                                      last_webfingered_at, inbox_url,
+                                                      outbox_url, shared_inbox_url,
+                                                      followers_url, protocol, memorial,
+                                                      moved_to_account_id,
+                                                      featured_collection_url, fields,
+                                                      actor_type, discoverable, also_known_as,
+                                                      silenced_at, suspended_at,
+                                                      hide_collections,
+                                                      avatar_storage_schema_version,
+                                                      header_storage_schema_version,
+                                                      suspension_origin, sensitized_at,
+                                                      trendable, reviewed_at,
+                                                      requested_review_at, indexable,
+                                                      attribution_domains, following_url,
+                                                      id_scheme, feature_approval_policy,
+                                                      avatar_description, header_description,
+                                                      show_media, show_media_replies,
+                                                      show_featured, collections_url,
+                                                      requested_deletion_at
+                                                      FROM accounts WHERE id = $1",
+                            id
+                        )
+                        .fetch_optional(&state.db)
+                        .await
+                        .ok()
+                        .flatten(),
                         Err(e) => {
                             tracing::debug!(handle = %format!("{username}@{d}"), error = %e, "mention actor fetch failed");
                             None

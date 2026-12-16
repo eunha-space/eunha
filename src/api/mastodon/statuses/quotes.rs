@@ -66,7 +66,12 @@ pub async fn get_status_quotes(
     let quotes = if viewer_id == quoted_status.account_id {
         let mut by_id: std::collections::HashMap<i64, DbStatus> = sqlx::query_as!(
             DbStatus,
-            "SELECT * FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
+            "SELECT
+             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
+             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
+             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
+             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+             FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
             &status_ids,
         )
         .fetch_all(&state.db)
@@ -161,7 +166,12 @@ pub async fn revoke_quote(
 
     let quoting_status = sqlx::query_as!(
         DbStatus,
-        "SELECT * FROM statuses WHERE id = $1 AND deleted_at IS NULL",
+        "SELECT
+         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
+         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
+         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
+         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         FROM statuses WHERE id = $1 AND deleted_at IS NULL",
         quoting_status_id,
     )
     .fetch_optional(&state.db)

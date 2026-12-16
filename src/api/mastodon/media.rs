@@ -544,7 +544,14 @@ async fn create(
                    CASE WHEN $14 THEN now() END,
                    CASE WHEN $14 THEN 1 END,
                    now(), now())
-           RETURNING *"#,
+           RETURNING
+             id, status_id, file_file_name, file_content_type, file_file_size, file_updated_at,
+             remote_url, created_at, updated_at, shortcode, "type", file_meta, account_id,
+             description, scheduled_status_id, blurhash, processing,
+             file_storage_schema_version, thumbnail_file_name, thumbnail_content_type,
+             thumbnail_file_size, thumbnail_updated_at, thumbnail_remote_url,
+             thumbnail_storage_schema_version
+         "#,
         media_id,
         auth.account_id,
         files.kind,
@@ -1125,7 +1132,13 @@ async fn process_queued(
 ) -> anyhow::Result<()> {
     let Some(row) = sqlx::query_as!(
         crate::db::models::MediaAttachment,
-        "SELECT * FROM media_attachments WHERE id = $1",
+        r#"SELECT
+         id, status_id, file_file_name, file_content_type, file_file_size, file_updated_at,
+         remote_url, created_at, updated_at, shortcode, "type", file_meta, account_id,
+         description, scheduled_status_id, blurhash, processing, file_storage_schema_version,
+         thumbnail_file_name, thumbnail_content_type, thumbnail_file_size, thumbnail_updated_at,
+         thumbnail_remote_url, thumbnail_storage_schema_version
+         FROM media_attachments WHERE id = $1"#,
         media_id,
     )
     .fetch_optional(&state.db)
@@ -1304,7 +1317,13 @@ async fn own_unattached(
     auth.require_scope("write:media")?;
     let attachment = sqlx::query_as!(
         crate::db::models::MediaAttachment,
-        "SELECT * FROM media_attachments WHERE id = $1 AND account_id = $2 AND status_id IS NULL",
+        r#"SELECT
+         id, status_id, file_file_name, file_content_type, file_file_size, file_updated_at,
+         remote_url, created_at, updated_at, shortcode, "type", file_meta, account_id,
+         description, scheduled_status_id, blurhash, processing, file_storage_schema_version,
+         thumbnail_file_name, thumbnail_content_type, thumbnail_file_size, thumbnail_updated_at,
+         thumbnail_remote_url, thumbnail_storage_schema_version
+         FROM media_attachments WHERE id = $1 AND account_id = $2 AND status_id IS NULL"#,
         id,
         auth.account_id,
     )
@@ -1431,7 +1450,14 @@ async fn update(
                  CASE WHEN $5 THEN 1 ELSE thumbnail_storage_schema_version END,
                updated_at = now()
            WHERE id = $1
-           RETURNING *"#,
+           RETURNING
+             id, status_id, file_file_name, file_content_type, file_file_size, file_updated_at,
+             remote_url, created_at, updated_at, shortcode, "type", file_meta, account_id,
+             description, scheduled_status_id, blurhash, processing,
+             file_storage_schema_version, thumbnail_file_name, thumbnail_content_type,
+             thumbnail_file_size, thumbnail_updated_at, thumbnail_remote_url,
+             thumbnail_storage_schema_version
+         "#,
         id,
         params.description,
         meta_changed,
@@ -1457,7 +1483,13 @@ pub async fn delete_media(
     auth.require_scope("write:media")?;
     let attachment = sqlx::query_as!(
         crate::db::models::MediaAttachment,
-        "SELECT * FROM media_attachments WHERE id = $1 AND account_id = $2",
+        r#"SELECT
+         id, status_id, file_file_name, file_content_type, file_file_size, file_updated_at,
+         remote_url, created_at, updated_at, shortcode, "type", file_meta, account_id,
+         description, scheduled_status_id, blurhash, processing, file_storage_schema_version,
+         thumbnail_file_name, thumbnail_content_type, thumbnail_file_size, thumbnail_updated_at,
+         thumbnail_remote_url, thumbnail_storage_schema_version
+         FROM media_attachments WHERE id = $1 AND account_id = $2"#,
         id,
         auth.account_id,
     )
@@ -1568,8 +1600,14 @@ async fn proxy(
     // `MediaAttachment.attached.find`.
     let media = sqlx::query_as!(
         crate::db::models::MediaAttachment,
-        "SELECT * FROM media_attachments
-         WHERE id = $1 AND (status_id IS NOT NULL OR scheduled_status_id IS NOT NULL)",
+        r#"SELECT
+         id, status_id, file_file_name, file_content_type, file_file_size, file_updated_at,
+         remote_url, created_at, updated_at, shortcode, "type", file_meta, account_id,
+         description, scheduled_status_id, blurhash, processing, file_storage_schema_version,
+         thumbnail_file_name, thumbnail_content_type, thumbnail_file_size, thumbnail_updated_at,
+         thumbnail_remote_url, thumbnail_storage_schema_version
+         FROM media_attachments
+         WHERE id = $1 AND (status_id IS NOT NULL OR scheduled_status_id IS NOT NULL)"#,
         id,
     )
     .fetch_optional(&state.db)
@@ -1581,7 +1619,13 @@ async fn proxy(
         Some(status_id) => {
             sqlx::query_as!(
                 crate::db::models::Status,
-                "SELECT * FROM statuses WHERE id = $1",
+                "SELECT
+                 id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
+                 sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
+                 account_id, application_id, in_reply_to_account_id, poll_id, deleted_at,
+                 edited_at, trendable, ordered_media_attachment_ids, fetched_replies_at,
+                 quote_approval_policy
+                 FROM statuses WHERE id = $1",
                 status_id,
             )
             .fetch_optional(&state.db)

@@ -90,7 +90,11 @@ pub async fn list_admin_fasp_providers(
     authorize(&state, &auth, false).await?;
     let providers = sqlx::query_as!(
         Provider,
-        "SELECT * FROM fasp_providers ORDER BY confirmed ASC, created_at DESC"
+        "SELECT
+         id, confirmed, name, base_url, sign_in_url, remote_identifier, provider_public_key_pem,
+         server_private_key_pem, privacy_policy, contact_email, fediverse_account, created_at,
+         updated_at, delivery_last_failed_at
+         FROM fasp_providers ORDER BY confirmed ASC, created_at DESC"
     )
     .fetch_all(&state.db)
     .await?;

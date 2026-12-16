@@ -61,6 +61,11 @@ Members appear only by their numeric id, as `user_id`. Nor does an event
 carry the log lines that led up to it, because one process serves several
 instances and those lines could be another instance's.
 
+A request answered with a server error is also reported on its own, as its
+method, route and status, such as `GET /api/v1/accounts/{id} answered 500
+Internal Server Error`. The route is the one declared, never the path that
+was asked for, and `fallback` stands for the web app's pages.
+
 Mastodon has no Sentry integration of its own; this is a recorded divergence
 (`error-reporting`).
 

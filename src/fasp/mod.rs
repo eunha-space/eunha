@@ -98,9 +98,19 @@ impl Capability {
 
 impl Provider {
     pub async fn find(state: &AppState, id: i64) -> sqlx::Result<Option<Self>> {
-        sqlx::query_as!(Provider, "SELECT * FROM fasp_providers WHERE id = $1", id)
-            .fetch_optional(&state.db)
-            .await
+        sqlx::query_as!(
+            Provider,
+            "SELECT
+                                   id, confirmed, name, base_url, sign_in_url,
+                                   remote_identifier, provider_public_key_pem,
+                                   server_private_key_pem, privacy_policy, contact_email,
+                                   fediverse_account, created_at, updated_at,
+                                   delivery_last_failed_at
+                                   FROM fasp_providers WHERE id = $1",
+            id
+        )
+        .fetch_optional(&state.db)
+        .await
     }
 
     /// `Fasp::Provider.with_capability(name)`: providers that have `name`
@@ -108,7 +118,12 @@ impl Provider {
     pub async fn with_capability(state: &AppState, name: &str) -> sqlx::Result<Vec<Self>> {
         sqlx::query_as!(
             Provider,
-            r#"SELECT p.* FROM fasp_providers p
+            r#"SELECT
+                 p.id, p.confirmed, p.name, p.base_url, p.sign_in_url, p.remote_identifier,
+                 p.provider_public_key_pem, p.server_private_key_pem, p.privacy_policy,
+                 p.contact_email, p.fediverse_account, p.created_at, p.updated_at,
+                 p.delivery_last_failed_at
+              FROM fasp_providers p
                 WHERE EXISTS (SELECT 1 FROM fasp_capabilities c
                                WHERE c.fasp_provider_id = p.id
                                  AND c.name = $1 AND c.enabled)

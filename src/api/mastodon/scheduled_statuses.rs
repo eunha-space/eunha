@@ -65,7 +65,13 @@ async fn fetch_scheduled_media(
 ) -> Vec<super::types::MediaAttachment> {
     let rows = sqlx::query_as!(
         crate::db::models::MediaAttachment,
-        "SELECT * FROM media_attachments WHERE scheduled_status_id = $1 ORDER BY id",
+        r#"SELECT
+         id, status_id, file_file_name, file_content_type, file_file_size, file_updated_at,
+         remote_url, created_at, updated_at, shortcode, "type", file_meta, account_id,
+         description, scheduled_status_id, blurhash, processing, file_storage_schema_version,
+         thumbnail_file_name, thumbnail_content_type, thumbnail_file_size, thumbnail_updated_at,
+         thumbnail_remote_url, thumbnail_storage_schema_version
+         FROM media_attachments WHERE scheduled_status_id = $1 ORDER BY id"#,
         scheduled_status_id,
     )
     .fetch_all(&state.db)

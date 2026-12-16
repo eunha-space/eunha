@@ -9,7 +9,7 @@
         "type_info": "Int8",
         "origin": {
           "Table": {
-            "table": "eunha.backup_jobs",
+            "table": "backup_jobs",
             "name": "backup_id"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Int4",
         "origin": {
           "Table": {
-            "table": "eunha.backup_jobs",
+            "table": "backup_jobs",
             "name": "attempts"
           }
         }

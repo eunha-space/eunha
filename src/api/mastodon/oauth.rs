@@ -259,7 +259,10 @@ pub async fn register_app(
         r#"INSERT INTO oauth_applications
              (name, uid, secret, redirect_uri, scopes, website, created_at, updated_at)
            VALUES ($1,$2,$3,$4,$5,$6,now(),now())
-           RETURNING *"#,
+           RETURNING
+             id, name, uid, secret, redirect_uri, scopes, created_at, updated_at, superapp,
+             website, owner_type, owner_id, confidential
+         "#,
         name,
         client_id,
         client_secret,
@@ -787,7 +790,10 @@ pub async fn elk_login(
     // redirect_uri in sync with the current origin.
     let existing = sqlx::query_as!(
         OauthApplication,
-        "SELECT * FROM oauth_applications WHERE name = 'Elk' LIMIT 1",
+        "SELECT
+         id, name, uid, secret, redirect_uri, scopes, created_at, updated_at, superapp, website,
+         owner_type, owner_id, confidential
+         FROM oauth_applications WHERE name = 'Elk' LIMIT 1",
     )
     .fetch_optional(&state.db)
     .await?;
@@ -816,7 +822,10 @@ pub async fn elk_login(
                 r#"INSERT INTO oauth_applications
                      (name, uid, secret, redirect_uri, scopes, created_at, updated_at)
                    VALUES ('Elk', $1, $2, $3, $4, now(), now())
-                   RETURNING *"#,
+                   RETURNING
+                     id, name, uid, secret, redirect_uri, scopes, created_at, updated_at,
+                     superapp, website, owner_type, owner_id, confidential
+                 "#,
                 client_id,
                 client_secret,
                 redirect_uri,
@@ -877,7 +886,10 @@ pub async fn elk_oauth_callback(
 
     let app = match sqlx::query_as!(
         OauthApplication,
-        "SELECT * FROM oauth_applications WHERE name = 'Elk' LIMIT 1",
+        "SELECT
+         id, name, uid, secret, redirect_uri, scopes, created_at, updated_at, superapp, website,
+         owner_type, owner_id, confidential
+         FROM oauth_applications WHERE name = 'Elk' LIMIT 1",
     )
     .fetch_optional(&state.db)
     .await
@@ -1207,7 +1219,10 @@ pub async fn authorize_form(
 ) -> Response {
     let app = match sqlx::query_as!(
         OauthApplication,
-        "SELECT * FROM oauth_applications WHERE uid = $1",
+        "SELECT
+         id, name, uid, secret, redirect_uri, scopes, created_at, updated_at, superapp, website,
+         owner_type, owner_id, confidential
+         FROM oauth_applications WHERE uid = $1",
         params.client_id,
     )
     .fetch_optional(&state.db)
@@ -2094,7 +2109,10 @@ async fn issue_grant(
 ) -> Result<Outcome, String> {
     let app = sqlx::query_as!(
         OauthApplication,
-        "SELECT * FROM oauth_applications WHERE uid = $1",
+        "SELECT
+         id, name, uid, secret, redirect_uri, scopes, created_at, updated_at, superapp, website,
+         owner_type, owner_id, confidential
+         FROM oauth_applications WHERE uid = $1",
         client_id,
     )
     .fetch_optional(&state.db)

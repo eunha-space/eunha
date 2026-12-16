@@ -108,3 +108,74 @@ async fn test_the_database_reports_the_schema_version_it_is_at() {
         "Rails checks ar_internal_metadata before it will touch a database"
     );
 }
+
+/// A Mastodon database that grew by migration does not keep its columns in
+/// the order `schema.rb` lists them, and eunha has to read it all the same.
+///
+/// The queries sqlx checks at compile time read their columns by position, so
+/// a `SELECT *` against a table whose columns sit in another order reads one
+/// column as the next: seoul.earth answered a request with a 500 when a NULL
+/// arrived where `accounts.inbox_url` was expected. Moving a column to the end
+/// of each table, as dropping and adding it back does, is that database in
+/// miniature.
+#[tokio::test]
+async fn test_columns_in_another_order_read_the_same() {
+    let ctx = TestContext::new("column-order").await;
+
+    for statement in [
+        "ALTER TABLE accounts DROP COLUMN header_remote_url",
+        "ALTER TABLE accounts ADD COLUMN header_remote_url character varying DEFAULT ''::character varying NOT NULL",
+        "ALTER TABLE statuses DROP COLUMN spoiler_text",
+        "ALTER TABLE statuses ADD COLUMN spoiler_text text DEFAULT ''::text NOT NULL",
+    ] {
+        sqlx::query(statement).execute(&ctx.db).await.unwrap();
+    }
+
+    let me = ctx
+        .api
+        .get("/api/v1/accounts/verify_credentials", Some(&ctx.bob_token))
+        .await;
+    assert_eq!(me.status().as_u16(), 200);
+    let me: serde_json::Value = me.json().await.unwrap();
+    assert_eq!(me["id"], ctx.bob_id.as_str());
+    assert_eq!(me["username"], "bob");
+
+    let alice = ctx
+        .api
+        .get(&format!("/api/v1/accounts/{}", ctx.alice_id), None)
+        .await;
+    assert_eq!(alice.status().as_u16(), 200);
+    let alice: serde_json::Value = alice.json().await.unwrap();
+    assert_eq!(alice["username"], "alice");
+
+    let posted = ctx
+        .api
+        .post_json(
+            "/api/v1/statuses",
+            Some(&ctx.bob_token),
+            &serde_json::json!({
+                "status": "read back whole",
+                "spoiler_text": "a warning",
+                "visibility": "public",
+            }),
+        )
+        .await;
+    assert_eq!(posted.status().as_u16(), 200);
+    let posted: serde_json::Value = posted.json().await.unwrap();
+
+    let read = ctx
+        .api
+        .get(
+            &format!("/api/v1/statuses/{}", posted["id"].as_str().unwrap()),
+            None,
+        )
+        .await;
+    assert_eq!(read.status().as_u16(), 200);
+    let read: serde_json::Value = read.json().await.unwrap();
+    assert_eq!(read["spoiler_text"], "a warning");
+    assert_eq!(read["account"]["username"], "bob");
+    assert!(read["content"]
+        .as_str()
+        .unwrap()
+        .contains("read back whole"));
+}

@@ -35,7 +35,8 @@ pub async fn get_lists(
     auth.require_scope("read:lists")?;
     let lists = sqlx::query_as!(
         models::List,
-        "SELECT * FROM lists WHERE account_id = $1 ORDER BY id ASC",
+        "SELECT id, account_id, title, created_at, updated_at, replies_policy, exclusive
+         FROM lists WHERE account_id = $1 ORDER BY id ASC",
         auth.account_id,
     )
     .fetch_all(&state.db)
@@ -124,7 +125,7 @@ pub async fn create_list(
         models::List,
         r#"INSERT INTO lists (account_id, title, replies_policy, exclusive, created_at, updated_at)
            VALUES ($1, $2, $3, $4, now(), now())
-           RETURNING *"#,
+           RETURNING id, account_id, title, created_at, updated_at, replies_policy, exclusive"#,
         auth.account_id,
         form.title.unwrap_or_default(),
         replies_policy_int,
@@ -157,7 +158,7 @@ pub async fn update_list(
         models::List,
         r#"UPDATE lists SET title = $1, replies_policy = $2, exclusive = $3, updated_at = now()
            WHERE id = $4 AND account_id = $5
-           RETURNING *"#,
+           RETURNING id, account_id, title, created_at, updated_at, replies_policy, exclusive"#,
         form.title.unwrap_or_default(),
         models::replies::from_str(form.replies_policy.as_deref().unwrap_or("list")),
         form.exclusive.unwrap_or(false),
@@ -225,7 +226,21 @@ pub async fn get_list_accounts(
 
     let accounts = sqlx::query_as!(
         models::Account,
-        r#"SELECT a.* FROM accounts a
+        r#"SELECT
+             a.id, a.username, a.domain, a.public_key, a.created_at, a.updated_at, a.note,
+             a.display_name, a.uri, a.url, a.avatar_file_name, a.avatar_content_type,
+             a.avatar_file_size, a.avatar_updated_at, a.header_file_name, a.header_content_type,
+             a.header_file_size, a.header_updated_at, a.avatar_remote_url, a.locked,
+             a.header_remote_url, a.last_webfingered_at, a.inbox_url, a.outbox_url,
+             a.shared_inbox_url, a.followers_url, a.protocol, a.memorial, a.moved_to_account_id,
+             a.featured_collection_url, a.fields, a.actor_type, a.discoverable, a.also_known_as,
+             a.silenced_at, a.suspended_at, a.hide_collections, a.avatar_storage_schema_version,
+             a.header_storage_schema_version, a.suspension_origin, a.sensitized_at, a.trendable,
+             a.reviewed_at, a.requested_review_at, a.indexable, a.attribution_domains,
+             a.following_url, a.id_scheme, a.feature_approval_policy, a.avatar_description,
+             a.header_description, a.show_media, a.show_media_replies, a.show_featured,
+             a.collections_url, a.requested_deletion_at
+          FROM accounts a
            JOIN list_accounts la ON la.account_id = a.id
            WHERE la.list_id = $1
              AND ($2::bigint IS NULL OR a.id < $2)
@@ -393,7 +408,8 @@ pub async fn remove_list_accounts(
 async fn fetch_list(state: &AppState, id: i64, account_id: i64) -> AppResult<models::List> {
     sqlx::query_as!(
         models::List,
-        "SELECT * FROM lists WHERE id = $1 AND account_id = $2",
+        "SELECT id, account_id, title, created_at, updated_at, replies_policy, exclusive
+         FROM lists WHERE id = $1 AND account_id = $2",
         id,
         account_id,
     )

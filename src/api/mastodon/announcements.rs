@@ -116,7 +116,13 @@ pub async fn render(
         if let Some(status_ids) = r.status_ids.as_ref().filter(|ids| !ids.is_empty()) {
             let found = sqlx::query_as!(
                 crate::db::models::Status,
-                r#"SELECT * FROM statuses
+                r#"SELECT
+                     id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
+                     sensitive, visibility, spoiler_text, reply, language, conversation_id,
+                     local, account_id, application_id, in_reply_to_account_id, poll_id,
+                     deleted_at, edited_at, trendable, ordered_media_attachment_ids,
+                     fetched_replies_at, quote_approval_policy
+                  FROM statuses
                    WHERE id = ANY($1) AND deleted_at IS NULL AND visibility IN (0, 1)
                    ORDER BY id"#,
                 status_ids,

@@ -9,7 +9,7 @@
         "type_info": "Int4",
         "origin": {
           "Table": {
-            "table": "eunha.scheduled_status_attempts",
+            "table": "scheduled_status_attempts",
             "name": "attempts"
           }
         }

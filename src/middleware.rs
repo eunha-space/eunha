@@ -474,7 +474,8 @@ pub async fn force_default_locale(mut req: Request, next: Next) -> Response {
     next.run(req).await
 }
 
-/// Log failed requests (4xx/5xx) with their method, path and status.
+/// Log failed requests (4xx/5xx) with their method, path and status, and
+/// report each server error (see [`crate::error_reporting`]).
 ///
 /// Never the body, nor the query string: a refused password grant, sign-up or
 /// password reset carries the very credentials that were refused, and a
@@ -482,6 +483,16 @@ pub async fn force_default_locale(mut req: Request, next: Next) -> Response {
 pub async fn log_failures(req: Request, next: Next) -> Response {
     let method = req.method().clone();
     let path = req.uri().path().to_string();
+    // The route, `/api/v1/accounts/{id}`: what a report of a server error
+    // names, where the path could name a member. The web app's pages, which
+    // no route claims, are the fallback.
+    let route = req
+        .extensions()
+        .get::<axum::extract::MatchedPath>()
+        .map_or_else(
+            || "fallback".to_owned(),
+            |matched| matched.as_str().to_owned(),
+        );
     // For a refused delivery: the key it claimed to be signed with, which
     // names the sender when nothing else about the request can be trusted,
     // and the headers its signature covered as they arrived here. The request
@@ -493,6 +504,16 @@ pub async fn log_failures(req: Request, next: Next) -> Response {
     let response = next.run(req).await;
     let status = response.status();
 
+    if status.is_server_error() {
+        // Reported, from inside the request's tenant span, so the report
+        // says which instance and which route; `TraceLayer` only logs it.
+        tracing::error!(
+            method = %method,
+            route = %route,
+            status = %status,
+            "{method} {route} answered {status}",
+        );
+    }
     if status.is_client_error() || status.is_server_error() {
         tracing::warn!(
             method = %method,

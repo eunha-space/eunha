@@ -79,7 +79,20 @@ async fn fetch_reports_map(
     let target_accounts: std::collections::HashMap<i64, Account> = if !target_ids.is_empty() {
         sqlx::query_as!(
             Account,
-            "SELECT * FROM accounts WHERE id = ANY($1::bigint[])",
+            "SELECT
+             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
+             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+             header_file_name, header_content_type, header_file_size, header_updated_at,
+             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
+             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
+             also_known_as, silenced_at, suspended_at, hide_collections,
+             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
+             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
+             attribution_domains, following_url, id_scheme, feature_approval_policy,
+             avatar_description, header_description, show_media, show_media_replies,
+             show_featured, collections_url, requested_deletion_at
+             FROM accounts WHERE id = ANY($1::bigint[])",
             &target_ids
         )
         .fetch_all(&state.db)
@@ -194,7 +207,10 @@ async fn collection_of(state: &AppState, n: &DbNotification) -> Option<serde_jso
 pub async fn render_notification(state: &AppState, notification_id: i64) -> Option<String> {
     let n = sqlx::query_as!(
         DbNotification,
-        "SELECT * FROM notifications WHERE id = $1",
+        r#"SELECT
+         id, activity_id, activity_type, created_at, updated_at, account_id, from_account_id,
+         "type", filtered, group_key
+         FROM notifications WHERE id = $1"#,
         notification_id,
     )
     .fetch_optional(&state.db)
@@ -384,7 +400,19 @@ pub async fn get_notifications(
         .collect();
     let from_accounts_vec: Vec<Account> = sqlx::query_as!(
         Account,
-        "SELECT * FROM accounts WHERE id = ANY($1::bigint[])",
+        "SELECT
+         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
+         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+         header_file_name, header_content_type, header_file_size, header_updated_at,
+         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
+         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
+         suspended_at, hide_collections, avatar_storage_schema_version,
+         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
+         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
+         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
+         show_media_replies, show_featured, collections_url, requested_deletion_at
+         FROM accounts WHERE id = ANY($1::bigint[])",
         &from_account_ids,
     )
     .fetch_all(&state.db)
@@ -418,7 +446,12 @@ pub async fn get_notifications(
     {
         let statuses: Vec<crate::db::models::Status> = sqlx::query_as!(
             crate::db::models::Status,
-            "SELECT * FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
+            "SELECT
+             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
+             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
+             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
+             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+             FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
             &notif_status_ids,
         )
         .fetch_all(&state.db)
@@ -432,7 +465,20 @@ pub async fn get_notifications(
             .collect();
         let stat_accounts: Vec<Account> = sqlx::query_as!(
             Account,
-            "SELECT * FROM accounts WHERE id = ANY($1::bigint[])",
+            "SELECT
+             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
+             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+             header_file_name, header_content_type, header_file_size, header_updated_at,
+             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
+             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
+             also_known_as, silenced_at, suspended_at, hide_collections,
+             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
+             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
+             attribution_domains, following_url, id_scheme, feature_approval_policy,
+             avatar_description, header_description, show_media, show_media_replies,
+             show_featured, collections_url, requested_deletion_at
+             FROM accounts WHERE id = ANY($1::bigint[])",
             &stat_account_ids,
         )
         .fetch_all(&state.db)
@@ -665,10 +711,13 @@ pub async fn get_notification(
     // `without_suspended.find`
     let n = sqlx::query_as!(
         DbNotification,
-        "SELECT n.* FROM notifications n
+        r#"SELECT
+         n.id, n.activity_id, n.activity_type, n.created_at, n.updated_at, n.account_id,
+         n.from_account_id, n."type", n.filtered, n.group_key
+         FROM notifications n
          JOIN accounts a ON a.id = n.from_account_id
            AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
-         WHERE n.id = $1 AND n.account_id = $2",
+         WHERE n.id = $1 AND n.account_id = $2"#,
         id,
         auth.account_id,
     )
@@ -1166,7 +1215,12 @@ async fn notification_statuses(
     {
         let statuses: Vec<crate::db::models::Status> = sqlx::query_as!(
             crate::db::models::Status,
-            "SELECT * FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
+            "SELECT
+             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
+             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
+             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
+             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+             FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
             &notif_status_ids,
         )
         .fetch_all(&state.db)
@@ -1180,7 +1234,20 @@ async fn notification_statuses(
             .collect();
         let stat_accounts: Vec<Account> = sqlx::query_as!(
             Account,
-            "SELECT * FROM accounts WHERE id = ANY($1::bigint[])",
+            "SELECT
+             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
+             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+             header_file_name, header_content_type, header_file_size, header_updated_at,
+             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
+             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
+             also_known_as, silenced_at, suspended_at, hide_collections,
+             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
+             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
+             attribution_domains, following_url, id_scheme, feature_approval_policy,
+             avatar_description, header_description, show_media, show_media_replies,
+             show_featured, collections_url, requested_deletion_at
+             FROM accounts WHERE id = ANY($1::bigint[])",
             &stat_account_ids,
         )
         .fetch_all(&state.db)
@@ -1341,7 +1408,19 @@ async fn render_groups(
     account_ids.dedup();
     let db_accounts: Vec<Account> = sqlx::query_as!(
         Account,
-        "SELECT * FROM accounts WHERE id = ANY($1::bigint[])",
+        "SELECT
+         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
+         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+         header_file_name, header_content_type, header_file_size, header_updated_at,
+         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
+         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
+         suspended_at, hide_collections, avatar_storage_schema_version,
+         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
+         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
+         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
+         show_media_replies, show_featured, collections_url, requested_deletion_at
+         FROM accounts WHERE id = ANY($1::bigint[])",
         &account_ids,
     )
     .fetch_all(&state.db)
@@ -1723,7 +1802,19 @@ pub async fn get_notification_group_accounts(
     ids.dedup();
     let accounts: Vec<Account> = sqlx::query_as!(
         Account,
-        "SELECT * FROM accounts WHERE id = ANY($1::bigint[])",
+        "SELECT
+         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
+         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+         header_file_name, header_content_type, header_file_size, header_updated_at,
+         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
+         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
+         suspended_at, hide_collections, avatar_storage_schema_version,
+         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
+         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
+         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
+         show_media_replies, show_featured, collections_url, requested_deletion_at
+         FROM accounts WHERE id = ANY($1::bigint[])",
         &ids,
     )
     .fetch_all(&state.db)
@@ -2107,7 +2198,12 @@ pub async fn get_notification_requests(
     if !last_status_ids.is_empty() {
         let ls_statuses: Vec<crate::db::models::Status> = sqlx::query_as!(
             crate::db::models::Status,
-            "SELECT * FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
+            "SELECT
+             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
+             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
+             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
+             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+             FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
             &last_status_ids,
         )
         .fetch_all(&state.db)
@@ -2139,7 +2235,20 @@ pub async fn get_notification_requests(
             .collect();
         let ls_accounts: Vec<Account> = sqlx::query_as!(
             Account,
-            "SELECT * FROM accounts WHERE id = ANY($1::bigint[])",
+            "SELECT
+             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
+             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+             header_file_name, header_content_type, header_file_size, header_updated_at,
+             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
+             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
+             also_known_as, silenced_at, suspended_at, hide_collections,
+             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
+             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
+             attribution_domains, following_url, id_scheme, feature_approval_policy,
+             avatar_description, header_description, show_media, show_media_replies,
+             show_featured, collections_url, requested_deletion_at
+             FROM accounts WHERE id = ANY($1::bigint[])",
             &ls_account_ids,
         )
         .fetch_all(&state.db)
@@ -2224,7 +2333,20 @@ pub async fn get_notification_requests(
     let req_db_accounts: Vec<Account> = if !req_account_ids.is_empty() {
         sqlx::query_as!(
             Account,
-            "SELECT * FROM accounts WHERE id = ANY($1::bigint[])",
+            "SELECT
+             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
+             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+             header_file_name, header_content_type, header_file_size, header_updated_at,
+             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
+             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
+             also_known_as, silenced_at, suspended_at, hide_collections,
+             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
+             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
+             attribution_domains, following_url, id_scheme, feature_approval_policy,
+             avatar_description, header_description, show_media, show_media_replies,
+             show_featured, collections_url, requested_deletion_at
+             FROM accounts WHERE id = ANY($1::bigint[])",
             &req_account_ids
         )
         .fetch_all(&state.db)
@@ -2559,7 +2681,19 @@ pub async fn get_notification_request(
 
     let acc = sqlx::query_as!(
         crate::db::models::Account,
-        "SELECT * FROM accounts WHERE id = $1",
+        "SELECT
+         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
+         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+         header_file_name, header_content_type, header_file_size, header_updated_at,
+         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
+         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
+         suspended_at, hide_collections, avatar_storage_schema_version,
+         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
+         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
+         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
+         show_media_replies, show_featured, collections_url, requested_deletion_at
+         FROM accounts WHERE id = $1",
         r.from_account_id,
     )
     .fetch_one(&state.db)
@@ -2596,7 +2730,12 @@ async fn fetch_last_status(
     let status_id = last_status_id?;
     let s = sqlx::query_as!(
         crate::db::models::Status,
-        "SELECT * FROM statuses WHERE id = $1 AND deleted_at IS NULL",
+        "SELECT
+         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
+         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
+         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
+         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         FROM statuses WHERE id = $1 AND deleted_at IS NULL",
         status_id,
     )
     .fetch_optional(&state.db)
@@ -2652,7 +2791,19 @@ async fn build_notification(
 ) -> AppResult<Notification> {
     let from_account = sqlx::query_as!(
         Account,
-        "SELECT * FROM accounts WHERE id = $1",
+        "SELECT
+         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
+         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+         header_file_name, header_content_type, header_file_size, header_updated_at,
+         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
+         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
+         suspended_at, hide_collections, avatar_storage_schema_version,
+         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
+         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
+         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
+         show_media_replies, show_featured, collections_url, requested_deletion_at
+         FROM accounts WHERE id = $1",
         n.from_account_id
     )
     .fetch_one(&state.db)
@@ -2662,7 +2813,12 @@ async fn build_notification(
     let status = if let Some(status_id) = resolved_status_id.get(&n.id).copied() {
         let s = sqlx::query_as!(
             crate::db::models::Status,
-            "SELECT * FROM statuses WHERE id = $1 AND deleted_at IS NULL",
+            "SELECT
+             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
+             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
+             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
+             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+             FROM statuses WHERE id = $1 AND deleted_at IS NULL",
             status_id
         )
         .fetch_optional(&state.db)

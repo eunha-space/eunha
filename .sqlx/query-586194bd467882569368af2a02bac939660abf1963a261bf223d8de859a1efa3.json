@@ -9,7 +9,7 @@
         "type_info": "Int4",
         "origin": {
           "Table": {
-            "table": "eunha.scheduled_status_attempts",
+            "table": "scheduled_status_attempts",
             "name": "attempts"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "eunha.scheduled_status_attempts",
+            "table": "scheduled_status_attempts",
             "name": "failed_at"
           }
         }
@@ -37,7 +37,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "eunha.scheduled_status_attempts",
+            "table": "scheduled_status_attempts",
             "name": "last_error"
           }
         }

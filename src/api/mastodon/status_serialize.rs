@@ -30,7 +30,14 @@ pub async fn batch_status_media(
     // null; at most `MEDIA_ATTACHMENTS_LIMIT`.
     let rows = sqlx::query_as!(
         crate::db::models::MediaAttachment,
-        r#"SELECT m.* FROM media_attachments m
+        r#"SELECT
+             m.id, m.status_id, m.file_file_name, m.file_content_type, m.file_file_size,
+             m.file_updated_at, m.remote_url, m.created_at, m.updated_at, m.shortcode, m."type",
+             m.file_meta, m.account_id, m.description, m.scheduled_status_id, m.blurhash,
+             m.processing, m.file_storage_schema_version, m.thumbnail_file_name,
+             m.thumbnail_content_type, m.thumbnail_file_size, m.thumbnail_updated_at,
+             m.thumbnail_remote_url, m.thumbnail_storage_schema_version
+          FROM media_attachments m
            JOIN statuses s ON s.id = m.status_id
            WHERE m.status_id = ANY($1::bigint[])
              AND (s.ordered_media_attachment_ids IS NULL
@@ -86,7 +93,12 @@ pub async fn batch_reblog_data(
 
     let reblog_statuses = sqlx::query_as!(
         crate::db::models::Status,
-        "SELECT * FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
+        "SELECT
+         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
+         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
+         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
+         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
         &reblog_ids,
     )
     .fetch_all(&state.db)
@@ -104,7 +116,12 @@ pub async fn batch_reblog_data(
     } else {
         sqlx::query_as!(
             crate::db::models::Status,
-            "SELECT * FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
+            "SELECT
+             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
+             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
+             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
+             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+             FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
             &nested_reblog_ids,
         )
         .fetch_all(&state.db)
@@ -135,7 +152,19 @@ pub async fn batch_reblog_data(
 
     let reblog_accounts = sqlx::query_as!(
         Account,
-        "SELECT * FROM accounts WHERE id = ANY($1::bigint[])",
+        "SELECT
+         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
+         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+         header_file_name, header_content_type, header_file_size, header_updated_at,
+         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
+         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
+         suspended_at, hide_collections, avatar_storage_schema_version,
+         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
+         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
+         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
+         show_media_replies, show_featured, collections_url, requested_deletion_at
+         FROM accounts WHERE id = ANY($1::bigint[])",
         &reblog_account_ids,
     )
     .fetch_all(&state.db)
@@ -304,7 +333,12 @@ async fn resolve_quotes(
         .collect();
     let quoted_statuses: HashMap<i64, crate::db::models::Status> = sqlx::query_as!(
         crate::db::models::Status,
-        "SELECT * FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
+        "SELECT
+         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
+         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
+         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
+         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
         &quote_ids,
     )
     .fetch_all(&state.db)
@@ -537,7 +571,12 @@ pub async fn fetch_reblog_data(
     };
     let reblog = sqlx::query_as!(
         crate::db::models::Status,
-        "SELECT * FROM statuses WHERE id = $1 AND deleted_at IS NULL",
+        "SELECT
+         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
+         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
+         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
+         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         FROM statuses WHERE id = $1 AND deleted_at IS NULL",
         reblog_id,
     )
     .fetch_optional(&state.db)
@@ -548,7 +587,12 @@ pub async fn fetch_reblog_data(
     let reblog = if let Some(original_id) = reblog.reblog_of_id {
         sqlx::query_as!(
             crate::db::models::Status,
-            "SELECT * FROM statuses WHERE id = $1 AND deleted_at IS NULL",
+            "SELECT
+             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
+             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
+             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
+             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+             FROM statuses WHERE id = $1 AND deleted_at IS NULL",
             original_id,
         )
         .fetch_optional(&state.db)
@@ -559,7 +603,19 @@ pub async fn fetch_reblog_data(
     };
     let reblog_account = sqlx::query_as!(
         Account,
-        "SELECT * FROM accounts WHERE id = $1",
+        "SELECT
+         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
+         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+         header_file_name, header_content_type, header_file_size, header_updated_at,
+         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
+         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
+         suspended_at, hide_collections, avatar_storage_schema_version,
+         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
+         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
+         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
+         show_media_replies, show_featured, collections_url, requested_deletion_at
+         FROM accounts WHERE id = $1",
         reblog.account_id,
     )
     .fetch_one(&state.db)
@@ -742,7 +798,10 @@ pub async fn batch_status_polls(
     }
     let polls = sqlx::query_as!(
         crate::db::models::Poll,
-        "SELECT * FROM polls WHERE status_id = ANY($1::bigint[])",
+        "SELECT
+         id, account_id, status_id, expires_at, options, cached_tallies, multiple, hide_totals,
+         votes_count, last_fetched_at, created_at, updated_at, lock_version, voters_count
+         FROM polls WHERE status_id = ANY($1::bigint[])",
         status_ids,
     )
     .fetch_all(&state.db)

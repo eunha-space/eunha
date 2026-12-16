@@ -175,7 +175,12 @@ pub async fn public_timeline(
     let statuses = if min_id.is_some() {
         sqlx::query_as!(
             DbStatus,
-            r#"SELECT s.*
+            r#"SELECT
+                 s.id, s.uri, s.text, s.created_at, s.updated_at, s.in_reply_to_id,
+                 s.reblog_of_id, s.url, s.sensitive, s.visibility, s.spoiler_text, s.reply,
+                 s.language, s.conversation_id, s.local, s.account_id, s.application_id,
+                 s.in_reply_to_account_id, s.poll_id, s.deleted_at, s.edited_at, s.trendable,
+                 s.ordered_media_attachment_ids, s.fetched_replies_at, s.quote_approval_policy
                FROM statuses s
                JOIN accounts a ON a.id = s.account_id
                WHERE s.visibility = 0
@@ -228,7 +233,12 @@ pub async fn public_timeline(
     } else {
         sqlx::query_as!(
             DbStatus,
-            r#"SELECT s.*
+            r#"SELECT
+                 s.id, s.uri, s.text, s.created_at, s.updated_at, s.in_reply_to_id,
+                 s.reblog_of_id, s.url, s.sensitive, s.visibility, s.spoiler_text, s.reply,
+                 s.language, s.conversation_id, s.local, s.account_id, s.application_id,
+                 s.in_reply_to_account_id, s.poll_id, s.deleted_at, s.edited_at, s.trendable,
+                 s.ordered_media_attachment_ids, s.fetched_replies_at, s.quote_approval_policy
                FROM statuses s
                JOIN accounts a ON a.id = s.account_id
                WHERE s.visibility = 0
@@ -385,7 +395,12 @@ async fn feed_statuses(state: &AppState, ids: &[i64]) -> AppResult<Vec<DbStatus>
     }
     Ok(sqlx::query_as!(
         DbStatus,
-        "SELECT * FROM statuses WHERE id = ANY($1) AND deleted_at IS NULL ORDER BY id DESC",
+        "SELECT
+         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
+         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
+         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
+         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+         FROM statuses WHERE id = ANY($1) AND deleted_at IS NULL ORDER BY id DESC",
         ids,
     )
     .fetch_all(&state.db)
@@ -409,7 +424,12 @@ async fn filtered_feed_statuses(
     }
     Ok(sqlx::query_as!(
         DbStatus,
-        r#"SELECT * FROM (
+        r#"SELECT
+             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
+             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
+             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
+             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
+          FROM (
              SELECT * FROM statuses s
              WHERE s.id = ANY($1) AND s.deleted_at IS NULL
                AND (NOT $2 OR s.visibility <> 3)
@@ -911,7 +931,19 @@ pub(crate) async fn build_status_list_unhydrated(
         .collect();
     let accounts = sqlx::query_as!(
         Account,
-        "SELECT * FROM accounts WHERE id = ANY($1::bigint[])",
+        "SELECT
+         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
+         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+         header_file_name, header_content_type, header_file_size, header_updated_at,
+         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
+         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
+         suspended_at, hide_collections, avatar_storage_schema_version,
+         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
+         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
+         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
+         show_media_replies, show_featured, collections_url, requested_deletion_at
+         FROM accounts WHERE id = ANY($1::bigint[])",
         &account_ids,
     )
     .fetch_all(&state.db)
@@ -1118,7 +1150,13 @@ pub async fn link_timeline(
 
     let mut statuses = sqlx::query_as!(
         crate::db::models::Status,
-        r#"SELECT s.* FROM statuses s
+        r#"SELECT
+             s.id, s.uri, s.text, s.created_at, s.updated_at, s.in_reply_to_id, s.reblog_of_id,
+             s.url, s.sensitive, s.visibility, s.spoiler_text, s.reply, s.language,
+             s.conversation_id, s.local, s.account_id, s.application_id,
+             s.in_reply_to_account_id, s.poll_id, s.deleted_at, s.edited_at, s.trendable,
+             s.ordered_media_attachment_ids, s.fetched_replies_at, s.quote_approval_policy
+          FROM statuses s
            JOIN preview_cards_statuses spc ON spc.status_id = s.id
            JOIN accounts a ON a.id = s.account_id
            LEFT JOIN users au ON au.account_id = a.id

@@ -9,7 +9,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "eunha.jobs",
+            "table": "jobs",
             "name": "queue"
           }
         }

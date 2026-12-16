@@ -140,7 +140,12 @@ pub fn build_app() -> Router {
         .layer(axum_middleware::from_fn(remote_ip::deny_blocked))
         .layer(axum_middleware::from_fn(remote_ip::layer))
         .layer(CorsLayer::permissive())
-        .layer(TraceLayer::new_for_http())
+        // A failed response is reported by `log_failures`, with its route and
+        // tenant; here, outside both, it is only logged.
+        .layer(
+            TraceLayer::new_for_http()
+                .on_failure(tower_http::trace::DefaultOnFailure::new().level(tracing::Level::WARN)),
+        )
 }
 
 /// What no route claimed: JSON 404 under `/api/`, and the web app elsewhere.

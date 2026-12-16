@@ -802,7 +802,10 @@ async fn create_for_oidc(
     )
     .fetch_one(&state.db)
     .await
-    .map_err(|_| Failure::Server)?;
+    .map_err(|error| {
+        tracing::error!(%error, "could not check whether an address is taken");
+        Failure::Server
+    })?;
     if email_taken {
         return Err(Failure::Creation);
     }

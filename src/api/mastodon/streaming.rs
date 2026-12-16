@@ -286,8 +286,7 @@ async fn feed_access_settings(
         remote_var
     )
     .fetch_all(&state.db)
-    .await
-    .map_err(|_| StreamError::Unexpected)?;
+    .await?;
     let (mut local, mut remote) = (true, true);
     for row in rows {
         let access = row.value.as_deref() != Some("--- disabled\n");

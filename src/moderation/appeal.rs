@@ -345,7 +345,13 @@ async fn unmark_statuses_as_sensitive(state: &AppState, strike: &Strike) -> AppR
         let status = sqlx::query_as!(
             crate::db::models::Status,
             r#"UPDATE statuses SET sensitive = false, edited_at = now(), updated_at = now()
-               WHERE id = $1 RETURNING *"#,
+               WHERE id = $1 RETURNING
+                 id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
+                 sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
+                 account_id, application_id, in_reply_to_account_id, poll_id, deleted_at,
+                 edited_at, trendable, ordered_media_attachment_ids, fetched_replies_at,
+                 quote_approval_policy
+             "#,
             id,
         )
         .fetch_one(&mut *tx)
@@ -359,7 +365,20 @@ async fn unmark_statuses_as_sensitive(state: &AppState, strike: &Strike) -> AppR
         super::webhooks::status_updated(state, status.id).await;
         let Some(account) = sqlx::query_as!(
             crate::db::models::Account,
-            "SELECT * FROM accounts WHERE id = $1",
+            "SELECT
+             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
+             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
+             header_file_name, header_content_type, header_file_size, header_updated_at,
+             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
+             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
+             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
+             also_known_as, silenced_at, suspended_at, hide_collections,
+             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
+             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
+             attribution_domains, following_url, id_scheme, feature_approval_policy,
+             avatar_description, header_description, show_media, show_media_replies,
+             show_featured, collections_url, requested_deletion_at
+             FROM accounts WHERE id = $1",
             status.account_id
         )
         .fetch_optional(&state.db)

@@ -922,11 +922,30 @@ async fn finish(state: &AppState, id: i64) -> AppResult<()> {
 }
 
 async fn load_account(state: &AppState, id: i64) -> AppResult<Option<Account>> {
-    Ok(
-        sqlx::query_as!(Account, "SELECT * FROM accounts WHERE id = $1", id)
-            .fetch_optional(&state.db)
-            .await?,
+    Ok(sqlx::query_as!(
+        Account,
+        "SELECT
+                                  id, username, domain, public_key, created_at, updated_at,
+                                  note, display_name, uri, url, avatar_file_name,
+                                  avatar_content_type, avatar_file_size, avatar_updated_at,
+                                  header_file_name, header_content_type, header_file_size,
+                                  header_updated_at, avatar_remote_url, locked,
+                                  header_remote_url, last_webfingered_at, inbox_url, outbox_url,
+                                  shared_inbox_url, followers_url, protocol, memorial,
+                                  moved_to_account_id, featured_collection_url, fields,
+                                  actor_type, discoverable, also_known_as, silenced_at,
+                                  suspended_at, hide_collections, avatar_storage_schema_version,
+                                  header_storage_schema_version, suspension_origin,
+                                  sensitized_at, trendable, reviewed_at, requested_review_at,
+                                  indexable, attribution_domains, following_url, id_scheme,
+                                  feature_approval_policy, avatar_description,
+                                  header_description, show_media, show_media_replies,
+                                  show_featured, collections_url, requested_deletion_at
+                                  FROM accounts WHERE id = $1",
+        id
     )
+    .fetch_optional(&state.db)
+    .await?)
 }
 
 /// `BulkImport.progress!`: one more row processed, and imported if it was;
@@ -1054,7 +1073,23 @@ async fn bulk_import_service(
             if record.overwrite {
                 let followees = sqlx::query_as!(
                     Account,
-                    "SELECT a.* FROM follows f JOIN accounts a ON a.id = f.target_account_id
+                    "SELECT
+                     a.id, a.username, a.domain, a.public_key, a.created_at, a.updated_at,
+                     a.note, a.display_name, a.uri, a.url, a.avatar_file_name,
+                     a.avatar_content_type, a.avatar_file_size, a.avatar_updated_at,
+                     a.header_file_name, a.header_content_type, a.header_file_size,
+                     a.header_updated_at, a.avatar_remote_url, a.locked, a.header_remote_url,
+                     a.last_webfingered_at, a.inbox_url, a.outbox_url, a.shared_inbox_url,
+                     a.followers_url, a.protocol, a.memorial, a.moved_to_account_id,
+                     a.featured_collection_url, a.fields, a.actor_type, a.discoverable,
+                     a.also_known_as, a.silenced_at, a.suspended_at, a.hide_collections,
+                     a.avatar_storage_schema_version, a.header_storage_schema_version,
+                     a.suspension_origin, a.sensitized_at, a.trendable, a.reviewed_at,
+                     a.requested_review_at, a.indexable, a.attribution_domains, a.following_url,
+                     a.id_scheme, a.feature_approval_policy, a.avatar_description,
+                     a.header_description, a.show_media, a.show_media_replies, a.show_featured,
+                     a.collections_url, a.requested_deletion_at
+                     FROM follows f JOIN accounts a ON a.id = f.target_account_id
                      WHERE f.account_id = $1",
                     account.id,
                 )
@@ -1450,7 +1485,20 @@ async fn resolve_target(state: &AppState, acct: &str) -> AppResult<Option<Accoun
             }
             return Ok(sqlx::query_as!(
                 Account,
-                "SELECT * FROM accounts WHERE lower(username) = lower($1) AND lower(domain) = $2",
+                "SELECT
+                 id, username, domain, public_key, created_at, updated_at, note, display_name,
+                 uri, url, avatar_file_name, avatar_content_type, avatar_file_size,
+                 avatar_updated_at, header_file_name, header_content_type, header_file_size,
+                 header_updated_at, avatar_remote_url, locked, header_remote_url,
+                 last_webfingered_at, inbox_url, outbox_url, shared_inbox_url, followers_url,
+                 protocol, memorial, moved_to_account_id, featured_collection_url, fields,
+                 actor_type, discoverable, also_known_as, silenced_at, suspended_at,
+                 hide_collections, avatar_storage_schema_version, header_storage_schema_version,
+                 suspension_origin, sensitized_at, trendable, reviewed_at, requested_review_at,
+                 indexable, attribution_domains, following_url, id_scheme,
+                 feature_approval_policy, avatar_description, header_description, show_media,
+                 show_media_replies, show_featured, collections_url, requested_deletion_at
+                 FROM accounts WHERE lower(username) = lower($1) AND lower(domain) = $2",
                 username,
                 domain,
             )

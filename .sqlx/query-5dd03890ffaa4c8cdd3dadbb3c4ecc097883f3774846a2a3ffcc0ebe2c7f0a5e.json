@@ -9,7 +9,7 @@
         "type_info": "Int8",
         "origin": {
           "Table": {
-            "table": "eunha.jobs",
+            "table": "jobs",
             "name": "id"
           }
         }

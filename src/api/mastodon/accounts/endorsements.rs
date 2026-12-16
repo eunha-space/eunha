@@ -79,7 +79,21 @@ pub async fn get_endorsements(
 
     let accounts = sqlx::query_as!(
         Account,
-        r#"SELECT a.* FROM accounts a
+        r#"SELECT
+             a.id, a.username, a.domain, a.public_key, a.created_at, a.updated_at, a.note,
+             a.display_name, a.uri, a.url, a.avatar_file_name, a.avatar_content_type,
+             a.avatar_file_size, a.avatar_updated_at, a.header_file_name, a.header_content_type,
+             a.header_file_size, a.header_updated_at, a.avatar_remote_url, a.locked,
+             a.header_remote_url, a.last_webfingered_at, a.inbox_url, a.outbox_url,
+             a.shared_inbox_url, a.followers_url, a.protocol, a.memorial, a.moved_to_account_id,
+             a.featured_collection_url, a.fields, a.actor_type, a.discoverable, a.also_known_as,
+             a.silenced_at, a.suspended_at, a.hide_collections, a.avatar_storage_schema_version,
+             a.header_storage_schema_version, a.suspension_origin, a.sensitized_at, a.trendable,
+             a.reviewed_at, a.requested_review_at, a.indexable, a.attribution_domains,
+             a.following_url, a.id_scheme, a.feature_approval_policy, a.avatar_description,
+             a.header_description, a.show_media, a.show_media_replies, a.show_featured,
+             a.collections_url, a.requested_deletion_at
+          FROM accounts a
            JOIN account_pins ap ON ap.target_account_id = a.id
            WHERE ap.account_id = $1
              AND ($2::bigint IS NULL OR a.id < $2)
@@ -126,7 +140,21 @@ pub async fn get_my_endorsements(
     // Paginate by account.id (matching Mastodon's paginate_by_max_id on endorsed_accounts)
     let accounts = sqlx::query_as!(
         Account,
-        r#"SELECT a.* FROM accounts a
+        r#"SELECT
+             a.id, a.username, a.domain, a.public_key, a.created_at, a.updated_at, a.note,
+             a.display_name, a.uri, a.url, a.avatar_file_name, a.avatar_content_type,
+             a.avatar_file_size, a.avatar_updated_at, a.header_file_name, a.header_content_type,
+             a.header_file_size, a.header_updated_at, a.avatar_remote_url, a.locked,
+             a.header_remote_url, a.last_webfingered_at, a.inbox_url, a.outbox_url,
+             a.shared_inbox_url, a.followers_url, a.protocol, a.memorial, a.moved_to_account_id,
+             a.featured_collection_url, a.fields, a.actor_type, a.discoverable, a.also_known_as,
+             a.silenced_at, a.suspended_at, a.hide_collections, a.avatar_storage_schema_version,
+             a.header_storage_schema_version, a.suspension_origin, a.sensitized_at, a.trendable,
+             a.reviewed_at, a.requested_review_at, a.indexable, a.attribution_domains,
+             a.following_url, a.id_scheme, a.feature_approval_policy, a.avatar_description,
+             a.header_description, a.show_media, a.show_media_replies, a.show_featured,
+             a.collections_url, a.requested_deletion_at
+          FROM accounts a
            JOIN account_pins ap ON ap.target_account_id = a.id
            WHERE ap.account_id = $1
              AND ($2::bigint IS NULL OR a.id < $2)
