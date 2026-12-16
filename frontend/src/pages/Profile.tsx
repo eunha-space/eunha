@@ -1640,53 +1640,59 @@ export default function Profile() {
           {view === 'activity' && (
           <div className="space-y-2">
             <FeaturedTagFilter account={account} featuredTags={featuredTags} tagged={tagged} />
-            {!!pinned?.length && (
-              <section className="space-y-1">
-                <h2 className="text-muted-foreground flex items-center gap-1.5 text-sm font-semibold">
-                  <Pin className="size-3.5" /> {t({ id: 'account.timeline.pinned', defaultMessage: 'Pinned' })}
-                </h2>
+            {/* The pins, the line under them and the timeline meet with no
+                gap, as a stack's rows meet at their rule: each row carries its
+                own padding, and a gap here left a blank band under the last
+                pin (or its button) and over the first post. */}
+            <div className="empty:hidden">
+              {!!pinned?.length && (
+                <section className="space-y-1">
+                  <h2 className="text-muted-foreground flex items-center gap-1.5 text-sm font-semibold">
+                    <Pin className="size-3.5" /> {t({ id: 'account.timeline.pinned', defaultMessage: 'Pinned' })}
+                  </h2>
+                  <TimelineStack>
+                    {shownPinned?.map((s) => (
+                      <StatusCard
+                        key={s.id}
+                        status={s}
+                        token={token ?? ''}
+                        filterContext="account"
+                        onPinChange={loadPinned}
+                      />
+                    ))}
+                    {/* A row of the stack rather than a button under it, so it
+                        takes the rule between rows and lines up with their text. */}
+                    {pinned.length > 1 && !showAllPinned && (
+                      <Button
+                        variant="ghost"
+                        className="text-primary hover:text-primary h-11 w-full justify-start rounded-none px-3 sm:px-4"
+                        onClick={() => setShowAllPinned(true)}
+                      >
+                        {t({ id: 'account.timeline.pinned.view_all', defaultMessage: 'View all pinned posts' })}
+                      </Button>
+                    )}
+                  </TimelineStack>
+                </section>
+              )}
+              {statuses === null && !error && (
+                <FeedSkeleton />
+              )}
+              {!!pinned?.length && !!timeline?.length && <Separator className="frame-bleed h-px" />}
+              {!!timeline?.length && (
                 <TimelineStack>
-                  {shownPinned?.map((s) => (
+                  {timeline.map((s) => (
                     <StatusCard
                       key={s.id}
-                      status={s}
+                      status={s.reblog ?? s}
                       token={token ?? ''}
+                      boostedBy={s.reblog ? s.account : undefined}
                       filterContext="account"
                       onPinChange={loadPinned}
                     />
                   ))}
-                  {/* A row of the stack rather than a button under it, so it
-                      takes the rule between rows and lines up with their text. */}
-                  {pinned.length > 1 && !showAllPinned && (
-                    <Button
-                      variant="ghost"
-                      className="text-primary hover:text-primary h-11 w-full justify-start rounded-none px-3 sm:px-4"
-                      onClick={() => setShowAllPinned(true)}
-                    >
-                      {t({ id: 'account.timeline.pinned.view_all', defaultMessage: 'View all pinned posts' })}
-                    </Button>
-                  )}
                 </TimelineStack>
-              </section>
-            )}
-            {statuses === null && !error && (
-              <FeedSkeleton />
-            )}
-            {!!pinned?.length && !!timeline?.length && <Separator className="frame-bleed h-px" />}
-            {!!timeline?.length && (
-              <TimelineStack>
-                {timeline.map((s) => (
-                  <StatusCard
-                    key={s.id}
-                    status={s.reblog ?? s}
-                    token={token ?? ''}
-                    boostedBy={s.reblog ? s.account : undefined}
-                    filterContext="account"
-                    onPinChange={loadPinned}
-                  />
-                ))}
-              </TimelineStack>
-            )}
+              )}
+            </div>
             {statuses?.length === 0 && (
               <p className="text-muted-foreground text-sm">{t({ id: 'eunha.profile.no_posts_yet', defaultMessage: 'No posts yet.' })}</p>
             )}

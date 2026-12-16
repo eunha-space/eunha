@@ -265,3 +265,28 @@ test('hovering an author’s name shows their card, with a follow button', async
   await card.getByRole('button', { name: 'Follow back' }).click()
   await expect(card.getByRole('button', { name: 'Following' })).toBeVisible()
 })
+
+// The line under the pins is the rule between rows: the button for the rest
+// sits right on it, and the first post right under it, with no blank band.
+for (const width of [390, 1280]) {
+  test(`the pins meet the timeline at one line at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))
+    await page.route('**/api/v1/accounts/1/statuses**', (route) =>
+      route.fulfill({ json: [status('9', 'ordinary post', false)] }),
+    )
+    await page.route('**/api/v1/accounts/1/statuses?pinned=true**', (route) =>
+      route.fulfill({ json: [status('3', 'newest pin', true), status('2', 'older pin', true)] }),
+    )
+
+    await page.goto('/@alice')
+    const button = page.getByRole('button', { name: 'View all pinned posts' })
+    await expect(page.getByText('ordinary post')).toBeVisible()
+
+    const rest = (await button.boundingBox())!
+    const line = (await page.locator('[data-slot="separator"]').boundingBox())!
+    const post = (await page.locator('[data-post]').filter({ hasText: 'ordinary post' }).boundingBox())!
+    expect(Math.abs(line.y - (rest.y + rest.height))).toBeLessThan(2)
+    expect(Math.abs(post.y - (line.y + line.height))).toBeLessThan(2)
+  })
+}
