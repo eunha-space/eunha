@@ -64,7 +64,8 @@ instances and those lines could be another instance's.
 A request answered with a server error is also reported on its own, as its
 method, route and status, such as `GET /api/v1/accounts/{id} answered 500
 Internal Server Error`. The route is the one declared, never the path that
-was asked for, and `fallback` stands for the web app's pages.
+was asked for. `fallback` stands for the web app's pages, and `unrouted` for
+an answer from the ActivityPub layer or a middleware rather than a route.
 
 Mastodon has no Sentry integration of its own; this is a recorded divergence
 (`error-reporting`).

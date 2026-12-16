@@ -112,6 +112,7 @@ pub fn build_app() -> Router {
         .merge(api::account::router())
         .merge(api::eunha::router())
         .merge(api::ap::router())
+        .route_layer(axum_middleware::from_fn(middleware::record_route))
         .fallback(axum::routing::any(fallback));
     // What other servers fetch, WebFinger and NodeInfo included, is ojak's,
     // for the instance the tenant dispatcher put on the request.
@@ -127,6 +128,7 @@ pub fn build_app() -> Router {
         // The FASP API signs each answer over its body's digest, which a
         // compressed body would no longer match.
         .merge(fasp::api::router())
+        .route_layer(axum_middleware::from_fn(middleware::record_route))
         .layer(axum_middleware::from_fn(middleware::log_failures))
         // `Rack::Attack`, once the token a request carries is known.
         .layer(axum_middleware::from_fn(rate_limit::layer))
@@ -150,6 +152,14 @@ pub fn build_app() -> Router {
 
 /// What no route claimed: JSON 404 under `/api/`, and the web app elsewhere.
 async fn fallback(state: state::AppState, req: Request) -> axum::response::Response {
+    let mut response = unrouted(state, req).await;
+    response
+        .extensions_mut()
+        .insert(middleware::Route(middleware::Route::FALLBACK.to_owned()));
+    response
+}
+
+async fn unrouted(state: state::AppState, req: Request) -> axum::response::Response {
     let uri = req.uri().clone();
     if uri.path().starts_with("/api/") {
         let mut response = (

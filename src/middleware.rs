@@ -474,6 +474,35 @@ pub async fn force_default_locale(mut req: Request, next: Next) -> Response {
     next.run(req).await
 }
 
+/// The route that answered a request, as it is declared: put on the response
+/// by [`record_route`], or [`Route::FALLBACK`] by the fallback that serves the
+/// web app, for [`log_failures`] to name. A layer of the whole app runs before
+/// the request is routed, so `MatchedPath` is not on the request it sees.
+#[derive(Clone, Debug)]
+pub struct Route(pub String);
+
+impl Route {
+    /// The web app's pages, and the JSON 404 under `/api/`: what no route claims.
+    pub const FALLBACK: &'static str = "fallback";
+    /// A response no route or fallback made: one that eunha's ActivityPub
+    /// layer or a middleware answered.
+    pub const UNROUTED: &'static str = "unrouted";
+}
+
+/// Put the route a request matched on its response, as a [`Route`]. Layered
+/// with `route_layer`, so the route is known.
+pub async fn record_route(req: Request, next: Next) -> Response {
+    let route = req
+        .extensions()
+        .get::<axum::extract::MatchedPath>()
+        .map(|matched| matched.as_str().to_owned());
+    let mut response = next.run(req).await;
+    if let Some(route) = route {
+        response.extensions_mut().insert(Route(route));
+    }
+    response
+}
+
 /// Log failed requests (4xx/5xx) with their method, path and status, and
 /// report each server error (see [`crate::error_reporting`]).
 ///
@@ -483,16 +512,6 @@ pub async fn force_default_locale(mut req: Request, next: Next) -> Response {
 pub async fn log_failures(req: Request, next: Next) -> Response {
     let method = req.method().clone();
     let path = req.uri().path().to_string();
-    // The route, `/api/v1/accounts/{id}`: what a report of a server error
-    // names, where the path could name a member. The web app's pages, which
-    // no route claims, are the fallback.
-    let route = req
-        .extensions()
-        .get::<axum::extract::MatchedPath>()
-        .map_or_else(
-            || "fallback".to_owned(),
-            |matched| matched.as_str().to_owned(),
-        );
     // For a refused delivery: the key it claimed to be signed with, which
     // names the sender when nothing else about the request can be trusted,
     // and the headers its signature covered as they arrived here. The request
@@ -505,6 +524,13 @@ pub async fn log_failures(req: Request, next: Next) -> Response {
     let status = response.status();
 
     if status.is_server_error() {
+        // The route, `/api/v1/accounts/{id}`: what a report of a server error
+        // names, where the path could name a member. This layer runs before
+        // the request is routed, so the route comes back on the response.
+        let route = response
+            .extensions()
+            .get::<Route>()
+            .map_or(Route::UNROUTED, |route| route.0.as_str());
         // Reported, from inside the request's tenant span, so the report
         // says which instance and which route; `TraceLayer` only logs it.
         tracing::error!(
@@ -1139,5 +1165,58 @@ mod claimed_key_tests {
             "(request-target): … | host: seoul.earth | date: Mon, 28 Sep 2026 10:00:00 GMT | accept-encoding: <absent>"
         );
         assert_eq!(super::covered_headers(&HeaderMap::new()), "");
+    }
+}
+
+#[cfg(test)]
+mod route_tests {
+    use super::{record_route, Route};
+    use axum::{
+        body::Body,
+        http::{Request, StatusCode},
+        middleware::from_fn,
+        response::IntoResponse,
+        routing::get,
+        Router,
+    };
+    use tower::ServiceExt;
+
+    /// As `build_app` puts it together: routes behind another router's
+    /// fallback, and a layer outside both that reads what came back.
+    fn app() -> Router {
+        let routes = Router::new()
+            .route(
+                "/things/{id}",
+                get(|| async { StatusCode::INTERNAL_SERVER_ERROR }),
+            )
+            .route_layer(from_fn(record_route))
+            .fallback(|| async {
+                let mut response = StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                response
+                    .extensions_mut()
+                    .insert(Route(Route::FALLBACK.to_owned()));
+                response
+            });
+        Router::new().fallback_service(routes)
+    }
+
+    async fn route_of(path: &str) -> Option<String> {
+        let response = app()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        response
+            .extensions()
+            .get::<Route>()
+            .map(|route| route.0.clone())
+    }
+
+    #[tokio::test]
+    async fn a_response_names_the_route_that_answered() {
+        assert_eq!(route_of("/things/7").await.as_deref(), Some("/things/{id}"));
+        assert_eq!(
+            route_of("/elsewhere").await.as_deref(),
+            Some(Route::FALLBACK)
+        );
     }
 }
