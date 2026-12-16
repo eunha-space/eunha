@@ -178,14 +178,15 @@ function ThreadGap({ to, count }: { to: string; count: number }) {
   return (
     <div className="flex gap-3 px-3 sm:px-4">
       {/* The line from the post above runs 8px into this row, so the dots
-          start 4px under it, as the next avatar starts 4px under a line. */}
+          start 4px under it, as the next avatar starts 4px under a line. The
+          link's top padding centres its text on the dots. */}
       <div aria-hidden className="relative flex w-10 shrink-0 flex-col items-center gap-1 pt-3 pb-1">
         <span className="bg-border size-1 rounded-full" />
         <span className="bg-border size-1 rounded-full" />
         <span className="bg-border size-1 rounded-full" />
         <span data-thread-line="" className="bg-border absolute -bottom-2 left-1/2 h-2 w-0.5 -translate-x-1/2" />
       </div>
-      <Link to={to} className="text-primary self-center text-sm hover:underline">
+      <Link to={to} className="text-primary self-center pt-2 text-sm hover:underline">
         {t(
           {
             id: 'eunha.status_feed.show_more_of_thread',
