@@ -2,7 +2,7 @@ import { can, type Permission } from '../admin-api.ts'
 import {
   Archive, AtSign, Ban, Bot, Compass, Download, FileClock, Flag, Gavel, Globe, Hash, HeartPulse, History,
   Info, LayoutDashboard, Lightbulb, Link2, ListChecks, Mail, Megaphone, MessageSquareWarning, Newspaper,
-  Paintbrush, Palette, Plug, RadioTower, Rss, ScrollText, Server, ShieldCheck, Smile, Ticket, TrendingUp,
+  Paintbrush, Palette, Plug, RadioTower, Rss, ScrollText, Server, ShieldCheck, SlidersHorizontal, Smile, Ticket, TrendingUp,
   UserCog, UserPlus, UserX, Users, Webhook, type LucideIcon,
 } from 'lucide-react'
 import { t } from '@/i18n.tsx'
@@ -35,6 +35,8 @@ export interface AdminSection {
   feature?: 'fasp' | 'moderation_subscriptions'
   /** Left out on an instance a hosting service runs, whose server is not the administrators' to tend. */
   server?: true
+  /** Dimmed in limited federation mode, where what it sets up does nothing. */
+  skippedWhenLimited?: true
 }
 
 /**
@@ -53,15 +55,16 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   { to: '/admin/disputes/appeals', icon: Gavel, group: 'moderation', get label() { return t({ id: 'mastodon.admin.disputes.appeals.title', defaultMessage: 'Appeals' }) }, permission: 'manage_appeals' },
   { to: '/admin/warning_presets', icon: MessageSquareWarning, group: 'moderation', get label() { return t({ id: 'eunha.admin_sections.warning_presets', defaultMessage: 'Warning presets' }) }, permission: 'manage_settings' },
 
-  { to: '/admin/domain_blocks', icon: Globe, group: 'blocks', get label() { return t({ id: 'mastodon.exports.domain_blocks', defaultMessage: 'Domain blocks' }) }, permission: 'manage_federation' },
   { to: '/admin/ip_blocks', icon: Ban, group: 'blocks', get label() { return t({ id: 'mastodon.admin.ip_blocks.title', defaultMessage: 'IP rules' }) }, permission: 'manage_blocks' },
   { to: '/admin/email_domain_blocks', icon: AtSign, group: 'blocks', get label() { return t({ id: 'eunha.admin.ip_blocks.email_domains', defaultMessage: 'Email domains' }) }, permission: 'manage_blocks' },
   { to: '/admin/canonical_email_blocks', icon: Mail, group: 'blocks', get label() { return t({ id: 'eunha.admin.ip_blocks.email_addresses', defaultMessage: 'Email addresses' }) }, permission: 'manage_blocks' },
   { to: '/admin/username_blocks', icon: UserX, group: 'blocks', get label() { return t({ id: 'eunha.admin.ip_blocks.usernames', defaultMessage: 'Usernames' }) }, permission: 'manage_blocks' },
 
+  { to: '/admin/settings/federation', icon: SlidersHorizontal, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.federation_settings', defaultMessage: 'Federation settings' }) }, permission: 'manage_settings' },
   { to: '/admin/instances', icon: Server, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.instances', defaultMessage: 'Instances' }) }, permission: 'manage_federation' },
+  { to: '/admin/domain_blocks', icon: Globe, group: 'federation', get label() { return t({ id: 'mastodon.exports.domain_blocks', defaultMessage: 'Domain blocks' }) }, permission: 'manage_federation' },
   { to: '/admin/domain_allows', icon: ShieldCheck, group: 'federation', get label() { return t({ id: 'eunha.admin.domain_blocks.domain_allows', defaultMessage: 'Domain allows' }) }, permission: 'manage_federation' },
-  { to: '/admin/relays', icon: RadioTower, group: 'federation', get label() { return t({ id: 'mastodon.admin.relays.title', defaultMessage: 'Relays' }) }, permission: 'manage_federation' },
+  { to: '/admin/relays', icon: RadioTower, group: 'federation', get label() { return t({ id: 'mastodon.admin.relays.title', defaultMessage: 'Relays' }) }, permission: 'manage_federation', skippedWhenLimited: true },
   { to: '/admin/follow_recommendations', icon: UserPlus, group: 'federation', get label() { return t({ id: 'mastodon.admin.follow_recommendations.title', defaultMessage: 'Follow recommendations' }) }, permission: 'manage_taxonomies' },
   { to: '/admin/moderation_subscriptions', icon: Rss, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.moderation_subscriptions', defaultMessage: 'Moderation subscriptions' }) }, permission: 'manage_federation', feature: 'moderation_subscriptions' },
   { to: '/admin/moderation_suggestions', icon: Lightbulb, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.moderation_suggestions', defaultMessage: 'Moderation suggestions' }) }, permission: 'manage_federation', feature: 'moderation_subscriptions' },

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { can, type Permission } from '../../admin-api.ts'
 import { faspEnabled, instanceHosted, moderationSubscriptionsEnabled } from '../../admin-server-api.ts'
+import { getCachedInstance, getInstance } from '../../api.ts'
 import { ADMIN_SECTIONS, type AdminSection } from '../../lib/admin-sections.ts'
 import { beginLogin, getToken } from '../../auth.ts'
 import { getMeAccount, loadMe } from '../../me.ts'
@@ -76,6 +77,33 @@ export function useHosted(): boolean {
     }
   }, [token])
   return hosted
+}
+
+/** `configuration.limited_federation` of an instance, which masto does not type. */
+function limitedFederation(instance: ReturnType<typeof getCachedInstance>): boolean {
+  const configuration = instance?.configuration as { limited_federation?: boolean } | undefined
+  return configuration?.limited_federation === true
+}
+
+/**
+ * Whether the instance runs in limited federation mode, federating only with
+ * the domains on its allow list: the instance API's
+ * `configuration.limited_federation`, read from the cached instance first.
+ */
+export function useLimitedFederation(): boolean {
+  const [limited, setLimited] = useState(() => limitedFederation(getCachedInstance()))
+  useEffect(() => {
+    let cancelled = false
+    getInstance()
+      .then((instance) => {
+        if (!cancelled) setLimited(limitedFederation(instance))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  return limited
 }
 
 /** The sections this role may open, with the experimental ones it has on. */

@@ -10,9 +10,9 @@ import {
   type SiteUpload,
 } from '../../admin-server-api.ts'
 import { getToken } from '../../auth.ts'
-import { errorMessage } from '@/lib/utils.ts'
-import { AdminError, AdminLayout } from '@/components/admin/admin-layout.tsx'
-import { ChoiceSelect, ConfirmButton } from '@/components/admin/admin-common.tsx'
+import { cn, errorMessage } from '@/lib/utils.ts'
+import { AdminError, AdminLayout, useLimitedFederation } from '@/components/admin/admin-layout.tsx'
+import { ChoiceSelect, ConfirmButton, LimitedFederationNote } from '@/components/admin/admin-common.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
@@ -25,7 +25,13 @@ import { PALETTES, isPalette } from '@/components/theme-provider.tsx'
 
 type Key = keyof AdminSettings
 
-type Field =
+/**
+ * What limited federation mode does to a setting: `skipped` when the setting
+ * does nothing in it, which dims it, and `note`, why, or what it does less.
+ */
+type LimitedEffect = { skipped?: true; readonly note: string }
+
+type Field = (
   | { key: Key; kind: 'text' | 'email' | 'url' | 'number'; label: string; hint?: string }
   // `shownWith`: drawn only while that switch is on.
   | { key: Key; kind: 'textarea'; label: string; hint?: string; rows?: number; shownWith?: Key }
@@ -35,6 +41,7 @@ type Field =
   // The background's pictures and settings, one part of the form
   // (components/admin/background-settings.tsx) that saves `BACKGROUND_KEYS`.
   | { key: 'background'; kind: 'background'; label: string; hint?: string }
+) & { limited?: LimitedEffect }
 
 const FEED_ACCESS = {
   get public() { return t({ id: 'mastodon.admin.settings.feed_access.modes.public', defaultMessage: 'Everyone' }) },
@@ -46,6 +53,17 @@ const AUDIENCES = {
   get disabled() { return t({ id: 'mastodon.admin.settings.domain_blocks.disabled', defaultMessage: 'To no one' }) },
   get users() { return t({ id: 'mastodon.admin.settings.domain_blocks.users', defaultMessage: 'To logged-in local users' }) },
   get all() { return t({ id: 'mastodon.admin.settings.domain_blocks.all', defaultMessage: 'To everyone' }) },
+}
+
+/** In limited federation mode a visitor gets no API, so everyone means members. */
+const VISITORS_SIGN_IN: LimitedEffect = {
+  get note() { return t({ id: 'eunha.admin.settings.limited_everyone_means_signed_in', defaultMessage: 'In limited federation mode, visitors who are not signed in see nothing, so this reaches signed-in users at most.' }) },
+}
+
+/** The peers and activity APIs answer 404 in limited federation mode. */
+const NOT_PUBLISHED: LimitedEffect = {
+  skipped: true,
+  get note() { return t({ id: 'eunha.admin.settings.limited_not_published', defaultMessage: 'Not published in limited federation mode, whatever this says.' }) },
 }
 
 /**
@@ -78,8 +96,6 @@ const PAGES: Record<string, { title: string; preamble: string; fields: Field[] }
     get preamble() { return t({ id: 'mastodon.admin.settings.about.preamble', defaultMessage: 'Provide in-depth information about how the server is operated, moderated, funded.' }) },
     fields: [
       { key: 'site_extended_description', kind: 'textarea', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.site_extended_description', defaultMessage: 'Extended description' }) }, get hint() { return t({ id: 'mastodon.simple_form.hints.form_admin_settings.site_extended_description', defaultMessage: 'Any additional information that may be useful to visitors and your users. Can be structured with Markdown syntax.' }) }, rows: 8 },
-      { key: 'show_domain_blocks', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.show_domain_blocks', defaultMessage: 'Show domain blocks' }) }, items: AUDIENCES },
-      { key: 'show_domain_blocks_rationale', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.show_domain_blocks_rationale', defaultMessage: 'Show why domains were blocked' }) }, items: AUDIENCES },
       { key: 'status_page_url', kind: 'url', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.status_page_url', defaultMessage: 'Status page URL' }) }, get hint() { return t({ id: 'eunha.admin.settings.url_of_a_page_where_people', defaultMessage: 'URL of a page where people can see the status of this server during an outage.' }) } },
       { key: 'site_terms', kind: 'textarea', get label() { return t({ id: 'privacy_policy.title', defaultMessage: 'Privacy Policy' }) }, get hint() { return t({ id: 'mastodon.simple_form.hints.form_admin_settings.site_terms', defaultMessage: 'Use your own privacy policy or leave blank to use the default. Can be structured with Markdown syntax.' }) }, rows: 8 },
     ],
@@ -108,18 +124,16 @@ const PAGES: Record<string, { title: string; preamble: string; fields: Field[] }
     fields: [
       { key: 'trends', kind: 'switch', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.trends', defaultMessage: 'Enable trends' }) }, get hint() { return t({ id: 'mastodon.simple_form.hints.form_admin_settings.trends', defaultMessage: 'Trends show which posts, hashtags and news stories are gaining traction on your server.' }) } },
       { key: 'trendable_by_default', kind: 'switch', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.trendable_by_default', defaultMessage: 'Allow trends without prior review' }) }, get hint() { return t({ id: 'mastodon.simple_form.hints.form_admin_settings.trendable_by_default', defaultMessage: 'Skip manual review of trending content. Individual items can still be removed from trends after the fact.' }) } },
-      { key: 'local_live_feed_access', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.local_live_feed_access', defaultMessage: 'Access to live feeds featuring local posts' }) }, items: FEED_ACCESS },
-      { key: 'remote_live_feed_access', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.remote_live_feed_access', defaultMessage: 'Access to live feeds featuring remote posts' }) }, items: FEED_ACCESS },
+      { key: 'local_live_feed_access', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.local_live_feed_access', defaultMessage: 'Access to live feeds featuring local posts' }) }, items: FEED_ACCESS, limited: VISITORS_SIGN_IN },
       {
         key: 'local_topic_feed_access',
         kind: 'select',
         get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.local_topic_feed_access', defaultMessage: 'Access to hashtag and link feeds featuring local posts' }) },
         items: { public: FEED_ACCESS.public, authenticated: FEED_ACCESS.authenticated },
+        limited: VISITORS_SIGN_IN,
       },
-      { key: 'remote_topic_feed_access', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.remote_topic_feed_access', defaultMessage: 'Access to hashtag and link feeds featuring remote posts' }) }, items: FEED_ACCESS },
       { key: 'allow_referrer_origin', kind: 'switch', get label() { return t({ id: 'eunha.admin.settings.allow_external_websites_to_see_your', defaultMessage: 'Allow external websites to see your server as the source of traffic' }) } },
-      { key: 'activity_api_enabled', kind: 'switch', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.activity_api_enabled', defaultMessage: 'Publish aggregate statistics about user activity in the API' }) }, get hint() { return t({ id: 'eunha.admin.settings.counts_of_locally_published_posts_active', defaultMessage: 'Counts of locally published posts, active users, and new registrations in weekly buckets.' }) } },
-      { key: 'peers_api_enabled', kind: 'switch', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.peers_api_enabled', defaultMessage: 'Publish list of discovered servers in the API' }) }, get hint() { return t({ id: 'eunha.admin.settings.a_list_of_domain_names_this', defaultMessage: 'A list of domain names this server has encountered in the fediverse.' }) } },
+      { key: 'activity_api_enabled', kind: 'switch', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.activity_api_enabled', defaultMessage: 'Publish aggregate statistics about user activity in the API' }) }, get hint() { return t({ id: 'eunha.admin.settings.counts_of_locally_published_posts_active', defaultMessage: 'Counts of locally published posts, active users, and new registrations in weekly buckets.' }) }, limited: NOT_PUBLISHED },
       { key: 'bootstrap_timeline_accounts', kind: 'text', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.bootstrap_timeline_accounts', defaultMessage: 'Always recommend these accounts to new users' }) }, get hint() { return t({ id: 'mastodon.simple_form.hints.form_admin_settings.bootstrap_timeline_accounts', defaultMessage: 'These accounts will be pinned to the top of new users\'\' follow recommendations. Provide a comma-separated list of accounts.' }) } },
       { key: 'opt_in_server_directory', kind: 'switch', get label() { return t({ id: 'eunha.admin.settings.list_this_server_in_server_directories', defaultMessage: 'List this server in server directories' }) }, get hint() { return t({ id: 'eunha.admin.settings.tells_other_services_this_server_wants', defaultMessage: 'Tells other services this server wants to be listed.' }) } },
       { key: 'opt_in_server_recommendation', kind: 'switch', get label() { return t({ id: 'eunha.admin.settings.allow_this_server_to_be_recommended', defaultMessage: 'Allow this server to be recommended' }) }, get hint() { return t({ id: 'eunha.admin.settings.tells_other_services_this_server_may', defaultMessage: 'Tells other services this server may be recommended to people.' }) } },
@@ -134,6 +148,19 @@ const PAGES: Record<string, { title: string; preamble: string; fields: Field[] }
       { key: 'override_robots', kind: 'switch', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.override_robots', defaultMessage: 'Override default robots.txt' }) }, get hint() { return t({ id: 'mastodon.simple_form.hints.form_admin_settings.override_robots', defaultMessage: 'Allows you to customize rules of access for well-behaved bots' }) } },
       { key: 'custom_robots', kind: 'textarea', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.custom_robots', defaultMessage: 'Custom robots.txt' }) }, get hint() { return t({ id: 'eunha.admin.settings.robots_txt_syntax', defaultMessage: 'Written as RFC 9309 describes. It replaces the default rules, which keep AI crawlers out.' }) }, rows: 8, shownWith: 'override_robots' },
       { key: 'noindex', kind: 'switch', get label() { return t({ id: 'mastodon.admin.settings.default_noindex.title', defaultMessage: 'Opt users out of search engine indexing by default' }) }, get hint() { return t({ id: 'eunha.admin.settings.affects_all_users_who_have_not', defaultMessage: 'Affects all users who have not changed this setting themselves.' }) } },
+    ],
+  },
+  // eunha's own page: the settings about other servers, gathered from
+  // Mastodon's About and Discovery pages.
+  federation: {
+    get title() { return t({ id: 'mastodon.admin.instances.title', defaultMessage: 'Federation' }) },
+    get preamble() { return t({ id: 'eunha.admin.settings.federation_preamble', defaultMessage: 'Control what people here see of other servers, and what other servers can learn about this one.' }) },
+    fields: [
+      { key: 'remote_live_feed_access', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.remote_live_feed_access', defaultMessage: 'Access to live feeds featuring remote posts' }) }, items: FEED_ACCESS, limited: VISITORS_SIGN_IN },
+      { key: 'remote_topic_feed_access', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.remote_topic_feed_access', defaultMessage: 'Access to hashtag and link feeds featuring remote posts' }) }, items: FEED_ACCESS, limited: VISITORS_SIGN_IN },
+      { key: 'show_domain_blocks', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.show_domain_blocks', defaultMessage: 'Show domain blocks' }) }, items: AUDIENCES, limited: VISITORS_SIGN_IN },
+      { key: 'show_domain_blocks_rationale', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.show_domain_blocks_rationale', defaultMessage: 'Show why domains were blocked' }) }, items: AUDIENCES, limited: VISITORS_SIGN_IN },
+      { key: 'peers_api_enabled', kind: 'switch', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.peers_api_enabled', defaultMessage: 'Publish list of discovered servers in the API' }) }, get hint() { return t({ id: 'eunha.admin.settings.a_list_of_domain_names_this', defaultMessage: 'A list of domain names this server has encountered in the fediverse.' }) }, limited: NOT_PUBLISHED },
     ],
   },
   content_retention: {
@@ -240,6 +267,7 @@ export default function Settings() {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const def = PAGES[page]
+  const limited = useLimitedFederation()
 
   const load = () => {
     if (!token) return
@@ -299,6 +327,11 @@ export default function Settings() {
       {settings && (
         <form onSubmit={save} className="max-w-2xl space-y-5">
           <p className="text-muted-foreground text-sm">{def.preamble}</p>
+          {limited && def.fields.some((field) => field.limited?.skipped) && (
+            <LimitedFederationNote>
+              {t({ id: 'eunha.admin.settings.limited_federation_mode_dims', defaultMessage: 'This server is in limited federation mode: it federates only with the domains on the allow list. The settings that do nothing in this mode are dimmed.' })}
+            </LimitedFederationNote>
+          )}
           {def.fields.map((field) => {
             if (field.kind === 'textarea' && field.shownWith && draft[field.shownWith] !== true) return null
             const id = `setting-${field.key}`
@@ -326,57 +359,63 @@ export default function Settings() {
                 />
               )
             }
+            // What limited federation mode does to it: dimmed when it does
+            // nothing, with the reason under it either way.
+            const effect = limited ? field.limited : undefined
             return (
               <div key={field.key} className="space-y-1.5">
-                {field.kind === 'switch' ? (
-                  <Label className="text-sm font-medium">
-                    <Switch
-                      checked={value === true}
-                      onCheckedChange={(on) => set(field.key, on)}
+                <div className={cn('space-y-1.5', effect?.skipped && 'opacity-50')}>
+                  {field.kind === 'switch' ? (
+                    <Label className="text-sm font-medium">
+                      <Switch
+                        checked={value === true}
+                        onCheckedChange={(on) => set(field.key, on)}
+                      />
+                      {field.label}
+                    </Label>
+                  ) : (
+                    <Label htmlFor={id}>{field.label}</Label>
+                  )}
+                  {field.kind === 'textarea' && (
+                    <Textarea
+                      id={id}
+                      rows={field.rows ?? 4}
+                      className="resize-y font-mono text-sm"
+                      value={typeof value === 'string' ? value : ''}
+                      onChange={(e) => set(field.key, e.target.value)}
                     />
-                    {field.label}
-                  </Label>
-                ) : (
-                  <Label htmlFor={id}>{field.label}</Label>
-                )}
-                {field.kind === 'textarea' && (
-                  <Textarea
-                    id={id}
-                    rows={field.rows ?? 4}
-                    className="resize-y font-mono text-sm"
-                    value={typeof value === 'string' ? value : ''}
-                    onChange={(e) => set(field.key, e.target.value)}
-                  />
-                )}
-                {(field.kind === 'text' ||
-                  field.kind === 'email' ||
-                  field.kind === 'url' ||
-                  field.kind === 'number') && (
-                  <Input
-                    id={id}
-                    type={field.kind}
-                    value={typeof value === 'string' ? value : ''}
-                    onChange={(e) => set(field.key, e.target.value)}
-                  />
-                )}
-                {field.kind === 'select' && (
-                  <ChoiceSelect
-                    label={field.label}
-                    value={typeof value === 'string' ? value : ''}
-                    items={field.items}
-                    onChange={(v) => set(field.key, v)}
-                  />
-                )}
-                {field.kind === 'upload' && (
-                  <UploadField
-                    field={field}
-                    current={settings[field.key] as SiteUpload | null}
-                    file={value instanceof File ? value : null}
-                    onFile={(file) => set(field.key, file)}
-                    onRemoved={load}
-                  />
-                )}
-                {field.hint && <p className="text-muted-foreground text-xs">{field.hint}</p>}
+                  )}
+                  {(field.kind === 'text' ||
+                    field.kind === 'email' ||
+                    field.kind === 'url' ||
+                    field.kind === 'number') && (
+                    <Input
+                      id={id}
+                      type={field.kind}
+                      value={typeof value === 'string' ? value : ''}
+                      onChange={(e) => set(field.key, e.target.value)}
+                    />
+                  )}
+                  {field.kind === 'select' && (
+                    <ChoiceSelect
+                      label={field.label}
+                      value={typeof value === 'string' ? value : ''}
+                      items={field.items}
+                      onChange={(v) => set(field.key, v)}
+                    />
+                  )}
+                  {field.kind === 'upload' && (
+                    <UploadField
+                      field={field}
+                      current={settings[field.key] as SiteUpload | null}
+                      file={value instanceof File ? value : null}
+                      onFile={(file) => set(field.key, file)}
+                      onRemoved={load}
+                    />
+                  )}
+                  {field.hint && <p className="text-muted-foreground text-xs">{field.hint}</p>}
+                </div>
+                {effect && <LimitedFederationNote className="text-xs">{effect.note}</LimitedFederationNote>}
               </div>
             )
           })}

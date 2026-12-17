@@ -13,9 +13,9 @@ import {
   type InstanceFilters,
 } from '../../admin-server-api.ts'
 import { getToken } from '../../auth.ts'
-import { errorMessage } from '@/lib/utils.ts'
-import { AdminError, AdminLayout } from '@/components/admin/admin-layout.tsx'
-import { ChoiceSelect } from '@/components/admin/admin-common.tsx'
+import { cn, errorMessage } from '@/lib/utils.ts'
+import { AdminError, AdminLayout, useLimitedFederation } from '@/components/admin/admin-layout.tsx'
+import { ChoiceSelect, LimitedFederationNote } from '@/components/admin/admin-common.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
@@ -141,6 +141,9 @@ export default function Instances() {
   const [page, setPage] = useState(1)
   const [items, setItems] = useState<AdminInstance[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The server lists the allowed domains alone in limited federation mode,
+  // and takes none of these filters.
+  const limitedMode = useLimitedFederation()
 
   const filters: InstanceFilters = {
     limited: moderation === 'limited',
@@ -162,7 +165,12 @@ export default function Instances() {
 
   return (
     <AdminLayout title={t({ id: 'mastodon.admin.instances.title', defaultMessage: 'Federation' })} permission="manage_federation">
-      <div className="mb-3 flex flex-wrap items-end gap-2">
+      {limitedMode && (
+        <LimitedFederationNote className="mb-3">
+          {t({ id: 'eunha.admin.instances.limited_federation_mode', defaultMessage: 'This server is in limited federation mode, so this list shows only the servers on the allow list, and its filters do nothing.' })}
+        </LimitedFederationNote>
+      )}
+      <div className={cn('mb-3 flex flex-wrap items-end gap-2', limitedMode && 'opacity-50')}>
         <div className="space-y-1">
           <Label>{t({ id: 'navigation_bar.moderation', defaultMessage: 'Moderation' })}</Label>
           <ChoiceSelect

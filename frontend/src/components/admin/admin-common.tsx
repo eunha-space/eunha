@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import { Info } from 'lucide-react'
 
 import {
   publicAccount,
@@ -8,7 +9,7 @@ import {
   type AdminAccount,
   type Status,
 } from '../../admin-api.ts'
-import { errorMessage } from '@/lib/utils.ts'
+import { cn, errorMessage } from '@/lib/utils.ts'
 import { ImageViewer } from '@/components/image-viewer.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
@@ -34,6 +35,20 @@ import {
   SelectValue,
 } from '@/components/ui/select.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
+
+/**
+ * A note on a setting or a page that limited federation mode changes: why it
+ * does nothing, or does less, while the instance federates only with the
+ * domains on its allow list.
+ */
+export function LimitedFederationNote({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <p className={cn('bg-muted text-muted-foreground flex gap-2 rounded-md px-3 py-2 text-sm', className)}>
+      <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span>{children}</span>
+    </p>
+  )
+}
 
 export function formatDate(value: string | null | undefined): string {
   if (!value) return ''

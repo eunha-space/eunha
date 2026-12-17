@@ -10,8 +10,8 @@ import {
 } from '../../admin-server-api.ts'
 import { getToken } from '../../auth.ts'
 import { errorMessage } from '@/lib/utils.ts'
-import { AdminError, AdminLayout } from '@/components/admin/admin-layout.tsx'
-import { ConfirmButton } from '@/components/admin/admin-common.tsx'
+import { AdminError, AdminLayout, useLimitedFederation } from '@/components/admin/admin-layout.tsx'
+import { ConfirmButton, LimitedFederationNote } from '@/components/admin/admin-common.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -50,6 +50,7 @@ const DIRECTIONS: { value: AdminRelay['direction']; label: () => string; hint: (
  */
 export default function Relays() {
   const token = getToken()
+  const limited = useLimitedFederation()
   const [relays, setRelays] = useState<AdminRelay[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [acct, setAcct] = useState('')
@@ -97,6 +98,11 @@ export default function Relays() {
 
   return (
     <AdminLayout title={t({ id: 'mastodon.admin.relays.title', defaultMessage: 'Relays' })} permission="manage_federation">
+      {limited && (
+        <LimitedFederationNote className="mb-3">
+          {t({ id: 'eunha.admin.relays.limited_federation_mode', defaultMessage: 'This server is in limited federation mode, which requires signed fetches, so relays do not work here. They are kept for when the mode is turned off.' })}
+        </LimitedFederationNote>
+      )}
       <p className="text-muted-foreground mb-3 text-sm">
         {t({ id: 'eunha.admin.relays.a_federation_relay_is_an_intermediary', defaultMessage: 'A federation relay is an intermediary server that exchanges large volumes of public posts between servers that subscribe and publish to it. It can help small and medium servers discover content from the fediverse. Relays do not work while the server requires signed fetches.' })}
       </p>

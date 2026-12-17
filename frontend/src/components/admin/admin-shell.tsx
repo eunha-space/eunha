@@ -7,7 +7,7 @@ import { getDashboard } from '../../admin-server-api.ts'
 import { getCachedInstance, getInstance } from '../../api.ts'
 import { getToken } from '../../auth.ts'
 import { ADMIN_GROUPS, type AdminGroup, type AdminSection } from '../../lib/admin-sections.ts'
-import { useAdminSections, useRolePermissions } from '@/components/admin/admin-layout.tsx'
+import { useAdminSections, useLimitedFederation, useRolePermissions } from '@/components/admin/admin-layout.tsx'
 import {
   Sidebar,
   SidebarContent,
@@ -106,6 +106,7 @@ function usePendingCounts(): Counts {
 function AdminNav() {
   const sections = useAdminSections()
   const counts = usePendingCounts()
+  const limited = useLimitedFederation()
   // `/admin` is the dashboard.
   const location = useLocation().pathname
   const pathname = location === '/admin' ? '/admin/dashboard' : location
@@ -172,6 +173,12 @@ function AdminNav() {
                         isActive={s === current}
                         onClick={close}
                         render={<NavLink to={s.to} end />}
+                        className={cn(limited && s.skippedWhenLimited && 'opacity-50')}
+                        title={
+                          limited && s.skippedWhenLimited
+                            ? t({ id: 'eunha.admin.shell.skipped_when_limited', defaultMessage: 'Does nothing in limited federation mode' })
+                            : undefined
+                        }
                       >
                         <s.icon />
                         <span>{s.label}</span>

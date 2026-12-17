@@ -460,16 +460,16 @@ test('the administration opens on the dashboard, with every section beside it', 
   await expect(blocks).toHaveAttribute('aria-expanded', 'true')
   await blocks.click()
   await expect(blocks).toHaveAttribute('aria-expanded', 'false')
-  await expect(blocks).toContainText('5 pages')
+  await expect(blocks).toContainText('4 pages')
   await expect(sections.getByRole('link', { name: 'Usernames' })).toHaveCount(0)
   await page.route('**/api/v1/admin/domain_allows**', (r) => r.fulfill({ json: [] }))
   await sections.getByRole('link', { name: 'Domain allows' }).click()
   await expect(page).toHaveURL(/\/admin\/domain_allows$/)
   await expect(sections.getByRole('button', { name: /^Blocks/ })).toHaveAttribute('aria-expanded', 'false')
   // A folded group still shows the page that is open.
-  await page.route('**/api/v1/admin/domain_blocks**', (r) => r.fulfill({ json: [] }))
-  await page.goto('/admin/domain_blocks')
-  await expect(sections.getByRole('link', { name: 'Domain blocks' })).toBeVisible()
+  await page.route('**/api/v1/admin/ip_blocks**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/admin/ip_blocks')
+  await expect(sections.getByRole('link', { name: 'IP rules' })).toBeVisible()
   await expect(sections.getByRole('link', { name: 'Usernames' })).toHaveCount(0)
 
   // Finding a page looks in folded groups too.

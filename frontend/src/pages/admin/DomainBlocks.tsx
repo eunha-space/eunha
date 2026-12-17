@@ -13,8 +13,8 @@ import {
 import { getToken } from '../../auth.ts'
 import { useInfinitePaginator } from '../../hooks/use-infinite-paginator.ts'
 import { errorMessage } from '@/lib/utils.ts'
-import { AdminError, AdminLayout } from '@/components/admin/admin-layout.tsx'
-import { ChoiceSelect, ConfirmButton, formatDate } from '@/components/admin/admin-common.tsx'
+import { AdminError, AdminLayout, useLimitedFederation } from '@/components/admin/admin-layout.tsx'
+import { ChoiceSelect, ConfirmButton, LimitedFederationNote, formatDate } from '@/components/admin/admin-common.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -247,6 +247,7 @@ function DomainBlockDialog({
 
 export default function DomainBlocks() {
   const token = getToken()
+  const limited = useLimitedFederation()
   const feed = useInfinitePaginator<DomainBlock>(
     () => listDomainBlocks(token ?? ''),
     [token],
@@ -272,6 +273,11 @@ export default function DomainBlocks() {
         </Button>
       }
     >
+      {limited && (
+        <LimitedFederationNote className="mb-3">
+          {t({ id: 'eunha.admin.domain_blocks.limited_federation_mode', defaultMessage: 'This server is in limited federation mode, so it federates only with the domains on the allow list. A block here matters only for a domain that is also allowed.' })}
+        </LimitedFederationNote>
+      )}
       <AdminError error={feed.error} />
       {feed.items === null && !feed.error && (
         <RowsSkeleton action />

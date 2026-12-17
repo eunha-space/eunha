@@ -21,9 +21,10 @@ rather than by Mastodon's menu:
 
  -  Dashboard and Audit log, under no heading
  -  *Moderation*: Reports, Accounts, Appeals, Warning presets
- -  *Blocks*: domains, IP rules, email domains, email addresses, usernames
- -  *Federation*: Instances, Domain allows, Relays, Follow recommendations,
-    and moderation subscriptions and FASP while they are turned on
+ -  *Blocks*: IP rules, email domains, email addresses, usernames
+ -  *Federation*: Federation settings, Instances, Domain blocks, Domain
+    allows, Relays, Follow recommendations, and moderation subscriptions and
+    FASP while they are turned on
  -  *Trends*: Links, Posts, Hashtags, Publishers
  -  *Community*: Registrations, Invites, Roles, Server rules, Terms of
     service, Announcements, Email newsletters, All hashtags
@@ -37,6 +38,19 @@ page by its name or its group's, folded or not, and the theme switch and the
 language sit at the foot. Reports, Accounts, Trends › Hashtags, Appeals and
 Server health show what waits in them.
 
+In [limited federation
+mode](./instances#signed-fetches-and-limited-federation), the pages and
+settings it changes say so. Relays are dimmed in the side, since a relay does
+not work there (see [relays](#relays)). Instances, Domain blocks and Relays
+open with a note on what the mode does to them: Instances lists the allowed
+servers alone and takes none of its filters, and a domain block matters only
+for a domain that is also allowed. On the settings pages, the publishing of
+discovered servers and of activity statistics, which the mode turns off
+whatever they say, are dimmed, with a note under each; the feed access
+settings and Show domain blocks keep a note that a visitor who is not signed
+in sees nothing, so *Everyone* reaches signed-in users at most. The web client
+learns the mode from the instance API's `configuration.limited_federation`.
+
 
 Server settings
 ---------------
@@ -46,10 +60,13 @@ Server settings
 as each of Mastodon's settings pages posts only its own. Both need
 `manage_settings`. The values are the ones in Mastodon's `settings` table,
 YAML-encoded the same way, so a database edited here reads the same in
-Mastodon. The web client splits them across Mastodon's seven pages: branding,
+Mastodon. The web client splits them across Mastodon's seven pages, branding,
 about, registrations, discovery, crawler controls, content retention and
-appearance. Crawler controls holds `noindex` with the robots.txt settings, as
-Mastodon 5.0's does.
+appearance, and a federation page of its own. Crawler controls holds `noindex`
+with the robots.txt settings, as Mastodon 5.0's does. Federation, listed with
+the other federation pages, gathers the settings about other servers from
+About and Discovery: access to the live and hashtag feeds of remote posts, who
+is shown the domain blocks and why, and publishing the discovered servers.
 
 A save is validated as Mastodon validates it, and refused whole with a 422 and
 Mastodon's messages, such as

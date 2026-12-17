@@ -116,6 +116,40 @@ test('the crawlers page overrides robots.txt', async ({ page }) => {
   expect(saved).not.toContain('name="site_title"')
 })
 
+// The settings about other servers sit on a page of their own, and in
+// limited federation mode the ones that do nothing are dimmed with a note.
+test('the federation settings say what limited federation mode does', async ({ page }) => {
+  await signIn(page, MANAGE_SETTINGS)
+  await page.route('**/api/v2/instance', (r) =>
+    r.fulfill({ json: { domain: 'example.com', title: 'Galaxy', configuration: { limited_federation: true } } }),
+  )
+  let saved: string | null = null
+  await page.route('**/api/v1/admin/settings', async (r) => {
+    if (r.request().method() === 'PATCH') {
+      saved = r.request().postData()
+      await r.fulfill({ json: settings })
+    } else {
+      await r.fulfill({ json: { ...settings, peers_api_enabled: true, show_domain_blocks: 'all', remote_live_feed_access: 'public' } })
+    }
+  })
+
+  await page.goto('/admin/settings/federation')
+  await expect(page.getByRole('heading', { name: /Federation/ })).toBeVisible()
+  await expect(page.getByText('The settings that do nothing in this mode are dimmed.')).toBeVisible()
+  await expect(page.getByText('Not published in limited federation mode, whatever this says.')).toBeVisible()
+  await expect(page.getByText(/so this reaches signed-in users at most/).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect.poll(() => saved).toContain('name="peers_api_enabled"')
+  expect(saved).toContain('name="show_domain_blocks"')
+  expect(saved).toContain('name="remote_live_feed_access"')
+  expect(saved).not.toContain('name="trends"')
+
+  // The About page no longer has them.
+  await page.goto('/admin/settings/about')
+  await expect(page.getByRole('heading', { name: /About/ })).toBeVisible()
+  await expect(page.getByText('Show domain blocks')).toHaveCount(0)
+})
+
 test('a rule is added and moved', async ({ page }) => {
   await signIn(page, MANAGE_RULES)
   const rule = (id: string, text: string) => ({
