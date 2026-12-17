@@ -160,6 +160,23 @@ navigation does not briefly remove the badge. Opening Notifications marks the
 loaded timeline read; its delayed refresh then updates the badge.
 
 
+Web client timelines
+--------------------
+
+The web client's home, local, federated and hashtag timelines follow their
+streams. A post that arrives while the reader is at the top is drawn there.
+While they are further down it is held back, so the page does not move under
+them, behind a **Show N new posts** button over the timeline with the faces of
+up to three authors. Pressing it, or scrolling up to the top, shows them.
+
+Events sent while the connection was down are not sent again. Each time the
+connection is made again, and when a timeline is brought back by Back or
+Forward, the client fetches the timeline's newest pages, one to three seconds
+later, until a page reaches a post it already had. If five pages do not get
+that far, or a page cannot be fetched, the timeline is loaded anew: at once at
+the top, or by the button, which then gives no count.
+
+
 Differences
 -----------
 

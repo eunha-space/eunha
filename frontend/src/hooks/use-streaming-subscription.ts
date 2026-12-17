@@ -7,11 +7,14 @@ export function useStreamingSubscription({
   token,
   subscribe,
   onEvent,
+  onOpen,
 }: {
   enabled?: boolean
   token?: string
   subscribe: (client: mastodon.streaming.Client) => mastodon.streaming.Subscription
   onEvent: (event: mastodon.streaming.Event) => void
+  // See `streamingClient`.
+  onOpen?: (again: boolean) => void
 }) {
   useEffect(() => {
     // The streaming server refuses a connection without a token, as
@@ -19,7 +22,7 @@ export function useStreamingSubscription({
     if (!enabled || !token) return
 
     let cancelled = false
-    const client = streamingClient(token)
+    const client = streamingClient(token, onOpen)
     const subscription = subscribe(client)
 
     void (async () => {
@@ -38,5 +41,5 @@ export function useStreamingSubscription({
       subscription.unsubscribe()
       client.close()
     }
-  }, [enabled, token, subscribe, onEvent])
+  }, [enabled, token, subscribe, onEvent, onOpen])
 }

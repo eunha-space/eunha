@@ -15,7 +15,21 @@ export const restClient = (accessToken?: string) =>
 
 export const oauthClient = () => createOAuthAPIClient({ url })
 
-export const streamingClient = (accessToken?: string) =>
-  createStreamingAPIClient({ streamingApiUrl, accessToken })
+/**
+ * `onOpen` is called each time the connection opens: masto.js makes it again
+ * whenever it is lost, and says nothing of it. `again` is whether an attempt
+ * came before, so events may have been missed.
+ */
+export const streamingClient = (accessToken?: string, onOpen?: (again: boolean) => void) => {
+  let attempts = 0
+  const implementation = class extends WebSocket {
+    constructor(address: string | URL, protocols?: string | string[]) {
+      super(address, protocols)
+      const again = attempts++ > 0
+      this.addEventListener('open', () => onOpen?.(again))
+    }
+  }
+  return createStreamingAPIClient({ streamingApiUrl, accessToken, implementation })
+}
 
 export type { mastodon }

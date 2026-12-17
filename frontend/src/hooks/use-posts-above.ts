@@ -23,18 +23,25 @@ export function rowLead(row: TimelineRow): mastodon.v1.Status | undefined {
  * behind a conversation's "Show more" link count as in it. A row with a post
  * of its own stays, even when what is above that post is shown already: X
  * drops it, and with it a reply nothing else on the timeline shows. A boost
- * is a row of its own whatever it boosts.
+ * goes too when a conversation further up has the post it boosts above its
+ * newest, unless the reader does not have boosts grouped (`groupBoosts`).
  */
-export function withoutRepeats(rows: TimelineRow[], above: ReadonlyMap<string, Above>): TimelineRow[] {
+export function withoutRepeats(
+  rows: TimelineRow[],
+  above: ReadonlyMap<string, Above>,
+  groupBoosts: boolean,
+): TimelineRow[] {
   const shown = new Set<string>()
+  const answered = new Set<string>()
   return rows.filter((row) => {
     const posts = row.kind === 'thread' ? row.posts : [row.status]
-    if (posts[0].reblog) return true
+    if (posts[0].reblog) return !groupBoosts || !answered.has(posts[0].reblog.id)
     if (posts.every((p) => shown.has(p.id))) return false
     const lead = rowLead(row)
     const before = lead && above.get(lead.id)
-    for (const p of [...(before?.posts ?? []), ...posts]) shown.add(p.id)
-    for (const id of before?.skipped ?? []) shown.add(id)
+    const ids = [...(before?.skipped ?? []), ...[...(before?.posts ?? []), ...posts].map((p) => p.id)]
+    for (const id of ids) shown.add(id)
+    for (const id of ids.slice(0, -1)) answered.add(id)
     return true
   })
 }

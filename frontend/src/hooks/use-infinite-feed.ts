@@ -34,7 +34,11 @@ export function useInfiniteFeed<T extends { id: string }>(
   const restored = navigationType === 'POP' && cacheKey ? savedFeeds.get(cacheKey) : undefined
   const recent = recentKey ? recentFeeds.get(recentKey) : undefined
   const refresh = useRefreshFetch()
-  const lastRefresh = useRef(refresh)
+  // `reload` fetches the first page again, as reloading the page does.
+  const [reloads, setReloads] = useState(0)
+  const reload = useCallback(() => setReloads((n) => n + 1), [])
+  const refreshes = refresh + reloads
+  const lastRefresh = useRef(refreshes)
   const [items, setItems] = useState<T[] | null>(
     () => (restored?.items as T[] | undefined) ?? (recent as T[] | undefined) ?? null,
   )
@@ -66,7 +70,10 @@ export function useInfiniteFeed<T extends { id: string }>(
   useEffect(() => {
     const run = ++runRef.current
     setLoadingMore(false)
-    const saved = navigationType === 'POP' && cacheKey ? savedFeeds.get(cacheKey) : undefined
+    const reloading = lastRefresh.current !== refreshes
+    lastRefresh.current = refreshes
+    const saved =
+      !reloading && navigationType === 'POP' && cacheKey ? savedFeeds.get(cacheKey) : undefined
     if (saved) {
       setItems(saved.items as T[])
       setError(null)
@@ -78,8 +85,6 @@ export function useInfiniteFeed<T extends { id: string }>(
     // Show what this feed held last while the request is out; the first page
     // that comes back replaces it. A reload of the page keeps what is on
     // screen as it is.
-    const reloading = lastRefresh.current !== refresh
-    lastRefresh.current = refresh
     if (!reloading) {
       const recentItems = recentKey ? recentFeeds.get(recentKey) : undefined
       setItems((recentItems as T[] | undefined) ?? null)
@@ -105,7 +110,7 @@ export function useInfiniteFeed<T extends { id: string }>(
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, cacheKey, recentKey, refresh])
+  }, [...deps, cacheKey, recentKey, refreshes])
 
   const loadMore = useCallback(async () => {
     const cur = itemsRef.current
@@ -152,5 +157,10 @@ export function useInfiniteFeed<T extends { id: string }>(
     setItems((prev) => (prev ? fn(prev) : prev))
   }, [])
 
-  return { items, error, loadingMore, done, loadMore, prepend, mutate }
+  /** A page by itself, which the feed does not take in. */
+  const peek = useCallback((maxId?: string) => fetchRef.current(maxId), [])
+
+  // `restored`: brought back by Back or Forward as it was left, so it lacks
+  // whatever came since.
+  return { items, error, loadingMore, done, loadMore, prepend, mutate, reload, peek, restored: !!restored }
 }

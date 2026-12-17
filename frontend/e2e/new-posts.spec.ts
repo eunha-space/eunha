@@ -1,0 +1,145 @@
+import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
+
+// What comes in while a timeline is open: posts that arrive while the reader
+// is further down wait behind a button, and posts sent while the connection
+// was down are fetched once it is back.
+const account = (id: string, name: string) => ({
+  id, username: name, acct: name, display_name: name, note: '',
+  url: `https://example.invalid/@${name}`, uri: `https://example.invalid/users/${name}`,
+  avatar: '', avatar_static: '', header: '', header_static: '', emojis: [], fields: [],
+  followers_count: 0, following_count: 0, statuses_count: 1,
+  created_at: '2026-01-01T00:00:00Z', locked: false, bot: false, group: false,
+})
+const post = (id: number, by = account('2', 'bob')) => ({
+  id: String(id), account: by, content: `<p>post ${id}.</p>`, created_at: '2026-01-01T00:00:00Z',
+  in_reply_to_id: null, in_reply_to_account_id: null,
+  sensitive: false, spoiler_text: '', visibility: 'public', language: 'en',
+  uri: `https://example.invalid/${id}`, url: `https://example.invalid/@bob/${id}`,
+  replies_count: 0, reblogs_count: 0, favourites_count: 0, edited_at: null,
+  media_attachments: [], mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null,
+})
+type Post = ReturnType<typeof post>
+
+// A server holding `posts`, newest first, and its user stream.
+async function serve(page: Page, posts: Post[]) {
+  let sockets: WebSocketRoute[] = []
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '9', acct: 'me' } }]))
+    localStorage.setItem('eunha:active-account', '9')
+  })
+  await page.route('**/api/v1/timelines/home**', (r) => {
+    const max = new URL(r.request().url()).searchParams.get('max_id')
+    return r.fulfill({ json: posts.filter((p) => !max || Number(p.id) < Number(max)).slice(0, 20) })
+  })
+  await page.routeWebSocket(/\/api\/v1\/streaming/, (ws) => {
+    ws.onMessage((message) => {
+      const data = JSON.parse(String(message))
+      if (data.type === 'subscribe' && data.stream === 'user') sockets.push(ws)
+    })
+  })
+  await page.goto('/')
+  await expect(page.locator('[data-post]').first()).toBeVisible()
+  await expect.poll(() => sockets.length).toBeGreaterThan(0)
+  return {
+    connected: () => sockets.length,
+    send: (event: string, payload: unknown) => {
+      for (const ws of sockets) {
+        ws.send(JSON.stringify({ stream: ['user'], event, payload: typeof payload === 'string' ? payload : JSON.stringify(payload) }))
+      }
+    },
+    drop: async () => {
+      const old = sockets
+      sockets = []
+      for (const ws of old) await ws.close({ code: 1001 })
+    },
+  }
+}
+const many = (from: number, count: number) => Array.from({ length: count }, (_, i) => post(from - i))
+const text = (page: Page, id: number) => page.getByText(`post ${id}.`, { exact: true })
+const button = (page: Page) => page.getByRole('button', { name: /^Show .*new posts?$/ })
+async function scrollDown(page: Page) {
+  await page.mouse.move(600, 400)
+  await page.mouse.wheel(0, 900)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(400)
+}
+
+test('a post arriving at the top is drawn at once', async ({ page }) => {
+  const server = await serve(page, many(120, 20))
+  server.send('update', post(121))
+  await expect(text(page, 121)).toBeVisible()
+  await expect(button(page)).toHaveCount(0)
+})
+
+test('posts arriving further down wait behind a button', async ({ page }) => {
+  const server = await serve(page, many(120, 20))
+  await scrollDown(page)
+  const seen = text(page, 112)
+  const before = (await seen.boundingBox())!.y
+  server.send('update', post(121))
+  await expect(button(page)).toHaveText(/Show 1 new post$/)
+  server.send('update', post(122, account('3', 'carol')))
+  server.send('update', post(123))
+  await expect(button(page)).toHaveText(/Show 3 new posts$/)
+  await expect(button(page).locator('[data-slot="avatar"]')).toHaveCount(2)
+  await expect(text(page, 123)).toHaveCount(0)
+  expect((await seen.boundingBox())!.y).toBe(before)
+  // One taken back before it was seen is not counted.
+  server.send('delete', '122')
+  await expect(button(page)).toHaveText(/Show 2 new posts$/)
+
+  await button(page).click()
+  await expect(text(page, 123)).toBeInViewport()
+  await expect(text(page, 121)).toBeVisible()
+  await expect(text(page, 122)).toHaveCount(0)
+  await expect(button(page)).toHaveCount(0)
+})
+
+test('scrolling back to the top shows the posts that waited', async ({ page }) => {
+  const server = await serve(page, many(120, 20))
+  await scrollDown(page)
+  server.send('update', post(121))
+  await expect(button(page)).toBeVisible()
+  await page.mouse.wheel(0, -3000)
+  await expect(text(page, 121)).toBeVisible()
+  await expect(button(page)).toHaveCount(0)
+})
+
+test('posts sent while the connection was down are fetched', async ({ page }) => {
+  const posts = many(120, 20)
+  const server = await serve(page, posts)
+  posts.unshift(...many(145, 25))
+  await server.drop()
+  await expect.poll(server.connected, { timeout: 15_000 }).toBeGreaterThan(0)
+  await expect(text(page, 145)).toBeVisible({ timeout: 10_000 })
+  // All of them, over two pages, with nothing left out or drawn twice.
+  await expect(text(page, 121)).toHaveCount(1)
+  await expect(text(page, 125)).toHaveCount(1)
+  await expect(text(page, 120)).toHaveCount(1)
+  // And the new connection carries on.
+  server.send('update', post(146))
+  await expect(text(page, 146)).toBeVisible()
+})
+
+test('after a long time away the timeline is loaded anew', async ({ page }) => {
+  const posts = many(120, 20)
+  const server = await serve(page, posts)
+  await scrollDown(page)
+  posts.unshift(...many(400, 280))
+  await server.drop()
+  await expect(button(page)).toHaveText(/Show new posts$/, { timeout: 20_000 })
+  await button(page).click()
+  await expect(text(page, 400)).toBeVisible()
+  await expect(text(page, 120)).toHaveCount(0)
+})
+
+test('a timeline gone back to fetches what came meanwhile', async ({ page }) => {
+  const posts = many(120, 20)
+  await serve(page, posts)
+  await scrollDown(page)
+  await page.getByRole('link', { name: 'About' }).first().click()
+  // Home is drawn until About has loaded; its stream ends when it goes.
+  await expect(page.locator('[data-post]')).toHaveCount(0)
+  posts.unshift(post(121))
+  await page.goBack()
+  await expect(button(page)).toHaveText(/Show 1 new post$/, { timeout: 10_000 })
+})

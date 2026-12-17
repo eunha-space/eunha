@@ -157,7 +157,9 @@ A row whose posts are all in a conversation further up, shown or behind its
 link, is left out, so a post and the replies to it are not listed again below
 the newest reply. X also drops a reply when the post it answers is shown in a
 newer conversation; here that reply stays, with the post above it repeated,
-because nothing else on the timeline would show it.
+because nothing else on the timeline would show it. A boost of a post that a
+conversation further up has above its newest reply is left out too, unless the
+reader turned off *Group boosts in timelines*.
 
 The posts above come from `GET /api/v1/statuses`, twenty at a time, two levels
 up. Only a conversation that goes further up asks for the reply's context,

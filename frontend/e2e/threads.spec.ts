@@ -167,3 +167,17 @@ test('two replies to one post are both shown', async ({ page }) => {
   await home(page, [reply('10'), reply('9'), post('8', null, 2)])
   await expect(page.locator('[data-post]')).toHaveText([/post 8/, /post 10/, /post 8/, /post 9/])
 })
+
+test('a boost of a post a conversation above shows is left out, unless boosts are not grouped', async ({ page }) => {
+  const root = post('8', null, 1)
+  const boost = { ...post('9', null, 0), account: bob, content: '', reblog: root }
+  const reply = { ...post('10', '8', 0), account: bob }
+  await lookup(page, [root])
+  let grouped = true
+  await page.route('**/api/eunha/v1/preferences', (r) => r.fulfill({ json: { aggregate_reblogs: grouped, notification_emails: {} } }))
+  await home(page, [reply, boost])
+  await expect(page.locator('[data-post]')).toHaveText([/post 8/, /post 10/])
+  grouped = false
+  await page.reload()
+  await expect(page.locator('[data-post]')).toHaveText([/post 8/, /post 10/, /post 8/])
+})

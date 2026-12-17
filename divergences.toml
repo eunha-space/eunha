@@ -3158,7 +3158,8 @@ any posts between those two. The posts are fetched with \
 `GET /api/v1/statuses` twenty at a time, and the context is asked for only \
 when there are more than two above the reply. A reply whose post cannot be \
 fetched is shown on its own. A post that is in a conversation further up is \
-not listed again as a row of its own."""
+not listed again as a row of its own, nor is a boost of one above its newest \
+reply while the reader has boosts grouped."""
 why = """
 A reply read alone leaves the reader to guess what it answers. X's home \
 timeline shows the first post and the one above a reply, and people coming from X expect it."""

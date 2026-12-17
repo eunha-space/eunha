@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
@@ -9,6 +9,7 @@ import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
+import { NewPostsButton } from '@/components/new-posts-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 
@@ -40,11 +41,13 @@ export default function TagTimeline() {
     [name],
   )
 
-  useStatusStreaming({
+  const top = useRef<HTMLDivElement>(null)
+  const fresh = useStatusStreaming({
     enabled: !!name,
     token: token ?? undefined,
     subscribe: subscribeTag,
     feed,
+    top,
     bogusQuotePolicy: true,
   })
   const statuses = feed.items
@@ -57,11 +60,12 @@ export default function TagTimeline() {
       </PageHeader>
       {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
       <div className="space-y-2">
+        <NewPostsButton fresh={fresh} />
         {statuses === null && !feed.error && (
           <FeedSkeleton />
         )}
         {!!statuses?.length && (
-          <TimelineStack>
+          <TimelineStack ref={top}>
             {statuses.map((s) => (
               <StatusCard
                 key={s.id}

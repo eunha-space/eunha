@@ -1035,6 +1035,8 @@
   "eunha.navigation_bar.import_export": "가져오기 & 내보내기",
   "eunha.navigation_bar.more": "더 보기",
   "eunha.navigation_bar.privacy_and_reach": "개인정보와 도달",
+  "eunha.new_posts.show": "새 글 보기",
+  "eunha.new_posts.show_count": "새 글 {count}개 보기",
   "eunha.notification_requests.accounts_that_don_t_follow_you": "나를 팔로우하지 않는 계정",
   "eunha.notification_requests.accounts_you_don_t_follow": "내가 팔로우하지 않는 계정",
   "eunha.notification_requests.could_not_load_your_notification_policy": "알림 정책을 불러오지 못했습니다.",

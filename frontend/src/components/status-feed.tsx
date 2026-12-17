@@ -8,10 +8,12 @@ import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
 import { gatherThreads, THREAD_PREVIEW, threadHasMore, withoutMessages, type TimelineRow } from '../lib/statuses.ts'
 import { rowLead, usePostsAbove, withoutRepeats } from '../hooks/use-posts-above.ts'
 import { StatusCard } from '@/components/status-card.tsx'
+import { NewPostsButton } from '@/components/new-posts-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { useArrivedIds, useTurnedOn } from '@/lib/motion.ts'
+import { useReadingPreferences } from '@/reading-preferences.ts'
 import { t } from '@/i18n.tsx'
 
 export type TimelineKind = 'home' | 'local' | 'public'
@@ -59,11 +61,13 @@ export function StatusFeed({
     [kind],
   )
 
-  useStatusStreaming({
+  const top = useRef<HTMLDivElement>(null)
+  const fresh = useStatusStreaming({
     enabled: kind !== 'home' || !!token,
     token: token ?? undefined,
     subscribe,
     feed,
+    top,
     bogusQuotePolicy: kind !== 'home',
   })
 
@@ -72,7 +76,6 @@ export function StatusFeed({
   const statuses = useMemo(() => withoutMessages(feed.items), [feed.items])
   // Posts that come in at the top while the reader is there settle into
   // place; the first page takes its placeholder's place with a fade.
-  const top = useRef<HTMLDivElement>(null)
   const ids = useMemo(() => statuses?.map((s) => s.id) ?? null, [statuses])
   const arrived = useArrivedIds(ids, top)
   const settle = useTurnedOn(statuses !== null) > 0
@@ -87,7 +90,8 @@ export function StatusFeed({
   // Home shows a reply under the conversation's first post and the post it
   // answers, as X does; the other timelines show posts alone.
   const above = usePostsAbove(kind === 'home' ? rows : null, token)
-  const drawn = useMemo(() => rows && withoutRepeats(rows, above), [rows, above])
+  const { groupBoosts } = useReadingPreferences()
+  const drawn = useMemo(() => rows && withoutRepeats(rows, above, groupBoosts), [rows, above, groupBoosts])
   // The feed's own copy of a post is the one streamed edits reach, so it is
   // drawn above a reply too, now that its own row may be left out.
   const held = useMemo(() => new Map(statuses?.map((s) => [s.id, s])), [statuses])
@@ -105,6 +109,7 @@ export function StatusFeed({
 
   return (
     <>
+      <NewPostsButton fresh={fresh} />
       {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
       {statuses === null && !feed.error && (
         <FeedSkeleton />

@@ -1186,6 +1186,8 @@
   "eunha.navigation_bar.import_export": "Import and export",
   "eunha.navigation_bar.more": "More",
   "eunha.navigation_bar.privacy_and_reach": "Privacy and reach",
+  "eunha.new_posts.show": "Show new posts",
+  "eunha.new_posts.show_count": "Show {count, plural, one {# new post} other {# new posts}}",
   "eunha.notification_requests.accounts_that_don_t_follow_you": "Accounts that don’t follow you",
   "eunha.notification_requests.accounts_you_don_t_follow": "Accounts you don’t follow",
   "eunha.notification_requests.could_not_load_your_notification_policy": "Could not load your notification policy.",
