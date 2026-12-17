@@ -78,11 +78,12 @@ test("a post's page draws the focused post the way X does", async ({ page }) => 
   await expect(focused.locator('time')).toHaveText(/2026/)
 })
 
-test('a long thread shows its first and newest posts, and the way to the rest', async ({ page }) => {
+test('a long thread shows its first and two newest posts, and the way to the rest', async ({ page }) => {
   await home(page, [post('14', '13', 0), post('13', '12', 0), post('12', '11', 0), post('11', '10', 0), post('10', null, 1)])
   await expect(page.getByText('post 14')).toBeVisible()
+  await expect(page.getByText('post 13')).toBeVisible()
   await expect(page.getByText('post 12')).toHaveCount(0)
-  const gap = page.getByRole('link', { name: 'Show 3 more posts in this thread' })
+  const gap = page.getByRole('link', { name: 'Show 2 more posts in this thread' })
   await expect(gap).toBeVisible()
   // The way to the rest starts right under the first post's buttons, beside
   // its dots, not a post's distance below them.
@@ -101,12 +102,43 @@ test('a reply comes under the post it answers', async ({ page }) => {
   await expect(page.locator('[data-post]').filter({ hasText: 'the question' }).locator('[data-thread-line]')).toHaveCount(1)
 })
 
-test('a thread whose start is not loaded starts from its first post', async ({ page }) => {
-  await page.route('**/api/v1/statuses/12/context', (r) =>
-    r.fulfill({ json: { ancestors: [post('10', null, 1), post('11', '10', 1)], descendants: [] } }),
+// The posts `GET /api/v1/statuses?id[]=…` knows, and the ids asked for.
+async function lookup(page: Page, known: ReturnType<typeof post>[]) {
+  await page.route((url) => url.pathname === '/api/v1/statuses', (r) => {
+    const ids = [...new URL(r.request().url()).searchParams.values()]
+    return r.fulfill({ json: known.filter((p) => ids.includes(p.id)) })
+  })
+}
+
+const bob = { ...account, id: '2', username: 'bob', acct: 'bob', display_name: 'Bob' }
+
+test('a conversation of three posts is shown whole', async ({ page }) => {
+  let contexts = 0
+  await page.route('**/context', (r) => {
+    contexts += 1
+    return r.fulfill({ json: { ancestors: [], descendants: [] } })
+  })
+  await lookup(page, [post('8', null, 1), { ...post('9', '8', 1), account: bob }])
+  await home(page, [{ ...post('10', '9', 0), in_reply_to_account_id: '2' }])
+  await expect(page.locator('[data-post]')).toHaveText([/post 8/, /post 9/, /post 10/])
+  await expect(page.locator('[data-thread-line]')).toHaveCount(2)
+  await expect(page.getByRole('link', { name: /more post/ })).toHaveCount(0)
+  expect(contexts).toBe(0)
+})
+
+test('a long conversation shows its first post, the one answered, and the reply', async ({ page }) => {
+  const above = [post('6', null, 1), post('7', '6', 1), post('8', '7', 1), { ...post('9', '8', 1), account: bob }]
+  await lookup(page, above)
+  await page.route('**/api/v1/statuses/10/context', (r) =>
+    r.fulfill({ json: { ancestors: above, descendants: [] } }),
   )
-  await home(page, [post('12', '11', 0)])
-  await expect(page.getByText('post 12')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Show 1 more post in this thread' })).toBeVisible()
-  await expect(page.getByText('post 11')).toHaveCount(0)
+  await home(page, [{ ...post('10', '9', 0), in_reply_to_account_id: '2' }])
+  await expect(page.locator('[data-post]')).toHaveText([/post 6/, /post 9/, /post 10/])
+  await expect(page.getByRole('link', { name: 'Show 2 more posts in this thread' })).toHaveAttribute('href', /\/@alice\/10$/)
+})
+
+test('a thread whose start is not loaded starts from its first post', async ({ page }) => {
+  await lookup(page, [post('8', null, 1), post('9', '8', 1)])
+  await home(page, [post('10', '9', 0)])
+  await expect(page.locator('[data-post]')).toHaveText([/post 8/, /post 9/, /post 10/])
 })

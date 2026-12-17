@@ -6,10 +6,10 @@ import type { TimelineRow } from '../lib/statuses.ts'
 
 /**
  * What the home timeline shows above a row that starts with a reply, as X
- * shows it: the post it answers, or, for a thread of its author's own whose
- * start is not loaded, the thread's first post and how many lie between.
+ * shows it: the conversation's first post and the post the reply answers,
+ * which may be the same one, and how many posts lie between the two.
  */
-export type Above = { post: mastodon.v1.Status; skipped: number }
+export type Above = { posts: mastodon.v1.Status[]; skipped: number }
 
 /** The post a row starts with, when that post is a reply. */
 export function rowLead(row: TimelineRow): mastodon.v1.Status | undefined {
@@ -17,14 +17,14 @@ export function rowLead(row: TimelineRow): mastodon.v1.Status | undefined {
   return !lead.reblog && lead.inReplyToId ? lead : undefined
 }
 
-const ownReply = (s: mastodon.v1.Status) => s.inReplyToAccountId === s.account.id
-
 /**
  * Fetches, once each, what goes above the rows that start with a reply,
- * keyed by that reply's id. A reply to someone else needs only the post it
- * answers, and those come in batches of 20; a thread of one's own needs its
- * start, which only the reply's context gives. A post that cannot be fetched
- * leaves its reply on its own.
+ * keyed by that reply's id. The posts they answer come in batches of 20, and
+ * so do the posts those answer, which is the whole of most conversations.
+ * Only a longer one asks for the reply's context, to find its first post:
+ * asking has the server walk a remote thread for replies, so it is not done
+ * for every reply. What cannot be fetched is left out, down to a reply on
+ * its own.
  */
 export function usePostsAbove(rows: TimelineRow[] | null, token: string | null) {
   const [above, setAbove] = useState<ReadonlyMap<string, Above>>(new Map())
@@ -52,28 +52,40 @@ export function usePostsAbove(rows: TimelineRow[] | null, token: string | null) 
       setAbove((m) => new Map([...m, ...entries]))
     }
 
-    const others = leads.filter((s) => !ownReply(s))
-    for (let i = 0; i < others.length; i += 20) {
-      const batch = others.slice(i, i + 20)
-      getStatuses([...new Set(batch.map((s) => s.inReplyToId!))], token)
-        .then((parents) => {
-          const byId = new Map(parents.map((p) => [p.id, p]))
-          add(
-            batch.flatMap((s): [string, Above][] => {
-              const post = byId.get(s.inReplyToId!)
-              return post ? [[s.id, { post, skipped: 0 }]] : []
-            }),
-          )
-        })
-        .catch(() => {})
+    const byIds = async (ids: string[]) =>
+      new Map(
+        (ids.length ? await getStatuses([...new Set(ids)], token) : []).map((p) => [p.id, p]),
+      )
+    const fetchAbove = async (batch: mastodon.v1.Status[]) => {
+      const parents = await byIds(batch.map((s) => s.inReplyToId!))
+      const answered = batch.flatMap((s) => {
+        const parent = parents.get(s.inReplyToId!)
+        return parent ? [{ id: s.id, parent }] : []
+      })
+      const grandparents = await byIds(
+        answered.flatMap(({ parent }) => parent.inReplyToId ?? []),
+      ).catch(() => new Map<string, mastodon.v1.Status>())
+      const entries: [string, Above][] = []
+      for (const { id, parent } of answered) {
+        const grandparent = parent.inReplyToId ? grandparents.get(parent.inReplyToId) : undefined
+        if (!grandparent?.inReplyToId) {
+          entries.push([id, { posts: grandparent ? [grandparent, parent] : [parent], skipped: 0 }])
+          continue
+        }
+        getStatusContext(id, token)
+          .then(({ ancestors }) => {
+            const between = ancestors.slice(1).filter((p) => p.id !== parent.id)
+            const root = ancestors[0]
+            add([[id, root && root.id !== parent.id
+              ? { posts: [root, parent], skipped: between.length }
+              : { posts: [parent], skipped: 0 }]])
+          })
+          .catch(() => add([[id, { posts: [parent], skipped: 0 }]]))
+      }
+      add(entries)
     }
-    for (const s of leads.filter(ownReply)) {
-      getStatusContext(s.id, token)
-        .then(({ ancestors }) => {
-          const root = ancestors[0]
-          if (root) add([[s.id, { post: root, skipped: ancestors.length - 1 }]])
-        })
-        .catch(() => {})
+    for (let i = 0; i < leads.length; i += 20) {
+      fetchAbove(leads.slice(i, i + 20)).catch(() => {})
     }
   }, [rows, token])
 

@@ -115,7 +115,10 @@ export function mayQuote(status: mastodon.v1.Status): boolean {
   return currentUser === 'automatic' || currentUser === 'manual'
 }
 
-/** How many posts of a thread of one author's own the home timeline shows. */
+/**
+ * How many posts of a thread or conversation the home timeline shows: X's
+ * number, the first, the one the newest answers, and the newest.
+ */
 export const THREAD_PREVIEW = 3
 
 /**
@@ -146,8 +149,8 @@ export type TimelineRow =
  * thread arrives as its own item, newest first. Read that way a long thread
  * is a column of fragments, backwards. The posts linked to each other
  * through `inReplyToId` here, by the same author, become one row instead,
- * where the newest of them was, in reading order; the timeline shows its
- * first few and links to the rest (`THREAD_PREVIEW`).
+ * where the newest of them was, in reading order; the timeline shows
+ * its first and last two and links to the rest (`THREAD_PREVIEW`).
  *
  * Only what is loaded is gathered: a thread whose start is a page further
  * down joins up when that page comes.

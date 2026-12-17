@@ -84,8 +84,8 @@ export function StatusFeed({
         : statuses.map((status) => ({ kind: 'status' as const, status }))),
     [kind, statuses],
   )
-  // Home shows a reply under the post it answers, and a thread of one's own
-  // from its first post, as X does; the other timelines show posts alone.
+  // Home shows a reply under the conversation's first post and the post it
+  // answers, as X does; the other timelines show posts alone.
   const above = usePostsAbove(kind === 'home' ? rows : null, token)
   const card = (s: mastodon.v1.Status, threadLine: boolean | 'gap' = false) => (
     <StatusCard
@@ -111,7 +111,7 @@ export function StatusFeed({
             const posts = row.kind === 'thread' ? row.posts : [row.status]
             const lead = rowLead(row)
             const before = lead && above.get(lead.id)
-            const chain = before ? [before.post, ...posts] : posts
+            const chain = before ? [...before.posts, ...posts] : posts
             const skipped = before?.skipped ?? 0
             const own = chain.every((p) => p.account.id === chain[0].account.id)
             const key = row.kind === 'thread' ? `thread-${posts[0].id}` : posts[0].id
@@ -125,20 +125,24 @@ export function StatusFeed({
             }
             const root = chain[0]
             const rootPath = `/@${root.account.acct}/${root.id}`
-            // A long thread, X's way: its first post, the way to the rest, and
-            // its newest post, the one that brought it here.
+            // A long one, X's way: its first post, the way to the rest, the
+            // post the newest answers, and the newest, which brought it here.
             if (skipped > 0 || chain.length > THREAD_PREVIEW) {
-              const hidden = skipped + chain.length - 2
+              const hidden = skipped + chain.length - THREAD_PREVIEW
+              const newest = chain.at(-1)!
+              // A conversation's first post may have many other replies, so
+              // the newest post's page is where the ones left out here are.
+              const rest = own ? rootPath : `/@${newest.account.acct}/${newest.id}`
               return (
                 <div key={key} className={className}>
                   {card(root, 'gap')}
-                  <ThreadGap to={rootPath} count={hidden} />
-                  {card(chain.at(-1)!)}
+                  <ThreadGap to={rest} count={hidden} />
+                  {card(chain.at(-2)!, true)}
+                  {card(newest)}
                 </div>
               )
             }
-            // A short one whole, or a reply under the post it answers, joined
-            // by a line between their avatars; then the way to the thread's
+            // A short one whole, joined by a line between their avatars; then the way to the thread's
             // replies by others, where it has some.
             return (
               <div key={key} className={className}>
