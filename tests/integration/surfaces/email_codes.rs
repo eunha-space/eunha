@@ -9,13 +9,18 @@ use crate::helpers::{set_setting, user_id_for, TestContext};
 
 const PASSWORD: &str = "testpassword123";
 
-/// The code a mail carries, as it shows it: `123 456`, without the space.
+/// The code a mail carries, which its subject ends with too.
 fn code_in(mail: &eunha::email::SentMail) -> String {
-    let marker = "letter-spacing:0.15em\">";
+    let marker = "font-family:monospace\">";
     let start = mail.html.find(marker).expect("a code in the mail") + marker.len();
-    let shown = &mail.html[start..start + 7];
-    assert_eq!(shown.as_bytes()[3], b' ', "{shown}");
-    shown.replace(' ', "")
+    let shown = mail.html[start..start + 6].to_owned();
+    assert!(shown.bytes().all(|b| b.is_ascii_digit()), "{shown}");
+    assert!(
+        mail.subject.ends_with(&format!(": {shown}")),
+        "{}",
+        mail.subject
+    );
+    shown
 }
 
 /// Another six digits than `code`.

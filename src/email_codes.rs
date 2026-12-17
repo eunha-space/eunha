@@ -65,14 +65,6 @@ fn generate() -> String {
     format!("{:06}", rand::rng().random_range(0..1_000_000u32))
 }
 
-/// How a mail shows a code: `123 456`, easier to read off and type.
-pub fn display(code: &str) -> String {
-    match code.len() {
-        6 => format!("{} {}", &code[..3], &code[3..]),
-        _ => code.to_owned(),
-    }
-}
-
 /// What was typed, as a code: its digits, so `123 456` and `123-456` count.
 /// `None` when that is not six digits.
 fn normalize(attempt: &str) -> Option<String> {
@@ -265,7 +257,6 @@ mod tests {
 
     #[test]
     fn a_code_reads_with_or_without_its_space() {
-        assert_eq!(display("012345"), "012 345");
         assert_eq!(normalize("012 345").as_deref(), Some("012345"));
         assert_eq!(normalize(" 012-345 ").as_deref(), Some("012345"));
         assert_eq!(normalize("12345"), None);

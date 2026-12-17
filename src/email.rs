@@ -142,12 +142,13 @@ impl EmailSender {
         locale: &str,
     ) -> anyhow::Result<()> {
         let name = html_escape(name);
+        let subject_code = code;
         let code = code_block(code);
         let confirm_url = html_escape(confirm_url);
         let code_url = html_escape(code_url);
         let (subject, body) = if locale.starts_with("ko") {
             (
-                "이메일 주소를 인증해 주세요".to_string(),
+                format!("이메일 주소를 인증해 주세요: {subject_code}"),
                 format!(
                     "<p>안녕하세요 {name},</p>\
                      <p>아래 인증 코드를 입력하세요.</p>{code}\
@@ -159,7 +160,7 @@ impl EmailSender {
             )
         } else {
             (
-                "Confirm your email address".to_string(),
+                format!("Confirm your email address: {subject_code}"),
                 format!(
                     "<p>Hi {name},</p>\
                      <p>Enter this code to confirm your email address.</p>{code}\
@@ -203,7 +204,7 @@ impl EmailSender {
         );
         self.send(
             to,
-            &format!("eunha: Confirm email for {instance_domain}"),
+            &format!("eunha: Confirm email for {instance_domain}: {code}"),
             &body,
         )
         .await
@@ -221,12 +222,13 @@ impl EmailSender {
         locale: &str,
     ) -> anyhow::Result<()> {
         let name = html_escape(name);
+        let subject_code = code;
         let code = code_block(code);
         let reset_url = html_escape(reset_url);
         let code_url = html_escape(code_url);
         let (subject, body) = if locale.starts_with("ko") {
             (
-                "eunha: 비밀번호 재설정 안내".to_string(),
+                format!("eunha: 비밀번호 재설정 안내: {subject_code}"),
                 format!(
                     "<h1>비밀번호 재설정</h1>\
                      <p>안녕하세요 {name},</p>\
@@ -241,7 +243,7 @@ impl EmailSender {
             )
         } else {
             (
-                "eunha: Reset password instructions".to_string(),
+                format!("eunha: Reset password instructions: {subject_code}"),
                 format!(
                     "<h1>Password reset</h1>\
                      <p>Hi {name},</p>\
@@ -997,9 +999,9 @@ impl EmailSender {
         let ko = envelope.locale.starts_with("ko");
         let name = html_escape(&envelope.name);
         let subject = if ko {
-            "이메일 주소 확인"
+            format!("이메일 주소 확인: {code}")
         } else {
-            "Confirm your email address"
+            format!("Confirm your email address: {code}")
         };
         let title = if ko {
             format!("{name} 님으로부터 이메일 업데이트를 받겠습니까?")
@@ -1029,7 +1031,7 @@ impl EmailSender {
             code = code_block(code),
             footer = subscription_footer(envelope),
         );
-        self.send_with_headers(&envelope.to, subject, &body, &list_headers(envelope))
+        self.send_with_headers(&envelope.to, &subject, &body, &list_headers(envelope))
             .await
     }
 
@@ -1613,11 +1615,14 @@ pub struct WelcomeMail {
 }
 
 /// Escape text for an HTML email body.
-/// A code from [`crate::email_codes`], large and grouped, for a mail.
+/// A code from [`crate::email_codes`], for a mail: large, bold and spaced
+/// out, in a monospace face, so it reads off and types easily. The mail's
+/// subject ends with it too, so it shows in a notification.
 fn code_block(code: &str) -> String {
     format!(
-        "<p><strong style=\"font-size:1.5em;letter-spacing:0.15em\">{}</strong></p>",
-        html_escape(&crate::email_codes::display(code))
+        "<p style=\"font-size:32px;font-weight:bold;letter-spacing:8px;\
+         font-family:monospace\">{}</p>",
+        html_escape(code)
     )
 }
 
@@ -2173,8 +2178,9 @@ mod smtp_tests {
         let mail = sender.sent().pop().unwrap();
         assert!(!mail.html.is_empty());
         assert!(mail.text.contains("https://x.test/r?t=1"), "{}", mail.text);
-        // The code beside the link, grouped, and where to type it.
-        assert!(mail.text.contains("012 345"), "{}", mail.text);
+        // The code beside the link, and in the subject, and where to type it.
+        assert!(mail.text.contains("012345"), "{}", mail.text);
+        assert!(mail.subject.ends_with(": 012345"), "{}", mail.subject);
         assert!(
             mail.text.contains("https://x.test/auth/password/code"),
             "{}",

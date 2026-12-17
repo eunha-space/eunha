@@ -634,8 +634,9 @@ does, on the page the person is already on:
 | Email subscription | the form on the profile; `/email_subscriptions/confirmation/code?id=…`, which the mail links to                                              |
 
 Each mail names the second page, so the code can be typed after the first one
-is closed. The link works as it always has, and whichever is used spends the
-other.
+is closed. The code ends the mail's subject too, so it can be read off a
+notification without opening the mail. The link works as it always has, and
+whichever is used spends the other.
 
 A code is good for as long as its link: two days for a confirmation, six
 hours for a reset, seven days for a subscription. Asking again mails a new
