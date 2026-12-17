@@ -200,6 +200,7 @@ function ShortcutsHelp({ open, onOpenChange }: { open: boolean; onOpenChange: (o
         [['n'], t({ id: 'eunha.shortcuts.new_post', defaultMessage: 'New post' })],
         [[mod, enter], t({ id: 'eunha.shortcuts.send_post', defaultMessage: 'Send post' })],
         [['m'], t({ id: 'eunha.shortcuts.new_message', defaultMessage: 'New message' })],
+        [[mod, 'k'], t({ id: 'eunha.shortcuts.command_palette', defaultMessage: 'Search and go to a page' })],
         [['/'], t({ id: 'eunha.shortcuts.search', defaultMessage: 'Search' })],
         [['.'], t({ id: 'eunha.shortcuts.load_new_posts', defaultMessage: 'Load new posts' })],
         [['?'], t({ id: 'eunha.shortcuts.show_shortcuts', defaultMessage: 'Show keyboard shortcuts' })],

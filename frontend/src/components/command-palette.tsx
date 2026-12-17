@@ -1,0 +1,301 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { CalendarClock, Hash, Palette, Search, Settings } from 'lucide-react'
+
+import type { mastodon } from '../masto.ts'
+import { search } from '../api.ts'
+import { getToken } from '../auth.ts'
+import { getMeAccount } from '../me.ts'
+import { useNav, type NavItem } from '@/components/top-bar.tsx'
+import { DisplayName } from '@/components/emoji.tsx'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
+import {
+  Command,
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command.tsx'
+import { Spinner } from '@/components/ui/spinner.tsx'
+import { onOpenCommandPalette } from '@/lib/command-palette.ts'
+import { t } from '@/i18n.tsx'
+
+// The Cmd K palette (Ctrl K off Apple's systems): one box that jumps to a
+// page of the web client and, for a member, searches people, hashtags and
+// posts as they type. Arrows move, Enter opens, Escape closes. The search is
+// the search page's first three parts, on this server only; the last row
+// hands the words to the search page, which also looks up handles and links
+// on other servers. Search is a member's (`no-search-for-visitors`), so a
+// visitor's palette only goes to pages. On a phone the header's search button
+// opens it.
+
+// How many of each kind of result the palette lists.
+const SHOWN = 5
+// How long typing has to pause before the search runs.
+const DEBOUNCE_MS = 200
+// Command on Apple's systems, Control elsewhere: on a Mac, Control-K in a
+// text field deletes to the end of the line.
+const apple = /Mac|iPhone|iPad/.test(navigator.platform)
+
+type Found = {
+  accounts: mastodon.v1.Account[]
+  hashtags: mastodon.v1.Tag[]
+  statuses: mastodon.v1.Status[]
+}
+
+type Kind = 'accounts' | 'hashtags' | 'statuses'
+const KINDS: Kind[] = ['accounts', 'hashtags', 'statuses']
+
+function plainText(html: string) {
+  return new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim() ?? ''
+}
+
+// What a post says in one line: its content warning if it has one, so that
+// the palette never shows what the author put behind it.
+function summary(status: mastodon.v1.Status) {
+  return status.spoilerText || plainText(status.content)
+}
+
+const fold = (s: string) => s.toLocaleLowerCase()
+
+// The pages the palette goes to: the rail's, with those it keeps in More,
+// and the pages the G shortcuts reach that the rail does not list.
+function usePages(token: string | null): NavItem[] {
+  const account = getMeAccount()
+  const nav = useNav(token, 0, 0, account, { count: null, hasAvailable: false })
+  return useMemo(() => {
+    const extra: NavItem[] = token
+      ? [
+          { to: '/scheduled', icon: CalendarClock, label: t({ id: 'eunha.scheduled.title', defaultMessage: 'Scheduled posts' }) },
+          { to: '/settings', icon: Settings, label: t({ id: 'tabs_bar.settings', defaultMessage: 'Settings' }) },
+          {
+            to: '/settings/preferences/appearance',
+            icon: Palette,
+            label: t({ id: 'eunha.shortcuts.display', defaultMessage: 'Appearance settings' }),
+          },
+        ]
+      : []
+    const seen = new Set<string>()
+    return [...nav.rows, ...nav.more, ...extra].filter((item) => !seen.has(item.to) && !!seen.add(item.to))
+  }, [nav, token])
+}
+
+function useSearch(query: string, token: string | null) {
+  const [found, setFound] = useState<Partial<Found>>({})
+  const [running, setRunning] = useState(0)
+
+  useEffect(() => {
+    setFound({})
+    const q = query.trim()
+    if (!token || !q) {
+      setRunning(0)
+      return
+    }
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      setRunning(KINDS.length)
+      for (const type of KINDS) {
+        search(q, token, { type, resolve: false })
+          .then((r) => {
+            if (!cancelled) setFound((all) => ({ ...all, [type]: r[type].slice(0, SHOWN) }))
+          })
+          .catch(() => {})
+          .finally(() => !cancelled && setRunning((n) => n - 1))
+      }
+    }, DEBOUNCE_MS)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [query, token])
+
+  return { found, searching: running > 0 }
+}
+
+export function CommandPalette() {
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'k' || !(apple ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey) return
+      if (event.isComposing) return
+      event.preventDefault()
+      setOpen((now) => !now)
+    }
+    window.addEventListener('keydown', onKey)
+    const off = onOpenCommandPalette(() => setOpen(true))
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      off()
+    }
+  }, [])
+
+  return (
+    <CommandDialog
+      open={open}
+      onOpenChange={setOpen}
+      title={t({ id: 'eunha.command_palette.title', defaultMessage: 'Search and go to' })}
+      description={t({
+        id: 'eunha.command_palette.description',
+        defaultMessage: 'Search people, hashtags and posts, or go to a page.',
+      })}
+      // Near the top on a phone, so the on-screen keyboard leaves the
+      // results in view.
+      className="top-4 sm:top-1/4 sm:max-w-lg"
+    >
+      {open && <PaletteBody onClose={() => setOpen(false)} />}
+    </CommandDialog>
+  )
+}
+
+// Mounted only while open, so each opening starts from an empty box.
+function PaletteBody({ onClose }: { onClose: () => void }) {
+  const navigate = useNavigate()
+  const token = getToken()
+  const [query, setQuery] = useState('')
+  const pages = usePages(token)
+  const { found, searching } = useSearch(query, token)
+
+  const q = query.trim()
+  const shownPages = q ? pages.filter((page) => fold(page.label).includes(fold(q))) : pages
+  const accounts = found.accounts ?? []
+  const hashtags = found.hashtags ?? []
+  const statuses = found.statuses ?? []
+
+  // The first row stays selected as results come in, so Enter opens the
+  // best match rather than whichever row was first a moment earlier — until
+  // the arrows pick another.
+  const values = [
+    ...shownPages.map((page) => `page:${page.to}`),
+    ...accounts.map((account) => `account:${account.id}`),
+    ...hashtags.map((tag) => `tag:${tag.name}`),
+    ...statuses.map((status) => `status:${status.id}`),
+    ...(token && q ? ['search'] : []),
+  ]
+  const valuesKey = values.join('\n')
+  const [selected, setSelected] = useState('')
+  const picked = useRef(false)
+  useEffect(() => {
+    picked.current = false
+  }, [query])
+  useEffect(() => {
+    const now = valuesKey ? valuesKey.split('\n') : []
+    setSelected((value) => (picked.current && now.includes(value) ? value : (now[0] ?? '')))
+  }, [valuesKey])
+
+  const go = (to: string) => {
+    onClose()
+    navigate(to)
+  }
+
+  return (
+    // The pages are filtered here and the results by the server, so the
+    // list shows what came back rather than cmdk's own match of it.
+    <Command
+      shouldFilter={false}
+      loop
+      value={selected}
+      onValueChange={setSelected}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+          picked.current = true
+        }
+      }}
+    >
+      <CommandInput
+        value={query}
+        onValueChange={setQuery}
+        placeholder={
+          token
+            ? t({ id: 'eunha.command_palette.placeholder', defaultMessage: 'Search or go to a page…' })
+            : t({ id: 'eunha.command_palette.placeholder_pages', defaultMessage: 'Go to a page…' })
+        }
+      />
+      <CommandList className="max-h-[min(24rem,60dvh)]">
+        <CommandEmpty>
+          {searching ? (
+            <Spinner className="mx-auto" />
+          ) : (
+            t({ id: 'eunha.command_palette.nothing', defaultMessage: 'Nothing found.' })
+          )}
+        </CommandEmpty>
+
+        {shownPages.length > 0 && (
+          <CommandGroup heading={t({ id: 'eunha.command_palette.pages', defaultMessage: 'Pages' })}>
+            {shownPages.map((page) => (
+              <CommandItem key={page.to} value={`page:${page.to}`} onSelect={() => go(page.to)}>
+                <page.icon />
+                <span>{page.label}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+
+        {accounts.length > 0 && (
+          <CommandGroup heading={t({ id: 'explore.suggested_follows', defaultMessage: 'People' })}>
+            {accounts.map((account) => (
+              <CommandItem
+                key={account.id}
+                value={`account:${account.id}`}
+                onSelect={() => go(`/@${account.acct}`)}
+              >
+                <Avatar className="size-6">
+                  <AvatarImage src={account.avatarStatic} alt="" />
+                  <AvatarFallback>{(account.displayName || account.username).slice(0, 1).toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <DisplayName account={account} className="truncate font-medium" />
+                <span className="text-muted-foreground min-w-0 truncate">@{account.acct}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+
+        {hashtags.length > 0 && (
+          <CommandGroup heading={t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' })}>
+            {hashtags.map((tag) => (
+              <CommandItem key={tag.name} value={`tag:${tag.name}`} onSelect={() => go(`/tags/${tag.name}`)}>
+                <Hash />
+                <span className="truncate">{tag.name}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+
+        {statuses.length > 0 && (
+          <CommandGroup heading={t({ id: 'account.posts', defaultMessage: 'Posts' })}>
+            {statuses.map((status) => (
+              <CommandItem
+                key={status.id}
+                value={`status:${status.id}`}
+                onSelect={() => go(`/@${status.account.acct}/${status.id}`)}
+              >
+                <Avatar className="size-6">
+                  <AvatarImage src={status.account.avatarStatic} alt="" />
+                  <AvatarFallback>{status.account.username.slice(0, 1).toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <span className="min-w-0 truncate">
+                  <span className="text-muted-foreground">@{status.account.acct} </span>
+                  {summary(status)}
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+
+        {token && q && (
+          <CommandGroup>
+            <CommandItem value="search" onSelect={() => go(`/search?q=${encodeURIComponent(q)}`)}>
+              <Search />
+              <span className="truncate">
+                {t({ id: 'eunha.command_palette.search_for', defaultMessage: 'Search for “{q}”' }, { q })}
+              </span>
+              {searching && <Spinner className="ml-auto" />}
+            </CommandItem>
+          </CommandGroup>
+        )}
+      </CommandList>
+    </Command>
+  )
+}

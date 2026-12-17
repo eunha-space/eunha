@@ -19,12 +19,34 @@ Actions
 | **N**       | Opens the composer for a new post            |
 | **⌘ Enter** | Sends the post (**Ctrl Enter** off Apple's)  |
 | **M**       | Opens the composer for a new message         |
+| **⌘ K**     | Opens the search and go-to palette (below)   |
 | **/**       | Goes to search: the sidebar's box, or Search |
 | **.**       | Loads new posts: reloads the page in place   |
 | **?**       | Lists the shortcuts                          |
 
 **N**, **M**, **/** and **I** need a signed-in member. The composer takes the
 caret as it opens, except on a touch screen.
+
+**⌘ K** is **Ctrl K** off Apple's systems, and unlike the other keys it works
+with the caret in a text field too.
+
+
+The search and go-to palette
+----------------------------
+
+**⌘ K** opens a box that goes to a page or, for a signed-in member, searches.
+It lists the pages of the sidebar and its More menu, with Scheduled posts,
+Settings and Appearance settings; typing narrows them by name. A member's
+words are also searched for people, hashtags and posts on this server, five
+of each, as they type. The last row, **Search for “…”**, opens the Search page
+with the same words, which also looks up a handle or a link on another server.
+
+**↑** and **↓** move, **Enter** opens, and **Escape** or **⌘ K** again closes
+it. As results come in, the first row stays selected, so **Enter** opens the
+best match, until the arrows pick another. On a phone, the header's search
+button opens it. Signed out, it only goes to pages, as search is a member's
+(`no-search-for-visitors`). The palette is the `web-command-palette` addition
+in *divergences.toml*.
 
 
 Moving through posts

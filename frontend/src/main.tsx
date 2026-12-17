@@ -101,6 +101,7 @@ import { ThemeProvider } from './components/theme-provider.tsx'
 import { bootLocale, LocaleProvider } from './i18n.tsx'
 import { ComposeModalProvider } from './components/compose-modal.tsx'
 import { KeyboardShortcuts } from '@/components/keyboard-shortcuts.tsx'
+import { CommandPalette } from '@/components/command-palette.tsx'
 import { InteractionDialogProvider } from './components/interaction-dialog.tsx'
 import { Toaster } from './components/ui/sonner.tsx'
 import { getToken, resumeSession } from './auth.ts'
@@ -282,6 +283,7 @@ function Root() {
         <SiteBackground />
         <NavigationScroll />
         <KeyboardShortcuts />
+        <CommandPalette />
         <TermsOfServiceInterstitial />
         <Toaster />
       </InteractionDialogProvider>

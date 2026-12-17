@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { refreshPage } from '@/lib/refresh.ts'
+import { openCommandPalette } from '@/lib/command-palette.ts'
 import {
   Bell,
   Bookmark,
@@ -116,7 +117,7 @@ const messages = defineMessages({
 })
 
 type IconType = React.ComponentType<{ className?: string }>
-type NavItem = {
+export type NavItem = {
   to: string
   end?: boolean
   icon: IconType
@@ -185,7 +186,7 @@ function liveFeedAccess(): { local?: string; remote?: string } {
 // under them and above New post. Signed out there is no More menu.
 type Nav = { rows: NavItem[]; more: NavItem[] }
 
-function useNav(
+export function useNav(
   token: string | null,
   unread: number,
   unreadMessages: number,
@@ -750,9 +751,21 @@ function MobileHeader({
       </Link>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {token ? (
-          <Button size="sm" onClick={() => openCompose()}>
-            <PenLine /> <FormattedMessage {...messages.newPost} />
-          </Button>
+          <>
+            {/* A phone has no Cmd K: this opens the same palette, which
+                searches and goes to pages (`CommandPalette`). */}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={openCommandPalette}
+              aria-label={intl.formatMessage(messages.search)}
+            >
+              <Search />
+            </Button>
+            <Button size="sm" onClick={() => openCompose()}>
+              <PenLine /> <FormattedMessage {...messages.newPost} />
+            </Button>
+          </>
         ) : (
           <>
             {registrationsOpen && (
