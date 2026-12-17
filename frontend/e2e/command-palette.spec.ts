@@ -78,6 +78,11 @@ test('the palette lists people, hashtags and posts, and the arrows pick one', as
   await expect(page.getByRole('option', { name: 'Search for “bob”' })).toBeVisible()
   // The best match is selected as results come in.
   await expect(person).toHaveAttribute('aria-selected', 'true')
+  // Only the selected row is shaded; cmdk marks the others
+  // data-selected="false", which must not count as selected.
+  const shade = (o: typeof tag) => o.evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(await shade(tag)).toBe('rgba(0, 0, 0, 0)')
+  expect(await shade(person)).not.toBe('rgba(0, 0, 0, 0)')
 
   await page.keyboard.press('ArrowDown')
   await expect(tag).toHaveAttribute('aria-selected', 'true')
