@@ -444,14 +444,20 @@
   }
 
   @media (min-width: 83rem) {
+    /* Scrolling clips whatever is drawn outside the box, sideways too, and
+       the search box's focus ring is drawn just outside the search box,
+       which spans the full width. So the box is 0.25rem wider on each side
+       and padded by as much: the ring has room, and the content stays where
+       the 18rem column puts it. */
     .right-sidebar {
       position: fixed;
       top: 0;
-      left: calc(50% + 21.75rem);
-      width: 18rem;
+      left: calc(50% + 21.75rem - 0.25rem);
+      width: calc(18rem + 0.5rem);
       max-height: 100vh;
       overflow-y: auto;
       padding-block: 0.75rem;
+      padding-inline: 0.25rem;
       display: flex;
     }
 
