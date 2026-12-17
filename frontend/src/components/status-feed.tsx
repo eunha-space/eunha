@@ -6,7 +6,7 @@ import { getHomeTimeline, getPublicTimeline } from '../api.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
 import { gatherThreads, THREAD_PREVIEW, threadHasMore, withoutMessages, type TimelineRow } from '../lib/statuses.ts'
-import { rowLead, usePostsAbove } from '../hooks/use-posts-above.ts'
+import { rowLead, usePostsAbove, withoutRepeats } from '../hooks/use-posts-above.ts'
 import { StatusCard } from '@/components/status-card.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
@@ -87,6 +87,10 @@ export function StatusFeed({
   // Home shows a reply under the conversation's first post and the post it
   // answers, as X does; the other timelines show posts alone.
   const above = usePostsAbove(kind === 'home' ? rows : null, token)
+  const drawn = useMemo(() => rows && withoutRepeats(rows, above), [rows, above])
+  // The feed's own copy of a post is the one streamed edits reach, so it is
+  // drawn above a reply too, now that its own row may be left out.
+  const held = useMemo(() => new Map(statuses?.map((s) => [s.id, s])), [statuses])
   const card = (s: mastodon.v1.Status, threadLine: boolean | 'gap' = false) => (
     <StatusCard
       key={s.id}
@@ -107,12 +111,12 @@ export function StatusFeed({
       )}
       {!!statuses?.length && (
         <TimelineStack ref={top} className={settle ? 'motion-settle' : undefined}>
-          {rows!.map((row) => {
+          {drawn!.map((row) => {
             const posts = row.kind === 'thread' ? row.posts : [row.status]
             const lead = rowLead(row)
             const before = lead && above.get(lead.id)
-            const chain = before ? [...before.posts, ...posts] : posts
-            const skipped = before?.skipped ?? 0
+            const chain = before ? [...before.posts.map((p) => held.get(p.id) ?? p), ...posts] : posts
+            const skipped = before?.skipped.length ?? 0
             const own = chain.every((p) => p.account.id === chain[0].account.id)
             const key = row.kind === 'thread' ? `thread-${posts[0].id}` : posts[0].id
             const className = posts.some((p) => arrived.has(p.id)) ? 'motion-arrive' : undefined
@@ -142,8 +146,8 @@ export function StatusFeed({
                 </div>
               )
             }
-            // A short one whole, joined by a line between their avatars; then the way to the thread's
-            // replies by others, where it has some.
+            // A short one whole, joined by a line between their avatars; then
+            // the way to the thread's replies by others, where it has some.
             return (
               <div key={key} className={className}>
                 {chain.map((p, i) => card(p, i < chain.length - 1))}

@@ -7,14 +7,36 @@ import type { TimelineRow } from '../lib/statuses.ts'
 /**
  * What the home timeline shows above a row that starts with a reply, as X
  * shows it: the conversation's first post and the post the reply answers,
- * which may be the same one, and how many posts lie between the two.
+ * which may be the same one, and the ids of the posts between the two.
  */
-export type Above = { posts: mastodon.v1.Status[]; skipped: number }
+export type Above = { posts: mastodon.v1.Status[]; skipped: string[] }
 
 /** The post a row starts with, when that post is a reply. */
 export function rowLead(row: TimelineRow): mastodon.v1.Status | undefined {
   const lead = row.kind === 'thread' ? row.posts[0] : row.status
   return !lead.reblog && lead.inReplyToId ? lead : undefined
+}
+
+/**
+ * Leaves out the rows whose posts are all in a conversation further up, as X
+ * does: the newest row of a conversation is the one that shows it. Posts
+ * behind a conversation's "Show more" link count as in it. A row with a post
+ * of its own stays, even when what is above that post is shown already: X
+ * drops it, and with it a reply nothing else on the timeline shows. A boost
+ * is a row of its own whatever it boosts.
+ */
+export function withoutRepeats(rows: TimelineRow[], above: ReadonlyMap<string, Above>): TimelineRow[] {
+  const shown = new Set<string>()
+  return rows.filter((row) => {
+    const posts = row.kind === 'thread' ? row.posts : [row.status]
+    if (posts[0].reblog) return true
+    if (posts.every((p) => shown.has(p.id))) return false
+    const lead = rowLead(row)
+    const before = lead && above.get(lead.id)
+    for (const p of [...(before?.posts ?? []), ...posts]) shown.add(p.id)
+    for (const id of before?.skipped ?? []) shown.add(id)
+    return true
+  })
 }
 
 /**
@@ -69,7 +91,7 @@ export function usePostsAbove(rows: TimelineRow[] | null, token: string | null) 
       for (const { id, parent } of answered) {
         const grandparent = parent.inReplyToId ? grandparents.get(parent.inReplyToId) : undefined
         if (!grandparent?.inReplyToId) {
-          entries.push([id, { posts: grandparent ? [grandparent, parent] : [parent], skipped: 0 }])
+          entries.push([id, { posts: grandparent ? [grandparent, parent] : [parent], skipped: [] }])
           continue
         }
         getStatusContext(id, token)
@@ -77,10 +99,10 @@ export function usePostsAbove(rows: TimelineRow[] | null, token: string | null) 
             const between = ancestors.slice(1).filter((p) => p.id !== parent.id)
             const root = ancestors[0]
             add([[id, root && root.id !== parent.id
-              ? { posts: [root, parent], skipped: between.length }
-              : { posts: [parent], skipped: 0 }]])
+              ? { posts: [root, parent], skipped: between.map((p) => p.id) }
+              : { posts: [parent], skipped: [] }]])
           })
-          .catch(() => add([[id, { posts: [parent], skipped: 0 }]]))
+          .catch(() => add([[id, { posts: [parent], skipped: [] }]]))
       }
       add(entries)
     }

@@ -142,3 +142,28 @@ test('a thread whose start is not loaded starts from its first post', async ({ p
   await home(page, [post('10', '9', 0)])
   await expect(page.locator('[data-post]')).toHaveText([/post 8/, /post 9/, /post 10/])
 })
+
+test('a post in a conversation is not listed again below it', async ({ page }) => {
+  const root = post('8', null, 1)
+  const answer = { ...post('9', '8', 1), account: bob }
+  await lookup(page, [root, answer])
+  await home(page, [{ ...post('10', '9', 0), in_reply_to_account_id: '2' }, answer, post('7', null, 0), root])
+  await expect(page.locator('[data-post]')).toHaveText([/post 8/, /post 9/, /post 10/, /post 7/])
+})
+
+test('a post behind the link to the rest is not listed again either', async ({ page }) => {
+  const above = [post('6', null, 1), { ...post('7', '6', 1), account: bob }, post('8', '7', 1), { ...post('9', '8', 1), account: bob }]
+  await lookup(page, above)
+  await page.route('**/api/v1/statuses/10/context', (r) =>
+    r.fulfill({ json: { ancestors: above, descendants: [] } }),
+  )
+  await home(page, [{ ...post('10', '9', 0), in_reply_to_account_id: '2' }, { ...above[2], in_reply_to_account_id: '2' }])
+  await expect(page.locator('[data-post]')).toHaveText([/post 6/, /post 9/, /post 10/])
+})
+
+test('two replies to one post are both shown', async ({ page }) => {
+  await lookup(page, [post('8', null, 2)])
+  const reply = (id: string) => ({ ...post(id, '8', 0), account: bob })
+  await home(page, [reply('10'), reply('9'), post('8', null, 2)])
+  await expect(page.locator('[data-post]')).toHaveText([/post 8/, /post 10/, /post 8/, /post 9/])
+})

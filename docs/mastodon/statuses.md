@@ -153,6 +153,12 @@ it: the conversation's first post and the post the reply answers. As on X, a row
 shows three posts at most: the first, the one the newest answers, and the
 newest, with a link to the posts left out between the first two.
 
+A row whose posts are all in a conversation further up, shown or behind its
+link, is left out, so a post and the replies to it are not listed again below
+the newest reply. X also drops a reply when the post it answers is shown in a
+newer conversation; here that reply stays, with the post above it repeated,
+because nothing else on the timeline would show it.
+
 The posts above come from `GET /api/v1/statuses`, twenty at a time, two levels
 up. Only a conversation that goes further up asks for the reply's context,
 because that has the server
