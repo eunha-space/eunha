@@ -14,7 +14,7 @@ import { MessageComposer } from '@/components/message-composer.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { Users } from 'lucide-react'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
-import { cn } from '@/lib/utils.ts'
+import { cn, errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
 // Keeps the window scrolled to the bottom while a thread's images and cards
@@ -75,7 +75,7 @@ export default function StatusThread() {
   const pinned = useRef(0)
 
   const load = useCallback(() => {
-    getStatus(id, token ?? undefined).then(setStatus).catch((e) => setError(String(e)))
+    getStatus(id, token ?? undefined).then(setStatus).catch((e) => setError(errorMessage(e)))
     getStatusContext(id, token ?? undefined)
       .then(setContext)
       .catch(() => {})

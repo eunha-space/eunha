@@ -4,6 +4,7 @@ import type { mastodon } from '../masto.ts'
 import { authorizeFollowRequest, rejectFollowRequest } from '../api.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { t } from '@/i18n.tsx'
+import { errorMessage } from '@/lib/utils.ts'
 
 export function FollowRequestActions({
   account,
@@ -28,7 +29,7 @@ export function FollowRequestActions({
         else await rejectFollowRequest(account.id, token)
         onResolved(account.id)
       } catch (e) {
-        setError(String(e))
+        setError(errorMessage(e))
         setPending(null)
       }
     },

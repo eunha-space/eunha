@@ -48,7 +48,7 @@ export default function AdminInvites() {
         setInvites(list)
         setError(null)
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errorMessage(e)))
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [token, filter, page])

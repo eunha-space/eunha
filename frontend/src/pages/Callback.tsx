@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { completeLogin, takeReturnPath } from '../auth.ts'
 import { t } from '@/i18n.tsx'
+import { errorMessage } from '@/lib/utils.ts'
 
 const logins = new Map<string, Promise<void>>()
 
@@ -26,7 +27,7 @@ export default function Callback() {
     }
     loginOnce(code)
       .then(() => window.location.replace(takeReturnPath()))
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errorMessage(e)))
   }, [params])
 
   return (

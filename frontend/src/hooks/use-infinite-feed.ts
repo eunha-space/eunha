@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type DependencyList } from 'r
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { getToken } from '../auth.ts'
 import { useRefreshFetch } from '@/lib/refresh.ts'
+import { errorMessage } from '@/lib/utils.ts'
 
 const savedFeeds = new Map<string, { items: { id: string }[]; done: boolean }>()
 
@@ -100,7 +101,7 @@ export function useInfiniteFeed<T extends { id: string }>(
         setDone(page.length === 0)
       })
       .catch((e) => {
-        if (!cancelled) setError(String(e))
+        if (!cancelled) setError(errorMessage(e))
       })
       .finally(() => {
         if (!cancelled) busyRef.current = false
@@ -134,7 +135,7 @@ export function useInfiniteFeed<T extends { id: string }>(
           return [...(prev ?? []), ...fresh.filter((item) => !shown.has(item.id))]
         })
     } catch (e) {
-      if (run === runRef.current) setError(String(e))
+      if (run === runRef.current) setError(errorMessage(e))
     } finally {
       if (run === runRef.current) {
         busyRef.current = false

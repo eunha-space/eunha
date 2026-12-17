@@ -174,7 +174,7 @@ export default function Rules() {
         setRules(r)
         setError(null)
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errorMessage(e)))
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [token])

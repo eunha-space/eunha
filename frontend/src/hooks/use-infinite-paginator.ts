@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DependencyList } from 'react'
 import { getToken } from '../auth.ts'
 import { useRefreshFetch } from '@/lib/refresh.ts'
+import { errorMessage } from '@/lib/utils.ts'
 
 /**
  * Feed backed by a masto paginator, for endpoints whose cursor lives only in
@@ -78,7 +79,7 @@ export function useInfinitePaginator<T>(
         setDone(exhausted === true || page.length === 0)
       })
       .catch((e) => {
-        if (run === runRef.current) setError(String(e))
+        if (run === runRef.current) setError(errorMessage(e))
       })
       .finally(() => {
         if (run === runRef.current) busyRef.current = false
@@ -106,7 +107,7 @@ export function useInfinitePaginator<T>(
       if (page.length === 0) setDone(true)
       else setItems((prev) => [...(prev ?? []), ...page])
     } catch (e) {
-      if (run === runRef.current) setError(String(e))
+      if (run === runRef.current) setError(errorMessage(e))
     } finally {
       if (run === runRef.current) {
         busyRef.current = false

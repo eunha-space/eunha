@@ -65,7 +65,7 @@ export default function InstanceDetail() {
         setInstance(i)
         setError(null)
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errorMessage(e)))
     void (async () => {
       for await (const page of listActionLogs(token, { target_domain: domain })) {
         setLogs(page.slice(0, 5))

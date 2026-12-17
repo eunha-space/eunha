@@ -125,7 +125,7 @@ export default function WarningPresets() {
         setPresets(p)
         setError(null)
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errorMessage(e)))
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [token])

@@ -32,6 +32,7 @@ import {
   TableRow,
 } from '@/components/ui/table.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
+import { errorMessage } from '@/lib/utils.ts'
 
 // Mastodon's dashboard, in its order: the five counters, then the dimensions.
 const MEASURES: { key: string; label: string; href?: string }[] = [
@@ -286,7 +287,7 @@ export default function Dashboard() {
     setLoadingDimensions(true)
     getMeasures(token, MEASURES.map((m) => m.key), isoDate(start), isoDate(end))
       .then((m) => { if (!cancelled) setMeasures(m) })
-      .catch((e) => { if (!cancelled) setError(String(e)) })
+      .catch((e) => { if (!cancelled) setError(errorMessage(e)) })
       .finally(() => { if (!cancelled) setLoadingMeasures(false) })
     getDimensions(token, DIMENSIONS.map((d) => d.key), isoDate(start), isoDate(end))
       .then((d) => { if (!cancelled) setDimensions(d) })

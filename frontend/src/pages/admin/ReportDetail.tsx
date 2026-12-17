@@ -166,7 +166,7 @@ export default function ReportDetail() {
         // report carried.
         return getAccount(token, publicAccount(r.target_account).id).then(setTarget)
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errorMessage(e)))
     getReportHistory(token, id)
       .then(setHistory)
       .catch(() => setHistory([]))

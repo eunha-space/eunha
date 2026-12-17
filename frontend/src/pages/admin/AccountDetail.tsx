@@ -70,7 +70,7 @@ export default function AccountDetail() {
         setAccount(a)
         setError(null)
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errorMessage(e)))
   }, [token, id])
 
   useEffect(() => {

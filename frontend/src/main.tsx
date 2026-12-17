@@ -98,13 +98,14 @@ import Strikes from './pages/Strikes.tsx'
 import StrikeDetail from './pages/StrikeDetail.tsx'
 import Wrapstodon from './pages/Wrapstodon.tsx'
 import { ThemeProvider } from './components/theme-provider.tsx'
-import { bootLocale, LocaleProvider } from './i18n.tsx'
+import { bootLocale, LocaleProvider, t } from './i18n.tsx'
 import { ComposeModalProvider } from './components/compose-modal.tsx'
 import { KeyboardShortcuts } from '@/components/keyboard-shortcuts.tsx'
 import { CommandPalette } from '@/components/command-palette.tsx'
 import { InteractionDialogProvider } from './components/interaction-dialog.tsx'
+import { toast } from 'sonner'
 import { Toaster } from './components/ui/sonner.tsx'
-import { getToken, resumeSession } from './auth.ts'
+import { getToken, resumeSession, takeSignedOutAccount } from './auth.ts'
 import { loadMe } from './me.ts'
 import { loadReadingPreferences } from './reading-preferences.ts'
 import { NavigationScroll } from './components/navigation-scroll.tsx'
@@ -295,7 +296,7 @@ const router = createBrowserRouter([{ element: <Root />, children: routes }])
 
 // Signed in on the account pages but not here (after single sign-on, say):
 // the web app signs itself in, leaving this page for a moment.
-void resumeSession()
+const resuming = resumeSession()
 
 // The interface language's messages load before the first render, so the
 // page never paints in English on its way to another language.
@@ -309,4 +310,15 @@ void bootLocale().then(({ locale, messages }) => {
       </LocaleProvider>
     </StrictMode>,
   )
+  // A sign-in the server stopped taking was just dropped (`forgetToken`): say
+  // so, in the page's language, unless the page is signing in again.
+  void resuming.then((leaving) => {
+    const acct = leaving ? null : takeSignedOutAccount()
+    if (acct) {
+      toast(t(
+        { id: 'eunha.auth.signed_out_notice', defaultMessage: '@{acct} was signed out on this browser. Sign in again to go on.' },
+        { acct },
+      ))
+    }
+  })
 })

@@ -770,3 +770,37 @@ async fn test_conversation_last_status_is_a_full_status() {
         .expect("bob among the participants");
     assert_eq!(bob["statuses_count"], 1);
 }
+
+/// Without a token, or with one that was revoked, the conversations and
+/// announcement routes answer 401, as every route that needs a signed-in
+/// user does, rather than failing with a 500.
+#[tokio::test]
+async fn test_conversations_need_a_valid_token() {
+    let ctx = TestContext::new("conv-unauth").await;
+
+    let resp = ctx.api.get("/api/v1/conversations", None).await;
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+
+    sqlx::query("UPDATE oauth_access_tokens SET revoked_at = now() WHERE token = $1")
+        .bind(&ctx.bob_token)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    let resp = ctx
+        .api
+        .get("/api/v1/conversations", Some(&ctx.bob_token))
+        .await;
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["error"], "Unauthorized");
+
+    let resp = ctx
+        .api
+        .post_json(
+            "/api/v1/announcements/1/dismiss",
+            Some(&ctx.bob_token),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+}

@@ -12,7 +12,7 @@ import { PageHeader } from '@/components/page-header.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
-import { cn } from '@/lib/utils.ts'
+import { cn, errorMessage } from '@/lib/utils.ts'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
@@ -35,7 +35,7 @@ export default function StatusReactions() {
     setStatusError(null)
     getStatus(id, token ?? undefined)
       .then(setStatus)
-      .catch((e) => setStatusError(String(e)))
+      .catch((e) => setStatusError(errorMessage(e)))
   }, [id, token])
 
   const feed = useInfinitePaginator<mastodon.v1.Account>(

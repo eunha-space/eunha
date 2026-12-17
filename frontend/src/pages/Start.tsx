@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 
 import { beginLogin } from '../auth.ts'
 import { t } from '@/i18n.tsx'
+import { errorMessage } from '@/lib/utils.ts'
 
 /**
  * `/signup` and `/invite/:code`: the sign-up form is the server's, at
@@ -40,7 +41,7 @@ export function Start() {
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     starting ??= beginLogin(false, '/start/profile')
-    starting.catch((e) => setError(String(e)))
+    starting.catch((e) => setError(errorMessage(e)))
   }, [])
   return (
     <div className="page-frame">

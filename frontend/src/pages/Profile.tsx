@@ -1183,7 +1183,7 @@ export default function Profile() {
           getRelationship(acc.id, token).then((r) => setRel(r ?? null)).catch(() => {})
         }
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errorMessage(e)))
     if (token) {
       getCurrentAccount(token)
         .then((me) => {

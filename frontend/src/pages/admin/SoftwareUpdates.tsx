@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge.tsx'
 import { RowsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
+import { errorMessage } from '@/lib/utils.ts'
 
 const TYPES: Record<SoftwareUpdate['type'], string> = {
   get patch() { return t({ id: 'eunha.admin.software_updates.patch_release', defaultMessage: 'Patch release' }) },
@@ -34,7 +35,7 @@ export default function SoftwareUpdates() {
       .then(setData)
       .catch((e) => {
         if (e instanceof AdminApiError && e.status === 404) setDisabled(true)
-        else setError(String(e))
+        else setError(errorMessage(e))
       })
   }, [token])
 

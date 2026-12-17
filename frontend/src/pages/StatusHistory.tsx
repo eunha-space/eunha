@@ -15,6 +15,7 @@ import { PostContent } from '@/components/post-content.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
+import { errorMessage } from '@/lib/utils.ts'
 
 function Version({
   edit,
@@ -89,7 +90,7 @@ export default function StatusHistory() {
     setError(null)
     getStatusHistory(id, token ?? undefined)
       .then((v) => !cancelled && setEdits(v))
-      .catch((e) => !cancelled && setError(String(e)))
+      .catch((e) => !cancelled && setError(errorMessage(e)))
     return () => {
       cancelled = true
     }

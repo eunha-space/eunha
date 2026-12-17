@@ -54,7 +54,7 @@ import { PreviewCard } from '@/components/preview-card.tsx'
 import { useLinkCard } from '@/hooks/use-link-card.ts'
 import { ComposeAudience } from '@/components/compose-audience.tsx'
 import { ComposeHints } from '@/components/compose-hints.tsx'
-import { cn } from '@/lib/utils.ts'
+import { cn, errorMessage } from '@/lib/utils.ts'
 
 import { PostLanguagePicker } from '@/components/post-language-picker.tsx'
 import { ComposeSchedule, scheduledTime, scheduleProblem } from '@/components/compose-schedule.tsx'
@@ -394,7 +394,7 @@ export function Compose({
         )
       }
     } catch (err) {
-      setError(String(err))
+      setError(errorMessage(err))
     } finally {
       setUploading(false)
     }
@@ -487,7 +487,7 @@ export function Compose({
         onPosted(posted)
       }
     } catch (e) {
-      setError(String(e))
+      setError(errorMessage(e))
     } finally {
       setBusy(false)
     }

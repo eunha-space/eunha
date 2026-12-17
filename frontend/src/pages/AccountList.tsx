@@ -11,7 +11,7 @@ import { PageHeader, PageTabs } from '@/components/page-header.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
-import { cn } from '@/lib/utils.ts'
+import { cn, errorMessage } from '@/lib/utils.ts'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
@@ -36,7 +36,7 @@ export default function AccountList() {
     setError(null)
     lookupAccount(handle, token ?? undefined)
       .then(setAccount)
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errorMessage(e)))
   }, [handle, token])
 
   // Followers and following are ordered by relationship IDs, not account IDs.

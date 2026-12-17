@@ -347,7 +347,7 @@ export default function Roles() {
         setRoles([...r].reverse())
         setError(null)
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errorMessage(e)))
     getRole(token, EVERYONE_ROLE_ID)
       .then(setEveryone)
       .catch(() => setEveryone(null))

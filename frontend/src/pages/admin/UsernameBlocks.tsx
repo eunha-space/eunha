@@ -48,7 +48,7 @@ export default function UsernameBlocks() {
         setBlocks(b)
         setError(null)
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errorMessage(e)))
   }, [token])
 
   const add = async (e: FormEvent) => {

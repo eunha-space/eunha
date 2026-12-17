@@ -16,6 +16,8 @@ const ACCOUNTS_KEY = 'eunha:accounts'
 const RETURN_PATH_KEY = 'eunha:return-path'
 const VERIFIER_KEY = 'eunha:code-verifier'
 const RESUME_KEY = 'eunha:resume-session'
+const SIGNED_OUT_KEY = 'eunha:signed-out'
+const RESUMED_AFTER_REFUSAL_KEY = 'eunha:resumed-after-refusal'
 
 export interface SavedAccount {
   token: string
@@ -38,6 +40,40 @@ export function getSavedAccounts(): SavedAccount[] {
 export function rememberAccount(token: string, account: MeAccount) {
   const others = getSavedAccounts().filter((entry) => entry.account.id !== account.id)
   localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([...others, { token, account }]))
+}
+
+/**
+ * The server no longer takes `token`: it was revoked or ran out, as when the
+ * password changed, the session was ended under Account settings, or the
+ * account signed out on another browser. Every request made with it is
+ * answered 401, so forget it rather than keep showing that. When it is the
+ * active account's, the page loads again signed out, and `resumeSession`
+ * signs it back in when the browser is still signed in to the account pages.
+ * The other saved accounts stay as they are, and none of them takes over.
+ */
+export function forgetToken(token: string) {
+  const saved = getSavedAccounts()
+  const dead = saved.find((entry) => entry.token === token)
+  if (!dead) return
+  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(saved.filter((entry) => entry.token !== token)))
+  if (localStorage.getItem(ACTIVE_ACCOUNT_KEY) !== dead.account.id) return
+  localStorage.removeItem(ACTIVE_ACCOUNT_KEY)
+  clearMe()
+  // One more attempt to sign back in for this tab, and only one, so a token
+  // that is refused as soon as it is made does not go round forever.
+  if (!sessionStorage.getItem(RESUMED_AFTER_REFUSAL_KEY)) {
+    sessionStorage.setItem(RESUMED_AFTER_REFUSAL_KEY, '1')
+    sessionStorage.removeItem(RESUME_KEY)
+  }
+  sessionStorage.setItem(SIGNED_OUT_KEY, dead.account.acct)
+  window.location.reload()
+}
+
+/** The account whose sign-in `forgetToken` dropped, once, for a notice. */
+export function takeSignedOutAccount(): string | null {
+  const acct = sessionStorage.getItem(SIGNED_OUT_KEY)
+  sessionStorage.removeItem(SIGNED_OUT_KEY)
+  return acct && !getToken() ? acct : null
 }
 
 export function switchAccount(id: string) {
@@ -264,6 +300,7 @@ export async function completeLogin(code: string): Promise<void> {
     defaultVisibility: me.source.privacy ?? 'public',
   }
   rememberAccount(token.accessToken, account)
+  sessionStorage.removeItem(SIGNED_OUT_KEY)
   clearMe()
   localStorage.setItem(ACTIVE_ACCOUNT_KEY, account.id)
   await loadMe(token.accessToken, true)

@@ -12,6 +12,7 @@ import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { t } from '@/i18n.tsx'
+import { errorMessage } from '@/lib/utils.ts'
 
 /**
  * `/messages/@acct`: the conversation with one account, where a profile's
@@ -55,7 +56,7 @@ export default function MessageWith() {
         }
       })
       .catch((e) => {
-        if (active) setError(String(e))
+        if (active) setError(errorMessage(e))
       })
     return () => {
       active = false

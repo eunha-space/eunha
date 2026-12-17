@@ -357,6 +357,16 @@ the browser out of the server: it revokes the current account's token
 back in. A cookie session that belongs to another account in the switcher is
 left alone: that account is still signed in.
 
+A saved sign-in whose token the server no longer takes, because it was
+revoked or ran out (a changed password, a session ended under the account's
+settings, a sign-out on another browser), is dropped when
+`verify_credentials` answers `401`. The page loads again signed out and says
+which account was signed out; when the browser still has a session on the
+account pages, it signs in again on its own, once a tab. The other accounts in
+the switcher stay, and none of them takes over. A request that the server
+answers `401` shows “You are signed out” rather than the server's
+“Unauthorized”.
+
 
 Sessions
 --------

@@ -1,6 +1,7 @@
 // Caches the signed-in account so UI can synchronously render current-user
 // affordances without a request per component mount.
-import { getToken } from './auth.ts'
+import { MastoHttpError } from 'masto'
+import { forgetToken, getToken } from './auth.ts'
 import { getCurrentAccount } from './api.ts'
 import { sharedRequest } from './lib/shared-request.ts'
 import type { mastodon } from './masto.ts'
@@ -133,8 +134,10 @@ export async function loadMe(token: string, fresh = false): Promise<MeAccount | 
     localStorage.setItem(ID_KEY, me.id)
     localStorage.setItem(ACCOUNT_KEY, JSON.stringify(cachedAccount))
     return cachedAccount
-  } catch {
-    // ignore — controls just won't render until known
+  } catch (e) {
+    // A token the server refuses is one it will keep refusing.
+    if (e instanceof MastoHttpError && e.statusCode === 401) forgetToken(token)
+    // Otherwise ignore: controls just won't render until known.
     return cachedAccount
   }
 }

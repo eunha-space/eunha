@@ -146,8 +146,12 @@ pub async fn authenticate(state: AppState, req: Request, next: Next) -> Response
         )
         .fetch_optional(&state.db)
         .await
-        .ok()
-        .flatten()
+        .unwrap_or_else(|error| {
+            // The request goes on without a user, so every route that needs
+            // one answers 401: say why, or it reads as a signed-out browser.
+            tracing::error!(%error, "could not look up a bearer token");
+            None
+        })
         {
             req.extensions_mut().insert(crate::rate_limit::RequestToken {
                 id: tok.id,

@@ -1291,6 +1291,35 @@ pub fn router() -> Router {
                 .patch(scheduled_statuses::update_scheduled_status)
                 .delete(scheduled_statuses::delete_scheduled_status),
         )
+        // Dismissing and reacting to announcements, and conversations: their
+        // handlers need the token's account, so a request without a valid
+        // token is answered 401 here rather than reaching them.
+        .route(
+            "/api/v1/announcements/{id}/dismiss",
+            post(announcements::dismiss_announcement),
+        )
+        .route(
+            "/api/v1/announcements/{id}/reactions/{name}",
+            put(announcements::add_reaction)
+                .patch(announcements::add_reaction)
+                .delete(announcements::remove_reaction),
+        )
+        .route(
+            "/api/v1/conversations",
+            get(conversations::get_conversations),
+        )
+        .route(
+            "/api/v1/conversations/{id}",
+            delete(conversations::delete_conversation),
+        )
+        .route(
+            "/api/v1/conversations/{id}/read",
+            post(conversations::mark_conversation_read),
+        )
+        .route(
+            "/api/v1/conversations/{id}/unread",
+            post(conversations::mark_conversation_unread),
+        )
         .layer(middleware::from_fn(require_auth));
 
     // File-upload routes carry the body limit their largest upload needs.
@@ -1464,36 +1493,10 @@ pub fn router() -> Router {
         .route("/api/oembed", get(oembed::get_oembed))
         .route("/api/v1/peers/search", get(instance::search_peers))
         .route("/api/v1/custom_emojis", get(emojis::list_custom_emojis))
-        // Announcements / conversations
+        // Announcements
         .route(
             "/api/v1/announcements",
             get(announcements::get_announcements),
-        )
-        .route(
-            "/api/v1/announcements/{id}/dismiss",
-            post(announcements::dismiss_announcement),
-        )
-        .route(
-            "/api/v1/announcements/{id}/reactions/{name}",
-            put(announcements::add_reaction)
-                .patch(announcements::add_reaction)
-                .delete(announcements::remove_reaction),
-        )
-        .route(
-            "/api/v1/conversations",
-            get(conversations::get_conversations),
-        )
-        .route(
-            "/api/v1/conversations/{id}",
-            delete(conversations::delete_conversation),
-        )
-        .route(
-            "/api/v1/conversations/{id}/read",
-            post(conversations::mark_conversation_read),
-        )
-        .route(
-            "/api/v1/conversations/{id}/unread",
-            post(conversations::mark_conversation_unread),
         )
         // OAuth
         .route("/api/v1/apps", post(oauth::register_app))

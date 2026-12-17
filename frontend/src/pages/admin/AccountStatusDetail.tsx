@@ -8,6 +8,7 @@ import { AdminError, AdminLayout } from '@/components/admin/admin-layout.tsx'
 import { AdminStatus, formatDate } from '@/components/admin/admin-common.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
+import { errorMessage } from '@/lib/utils.ts'
 
 /**
  * One post as a moderator sees it, with every version it has had: Mastodon's
@@ -23,7 +24,7 @@ export default function AccountStatusDetail() {
     if (!token) return
     getAccountStatus(token, id, statusId)
       .then(setStatus)
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errorMessage(e)))
   }, [token, id, statusId])
 
   return (

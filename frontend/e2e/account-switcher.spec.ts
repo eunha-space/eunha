@@ -59,3 +59,33 @@ test('a legacy standalone token does not sign the browser in', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Delete account' })).toHaveCount(0)
   expect(await page.evaluate(() => localStorage.getItem('eunha:accounts'))).toBeNull()
 })
+
+test('a sign-in the server no longer takes is dropped, with a notice', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(({ alice, bob }) => {
+    localStorage.setItem('eunha:active-account', '1')
+    localStorage.setItem('eunha:me-account', JSON.stringify(alice))
+    localStorage.setItem('eunha:me-id', alice.id)
+    localStorage.setItem('eunha:accounts', JSON.stringify([
+      { token: 'revoked-token', account: alice }, { token: 'bob-token', account: bob },
+    ]))
+  }, { alice, bob })
+  // Alice's token was revoked, as a password change or a session ended
+  // elsewhere does; the server answers every request made with it 401.
+  await page.route('**/api/v1/**', (route) => {
+    if (route.request().headers().authorization === 'Bearer revoked-token') {
+      return route.fulfill({ status: 401, json: { error: 'Unauthorized' } })
+    }
+    return route.fallback()
+  })
+  await page.route('**/api/eunha/v1/web_app/session', (route) => route.fulfill({ json: { signed_in: false } }))
+  await page.reload()
+  await expect(page.getByText('@alice was signed out on this browser. Sign in again to go on.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign in' }).last()).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('eunha:active-account'))).toBeNull()
+  // Bob's sign-in stays for the switcher, but does not take over.
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('eunha:accounts') ?? '[]'))
+  expect(saved.map((entry: { token: string }) => entry.token)).toEqual(['bob-token'])
+  // Nothing on the page shows the client's raw error.
+  await expect(page.getByText('Unauthorized')).toHaveCount(0)
+})

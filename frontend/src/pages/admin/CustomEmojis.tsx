@@ -125,7 +125,7 @@ export default function CustomEmojis() {
     if (!token) return
     listCustomEmojis(token)
       .then(setEmojis)
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errorMessage(e)))
   }, [token])
 
   const upload = async (e: FormEvent) => {
