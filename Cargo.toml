@@ -1,6 +1,6 @@
 [package]
 name = "eunha"
-version = "0.2.0+mastodon.5.0.2"
+version = "0.2.0+mastodon.5.0.3"
 edition = "2021"
 license = "AGPL-3.0-only"
 description = "A Rust re-implementation of Mastodon that runs on an existing Mastodon database"

@@ -1,4 +1,4 @@
-# v5.0.2
+# v5.0.3
 app/chewy/accounts_index.rb
 app/chewy/concerns/datetime_clamping_concern.rb
 app/chewy/instances_index.rb
@@ -284,6 +284,7 @@ app/controllers/concerns/signature_verification.rb
 app/controllers/concerns/user_tracking_concern.rb
 app/controllers/concerns/web_app_controller_concern.rb
 app/controllers/custom_css_controller.rb
+app/controllers/directory_controller.rb
 app/controllers/disputes/appeals_controller.rb
 app/controllers/disputes/base_controller.rb
 app/controllers/disputes/strikes_controller.rb
@@ -1389,6 +1390,7 @@ app/views/auth/shared/_links.html.haml
 app/views/auth/shared/_progress.html.haml
 app/views/collections/show.html.haml
 app/views/custom_css/show.css.erb
+app/views/directory/show.html.haml
 app/views/disputes/strikes/_card.html.haml
 app/views/disputes/strikes/index.html.haml
 app/views/disputes/strikes/show.html.haml

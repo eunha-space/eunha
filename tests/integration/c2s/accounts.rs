@@ -5692,3 +5692,20 @@ async fn test_feature_approval_is_for_the_viewer() {
         "{anonymous}"
     );
 }
+
+/// `DirectoryController#show` (Mastodon 5.0.3): `/directory` is not found
+/// while `profile_directory` is off, and is otherwise Explore's directory.
+#[tokio::test]
+async fn test_directory_page_follows_profile_directory() {
+    let ctx = TestContext::new("directory-page").await;
+    let open = ctx.api.get("/directory", None).await;
+    assert_eq!(open.status(), StatusCode::FOUND);
+    assert_eq!(
+        open.headers()[reqwest::header::LOCATION],
+        "/explore/directory"
+    );
+
+    crate::helpers::set_setting(&ctx.db, "profile_directory", "false").await;
+    let closed = ctx.api.get("/directory", None).await;
+    assert_eq!(closed.status(), StatusCode::NOT_FOUND);
+}

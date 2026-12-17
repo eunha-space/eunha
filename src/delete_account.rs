@@ -163,16 +163,29 @@ pub async fn suspend(
     if block_email {
         // `Account#create_canonical_email_block!` — local accounts only, and a
         // duplicate is not an error.
-        sqlx::query!(
-            r#"INSERT INTO canonical_email_blocks (canonical_email_hash, reference_account_id, created_at, updated_at)
-               SELECT encode(sha256(lower(btrim(u.email))::bytea), 'hex'), a.id, now(), now()
-               FROM accounts a JOIN users u ON u.account_id = a.id
-               WHERE a.id = $1 AND a.domain IS NULL AND u.email <> ''
-               ON CONFLICT (canonical_email_hash) DO NOTHING"#,
-            account_id,
+        // The hash is `CanonicalEmailBlock`'s, of the canonical address.
+        let email: Option<String> = sqlx::query_scalar(
+            "SELECT u.email FROM accounts a JOIN users u ON u.account_id = a.id
+             WHERE a.id = $1 AND a.domain IS NULL AND u.email <> ''",
         )
-        .execute(&mut *tx)
+        .bind(account_id)
+        .fetch_optional(&mut *tx)
         .await?;
+        if let Some(email) = email {
+            let hash = crate::api::mastodon::admin::sha256_hex(
+                &crate::moderation::signup::canonicalize_email(&email),
+            );
+            sqlx::query(
+                "INSERT INTO canonical_email_blocks
+                     (canonical_email_hash, reference_account_id, created_at, updated_at)
+                 VALUES ($1, $2, now(), now())
+                 ON CONFLICT (canonical_email_hash) DO NOTHING",
+            )
+            .bind(hash)
+            .bind(account_id)
+            .execute(&mut *tx)
+            .await?;
+        }
     }
     tx.commit().await?;
     state

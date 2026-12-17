@@ -197,7 +197,7 @@ is in it, chips under the tab switch between **Suggested** and **Directory**
 active first, with a follow button on each, leaving out whom the member
 blocks or mutes. A new member who follows no one may have no suggestions
 yet, so the empty list links to the directory. Mastodon's web client offers
-members no directory from Explore.
+members no directory from Explore, and its `/directory` page redirects here.
 
 Signed out, the People tab is the directory alone, at either address;
 Mastodon has no People tab for visitors. The directory lists only
@@ -230,7 +230,7 @@ in two `<meta>` elements, `directory-has-people` and
 | `custom_css`                                                     | `/custom.css`, linked from every page of the web client                                          |
 | `theme_color`                                                    | the web client's palette until a member chooses one, and nodeinfo's `themeColor`; see below      |
 | `allow_referrer_origin`                                          | the web client's `Referrer-Policy`                                                               |
-| `profile_directory`                                              | `/api/v1/directory`, a 404 when off                                                              |
+| `profile_directory`                                              | `/api/v1/directory` and the `/directory` page, a 404 when off                                    |
 | `trends`, `trendable_by_default`                                 | trends (see [moderation](./moderation#trends))                                                   |
 | `*_feed_access`                                                  | the public, hashtag and link timelines                                                           |
 | `show_domain_blocks`, `show_domain_blocks_rationale`             | `/api/v1/instance/domain_blocks`                                                                 |

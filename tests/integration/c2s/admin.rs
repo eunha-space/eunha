@@ -270,6 +270,11 @@ async fn test_admin_suspend_records_deletion_request() {
     let ctx = TestContext::new("admin-suspend-req").await;
     make_admin(&ctx).await;
     let bob_account_id: i64 = ctx.bob_id.parse().unwrap();
+    sqlx::query("UPDATE users SET email = 'B.o.b+x@Example.COM.' WHERE account_id = $1")
+        .bind(bob_account_id)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
 
     ctx.api
         .post_json(
@@ -294,6 +299,18 @@ async fn test_admin_suspend_records_deletion_request() {
     .await
     .unwrap();
     assert_eq!(blocks, 1, "suspension should block the email");
+    // `CanonicalEmailBlock`'s hash is of the canonical address.
+    let hash: String = sqlx::query_scalar(
+        "SELECT canonical_email_hash FROM canonical_email_blocks WHERE reference_account_id = $1",
+    )
+    .bind(bob_account_id)
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    {
+        use sha2::{Digest, Sha256};
+        assert_eq!(hash, hex::encode(Sha256::digest(b"bob@example.com")));
+    }
 
     ctx.api
         .post_json(

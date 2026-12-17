@@ -9,6 +9,7 @@
 //! Mastodon: app/controllers/remote_accounts_controller.rb
 //! Mastodon: app/controllers/health_controller.rb
 //! Mastodon: app/controllers/intents_controller.rb
+//! Mastodon: app/controllers/directory_controller.rb
 //! Mastodon: app/controllers/manifests_controller.rb
 //! Mastodon: app/serializers/manifest_serializer.rb
 //! Mastodon: app/controllers/remote_interaction_helper_controller.rb
@@ -90,6 +91,15 @@ pub async fn serve(state: AppState, uri: Uri, viewer: Option<AuthenticatedUser>)
             );
         }
         "intent" => return intent(&state, uri.query()).await,
+        // `DirectoryController#show` (Mastodon 5.0.3): not found while
+        // `profile_directory` is off. The web client's directory is
+        // Explore's People tab, so the page is that.
+        "directory" => {
+            if !crate::settings::boolean(&state, "profile_directory").await {
+                return refused(&state, StatusCode::NOT_FOUND, true).await;
+            }
+            return redirect(StatusCode::FOUND, "/explore/directory".to_owned());
+        }
         "remote_interaction_helper" => return remote_interaction_helper().await,
         _ => {}
     }

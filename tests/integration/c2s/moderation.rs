@@ -1172,6 +1172,20 @@ async fn test_block_endpoints_validate_and_log() {
         .unwrap();
     assert_eq!(matched.len(), 1);
     assert_eq!(matched[0]["id"], canonical["id"]);
+    // Mastodon 5.0.3 normalizes the domain too: a trailing dot or a
+    // fullwidth letter is the same address.
+    let matched: Vec<Value> = ctx
+        .api
+        .post_json(
+            "/api/v1/admin/canonical_email_blocks/test",
+            token,
+            &json!({"email": "someone@ｅxample.com."}),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(matched.len(), 1);
 
     let logged: Vec<String> = sqlx::query_scalar(
         "SELECT target_type FROM admin_action_logs WHERE action = 'create' ORDER BY id",

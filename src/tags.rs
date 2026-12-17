@@ -7,8 +7,9 @@
 use sqlx::PgPool;
 
 /// `Tag::HASHTAG_LENGTH_LIMIT` (Mastodon 5.0.2): the longest name a new tag
-/// may have, in characters. Search indexes leave longer ones out
-/// (`Tag.indexable`).
+/// may have, in characters. Since Mastodon 5.0.3 it is checked only when a
+/// tag is created, so an existing longer tag can still be changed, as it
+/// always could here. Search indexes leave longer ones out (`Tag.indexable`).
 pub const HASHTAG_LENGTH_LIMIT: usize = 512;
 
 /// `Tag#indexable?`: whether a tag of this name goes into search indexes.
@@ -31,7 +32,7 @@ pub fn display_name(written: &str) -> String {
 /// The id of the tag `written` names (a leading `#` is ignored), creating it
 /// if there is none. `None` when nothing of the name survives normalization,
 /// or when there is no such tag and the name is longer than
-/// [`HASHTAG_LENGTH_LIMIT`] (`validates :name, length:`, which
+/// [`HASHTAG_LENGTH_LIMIT`] (`validates :name, length:, on: :create`, which
 /// `find_or_create_by_names` skips past since Mastodon 5.0.2).
 pub async fn find_or_create(db: &PgPool, written: &str) -> sqlx::Result<Option<i64>> {
     let written = written.trim().trim_start_matches('#');

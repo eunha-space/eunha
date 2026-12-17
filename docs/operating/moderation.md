@@ -233,8 +233,10 @@ A sign-up passes the same checks it would on Mastodon:
  -  An email domain block covers the domain and its parents. The domain's
     mail exchangers count too, and a domain that resolves to nothing is
     refused, as Mastodon's MX check refuses it.
- -  A canonical email block refuses an address that differs only in case,
-    dots in the local part, or a `+tag`.
+ -  A canonical email block refuses an address that differs only in case, dots
+    in the local part, or a `+tag`, or in how its domain is written: a trailing
+    dot, percent-encoding, or a domain in Unicode against its Punycode, as
+    Mastodon 5.0.3 normalizes it with Addressable.
  -  A username block refuses a username that matches it, either exactly or
     by containing it, depending on the block. Before comparing, both are
     lowercased and digits are read as the letters they stand in for, so

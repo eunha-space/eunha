@@ -84,20 +84,130 @@ pub async fn email_domain_blocked(
 }
 
 /// `CanonicalEmail.canonicalize_email`: lowercased, the local part without
-/// dots or a `+tag`.
+/// dots or a `+tag`, and the domain as `canonical_domain` writes it. An
+/// address without an `@` keeps one at its end, as Ruby's `join` gives.
 pub fn canonicalize_email(email: &str) -> String {
     let email = email.to_lowercase();
-    match email.split_once('@') {
-        Some((local, domain)) => {
-            let local: String = local.chars().filter(|c| *c != '.').collect();
-            let local = local.split('+').next().unwrap_or("").to_owned();
-            format!("{local}@{domain}")
+    let (local, domain) = match email.split_once('@') {
+        Some((local, domain)) => (local, canonical_domain(domain)),
+        None => (email.as_str(), String::new()),
+    };
+    let local: String = local.chars().filter(|c| *c != '.').collect();
+    let local = local.split('+').next().unwrap_or("");
+    format!("{local}@{domain}")
+}
+
+/// `CanonicalEmail.canonical_domain`, Mastodon 5.0.3:
+/// `Addressable::URI.new(host: domain).normalized_host`. The host is
+/// stripped and percent-decoded once, each label under 64 characters goes
+/// through IDNA to ASCII, a single trailing dot is dropped, and what is
+/// left outside a registered name's characters is percent-encoded. A host
+/// IDNA rejects stays as it was written, lowercased. Addressable raises on
+/// a host with a space or one of `<>{}/\?#@"`; such a domain is left as
+/// it is here, since no address with one gets this far.
+///
+/// Mastodon's IDNA is libidn's IDNA2003; this is UTS #46 with IDNA2003's
+/// mappings for `ß`, `ς` and the zero-width joiners, which gives the same
+/// name for every domain that resolves.
+fn canonical_domain(domain: &str) -> String {
+    if domain
+        .chars()
+        .any(|c| c.is_whitespace() || "<>{}/\\?#@\"".contains(c))
+    {
+        return domain.to_owned();
+    }
+    let host = domain.trim().to_ascii_lowercase();
+    if host.is_empty() {
+        return host;
+    }
+    let decoded = percent_decode(&host);
+    let mut result = match String::from_utf8(decoded) {
+        Ok(unencoded) => idna_to_ascii(&unencoded.to_lowercase())
+            .map(|ascii| ascii.replace('%', "%25"))
+            .unwrap_or_else(|| host.clone()),
+        Err(_) => host.clone(),
+    };
+    if result.len() >= 2 && result.ends_with('.') && !result[..result.len() - 1].ends_with('.') {
+        result.pop();
+    }
+    let ip_literal = host.starts_with('[') && host.ends_with(']');
+    normalize_host_component(&result, ip_literal)
+}
+
+/// `Addressable::IDNA.to_ascii`: label by label, an empty label stays
+/// empty and one of 64 characters or more is left as it is.
+fn idna_to_ascii(host: &str) -> Option<String> {
+    use idna::uts46::{AsciiDenyList, DnsLength, Hyphens, Uts46};
+    let uts46 = Uts46::new();
+    let labels = host.split('.').map(|label| {
+        let count = label.chars().count();
+        if label.is_empty() || count >= 64 || label.contains('\0') {
+            return Some(label.to_owned());
         }
-        None => {
-            let local: String = email.chars().filter(|c| *c != '.').collect();
-            local.split('+').next().unwrap_or("").to_owned()
+        let label: String = label
+            .chars()
+            .filter(|c| !matches!(c, '\u{200C}' | '\u{200D}'))
+            .flat_map(|c| match c {
+                'ß' => vec!['s', 's'],
+                'ς' => vec!['σ'],
+                c => vec![c],
+            })
+            .collect();
+        uts46
+            .to_ascii(
+                label.as_bytes(),
+                AsciiDenyList::EMPTY,
+                Hyphens::Allow,
+                DnsLength::Ignore,
+            )
+            .ok()
+            .map(|ascii| ascii.into_owned())
+    });
+    labels
+        .collect::<Option<Vec<_>>>()
+        .map(|labels| labels.join("."))
+}
+
+fn percent_decode(value: &str) -> Vec<u8> {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && bytes[i + 1].is_ascii_hexdigit()
+            && bytes[i + 2].is_ascii_hexdigit()
+        {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("00");
+            out.push(u8::from_str_radix(hex, 16).unwrap_or(0));
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
         }
     }
+    out
+}
+
+/// `Addressable::URI.normalize_component` with the `REG_NAME` class, or
+/// `HOST` for an IP literal: decoded once, then every byte outside the
+/// unreserved and sub-delims characters (and `[`, `:`, `]` for an IP
+/// literal) written as an uppercase percent triplet.
+fn normalize_host_component(value: &str, ip_literal: bool) -> String {
+    use std::fmt::Write;
+    let decoded = percent_decode(value);
+    let mut out = String::with_capacity(decoded.len());
+    for byte in decoded {
+        let kept = byte.is_ascii_alphanumeric()
+            || b"-._~!$&'()*+,;=".contains(&byte)
+            || (ip_literal && b"[:]".contains(&byte));
+        if kept {
+            out.push(byte as char);
+        } else {
+            let _ = write!(out, "%{byte:02X}");
+        }
+    }
+    out
 }
 
 /// `CanonicalEmailBlock.block?`.
@@ -396,6 +506,33 @@ mod tests {
             canonicalize_email("Jo.Hn+spam@Example.com"),
             "john@example.com"
         );
+    }
+
+    #[test]
+    fn canonical_email_domain() {
+        assert_eq!(canonicalize_email("john@Example.com."), "john@example.com");
+        assert_eq!(
+            canonicalize_email("john@ｅｘａｍｐｌｅ.com"),
+            "john@example.com"
+        );
+        assert_eq!(
+            canonicalize_email("john@bücher.example"),
+            "john@xn--bcher-kva.example"
+        );
+        assert_eq!(
+            canonicalize_email("john@stra%C3%9Fe.example"),
+            "john@strasse.example"
+        );
+        assert_eq!(
+            canonicalize_email("john@example..com."),
+            "john@example..com"
+        );
+        assert_eq!(
+            canonicalize_email("john@example.com.."),
+            "john@example.com.."
+        );
+        assert_eq!(canonicalize_email("john"), "john@");
+        assert_eq!(canonicalize_email("john@"), "john@");
     }
 
     #[test]
