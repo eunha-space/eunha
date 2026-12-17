@@ -79,10 +79,13 @@ export function useHosted(): boolean {
   return hosted
 }
 
-/** `configuration.limited_federation` of an instance, which masto does not type. */
+/**
+ * `configuration.limited_federation` of an instance, which masto neither
+ * types nor leaves in snake case.
+ */
 function limitedFederation(instance: ReturnType<typeof getCachedInstance>): boolean {
-  const configuration = instance?.configuration as { limited_federation?: boolean } | undefined
-  return configuration?.limited_federation === true
+  const configuration = instance?.configuration as { limitedFederation?: boolean } | undefined
+  return configuration?.limitedFederation === true
 }
 
 /**
