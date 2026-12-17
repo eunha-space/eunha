@@ -280,8 +280,9 @@ fn scopes(index: Index) -> &'static [&'static str] {
              WHERE a.suspended_at IS NULL AND a.moved_to_account_id IS NULL \
                AND (a.domain IS NOT NULL OR (u.approved AND u.confirmed_at IS NOT NULL)) \
                AND a.id > $1 ORDER BY a.id LIMIT $2"],
+        // `Tag.listable.indexable`.
         Index::Tags => &["SELECT id, id FROM tags WHERE (listable = TRUE OR listable IS NULL) \
-             AND id > $1 ORDER BY id LIMIT $2"],
+             AND LENGTH(name) <= 512 AND id > $1 ORDER BY id LIMIT $2"],
         Index::PublicStatuses => &["SELECT s.id, s.id FROM statuses s JOIN accounts a ON a.id = s.account_id \
              WHERE s.deleted_at IS NULL AND s.reblog_of_id IS NULL AND s.visibility = 0 AND a.indexable \
                AND s.id > $1 ORDER BY s.id LIMIT $2"],

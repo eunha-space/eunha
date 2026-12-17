@@ -133,13 +133,15 @@ struct TagRow {
     last_status_at: chrono::NaiveDateTime,
 }
 
-/// `TagsIndex`, for the rows of `Tag.listable` among `ids`.
+/// `TagsIndex`, for the rows of `Tag.listable.indexable` among `ids`: no
+/// name longer than `Tag::HASHTAG_LENGTH_LIMIT` (Mastodon 5.0.2).
 async fn tags(state: &AppState, ids: &[i64]) -> anyhow::Result<Vec<(i64, Value)>> {
     let rows = sqlx::query_as::<_, TagRow>(
         "SELECT id, coalesce(display_name, name) AS display_name, \
            reviewed_at IS NOT NULL AS reviewed, \
            coalesce(last_status_at, created_at) AS last_status_at \
-         FROM tags WHERE id = ANY($1) AND (listable = TRUE OR listable IS NULL)",
+         FROM tags WHERE id = ANY($1) AND (listable = TRUE OR listable IS NULL) \
+           AND LENGTH(name) <= 512",
     )
     .bind(ids)
     .fetch_all(&state.db)
@@ -175,6 +177,7 @@ struct StatusRow {
     poll_options: Option<Vec<String>>,
     media_descriptions: Vec<Option<String>>,
     media_types: Vec<i32>,
+    /// `status.tags.indexable.map(&:display_name)` (Mastodon 5.0.2).
     tags: Vec<String>,
     with_card: bool,
     card_is_video: bool,
@@ -204,7 +207,8 @@ async fn status_rows(
                        AND (s.ordered_media_attachment_ids IS NULL OR m.id = ANY(s.ordered_media_attachment_ids))), \
                     '{}') AS media_types, \
            coalesce((SELECT array_agg(coalesce(t.display_name, t.name)::text ORDER BY t.id) \
-                     FROM statuses_tags st JOIN tags t ON t.id = st.tag_id WHERE st.status_id = s.id), \
+                     FROM statuses_tags st JOIN tags t ON t.id = st.tag_id \
+                     WHERE st.status_id = s.id AND LENGTH(t.name) <= 512), \
                     '{}') AS tags, \
            EXISTS (SELECT 1 FROM preview_cards_statuses pcs WHERE pcs.status_id = s.id) AS with_card, \
            EXISTS (SELECT 1 FROM preview_cards_statuses pcs JOIN preview_cards pc ON pc.id = pcs.preview_card_id \

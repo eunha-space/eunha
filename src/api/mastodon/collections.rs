@@ -492,10 +492,11 @@ pub struct CreateCollectionForm {
     pub account_ids: Vec<String>,
 }
 
-async fn resolve_tag(state: &AppState, tag_name: &str) -> AppResult<i64> {
-    crate::tags::find_or_create(&state.db, tag_name)
-        .await?
-        .ok_or_else(|| AppError::Unprocessable("tag_name is invalid".into()))
+/// `Collection#tag_name=`: `Tag.find_or_create_by_names(new_name).first`,
+/// which since Mastodon 5.0.2 skips a hashtag it cannot save (one too long,
+/// say), leaving the collection without a topic.
+async fn resolve_tag(state: &AppState, tag_name: &str) -> AppResult<Option<i64>> {
+    Ok(crate::tags::find_or_create(&state.db, tag_name).await?)
 }
 
 pub async fn create_collection(
@@ -539,7 +540,7 @@ pub async fn create_collection(
     }
 
     let tag_id = match &form.tag_name {
-        Some(t) if !t.trim().is_empty() => Some(resolve_tag(&state, t).await?),
+        Some(t) if !t.trim().is_empty() => resolve_tag(&state, t).await?,
         _ => None,
     };
 
@@ -645,12 +646,13 @@ pub async fn update_collection(
         }
     }
 
+    // A blank name, or one `resolve_tag` skips, clears the tag; no name
+    // leaves it as it is.
     let tag_id = match &form.tag_name {
-        Some(t) if !t.trim().is_empty() => Some(resolve_tag(&state, t).await?),
-        Some(_) => None, // explicit blank clears the tag
-        None => None,    // handled by COALESCE below (leave unchanged)
+        Some(t) if !t.trim().is_empty() => resolve_tag(&state, t).await?,
+        _ => None,
     };
-    let clear_tag = matches!(&form.tag_name, Some(t) if t.trim().is_empty());
+    let clear_tag = form.tag_name.is_some() && tag_id.is_none();
 
     sqlx::query!(
         r#"UPDATE collections SET

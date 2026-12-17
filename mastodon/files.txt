@@ -1,4 +1,4 @@
-# v5.0.0
+# v5.0.2
 app/chewy/accounts_index.rb
 app/chewy/concerns/datetime_clamping_concern.rb
 app/chewy/instances_index.rb
@@ -1724,6 +1724,7 @@ config/initializers/inflections.rb
 config/initializers/json_ld_cid.rb
 config/initializers/json_ld_identity.rb
 config/initializers/json_ld_security.rb
+config/initializers/json_ld_vcdi2.rb
 config/initializers/json_ld_webfinger.rb
 config/initializers/kaminari_config.rb
 config/initializers/linzer.rb

@@ -580,23 +580,29 @@ impl Processor<'_> {
     }
 
     /// `set_fetchable_key!`: the account's keys are the ones the document
-    /// publishes, kept in `keypairs`; the legacy column is cleared.
+    /// publishes, kept in `keypairs` with when they expire and whether they
+    /// were revoked; the legacy column is cleared.
     async fn set_fetchable_key(&self, account_id: i64) -> Result<()> {
         let keys = self.public_keys().await;
         let uris: Vec<String> = keys.iter().map(|key| key.uri.clone()).collect();
         for key in &keys {
             sqlx::query!(
-                r#"INSERT INTO keypairs (account_id, uri, type, public_key, created_at, updated_at)
-                   VALUES ($1, $2, $3, $4, now(), now())
+                r#"INSERT INTO keypairs
+                     (account_id, uri, type, public_key, expires_at, revoked, created_at, updated_at)
+                   VALUES ($1, $2, $3, $4, $5, $6, now(), now())
                    ON CONFLICT (uri) DO UPDATE
                      SET account_id = EXCLUDED.account_id,
                          type = EXCLUDED.type,
                          public_key = EXCLUDED.public_key,
+                         expires_at = EXCLUDED.expires_at,
+                         revoked = EXCLUDED.revoked,
                          updated_at = now()"#,
                 account_id,
                 key.uri,
                 key.kind,
                 key.pem,
+                key.expires_at,
+                key.revoked,
             )
             .execute(&self.state.db)
             .await?;
@@ -644,11 +650,7 @@ impl Processor<'_> {
                     };
                     if id.split('#').next() == Some(self.uri) {
                         if let Some(pem) = key.get("publicKeyPem").and_then(Value::as_str) {
-                            keys.push(RemoteKey {
-                                kind: key_type::RSA,
-                                pem: pem.to_owned(),
-                                uri: id.to_owned(),
-                            });
+                            keys.push(RemoteKey::rsa(pem, id.to_owned()));
                         }
                         continue;
                     }
@@ -680,11 +682,7 @@ impl Processor<'_> {
                 continue;
             }
             if let Some(pem) = key.get("publicKeyPem").and_then(Value::as_str) {
-                keys.push(RemoteKey {
-                    kind: key_type::RSA,
-                    pem: pem.to_owned(),
-                    uri: key_id,
-                });
+                keys.push(RemoteKey::rsa(pem, key_id));
             }
         }
         keys
@@ -711,11 +709,7 @@ impl Processor<'_> {
                         continue;
                     };
                     if id.split('#').next() == Some(self.uri) {
-                        keys.push(RemoteKey {
-                            kind,
-                            pem,
-                            uri: id.to_owned(),
-                        });
+                        keys.push(RemoteKey::multikey(kind, pem, id.to_owned(), value));
                         continue;
                     }
                     id.to_owned()
@@ -737,11 +731,7 @@ impl Processor<'_> {
                 continue;
             }
             if let Some((kind, pem)) = key_from_multikey(key.get("publicKeyMultibase")) {
-                keys.push(RemoteKey {
-                    kind,
-                    pem,
-                    uri: key_id,
-                });
+                keys.push(RemoteKey::multikey(kind, pem, key_id, &key));
             }
         }
         keys
@@ -962,6 +952,51 @@ struct RemoteKey {
     kind: i32,
     pem: String,
     uri: String,
+    /// FEP-521a `expires`; never for a legacy `publicKey`.
+    expires_at: Option<chrono::NaiveDateTime>,
+    /// FEP-521a `revoked`; never for a legacy `publicKey`.
+    revoked: bool,
+}
+
+impl RemoteKey {
+    /// A legacy `publicKey`: `expires_at: nil, revoked: false`.
+    fn rsa(pem: &str, uri: String) -> Self {
+        Self {
+            kind: key_type::RSA,
+            pem: pem.to_owned(),
+            uri,
+            expires_at: None,
+            revoked: false,
+        }
+    }
+
+    /// A FEP-521a `Multikey`, with `expires_at = value['expires'].presence`
+    /// and `revoked = value['revoked'].present?` (Mastodon 5.0.2).
+    fn multikey(kind: i32, pem: String, uri: String, value: &Value) -> Self {
+        Self {
+            kind,
+            pem,
+            uri,
+            expires_at: value.get("expires").and_then(key_expiry),
+            revoked: value.get("revoked").is_some_and(json_ld::is_present),
+        }
+    }
+}
+
+/// The `expires` of a `Multikey` as the `keypairs.expires_at` column takes
+/// it: an XSD dateTime in UTC, or a bare date for its start; anything else
+/// is no expiry, as Rails casts what it cannot read to `nil`.
+fn key_expiry(value: &Value) -> Option<chrono::NaiveDateTime> {
+    let text = value.as_str()?.trim();
+    if let Ok(time) = chrono::DateTime::parse_from_rfc3339(text) {
+        return Some(time.naive_utc());
+    }
+    if let Ok(time) = chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%S%.f") {
+        return Some(time);
+    }
+    chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d")
+        .ok()
+        .and_then(|date| date.and_hms_opt(0, 0, 0))
 }
 
 /// `process_emoji`.
@@ -2071,6 +2106,43 @@ fn key_from_multikey(value: Option<&Value>) -> Option<(i32, String)> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_multikey_carries_its_expiry_and_revocation() {
+        let key = RemoteKey::multikey(
+            key_type::ED25519,
+            String::new(),
+            "https://example.com/users/alice#ed25519-key".into(),
+            &json!({ "expires": "2027-01-02T03:04:05Z", "revoked": "2026-12-01T00:00:00Z" }),
+        );
+        assert_eq!(
+            key.expires_at,
+            chrono::NaiveDate::from_ymd_opt(2027, 1, 2).and_then(|d| d.and_hms_opt(3, 4, 5))
+        );
+        assert!(key.revoked);
+
+        let key = RemoteKey::multikey(
+            key_type::ED25519,
+            String::new(),
+            "https://example.com/users/alice#ed25519-key".into(),
+            &json!({ "expires": "", "revoked": false }),
+        );
+        assert_eq!(key.expires_at, None);
+        assert!(!key.revoked);
+
+        let key = RemoteKey::rsa("pem", "https://example.com/users/alice#main-key".into());
+        assert_eq!((key.expires_at, key.revoked), (None, false));
+    }
+
+    #[test]
+    fn an_unreadable_expiry_is_none() {
+        assert_eq!(key_expiry(&json!("soon")), None);
+        assert_eq!(key_expiry(&json!(1_800_000_000)), None);
+        assert_eq!(
+            key_expiry(&json!("2027-01-02T12:00:00+09:00")),
+            chrono::NaiveDate::from_ymd_opt(2027, 1, 2).and_then(|d| d.and_hms_opt(3, 0, 0))
+        );
+    }
 
     #[test]
     fn an_acct_is_split_like_ruby_splits_it() {

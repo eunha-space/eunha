@@ -1063,6 +1063,8 @@ pub fn requires_user(method: &axum::http::Method, path: &str) -> bool {
         // `Api::V1::CollectionsController`: create, update and destroy.
         "collections" => return method == Method::POST,
         "collections/{id}" => return method != Method::GET,
+        // `Api::V1::Statuses::QuotesController#revoke` (Mastodon 5.0.1).
+        "statuses/{status_id}/quotes/{id}/revoke" => return true,
         _ => {}
     }
     if rest.starts_with("collections/") {
@@ -1083,6 +1085,9 @@ pub fn requires_user(method: &axum::http::Method, path: &str) -> bool {
                 | "mute"
                 | "unmute"
                 | "translate"
+                // `Api::V1::Statuses::InteractionPoliciesController`
+                // (Mastodon 5.0.1).
+                | "interaction_policy"
         );
     }
     if let Some(action) = rest.strip_prefix("accounts/{id}/") {

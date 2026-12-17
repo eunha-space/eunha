@@ -554,6 +554,68 @@ async fn test_an_update_replaces_the_profile() {
     assert_eq!(row.display_name.chars().count(), 2048);
 }
 
+/// A FEP-521a key keeps the actor's `expires` and `revoked`, and an `Update`
+/// that no longer says them sets them back (Mastodon 5.0.2).
+#[tokio::test]
+async fn test_a_multikey_keeps_its_expiry_and_revocation() {
+    let (ctx, server) = spawn_server("actors-key-lifetime").await;
+    let actor = server.actor();
+    let mut document = server.full_actor();
+    document["assertionMethod"][0]["expires"] = json!("2030-01-02T03:04:05Z");
+    document["assertionMethod"][0]["revoked"] = json!("2026-12-01T00:00:00Z");
+    server.remote.put("/users/eve", document);
+    let id = eunha::api::ap::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
+        .await
+        .unwrap();
+
+    let lifetime = async || -> Vec<(String, Option<chrono::NaiveDateTime>, bool)> {
+        sqlx::query_as(
+            "SELECT uri, expires_at, revoked FROM keypairs WHERE account_id = $1 ORDER BY type",
+        )
+        .bind(id)
+        .fetch_all(&ctx.db)
+        .await
+        .unwrap()
+    };
+    let main_key = format!("{actor}#main-key");
+    let ed25519_key = format!("{actor}#ed25519-key");
+    assert_eq!(
+        lifetime().await,
+        vec![
+            (main_key.clone(), None, false),
+            (
+                ed25519_key.clone(),
+                chrono::NaiveDate::from_ymd_opt(2030, 1, 2).and_then(|d| d.and_hms_opt(3, 4, 5)),
+                true
+            ),
+        ]
+    );
+
+    let mut object = server.full_actor();
+    object.as_object_mut().unwrap().remove("@context");
+    let update = json!({
+        "@context": ["https://www.w3.org/ns/activitystreams", "https://w3id.org/security/v1",
+                     "https://w3id.org/security/multikey/v1"],
+        "id": format!("{actor}#updates/1"),
+        "type": "Update",
+        "actor": actor,
+        "object": object,
+    });
+    let resp = ctx
+        .api
+        .post_signed("/inbox", &update, &main_key, &server.private_pem)
+        .await;
+    assert!(resp.status().is_success(), "{}", resp.status());
+    eventually("the key is in use again", async || {
+        lifetime().await
+            == vec![
+                (main_key.clone(), None, false),
+                (ed25519_key.clone(), None, false),
+            ]
+    })
+    .await;
+}
+
 /// An actor WebFinger does not vouch for is never stored: its handle could
 /// be anyone's.
 #[tokio::test]

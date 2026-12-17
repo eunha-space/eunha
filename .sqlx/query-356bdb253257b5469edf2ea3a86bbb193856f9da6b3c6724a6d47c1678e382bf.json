@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO keypairs\n                     (account_id, uri, type, public_key, expires_at, revoked, created_at, updated_at)\n                   VALUES ($1, $2, $3, $4, $5, $6, now(), now())\n                   ON CONFLICT (uri) DO UPDATE\n                     SET account_id = EXCLUDED.account_id,\n                         type = EXCLUDED.type,\n                         public_key = EXCLUDED.public_key,\n                         expires_at = EXCLUDED.expires_at,\n                         revoked = EXCLUDED.revoked,\n                         updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Varchar",
+        "Int4",
+        "Varchar",
+        "Timestamp",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "356bdb253257b5469edf2ea3a86bbb193856f9da6b3c6724a6d47c1678e382bf"
+}

@@ -155,3 +155,75 @@ async fn test_app_tokens_cannot_act_as_a_user() {
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(message, "This method requires an authenticated user");
 }
+
+/// A user who cannot use the account may no longer change who may quote a
+/// post, nor take back a quote of one, as `require_user!` has refused since
+/// Mastodon 5.0.1.
+#[tokio::test]
+async fn test_quote_policy_and_revoking_require_a_functional_user() {
+    let ctx = TestContext::new("gate-quotes").await;
+    let original = ctx
+        .api
+        .post_status(&ctx.bob_token, "bob's original", "public")
+        .await;
+    let original_id = original["id"].as_str().unwrap();
+    let quote: Value = ctx
+        .api
+        .post_json(
+            "/api/v1/statuses",
+            Some(&ctx.alice_token),
+            &json!({
+                "status": "alice's quote",
+                "quoted_status_id": original_id,
+                "visibility": "public",
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let quote_id = quote["id"].as_str().unwrap();
+
+    set_user(&ctx, "disabled = true").await;
+    let policy = ctx
+        .api
+        .put_json(
+            &format!("/api/v1/statuses/{original_id}/interaction_policy"),
+            Some(&ctx.bob_token),
+            &json!({"quote_approval_policy": "nobody"}),
+        )
+        .await;
+    assert_eq!(
+        error(policy).await,
+        (
+            StatusCode::FORBIDDEN,
+            "Your login is currently disabled".into()
+        )
+    );
+    let revoke = ctx
+        .api
+        .post_json(
+            &format!("/api/v1/statuses/{original_id}/quotes/{quote_id}/revoke"),
+            Some(&ctx.bob_token),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(
+        error(revoke).await,
+        (
+            StatusCode::FORBIDDEN,
+            "Your login is currently disabled".into()
+        )
+    );
+
+    set_user(&ctx, "disabled = false").await;
+    let revoke = ctx
+        .api
+        .post_json(
+            &format!("/api/v1/statuses/{original_id}/quotes/{quote_id}/revoke"),
+            Some(&ctx.bob_token),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(revoke.status(), StatusCode::OK);
+}

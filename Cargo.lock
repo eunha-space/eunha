@@ -2236,7 +2236,7 @@ dependencies = [
 
 [[package]]
 name = "eunha"
-version = "0.2.0+mastodon.5.0.0"
+version = "0.2.0+mastodon.5.0.2"
 dependencies = [
  "aes-gcm",
  "anyhow",

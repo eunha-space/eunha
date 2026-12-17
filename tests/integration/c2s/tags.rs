@@ -641,3 +641,51 @@ async fn test_featured_tag_url_is_written_by_username() {
         ))
     );
 }
+
+/// Mastodon 5.0.2 creates no hashtag longer than 512 characters: following
+/// one is refused, and what names it finds no tag, while one already there
+/// is still found.
+#[tokio::test]
+async fn test_a_hashtag_over_the_length_limit_is_not_created() {
+    let ctx = TestContext::new("tag-length-limit").await;
+    let long = "a".repeat(eunha::tags::HASHTAG_LENGTH_LIMIT + 1);
+
+    let resp = ctx
+        .api
+        .post_json(
+            &format!("/api/v1/tags/{long}/follow"),
+            Some(&ctx.alice_token),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        eunha::tags::find_or_create(&ctx.db, &long).await.unwrap(),
+        None
+    );
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM tags WHERE lower(name) = $1")
+        .bind(&long)
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+
+    let fits = "b".repeat(eunha::tags::HASHTAG_LENGTH_LIMIT);
+    assert!(eunha::tags::find_or_create(&ctx.db, &fits)
+        .await
+        .unwrap()
+        .is_some());
+
+    let existing: i64 = sqlx::query_scalar(
+        "INSERT INTO tags (name, display_name, created_at, updated_at) \
+         VALUES ($1, $1, now(), now()) RETURNING id",
+    )
+    .bind(&long)
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    assert_eq!(
+        eunha::tags::find_or_create(&ctx.db, &long).await.unwrap(),
+        Some(existing)
+    );
+}

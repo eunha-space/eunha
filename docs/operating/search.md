@@ -182,7 +182,9 @@ The five indexes are Mastodon's, with the same analyzers and mappings:
     local ones confirmed and approved. The bio is indexed only for a
     discoverable account.
  -  `tags`: listable hashtags, with whether they are reviewed and how many
-    accounts used them in the last week.
+    accounts used them in the last week. A hashtag longer than 512
+    characters, which only one stored before Mastodon 5.0.2 can be, is left
+    out.
  -  `public_statuses`: public posts, not boosts, by accounts that are
     `indexable`.
  -  `statuses`: every post someone here may search, which is their own, ones
@@ -191,9 +193,10 @@ The five indexes are Mastodon's, with the same analyzers and mappings:
     of accounts.
 
 A post's document holds its content warning, its text, its poll options and
-its media descriptions, its hashtags, language and properties (`media`,
-`image`, `video`, `audio`, `poll`, `link`, `embed`, `sensitive`, `reply`,
-`quote`), and in `statuses` the local accounts that may search it.
+its media descriptions, its hashtags (none longer than 512 characters),
+language and properties (`media`, `image`, `video`, `audio`, `poll`, `link`,
+`embed`, `sensitive`, `reply`, `quote`), and in `statuses` the local accounts
+that may search it.
 
 ### Keeping the indexes current
 

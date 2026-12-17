@@ -78,7 +78,10 @@ The keys are the `Multikey`s under `assertionMethod` ([FEP-521a]) and the
 `publicKey`s, at most ten of each, each fetched when it is not embedded under
 the actor's own id. They are stored in `keypairs` by their id, with `type`
 `rsa`, `ed25519` or `ml-dsa-44`, and those the actor no longer publishes are
-deleted. Signatures are checked against a usable RSA key stored under the
+deleted. A `Multikey`'s `expires` is kept in `expires_at` (one that cannot be
+read as a time is none), and `revoked`, if present at all, sets `revoked`;
+each processing writes both again, so a key the actor stops marking is usable
+again. A `publicKey` has neither. An expired or revoked key verifies nothing. Signatures are checked against a usable RSA key stored under the
 signature's key id, then against the legacy `accounts.public_key` of its owner,
 which accounts stored before Mastodon 4.7 still carry. When every key changes
 and the document did not come signed with a key already held, or the `id`

@@ -6,6 +6,16 @@
 
 use sqlx::PgPool;
 
+/// `Tag::HASHTAG_LENGTH_LIMIT` (Mastodon 5.0.2): the longest name a new tag
+/// may have, in characters. Search indexes leave longer ones out
+/// (`Tag.indexable`).
+pub const HASHTAG_LENGTH_LIMIT: usize = 512;
+
+/// `Tag#indexable?`: whether a tag of this name goes into search indexes.
+pub fn indexable(name: &str) -> bool {
+    name.chars().count() <= HASHTAG_LENGTH_LIMIT
+}
+
 /// `normalizes :display_name`: the spelling as written, without what
 /// `HASHTAG_INVALID_CHARS_RE` rejects.
 pub fn display_name(written: &str) -> String {
@@ -19,12 +29,20 @@ pub fn display_name(written: &str) -> String {
 }
 
 /// The id of the tag `written` names (a leading `#` is ignored), creating it
-/// if there is none. `None` when nothing of the name survives normalization.
+/// if there is none. `None` when nothing of the name survives normalization,
+/// or when there is no such tag and the name is longer than
+/// [`HASHTAG_LENGTH_LIMIT`] (`validates :name, length:`, which
+/// `find_or_create_by_names` skips past since Mastodon 5.0.2).
 pub async fn find_or_create(db: &PgPool, written: &str) -> sqlx::Result<Option<i64>> {
     let written = written.trim().trim_start_matches('#');
     let name = crate::search::tags::normalize(written);
     if name.is_empty() {
         return Ok(None);
+    }
+    if !indexable(&name) {
+        return sqlx::query_scalar!("SELECT id FROM tags WHERE lower(name) = lower($1)", name)
+            .fetch_optional(db)
+            .await;
     }
     let display = display_name(written);
     let id = sqlx::query_scalar!(
@@ -52,5 +70,11 @@ mod tests {
     fn keeps_the_spelling_without_invalid_characters() {
         assert_eq!(super::display_name("Café-Rust!"), "CaféRust");
         assert_eq!(super::display_name("日本_語"), "日本_語");
+    }
+
+    #[test]
+    fn counts_the_length_limit_in_characters() {
+        assert!(super::indexable(&"가".repeat(512)));
+        assert!(!super::indexable(&"a".repeat(513)));
     }
 }

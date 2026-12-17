@@ -238,9 +238,11 @@ pub async fn follow_tag(
     let mut tag = set_or_create_tag(&state, &name).await?;
     let tag_id = match tag.id {
         Some(id) => id,
+        // `TagFollow.create!` saving the unsaved tag, which fails its
+        // validation when the name is too long (Mastodon 5.0.2).
         None => crate::tags::find_or_create(&state.db, &name)
             .await?
-            .ok_or(AppError::NotFound)?,
+            .ok_or_else(|| AppError::Unprocessable("Validation failed: Tag is invalid".into()))?,
     };
     tag.id = Some(tag_id);
 
