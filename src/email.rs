@@ -1031,20 +1031,34 @@ impl EmailSender {
         };
         let confirm_url = html_escape(confirm_url);
         let code_url = html_escape(code_url);
+        let acct = html_escape(acct);
+        let code = code_block(code);
+        let text = if ko {
+            format!(
+                "<p>{name}(@{acct}) 님이 새 게시물을 올리면 이메일로 받아 보시겠습니까? \
+                 신청한 화면에 아래 코드를 입력하세요.</p>{code}\
+                 <p>코드는 7일 동안 쓸 수 있습니다. 그 화면을 닫았다면 \
+                 <a href=\"{code_url}\">{code_url}</a>에서 입력하세요.</p>\
+                 <p>또는 <a href=\"{confirm_url}\">{action}</a> 링크를 따라가세요.</p>\
+                 <p>왜 이 메일을 받았는지 모르겠다면 지우셔도 됩니다. 코드를 입력하거나 \
+                 위 링크를 누르지 않으면 구독되지 않습니다.</p>"
+            )
+        } else {
+            format!(
+                "<p>Confirm you'd like to receive emails from {name} (@{acct}) when they \
+                 publish new posts. Enter this code where you signed up:</p>{code}\
+                 <p>The code works for seven days. If you closed that page, enter it at \
+                 <a href=\"{code_url}\">{code_url}</a>.</p>\
+                 <p>Or follow this link: <a href=\"{confirm_url}\">{action}</a></p>\
+                 <p>If you're not sure why you received this email, you can delete it. You \
+                 will not be subscribed if you don't enter the code or click on the link \
+                 above.</p>"
+            )
+        };
         let body = format!(
             "<p><img src=\"{avatar}\" alt=\"\" width=\"64\" height=\"64\"></p>\
-             <h1>{title}</h1>\
-             <p>Confirm you'd like to receive emails from {name} (@{acct}) when they \
-             publish new posts. Enter this code where you signed up:</p>{code}\
-             <p>The code works for seven days. If you closed that page, enter it at \
-             <a href=\"{code_url}\">{code_url}</a>.</p>\
-             <p>Or follow this link: <a href=\"{confirm_url}\">{action}</a></p>\
-             <p>If you're not sure why you received this email, you can delete it. You \
-             will not be subscribed if you don't enter the code or click on the link \
-             above.</p>{footer}",
+             <h1>{title}</h1>{text}{footer}",
             avatar = html_escape(avatar_url),
-            acct = html_escape(acct),
-            code = code_block(code),
             footer = subscription_footer(envelope),
         );
         self.send_with_headers(&envelope.to, &subject, &body, &list_headers(envelope))
@@ -1075,10 +1089,11 @@ impl EmailSender {
             body.push_str(&mailed_status_card(post));
             body.push_str("<hr>");
         }
-        let interact = if posts.len() == 1 {
-            "Interact with this post and discover more like it."
-        } else {
-            "Interact with these posts and discover more."
+        let interact = match (posts.len() == 1, ko) {
+            (true, false) => "Interact with this post and discover more like it.",
+            (true, true) => "이 게시물에 반응하고 비슷한 게시물을 더 찾아보세요.",
+            (false, false) => "Interact with these posts and discover more.",
+            (false, true) => "이 게시물들에 반응하고 더 많은 게시물을 찾아보세요.",
         };
         let create_account = if ko {
             "계정 생성"
@@ -2006,18 +2021,28 @@ fn list_headers(envelope: &SubscriptionEnvelope) -> Vec<(&'static str, String)> 
 /// The footer of `email_subscription_mailer/notification`, which the
 /// confirmation shares.
 fn subscription_footer(envelope: &SubscriptionEnvelope) -> String {
-    let mut footer = format!(
-        "<p><small>You're receiving this email because you opted into email updates \
-         from {name}. Don't want to receive these emails? \
-         <a href=\"{unsubscribe}\">Unsubscribe</a></small></p>\
-         <p><small>Emails are sent from {domain}, a server powered by eunha. To \
-         understand how this server processes your personal data, refer to the \
-         <a href=\"{privacy}\">Privacy Policy</a>.</small></p>",
-        name = html_escape(&envelope.name),
-        unsubscribe = html_escape(&envelope.unsubscribe_url),
-        domain = html_escape(&envelope.domain),
-        privacy = html_escape(&envelope.privacy_policy_url),
-    );
+    let name = html_escape(&envelope.name);
+    let unsubscribe = html_escape(&envelope.unsubscribe_url);
+    let domain = html_escape(&envelope.domain);
+    let privacy = html_escape(&envelope.privacy_policy_url);
+    let mut footer = if envelope.locale.starts_with("ko") {
+        format!(
+            "<p><small>{name} 님의 이메일 업데이트를 신청하셔서 이 메일을 받으셨습니다. \
+             더 받고 싶지 않다면 <a href=\"{unsubscribe}\">구독 해제</a></small></p>\
+             <p><small>이메일은 eunha로 운영되는 서버 {domain}에서 보냅니다. 이 서버가 \
+             개인 정보를 어떻게 처리하는지는 <a href=\"{privacy}\">개인정보처리방침</a>을 \
+             참고하세요.</small></p>"
+        )
+    } else {
+        format!(
+            "<p><small>You're receiving this email because you opted into email updates \
+             from {name}. Don't want to receive these emails? \
+             <a href=\"{unsubscribe}\">Unsubscribe</a></small></p>\
+             <p><small>Emails are sent from {domain}, a server powered by eunha. To \
+             understand how this server processes your personal data, refer to the \
+             <a href=\"{privacy}\">Privacy Policy</a>.</small></p>"
+        )
+    };
     if let Some(text) = &envelope.footer_text {
         footer.push_str(&format!("<p><small>{}</small></p>", html_escape(text)));
     }
@@ -2203,6 +2228,47 @@ mod smtp_tests {
             mail.text
         );
         assert_eq!(mail.header("Auto-Submitted"), None);
+    }
+
+    /// A subscriber who signed up in Korean gets the confirmation, footer
+    /// included, in Korean.
+    #[tokio::test]
+    async fn a_subscription_confirmation_is_in_the_subscribers_language() {
+        let sender = capturing();
+        let envelope = SubscriptionEnvelope {
+            to: "s@example.com".into(),
+            locale: "ko".into(),
+            name: "Alice".into(),
+            domain: "x.test".into(),
+            list_id: "<alice.x.test>".into(),
+            unsubscribe_url: "https://x.test/unsubscribe?token=t".into(),
+            privacy_policy_url: "https://x.test/privacy-policy".into(),
+            footer_text: None,
+        };
+        sender
+            .send_subscription_confirmation(
+                &envelope,
+                "alice",
+                "https://x.test/avatar.png",
+                "012345",
+                "https://x.test/c?t=1",
+                "https://x.test/email_subscriptions/confirmation/code?id=1",
+            )
+            .await
+            .unwrap();
+        let mail = sender.sent().pop().unwrap();
+        assert_eq!(mail.subject, "이메일 주소 확인: 012345");
+        for korean in [
+            "Alice 님으로부터 이메일 업데이트를 받겠습니까?",
+            "Alice(@alice) 님이 새 게시물을 올리면",
+            "코드는 7일 동안 쓸 수 있습니다.",
+            "구독 해제",
+            "개인정보처리방침",
+        ] {
+            assert!(mail.html.contains(korean), "{korean}: {}", mail.html);
+        }
+        assert!(!mail.html.contains("Confirm you'd like"), "{}", mail.html);
+        assert!(!mail.html.contains("Privacy Policy"), "{}", mail.html);
     }
 
     #[test]
