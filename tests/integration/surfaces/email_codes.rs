@@ -211,6 +211,47 @@ async fn test_a_code_proves_only_its_address() {
     assert_eq!(alice_email(&ctx).await["email"], "second@example.com");
 }
 
+/// The settings page takes the code for a changed address from the member
+/// signed in, without the address: a wrong code is refused, and the right one
+/// confirms the address and answers the addresses as they now are.
+#[tokio::test]
+async fn test_the_settings_page_takes_the_code() {
+    let ctx = TestContext::new("email-codes-settings").await;
+    let code = code_in(&change_address(&ctx, "alice.new@example.com").await);
+    let path = "/api/eunha/v1/email/confirmation";
+    let resp = ctx
+        .api
+        .post_json(path, None, &json!({ "code": code }))
+        .await;
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+    let resp = ctx
+        .api
+        .post_json(path, Some(&ctx.alice_token), &json!({ "code": not(&code) }))
+        .await;
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["locked"], false);
+    assert_eq!(alice_email(&ctx).await["email"], "alice@test.invalid");
+
+    // Grouped as one might type it off the mail.
+    let typed = format!("{} {}", &code[..3], &code[3..]);
+    let resp = ctx
+        .api
+        .post_json(path, Some(&ctx.alice_token), &json!({ "code": typed }))
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["email"], "alice.new@example.com");
+    assert!(body["unconfirmed_email"].is_null());
+
+    // Spent with the confirmation.
+    let resp = ctx
+        .api
+        .post_json(path, Some(&ctx.alice_token), &json!({ "code": code }))
+        .await;
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
 /// Five wrong entries spend a code; twenty in a day refuse every code for the
 /// account, a new one included, while the link keeps working.
 #[tokio::test]

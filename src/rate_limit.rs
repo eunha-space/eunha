@@ -293,6 +293,7 @@ impl Facts {
                     | "/auth/setup/code"
                     | "/auth/password/code"
                     | "/email_subscriptions/confirmation/code"
+                    | "/api/eunha/v1/email/confirmation"
             ) || (self.path.starts_with("/api/eunha/v1/accounts/")
                 && self.path.ends_with("/email_subscriptions/confirmation")))
     }

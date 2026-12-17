@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 
 import {
   changeAccountEmail,
+  confirmAccountEmail,
   getAccountEmail,
   SecurityError,
   type AccountEmail,
@@ -15,7 +16,8 @@ import { t } from '@/i18n.tsx'
 
 /**
  * The email half of Mastodon's account settings form: a new address, with the
- * current password, waits for the link mailed to it before it takes effect.
+ * current password, waits for the link mailed to it before it takes effect, or
+ * for the code mailed beside the link, typed in here.
  */
 export function EmailSettings({ token }: { token: string }) {
   const [current, setCurrent] = useState<AccountEmail | null>(null)
@@ -23,6 +25,9 @@ export function EmailSettings({ token }: { token: string }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [saving, setSaving] = useState(false)
+  const [code, setCode] = useState('')
+  const [codeError, setCodeError] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
 
   useEffect(() => {
     getAccountEmail(token)
@@ -41,16 +46,34 @@ export function EmailSettings({ token }: { token: string }) {
       const updated = await changeAccountEmail(token, email, password)
       setCurrent(updated)
       setPassword('')
+      setCode('')
+      setCodeError(null)
       if (updated.unconfirmed_email) {
-        // Devise's `update_needs_confirmation`.
+        // Devise's `update_needs_confirmation`, with the code beside the link.
         toast.success(
-          t({ id: 'eunha.email_settings.we_need_to_verify_your_new', defaultMessage: 'We need to verify your new email address. Please check your email and follow the confirm link to confirm your new email address.' }),
+          t({ id: 'eunha.email_settings.we_need_to_verify_your_new_code', defaultMessage: 'We need to verify your new email address. Please check your email and enter the code from it here, or follow its link.' }),
         )
       }
     } catch (e) {
       toast.error(e instanceof SecurityError ? e.message : t({ id: 'eunha.email_settings.could_not_change_your_email_address', defaultMessage: 'Could not change your email address' }))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const confirm = async () => {
+    setConfirming(true)
+    try {
+      const updated = await confirmAccountEmail(token, code)
+      setCurrent(updated)
+      setEmail(updated.email)
+      setCode('')
+      setCodeError(null)
+      toast.success(t({ id: 'eunha.email_settings.confirmed', defaultMessage: 'Your email address has been confirmed.' }))
+    } catch (e) {
+      setCodeError(e instanceof SecurityError ? e.message : t({ id: 'eunha.email_settings.could_not_confirm', defaultMessage: 'Could not confirm your email address' }))
+    } finally {
+      setConfirming(false)
     }
   }
 
@@ -67,6 +90,39 @@ export function EmailSettings({ token }: { token: string }) {
             { unconfirmed: current.unconfirmed_email, email: current.email },
           )}
         </p>
+      )}
+      {current.unconfirmed_email && (
+        <form
+          noValidate
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void confirm()
+          }}
+        >
+          <div className="min-w-0 flex-1 space-y-1">
+            <Label htmlFor="account-email-code" className="sr-only">
+              {t({ id: 'eunha.email_subscriptions.code.label', defaultMessage: 'Code' })}
+            </Label>
+            <Input
+              id="account-email-code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={9}
+              placeholder={t({ id: 'eunha.email_subscriptions.code.label', defaultMessage: 'Code' })}
+              value={code}
+              aria-invalid={codeError ? true : undefined}
+              onChange={(e) => {
+                setCode(e.target.value)
+                setCodeError(null)
+              }}
+            />
+            {codeError && <p className="text-destructive text-xs">{codeError}</p>}
+          </div>
+          <Button type="submit" size="sm" disabled={confirming || code.trim() === ''}>
+            {t({ id: 'eunha.email_subscriptions.code.action', defaultMessage: 'Confirm' })}
+          </Button>
+        </form>
       )}
       <form
         className="space-y-2"

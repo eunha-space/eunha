@@ -329,3 +329,7 @@ export const changeAccountEmail = (token: string, email: string, currentPassword
     email,
     current_password: currentPassword,
   })
+
+/** The code mailed to the address awaiting confirmation, which confirms it. */
+export const confirmAccountEmail = (token: string, code: string) =>
+  call<AccountEmail>('/api/eunha/v1/email/confirmation', token, 'POST', { code })

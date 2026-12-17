@@ -65,9 +65,9 @@ throttled, as Mastodon's separate streaming server is not.
 `throttle_email_codes/ip` is eunha's own. It counts the six-digit codes eunha
 mails beside each verification link, typed into `/auth/confirmation/code`,
 `/auth/setup/code`, `/auth/password/code`,
-`/email_subscriptions/confirmation/code` or
-`/api/eunha/v1/accounts/:id/email_subscriptions/confirmation`. The wrong codes
-against one account or subscription are capped too, whatever address they
+`/email_subscriptions/confirmation/code`, `/api/eunha/v1/email/confirmation`
+or `/api/eunha/v1/accounts/:id/email_subscriptions/confirmation`. The wrong
+codes against one account or subscription are capped too, whatever address they
 come from; see [accounts](./accounts.md#email-codes).
 
 The counts are kept where Mastodon's `Rails.cache` keeps them, in the

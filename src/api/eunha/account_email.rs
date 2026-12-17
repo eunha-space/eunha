@@ -7,14 +7,17 @@
 //! `User`'s validations, then waits in `unconfirmed_email` until the link
 //! mailed to it (`reconfirmation_instructions`) is followed, and the address
 //! being left is told (`email_changed`), as `send_email_changed_notification`
-//! does with `reconfirmable`.
+//! does with `reconfirmable`. The code mailed beside that link
+//! ([`crate::email_codes`]) can be typed in here instead, by the member who is
+//! signed in, so the settings page confirms the address without a trip to
+//! `/auth/confirmation/code`.
 //!
 //! Mastodon: app/controllers/auth/registrations_controller.rb
 //! Mastodon: app/mailers/user_mailer.rb
 
 use axum::{
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
     Extension, Json, Router,
 };
 use serde::{Deserialize, Serialize};
@@ -28,7 +31,9 @@ use crate::{
 };
 
 pub fn routes() -> Router {
-    Router::new().route("/api/eunha/v1/email", get(show).put(update))
+    Router::new()
+        .route("/api/eunha/v1/email", get(show).put(update))
+        .route("/api/eunha/v1/email/confirmation", post(confirm_code))
 }
 
 #[derive(Debug, Serialize)]
@@ -143,6 +148,64 @@ pub async fn update(
         }
     }
     Ok(Json(load(&state, user_id).await?).into_response())
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ConfirmCode {
+    pub code: Option<String>,
+}
+
+/// POST /api/eunha/v1/email/confirmation: the code mailed to the address
+/// awaiting confirmation, which confirms it as following the link would. A
+/// right code answers the addresses as they now are; anything else `422`,
+/// with `locked` when too many wrong codes hold this account's back. A code
+/// mailed to an address that no longer awaits confirmation is wrong.
+pub async fn confirm_code(
+    state: AppState,
+    auth: Option<Extension<AuthenticatedUser>>,
+    Params(form): Params<ConfirmCode>,
+) -> AppResult<Response> {
+    use crate::email_codes::{self, Outcome, Purpose};
+    let (_, user_id) = signed_in(auth, "write:accounts")?;
+    let outcome = email_codes::check(
+        &state,
+        Purpose::Confirmation,
+        user_id,
+        form.code.as_deref().unwrap_or(""),
+    )
+    .await?;
+    let outcome = match outcome {
+        Outcome::Good { email, .. } => {
+            let awaiting: String = sqlx::query_scalar(
+                "SELECT lower(btrim(COALESCE(NULLIF(unconfirmed_email, ''), email)))
+                   FROM users WHERE id = $1",
+            )
+            .bind(user_id)
+            .fetch_one(&state.db)
+            .await?;
+            if awaiting == email {
+                crate::accounts::confirm_user(&state, user_id, true)
+                    .await
+                    .map_err(AppError::Internal)?;
+                return Ok(Json(load(&state, user_id).await?).into_response());
+            }
+            Outcome::Wrong
+        }
+        other => other,
+    };
+    let locked = outcome == Outcome::Locked;
+    Ok((
+        axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+        Json(serde_json::json!({
+            "error": if locked {
+                "Too many wrong codes"
+            } else {
+                "The code is wrong or has expired"
+            },
+            "locked": locked,
+        })),
+    )
+        .into_response())
 }
 
 /// The validations `User` runs on a changed `email`: presence, Mastodon's

@@ -3239,6 +3239,7 @@ Confirmation, reconfirmation, password reset and email subscription mails carry 
 only a link, which must be followed to prove the address."""
 eunha = """
 Each of those mails also carries a six-digit code, typed into `/auth/setup`, \
+the email settings page (`POST /api/eunha/v1/email/confirmation`), \
 `/auth/confirmation/code`, the page that asked for a reset, \
 `/auth/password/code`, the profile's subscription form \
 (`POST /api/eunha/v1/accounts/:id/email_subscriptions/confirmation`) or \

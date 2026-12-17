@@ -627,11 +627,12 @@ reset, and an [email subscription](./email-subscriptions.md)'s confirmation.
 Mastodon mails only the link. Typing the code does what following the link
 does, on the page the person is already on:
 
-| Mail               | Where the code is typed                                                                                                                      |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Confirmation       | `/auth/setup`, while signed in; `/auth/confirmation/code`, with the address, otherwise (someone who signed up in an app, or changed address) |
-| Password reset     | the page that asked for the reset; `/auth/password/code`, with the address                                                                   |
-| Email subscription | the form on the profile; `/email_subscriptions/confirmation/code?id=…`, which the mail links to                                              |
+| Mail               | Where the code is typed                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Confirmation       | `/auth/setup`, while signed in; `/auth/confirmation/code`, with the address, otherwise (someone who signed up in an app)        |
+| Changed address    | the email settings page (`POST /api/eunha/v1/email/confirmation`), while signed in; `/auth/confirmation/code`, with the address |
+| Password reset     | the page that asked for the reset; `/auth/password/code`, with the address                                                      |
+| Email subscription | the form on the profile; `/email_subscriptions/confirmation/code?id=…`, which the mail links to                                 |
 
 Each mail names the second page, so the code can be typed after the first one
 is closed. The code ends the mail's subject too, so it can be read off a
