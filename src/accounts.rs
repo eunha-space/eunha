@@ -1068,7 +1068,7 @@ pub async fn send_confirmation_instructions(
     let email = state.mailer();
     let sent = if user.reconfirming {
         email
-            .send_reconfirmation_instructions(&user.to, domain, &code, &url, &code_url)
+            .send_reconfirmation_instructions(&user.to, domain, &code, &url, &code_url, &locale)
             .await
     } else {
         email

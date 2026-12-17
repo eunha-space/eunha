@@ -177,7 +177,7 @@ impl EmailSender {
 
     /// `UserMailer#confirmation_instructions` for a pending reconfirmation:
     /// the `reconfirmation_instructions` template, to the new address, with
-    /// the code beside the link.
+    /// the code beside the link, in the user's `locale`.
     pub async fn send_reconfirmation_instructions(
         &self,
         to: &str,
@@ -185,29 +185,45 @@ impl EmailSender {
         code: &str,
         confirm_url: &str,
         code_url: &str,
+        locale: &str,
     ) -> anyhow::Result<()> {
         // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
         // links are on `WEB_DOMAIN`.
         let instance_domain = instance.local_domain.as_str();
         let url = html_escape(confirm_url);
         let code_url = html_escape(code_url);
-        let body = format!(
-            "<h1>Verify email address</h1>\
-             <p>Confirm the new address to change your email. Enter this code:</p>{code}\
-             <p>The code works for two days. If you closed the page that asks for it, enter \
-             it at <a href=\"{code_url}\">{code_url}</a>.</p>\
-             <p>Or <a href=\"{url}\">verify the email address</a> with this link.</p>\
-             <p>If this change wasn't initiated by you, please ignore this email. The email \
-             address for your account won't change until you enter the code or access the \
-             link above.</p>",
-            code = code_block(code),
-        );
-        self.send(
-            to,
-            &format!("eunha: Confirm email for {instance_domain}: {code}"),
-            &body,
-        )
-        .await
+        let block = code_block(code);
+        let (subject, body) = if locale.starts_with("ko") {
+            (
+                format!("eunha: {instance_domain} 이메일 확인: {code}"),
+                format!(
+                    "<h1>이메일 주소 확인</h1>\
+                     <p>이메일 주소를 바꾸려면 새 이메일 주소를 확인해야 합니다. \
+                     아래 코드를 입력하세요.</p>{block}\
+                     <p>코드는 이틀 동안 쓸 수 있습니다. 코드를 입력할 화면을 닫았다면 \
+                     <a href=\"{code_url}\">{code_url}</a>에서 입력하세요.</p>\
+                     <p>또는 <a href=\"{url}\">이메일 주소 확인</a> 링크를 따라가세요.</p>\
+                     <p>요청하지 않으셨다면 이 메일을 무시하세요. 코드를 입력하거나 위 링크로 \
+                     들어가기 전까지 계정의 이메일 주소는 바뀌지 않습니다.</p>"
+                ),
+            )
+        } else {
+            (
+                format!("eunha: Confirm email for {instance_domain}: {code}"),
+                format!(
+                    "<h1>Verify email address</h1>\
+                     <p>Confirm the new address to change your email. Enter this code:</p>\
+                     {block}\
+                     <p>The code works for two days. If you closed the page that asks for it, \
+                     enter it at <a href=\"{code_url}\">{code_url}</a>.</p>\
+                     <p>Or <a href=\"{url}\">verify the email address</a> with this link.</p>\
+                     <p>If this change wasn't initiated by you, please ignore this email. The \
+                     email address for your account won't change until you enter the code or \
+                     access the link above.</p>"
+                ),
+            )
+        };
+        self.send(to, &subject, &body).await
     }
 
     /// Devise's `reset_password_instructions`, in Mastodon's words, with the

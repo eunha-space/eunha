@@ -74,6 +74,30 @@ async fn test_a_new_address_waits_for_its_link() {
     assert!(now["unconfirmed_email"].is_null());
 }
 
+/// The mail to the new address is in the member's language.
+#[tokio::test]
+async fn test_the_reconfirmation_is_in_the_members_language() {
+    let ctx = TestContext::new("email-change-ko").await;
+    sqlx::query("UPDATE users SET locale = 'ko' WHERE account_id = $1")
+        .bind(ctx.alice_id.parse::<i64>().unwrap())
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    let resp = change(
+        &ctx,
+        json!({ "email": "alice.new@example.com", "current_password": PASSWORD }),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let mail = ctx
+        .mail_to("alice.new@example.com", "이메일 확인")
+        .await
+        .expect("the reconfirmation mail, in Korean");
+    assert!(mail.subject.starts_with("eunha: "), "{}", mail.subject);
+    assert!(mail.html.contains("<h1>이메일 주소 확인</h1>"));
+    assert!(mail.html.contains("/auth/confirm?token="));
+}
+
 #[tokio::test]
 async fn test_the_password_and_the_address_are_checked() {
     let ctx = TestContext::new("email-change-refused").await;

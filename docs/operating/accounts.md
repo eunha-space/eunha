@@ -636,7 +636,9 @@ does, on the page the person is already on:
 
 Each mail names the second page, so the code can be typed after the first one
 is closed. The code ends the mail's subject too, so it can be read off a
-notification without opening the mail. The link works as it always has, and
+notification without opening the mail. The confirmation, changed-address and
+password reset mails are written in English and Korean, in the member's
+locale; other locales get English. The link works as it always has, and
 whichever is used spends the other.
 
 A code is good for as long as its link: two days for a confirmation, six
