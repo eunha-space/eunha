@@ -95,6 +95,7 @@ import {
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AnimateEmoji, DisplayName, EmojiHtml, EmojiText } from '@/components/emoji.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
+import { Badge } from '@/components/ui/badge.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import {
   DropdownMenu,
@@ -1520,6 +1521,13 @@ export default function Profile() {
             <div className="text-muted-foreground flex items-center gap-0.5 text-sm">
               <HandleText acct={account.acct} />
               <CopyHandleButton acct={account.acct} />
+              {/* As Mastodon and X show it, beside the handle. Neither side
+                  follows across a block, so a block hides it. */}
+              {signedInOther && rel?.followedBy && !rel.blocking && !rel.blockedBy && (
+                <Badge variant="secondary" className="ml-1">
+                  {t({ id: 'account.follows_you', defaultMessage: 'Follows you' })}
+                </Badge>
+              )}
             </div>
           </div>
           {signedInOther && rel?.muting && (

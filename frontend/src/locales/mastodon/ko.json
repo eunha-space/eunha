@@ -17,6 +17,7 @@
   "account.followers_counter": "{count, plural, other {팔로워 {counter}명}}",
   "account.following": "팔로잉",
   "account.following_counter": "{count, plural, other {팔로잉 {counter}명}}",
+  "account.follows_you": "나를 팔로우",
   "account.media": "미디어",
   "account.menu.copy": "링크 복사하기",
   "account.menu.mention": "멘션",

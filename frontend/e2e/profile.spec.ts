@@ -489,6 +489,36 @@ test('a profile is mentioned or messaged from beside Follow', async ({ page }) =
   await expect(page.getByRole('textbox', { name: 'Write a message' })).toBeFocused()
 })
 
+// A profile says when its account follows you, beside the handle, as
+// Mastodon's does; one that does not says nothing.
+test('a profile that follows you says so beside the handle', async ({ page }) => {
+  let followedBy = true
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: account }),
+  )
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+    route.fulfill({ json: { ...account, id: '1', username: 'alice', acct: 'alice' } }),
+  )
+  await page.route('**/api/v1/accounts/relationships**', (route) =>
+    route.fulfill({ json: [{ ...relationship(false), followed_by: followedBy }] }),
+  )
+  await page.route('**/api/v1/accounts/2/statuses**', (route) =>
+    route.fulfill({ json: [] }),
+  )
+
+  await page.goto('/@bob')
+  await expect(page.getByText('Follows you', { exact: true })).toBeVisible()
+
+  followedBy = false
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Following', exact: true })).toBeVisible()
+  await expect(page.getByText('Follows you', { exact: true })).toHaveCount(0)
+})
+
 test('a blocked profile offers no mention or message', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))

@@ -16,6 +16,7 @@
   "account.followers_counter": "{count, plural, one {{counter} follower} other {{counter} followers}}",
   "account.following": "Following",
   "account.following_counter": "{count, plural, one {{counter} following} other {{counter} following}}",
+  "account.follows_you": "Follows you",
   "account.media": "Media",
   "account.menu.copy": "Copy link",
   "account.menu.mention": "Mention",
