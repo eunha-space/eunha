@@ -187,7 +187,11 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+          // The drawer is the visible screen's height (`dvh`, which follows
+          // Safari's bars, where `h-full` can reach under them), clips to it,
+          // and scrolls its content, which keeps a swipe that reaches the end
+          // of the list from passing to the locked page behind it.
+          className="w-(--sidebar-width) gap-0 overflow-hidden bg-sidebar p-0 text-sidebar-foreground data-[side=left]:h-dvh data-[side=right]:h-dvh [&>button]:hidden [&_[data-sidebar=content]]:overscroll-contain"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -199,7 +203,10 @@ function Sidebar({
             <SheetTitle>Sidebar</SheetTitle>
             <SheetDescription>Displays the mobile sidebar.</SheetDescription>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          {/* Sized by the flex column rather than `h-full`, so the header and
+              footer keep their height and the content between them shrinks
+              to what is left and scrolls. */}
+          <div className="flex min-h-0 w-full flex-1 flex-col">{children}</div>
         </SheetContent>
       </Sheet>
     )

@@ -433,6 +433,44 @@ for (const [name, position] of [['equal', 100], ['higher', 200], ['lower', 10]] 
 
 // The administration has a window of its own: a bar with the way back, every
 // section down the side with what waits in it, and `/admin` the dashboard.
+test('on a phone the sections drawer scrolls to its last page', async ({ page }) => {
+  // Short enough that the drawer's rows overflow it, as they do on any phone.
+  await page.setViewportSize({ width: 390, height: 600 })
+  await signIn(page, ADMINISTRATOR)
+  await page.route('**/api/v1/admin/dashboard', (r) => r.fulfill({ json: {
+    pending_appeals_count: 0, pending_reports_count: 0, pending_tags_count: 0, pending_users_count: 0, pending_server_checks: 0,
+  } }))
+  await page.route('**/api/v1/admin/measures', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/admin/dimensions', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/admin/retention', (r) => r.fulfill({ json: [] }))
+  await page.route(/\/api\/v1\/admin\/action_logs(\?.*)?$/, (r) => r.fulfill({ json: [] }))
+  await page.goto('/admin')
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).click()
+  const drawer = page.locator('[data-slot="sidebar"][data-mobile="true"]')
+  const sections = drawer.getByRole('navigation', { name: 'Administration sections' })
+  await expect(sections.getByRole('link', { name: 'Dashboard' })).toBeVisible()
+
+  // The drawer stays within the screen, and the rows scroll inside it.
+  const box = await drawer.boundingBox()
+  expect(box!.y + box!.height).toBeLessThanOrEqual(600)
+  const content = drawer.locator('[data-sidebar="content"]')
+  const overflow = await content.evaluate((el) => el.scrollHeight - el.clientHeight)
+  expect(overflow).toBeGreaterThan(0)
+
+  // So the last page can be reached and opened, and the theme switch below
+  // the rows is on screen all along.
+  await expect(drawer.getByRole('group', { name: 'Theme' })).toBeInViewport()
+  const last = sections.getByRole('link').last()
+  await last.scrollIntoViewIfNeeded()
+  await expect(last).toBeInViewport()
+  expect(await content.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  const href = await last.getAttribute('href')
+  await last.click()
+  await expect(page).toHaveURL(new RegExp(`${href}$`))
+})
+
 test('the administration opens on the dashboard, with every section beside it', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 })
   await signIn(page, ADMINISTRATOR)
