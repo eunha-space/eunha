@@ -61,9 +61,13 @@ pub async fn index(
     };
 
     let seed = seed(auth.account_id);
-    let locale =
-        super::translations::requested_locale(&state, &auth, &headers, params.lang.as_deref())
-            .await?;
+    let locale = super::translations::requested_locale(
+        &state,
+        auth.user_id,
+        &headers,
+        params.lang.as_deref(),
+    )
+    .await?;
     let request_key = format!("cache:donation_campaign_request:{seed}:{locale}");
 
     if let Some(campaign) = from_cache(&state, &request_key).await {

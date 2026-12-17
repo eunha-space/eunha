@@ -61,6 +61,56 @@ async fn subscribe(ctx: &TestContext, account_id: i64, email: &str) -> reqwest::
         .await
 }
 
+/// `I18n.locale`, as `Localized` picks it: a visitor signed in here, whose
+/// token comes with the request, subscribes in their account's language,
+/// whatever the browser asks for; one signed out, in the browser's.
+#[tokio::test]
+async fn test_a_signed_in_visitor_subscribes_in_their_language() {
+    let ctx = TestContext::new("emailsub-lang").await;
+    let alice = offer(&ctx).await;
+    sqlx::query("UPDATE users SET locale = 'ko' WHERE account_id = $1")
+        .bind(ctx.bob_id.parse::<i64>().unwrap())
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    for (email, token) in [
+        ("signed-in@example.com", Some(ctx.bob_token.as_str())),
+        ("signed-out@example.com", None),
+    ] {
+        let mut request = ctx
+            .api
+            .http
+            .post(
+                ctx.api
+                    .url(&format!("/api/v1/accounts/{alice}/email_subscriptions")),
+            )
+            .header("host", &ctx.api.host)
+            .header("accept-language", "en-US,en;q=0.9")
+            .json(&json!({ "email": email }));
+        if let Some(token) = token {
+            request = request.bearer_auth(token);
+        }
+        assert_eq!(request.send().await.unwrap().status(), StatusCode::OK);
+    }
+    let locales: Vec<(String, String)> =
+        sqlx::query_as("SELECT email, locale FROM email_subscriptions ORDER BY email")
+            .fetch_all(&ctx.db)
+            .await
+            .unwrap();
+    assert_eq!(
+        locales,
+        [
+            ("signed-in@example.com".to_owned(), "ko".to_owned()),
+            ("signed-out@example.com".to_owned(), "en".to_owned()),
+        ]
+    );
+    let mail = ctx
+        .mail_to("signed-in@example.com", "이메일 주소 확인")
+        .await
+        .expect("the confirmation, in Korean");
+    assert!(mail.html.contains("구독 해제"), "{}", mail.html);
+}
+
 async fn token_for(ctx: &TestContext, email: &str) -> String {
     sqlx::query_scalar("SELECT confirmation_token FROM email_subscriptions WHERE email = $1")
         .bind(email)

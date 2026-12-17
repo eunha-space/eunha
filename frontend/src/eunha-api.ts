@@ -1,4 +1,5 @@
 import { t } from '@/i18n.tsx'
+import { getToken } from './auth.ts'
 import type { mastodon } from './masto.ts'
 import { camelize } from '@/lib/camelize.ts'
 // eunha-specific APIs with no Mastodon C2S equivalent. Mastodon has no
@@ -274,12 +275,21 @@ export class SubscribeError extends Error {
   }
 }
 
+/**
+ * Subscribe `email` to an account's posts, with the signed-in account's token
+ * when there is one, as Mastodon's client sends it: the subscription then
+ * keeps that account's language, and otherwise the browser's.
+ */
 export async function subscribeByEmail(accountId: string, email: string): Promise<void> {
+  const token = getToken()
   const res = await fetch(
     `${window.location.origin}/api/v1/accounts/${accountId}/email_subscriptions`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify({ email }),
     },
   )

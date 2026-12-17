@@ -106,7 +106,10 @@ to each confirmed subscriber.
 
 The emails go out through the instance's `[smtp]` settings, from its `from`
 address, in English or, for a subscriber who signed up in Korean, in Korean,
-with Mastodon's Korean strings where it has them. The footer links the privacy
+with Mastodon's Korean strings where it has them. A subscription keeps the
+language it was made in, as Mastodon's `Localized` picks it: `lang`, then the
+language of the account signed in here (the web client sends its token), then
+the browser's `Accept-Language`. The footer links the privacy
 policy, `https://<domain>/privacy-policy` as Mastodon 4.7.2 links it, and
 carries the **additional footer text** an administrator sets on the Email
 newsletters page, Mastodon's `Setting.email_footer_text`.

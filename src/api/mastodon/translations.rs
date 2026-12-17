@@ -67,18 +67,19 @@ pub struct TranslateParams {
     lang: Option<serde_json::Value>,
 }
 
-/// `Localized#requested_locale`: the `lang` parameter, the user's locale, the
+/// `Localized#requested_locale`: the `lang` parameter, the locale of
+/// `user_id` (`current_user`, the token's owner, when there is one), the
 /// `Accept-Language` header, then `I18n.default_locale`.
 pub(crate) async fn requested_locale(
     state: &AppState,
-    auth: &AuthenticatedUser,
+    user_id: Option<i64>,
     headers: &HeaderMap,
     lang: Option<&str>,
 ) -> AppResult<String> {
     if let Some(locale) = lang.and_then(crate::languages::available_locale) {
         return Ok(locale.to_string());
     }
-    if let Some(user_id) = auth.user_id {
+    if let Some(user_id) = user_id {
         let locale = sqlx::query_scalar!("SELECT locale FROM users WHERE id = $1", user_id)
             .fetch_optional(&state.db)
             .await?
@@ -195,7 +196,7 @@ pub async fn translate_status(
     };
 
     let lang = params.lang.as_ref().and_then(|v| v.as_str());
-    let target = requested_locale(&state, &auth, &headers, lang).await?;
+    let target = requested_locale(&state, auth.user_id, &headers, lang).await?;
     let distributable = matches!(status.visibility, vis::PUBLIC | vis::UNLISTED);
 
     let translated =

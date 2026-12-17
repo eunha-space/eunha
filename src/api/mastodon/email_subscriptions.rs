@@ -31,30 +31,6 @@ pub struct CreateForm {
     pub lang: Option<String>,
 }
 
-/// `Localized#requested_locale`, short of a signed-in user's own: `lang`, then
-/// `Accept-Language`, then the default.
-fn requested_locale(lang: Option<&str>, headers: &HeaderMap, default: &str) -> String {
-    use crate::languages::valid_locale;
-    if valid_locale(lang) {
-        return lang.unwrap_or_default().to_string();
-    }
-    let accept = headers
-        .get(axum::http::header::ACCEPT_LANGUAGE)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
-    for tag in accept.split(',') {
-        let tag = tag.split(';').next().unwrap_or("").trim();
-        if valid_locale(Some(tag)) {
-            return tag.to_string();
-        }
-        let primary = tag.split(['-', '_']).next().unwrap_or("");
-        if valid_locale(Some(primary)) {
-            return primary.to_string();
-        }
-    }
-    default.to_string()
-}
-
 /// `create`: subscribe an address to a local account's posts. Mastodon's
 /// `head 404` — an empty body — answers when the feature is off, or the
 /// account cannot be subscribed to.
@@ -62,6 +38,7 @@ pub async fn create(
     state: AppState,
     Path(account_id): Path<i64>,
     headers: HeaderMap,
+    auth: Option<axum::Extension<crate::middleware::AuthenticatedUser>>,
     Params(form): Params<CreateForm>,
 ) -> AppResult<Response> {
     // `set_account`: `Account.local.find`.
@@ -93,11 +70,15 @@ pub async fn create(
     if account.is_unavailable() || !subs::offered_by(&state, account.id).await {
         return Ok(StatusCode::NOT_FOUND.into_response());
     }
-    let locale = requested_locale(
-        form.lang.as_deref(),
+    // `I18n.locale`: the signed-in visitor's own language, when the request
+    // came with their token.
+    let locale = super::translations::requested_locale(
+        &state,
+        auth.and_then(|a| a.0.user_id),
         &headers,
-        state.instance.default_locale(),
-    );
+        form.lang.as_deref(),
+    )
+    .await?;
     match subs::create(
         &state,
         account.id,
@@ -544,19 +525,4 @@ async fn user_page(
             )),
         },
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::requested_locale;
-    use axum::http::HeaderMap;
-
-    #[test]
-    fn locale_comes_from_lang_then_accept_language() {
-        let mut headers = HeaderMap::new();
-        headers.insert("accept-language", "ko-KR,ko;q=0.9".parse().unwrap());
-        assert_eq!(requested_locale(Some("ja"), &headers, "en"), "ja");
-        assert_eq!(requested_locale(None, &headers, "en"), "ko");
-        assert_eq!(requested_locale(None, &HeaderMap::new(), "de"), "de");
-    }
 }

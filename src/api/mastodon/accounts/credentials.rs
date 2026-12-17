@@ -857,7 +857,7 @@ pub async fn get_preferences(
     // `I18n.locale`, as `Localized#set_locale` chose it for this request.
     let request_locale = crate::api::mastodon::translations::requested_locale(
         &state,
-        &auth,
+        auth.user_id,
         &headers,
         params.lang.as_deref(),
     )

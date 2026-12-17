@@ -543,7 +543,8 @@ pub async fn get_dimensions(
     let locale = {
         let lang = body.params.get("lang").and_then(Value::as_str);
         let locale =
-            super::super::translations::requested_locale(&state, &auth, &headers, lang).await?;
+            super::super::translations::requested_locale(&state, auth.user_id, &headers, lang)
+                .await?;
         if locale == "ko" {
             crate::locale::Locale::Ko
         } else {
