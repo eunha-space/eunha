@@ -31,9 +31,6 @@ test('about renders only the sections the instance actually publishes', async ({
   await expect(facts.getByText('Signing up')).toBeVisible()
   await expect(facts.getByText('By invitation only')).toBeVisible()
   await expect(facts.getByText('4 people in the last month')).toBeVisible()
-  // Languages by name, not by code.
-  await expect(facts.getByText('Korean, English')).toBeVisible()
-  await expect(facts.getByText('Languages', { exact: true })).toBeVisible()
   await expect(facts.getByRole('link', { name: 'admin@example.invalid' })).toBeVisible()
   // The build by its commit alone, not the version string.
   await expect(page.getByText('(compatible; Mastodon')).toHaveCount(0)
@@ -48,6 +45,8 @@ test('about renders only the sections the instance actually publishes', async ({
   await expect(page.getByRole('heading', { name: 'Rules' })).toHaveCount(0)
   // No contact account was returned, so there is nobody to name.
   await expect(page.getByText(/Run by/)).toHaveCount(0)
+  // The instance's languages are left off: eunha lists only its default one.
+  await expect(page.getByText('Korean, English')).toHaveCount(0)
 })
 
 // With the provider as the only way in, no one signs up here, invited or not,
@@ -78,8 +77,6 @@ test('about links the policy documents when an instance has them', async ({ page
           urls: { terms_of_service: 'https://example.invalid/terms-of-service' },
         },
         registrations: { enabled: true, approval_required: true },
-        // eunha lists only its default language.
-        languages: ['ko'],
         rules: [{ id: '1', text: 'Be decent to each other.' }],
       },
     }),
@@ -99,9 +96,6 @@ test('about links the policy documents when an instance has them', async ({ page
   await expect(
     page.locator('dl').getByText('Open, each account reviewed'),
   ).toBeVisible()
-  // One language, so the label is singular.
-  await expect(page.locator('dl').getByText('Language', { exact: true })).toBeVisible()
-  await expect(page.locator('dl').getByText('Korean', { exact: true })).toBeVisible()
   await expect(page.getByText('Be decent to each other.')).toBeVisible()
 
   await page.getByRole('link', { name: 'Terms of service' }).click()

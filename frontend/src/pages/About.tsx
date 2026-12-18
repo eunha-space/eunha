@@ -10,7 +10,6 @@ import { PageHeader } from '@/components/page-header.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
-import { postLanguageName } from '@/lib/post-language.ts'
 import { signUpThroughProviderOnly } from '@/lib/server-meta.ts'
 import { TextSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -95,7 +94,7 @@ export default function About() {
     )
   }
 
-  const { registrations, contact, languages, usage, rules, sourceUrl } = instance
+  const { registrations, contact, usage, rules, sourceUrl } = instance
   const activeMonth = usage?.users?.activeMonth
   // Mastodon 4.4 added `urls.terms_of_service`; masto's types predate it.
   const urls = instance.configuration?.urls as { termsOfService?: string | null } | undefined
@@ -133,17 +132,6 @@ export default function About() {
             {typeof activeMonth === 'number' && (
               <Fact label={t({ id: 'eunha.about.active', defaultMessage: 'Active' })}>
                 {t({ id: 'eunha.about.active_month_count', defaultMessage: '{count, plural, one {# person} other {# people}} in the last month' }, { count: activeMonth })}
-              </Fact>
-            )}
-            {!!languages?.length && (
-              <Fact label={t(
-                  {
-                    id: 'eunha.about.language_count',
-                    defaultMessage: '{count, plural, one {Language} other {Languages}}',
-                  },
-                  { count: languages.length },
-                )}>
-                {languages.map(postLanguageName).join(', ')}
               </Fact>
             )}
             {contact?.email && (
