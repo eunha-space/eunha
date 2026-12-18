@@ -136,7 +136,13 @@ export default function About() {
               </Fact>
             )}
             {!!languages?.length && (
-              <Fact label={t({ id: 'eunha.about.languages', defaultMessage: 'Languages' })}>
+              <Fact label={t(
+                  {
+                    id: 'eunha.about.language_count',
+                    defaultMessage: '{count, plural, one {Language} other {Languages}}',
+                  },
+                  { count: languages.length },
+                )}>
                 {languages.map(postLanguageName).join(', ')}
               </Fact>
             )}

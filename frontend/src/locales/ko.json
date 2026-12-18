@@ -12,7 +12,7 @@
   "eunha.about.active_month_count": "지난 한 달 {count}명",
   "eunha.about.contact": "연락처",
   "eunha.about.hosted_by": "호스팅",
-  "eunha.about.languages": "언어",
+  "eunha.about.language_count": "{count, plural, other {언어}}",
   "eunha.about.rules": "규칙",
   "eunha.about.run_by_acct": "운영자 · @{acct}",
   "eunha.about.running_eunha": "eunha {commit} 실행 중",

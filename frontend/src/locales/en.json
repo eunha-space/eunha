@@ -163,7 +163,7 @@
   "eunha.about.active_month_count": "{count, plural, one {# person} other {# people}} in the last month",
   "eunha.about.contact": "Contact",
   "eunha.about.hosted_by": "Hosted by",
-  "eunha.about.languages": "Languages",
+  "eunha.about.language_count": "{count, plural, one {Language} other {Languages}}",
   "eunha.about.rules": "Rules",
   "eunha.about.run_by_acct": "Run by · @{acct}",
   "eunha.about.running_eunha": "running eunha {commit}",
