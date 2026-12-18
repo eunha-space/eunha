@@ -154,9 +154,14 @@ pub async fn signup_get(
     headers: axum::http::HeaderMap,
 ) -> Response {
     // `check_enabled_registrations`: with `omniauth_only?` no one signs up
-    // here, invite or not, so the form is not offered at all.
+    // here, invite or not, so the form is not offered at all: Rails'
+    // `redirect_to root_path`, a 302.
     if instance.oidc.only() {
-        return Redirect::to("/").into_response();
+        return (
+            axum::http::StatusCode::FOUND,
+            [(axum::http::header::LOCATION, "/")],
+        )
+            .into_response();
     }
     // Someone with only the link may paste the whole of it.
     let invite = invite_code_from(q.invite.as_deref().unwrap_or(""));
