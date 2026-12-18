@@ -323,6 +323,11 @@ Limited federation mode federates only with the domains on the allow list
  -  `/api/v1/instance/*` needs a user too, and the peers, peer search and
     activity APIs answer 404;
  -  `/api/v2/instance` says `"limited_federation": true`;
+ -  nothing is delivered to a domain off the allow list, not even to the
+    followers an account here had there before the switch: unlike Mastodon,
+    which leaves those to `eunha domains purge --limited-federation-mode`,
+    eunha keeps them and sends them nothing, and turning the mode off again
+    sends to them once more;
  -  taking a domain off the allow list suspends its accounts at once, then
     deletes them.
 

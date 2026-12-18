@@ -154,6 +154,38 @@ pub fn host_matches(host: &str, blocked: &[String]) -> bool {
         .any(|parent| ojak::origin::host_within(host, parent))
 }
 
+/// The domains an instance in limited federation mode still delivers to,
+/// those on the allow list, normalised as `DomainAllow.rule_for` normalises
+/// them; `None` outside the mode, when no domain is held back for want of an
+/// allow. Mastodon has no such check in its delivery: it leaves the accounts
+/// of a domain it does not allow to `tootctl domains purge
+/// --limited-federation-mode`, and delivers to whatever followers are left.
+/// eunha keeps them and stops sending to them, so that turning the mode off
+/// again resumes delivery. A failed lookup allows nothing.
+pub async fn delivery_allow_list(state: &AppState) -> Option<std::collections::HashSet<String>> {
+    if !state.instance.limited_federation_mode {
+        return None;
+    }
+    Some(
+        sqlx::query_scalar!("SELECT domain FROM domain_allows ORDER BY id ASC")
+            .fetch_all(&state.db)
+            .await
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|domain| rule_domain(domain))
+            .collect(),
+    )
+}
+
+/// True if the inbox URL's server is on `allowed`, matched exactly, as
+/// `DomainAllow.allowed?` matches an account's domain: a subdomain of an
+/// allowed domain, or the same host at another port, is not allowed.
+pub fn inbox_allowed(inbox_url: &str, allowed: &std::collections::HashSet<String>) -> bool {
+    inbox_domain(inbox_url)
+        .and_then(|domain| rule_domain(&domain))
+        .is_some_and(|domain| allowed.contains(&domain))
+}
+
 /// True if the inbox URL's server is covered by any of the `blocked` domains,
 /// as `DomainBlock.rule_for` covers an account's domain: the host with the
 /// port it is reached at when that is not the scheme's own, so a block on
@@ -226,6 +258,25 @@ mod tests {
             crate::moderation::signup::domain_variants("a.example.com:8080"),
             ["a.example.com:8080", "example.com:8080", "com:8080"]
         );
+    }
+
+    #[test]
+    fn inbox_allowed_matches_exactly() {
+        let allowed: std::collections::HashSet<String> =
+            ["friend.example".to_owned(), "port.example:8443".to_owned()].into();
+        assert!(inbox_allowed("https://friend.example/inbox", &allowed));
+        assert!(inbox_allowed(
+            "https://FRIEND.example/users/a/inbox",
+            &allowed
+        ));
+        assert!(inbox_allowed("https://port.example:8443/inbox", &allowed));
+        assert!(!inbox_allowed("https://a.friend.example/inbox", &allowed));
+        assert!(!inbox_allowed(
+            "https://friend.example:8443/inbox",
+            &allowed
+        ));
+        assert!(!inbox_allowed("https://port.example/inbox", &allowed));
+        assert!(!inbox_allowed("garbage", &allowed));
     }
 
     #[test]

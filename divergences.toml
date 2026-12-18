@@ -2459,6 +2459,27 @@ since = "5.0.3"
 reviewed_for = "5.0.3"
 
 [[divergence]]
+id = "no-delivery-off-the-allow-list"
+kind = "behaviour"
+summary = "In limited federation mode nothing is delivered to a domain off the allow list"
+mastodon = """
+Delivery does not look at the allow list. An instance switched to limited \
+federation mode keeps sending posts to the followers it already has on other \
+domains until `tootctl domains purge --limited-federation-mode` deletes \
+those accounts."""
+eunha = """
+In limited federation mode every delivery to an inbox whose server is not on \
+the allow list, matched exactly, is dropped before it is queued. The accounts \
+there are kept, and turning the mode off again delivers to them once more."""
+why = """
+An instance switched to limited federation mode by a host that runs no purge \
+would otherwise go on publishing to every server it federated with before, \
+which is what the mode is chosen to stop."""
+evidence = "tests/integration/c2s/limited_federation.rs"
+since = "5.0.3"
+reviewed_for = "5.0.3"
+
+[[divergence]]
 id = "quote-of-a-post-not-for-everyone-rejected"
 kind = "behaviour"
 summary = "Refuses to quote someone else's private post with a 422, rather than failing"

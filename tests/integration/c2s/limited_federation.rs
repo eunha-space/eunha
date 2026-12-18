@@ -1,6 +1,6 @@
 //! The API under limited federation mode and
-//! `disallow_unauthenticated_api_access`: who may call it, what it hides, and
-//! what taking a domain off the allow list does.
+//! `disallow_unauthenticated_api_access`: who may call it, what it hides, where
+//! it delivers, and what taking a domain off the allow list does.
 
 use reqwest::StatusCode;
 use serde_json::{json, Value};
@@ -261,5 +261,93 @@ async fn unallowing_a_domain_deletes_its_accounts() {
             i64::from(!limited_mode),
             "limited: {limited_mode}"
         );
+    }
+}
+
+/// In limited federation mode an activity goes only to the inboxes of
+/// servers on the allow list, matched exactly: a follower who stayed on
+/// another server is kept but sent nothing. Outside the mode both are sent
+/// it.
+#[tokio::test]
+async fn limited_federation_delivers_only_to_the_allow_list() {
+    for limited_mode in [true, false] {
+        let ctx = TestContext::with_instance("lf-delivery", |instance| {
+            instance.limited_federation_mode = limited_mode
+        })
+        .await;
+        let alice_id: i64 = ctx.alice_id.parse().unwrap();
+        sqlx::query(
+            "INSERT INTO domain_allows (domain, created_at, updated_at)
+             VALUES ('friend.invalid', now(), now())",
+        )
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+        for (username, domain) in [
+            ("amy", "friend.invalid"),
+            ("bea", "sub.friend.invalid"),
+            ("nina", "stranger.invalid"),
+        ] {
+            let id = eunha::snowflake::next_id();
+            let uri = format!("https://{domain}/users/{username}");
+            sqlx::query(
+                r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri,
+                                         inbox_url, outbox_url, protocol, created_at, updated_at)
+                   VALUES ($1, $2, $3, $2, '', $4, $4, $4 || '/inbox', $4 || '/outbox', 1,
+                           now(), now())"#,
+            )
+            .bind(id)
+            .bind(username)
+            .bind(domain)
+            .bind(&uri)
+            .execute(&ctx.db)
+            .await
+            .unwrap();
+            sqlx::query(
+                "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
+                 VALUES ($1, $2, $3, now(), now())",
+            )
+            .bind(eunha::snowflake::next_id())
+            .bind(id)
+            .bind(alice_id)
+            .execute(&ctx.db)
+            .await
+            .unwrap();
+        }
+
+        let actor = format!("https://{}/users/alice", ctx.domain);
+        eunha::federation::delivery::fanout_to_followers(
+            &ctx.state,
+            json!({
+                "@context": "https://www.w3.org/ns/activitystreams",
+                "id": format!("{actor}#delivery-test"),
+                "type": "Update",
+                "actor": actor,
+                "object": actor,
+            }),
+            alice_id,
+            format!("{actor}#main-key"),
+        )
+        .await
+        .unwrap();
+        let mut inboxes: Vec<String> = sqlx::query_scalar(
+            "SELECT payload->>'inbox' FROM eunha.ojak_queue
+             WHERE queue IN ('delivery', 'delivery-priority')
+               AND payload->'activity'->>'id' LIKE '%#delivery-test'",
+        )
+        .fetch_all(&ctx.db)
+        .await
+        .unwrap();
+        inboxes.sort();
+        let expected: Vec<&str> = if limited_mode {
+            vec!["https://friend.invalid/users/amy/inbox"]
+        } else {
+            vec![
+                "https://friend.invalid/users/amy/inbox",
+                "https://stranger.invalid/users/nina/inbox",
+                "https://sub.friend.invalid/users/bea/inbox",
+            ]
+        };
+        assert_eq!(inboxes, expected, "limited: {limited_mode}");
     }
 }

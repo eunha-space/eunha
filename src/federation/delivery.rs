@@ -976,14 +976,21 @@ async fn enqueue(
     let actor_account_id = signing_account_id(state, &key_id).await?;
 
     // Never deliver to domains we've defederated (admin domain block at suspend
-    // severity), even for direct sends like consent replies and mentions.
+    // severity), even for direct sends like consent replies and mentions; nor,
+    // in limited federation mode, to a domain off the allow list.
     let suspended = crate::federation::moderation::suspended_domains(state).await;
+    let allowed = crate::federation::moderation::delivery_allow_list(state).await;
     let mut inboxes = inboxes
         .into_iter()
         .filter(|s| !s.is_empty())
         .filter(|inbox| {
             if crate::federation::moderation::inbox_suspended(inbox, &suspended) {
                 tracing::debug!(inbox, "skipping delivery to suspended domain");
+                false
+            } else if allowed.as_ref().is_some_and(|allowed| {
+                !crate::federation::moderation::inbox_allowed(inbox, allowed)
+            }) {
+                tracing::debug!(inbox, "skipping delivery to a domain off the allow list");
                 false
             } else {
                 true
