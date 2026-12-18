@@ -243,6 +243,34 @@ test('open registrations hide the invite pages and their links', async ({ page }
   await expect(page).toHaveURL(/\/$/)
 })
 
+test('sign-up through the provider only hides the invite pages and their links', async ({ page }) => {
+  // What the server writes into the page with `OMNIAUTH_ONLY`, which the dev
+  // server's page lacks.
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.head) return
+      const meta = document.createElement('meta')
+      meta.name = 'sign-up-through-provider-only'
+      meta.content = 'true'
+      document.head.append(meta)
+      observer.disconnect()
+    }).observe(document, { childList: true, subtree: true })
+  })
+  await signIn(page)
+  await page.route('**/api/v2/instance', r => r.fulfill({ json: {
+    ...instance, registrations: { enabled: false, approval_required: false, reason_required: false },
+  } }))
+  await page.route('**/api/v1/invites', r => r.fulfill({ json: [invite] }))
+  await page.goto('/about')
+  await expect(page.getByRole('heading', { name: 'Example' }).first()).toBeVisible()
+  await expect(page.locator('aside').getByRole('link', { name: 'Administration' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Invite people|Your invites|invite tree/ })).toHaveCount(0)
+  await page.goto('/invites')
+  await expect(page).toHaveURL(/\/$/)
+  await page.goto('/invite-tree')
+  await expect(page).toHaveURL(/\/$/)
+})
+
 test('member sharing preserves grant batches and copying does not consume links', async ({ page, context }, testInfo) => {
   await signIn(page, 0)
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])

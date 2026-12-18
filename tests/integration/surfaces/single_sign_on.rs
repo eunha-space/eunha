@@ -704,6 +704,55 @@ async fn test_the_sign_in_pages_offer_the_provider() {
         "signed up: {}",
         signup.status()
     );
+
+    // Not even with an invite good for use: `allowed_registration?` holds
+    // `omniauth_only?` against the invite too, so the sign-up form sends the
+    // browser home and the apps' invite lookup is refused.
+    let code: String = sqlx::query_scalar(
+        "INSERT INTO invites (code, user_id, created_at, updated_at)
+         VALUES ('onlyinvite', (SELECT id FROM users WHERE account_id = $1), now(), now())
+         RETURNING code",
+    )
+    .bind(only.alice_id.parse::<i64>().unwrap())
+    .fetch_one(&only.db)
+    .await
+    .unwrap();
+    let form = only
+        .api
+        .get(&format!("/auth/signup?invite={code}"), None)
+        .await;
+    assert_eq!(form.status(), StatusCode::FOUND);
+    assert_eq!(form.headers()["location"], "/");
+    let lookup = only.api.get(&format!("/invite/{code}.json"), None).await;
+    assert_eq!(lookup.status(), StatusCode::FORBIDDEN);
+    let invited = only
+        .sign_up(&serde_json::json!({
+            "username": "invited",
+            "email": "invited@example.com",
+            "password": "a-long-password-1",
+            "agreement": true,
+            "locale": "en",
+            "invite_code": code,
+        }))
+        .await;
+    assert!(
+        !invited.status().is_success(),
+        "signed up with an invite: {}",
+        invited.status()
+    );
+    // Without `only`, the same invite opens the form.
+    let (inviter, _) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "inviter", "inviter@test.invalid").await;
+    sqlx::query(
+        "INSERT INTO invites (code, user_id, created_at, updated_at)
+         VALUES ('pagesinvite', (SELECT id FROM users WHERE account_id = $1), now(), now())",
+    )
+    .bind(inviter)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let form = ctx.api.get("/auth/signup?invite=pagesinvite", None).await;
+    assert_eq!(form.status(), StatusCode::OK);
 }
 
 #[tokio::test]

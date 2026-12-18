@@ -198,6 +198,12 @@ local expiry also removes links from the count. Navigation and failed refreshes
 retain the last successfully loaded availability for the signed-in account,
 so the entry does not disappear while checking again.
 
+No one sees the entry, staff included, while an invite would admit no one:
+with open registrations, where anyone may sign up without one, and with
+[single sign-on](./single-sign-on.md) as the only way in (`only`), where no
+one signs up here at all. The about page's invite links and the invite and
+invite tree pages go too.
+
 When registrations are open — anyone may sign up and no approval is needed —
 an invite admits no one who could not join anyway, so the web client hides
 **Invite people** for everyone, staff included, along with the About page's

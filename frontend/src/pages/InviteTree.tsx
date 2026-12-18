@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
-import { useOpenRegistrations } from '../hooks/use-open-registrations.ts'
+import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
 
 const ROOT_REASONS = {
   get no_recorded_inviter() { return t({ id: 'eunha.invite_tree.no_inviter_recorded', defaultMessage: 'No inviter recorded' }) },
@@ -327,9 +327,10 @@ function InviteTreePage() {
   )
 }
 
-// With open registrations the page is hidden, and its address goes home.
+// While invites admit no one (open registrations, or the provider as the only
+// way in), the page is hidden, and its address goes home.
 export default function InviteTree() {
-  const openRegistrations = useOpenRegistrations()
-  if (openRegistrations) return <Navigate to="/" replace />
+  const invitesAdmit = useInvitesAdmit()
+  if (invitesAdmit === false) return <Navigate to="/" replace />
   return <InviteTreePage />
 }

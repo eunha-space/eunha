@@ -68,8 +68,13 @@ site, where the web client signs itself in with the session (see
 to `/auth/setup`.
 
 With `only`, the button is all the pages show, and nobody signs up here, by
-the form or the API. With `one_click` as well, signing in skips the page
-and goes straight to the provider, as Mastodon's web client does.
+the form or the API, not even with an invite: the sign-up page sends the
+browser to `/`, and an app's lookup of an invite code answers 403, as
+Mastodon's `allowed_registration?` has them. The web client offers no
+invites then, as with open registrations: the rail's **Invite people**, the
+about page's links, and the invite and invite tree pages are hidden. With
+`one_click` as well, signing in skips the page and goes straight to the
+provider, as Mastodon's web client does.
 
 `only` also refuses passwords, which Mastodon only hides: a password signs
 in, at the account pages or the authorization page, only an account whose

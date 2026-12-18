@@ -24,3 +24,12 @@ export function trendsEnabled(): boolean {
 export function directoryHasPeople(signedIn: boolean): boolean {
   return meta(signedIn ? 'directory-has-people' : 'directory-for-visitors') === 'true'
 }
+
+/**
+ * Whether the provider is the only way in (`OMNIAUTH_ONLY`), so no one signs
+ * up here, not even with an invite. A page without it (the dev server's)
+ * counts as not.
+ */
+export function signUpThroughProviderOnly(): boolean {
+  return meta('sign-up-through-provider-only') === 'true'
+}

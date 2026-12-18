@@ -35,7 +35,7 @@ import {
 } from '@/components/ui/select.tsx'
 import { SectionSkeleton } from '@/components/skeletons.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
-import { useOpenRegistrations } from '../hooks/use-open-registrations.ts'
+import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
 
 const MAX_USES = {
   get '0'() { return t({ id: 'eunha.invites.unlimited_uses', defaultMessage: 'Unlimited uses' }) },
@@ -557,9 +557,11 @@ function InvitesPage() {
   )
 }
 
-// With open registrations the page is hidden, and its address goes home.
+// While an invite admits no one it could not (open registrations) or no one
+// at all (the provider is the only way in), the page is hidden, and its
+// address goes home.
 export default function Invites() {
-  const openRegistrations = useOpenRegistrations()
-  if (openRegistrations) return <Navigate to="/" replace />
+  const invitesAdmit = useInvitesAdmit()
+  if (invitesAdmit === false) return <Navigate to="/" replace />
   return <InvitesPage />
 }

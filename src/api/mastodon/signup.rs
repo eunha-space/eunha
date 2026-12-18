@@ -117,9 +117,13 @@ async fn invite_show(
     if validate_invite(state, code).await.is_err() {
         return Err(AppError::UnauthorizedMsg("This invite is not valid".into()));
     }
-    // `allowed_registration?`: the invite is good, so only an IP block on
-    // signing up (or a full instance, as for every sign-up here) refuses.
-    if !state.growth_limits.registrations() || crate::remote_ip::sign_up_blocked(state, ip).await {
+    // `allowed_registration?`: the invite is good, so only `omniauth_only?`,
+    // an IP block on signing up (or a full instance, as for every sign-up
+    // here) refuses.
+    if instance.oidc.only()
+        || !state.growth_limits.registrations()
+        || crate::remote_ip::sign_up_blocked(state, ip).await
+    {
         return Err(AppError::Forbidden);
     }
     Ok(Json(serde_json::json!({
@@ -149,6 +153,11 @@ pub async fn signup_get(
     Query(q): Query<SignUpQuery>,
     headers: axum::http::HeaderMap,
 ) -> Response {
+    // `check_enabled_registrations`: with `omniauth_only?` no one signs up
+    // here, invite or not, so the form is not offered at all.
+    if instance.oidc.only() {
+        return Redirect::to("/").into_response();
+    }
     // Someone with only the link may paste the whole of it.
     let invite = invite_code_from(q.invite.as_deref().unwrap_or(""));
     let accept_lang = headers.get("accept-language").and_then(|v| v.to_str().ok());

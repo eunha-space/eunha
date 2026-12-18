@@ -50,7 +50,7 @@ import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useAvailableInvites } from '../hooks/use-available-invites.ts'
 import { useUnreadConversations } from '../hooks/use-unread-conversations.ts'
 import { useHasScheduled } from '../hooks/use-has-scheduled.ts'
-import { useOpenRegistrations } from '../hooks/use-open-registrations.ts'
+import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
 import { useUnreadNotifications } from '../hooks/use-unread-notifications.ts'
 import {
   Sidebar,
@@ -194,7 +194,7 @@ export function useNav(
 ): Nav {
   const intl = useIntl()
   const t = intl.formatMessage
-  const openRegistrations = useOpenRegistrations()
+  const invitesAdmit = useInvitesAdmit()
   // The rail lists the places you read. On Mastodon that middle section is
   // custom feeds. eunha also links home and local timelines, which were a
   // tab strip inside the column — a leftover
@@ -262,8 +262,9 @@ export function useNav(
       { to: '/about', icon: Info, label: t(messages.about) },
       // Shown only while there are invites to give, with their count.
       // With open registrations an invite admits no one who could not sign
-      // up anyway, so the entry goes, for staff too.
-      ...(openRegistrations !== true && (invites.hasAvailable || moderation.length > 0) ? [{
+      // up anyway, and with the provider as the only way in it admits no
+      // one at all, so the entry goes, for staff too.
+      ...(invitesAdmit !== false && (invites.hasAvailable || moderation.length > 0) ? [{
         to: '/invites', icon: Ticket,
         label: t(messages.invitePeople), inviteCount: invites.count,
       }] : []),

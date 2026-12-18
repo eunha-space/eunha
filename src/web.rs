@@ -696,6 +696,13 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
     head.push_str(&format!(
         r#"<meta name="directory-for-visitors" content="{for_visitors}" />"#
     ));
+    // `OMNIAUTH_ONLY`: no one signs up here, not even with an invite (it is
+    // part of `allowed_registration?`), so the rail and the about page offer
+    // no invites, as with open registrations.
+    head.push_str(&format!(
+        r#"<meta name="sign-up-through-provider-only" content="{}" />"#,
+        state.instance.oidc.only()
+    ));
     let favicon = crate::site_uploads::find(state, "favicon")
         .await
         .ok()
