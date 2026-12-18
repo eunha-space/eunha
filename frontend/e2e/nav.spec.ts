@@ -218,11 +218,13 @@ test('in limited federation mode, the federated feed is offered nowhere', async 
   expect(asked.some((url) => /timelines\/public(?!\?.*local=true)/.test(url))).toBe(false)
 
   await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
   await expect(sidebar.getByRole('link', { name: 'Local' })).toBeVisible()
   await expect(sidebar.getByRole('link', { name: 'Federated' })).toHaveCount(0)
 
   await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
   await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
   const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
   await drawer.getByRole('button', { name: 'More places' }).click()
