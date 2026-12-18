@@ -92,6 +92,27 @@ test('the advanced layout is opt-in and remembers its panes', async ({ page }) =
   await expect(page.getByRole('menuitem')).toContainText(['Local'])
 })
 
+// In limited federation mode the federated feed is offered nowhere, so the
+// advanced layout neither offers it as a column nor shows one stored earlier.
+test('in limited federation mode, the advanced layout has no federated column', async ({ page }) => {
+  await signedIn(page)
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:panes', 'on')
+    localStorage.setItem('eunha:panes:list', JSON.stringify(['home', 'public']))
+  })
+  await page.route('**/api/v2/instance', (r) => r.fulfill({
+    json: {
+      domain: 'community.example', title: 'Community', icon: [], registrations: { enabled: false },
+      configuration: { timelines_access: { live_feeds: { local: 'public', remote: 'public' } }, limited_federation: true },
+    },
+  }))
+  await page.goto('/')
+
+  await expect(page.locator('.advanced-pane')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Add a timeline' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Notifications', 'Local', 'Messages'])
+})
+
 // It opens on the two panes a second column is *for* — the feed and what is
 // addressed to you — plus one more to choose.
 test('the advanced layout opens on timeline, notifications and one more', async ({

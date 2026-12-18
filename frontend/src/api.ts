@@ -25,6 +25,17 @@ export async function getInstance(fresh = false): Promise<mastodon.v2.Instance> 
   return instance
 }
 
+/**
+ * Whether the instance runs in limited federation mode, federating only with
+ * the domains on its allow list: eunha's `configuration.limited_federation`,
+ * which masto neither types nor leaves in snake case. Reads the cached
+ * instance unless given one.
+ */
+export function limitedFederation(instance: mastodon.v2.Instance | null = cachedInstance): boolean {
+  const configuration = instance?.configuration as { limitedFederation?: boolean } | undefined
+  return configuration?.limitedFederation === true
+}
+
 // The instance's own policy documents. masto types neither, and both are plain
 // public GETs, so they are fetched directly. `content` is HTML the server
 // rendered from Markdown with HTML escaped (Mastodon's Redcarpet settings).

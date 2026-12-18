@@ -2438,6 +2438,27 @@ since = "5.0.0-beta.1"
 reviewed_for = "5.0.3"
 
 [[divergence]]
+id = "federated-row-hidden-in-limited-federation"
+kind = "behaviour"
+summary = "In limited federation mode the web client offers no federated timeline"
+mastodon = """
+The web client's navigation offers the live feeds as `local_live_feed_access` \
+and `remote_live_feed_access` allow, whether or not the instance is in limited \
+federation mode."""
+eunha = """
+In limited federation mode the web client leaves the federated timeline out \
+of the sidebar, its More menu, the wide window's sidebar, the phone menu, the \
+command palette and the advanced layout's columns, and sends `/public` to \
+`/`. The API still serves the feed to whoever the setting lets read it."""
+why = """
+Limited federation mode is how a community keeps to itself. Its federated \
+feed holds at most the allow list's servers, and a row named Federated reads \
+as a door the community has closed."""
+evidence = "frontend/e2e/nav.spec.ts"
+since = "5.0.3"
+reviewed_for = "5.0.3"
+
+[[divergence]]
 id = "quote-of-a-post-not-for-everyone-rejected"
 kind = "behaviour"
 summary = "Refuses to quote someone else's private post with a 422, rather than failing"

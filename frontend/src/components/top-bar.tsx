@@ -30,7 +30,7 @@ import {
 import { toast } from 'sonner'
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
 import { directoryHasPeople, trendsEnabled } from '@/lib/server-meta.ts'
-import { getCachedInstance, getInstance } from '../api.ts'
+import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, switchAccount } from '../auth.ts'
 import { clearMe, getMeAccount, loadMe, type MeAccount } from '../me.ts'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
@@ -171,6 +171,17 @@ function canViewFeed(
 }
 
 /**
+ * Whether to offer the federated timeline: as `canViewFeed` says over
+ * `remote_live_feed_access`, and never while the instance is in limited
+ * federation mode, which keeps a closed community to itself; there the feed
+ * holds little but the allow list's servers, and its row reads as an open
+ * door (`federated-row-hidden-in-limited-federation`).
+ */
+function canViewFederated(signedIn: boolean, account: MeAccount | null): boolean {
+  return !limitedFederation() && canViewFeed(signedIn, account, liveFeedAccess().remote)
+}
+
+/**
  * `local_live_feed_access` and `remote_live_feed_access`, from the instance
  * the top bar last loaded.
  */
@@ -205,7 +216,7 @@ export function useNav(
   // them.
   const access = liveFeedAccess()
   const local = canViewFeed(!!token, account, access.local)
-  const federated: NavItem[] = canViewFeed(!!token, account, access.remote)
+  const federated: NavItem[] = canViewFederated(!!token, account)
     ? [{ to: '/public', icon: Globe, label: t(messages.federated) }]
     : []
   // As in Mastodon's rail, Explore while the instance has trends, and Search
@@ -803,7 +814,7 @@ function TopBarInner({
         <RightSidebar
           token={token}
           local={canViewFeed(!!token, account, access.local)}
-          federated={canViewFeed(!!token, account, access.remote)}
+          federated={canViewFederated(!!token, account)}
         />
       )}
       <DesktopRail

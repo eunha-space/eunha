@@ -7,7 +7,8 @@ import { arrayMove } from '@dnd-kit/helpers'
 
 import { getToken } from '../auth.ts'
 import { cn } from '@/lib/utils.ts'
-import { PANES, paneTitle, readPanes, writePanes, type PaneId } from '../lib/panes.ts'
+import { DEFAULT_PANES, PANES, paneTitle, readPanes, writePanes, type PaneId } from '../lib/panes.ts'
+import { useLimitedFederation } from '@/hooks/use-limited-federation.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { ColumnHeader } from '@/components/column-header.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
@@ -161,7 +162,13 @@ function remToPx(rem: number): number {
 export function AdvancedLayout() {
   const token = getToken()
   const { openCompose } = useComposeModal()
-  const [panes, setPanes] = useState<PaneId[]>(() => readPanes())
+  const [stored, setPanes] = useState<PaneId[]>(() => readPanes())
+  const limited = useLimitedFederation()
+  // In limited federation mode the federated feed is not offered, here as in
+  // the navigation; a stored Federated column is left out rather than
+  // forgotten, until the layout is next changed.
+  const offered = limited ? stored.filter((id) => id !== 'public') : stored
+  const panes = offered.length > 0 ? offered : DEFAULT_PANES
 
   const frameRef = useRef<HTMLDivElement>(null)
 
@@ -237,7 +244,7 @@ export function AdvancedLayout() {
     update(panes.filter((p) => p !== id))
   }
   const add = (id: PaneId) => update([...panes, id])
-  const available = PANES.filter((p) => !panes.includes(p.id))
+  const available = PANES.filter((p) => !panes.includes(p.id) && !(limited && p.id === 'public'))
 
   return (
     <>

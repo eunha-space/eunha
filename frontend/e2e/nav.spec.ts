@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // `/api/v2/instance` with the live feed access settings in
-// `configuration.timelines_access`.
-async function liveFeedAccess(page: Page, remote: string, local = 'public') {
+// `configuration.timelines_access`, and eunha's
+// `configuration.limited_federation`.
+async function liveFeedAccess(page: Page, remote: string, local = 'public', limited = false) {
   await page.route('**/api/v2/instance', (r) => r.fulfill({
     json: {
       domain: 'community.example',
@@ -12,6 +13,7 @@ async function liveFeedAccess(page: Page, remote: string, local = 'public') {
       configuration: {
         translation: { enabled: false },
         timelines_access: { live_feeds: { local, remote } },
+        limited_federation: limited,
       },
     },
   }))
@@ -177,6 +179,56 @@ for (const [role, permissions, shown] of [
     await expect(page.getByRole('menuitem', { name: 'Federated' })).toHaveCount(shown ? 1 : 0)
   })
 }
+
+// In limited federation mode the instance keeps to itself, so nobody is
+// offered the federated feed, whatever `remote_live_feed_access` says: not
+// in More, the wide sidebar, the phone menu or the palette, and `/public`
+// goes home (`federated-row-hidden-in-limited-federation`).
+test('in limited federation mode, the federated feed is offered nowhere', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  const asked: string[] = []
+  await page.route('**/api/v1/timelines/**', (r) => {
+    asked.push(r.request().url())
+    return r.fulfill({ json: [] })
+  })
+  await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+  await page.route('**/api/v2/search**', (r) => r.fulfill({ json: { accounts: [], hashtags: [], statuses: [] } }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: {
+    id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', avatar: '',
+    source: { privacy: 'public' },
+  } }))
+  await liveFeedAccess(page, 'public', 'public', true)
+  await page.goto('/')
+
+  const rail = page.locator('aside.sidebar-frame')
+  await rail.getByRole('button', { name: 'More places' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Search', 'Local', 'Lists', 'Hashtags'])
+  await page.keyboard.press('Escape')
+
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByRole('dialog').getByRole('combobox').fill('Federated')
+  await expect(page.getByRole('option', { name: 'Federated', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await page.goto('/public')
+  await expect(page).toHaveURL(/\/$/)
+  expect(asked.some((url) => /timelines\/public(?!\?.*local=true)/.test(url))).toBe(false)
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+  await expect(sidebar.getByRole('link', { name: 'Local' })).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: 'Federated' })).toHaveCount(0)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
+  const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
+  await drawer.getByRole('button', { name: 'More places' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Local' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Federated' })).toHaveCount(0)
+})
 
 // Signed in, the rail lists where you go most, then More with the other
 // places, then New post; Scheduled posts follows only while one waits.

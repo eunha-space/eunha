@@ -158,7 +158,11 @@ so a role with only `administrator`, which the server lets read the feeds, is
 not shown the rows. Unlike Mastodon, eunha defaults `remote_live_feed_access`
 to `authenticated`, so a visitor sees the local timeline and not the federated
 one until an administrator saves `public`. A visitor who opens `/public` while
-it is not `public` is sent to `/`.
+it is not `public` is sent to `/`. In limited federation mode, unlike Mastodon,
+nobody is offered the federated timeline, whatever `remote_live_feed_access`
+says: it is left out of the sidebar, the phone menu, the command palette and
+the advanced layout's columns, and `/public` sends everyone to `/`. The API
+still serves the feed to whoever the setting lets read it.
 
 Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved,
 the member's Profile, About, and Invite people while there are invites to
