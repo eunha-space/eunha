@@ -18,9 +18,10 @@ export function NewPostsButton({ fresh }: { fresh: FreshPosts }) {
     ...new Map(fresh.posts.filter((s) => !s.reblog).map((s) => [s.account.id, s.account])).values(),
   ].slice(0, AVATARS)
   return (
-    // No height and no margin, so nothing moves as it comes and goes. On a
-    // phone it keeps clear of the header.
-    <div className="pointer-events-none sticky top-2 z-20 mb-0! flex h-0 justify-center max-md:top-16">
+    // No height and no margin, so nothing moves as it comes and goes. Held
+    // as far down from the top of the window as it is from the header on a
+    // phone (about 20px), so it never sits against the edge.
+    <div className="pointer-events-none sticky top-5 z-20 mb-0! flex h-0 justify-center max-md:top-16">
       <Button size="sm" className="pointer-events-auto gap-2 rounded-full shadow-md" onClick={fresh.show}>
         <ArrowUp />
         {authors.length > 0 && (

@@ -77,6 +77,8 @@ test('posts arriving further down wait behind a button', async ({ page }) => {
   const before = (await seen.boundingBox())!.y
   server.send('update', post(121))
   await expect(button(page)).toHaveText(/Show 1 new post$/)
+  // Held clear of the top of the window, not against it.
+  expect((await button(page).boundingBox())!.y).toBeGreaterThanOrEqual(16)
   server.send('update', post(122, account('3', 'carol')))
   server.send('update', post(123))
   await expect(button(page)).toHaveText(/Show 3 new posts$/)
