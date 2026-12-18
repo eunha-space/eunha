@@ -98,7 +98,6 @@ const messages = defineMessages({
   more: { id: 'eunha.navigation_bar.more', defaultMessage: 'More' },
   morePlaces: { id: 'eunha.navigation.more_places', defaultMessage: 'More places' },
   newPost: { id: 'tabs_bar.publish', defaultMessage: 'New post' },
-  poweredBy: { id: 'eunha.navigation.powered_by', defaultMessage: 'powered by eunha' },
   openMenu: { id: 'eunha.navigation.open_menu', defaultMessage: 'Open menu' },
   unread: { id: 'notifications.unread_with_count', defaultMessage: '{count} unread' },
   inviteCount: {
@@ -365,10 +364,8 @@ function ComposeActions({ token, onNavigate }: { token: string; onNavigate?: () 
   )
 }
 
-// The server's name leads, not the software's. Mastodon 5.0 demotes its own
-// logo so an instance reads as itself with a "powered by" line underneath;
-// eunha has always shown the instance title here, and this gives it the weight
-// that decision implies.
+// The server's name leads, not the software's: the instance title and icon
+// stand alone here, with no line naming the software under them.
 function ServerMark({
   title,
   icon,
@@ -387,12 +384,7 @@ function ServerMark({
       {icon && (
         <img src={icon} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
       )}
-      <span className="min-w-0">
-        <span className="block truncate text-lg font-semibold">{title}</span>
-        <span className="text-muted-foreground block text-xs">
-          <FormattedMessage {...messages.poweredBy} />
-        </span>
-      </span>
+      <span className="min-w-0 truncate text-lg font-semibold">{title}</span>
     </Link>
   )
 }
