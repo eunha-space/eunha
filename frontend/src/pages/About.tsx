@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Code, FileText, Network, Shield, Ticket } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 
 import { getHostingProvider, getInstance, type HostingProvider } from '../api.ts'
 import { getToken } from '../auth.ts'
 import type { mastodon } from '../masto.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
-import { AccountRow } from '@/components/account-row.tsx'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
+import { DisplayName } from '@/components/emoji.tsx'
+import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
+import { postLanguageName } from '@/lib/post-language.ts'
+import { signUpThroughProviderOnly } from '@/lib/server-meta.ts'
 import { TextSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
@@ -31,12 +35,39 @@ export function ServerBanner({ instance, className }: { instance: mastodon.v2.In
   )
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+// One fact on the About page's list: what it is on the left, the instance's
+// answer on the right, as Mastodon's about page sets its details out.
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-1">
-      <h2 className="text-muted-foreground text-sm font-semibold">{title}</h2>
-      {children}
-    </section>
+    <div className="flex items-baseline justify-between gap-4 px-4 py-3 text-sm">
+      <dt className="text-muted-foreground shrink-0">{label}</dt>
+      <dd className="min-w-0 text-right break-words">{children}</dd>
+    </div>
+  )
+}
+
+// The contact account, the list's first row: who runs the server, a link to
+// their profile.
+function Operator({ account }: { account: mastodon.v1.Account }) {
+  const name = account.displayName || account.username
+  const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
+  return (
+    <Link
+      to={`/@${account.acct}`}
+      className="hover:bg-muted/50 flex items-center gap-3 px-4 py-3 no-underline"
+    >
+      <Avatar className="size-10" {...avatar.hover}>
+        <AvatarImage src={avatar.src} alt="" />
+        <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
+      </Avatar>
+      <div className="min-w-0 flex-1">
+        <DisplayName account={account} className="block truncate font-medium" />
+        <div className="text-muted-foreground truncate text-sm">
+          {t({ id: 'eunha.about.run_by_acct', defaultMessage: 'Run by · @{acct}' }, { acct: account.acct })}
+        </div>
+      </div>
+      <ChevronRight className="text-muted-foreground size-4 shrink-0" />
+    </Link>
   )
 }
 
@@ -69,12 +100,17 @@ export default function About() {
   // Mastodon 4.4 added `urls.terms_of_service`; masto's types predate it.
   const urls = instance.configuration?.urls as { termsOfService?: string | null } | undefined
   const termsUrl = urls?.termsOfService
-  // `enabled` is the instance's own switch; approval is a second gate behind it.
-  const signup = !registrations?.enabled
-    ? t({ id: 'eunha.about.closed_new_accounts_are_by_invitation', defaultMessage: 'Closed — new accounts are by invitation only.' })
-    : registrations.approvalRequired
-      ? t({ id: 'eunha.about.open_and_each_new_account_is', defaultMessage: 'Open, and each new account is reviewed before it can sign in.' })
-      : t({ id: 'eunha.about.open_to_anyone', defaultMessage: 'Open to anyone.' })
+  // With the provider as the only way in, no one signs up here, invited or
+  // not, whatever `enabled` says. Otherwise `enabled` is the instance's own
+  // switch, and approval is a second gate behind it.
+  const signup = signUpThroughProviderOnly()
+    ? t({ id: 'eunha.about.signup_provider_only', defaultMessage: 'Only by signing in elsewhere' })
+    : !registrations?.enabled
+      ? t({ id: 'eunha.about.signup_by_invitation', defaultMessage: 'By invitation only' })
+      : registrations.approvalRequired
+        ? t({ id: 'eunha.about.signup_reviewed', defaultMessage: 'Open, each account reviewed' })
+        : t({ id: 'eunha.about.signup_open', defaultMessage: 'Open to anyone' })
+  const footerLink = 'text-primary hover:underline'
 
   return (
     <div className="page-frame">
@@ -84,126 +120,101 @@ export default function About() {
         <ServerBanner instance={instance} />
         <section className="space-y-2">
           <h2 className="text-2xl font-bold">{instance.title}</h2>
-          <p className="text-foreground/90">{instance.description}</p>
-          <p className="text-muted-foreground text-sm">
-            {instance.domain} ·{' '}
-            {t({ id: 'eunha.about.running_eunha', defaultMessage: 'running eunha {commit}' }, { commit: __COMMIT_HASH__ })} ·{' '}
-            {instance.version}
-          </p>
-          {host && (
-            <p className="text-muted-foreground text-sm">
-              {t({ id: 'eunha.about.hosted_by', defaultMessage: 'Hosted by' })}{' '}
-              {host.url ? (
-                <a href={host.url} className="text-primary" rel="noopener" target="_blank">
-                  {host.name}
-                </a>
-              ) : (
-                host.name
-              )}
-            </p>
-          )}
+          {instance.description && <p className="text-foreground/90">{instance.description}</p>}
         </section>
 
-        <Section title={t({ id: 'eunha.about.signing_up', defaultMessage: 'Signing up' })}>
-          <p className="text-sm">{signup}</p>
-        </Section>
-
-        {contact?.account && (
-          <Section title={t({ id: 'eunha.about.run_by', defaultMessage: 'Run by' })}>
-            <AccountRow account={contact.account} />
-            {contact.email && (
-              <a
-                href={`mailto:${contact.email}`}
-                className="text-primary inline-block px-2 text-sm"
-              >
-                {contact.email}
-              </a>
+        {/* The instance's details, one row each, rather than a heading over
+            every line. Each is optional on the wire and left out when absent;
+            sign-up always has an answer. */}
+        <div className="bg-card divide-y overflow-hidden rounded-xl border">
+          {contact?.account && <Operator account={contact.account} />}
+          <dl className="divide-y">
+            <Fact label={t({ id: 'eunha.about.signing_up', defaultMessage: 'Signing up' })}>{signup}</Fact>
+            {typeof activeMonth === 'number' && (
+              <Fact label={t({ id: 'eunha.about.active', defaultMessage: 'Active' })}>
+                {t({ id: 'eunha.about.active_month_count', defaultMessage: '{count, plural, one {# person} other {# people}} in the last month' }, { count: activeMonth })}
+              </Fact>
             )}
-          </Section>
-        )}
-
-        {!!languages?.length && (
-          <Section title={t({ id: 'eunha.about.languages', defaultMessage: 'Languages' })}>
-            <p className="text-sm">{languages.join(', ')}</p>
-          </Section>
-        )}
-
-        {typeof activeMonth === 'number' && (
-          <Section title={t({ id: 'eunha.about.people_here', defaultMessage: 'People here' })}>
-            <p className="text-sm">
-              {t({ id: 'eunha.about.active_month', defaultMessage: '{count, plural, one {# person has} other {# people have}} posted in the last month.' }, { count: activeMonth })}
-            </p>
-          </Section>
-        )}
+            {!!languages?.length && (
+              <Fact label={t({ id: 'eunha.about.languages', defaultMessage: 'Languages' })}>
+                {languages.map(postLanguageName).join(', ')}
+              </Fact>
+            )}
+            {contact?.email && (
+              <Fact label={t({ id: 'eunha.about.contact', defaultMessage: 'Contact' })}>
+                <a href={`mailto:${contact.email}`} className="text-primary">
+                  {contact.email}
+                </a>
+              </Fact>
+            )}
+            {host && (
+              <Fact label={t({ id: 'eunha.about.hosted_by', defaultMessage: 'Hosted by' })}>
+                {host.url ? (
+                  <a href={host.url} className="text-primary" rel="noopener" target="_blank">
+                    {host.name}
+                  </a>
+                ) : (
+                  host.name
+                )}
+              </Fact>
+            )}
+          </dl>
+        </div>
 
         {/* eunha serves no rules today — `get_instance_rules` returns an empty
             list — so this is here for an instance that grows some, and stays
             invisible until then. */}
         {!!rules?.length && (
-          <Section title={t({ id: 'eunha.about.rules', defaultMessage: 'Rules' })}>
+          <section className="space-y-1">
+            <h2 className="text-muted-foreground text-sm font-semibold">
+              {t({ id: 'eunha.about.rules', defaultMessage: 'Rules' })}
+            </h2>
             <ol className="list-decimal space-y-1 pl-5 text-sm">
               {rules.map((rule) => (
                 <li key={rule.id}>{rule.text}</li>
               ))}
             </ol>
-          </Section>
+          </section>
         )}
 
         {/* Mastodon's about page links its policies rather than inlining them.
             There is always a privacy policy — the server falls back to
             Mastodon's own — while terms of service exist only once an
             administrator has published some, which `urls.terms_of_service`
-            says. */}
-        <Section title={t({ id: 'eunha.about.policies', defaultMessage: 'Policies' })}>
-          <div className="flex flex-col gap-1">
-            <Link
-              to="/privacy-policy"
-              className="text-primary inline-flex items-center gap-2 text-sm font-medium"
-            >
-              <Shield className="size-4" /> {t({ id: 'footer.privacy_policy', defaultMessage: 'Privacy policy' })}
+            says. The rest of the small print follows: the source, the
+            member's invites where an invite can bring anyone in, and which
+            build this is, by its commit alone. */}
+        <footer className="text-muted-foreground space-y-1 px-1 text-sm">
+          <nav className="flex flex-wrap gap-x-4 gap-y-1">
+            <Link to="/privacy-policy" className={footerLink}>
+              {t({ id: 'footer.privacy_policy', defaultMessage: 'Privacy policy' })}
             </Link>
             {termsUrl && (
-              <Link
-                to="/terms-of-service"
-                className="text-primary inline-flex items-center gap-2 text-sm font-medium"
-              >
-                <FileText className="size-4" /> {t({ id: 'footer.terms_of_service', defaultMessage: 'Terms of service' })}
+              <Link to="/terms-of-service" className={footerLink}>
+                {t({ id: 'footer.terms_of_service', defaultMessage: 'Terms of service' })}
               </Link>
             )}
-          </div>
-        </Section>
-
-        <Section title={t({ id: 'eunha.about.this_software', defaultMessage: 'This software' })}>
-          <a
-            href={sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary inline-flex items-center gap-2 text-sm font-medium"
-          >
-            <Code className="size-4" /> {t({ id: 'footer.source_code', defaultMessage: 'Source code' })}
-          </a>
-        </Section>
-
-        {token && invitesAdmit !== false && (
-          <Section title={t({ id: 'mastodon.admin.invites.title', defaultMessage: 'Invites' })}>
-            <div className="flex flex-col gap-1">
-              {/* Shown to every member: not everyone may create an invite, but
-                  anyone can be handed one, and this is where they read it. */}
-              <Link
-                to="/invites"
-                className="text-primary inline-flex items-center gap-2 text-sm font-medium"
-              >
-                <Ticket className="size-4" /> {t({ id: 'eunha.about.your_invites', defaultMessage: 'Your invites' })}
-              </Link>
-              <Link
-                to="/invite-tree"
-                className="text-primary inline-flex items-center gap-2 text-sm font-medium"
-              >
-                <Network className="size-4" /> {t({ id: 'eunha.about.view_the_invite_tree', defaultMessage: 'View the invite tree' })}
-              </Link>
-            </div>
-          </Section>
-        )}
+            <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className={footerLink}>
+              {t({ id: 'footer.source_code', defaultMessage: 'Source code' })}
+            </a>
+            {/* Shown to every member: not everyone may create an invite, but
+                anyone can be handed one, and this is where they read it. */}
+            {token && invitesAdmit !== false && (
+              <>
+                <Link to="/invites" className={footerLink}>
+                  {t({ id: 'eunha.about.your_invites', defaultMessage: 'Your invites' })}
+                </Link>
+                <Link to="/invite-tree" className={footerLink}>
+                  {t({ id: 'eunha.about.view_the_invite_tree', defaultMessage: 'View the invite tree' })}
+                </Link>
+              </>
+            )}
+          </nav>
+          <p>
+            {instance.domain} ·{' '}
+            {t({ id: 'eunha.about.running_eunha', defaultMessage: 'running eunha {commit}' }, { commit: __COMMIT_HASH__ })}
+          </p>
+        </footer>
       </div>
     </div>
   )

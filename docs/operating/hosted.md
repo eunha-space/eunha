@@ -42,8 +42,8 @@ with the instance they happened in. The administrators are not told.
 Crediting the host
 ------------------
 
-A host can be credited on the instance's About page, under its title, as
-*Hosted by* its name, linking to its address:
+A host can be credited on the instance's About page, in the list of details
+under its title, as *Hosted by* its name, linking to its address:
 
 ~~~~ toml
 [instance.hosting_provider]

@@ -26,17 +26,46 @@ test('about renders only the sections the instance actually publishes', async ({
 
   await page.goto('/about')
   await expect(page.getByRole('heading', { name: 'Example' })).toBeVisible()
-  await expect(page.getByText('Closed — new accounts are by invitation only.')).toBeVisible()
-  await expect(page.getByText('4 people have posted in the last month.')).toBeVisible()
+  // One list of facts, not a heading over each.
+  const facts = page.locator('dl')
+  await expect(facts.getByText('Signing up')).toBeVisible()
+  await expect(facts.getByText('By invitation only')).toBeVisible()
+  await expect(facts.getByText('4 people in the last month')).toBeVisible()
+  // Languages by name, not by code.
+  await expect(facts.getByText('Korean, English')).toBeVisible()
+  await expect(facts.getByRole('link', { name: 'admin@example.invalid' })).toBeVisible()
+  // The build by its commit alone, not the version string.
+  await expect(page.getByText('(compatible; Mastodon')).toHaveCount(0)
+  await expect(page.getByText(/running eunha/)).toBeVisible()
 
   // The only link to the privacy policy in the web client's chrome.
-  const policies = page.locator('section').filter({ hasText: 'Policies' })
-  await expect(policies.getByRole('link', { name: 'Privacy policy' })).toBeVisible()
+  const footer = page.locator('footer')
+  await expect(footer.getByRole('link', { name: 'Privacy policy' })).toBeVisible()
+  await expect(footer.getByRole('link', { name: 'Source code' })).toBeVisible()
   // No `urls.terms_of_service`: nothing has been published.
   await expect(page.getByRole('link', { name: 'Terms of service' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Rules' })).toHaveCount(0)
   // No contact account was returned, so there is nobody to name.
-  await expect(page.getByRole('heading', { name: 'Run by' })).toHaveCount(0)
+  await expect(page.getByText(/Run by/)).toHaveCount(0)
+})
+
+// With the provider as the only way in, no one signs up here, invited or not,
+// whatever `registrations.enabled` says.
+test('about says sign-up goes through the provider when it is the only way in', async ({ page }) => {
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.head) return
+      const meta = document.createElement('meta')
+      meta.name = 'sign-up-through-provider-only'
+      meta.content = 'true'
+      document.head.append(meta)
+      observer.disconnect()
+    }).observe(document, { childList: true, subtree: true })
+  })
+  await page.route('**/api/v2/instance', (r) => r.fulfill({ json: base }))
+  await page.goto('/about')
+  await expect(page.locator('dl').getByText('Only by signing in elsewhere')).toBeVisible()
+  await expect(page.getByText('By invitation only')).toHaveCount(0)
 })
 
 test('about links the policy documents when an instance has them', async ({ page }) => {
@@ -65,7 +94,7 @@ test('about links the policy documents when an instance has them', async ({ page
 
   await page.goto('/about')
   await expect(
-    page.getByText('Open, and each new account is reviewed before it can sign in.'),
+    page.locator('dl').getByText('Open, each account reviewed'),
   ).toBeVisible()
   await expect(page.getByText('Be decent to each other.')).toBeVisible()
 
