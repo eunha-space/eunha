@@ -50,6 +50,7 @@ import { useReadingPreferences } from '../reading-preferences.ts'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
+import { Badge } from '@/components/ui/badge.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
@@ -417,6 +418,7 @@ export function StatusCard({
   detailed,
   onReply,
   onPinChange,
+  pinned,
   filterContext,
   threadLine,
 }: {
@@ -436,6 +438,10 @@ export function StatusCard({
   // Pinning changes a list this card does not own — the pinned section on the
   // author's profile — so the page that shows both is told to refetch it.
   onPinChange?: () => void
+  // Shown in the pinned section of a profile, which marks the card with a
+  // badge. Not `status.pinned`: the server sets that only on the reader's own
+  // posts, and on their every card, timelines included.
+  pinned?: boolean
   // The next post below this one replies to it, so a line runs down from
   // this avatar to the next one, as on X. `'gap'` is for a thread's left-out
   // middle drawn right under this card: the line stops 8px past this card's
@@ -856,12 +862,14 @@ export function StatusCard({
             }
           >
             <div className={cn('@container flex items-start gap-2 text-sm', detailed && 'min-h-10 items-center')}>
-              {/* Name and handle sit on one line where there is room for one, and
-                  stack where there is not. A pane in the advanced layout is 24rem
-                  wide, which is narrow enough that a long name and a remote handle
-                  between them leave the time and the menu nothing to sit in; the
-                  same is true of a phone held upright. Both names truncate either
-                  way, so neither can push the meta off the end of the row. */}
+              {/* Name, handle and time read left to right, as on X, and the
+                  pin badge and the menu sit apart at the right end. Name and
+                  handle share a line where there is room for one and stack
+                  where there is not: a pane in the advanced layout is 24rem
+                  wide, and so is little more than a phone held upright, too
+                  narrow for a long name, a remote handle and the time on one
+                  line. Stacked, the time follows the handle on its line. Both
+                  names truncate either way; the time never does. */}
               <div
                 className={cn(
                   'flex min-w-0 flex-col leading-tight',
@@ -875,30 +883,37 @@ export function StatusCard({
                 >
                   <DisplayName account={status.account} />
                 </AccountLink>
-                <span className="text-muted-foreground truncate">
-                  @{status.account.acct}
-                </span>
+                <div className="text-muted-foreground flex min-w-0 items-center gap-1">
+                  <span className="truncate">@{status.account.acct}</span>
+                  {/* The focused post gives its time in full under it. */}
+                  {!detailed && (
+                    <span data-post-time="" className="flex shrink-0 items-center gap-1 text-xs">
+                      <span aria-hidden>·</span>
+                      <VisibilityIcon v={status.visibility} />
+                      <Link to={threadPath} className="text-muted-foreground no-underline hover:underline">
+                        <RelativeTime value={status.createdAt} />
+                      </Link>
+                      {status.editedAt && (
+                        // The marker has always been here; until now it was the end of
+                        // the story rather than a way to read what changed.
+                        <Link
+                          to={`${threadPath}/history`}
+                          title={t({ id: 'eunha.status_card.show_edit_history', defaultMessage: 'Show edit history' })}
+                          className="text-muted-foreground no-underline hover:underline"
+                        >
+                          {t({ id: 'eunha.status_card.edited', defaultMessage: '(edited)' })}
+                        </Link>
+                      )}
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="text-muted-foreground ml-auto flex shrink-0 items-center gap-1 text-xs">
-                {/* The focused post gives its time in full under it. */}
-                {!detailed && (
-                  <>
-                    <VisibilityIcon v={status.visibility} />
-                    <Link to={threadPath} className="no-underline hover:underline">
-                      <RelativeTime value={status.createdAt} />
-                    </Link>
-                  </>
-                )}
-                {!detailed && status.editedAt && (
-                  // The marker has always been here; until now it was the end of
-                  // the story rather than a way to read what changed.
-                  <Link
-                    to={`${threadPath}/history`}
-                    title={t({ id: 'eunha.status_card.show_edit_history', defaultMessage: 'Show edit history' })}
-                    className="text-muted-foreground no-underline hover:underline"
-                  >
-                    {t({ id: 'eunha.status_card.edited', defaultMessage: '(edited)' })}
-                  </Link>
+                {pinned && (
+                  <Badge variant="secondary" data-pinned-badge="">
+                    <Pin data-icon="inline-start" />
+                    {t({ id: 'account.timeline.pinned', defaultMessage: 'Pinned' })}
+                  </Badge>
                 )}
                 <DropdownMenu open={menuOpen} onOpenChange={onMenuOpenChange}>
                   <DropdownMenuTrigger

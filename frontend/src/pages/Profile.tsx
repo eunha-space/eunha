@@ -1666,6 +1666,7 @@ export default function Profile() {
                         token={token ?? ''}
                         filterContext="account"
                         onPinChange={loadPinned}
+                        pinned
                       />
                     ))}
                     {/* A row of the stack rather than a button under it, so it

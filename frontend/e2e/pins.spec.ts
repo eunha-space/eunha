@@ -290,3 +290,47 @@ for (const width of [390, 1280]) {
     expect(Math.abs(post.y - (line.y + line.height))).toBeLessThan(2)
   })
 }
+
+// A card's top line reads name, handle, then the time with its visibility
+// icon, and the pin badge and the menu sit apart at its right end. On a phone
+// the name and handle stack and the time follows the handle; nothing leaves
+// the card, however long the name.
+for (const width of [390, 1280]) {
+  test(`a pin's header reads name, handle, time, badge, menu at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const long = { ...account, display_name: 'Alice of the Very Long Display Name Indeed' }
+    await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: long }))
+    await page.route('**/api/v1/accounts/1/statuses**', (route) =>
+      route.fulfill({ json: [{ ...status('9', 'ordinary post', false), account: long }] }),
+    )
+    await page.route('**/api/v1/accounts/1/statuses?pinned=true**', (route) =>
+      route.fulfill({ json: [{ ...status('3', 'the pinned one', true), account: long }] }),
+    )
+
+    await page.goto('/@alice')
+    await expect(page.getByText('ordinary post')).toBeVisible()
+    // Only the pinned section's card carries the badge.
+    await expect(page.locator('[data-pinned-badge]')).toHaveCount(1)
+
+    const card = page.locator('section [data-post]').first()
+    const box = async (l: ReturnType<typeof page.locator>) => (await l.boundingBox())!
+    const cardBox = await box(card)
+    const name = await box(card.getByText(long.display_name, { exact: true }))
+    const handle = await box(card.getByText('@alice', { exact: true }))
+    const time = await box(card.locator('[data-post-time]'))
+    const badge = await box(card.locator('[data-pinned-badge]'))
+    const more = await box(card.getByRole('button', { name: 'More', exact: true }))
+
+    expect(handle.x).toBeGreaterThanOrEqual(name.x - 1)
+    expect(time.x).toBeGreaterThanOrEqual(handle.x + handle.width - 1)
+    expect(badge.x).toBeGreaterThanOrEqual(Math.max(name.x + name.width, time.x + time.width) - 1)
+    expect(more.x).toBeGreaterThanOrEqual(badge.x + badge.width - 1)
+    expect(more.x + more.width).toBeLessThanOrEqual(cardBox.x + cardBox.width)
+    // The time sits on the handle's line, on one line of its own.
+    expect(Math.abs(time.y + time.height / 2 - (handle.y + handle.height / 2))).toBeLessThan(3)
+    expect(time.height).toBeLessThan(22)
+    // The badge and the menu stay on the header's first line.
+    expect(badge.y).toBeLessThan(name.y + name.height)
+    expect(more.y).toBeLessThan(name.y + name.height)
+  })
+}
