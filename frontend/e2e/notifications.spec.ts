@@ -84,3 +84,47 @@ test('a quoted post’s edit is named as one', async ({ page }) => {
   await expect(page.getByText('edited a post you have quoted')).toBeVisible()
   await expect(page.getByText('quoted_update')).toHaveCount(0)
 })
+
+// Back-to-back notifications of the same kind read as one: boosts and
+// favourites of the same post, and follows from anyone.
+test('neighbouring notifications of a kind are merged into one', async ({ page }) => {
+  const person = (id: string, name: string) => ({
+    ...bob, id, username: name.toLowerCase(), acct: name.toLowerCase(), display_name: name,
+  })
+  const post = (id: string, text: string) => ({
+    id, account: person('1', 'Alice'), content: `<p>${text}</p>`, created_at: '2026-01-01T00:00:00.000Z',
+    sensitive: false, spoiler_text: '', visibility: 'public', language: 'en', uri: '', url: '',
+    replies_count: 0, reblogs_count: 2, favourites_count: 0, edited_at: null,
+    media_attachments: [], mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null,
+  })
+  const at = '2026-01-01T00:00:00.000Z'
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  let marked: unknown = null
+  await page.route('**/api/v1/markers', async r => {
+    if (r.request().method() === 'POST') marked = r.request().postDataJSON()
+    await r.fulfill({ json: {} })
+  })
+  await page.route('**/api/v1/timelines/**', r => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/invites', r => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/notifications**', r => r.fulfill({ json: [
+    { id: '60', type: 'reblog', created_at: at, account: person('11', 'Carol'), status: post('9', 'Boosted twice') },
+    { id: '59', type: 'reblog', created_at: at, account: person('3', 'Bob'), status: post('9', 'Boosted twice') },
+    { id: '58', type: 'reblog', created_at: at, account: person('12', 'Erin'), status: post('8', 'Boosted once') },
+    { id: '57', type: 'follow', created_at: at, account: person('13', 'Dave') },
+    { id: '56', type: 'follow', created_at: at, account: person('14', 'Frank') },
+    { id: '55', type: 'follow', created_at: at, account: person('15', 'Grace') },
+  ] }))
+  await page.route('**/api/v1/notifications/unread_count**', r => r.fulfill({ json: { count: 0 } }))
+
+  await page.goto('/notifications')
+  await expect(page.getByText('Carol and Bob boosted your post')).toBeVisible()
+  await expect(page.getByText('Boosted twice')).toHaveCount(1)
+  // Another post's boost stays apart.
+  await expect(page.getByText('Erin boosted your post')).toBeVisible()
+  await expect(page.getByText('Dave and 2 others followed you')).toBeVisible()
+  // The read marker still goes to the newest notification.
+  await expect.poll(() => marked).toEqual({ notifications: { last_read_id: '60' } })
+})

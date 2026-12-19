@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AccountLink } from '@/components/account-hover-card.tsx'
 import {
@@ -27,41 +27,152 @@ import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
+import { groupNotifications, type NotificationGroup } from '@/lib/notification-groups.ts'
+import { cn } from '@/lib/utils.ts'
 import { useTurnedOn } from '@/lib/motion.ts'
 import { DisplayName } from '@/components/emoji.tsx'
 import { NotificationsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
 
-function describe(type: string): { icon: ReactNode; verb: string } {
+function iconFor(type: string): ReactNode {
   switch (type) {
     case 'mention':
-      return { icon: <AtSign className="size-4" />, verb: 'mentioned you' }
+      return <AtSign className="size-4" />
     case 'reblog':
-      return { icon: <Repeat2 className="size-4" />, verb: 'boosted your post' }
     case 'quote':
-      return { icon: <Repeat2 className="size-4" />, verb: 'quoted your post' }
+      return <Repeat2 className="size-4" />
     case 'favourite':
-      return { icon: <Star className="size-4" />, verb: 'favourited your post' }
+      return <Star className="size-4" />
     case 'follow':
-      return { icon: <UserPlus className="size-4" />, verb: 'followed you' }
     case 'follow_request':
-      return { icon: <UserPlus className="size-4" />, verb: 'requested to follow you' }
-    case 'status':
-      return { icon: <Bell className="size-4" />, verb: 'posted' }
-    case 'update':
-      return { icon: <Pencil className="size-4" />, verb: 'edited a post' }
-    case 'quoted_update':
-      return { icon: <Pencil className="size-4" />, verb: 'edited a post you have quoted' }
-    case 'poll':
-      return { icon: <Bell className="size-4" />, verb: 'ran a poll that ended' }
     case 'admin.sign_up':
-      return { icon: <UserPlus className="size-4" />, verb: 'signed up' }
+      return <UserPlus className="size-4" />
+    case 'update':
+    case 'quoted_update':
+      return <Pencil className="size-4" />
     case 'admin.report':
-      return { icon: <Flag className="size-4" />, verb: 'filed a report' }
+      return <Flag className="size-4" />
     default:
-      return { icon: <Bell className="size-4" />, verb: type }
+      return <Bell className="size-4" />
   }
+}
+
+function AccountName({ account }: { account: mastodon.v1.Account }) {
+  return (
+    <AccountLink
+      account={account}
+      className="text-foreground font-medium no-underline hover:underline"
+    >
+      <DisplayName account={account} />
+    </AccountLink>
+  )
+}
+
+/**
+ * What happened, as a sentence that names who did it. Several people are
+ * named as X names them: both of two, and the newest and how many others of
+ * more ("A and 3 others"), their faces above showing the rest.
+ */
+function Sentence({ type, accounts }: { type: string; accounts: mastodon.v1.Account[] }) {
+  const name = <AccountName account={accounts[0]} />
+  if (accounts.length > 1) {
+    const values = { name, second: <AccountName account={accounts[1]} />, others: accounts.length - 1 }
+    switch (type) {
+      case 'reblog':
+        return <FormattedMessage id='eunha.notifications.group.reblog' defaultMessage='{others, plural, =1 {{name} and {second} boosted your post} other {{name} and # others boosted your post}}' values={values} />
+      case 'favourite':
+        return <FormattedMessage id='eunha.notifications.group.favourite' defaultMessage='{others, plural, =1 {{name} and {second} favourited your post} other {{name} and # others favourited your post}}' values={values} />
+      case 'follow':
+        return <FormattedMessage id='eunha.notifications.group.follow' defaultMessage='{others, plural, =1 {{name} and {second} followed you} other {{name} and # others followed you}}' values={values} />
+      case 'admin.sign_up':
+        return <FormattedMessage id='eunha.notifications.group.sign_up' defaultMessage='{others, plural, =1 {{name} and {second} signed up} other {{name} and # others signed up}}' values={values} />
+    }
+  }
+  switch (type) {
+    case 'mention':
+      return <FormattedMessage id='notification.mentioned_you' defaultMessage='{name} mentioned you' values={{ name }} />
+    case 'reblog':
+      return <FormattedMessage id='notification.reblog' defaultMessage='{name} boosted your post' values={{ name }} />
+    case 'quote':
+      return <FormattedMessage id='notification.label.quote' defaultMessage='{name} quoted your post' values={{ name }} />
+    case 'favourite':
+      return <FormattedMessage id='notification.favourite' defaultMessage='{name} favourited your post' values={{ name }} />
+    case 'follow':
+      return <FormattedMessage id='notification.follow' defaultMessage='{name} followed you' values={{ name }} />
+    case 'follow_request':
+      return <FormattedMessage id='notification.follow_request' defaultMessage='{name} has requested to follow you' values={{ name }} />
+    case 'status':
+      return <FormattedMessage id='notification.status' defaultMessage='{name} just posted' values={{ name }} />
+    case 'update':
+      return <FormattedMessage id='notification.update' defaultMessage='{name} edited a post' values={{ name }} />
+    case 'quoted_update':
+      return <FormattedMessage id='notification.quoted_update' defaultMessage='{name} edited a post you have quoted' values={{ name }} />
+    case 'poll':
+      return <FormattedMessage id='eunha.notifications.poll_ended' defaultMessage='{name} ran a poll that ended' values={{ name }} />
+    case 'admin.sign_up':
+      return <FormattedMessage id='notification.admin.sign_up' defaultMessage='{name} signed up' values={{ name }} />
+    case 'admin.report':
+      return <FormattedMessage id='eunha.notifications.filed_a_report' defaultMessage='{name} filed a report' values={{ name }} />
+    default:
+      return <FormattedMessage id='eunha.notifications.unknown_type' defaultMessage='{name} · {type}' values={{ name, type }} />
+  }
+}
+
+// The faces of a group, newest first, as many as fit a line.
+const FACES = 8
+
+function Faces({ accounts }: { accounts: mastodon.v1.Account[] }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      {accounts.slice(0, FACES).map((account) => (
+        <AccountLink key={account.id} account={account} className="rounded-full">
+          <Avatar size="sm">
+            <AvatarImage src={account.avatarStatic} alt="" />
+            <AvatarFallback>
+              {(account.displayName || account.username).slice(0, 1).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+        </AccountLink>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * The line over a notification: its icon, and who did what. A group shows
+ * its people's faces over the words, as X does. `indented` puts the icon
+ * over the avatar of the post below and the words over its text.
+ */
+function Header({
+  type,
+  accounts,
+  indented,
+}: {
+  type: string
+  accounts: mastodon.v1.Account[]
+  indented?: boolean
+}) {
+  const grouped = accounts.length > 1
+  return (
+    <div
+      className={cn(
+        'text-muted-foreground flex items-start text-sm',
+        indented ? 'gap-3 px-3 pt-3 sm:px-4' : 'gap-1.5',
+      )}
+    >
+      <span className={cn('flex shrink-0 items-center justify-end', grouped ? 'h-6' : 'h-5', indented && 'w-10')}>
+        {iconFor(type)}
+      </span>
+      <div className="min-w-0 space-y-1.5">
+        {grouped && <Faces accounts={accounts} />}
+        <p>
+          <Sentence type={type} accounts={accounts} />
+        </p>
+      </div>
+    </div>
+  )
 }
 
 // Mastodon's `notification.moderation_warning.action_*`.
@@ -117,18 +228,20 @@ const CATEGORY_LABELS: Record<string, string> = {
 }
 
 function NotificationItem({
-  n,
+  group,
   token,
   onResolve,
   onReply,
 }: {
-  n: mastodon.v1.Notification
+  group: NotificationGroup
   token: string
   // Removes this notification once its follow request is accepted/rejected.
   onResolve: (id: string) => void
   // Opens the reply composer inline instead of navigating to the thread.
   onReply: (status: mastodon.v1.Status) => void
 }) {
+  const n = group.notification
+  const { accounts } = group
   if (n.type === 'moderation_warning') {
     const w = n.moderationWarning
     return (
@@ -151,34 +264,12 @@ function NotificationItem({
     )
   }
 
-  const { icon, verb } = describe(n.type)
-  const who = (
-    <>
-      <AccountLink
-        account={n.account}
-        className="text-foreground font-medium no-underline hover:underline"
-      >
-        <DisplayName account={n.account} />
-      </AccountLink>
-      <span>{verb}</span>
-    </>
-  )
-  const header = (
-    <div className="text-muted-foreground flex items-center gap-1.5 text-sm">
-      {icon}
-      {who}
-    </div>
-  )
-
   if (n.status) {
     return (
       <div>
         {/* The icon sits over the post's avatar and the words over its
             text, as the post below is indented past its avatar. */}
-        <div className="text-muted-foreground flex items-center gap-3 px-3 pt-3 text-sm sm:px-4">
-          <span className="flex w-10 shrink-0 justify-end">{icon}</span>
-          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">{who}</span>
-        </div>
+        <Header type={n.type} accounts={accounts} indented />
         <StatusCard
           status={n.status.reblog ?? n.status}
           token={token}
@@ -192,11 +283,15 @@ function NotificationItem({
   return (
     <Card className="rounded-none border-0 py-3 shadow-none ring-0">
       <CardContent className="space-y-2 px-3 sm:px-4">
-        {header}
+        <Header type={n.type} accounts={accounts} />
         {n.type === 'admin.sign_up' && (
-          <Link to={`/admin/accounts/${n.account.id}`} className="text-sm">
-            {t({ id: 'eunha.notifications.review_account', defaultMessage: 'Review @{acct}' }, { acct: n.account.acct })}
-          </Link>
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {accounts.map((account) => (
+              <Link key={account.id} to={`/admin/accounts/${account.id}`} className="text-sm">
+                {t({ id: 'eunha.notifications.review_account', defaultMessage: 'Review @{acct}' }, { acct: account.acct })}
+              </Link>
+            ))}
+          </div>
         )}
         {n.type === 'admin.report' && (
           <Link
@@ -313,6 +408,7 @@ export function NotificationsFeed() {
     onEvent: handleStreamingEvent,
   })
   const items = feed.items
+  const groups = useMemo(() => (items ? groupNotifications(items) : []), [items])
   // The first page takes its placeholder's place with a fade.
   const settle = useTurnedOn(items !== null) > 0
 
@@ -337,10 +433,10 @@ export function NotificationsFeed() {
           )}
           {!!items?.length && (
             <TimelineStack className={settle ? 'motion-settle' : undefined}>
-              {items.map((n) => (
+              {groups.map((group) => (
                 <NotificationItem
-                  key={n.id}
-                  n={n}
+                  key={group.key}
+                  group={group}
                   token={token}
                   onResolve={removeNotification}
                   onReply={handleReply}
