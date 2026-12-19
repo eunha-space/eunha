@@ -315,7 +315,8 @@ for (const width of [390, 1280]) {
     const card = page.locator('section [data-post]').first()
     const box = async (l: ReturnType<typeof page.locator>) => (await l.boundingBox())!
     const cardBox = await box(card)
-    const name = await box(card.getByText(long.display_name, { exact: true }))
+    // The link, which truncates the name; the text inside it runs on unclipped.
+    const name = await box(card.getByRole('link', { name: long.display_name, exact: true }))
     const handle = await box(card.getByText('@alice', { exact: true }))
     const time = await box(card.locator('[data-post-time]'))
     const badge = await box(card.locator('[data-pinned-badge]'))
