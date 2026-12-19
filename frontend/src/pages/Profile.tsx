@@ -20,7 +20,6 @@ import {
   MoreHorizontal,
   NotebookPen,
   Pencil,
-  Pin,
   Repeat2,
   Trash2,
   UserPlus,
@@ -1654,10 +1653,8 @@ export default function Profile() {
                 pin (or its button) and over the first post. */}
             <div className="empty:hidden">
               {!!pinned?.length && (
-                <section className="space-y-1">
-                  <h2 className="text-muted-foreground flex items-center gap-1.5 text-sm font-semibold">
-                    <Pin className="size-3.5" /> {t({ id: 'account.timeline.pinned', defaultMessage: 'Pinned' })}
-                  </h2>
+                // No heading: each pinned card carries its own Pinned badge.
+                <section aria-label={t({ id: 'account.timeline.pinned', defaultMessage: 'Pinned' })}>
                   <TimelineStack>
                     {shownPinned?.map((s) => (
                       <StatusCard

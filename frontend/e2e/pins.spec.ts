@@ -84,6 +84,9 @@ test('a profile shows pinned posts above the timeline', async ({ page }) => {
   const pinned = page.locator('section', { hasText: 'Pinned' })
   await expect(pinned).toContainText('the pinned one')
   await expect(pinned).not.toContainText('ordinary post')
+  // The card's badge says it is pinned, so the section has no heading over it.
+  await expect(pinned.locator('[data-pinned-badge]')).toHaveCount(1)
+  await expect(page.getByRole('heading', { name: 'Pinned' })).toHaveCount(0)
 })
 
 // Upstream shows only the newest pin until the reader asks for the rest, so
