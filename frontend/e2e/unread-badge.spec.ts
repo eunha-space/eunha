@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type WebSocketRoute } from '@playwright/test'
 
 // The badge is only useful if it clears, and it clears because the
 // notifications page moves the marker the server counts from. So the test that
@@ -128,4 +128,82 @@ test('direct messages badge Messages, and stay out of the notifications', async 
   await page.goto('/local')
   await expect(page.locator('aside').getByLabel('1 unread')).toBeVisible()
   await expect.poll(() => asked.some((q) => decodeURIComponent(q).includes('exclude_visibilities[]=direct'))).toBe(true)
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  // A phone has no rail, and the menu's badges are behind a button, so the
+  // tab bar at the foot of the screen is where a new notification shows. It
+  // has to move when one streams in, not at the next minute's poll, and clear
+  // once the notifications are read.
+  test('the tab bar shows unread notifications live, and clears once read', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+      localStorage.setItem('eunha:active-account', '1')
+    })
+    const sockets: WebSocketRoute[] = []
+    await page.routeWebSocket(/\/api\/v1\/streaming/, (ws) => {
+      ws.onMessage((message) => {
+        const data = JSON.parse(String(message))
+        if (data.type === 'subscribe' && data.stream === 'user:notification') sockets.push(ws)
+      })
+    })
+
+    let unread = 0
+    let marked: Record<string, unknown> | null = null
+    const follow = {
+      id: '42',
+      type: 'follow',
+      created_at: '2026-01-01T00:00:00.000Z',
+      account: {
+        id: '3', username: 'bob', acct: 'bob', display_name: 'Bob', note: '',
+        url: 'https://example.invalid/@bob', uri: 'https://example.invalid/users/bob',
+        avatar: '', avatar_static: '', header: '', header_static: '',
+        followers_count: 0, following_count: 0, statuses_count: 0,
+        created_at: '2026-01-01T00:00:00.000Z', last_status_at: null,
+        emojis: [], fields: [], locked: false, bot: false, group: false,
+      },
+    }
+    await page.route('**/api/v1/markers', async (route) => {
+      if (route.request().method() === 'POST') {
+        marked = route.request().postDataJSON()
+        unread = 0
+      }
+      await route.fulfill({ json: {} })
+    })
+    await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v1/notifications**', (r) => r.fulfill({ json: [follow] }))
+    await page.route('**/api/v1/notifications/unread_count**', (r) =>
+      r.fulfill({ json: { count: unread } }),
+    )
+
+    await page.goto('/local')
+    const tabs = page.locator('nav.tab-bar')
+    await expect(tabs.getByRole('link', { name: 'Notifications' })).toBeVisible()
+    await expect(tabs.getByLabel(/unread/)).toHaveCount(0)
+
+    // The page ends above the bar rather than under it.
+    const room = await page.evaluate(() => ({
+      bar: document.querySelector('nav.tab-bar')!.getBoundingClientRect().height,
+      padding: parseFloat(getComputedStyle(document.querySelector('.page-frame')!).paddingBottom),
+    }))
+    expect(room.padding).toBeGreaterThanOrEqual(room.bar)
+
+    // One arrives on the stream: the badge appears without a page change.
+    await expect.poll(() => sockets.length).toBeGreaterThan(0)
+    unread = 2
+    for (const ws of sockets) {
+      ws.send(JSON.stringify({ stream: ['user:notification'], event: 'notification', payload: JSON.stringify(follow) }))
+    }
+    await expect(tabs.getByLabel('2 unread')).toBeVisible()
+
+    // Reading them moves the marker, and the badge goes.
+    await tabs.getByRole('link', { name: 'Notifications' }).click()
+    await expect(page.getByText('followed you')).toBeVisible()
+    await expect.poll(() => marked).toEqual({ notifications: { last_read_id: '42' } })
+    await expect(tabs.getByLabel(/unread/)).toHaveCount(0)
+    await expect(tabs.getByRole('link', { name: 'Notifications' })).toHaveAttribute('aria-current', 'page')
+  })
 })

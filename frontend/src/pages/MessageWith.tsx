@@ -68,7 +68,7 @@ export default function MessageWith() {
   const name = account ? account.displayName || account.username : `@${handle}`
 
   return (
-    <div className="page-frame flex flex-col pb-0">
+    <div className="page-frame flex flex-col pb-(--tab-bar-height)">
       <TopBar />
       <PageHeader title={account ? <DisplayName account={account} /> : name} back="/messages" />
       {!token ? (
@@ -93,7 +93,7 @@ export default function MessageWith() {
             )}
           </p>
           {/* At the foot, as in a thread: the box the chat is answered from. */}
-          <div className="bg-background sticky bottom-0 z-20 mt-auto pt-3 pb-3">
+          <div className="bg-background sticky bottom-(--tab-bar-height) z-20 mt-auto pt-3 pb-3">
             <MessageComposer
               token={token}
               to={account}

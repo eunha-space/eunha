@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
-import { getNotificationsUnreadCount } from '../api.ts'
+import { getNotificationsUnreadCount, NOTIFICATIONS_CHANGED } from '../api.ts'
 import { sharedRequest } from '../lib/shared-request.ts'
 
 const POLL_MS = 60_000
@@ -19,6 +19,8 @@ const countRequest = sharedRequest<number>(10_000)
  * page moves when it loads — so this asks again on every navigation, as well
  * as on a slow timer, though an answer a few seconds old stands in. Reading the page is what clears the badge, and a reader who
  * has just done that should not have to wait out the interval to see it go.
+ * It also asks at once on `NOTIFICATIONS_CHANGED`: a notification arriving on
+ * the user stream, or the marker moving.
  */
 export function useUnreadNotifications(token: string | null): number {
   const pathname = useLocation().pathname
@@ -53,10 +55,15 @@ export function useUnreadNotifications(token: string | null): number {
 
     const first = window.setTimeout(() => void load(onNotifications), delay)
     const timer = window.setInterval(() => void load(), POLL_MS)
+    // A notification streamed in, or the marker moved: ask the server now
+    // rather than at the next tick, so the badge moves with the page.
+    const changed = () => void load(true)
+    window.addEventListener(NOTIFICATIONS_CHANGED, changed)
     return () => {
       cancelled = true
       window.clearTimeout(first)
       window.clearInterval(timer)
+      window.removeEventListener(NOTIFICATIONS_CHANGED, changed)
     }
   }, [token, pathname])
 

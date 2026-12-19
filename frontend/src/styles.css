@@ -123,6 +123,21 @@
   --sidebar-ring: var(--brand-mint);
 }
 
+/* How much of the foot of the screen the phone's tab bar (`TabBar` in
+   top-bar.tsx) covers, for whatever has to stay clear of it: the page's own
+   padding, a composer stuck to the bottom, the toasts. Zero wherever there is
+   no bar, so each of those reads it unconditionally. */
+:root {
+  --tab-bar-height: 0px;
+}
+
+@media (max-width: 767px) {
+  :root:has(.tab-bar) {
+    /* 3.5rem of tabs, the bar's 1px rule, and the home indicator's inset. */
+    --tab-bar-height: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+  }
+}
+
 /* Each palette has a primary and a complement: the second colour that marks a
    state apart from the primary, as lilac does beside mint in the logo (a
    bookmark beside a boost). Mint keeps the defaults above. */
@@ -370,6 +385,12 @@
   @media (max-width: 767px) {
     html {
       scroll-padding-top: 3.5rem;
+      scroll-padding-bottom: var(--tab-bar-height);
+    }
+
+    /* The last post ends above the tab bar, not under it. */
+    .page-frame {
+      padding-bottom: calc(0.75rem + var(--tab-bar-height));
     }
   }
 

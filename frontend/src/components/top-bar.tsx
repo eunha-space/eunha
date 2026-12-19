@@ -115,7 +115,7 @@ const messages = defineMessages({
   createAccount: { id: 'sign_in_banner.create_account', defaultMessage: 'Create account' },
 })
 
-type IconType = React.ComponentType<{ className?: string }>
+type IconType = React.ComponentType<{ className?: string; strokeWidth?: number }>
 export type NavItem = {
   to: string
   end?: boolean
@@ -135,6 +135,21 @@ function Badge({ count }: { count: number }) {
   return (
     <span
       className="bg-primary text-primary-foreground ml-auto rounded-full px-1.5 py-0.5 text-xs leading-none font-medium"
+      aria-label={intl.formatMessage(messages.unread, { count })}
+    >
+      {count > 99 ? '99+' : count}
+    </span>
+  )
+}
+
+// The tab bar's count, pinned to its icon's corner. A ring of the bar's own
+// ground keeps it apart from the icon it overlaps.
+function TabBadge({ count }: { count: number }) {
+  const intl = useIntl()
+  if (count <= 0) return null
+  return (
+    <span
+      className="bg-primary text-primary-foreground ring-background absolute -top-1.5 -right-2.5 min-w-4 rounded-full px-1 text-center text-[0.625rem] leading-4 font-semibold tabular-nums ring-2"
       aria-label={intl.formatMessage(messages.unread, { count })}
     >
       {count > 99 ? '99+' : count}
@@ -730,6 +745,51 @@ function MobileDrawer({
   )
 }
 
+// A phone's tab bar, signed in: the places people go most, with the unread
+// counts on Notifications and Messages, so a new one shows without opening
+// the menu. Its rows are the rail's own (`useNav`); the rest — More, lists,
+// invites, administration, settings — stay in the menu behind the header's
+// button. Fixed to the foot of the screen; `--tab-bar-height` (styles.css)
+// keeps the page, sticky composers and toasts clear of it.
+function TabBar({ token, account }: { token: string; account: MeAccount | null }) {
+  const unread = useUnreadNotifications(token)
+  const unreadMessages = useUnreadConversations(token)
+  // Invites have no tab, so there is nothing to ask the server about them.
+  const { rows } = useNav(token, unread, unreadMessages, account, { count: null, hasAvailable: false })
+  const { pathname } = useLocation()
+  const reclick = useReclickRefresh()
+  const profile = account ? `/@${account.acct}` : null
+  const tabs = rows.filter((item) =>
+    ['/', '/explore', '/search', '/notifications', '/messages', profile].includes(item.to),
+  )
+
+  return (
+    <nav className="tab-bar bg-background fixed inset-x-0 bottom-0 z-30 flex border-t px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
+      {tabs.map((item) => {
+        const current = isCurrent(item, pathname)
+        return (
+          <Link
+            key={item.to}
+            to={item.to}
+            aria-current={current ? 'page' : undefined}
+            onClick={reclick(item.to)}
+            className={cn(
+              'flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[0.6875rem] no-underline',
+              current ? 'text-foreground font-semibold' : 'text-muted-foreground font-medium',
+            )}
+          >
+            <span className="relative flex">
+              <item.icon className="size-[1.375rem]" strokeWidth={current ? 2.25 : 1.75} />
+              {item.badge ? <TabBadge count={item.badge} /> : null}
+            </span>
+            <span className="max-w-full truncate px-0.5">{item.label}</span>
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
+
 function MobileHeader({
   token,
   title,
@@ -829,6 +889,7 @@ function TopBarInner({
         title={title}
         registrationsOpen={registrationsOpen}
       />
+      {isMobile && token && <TabBar token={token} account={account} />}
       {/* Below `xl` the Sidebar renders as a Sheet drawer; above it the
           DesktopRail handles navigation, so skip the component's own rail. */}
       {isMobile && (

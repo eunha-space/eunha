@@ -109,6 +109,7 @@ import { getToken, resumeSession, takeSignedOutAccount } from './auth.ts'
 import { loadMe } from './me.ts'
 import { loadReadingPreferences } from './reading-preferences.ts'
 import { NavigationScroll } from './components/navigation-scroll.tsx'
+import { NotificationsStream } from './components/notifications-stream.tsx'
 import './styles.css'
 
 // Warm the current-user id cache for edit/delete controls, and fetch how the
@@ -283,10 +284,12 @@ function Root() {
       <InteractionDialogProvider>
         <SiteBackground />
         <NavigationScroll />
+        <NotificationsStream />
         <KeyboardShortcuts />
         <CommandPalette />
         <TermsOfServiceInterstitial />
-        <Toaster />
+        {/* On a phone, clear of the tab bar (`--tab-bar-height`, styles.css). */}
+        <Toaster mobileOffset={{ bottom: 'calc(var(--tab-bar-height) + 16px)' }} />
       </InteractionDialogProvider>
     </ComposeModalProvider>
   )

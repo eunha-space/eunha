@@ -782,10 +782,16 @@ export async function getNotificationsUnreadCount(token: string): Promise<number
   return count
 }
 
+// Sent when the unread notification count may have changed: the marker moved,
+// or a notification streamed in (`NotificationsStream`). The badges ask again.
+export const NOTIFICATIONS_CHANGED = 'eunha:notifications-changed'
+
 // Marking the notification timeline read is what makes the badge clear. Without
 // it the count is measured from a marker nobody ever moves, so it only grows.
-export function markNotificationsRead(token: string, lastReadId: string) {
-  return restClient(token).v1.markers.create({ notifications: { lastReadId } })
+export async function markNotificationsRead(token: string, lastReadId: string) {
+  const marker = await restClient(token).v1.markers.create({ notifications: { lastReadId } })
+  window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED))
+  return marker
 }
 
 export function votePoll(
