@@ -3,7 +3,7 @@
 use reqwest::StatusCode;
 use serde_json::{json, Value};
 
-use crate::helpers::{account_session_cookie, user_id_for, TestContext};
+use crate::helpers::{account_session_cookie, user_id_for, web_app_token, TestContext};
 
 const PASSWORD: &str = "testpassword123";
 
@@ -43,6 +43,7 @@ async fn account_page(ctx: &TestContext, cookie: &str) -> StatusCode {
 #[tokio::test]
 async fn test_sessions_are_listed_and_revoked() {
     let ctx = TestContext::new("sessions").await;
+    let alice_token = web_app_token(&ctx.db, ctx.alice_id.parse().unwrap()).await;
     let alice_user = user_id_for(&ctx.db, ctx.alice_id.parse().unwrap()).await;
 
     let firefox = sign_in_as(
@@ -59,7 +60,7 @@ async fn test_sessions_are_listed_and_revoked() {
 
     let sessions: Vec<Value> = ctx
         .api
-        .get("/api/eunha/v1/sessions", Some(&ctx.alice_token))
+        .get("/api/eunha/v1/sessions", Some(&alice_token))
         .await
         .json()
         .await
@@ -102,7 +103,7 @@ async fn test_sessions_are_listed_and_revoked() {
         .api
         .delete(
             &format!("/api/eunha/v1/sessions/{firefox_id}"),
-            &ctx.alice_token,
+            &alice_token,
         )
         .await;
     assert_eq!(revoked.status(), StatusCode::OK);
@@ -127,7 +128,7 @@ async fn test_sessions_are_listed_and_revoked() {
         .api
         .delete(
             &format!("/api/eunha/v1/sessions/{bob_session}"),
-            &ctx.alice_token,
+            &alice_token,
         )
         .await;
     assert_eq!(foreign.status(), StatusCode::NOT_FOUND);
@@ -230,21 +231,30 @@ async fn test_authorized_applications_are_listed_and_revoked() {
             Some(&ctx.alice_token),
         )
         .await;
-    let apps: Vec<Value> = ctx
+    // Only the web app may list them, not an app that was given
+    // `read:accounts`.
+    let refused = ctx
         .api
         .get(
             "/api/eunha/v1/authorized_applications",
             Some(&ctx.alice_token),
         )
+        .await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    let web = web_app_token(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    let apps: Vec<Value> = ctx
+        .api
+        .get("/api/eunha/v1/authorized_applications", Some(&web))
         .await
         .json()
         .await
         .unwrap();
-    assert_eq!(apps.len(), 1);
-    assert_eq!(apps[0]["name"], "test");
-    assert_eq!(apps[0]["scopes"], json!(["read", "write", "follow"]));
-    assert!(apps[0]["last_used_at"].is_string());
-    let app_id = apps[0]["id"].as_str().unwrap().to_string();
+    assert_eq!(apps.len(), 2, "the test app and the web app: {apps:?}");
+    let test_app = apps.iter().find(|a| a["name"] == "test").unwrap();
+    assert_eq!(test_app["scopes"], json!(["read", "write", "follow"]));
+    assert!(test_app["last_used_at"].is_string());
+    assert!(apps.iter().any(|a| a["superapp"] == true));
+    let app_id = test_app["id"].as_str().unwrap().to_string();
 
     // A web push subscription goes with the app's tokens.
     let token_id: i64 = sqlx::query_scalar("SELECT id FROM oauth_access_tokens WHERE token = $1")
@@ -266,7 +276,7 @@ async fn test_authorized_applications_are_listed_and_revoked() {
         .api
         .delete(
             &format!("/api/eunha/v1/authorized_applications/{app_id}"),
-            &ctx.alice_token,
+            &web,
         )
         .await;
     assert_eq!(revoked.status(), StatusCode::OK);
@@ -296,6 +306,7 @@ async fn test_authorized_applications_are_listed_and_revoked() {
 #[tokio::test]
 async fn test_login_activities_are_listed() {
     let ctx = TestContext::new("login-activities").await;
+    let alice_token = web_app_token(&ctx.db, ctx.alice_id.parse().unwrap()).await;
     account_session_cookie(&ctx.api, "alice@test.invalid", PASSWORD).await;
     let wrong = ctx
         .api
@@ -309,7 +320,7 @@ async fn test_login_activities_are_listed() {
 
     let activities: Vec<Value> = ctx
         .api
-        .get("/api/eunha/v1/login_activities", Some(&ctx.alice_token))
+        .get("/api/eunha/v1/login_activities", Some(&alice_token))
         .await
         .json()
         .await
@@ -326,7 +337,7 @@ async fn test_login_activities_are_listed() {
                 "/api/eunha/v1/login_activities?max_id={}",
                 activities[0]["id"].as_str().unwrap()
             ),
-            Some(&ctx.alice_token),
+            Some(&alice_token),
         )
         .await
         .json()

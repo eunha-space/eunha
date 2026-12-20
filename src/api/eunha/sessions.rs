@@ -15,7 +15,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    api::eunha::two_factor::{signed_in, timestamp},
+    api::eunha::two_factor::{signed_in_to_web_app, timestamp},
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     state::AppState,
@@ -66,7 +66,7 @@ pub async fn list_sessions(
     auth: Option<Extension<AuthenticatedUser>>,
 ) -> AppResult<Json<Vec<Session>>> {
     let current = token_id(&auth);
-    let (_, user_id) = signed_in(auth, "read:accounts")?;
+    let (_, user_id) = signed_in_to_web_app(&state, auth, "read:accounts").await?;
     let rows = sqlx::query!(
         r#"SELECT id, host(ip) AS ip, user_agent, access_token_id, created_at, updated_at
            FROM session_activations WHERE user_id = $1
@@ -103,7 +103,7 @@ pub async fn revoke_session(
     auth: Option<Extension<AuthenticatedUser>>,
     Path(id): Path<i64>,
 ) -> AppResult<Json<serde_json::Value>> {
-    let (_, user_id) = signed_in(auth, "write:accounts")?;
+    let (_, user_id) = signed_in_to_web_app(&state, auth, "write:accounts").await?;
     let owned = sqlx::query_scalar!(
         "SELECT id FROM session_activations WHERE id = $1 AND user_id = $2",
         id,
@@ -139,7 +139,7 @@ pub async fn list_applications(
     state: AppState,
     auth: Option<Extension<AuthenticatedUser>>,
 ) -> AppResult<Json<Vec<AuthorizedApplication>>> {
-    let (_, user_id) = signed_in(auth, "read:accounts")?;
+    let (_, user_id) = signed_in_to_web_app(&state, auth, "read:accounts").await?;
     let rows = sqlx::query!(
         r#"SELECT a.id, a.name, a.website, a.scopes, a.superapp, a.created_at,
                   (SELECT max(t.last_used_at) FROM oauth_access_tokens t
@@ -179,7 +179,7 @@ pub async fn revoke_application(
     auth: Option<Extension<AuthenticatedUser>>,
     Path(id): Path<i64>,
 ) -> AppResult<Json<serde_json::Value>> {
-    let (_, user_id) = signed_in(auth, "write:accounts")?;
+    let (_, user_id) = signed_in_to_web_app(&state, auth, "write:accounts").await?;
     let superapp = sqlx::query_scalar!("SELECT superapp FROM oauth_applications WHERE id = $1", id)
         .fetch_optional(&state.db)
         .await?
@@ -221,7 +221,7 @@ pub async fn list_login_activities(
     auth: Option<Extension<AuthenticatedUser>>,
     Query(page): Query<Page>,
 ) -> AppResult<Json<Vec<LoginActivity>>> {
-    let (_, user_id) = signed_in(auth, "read:accounts")?;
+    let (_, user_id) = signed_in_to_web_app(&state, auth, "read:accounts").await?;
     let limit = page.limit.unwrap_or(25).clamp(1, 80);
     let rows = sqlx::query!(
         r#"SELECT id, authentication_method, provider, success, failure_reason,

@@ -1359,3 +1359,40 @@ pub async fn posted_by_crowd(ctx: &TestContext, text: &str) {
         ctx.api.post_status(&token, text, "public").await;
     }
 }
+
+/// A token of eunha's own web app (the `superapp` application, made here if
+/// there is none yet) for `account_id`: what the account-security endpoints,
+/// such as two-factor authentication and sessions, take.
+pub async fn web_app_token(db: &PgPool, account_id: i64) -> String {
+    let user_id = user_id_for(db, account_id).await;
+    let existing: Option<i64> =
+        sqlx::query_scalar("SELECT id FROM oauth_applications WHERE superapp ORDER BY id LIMIT 1")
+            .fetch_optional(db)
+            .await
+            .unwrap();
+    let app_id = match existing {
+        Some(id) => id,
+        None => sqlx::query_scalar(
+            r#"INSERT INTO oauth_applications
+                 (name, uid, secret, redirect_uri, scopes, superapp, confidential, created_at, updated_at)
+               VALUES ('eunha', gen_random_uuid()::text, gen_random_uuid()::text,
+                       'urn:ietf:wg:oauth:2.0:oob', 'read write follow push', true, false, now(), now())
+               RETURNING id"#,
+        )
+        .fetch_one(db)
+        .await
+        .unwrap(),
+    };
+    let token = Uuid::new_v4().to_string().replace("-", "");
+    sqlx::query(
+        "INSERT INTO oauth_access_tokens (application_id, resource_owner_id, token, scopes, created_at)
+         VALUES ($1, $2, $3, 'read write follow push', now())",
+    )
+    .bind(app_id)
+    .bind(user_id)
+    .bind(&token)
+    .execute(db)
+    .await
+    .unwrap();
+    token
+}

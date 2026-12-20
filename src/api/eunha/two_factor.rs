@@ -112,6 +112,35 @@ pub(crate) fn signed_in(
     Ok((auth.account_id, user_id))
 }
 
+/// [`signed_in`], for what Mastodon only lets a browser session do: an
+/// account's second factors, sessions, authorized apps and sign-in history.
+/// The token has to be eunha's own web app's (the `superapp` application)
+/// or an account page's session's (which has no application), so that an
+/// app someone authorized with `write:accounts` cannot turn their two-factor
+/// authentication off or sign their other devices out.
+pub(crate) async fn signed_in_to_web_app(
+    state: &AppState,
+    auth: Option<Extension<AuthenticatedUser>>,
+    scope: &str,
+) -> AppResult<(i64, i64)> {
+    let Some(Extension(auth)) = auth else {
+        return Err(AppError::Unauthorized);
+    };
+    if let Some(application_id) = auth.application_id {
+        let web_app: Option<bool> =
+            sqlx::query_scalar("SELECT superapp FROM oauth_applications WHERE id = $1")
+                .bind(application_id)
+                .fetch_optional(&state.db)
+                .await?;
+        if web_app != Some(true) {
+            return Err(AppError::ForbiddenMsg(
+                "This method is only available to the web app".into(),
+            ));
+        }
+    }
+    signed_in(Some(Extension(auth)), scope)
+}
+
 async fn user(state: &AppState, user_id: i64) -> AppResult<UserTwoFactor> {
     two_factor::load(&state.db, user_id)
         .await?
@@ -169,7 +198,7 @@ pub async fn show(
     state: AppState,
     auth: Option<Extension<AuthenticatedUser>>,
 ) -> AppResult<Json<Status>> {
-    let (_, user_id) = signed_in(auth, "read:accounts")?;
+    let (_, user_id) = signed_in_to_web_app(&state, auth, "read:accounts").await?;
     Ok(Json(status(&state, user_id).await?))
 }
 
@@ -201,7 +230,7 @@ pub async fn begin_otp(
     auth: Option<Extension<AuthenticatedUser>>,
     Params(form): Params<Challenge>,
 ) -> AppResult<Json<Setup>> {
-    let (_, user_id) = signed_in(auth, "write:accounts")?;
+    let (_, user_id) = signed_in_to_web_app(&state, auth, "write:accounts").await?;
     require_challenge(&state, user_id, form.password.as_deref()).await?;
     let user = user(&state, user_id).await?;
     if user.otp_enabled() {
@@ -259,7 +288,7 @@ pub async fn confirm_otp(
     auth: Option<Extension<AuthenticatedUser>>,
     Params(form): Params<Confirmation>,
 ) -> AppResult<Json<Confirmed>> {
-    let (_, user_id) = signed_in(auth, "write:accounts")?;
+    let (_, user_id) = signed_in_to_web_app(&state, auth, "write:accounts").await?;
     let key = setup_key(&state, user_id);
     let mut redis = state.redis_coordination.clone();
     let secret: Option<String> = redis::cmd("GET")
@@ -301,7 +330,7 @@ pub async fn remove_otp(
     auth: Option<Extension<AuthenticatedUser>>,
     Params(form): Params<Challenge>,
 ) -> AppResult<Json<Status>> {
-    let (_, user_id) = signed_in(auth, "write:accounts")?;
+    let (_, user_id) = signed_in_to_web_app(&state, auth, "write:accounts").await?;
     require_challenge(&state, user_id, form.password.as_deref()).await?;
     let user = user(&state, user_id).await?;
     // `verify_otp_enabled`.
@@ -329,7 +358,7 @@ pub async fn regenerate_recovery_codes(
     auth: Option<Extension<AuthenticatedUser>>,
     Params(form): Params<Challenge>,
 ) -> AppResult<Json<RecoveryCodes>> {
-    let (_, user_id) = signed_in(auth, "write:accounts")?;
+    let (_, user_id) = signed_in_to_web_app(&state, auth, "write:accounts").await?;
     require_challenge(&state, user_id, form.password.as_deref()).await?;
     let user = user(&state, user_id).await?;
     // Mastodon offers this only on the methods page, to a user with two-factor
@@ -359,7 +388,7 @@ pub async fn disable(
     auth: Option<Extension<AuthenticatedUser>>,
     Params(form): Params<Challenge>,
 ) -> AppResult<Json<Status>> {
-    let (_, user_id) = signed_in(auth, "write:accounts")?;
+    let (_, user_id) = signed_in_to_web_app(&state, auth, "write:accounts").await?;
     require_challenge(&state, user_id, form.password.as_deref()).await?;
     let user = user(&state, user_id).await?;
     // `require_two_factor_enabled`.
@@ -391,7 +420,7 @@ pub async fn webauthn_options(
     auth: Option<Extension<AuthenticatedUser>>,
     Params(form): Params<Challenge>,
 ) -> AppResult<Json<serde_json::Value>> {
-    let (account_id, user_id) = signed_in(auth, "write:accounts")?;
+    let (account_id, user_id) = signed_in_to_web_app(&state, auth, "write:accounts").await?;
     require_challenge(&state, user_id, form.password.as_deref()).await?;
     let handle = sqlx::query_scalar!(
         r#"UPDATE users SET webauthn_id = COALESCE(webauthn_id, $1)
@@ -449,7 +478,7 @@ pub async fn add_webauthn_credential(
     auth: Option<Extension<AuthenticatedUser>>,
     Params(form): Params<NewKey>,
 ) -> AppResult<Json<AddedKey>> {
-    let (_, user_id) = signed_in(auth, "write:accounts")?;
+    let (_, user_id) = signed_in_to_web_app(&state, auth, "write:accounts").await?;
     let user = user(&state, user_id).await?;
     let key = webauthn_challenge_key(&state, user_id);
     let mut redis = state.redis_coordination.clone();
@@ -527,7 +556,7 @@ pub async fn remove_webauthn_credential(
     Path(id): Path<i64>,
     Params(form): Params<Challenge>,
 ) -> AppResult<Json<Status>> {
-    let (_, user_id) = signed_in(auth, "write:accounts")?;
+    let (_, user_id) = signed_in_to_web_app(&state, auth, "write:accounts").await?;
     require_challenge(&state, user_id, form.password.as_deref()).await?;
     let user = user(&state, user_id).await?;
     let mut tx = state.db.begin().await?;

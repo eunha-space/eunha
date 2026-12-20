@@ -573,16 +573,21 @@ through `/settings/two_factor_authentication*`, `/settings/otp_authentication` \
 and `/settings/security_keys` web forms behind a session, asking for the \
 password once an hour (`ChallengableConcern`)."""
 eunha = """
-Serves them under `/api/eunha/v1/two_factor_authentication`, to a token with \
-`read:accounts` or `write:accounts`. Starting setup, removing the \
+Serves them under `/api/eunha/v1/two_factor_authentication`, to a token of \
+eunha's own web app (the `superapp` application) or of an account page's \
+session, with `read:accounts` or `write:accounts`; any other app's token is \
+refused with a 403 whatever its scopes. Starting setup, removing the \
 authenticator app, new recovery codes, turning it off, and asking for \
 security key options or removing a key each take the password in the request. The secret, recovery codes and keys are \
 stored as Mastodon stores them."""
 why = """
 eunha's settings page is a single-page app holding a token, not a session. \
-A token is easier to hand to a third party than a session cookie, so every \
+A token is easier to hand to a third party than a session cookie, so only \
+the web app's tokens are taken, as only a session is in Mastodon, and every \
 change that weakens the account asks for the password with it rather than \
-trusting the scope alone."""
+trusting the scope alone. An account made through single sign-on has no \
+password to ask for, so without the first check an app given \
+`write:accounts` could turn its second factor off."""
 evidence = "tests/integration/surfaces/two_factor.rs"
 since = "4.7.1"
 reviewed_for = "5.0.4"
@@ -620,7 +625,9 @@ with a session, so it is listed among the sessions."""
 eunha = """
 Serves `/api/eunha/v1/sessions`, `/api/eunha/v1/authorized_applications` \
 and `/api/eunha/v1/login_activities` (paged by `max_id`) to a token with \
-`read:accounts` or `write:accounts`, with Mastodon's revocation effects. \
+`read:accounts` or `write:accounts` of eunha's own web app (the `superapp` \
+application) or of an account page's session, with Mastodon's revocation \
+effects; any other app's token is refused with a 403. \
 eunha's web client signs in through OAuth like any other app, so it is listed \
 among the authorized apps; the sessions are the server-rendered account \
 pages' sign-ins. Doorkeeper's `/oauth/authorized_applications`, a page (or \
@@ -629,7 +636,9 @@ why = """
 eunha's settings page is a single-page app holding a token, so these pages \
 need an API to call. The web client is an OAuth client rather than a \
 session because it is served as static files with no server-side session \
-of its own."""
+of its own. Only its tokens are taken because Mastodon only takes a session: \
+an app someone authorized for their account is not one that may sign their \
+other devices out, revoke other apps or read where they signed in from."""
 evidence = "tests/integration/surfaces/sessions.rs"
 since = "4.7.1"
 reviewed_for = "5.0.4"

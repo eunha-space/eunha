@@ -6,7 +6,7 @@ use reqwest::StatusCode;
 use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
 
-use crate::helpers::{user_id_for, TestContext};
+use crate::helpers::{user_id_for, web_app_token, TestContext};
 
 const PASSWORD: &str = "testpassword123";
 
@@ -100,13 +100,14 @@ async fn forget_consumed_step(ctx: &TestContext, user_id: i64) {
 #[tokio::test]
 async fn test_totp_setup_stores_what_mastodon_stores() {
     let ctx = TestContext::new("2fa-setup").await;
+    let alice_token = web_app_token(&ctx.db, ctx.alice_id.parse().unwrap()).await;
     let alice_user = user_id_for(&ctx.db, ctx.alice_id.parse().unwrap()).await;
 
     let status: Value = ctx
         .api
         .get(
             "/api/eunha/v1/two_factor_authentication",
-            Some(&ctx.alice_token),
+            Some(&alice_token),
         )
         .await
         .json()
@@ -120,7 +121,7 @@ async fn test_totp_setup_stores_what_mastodon_stores() {
         .api
         .post_json(
             "/api/eunha/v1/two_factor_authentication/otp",
-            Some(&ctx.alice_token),
+            Some(&alice_token),
             &json!({ "password": "wrong" }),
         )
         .await;
@@ -130,7 +131,7 @@ async fn test_totp_setup_stores_what_mastodon_stores() {
         .api
         .post_json(
             "/api/eunha/v1/two_factor_authentication/otp",
-            Some(&ctx.alice_token),
+            Some(&alice_token),
             &json!({ "password": PASSWORD }),
         )
         .await
@@ -152,7 +153,7 @@ async fn test_totp_setup_stores_what_mastodon_stores() {
         .api
         .post_json(
             "/api/eunha/v1/two_factor_authentication/otp/confirm",
-            Some(&ctx.alice_token),
+            Some(&alice_token),
             &json!({ "otp_attempt": "000000" }),
         )
         .await;
@@ -163,7 +164,7 @@ async fn test_totp_setup_stores_what_mastodon_stores() {
         .api
         .post_json(
             "/api/eunha/v1/two_factor_authentication/otp/confirm",
-            Some(&ctx.alice_token),
+            Some(&alice_token),
             &json!({ "otp_attempt": code }),
         )
         .await
@@ -210,7 +211,7 @@ async fn test_totp_setup_stores_what_mastodon_stores() {
         .api
         .post_json(
             "/api/eunha/v1/two_factor_authentication/recovery_codes",
-            Some(&ctx.alice_token),
+            Some(&alice_token),
             &json!({ "password": PASSWORD }),
         )
         .await
@@ -225,7 +226,7 @@ async fn test_totp_setup_stores_what_mastodon_stores() {
         .api
         .delete_json(
             "/api/eunha/v1/two_factor_authentication",
-            &ctx.alice_token,
+            &alice_token,
             &json!({ "password": "wrong" }),
         )
         .await;
@@ -234,7 +235,7 @@ async fn test_totp_setup_stores_what_mastodon_stores() {
         .api
         .delete_json(
             "/api/eunha/v1/two_factor_authentication",
-            &ctx.alice_token,
+            &alice_token,
             &json!({ "password": PASSWORD }),
         )
         .await
@@ -255,13 +256,14 @@ async fn test_totp_setup_stores_what_mastodon_stores() {
 #[tokio::test]
 async fn test_sign_in_asks_for_the_second_factor() {
     let ctx = TestContext::new("2fa-sign-in").await;
+    let alice_token = web_app_token(&ctx.db, ctx.alice_id.parse().unwrap()).await;
     let alice_user = user_id_for(&ctx.db, ctx.alice_id.parse().unwrap()).await;
     sqlx::query("UPDATE users SET time_zone = 'Asia/Seoul' WHERE id = $1")
         .bind(alice_user)
         .execute(&ctx.db)
         .await
         .unwrap();
-    let (secret, codes) = enable_totp(&ctx, &ctx.alice_token).await;
+    let (secret, codes) = enable_totp(&ctx, &alice_token).await;
     let client_id = register_app(&ctx).await;
 
     // The password alone gets the second-factor form, not a code.
@@ -530,7 +532,8 @@ async fn test_a_long_inactive_sign_in_asks_for_a_security_code() {
 #[tokio::test]
 async fn test_second_factor_attempts_are_rate_limited() {
     let ctx = TestContext::new("2fa-rate-limit").await;
-    enable_totp(&ctx, &ctx.alice_token).await;
+    let alice_token = web_app_token(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    enable_totp(&ctx, &alice_token).await;
     let client_id = register_app(&ctx).await;
     let page = authorize(
         &ctx,
@@ -565,6 +568,7 @@ async fn test_second_factor_attempts_are_rate_limited() {
 #[tokio::test]
 async fn test_a_role_requiring_two_factor_forces_setup() {
     let ctx = TestContext::new("2fa-required").await;
+    let bob_token = web_app_token(&ctx.db, ctx.bob_id.parse().unwrap()).await;
     let bob_account: i64 = ctx.bob_id.parse().unwrap();
     let bob_user = user_id_for(&ctx.db, bob_account).await;
     let role_id: i64 = sqlx::query_scalar(
@@ -584,15 +588,12 @@ async fn test_a_role_requiring_two_factor_forces_setup() {
     // `require_user!` refuses the API until it is set up.
     let refused = ctx
         .api
-        .get("/api/v1/accounts/verify_credentials", Some(&ctx.bob_token))
+        .get("/api/v1/accounts/verify_credentials", Some(&bob_token))
         .await;
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
     let status: Value = ctx
         .api
-        .get(
-            "/api/eunha/v1/two_factor_authentication",
-            Some(&ctx.bob_token),
-        )
+        .get("/api/eunha/v1/two_factor_authentication", Some(&bob_token))
         .await
         .json()
         .await
@@ -648,7 +649,7 @@ async fn test_a_role_requiring_two_factor_forces_setup() {
 
     let ok = ctx
         .api
-        .get("/api/v1/accounts/verify_credentials", Some(&ctx.bob_token))
+        .get("/api/v1/accounts/verify_credentials", Some(&bob_token))
         .await;
     assert_eq!(
         ok.status(),
@@ -713,11 +714,12 @@ fn client_data(kind: &str, challenge: &str, domain: &str) -> Vec<u8> {
 async fn register_key(ctx: &TestContext, credential_id: &[u8], nickname: &str) -> Value {
     use eunha::webauthn::cbor::Value as C;
 
+    let alice_token = web_app_token(&ctx.db, ctx.alice_id.parse().unwrap()).await;
     let options: Value = ctx
         .api
         .post_json(
             "/api/eunha/v1/two_factor_authentication/webauthn_credentials/options",
-            Some(&ctx.alice_token),
+            Some(&alice_token),
             &json!({ "password": PASSWORD }),
         )
         .await
@@ -743,7 +745,7 @@ async fn register_key(ctx: &TestContext, credential_id: &[u8], nickname: &str) -
         .api
         .post_json(
             "/api/eunha/v1/two_factor_authentication/webauthn_credentials",
-            Some(&ctx.alice_token),
+            Some(&alice_token),
             &json!({
                 "nickname": nickname,
                 "credential": {
@@ -780,6 +782,7 @@ async fn test_security_keys_register_and_sign_in() {
     use p256::ecdsa::signature::Signer as _;
 
     let ctx = TestContext::new("2fa-webauthn").await;
+    let alice_token = web_app_token(&ctx.db, ctx.alice_id.parse().unwrap()).await;
     let alice_user = user_id_for(&ctx.db, ctx.alice_id.parse().unwrap()).await;
 
     // Adding a key asks for the password (`require_challenge!` on `new`)...
@@ -787,7 +790,7 @@ async fn test_security_keys_register_and_sign_in() {
         .api
         .post_json(
             "/api/eunha/v1/two_factor_authentication/webauthn_credentials/options",
-            Some(&ctx.alice_token),
+            Some(&alice_token),
             &json!({ "password": "nope" }),
         )
         .await;
@@ -798,7 +801,7 @@ async fn test_security_keys_register_and_sign_in() {
         .api
         .post_json(
             "/api/eunha/v1/two_factor_authentication/webauthn_credentials/options",
-            Some(&ctx.alice_token),
+            Some(&alice_token),
             &json!({ "password": PASSWORD }),
         )
         .await
@@ -839,7 +842,7 @@ async fn test_security_keys_register_and_sign_in() {
         .api
         .post_json(
             "/api/eunha/v1/two_factor_authentication/webauthn_credentials",
-            Some(&ctx.alice_token),
+            Some(&alice_token),
             &json!({
                 "nickname": "Yubikey",
                 "credential": {
@@ -872,7 +875,7 @@ async fn test_security_keys_register_and_sign_in() {
         .api
         .get(
             "/api/eunha/v1/two_factor_authentication",
-            Some(&ctx.alice_token),
+            Some(&alice_token),
         )
         .await
         .json()
@@ -964,12 +967,12 @@ async fn test_security_keys_register_and_sign_in() {
     let path = format!("/api/eunha/v1/two_factor_authentication/webauthn_credentials/{id}");
     let refused = ctx
         .api
-        .delete_json(&path, &ctx.alice_token, &json!({ "password": "nope" }))
+        .delete_json(&path, &alice_token, &json!({ "password": "nope" }))
         .await;
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
     let removed: Value = ctx
         .api
-        .delete_json(&path, &ctx.alice_token, &json!({ "password": PASSWORD }))
+        .delete_json(&path, &alice_token, &json!({ "password": PASSWORD }))
         .await
         .json()
         .await
@@ -991,6 +994,7 @@ async fn test_security_keys_register_and_sign_in() {
 #[tokio::test]
 async fn test_an_authenticator_app_and_security_keys_stand_alone() {
     let ctx = TestContext::new("2fa-methods").await;
+    let alice_token = web_app_token(&ctx.db, ctx.alice_id.parse().unwrap()).await;
     let alice_user = user_id_for(&ctx.db, ctx.alice_id.parse().unwrap()).await;
     let tfa = "/api/eunha/v1/two_factor_authentication";
     let otp = format!("{tfa}/otp");
@@ -998,18 +1002,14 @@ async fn test_an_authenticator_app_and_security_keys_stand_alone() {
 
     // Nothing to turn off, regenerate or remove before there is a second
     // factor.
-    let nothing = ctx.api.delete_json(tfa, &ctx.alice_token, &good).await;
+    let nothing = ctx.api.delete_json(tfa, &alice_token, &good).await;
     assert_eq!(nothing.status(), StatusCode::UNPROCESSABLE_ENTITY);
     let no_codes = ctx
         .api
-        .post_json(
-            &format!("{tfa}/recovery_codes"),
-            Some(&ctx.alice_token),
-            &good,
-        )
+        .post_json(&format!("{tfa}/recovery_codes"), Some(&alice_token), &good)
         .await;
     assert_eq!(no_codes.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    let no_app = ctx.api.delete_json(&otp, &ctx.alice_token, &good).await;
+    let no_app = ctx.api.delete_json(&otp, &alice_token, &good).await;
     assert_eq!(no_app.status(), StatusCode::UNPROCESSABLE_ENTITY);
 
     // A key first: it makes the recovery codes; the second does not.
@@ -1025,11 +1025,7 @@ async fn test_an_authenticator_app_and_security_keys_stand_alone() {
     // Recovery codes can be regenerated with only keys.
     let regenerated = ctx
         .api
-        .post_json(
-            &format!("{tfa}/recovery_codes"),
-            Some(&ctx.alice_token),
-            &good,
-        )
+        .post_json(&format!("{tfa}/recovery_codes"), Some(&alice_token), &good)
         .await;
     assert_eq!(regenerated.status(), StatusCode::OK);
     let (_, _, digests) = two_factor_row(&ctx, alice_user).await;
@@ -1038,7 +1034,7 @@ async fn test_an_authenticator_app_and_security_keys_stand_alone() {
     // Then the app: its confirmation leaves the codes the user has.
     let setup: Value = ctx
         .api
-        .post_json(&otp, Some(&ctx.alice_token), &good)
+        .post_json(&otp, Some(&alice_token), &good)
         .await
         .json()
         .await
@@ -1048,7 +1044,7 @@ async fn test_an_authenticator_app_and_security_keys_stand_alone() {
         .api
         .post_json(
             &format!("{otp}/confirm"),
-            Some(&ctx.alice_token),
+            Some(&alice_token),
             &json!({ "otp_attempt": eunha::two_factor::totp_at(secret, now()).unwrap() }),
         )
         .await
@@ -1065,12 +1061,12 @@ async fn test_an_authenticator_app_and_security_keys_stand_alone() {
     // codes (`disable_otp_login!`), with no mail.
     let wrong = ctx
         .api
-        .delete_json(&otp, &ctx.alice_token, &json!({ "password": "nope" }))
+        .delete_json(&otp, &alice_token, &json!({ "password": "nope" }))
         .await;
     assert_eq!(wrong.status(), StatusCode::UNPROCESSABLE_ENTITY);
     let status: Value = ctx
         .api
-        .delete_json(&otp, &ctx.alice_token, &good)
+        .delete_json(&otp, &alice_token, &good)
         .await
         .json()
         .await
@@ -1105,7 +1101,7 @@ async fn test_an_authenticator_app_and_security_keys_stand_alone() {
     // With the app back, deleting every key leaves two-factor on.
     let setup: Value = ctx
         .api
-        .post_json(&otp, Some(&ctx.alice_token), &good)
+        .post_json(&otp, Some(&alice_token), &good)
         .await
         .json()
         .await
@@ -1116,7 +1112,7 @@ async fn test_an_authenticator_app_and_security_keys_stand_alone() {
         .api
         .post_json(
             &format!("{otp}/confirm"),
-            Some(&ctx.alice_token),
+            Some(&alice_token),
             &json!({ "otp_attempt": eunha::two_factor::totp_at(secret, now()).unwrap() }),
         )
         .await;
@@ -1133,7 +1129,7 @@ async fn test_an_authenticator_app_and_security_keys_stand_alone() {
             .api
             .delete_json(
                 &format!("{tfa}/webauthn_credentials/{id}"),
-                &ctx.alice_token,
+                &alice_token,
                 &good,
             )
             .await
@@ -1155,7 +1151,7 @@ async fn test_an_authenticator_app_and_security_keys_stand_alone() {
     // And with no keys, removing the app turns it all off.
     let off: Value = ctx
         .api
-        .delete_json(&otp, &ctx.alice_token, &good)
+        .delete_json(&otp, &alice_token, &good)
         .await
         .json()
         .await
@@ -1166,4 +1162,51 @@ async fn test_an_authenticator_app_and_security_keys_stand_alone() {
         .mail_to("alice@test.invalid", "Two-factor authentication disabled")
         .await
         .is_some());
+}
+
+/// Mastodon manages second factors only in a browser session. An app that was
+/// given `write:accounts` is refused, even with the password, so it cannot
+/// turn two-factor authentication off; eunha's web app and an account page's
+/// session (a token of no application) are not.
+#[tokio::test]
+async fn test_only_the_web_app_manages_two_factor() {
+    let ctx = TestContext::new("2fa-web-app-only").await;
+    let alice_user = user_id_for(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    let web = web_app_token(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    enable_totp(&ctx, &web).await;
+
+    let tfa = "/api/eunha/v1/two_factor_authentication";
+    let status = ctx.api.get(tfa, Some(&ctx.alice_token)).await;
+    assert_eq!(status.status(), StatusCode::FORBIDDEN);
+    let off = ctx
+        .api
+        .delete_json(tfa, &ctx.alice_token, &json!({ "password": PASSWORD }))
+        .await;
+    assert_eq!(off.status(), StatusCode::FORBIDDEN);
+    let required: bool =
+        sqlx::query_scalar("SELECT otp_required_for_login FROM users WHERE id = $1")
+            .bind(alice_user)
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap();
+    assert!(required, "still on");
+
+    let session_token = &uuid::Uuid::new_v4().simple().to_string();
+    sqlx::query(
+        "INSERT INTO oauth_access_tokens (application_id, resource_owner_id, token, scopes, created_at)
+         VALUES (NULL, $1, $2, 'read write follow', now())",
+    )
+    .bind(alice_user)
+    .bind(session_token)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let status: Value = ctx
+        .api
+        .get(tfa, Some(session_token))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(status["otp_enabled"], true, "{status}");
 }

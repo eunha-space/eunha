@@ -59,7 +59,11 @@ Certificate chains are checked as OpenSSL's store checks them (validity
 periods, CA flags, path lengths, key usage, unknown critical extensions and
 signatures), except that name constraints are not enforced.
 
-The API, each with a `read:accounts` or `write:accounts` token:
+The API, each with a `read:accounts` or `write:accounts` token of eunha's own
+web app (the `superapp` application) or of an account page's session. Any
+other app's token is refused with a 403 (“This method is only available to
+the web app”), whatever its scopes, as Mastodon manages these only in a
+browser session:
 
 | Request                                                     | Mastodon's                                         |
 | ----------------------------------------------------------- | -------------------------------------------------- |
@@ -417,6 +421,10 @@ as Mastodon's page does not offer it. Revoking a single token at
 `GET /api/eunha/v1/login_activities` is the sign-in history, newest first, paged
 with `max_id` and `limit`: each attempt's method (`password`, `otp`,
 `webauthn`), whether it succeeded and why not, the address and the browser.
+
+These endpoints, and `/api/eunha/v1/sessions`, take only a token of eunha's
+own web app or of an account page's session, as the two-factor endpoints do;
+another app's is refused with a 403 whatever its scopes.
 
 
 Signing up
