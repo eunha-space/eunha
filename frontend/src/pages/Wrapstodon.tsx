@@ -30,7 +30,7 @@ interface AnnualReport {
   } | null
 }
 
-interface SharedData {
+export interface SharedData {
   annual_reports: AnnualReport[]
   accounts: unknown[]
   statuses: unknown[]
@@ -167,12 +167,27 @@ export default function Wrapstodon() {
 }
 
 function SharedReport({ data }: { data: SharedData }) {
+  return (
+    <main className="page-frame">
+      <ReportContent data={data} />
+    </main>
+  )
+}
+
+/** A report as its shared page shows it; the member's own page shows it too. */
+export function ReportContent({ data }: { data: SharedData }) {
   const token = getToken() ?? ''
   const report = data.annual_reports[0]
   const accounts = camelize(data.accounts) as mastodon.v1.Account[]
   const statuses = camelize(data.statuses) as mastodon.v1.Status[]
   const account = accounts.find((a) => a.id === report?.account_id)
-  if (!report || !account) return <Notice>{t({ id: 'eunha.wrapstodon.this_wrapstodon_is_not_available', defaultMessage: 'This Wrapstodon is not available.' })}</Notice>
+  if (!report || !account) {
+    return (
+      <p className="text-muted-foreground text-sm">
+        {t({ id: 'eunha.wrapstodon.this_wrapstodon_is_not_available', defaultMessage: 'This Wrapstodon is not available.' })}
+      </p>
+    )
+  }
 
   const name = account.displayName || account.username
   const self = data.me === account.id
@@ -183,7 +198,7 @@ function SharedReport({ data }: { data: SharedData }) {
   const hashtag = report.data?.top_hashtags?.[0]
 
   return (
-    <main className="page-frame space-y-4">
+    <div className="space-y-4">
       <header className="space-y-3">
         <h1 className="text-2xl font-bold">{t({ id: 'eunha.wrapstodon.title', defaultMessage: 'Wrapstodon {year}' }, { year: report.year })}</h1>
         <AccountRow account={account} />
@@ -223,7 +238,7 @@ function SharedReport({ data }: { data: SharedData }) {
               <CardContent>
                 <p className="text-2xl font-bold">{year.followers.toLocaleString(currentLocale())}</p>
                 <p className="text-muted-foreground text-sm">
-                  {year.followers === 1 ? 'new follower' : 'new followers'}
+                  {t({ id: 'annual_report.summary.followers.new_followers', defaultMessage: '{count, plural, one {new follower} other {new followers}}' }, { count: year.followers })}
                 </p>
               </CardContent>
             </Card>
@@ -258,6 +273,6 @@ function SharedReport({ data }: { data: SharedData }) {
           {t({ id: 'footer.about_server', defaultMessage: 'About {domain}' }, { domain: data.domain })}
         </Link>
       </footer>
-    </main>
+    </div>
   )
 }

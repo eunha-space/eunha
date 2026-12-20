@@ -17,6 +17,7 @@ import {
   LogIn,
   LogOut,
   MoreHorizontal,
+  Orbit,
   PenLine,
   Plus,
   Search,
@@ -34,6 +35,7 @@ import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, switchAccount } from '../auth.ts'
 import { clearMe, getMeAccount, loadMe, type MeAccount } from '../me.ts'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
+import { Badge as UiBadge } from '@/components/ui/badge.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import {
   DropdownMenu,
@@ -50,6 +52,7 @@ import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useAvailableInvites } from '../hooks/use-available-invites.ts'
 import { useUnreadConversations } from '../hooks/use-unread-conversations.ts'
 import { useHasScheduled } from '../hooks/use-has-scheduled.ts'
+import { useAnnualReportYear } from '../hooks/use-annual-report-entry.ts'
 import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
 import { useUnreadNotifications } from '../hooks/use-unread-notifications.ts'
 import {
@@ -109,6 +112,8 @@ const messages = defineMessages({
   signInFailed: { id: 'eunha.account_menu.sign_in_failed', defaultMessage: 'Could not start sign-in' },
   profile: { id: 'eunha.account_menu.profile', defaultMessage: 'Profile' },
   settings: { id: 'tabs_bar.settings', defaultMessage: 'Settings' },
+  wrapstodon: { id: 'eunha.wrapstodon.title', defaultMessage: 'Wrapstodon {year}' },
+  wrapstodonBadge: { id: 'annual_report.nav_item.badge', defaultMessage: 'New' },
   signOutOf: { id: 'eunha.account_menu.sign_out_of', defaultMessage: 'Sign out @{acct}' },
   switchAccount: { id: 'eunha.account_menu.switch_account', defaultMessage: 'Switch account' },
   signIn: { id: 'sign_in_banner.sign_in', defaultMessage: 'Sign in' },
@@ -453,6 +458,9 @@ function AccountCard({
   const intl = useIntl()
   const cardRef = useRef<HTMLButtonElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  // Mastodon's `AnnualReportMenuItem` (#42256): this year's Wrapstodon,
+  // while there is one the member can have.
+  const wrapstodonYear = useAnnualReportYear(getToken())
   // An account cached before the still avatar was stored has none to show
   // until `loadMe` fills it in, and the animated one is not shown in its place.
   const avatar = useAnimatedImage(
@@ -502,6 +510,14 @@ function AccountCard({
           <DropdownMenuItem render={<Link to="/settings" onClick={onNavigate} />}>
             <Settings /> <FormattedMessage {...messages.settings} />
           </DropdownMenuItem>
+          {wrapstodonYear !== null && (
+            <DropdownMenuItem render={<Link to={`/wrapstodon/${wrapstodonYear}`} onClick={onNavigate} />}>
+              <Orbit /> <FormattedMessage {...messages.wrapstodon} values={{ year: wrapstodonYear }} />
+              <UiBadge variant="secondary" className="ml-auto">
+                <FormattedMessage {...messages.wrapstodonBadge} />
+              </UiBadge>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           <ThemeMenuRow />
           <LanguageSubmenu />

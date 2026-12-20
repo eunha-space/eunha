@@ -97,6 +97,7 @@ import {
 import Strikes from './pages/Strikes.tsx'
 import StrikeDetail from './pages/StrikeDetail.tsx'
 import Wrapstodon from './pages/Wrapstodon.tsx'
+import AnnualReport from './pages/AnnualReport.tsx'
 import { ThemeProvider } from './components/theme-provider.tsx'
 import { bootLocale, LocaleProvider, t } from './i18n.tsx'
 import { ComposeModalProvider } from './components/compose-modal.tsx'
@@ -256,6 +257,9 @@ const routes = [
   // notifications and emails link to.
   { path: '/disputes/strikes', element: <Strikes /> },
   { path: '/disputes/strikes/:id', element: <StrikeDetail /> },
+  // A member's own Wrapstodon, which Mastodon opens as a modal from its
+  // account menu (`AnnualReportMenuItem`).
+  { path: '/wrapstodon/:year', element: <AnnualReport /> },
   { path: '/:acct', element: <Profile /> },
   // Static second segments outrank the dynamic `:id` thread route, so these
   // win over `/:acct/:id` (status ids are numeric and never collide).

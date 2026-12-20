@@ -1,4 +1,4 @@
-# v5.0.3
+# v5.0.4
 app/chewy/accounts_index.rb
 app/chewy/concerns/datetime_clamping_concern.rb
 app/chewy/instances_index.rb

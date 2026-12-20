@@ -81,7 +81,7 @@ export default defineConfig({
         items: [
           { text: "Tracking Mastodon", link: "/mastodon/tracking" },
           { text: "Deliberate divergences", link: "/mastodon/divergences" },
-          { text: "Outstanding from 5.0.3", link: "/mastodon/5.0.3" },
+          { text: "Outstanding from 5.0.4", link: "/mastodon/5.0.4" },
           { text: "API entity parity", link: "/mastodon/entity-parity" },
           { text: "Differential testing", link: "/mastodon/differential-testing" },
           { text: "Federating with Mastodon", link: "/mastodon/federation-testing" },

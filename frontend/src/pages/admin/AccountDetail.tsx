@@ -9,10 +9,14 @@ import {
   deleteAccountNote,
   listAccountNotes,
   getAccount,
+  getAccountDetails,
   rejectAccount,
+  setAccountTrendable,
+  setFollowRecommendationsSuppressed,
   undoAccount,
   type AccountUndo,
   type AdminAccount,
+  type AdminAccountDetails,
 } from '../../admin-api.ts'
 import { getToken } from '../../auth.ts'
 import { errorMessage } from '@/lib/utils.ts'
@@ -59,6 +63,7 @@ export default function AccountDetail() {
   const token = getToken()
   const permissions = useRolePermissions() ?? 0
   const [account, setAccount] = useState<AdminAccount | null>(null)
+  const [details, setDetails] = useState<AdminAccountDetails | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [acting, setActing] = useState(false)
@@ -71,6 +76,9 @@ export default function AccountDetail() {
         setError(null)
       })
       .catch((e) => setError(errorMessage(e)))
+    getAccountDetails(token, id)
+      .then(setDetails)
+      .catch(() => setDetails(null))
   }, [token, id])
 
   useEffect(() => {
@@ -201,6 +209,11 @@ export default function AccountDetail() {
             ) : (
               <Field label={t({ id: 'mastodon.admin.accounts.by_domain', defaultMessage: 'Domain' })}>{a.domain}</Field>
             )}
+            {details?.registration_application && (
+              <Field label={t({ id: 'mastodon.admin.accounts.registration_app', defaultMessage: 'Registration app' })}>
+                {details.registration_application.name}
+              </Field>
+            )}
             <Field label={t({ id: 'mastodon.admin.accounts.joined', defaultMessage: 'Joined' })}>{formatDate(a.created_at)}</Field>
             <Field label={t({ id: 'eunha.admin.account_detail.profile', defaultMessage: 'Profile' })}>
               <Link to={`/@${pub.acct}`}>{t({ id: 'account.view_profile', defaultMessage: 'View profile' })}</Link>
@@ -236,6 +249,16 @@ export default function AccountDetail() {
               )}
             </Field>
           </dl>
+
+          {details && (
+            <DiscoveryFields
+              account={a}
+              details={details}
+              canReview={can(permissions, 'manage_taxonomies')}
+              token={token}
+              onChanged={setDetails}
+            />
+          )}
 
           {local && a.ips && a.ips.length > 0 && (
             <section className="space-y-1">
@@ -279,5 +302,84 @@ export default function AccountDetail() {
         </div>
       )}
     </AdminLayout>
+  )
+}
+
+/**
+ * Upstream's discoverable, trends and follow recommendations rows of the
+ * admin account page (Mastodon #40398): whether the account opted in to
+ * discovery, and whether its posts may trend and it may be recommended, each
+ * with its control for a role that manages taxonomies.
+ */
+function DiscoveryFields({
+  account,
+  details,
+  canReview,
+  token,
+  onChanged,
+}: {
+  account: AdminAccount
+  details: AdminAccountDetails
+  canReview: boolean
+  token: string
+  onChanged: (details: AdminAccountDetails) => void
+}) {
+  const sure = t({ id: 'mastodon.admin.accounts.are_you_sure', defaultMessage: 'Are you sure?' })
+  const trendsAction = details.trendable
+    ? t({ id: 'mastodon.admin.accounts.trends.disallow', defaultMessage: 'Disallow' })
+    : t({ id: 'mastodon.admin.accounts.trends.allow', defaultMessage: 'Allow' })
+  const suppressAction = details.follow_recommendation_suppressed
+    ? t({ id: 'mastodon.admin.accounts.follow_recommendations.unsuppress', defaultMessage: 'Restore any follow recommendation' })
+    : t({ id: 'mastodon.admin.accounts.follow_recommendations.suppress', defaultMessage: 'Suppress any follow recommendation' })
+  return (
+    <dl className="grid gap-4 sm:grid-cols-2">
+      <Field label={t({ id: 'mastodon.admin.accounts.discoverable.title', defaultMessage: 'Discoverable' })}>
+        {account.account.discoverable
+          ? t({ id: 'mastodon.admin.accounts.discoverable.enabled', defaultMessage: 'Author has opted-in to being discoverable' })
+          : t({ id: 'mastodon.admin.accounts.discoverable.disabled', defaultMessage: 'Author has not opted-in to being discoverable' })}
+      </Field>
+      <Field label={t({ id: 'mastodon.admin.accounts.trends.title', defaultMessage: 'Trending posts' })}>
+        <span className="flex flex-wrap items-center gap-2">
+          <span>
+            {details.trendable
+              ? t({ id: 'mastodon.admin.accounts.trends.allowed', defaultMessage: 'Allowed' })
+              : t({ id: 'mastodon.admin.accounts.trends.disallowed', defaultMessage: 'Disallowed' })}
+          </span>
+          {canReview && (
+            <ConfirmButton
+              title={trendsAction}
+              description={sure}
+              confirmLabel={trendsAction}
+              destructive={details.trendable}
+              onConfirm={async () => onChanged(await setAccountTrendable(token, account.id, !details.trendable))}
+            >
+              {trendsAction}
+            </ConfirmButton>
+          )}
+        </span>
+      </Field>
+      <Field label={t({ id: 'mastodon.admin.accounts.follow_recommendations.title', defaultMessage: 'Follow recommendations' })}>
+        <span className="flex flex-wrap items-center gap-2">
+          <span>
+            {details.follow_recommendation_suppressed
+              ? t({ id: 'mastodon.admin.accounts.follow_recommendations.suppressed', defaultMessage: 'Suppressed' })
+              : t({ id: 'mastodon.admin.accounts.follow_recommendations.allowed', defaultMessage: 'Allowed' })}
+          </span>
+          {canReview && (
+            <ConfirmButton
+              title={suppressAction}
+              description={sure}
+              confirmLabel={suppressAction}
+              destructive={!details.follow_recommendation_suppressed}
+              onConfirm={async () =>
+                onChanged(await setFollowRecommendationsSuppressed(token, account.id, !details.follow_recommendation_suppressed))
+              }
+            >
+              {suppressAction}
+            </ConfirmButton>
+          )}
+        </span>
+      </Field>
+    </dl>
   )
 }

@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.trendable,\n                  EXISTS (SELECT 1 FROM follow_recommendation_suppressions s\n                          WHERE s.account_id = a.id) AS \"suppressed!\",\n                  app.id AS \"app_id?\", app.name AS \"app_name?\"\n           FROM accounts a\n           LEFT JOIN users u ON u.account_id = a.id\n           LEFT JOIN oauth_applications app ON app.id = u.created_by_application_id\n           WHERE a.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "trendable",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "accounts",
+            "name": "trendable"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "suppressed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "app_id?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "oauth_applications",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "app_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "oauth_applications",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "e675d16d92b2d51a3b72b9c2d0331b5f73c59e3c5e29969a688f46017eb98812"
+}

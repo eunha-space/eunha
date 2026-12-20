@@ -712,6 +712,29 @@ async fn test_appeal_rejected_and_window() {
     )
     .await;
     assert_eq!(rejected["state"], "rejected");
+    // Mastodon #41186: staff see who handled it; the account does not.
+    assert_eq!(rejected["handled_by"]["id"], ctx.alice_id.as_str());
+    let own = json_ok(
+        ctx.api
+            .get(
+                &format!("/api/v1/disputes/strikes/{strike_id}"),
+                Some(&ctx.bob_token),
+            )
+            .await,
+    )
+    .await;
+    assert_eq!(own["appeal"]["state"], "rejected");
+    assert!(own["appeal"].get("handled_by").is_none());
+    let staff = json_ok(
+        ctx.api
+            .get(
+                &format!("/api/v1/disputes/strikes/{strike_id}"),
+                Some(&ctx.alice_token),
+            )
+            .await,
+    )
+    .await;
+    assert_eq!(staff["appeal"]["handled_by"]["id"], ctx.alice_id.as_str());
     let disabled: bool = sqlx::query_scalar("SELECT disabled FROM users WHERE account_id = $1")
         .bind(id(&ctx.bob_id))
         .fetch_one(&ctx.db)
@@ -1464,4 +1487,110 @@ async fn test_renaming_an_account() {
     )
     .await;
     assert_eq!(username(ctx.db.clone()).await.0, long);
+}
+
+/// Mastodon #40567 and #40398: the account page's registration app, trends
+/// and follow recommendation rows, and their controls.
+#[tokio::test]
+async fn test_account_details_and_their_controls() {
+    let ctx = TestContext::new("tools-account-details").await;
+    make_admin(&ctx).await;
+    let app: i64 = sqlx::query_scalar(
+        "INSERT INTO oauth_applications (name, uid, secret, redirect_uri, scopes, created_at, updated_at)
+         VALUES ('Signup App', 'details-uid', 'details-secret', 'urn:ietf:wg:oauth:2.0:oob', 'read', now(), now())
+         RETURNING id",
+    )
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE users SET created_by_application_id = $1 WHERE account_id = $2")
+        .bind(app)
+        .bind(id(&ctx.bob_id))
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE accounts SET trendable = NULL WHERE id = $1")
+        .bind(id(&ctx.bob_id))
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+
+    let path = format!("/api/v1/admin/accounts/{}", ctx.bob_id);
+    let details = json_ok(
+        ctx.api
+            .get(&format!("{path}/details"), Some(&ctx.alice_token))
+            .await,
+    )
+    .await;
+    assert_eq!(details["registration_application"]["name"], "Signup App");
+    // `trendable_by_default` is off.
+    assert_eq!(details["trendable"], false);
+    assert_eq!(details["follow_recommendation_suppressed"], false);
+
+    let allowed = json_ok(
+        ctx.api
+            .post_json(
+                &format!("{path}/trends/approval"),
+                Some(&ctx.alice_token),
+                &json!({}),
+            )
+            .await,
+    )
+    .await;
+    assert_eq!(allowed["trendable"], true);
+    let reviewed: bool = sqlx::query_scalar(
+        "SELECT trendable AND reviewed_at IS NOT NULL FROM accounts WHERE id = $1",
+    )
+    .bind(id(&ctx.bob_id))
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    assert!(reviewed);
+    let disallowed = json_ok(
+        ctx.api
+            .delete(&format!("{path}/trends/approval"), &ctx.alice_token)
+            .await,
+    )
+    .await;
+    assert_eq!(disallowed["trendable"], false);
+
+    let suppressed = json_ok(
+        ctx.api
+            .post_json(
+                &format!("{path}/follow_recommendations/suppression"),
+                Some(&ctx.alice_token),
+                &json!({}),
+            )
+            .await,
+    )
+    .await;
+    assert_eq!(suppressed["follow_recommendation_suppressed"], true);
+    let restored = json_ok(
+        ctx.api
+            .delete(
+                &format!("{path}/follow_recommendations/suppression"),
+                &ctx.alice_token,
+            )
+            .await,
+    )
+    .await;
+    assert_eq!(restored["follow_recommendation_suppressed"], false);
+
+    // Neither is open to a member without the permissions.
+    let refused = ctx
+        .api
+        .get(
+            &format!("/api/v1/admin/accounts/{}/details", ctx.alice_id),
+            Some(&ctx.bob_token),
+        )
+        .await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    let missing = ctx
+        .api
+        .get(
+            "/api/v1/admin/accounts/999999999/details",
+            Some(&ctx.alice_token),
+        )
+        .await;
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 }

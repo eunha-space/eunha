@@ -152,6 +152,11 @@ export default function StrikeDetail() {
             {s.appeal && (
               <Detail label={t({ id: 'mastodon.disputes.strikes.appeal_submitted_at', defaultMessage: 'Appeal submitted' })}>{formatDate(s.appeal.created_at)}</Detail>
             )}
+            {s.appeal?.handled_by && (
+              <Detail label={t({ id: 'mastodon.disputes.strikes.appeal_handled_by', defaultMessage: 'Appeal handled by' })}>
+                <Link to={`/admin/accounts/${s.appeal.handled_by.id}`}>{s.appeal.handled_by.username}</Link>
+              </Detail>
+            )}
           </dl>
 
           {s.text && <p className="text-sm whitespace-pre-wrap">{s.text}</p>}

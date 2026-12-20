@@ -37,18 +37,31 @@ them in authorized fetch mode, and eunha in any mode.
 Account deletion reach
 ----------------------
 
-Migration 040 enables reach tracking for newly created local accounts.
-When signed actor fetches are required, which is in limited federation mode
-alone, eunha records the verified peer's
-preferred inbox host before serving the actor. Followers and enabled relays
-always receive account deletions. Among other known inboxes, eunha includes
-hosts that fetched the actor. eunha uses a bounded PostgreSQL set of up to
-4,096 hosts per account.
+Mastodon 5.0 (#40283) sends an account's `Delete` to the servers that know the
+account rather than to every server it knows. Followers and enabled relays
+always receive it; among the other known inboxes, only the hosts that fetched
+the actor do. Migration 040 enables this for local accounts created since: when
+signed actor fetches are required, eunha records the verified signer's
+preferred inbox host before serving the actor, in a bounded PostgreSQL set of
+up to 4,096 hosts per account.
 
-Older accounts, empty histories, unsigned fetch mode, unidentifiable
-requesters, and histories that exceed the limit fall back to broad
-delivery. Deletion freezes the history before queueing notices, so later
-fetches cannot introduce an untracked recipient while deletion is in progress.
+Only a fetch that had to be signed counts, as upstream's
+`AccountReachFilter.record_reach_for` does: while signatures are not required
+it deletes the account's filter instead. A server can then learn of the account
+from an unsigned fetch that names nobody, so the hosts of the signed fetches are
+not all the hosts that know it, and narrowing to them would leave some of those
+servers without the `Delete`. Upstream requires signed actor fetches by default
+(`authorized_fetch` is `actors`); eunha serves actors unsigned
+(`no-authorized-fetch`), so it requires them, and narrows, in limited federation
+mode alone. On any other instance an actor fetch clears the account's history,
+as upstream's filter is deleted, and deletion is delivered broadly.
+
+Older accounts, empty histories, unidentifiable requesters, and histories that
+exceed the limit fall back to broad delivery too. Deletion freezes the history
+before queueing notices, so later fetches cannot introduce an untracked
+recipient while deletion is in progress. eunha neither reads nor writes
+Mastodon's `account_reach_filters` (`account-reach-storage`): an account moving
+between the two starts with no history, and is deleted broadly.
 
 
 How long a cache may keep them

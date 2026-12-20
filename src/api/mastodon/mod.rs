@@ -842,6 +842,19 @@ pub fn router() -> Router {
             get(admin::list_admin_relationships),
         )
         .route(
+            "/api/v1/admin/accounts/{id}/details",
+            get(admin::get_admin_account_details),
+        )
+        .route(
+            "/api/v1/admin/accounts/{id}/trends/approval",
+            post(admin::approve_account_trends).delete(admin::disapprove_account_trends),
+        )
+        .route(
+            "/api/v1/admin/accounts/{id}/follow_recommendations/suppression",
+            post(admin::suppress_account_follow_recommendations)
+                .delete(admin::unsuppress_account_follow_recommendations),
+        )
+        .route(
             "/api/v1/admin/roles",
             get(admin::list_assignable_roles).post(admin::create_admin_role),
         )

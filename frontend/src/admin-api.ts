@@ -195,6 +195,7 @@ export interface Account {
   note?: string
   locked?: boolean
   bot?: boolean
+  discoverable?: boolean | null
   created_at: string
   followers_count?: number
   following_count?: number
@@ -440,6 +441,35 @@ export function listAccounts(token: string, filters: AccountFilters) {
 
 export function getAccount(token: string, id: string) {
   return json<AdminAccount>(token, 'GET', `/api/v1/admin/accounts/${id}`)
+}
+
+/**
+ * What Mastodon's admin account page shows besides `REST::Admin::Account`:
+ * the app the account signed up through, whether its posts may trend, and
+ * whether it is kept out of follow recommendations.
+ */
+export interface AdminAccountDetails {
+  registration_application: { id: string; name: string } | null
+  trendable: boolean
+  follow_recommendation_suppressed: boolean
+}
+
+export function getAccountDetails(token: string, id: string) {
+  return json<AdminAccountDetails>(token, 'GET', `/api/v1/admin/accounts/${id}/details`)
+}
+
+/** `Admin::Trends::ApprovalsController`: allow or disallow the account's posts in trends. */
+export function setAccountTrendable(token: string, id: string, trendable: boolean) {
+  return json<AdminAccountDetails>(token, trendable ? 'POST' : 'DELETE', `/api/v1/admin/accounts/${id}/trends/approval`)
+}
+
+/** `Admin::FollowRecommendations::SuppressionsController`. */
+export function setFollowRecommendationsSuppressed(token: string, id: string, suppressed: boolean) {
+  return json<AdminAccountDetails>(
+    token,
+    suppressed ? 'POST' : 'DELETE',
+    `/api/v1/admin/accounts/${id}/follow_recommendations/suppression`,
+  )
 }
 
 export type AccountUndo = 'enable' | 'unsilence' | 'unsuspend' | 'unsensitive' | 'approve'
@@ -1107,6 +1137,8 @@ export interface Appeal {
   created_at: string
   approved_at: string | null
   rejected_at: string | null
+  /** Who approved or rejected it; for staff who handle appeals only. */
+  handled_by?: Account | null
 }
 
 /** A strike, as its page shows it. */

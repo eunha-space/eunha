@@ -519,6 +519,10 @@ Removed posts stay removed. The strike is marked
 overruled. Rejecting changes nothing. Either way the account is mailed and the
 decision logged.
 
+Once decided, an appeal names who approved or rejected it (`handled_by`), as
+Mastodon 5.0's strike page does, but only to staff with `manage_appeals`: the
+account that appealed is not told which moderator decided.
+
 ### An account's posts and relationships
 
 `/api/v1/admin/accounts/:id/statuses` lists an account's public and unlisted
@@ -529,6 +533,16 @@ post that is public, unlisted, reported, or one the moderator could read anyway.
 `report_id` is given, or takes them out of one. Only posts the moderator could
 read are added. `/api/v1/admin/accounts/:id/relationships` lists whom an
 account follows, who follows it, and whom it invited.
+
+`/api/v1/admin/accounts/:id/details` gives the rows of Mastodon's admin account
+page that the admin account API leaves out, for a role with `manage_users`: the
+app the account signed up through, whether its posts may trend, and whether it
+is kept out of follow recommendations. A role with `manage_taxonomies` changes
+the last two there, as on that page: `POST` and `DELETE` on
+`…/trends/approval` allow and disallow the account's posts in trends (marking
+it reviewed), and on `…/follow_recommendations/suppression` suppress and
+restore it in follow recommendations. Neither is logged, as upstream logs
+neither.
 
 ### Managing a user
 

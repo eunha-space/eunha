@@ -41,6 +41,58 @@ pub struct AppealEntity {
     pub created_at: String,
     pub approved_at: Option<String>,
     pub rejected_at: Option<String>,
+    /// Who approved or rejected it, for staff who handle appeals
+    /// (`disputes/strikes/show`'s "Appeal handled by", behind
+    /// `AppealPolicy#show?`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub handled_by: Option<ApiAccount>,
+}
+
+/// An `appeals` row, as [`appeal_entity`] reads it.
+pub(crate) struct AppealRow {
+    pub id: i64,
+    pub text: String,
+    pub approved_at: Option<chrono::NaiveDateTime>,
+    pub approved_by_account_id: Option<i64>,
+    pub rejected_at: Option<chrono::NaiveDateTime>,
+    pub rejected_by_account_id: Option<i64>,
+    pub created_at: chrono::NaiveDateTime,
+}
+
+/// One appeal as a viewer sees it: who decided it only when `staff`, which is
+/// `AppealPolicy#show?`, holding `manage_appeals`.
+pub(crate) async fn appeal_entity(
+    state: &AppState,
+    a: AppealRow,
+    staff: bool,
+) -> AppResult<AppealEntity> {
+    use super::convert::mastodon_date;
+    let handler = if a.approved_at.is_some() {
+        a.approved_by_account_id
+    } else if a.rejected_at.is_some() {
+        a.rejected_by_account_id
+    } else {
+        None
+    };
+    let handled_by = match handler.filter(|_| staff) {
+        Some(id) => super::admin::api_account(state, id).await?,
+        None => None,
+    };
+    Ok(AppealEntity {
+        id: a.id.to_string(),
+        text: a.text,
+        state: if a.approved_at.is_some() {
+            "approved"
+        } else if a.rejected_at.is_some() {
+            "rejected"
+        } else {
+            "pending"
+        },
+        created_at: mastodon_date(a.created_at),
+        approved_at: a.approved_at.map(mastodon_date),
+        rejected_at: a.rejected_at.map(mastodon_date),
+        handled_by,
+    })
 }
 
 /// `REST::AccountWarningSerializer`, with what the strike page shows besides:
@@ -109,27 +161,20 @@ pub(crate) async fn strike_entity(
 
 async fn build(state: &AppState, row: StrikeRow, viewer: i64, role: &Role) -> AppResult<Strike> {
     use super::convert::mastodon_date;
-    let appeal = sqlx::query!(
-        r#"SELECT id, text, approved_at, rejected_at, created_at FROM appeals
-           WHERE account_warning_id = $1"#,
+    let staff = role.can(&[flag::MANAGE_APPEALS]);
+    let appeal = match sqlx::query_as!(
+        AppealRow,
+        r#"SELECT id, text, approved_at, approved_by_account_id, rejected_at,
+                  rejected_by_account_id, created_at
+           FROM appeals WHERE account_warning_id = $1"#,
         row.id
     )
     .fetch_optional(&state.db)
     .await?
-    .map(|a| AppealEntity {
-        id: a.id.to_string(),
-        text: a.text,
-        state: if a.approved_at.is_some() {
-            "approved"
-        } else if a.rejected_at.is_some() {
-            "rejected"
-        } else {
-            "pending"
-        },
-        created_at: mastodon_date(a.created_at),
-        approved_at: a.approved_at.map(mastodon_date),
-        rejected_at: a.rejected_at.map(mastodon_date),
-    });
+    {
+        Some(a) => Some(appeal_entity(state, a, staff).await?),
+        None => None,
+    };
     let eligible = appeal::appeal_eligible(row.created_at);
     let target_account = match row.target_account_id {
         Some(id) => super::admin::api_account(state, id).await?,
@@ -141,7 +186,6 @@ async fn build(state: &AppState, row: StrikeRow, viewer: i64, role: &Role) -> Ap
         .flatten()
         .filter_map(|id| id.parse().ok())
         .collect();
-    let staff = role.can(&[flag::MANAGE_APPEALS]);
     Ok(Strike {
         id: row.id.to_string(),
         action: action::to_str(row.action),

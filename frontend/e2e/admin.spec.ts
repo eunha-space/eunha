@@ -524,3 +524,150 @@ test('the administration opens on the dashboard, with every section beside it', 
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
   await expect(page.getByRole('link', { name: '대시보드' })).toBeVisible()
 })
+
+// Mastodon #40567 and #40398: the admin account page names the app the
+// account signed up through, and says whether its posts may trend and whether
+// it is recommended, with the controls for a role that manages taxonomies.
+test('the account page shows the registration app, trends and recommendations', async ({ page }) => {
+  await signIn(page, ADMINISTRATOR)
+  await page.route('**/api/v1/admin/accounts/3', (r) =>
+    r.fulfill({ json: adminAccount('3', 'spammer', { created_by_application_id: '12' }) }),
+  )
+  const details = {
+    registration_application: { id: '12', name: 'Tusky' },
+    trendable: true,
+    follow_recommendation_suppressed: false,
+  }
+  await page.route('**/api/v1/admin/accounts/3/details', (r) => r.fulfill({ json: details }))
+  const calls: string[] = []
+  await page.route('**/api/v1/admin/accounts/3/trends/approval', (r) => {
+    calls.push(`${r.request().method()} trends`)
+    return r.fulfill({ json: { ...details, trendable: false } })
+  })
+  await page.route('**/api/v1/admin/accounts/3/follow_recommendations/suppression', (r) => {
+    calls.push(`${r.request().method()} suppression`)
+    return r.fulfill({ json: { ...details, trendable: false, follow_recommendation_suppressed: true } })
+  })
+  await page.goto('/admin/accounts/3')
+
+  await expect(page.getByText('Registration app')).toBeVisible()
+  await expect(page.getByText('Tusky')).toBeVisible()
+  const trends = page.locator('div', { has: page.getByText('Trending posts', { exact: true }) }).last()
+  await expect(page.getByText('Allowed', { exact: true })).toHaveCount(2)
+  await expect(trends.getByText('Allowed', { exact: true })).toBeVisible()
+
+  await trends.getByRole('button', { name: 'Disallow' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Disallow' }).click()
+  await expect(trends.getByText('Disallowed', { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Suppress any follow recommendation' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Suppress any follow recommendation' }).click()
+  await expect(page.getByText('Suppressed', { exact: true })).toBeVisible()
+  expect(calls).toEqual(['DELETE trends', 'POST suppression'])
+})
+
+test('a role without manage_taxonomies sees the trends row without its control', async ({ page }) => {
+  await signIn(page, 1 << 10) // manage_users
+  await page.route('**/api/v1/admin/accounts/3', (r) => r.fulfill({ json: adminAccount('3', 'spammer') }))
+  await page.route('**/api/v1/admin/accounts/3/details', (r) =>
+    r.fulfill({ json: { registration_application: null, trendable: false, follow_recommendation_suppressed: false } }),
+  )
+  await page.goto('/admin/accounts/3')
+  await expect(page.getByText('Disallowed', { exact: true })).toBeVisible()
+  await expect(page.getByText('Registration app')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Allow' })).toHaveCount(0)
+})
+
+// Mastodon #41186: staff who handle appeals see who decided one.
+test('a decided appeal names who handled it', async ({ page }) => {
+  await signIn(page, 1 << 9) // manage_appeals
+  await page.route('**/api/v1/disputes/strikes/22', (r) =>
+    r.fulfill({
+      json: {
+        id: '22',
+        action: 'silence',
+        text: '',
+        status_ids: null,
+        created_at: '2026-09-30T00:00:00.000Z',
+        target_account: account('3', 'spammer'),
+        appeal: {
+          id: '6',
+          text: 'Please',
+          state: 'rejected',
+          created_at: '2026-10-01T00:00:00.000Z',
+          approved_at: null,
+          rejected_at: '2026-10-02T00:00:00.000Z',
+          handled_by: account('4', 'bob'),
+        },
+        overruled_at: null,
+        appeal_eligible: true,
+        appeal_deadline: '2026-10-20T00:00:00.000Z',
+        can_appeal: false,
+        statuses: [],
+      },
+    }),
+  )
+  await page.goto('/disputes/strikes/22')
+  await expect(page.getByText('Appeal handled by')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'bob', exact: true })).toHaveAttribute('href', '/admin/accounts/4')
+})
+
+// Mastodon #42256: the account menu offers this year's Wrapstodon, and its
+// page builds the report and then shows it.
+test('a member builds their Wrapstodon from the account menu', async ({ page }) => {
+  await signIn(page, 1 << 16)
+  await page.route('**/api/v2/instance', (r) =>
+    r.fulfill({
+      json: {
+        domain: 'community.example', title: 'Community', icon: [], registrations: { enabled: false },
+        configuration: { timelines_access: { live_feeds: { local: 'public', remote: 'public' } } },
+        wrapstodon: 2026,
+      },
+    }),
+  )
+  let state = 'eligible'
+  await page.route('**/api/v1/annual_reports/2026/state', (r) => r.fulfill({ json: { state } }))
+  await page.route('**/api/v1/annual_reports/2026/generate', (r) => {
+    state = 'available'
+    return r.fulfill({ status: 202, body: '' })
+  })
+  await page.route('**/api/v1/annual_reports/2026', (r) =>
+    r.fulfill({
+      json: {
+        annual_reports: [{
+          year: 2026,
+          account_id: '1',
+          share_url: null,
+          schema_version: 2,
+          data: { archetype: 'oracle', time_series: [], top_hashtags: [], top_statuses: {} },
+        }],
+        accounts: [account('1', 'alice')],
+        statuses: [],
+      },
+    }),
+  )
+  await page.goto('/')
+  await page.locator('aside').getByRole('button', { name: 'Account menu' }).click()
+  await page.getByRole('menuitem', { name: /Wrapstodon 2026/ }).click()
+  await expect(page).toHaveURL(/\/wrapstodon\/2026$/)
+  await page.getByRole('button', { name: 'Build my Wrapstodon' }).click()
+  await expect(page.getByText('The Oracle')).toBeVisible()
+})
+
+test('the account menu leaves Wrapstodon out for an ineligible member', async ({ page }) => {
+  await signIn(page, 1 << 16)
+  await page.route('**/api/v2/instance', (r) =>
+    r.fulfill({
+      json: {
+        domain: 'community.example', title: 'Community', icon: [], registrations: { enabled: false },
+        configuration: { timelines_access: { live_feeds: { local: 'public', remote: 'public' } } },
+        wrapstodon: 2026,
+      },
+    }),
+  )
+  await page.route('**/api/v1/annual_reports/2026/state', (r) => r.fulfill({ json: { state: 'ineligible' } }))
+  await page.goto('/')
+  await page.locator('aside').getByRole('button', { name: 'Account menu' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: /Wrapstodon/ })).toHaveCount(0)
+})

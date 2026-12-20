@@ -11,7 +11,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::super::disputes::{strike_entity, AppealEntity, Strike};
+use super::super::disputes::{appeal_entity, strike_entity, AppealEntity, AppealRow, Strike};
 use super::super::extractors::{FlexId, Params};
 use super::super::types::Account as ApiAccount;
 use crate::{
@@ -61,28 +61,18 @@ async fn render(state: &AppState, auth: &AuthenticatedUser, id: i64) -> AppResul
     .ok_or(AppError::NotFound)?;
     let role = role::acting(&state.db, auth.account_id).await?;
     let strike = strike_entity(state, row.account_warning_id, auth.account_id, &role).await?;
-    let appeal = sqlx::query!(
-        "SELECT text, approved_at, rejected_at, created_at FROM appeals WHERE id = $1",
+    let appeal = sqlx::query_as!(
+        AppealRow,
+        r#"SELECT id, text, approved_at, approved_by_account_id, rejected_at,
+                  rejected_by_account_id, created_at
+           FROM appeals WHERE id = $1"#,
         id
     )
     .fetch_one(&state.db)
     .await?;
-    use super::super::convert::mastodon_date;
+    // `AppealPolicy#show?` is `manage_appeals`, which every caller here holds.
     Ok(AdminAppeal {
-        appeal: AppealEntity {
-            id: id.to_string(),
-            text: appeal.text,
-            state: if appeal.approved_at.is_some() {
-                "approved"
-            } else if appeal.rejected_at.is_some() {
-                "rejected"
-            } else {
-                "pending"
-            },
-            created_at: mastodon_date(appeal.created_at),
-            approved_at: appeal.approved_at.map(mastodon_date),
-            rejected_at: appeal.rejected_at.map(mastodon_date),
-        },
+        appeal: appeal_entity(state, appeal, true).await?,
         account: super::api_account(state, row.account_id).await?,
         strike,
     })

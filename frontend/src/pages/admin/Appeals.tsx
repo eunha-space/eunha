@@ -99,6 +99,16 @@ export default function Appeals() {
             <blockquote className="border-l-2 pl-3 text-sm whitespace-pre-wrap">{a.text}</blockquote>
             <div className="text-muted-foreground text-xs">
               {t({ id: 'eunha.admin.appeals.submitted', defaultMessage: 'Submitted {date}' }, { date: formatDate(a.created_at) })}
+              {a.handled_by && (
+                <>
+                  {' · '}
+                  <FormattedMessage
+                    id='eunha.admin.appeals.handled_by'
+                    defaultMessage='Handled by {username}'
+                    values={{ username: <Link to={`/admin/accounts/${a.handled_by.id}`}>{a.handled_by.username}</Link> }}
+                  />
+                </>
+              )}
             </div>
             {a.state === 'pending' && (
               <div className="flex gap-2">

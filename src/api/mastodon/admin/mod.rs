@@ -26,6 +26,7 @@ mod reports;
 mod terms_of_service;
 mod trends;
 // The moderation tools Mastodon has only as server-rendered admin pages.
+mod account_details;
 mod action_logs;
 mod appeals;
 mod notes;
@@ -59,6 +60,7 @@ pub use reports::*;
 pub use terms_of_service::*;
 pub use trends::*;
 // The moderation tools Mastodon has only as server-rendered admin pages.
+pub use account_details::*;
 pub use action_logs::*;
 pub use appeals::*;
 pub use notes::*;

@@ -842,6 +842,12 @@ Mastodon's address:
 `https://<domain>/@<username>/wrapstodon/<year>/<share_key>`. A report imported
 without a share key has no `share_url`.
 
+In the web client, the account menu offers **Wrapstodon** and the year while
+there is a campaign and the member is not ineligible for it, as Mastodon's
+navigation does again since 5.0.1 (#42256). It leads to `/wrapstodon/<year>`,
+where an eligible member builds the report, waits while it is generated, and
+then reads it as the shared page draws it.
+
 The page is the web app, carrying the report as Mastodon's does: in a
 `<script id="wrapstodon-data">` holding the same JSON as the annual reports
 API, serialized for no viewer, with the instance's `domain`. It is marked
