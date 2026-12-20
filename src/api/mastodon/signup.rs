@@ -185,7 +185,7 @@ pub async fn signup_get(
         // `POST /auth` goes by the browser's, from every language Mastodon
         // offers.
         picked_language: q.lang.is_some().then(|| locale.as_str()),
-        min_age: crate::settings::min_age(&state.db).await,
+        min_age: crate::settings::Snapshot::load(&state).await.min_age(),
         ask_reason: instance.approval_required
             && !invitation.as_ref().is_some_and(|i| i.bypasses_approval),
         reason_required: reason_required(&state, &instance, invitation.as_ref().map(|i| i.id))
@@ -654,7 +654,7 @@ async fn validate_agreement_and_age(
             "must be accepted",
         );
     }
-    if let Some(min_age) = crate::settings::min_age(&state.db).await {
+    if let Some(min_age) = crate::settings::Snapshot::load(state).await.min_age() {
         match form.date_of_birth.as_deref().and_then(parse_date_of_birth) {
             None => errors.add("date_of_birth", "blank", "can't be blank"),
             Some(born) if !old_enough(born, min_age, chrono::Utc::now().date_naive()) => {

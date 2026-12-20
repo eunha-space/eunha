@@ -1002,6 +1002,10 @@ impl TestContext {
         let state = eunha::state::AppState::new(db, config)
             .await
             .expect("failed to initialize AppState");
+        // Tests write settings, users and IP blocks straight to the database
+        // and read them back through the API at once, which a cached value
+        // would hide (crate::caches).
+        state.caches.disable();
         // Run each job as it is queued, in a task of its own, as Mastodon's
         // tests run Sidekiq inline. A test of the queue itself sets
         // `Mode::Durable` and drains it.

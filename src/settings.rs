@@ -12,6 +12,7 @@
 //! Mastodon: app/models/setting.rb, config/settings.yml
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use serde_yaml::Value;
 
@@ -111,9 +112,9 @@ fn as_boolean(value: Value) -> bool {
     }
 }
 
-/// `Setting[var]`.
+/// `Setting[var]`, from the instance's cached settings.
 pub async fn get(state: &AppState, var: &str) -> Value {
-    get_in(&state.db, var).await
+    Snapshot::load(state).await.get(var)
 }
 
 /// [`get`], from a pool rather than the whole state.
@@ -153,7 +154,23 @@ pub async fn string(state: &AppState, var: &str) -> String {
 /// `Setting[var] = value`: stored YAML-encoded, the way `Setting#value=`
 /// writes it (`--- true`).
 pub async fn set(state: &AppState, var: &str, value: Value) -> anyhow::Result<()> {
-    set_in(&state.db, var, value).await
+    set_in(&state.db, var, value).await?;
+    changed(state).await;
+    Ok(())
+}
+
+/// Forget the instance's cached settings after a save, here and in every
+/// other process serving it, as `Setting`'s `after_commit` rewrites the
+/// shared `Rails.cache` entry. Call it once the save has committed.
+pub async fn changed(state: &AppState) {
+    state.caches.forget_settings();
+    state
+        .streaming
+        .publish(
+            crate::background::WAKE_CHANNEL,
+            serde_json::json!({"settings": true, "from": state.queues.sender()}),
+        )
+        .await;
 }
 
 /// [`set`] on any executor, so several settings can be saved in one
@@ -253,19 +270,38 @@ impl RegistrationsMode {
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
     registrations_allowed: Option<bool>,
-    rows: HashMap<String, Option<String>>,
+    rows: Arc<HashMap<String, Option<String>>>,
 }
 
 impl Snapshot {
+    /// The stored settings, as `Setting` reads them through `Rails.cache`:
+    /// kept by the instance until a save forgets them ([`changed`]), or for
+    /// [`crate::caches::SETTINGS_FRESH`] at most.
     pub async fn load(state: &AppState) -> Self {
-        let rows = sqlx::query!("SELECT var, value FROM settings")
-            .fetch_all(&state.db)
-            .await
-            .unwrap_or_default();
+        let rows = match state.caches.settings() {
+            Some(rows) => rows,
+            None => match sqlx::query!("SELECT var, value FROM settings")
+                .fetch_all(&state.db)
+                .await
+            {
+                Ok(rows) => {
+                    let rows = Arc::new(rows.into_iter().map(|r| (r.var, r.value)).collect());
+                    state.caches.put_settings(Arc::clone(&rows));
+                    rows
+                }
+                // Not kept: the next read tries the database again.
+                Err(_) => Arc::default(),
+            },
+        };
         Self {
             registrations_allowed: Some(state.growth_limits.registrations()),
-            rows: rows.into_iter().map(|r| (r.var, r.value)).collect(),
+            rows,
         }
+    }
+
+    /// `Setting.min_age.presence`, as [`min_age`].
+    pub fn min_age(&self) -> Option<u32> {
+        age(self.get("min_age"))
     }
 
     /// Whether an administrator has saved `var`.
@@ -354,10 +390,9 @@ impl Snapshot {
 
 /// [`Snapshot::registrations_mode`] for a caller that reads nothing else.
 pub async fn registrations_mode(state: &AppState) -> RegistrationsMode {
-    if !state.growth_limits.registrations() {
-        return RegistrationsMode::None;
-    }
-    registrations_mode_in(&state.db, &state.instance).await
+    Snapshot::load(state)
+        .await
+        .registrations_mode(&state.instance)
 }
 
 /// [`registrations_mode`] for a command with a database and a configuration.
@@ -373,10 +408,12 @@ pub async fn registrations_mode_in(
             .flatten();
     let snapshot = Snapshot {
         registrations_allowed: None,
-        rows: stored
-            .map(|raw| ("registrations_mode".to_owned(), raw))
-            .into_iter()
-            .collect(),
+        rows: Arc::new(
+            stored
+                .map(|raw| ("registrations_mode".to_owned(), raw))
+                .into_iter()
+                .collect(),
+        ),
     };
     snapshot.registrations_mode(instance)
 }
@@ -397,7 +434,11 @@ pub async fn site_contact_email(state: &AppState) -> String {
 /// must be to sign up, if the instance asks. The admin form stores it as an
 /// integer; a string of digits reads the same, and anything blank is unset.
 pub async fn min_age(db: &sqlx::PgPool) -> Option<u32> {
-    match get_in(db, "min_age").await {
+    age(get_in(db, "min_age").await)
+}
+
+fn age(value: Value) -> Option<u32> {
+    match value {
         Value::Number(n) => n.as_u64().and_then(|n| u32::try_from(n).ok()),
         Value::String(s) => s.trim().parse().ok(),
         _ => None,
@@ -412,9 +453,11 @@ mod tests {
     fn a_saved_blank_is_nil_and_a_missing_row_the_default() {
         let snapshot = Snapshot {
             registrations_allowed: None,
-            rows: [("site_title".to_owned(), Some(String::new()))]
-                .into_iter()
-                .collect(),
+            rows: Arc::new(
+                [("site_title".to_owned(), Some(String::new()))]
+                    .into_iter()
+                    .collect(),
+            ),
         };
         assert_eq!(snapshot.get("site_title"), Value::Null);
         assert_eq!(snapshot.get("theme"), Value::from("default"));
@@ -425,15 +468,17 @@ mod tests {
     fn values_decode_as_yaml() {
         let snapshot = Snapshot {
             registrations_allowed: None,
-            rows: [
-                ("trends".to_owned(), Some("--- false\n".to_owned())),
-                (
-                    "media_cache_retention_period".to_owned(),
-                    Some("--- 14\n".to_owned()),
-                ),
-            ]
-            .into_iter()
-            .collect(),
+            rows: Arc::new(
+                [
+                    ("trends".to_owned(), Some("--- false\n".to_owned())),
+                    (
+                        "media_cache_retention_period".to_owned(),
+                        Some("--- 14\n".to_owned()),
+                    ),
+                ]
+                .into_iter()
+                .collect(),
+            ),
         };
         assert!(!snapshot.boolean("trends"));
         assert_eq!(snapshot.integer("media_cache_retention_period"), Some(14));

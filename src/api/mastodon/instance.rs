@@ -509,16 +509,16 @@ pub async fn get_instance_v2(
             // hashtag feeds'.
             timelines_access: TimelinesAccess {
                 live_feeds: TimelineAccessControl {
-                    local: crate::settings::string(&state, "local_live_feed_access").await,
-                    remote: crate::settings::string(&state, "remote_live_feed_access").await,
+                    local: settings.string("local_live_feed_access"),
+                    remote: settings.string("remote_live_feed_access"),
                 },
                 hashtag_feeds: TimelineAccessControl {
-                    local: crate::settings::string(&state, "local_topic_feed_access").await,
-                    remote: crate::settings::string(&state, "remote_topic_feed_access").await,
+                    local: settings.string("local_topic_feed_access"),
+                    remote: settings.string("remote_topic_feed_access"),
                 },
                 trending_link_feeds: TimelineAccessControl {
-                    local: crate::settings::string(&state, "local_topic_feed_access").await,
-                    remote: crate::settings::string(&state, "remote_topic_feed_access").await,
+                    local: settings.string("local_topic_feed_access"),
+                    remote: settings.string("remote_topic_feed_access"),
                 },
             },
             limited_federation: state.instance.limited_federation_mode,
@@ -533,7 +533,7 @@ pub async fn get_instance_v2(
             approval_required: registrations.approval_required(),
             reason_required: registrations.approval_required()
                 && settings.boolean("require_invite_text"),
-            min_age: crate::settings::min_age(&state.db).await,
+            min_age: settings.min_age(),
             oauth: true,
             // `registrations_message`, only while registrations are closed.
             message: if registrations.enabled() {
@@ -651,6 +651,16 @@ async fn activity_weeks(state: &AppState) -> AppResult<Vec<ActivityWeek>> {
 
 /// `InstancePresenter#user_count`, `#status_count` and `#domain_count`.
 async fn fetch_stats(state: &AppState) -> (i64, i64, i64) {
+    if let Some(stats) = state.caches.stats() {
+        return stats;
+    }
+    let stats = count_stats(state).await;
+    state.caches.put_stats(stats);
+    stats
+}
+
+/// [`fetch_stats`], counted now.
+async fn count_stats(state: &AppState) -> (i64, i64, i64) {
     // `User.confirmed.joins(:account).merge(Account.without_suspended).count`.
     let user_count = sqlx::query_scalar!(
         r#"SELECT COUNT(*) AS "n!" FROM users u JOIN accounts a ON a.id = u.account_id

@@ -179,21 +179,7 @@ pub async fn sign_up_requires_approval(state: &AppState, ip: Option<IpAddr>) -> 
 /// instance as Mastodon keeps them in its cache, so the check costs nothing
 /// on most requests.
 async fn no_access(state: &AppState, ip: IpAddr) -> bool {
-    use std::collections::HashMap;
-    use std::sync::Mutex;
-    use std::time::{Duration, Instant};
-    type Cache = Mutex<HashMap<String, (Instant, std::sync::Arc<Vec<Cidr>>)>>;
-    static CACHE: OnceLock<Cache> = OnceLock::new();
-    const FRESH: Duration = Duration::from_secs(10);
-
-    let cache = CACHE.get_or_init(Default::default);
-    let key = state.instance.local_domain.to_owned();
-    let cached = cache.lock().ok().and_then(|c| {
-        c.get(&key)
-            .filter(|(at, _)| at.elapsed() < FRESH)
-            .map(|(_, v)| v.clone())
-    });
-    let ranges = match cached {
+    let ranges = match state.caches.ip_blocks() {
         Some(ranges) => ranges,
         None => {
             let rows = sqlx::query!(
@@ -209,9 +195,7 @@ async fn no_access(state: &AppState, ip: IpAddr) -> bool {
                     .filter_map(|r| Cidr::parse(&format!("{}/{}", r.addr, r.prefix)))
                     .collect::<Vec<_>>(),
             );
-            if let Ok(mut c) = cache.lock() {
-                c.insert(key, (Instant::now(), ranges.clone()));
-            }
+            state.caches.put_ip_blocks(ranges.clone());
             ranges
         }
     };

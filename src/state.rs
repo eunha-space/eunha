@@ -75,6 +75,10 @@ pub struct AppState {
     /// The Elasticsearch or OpenSearch cluster this instance searches, when
     /// `[instance.elasticsearch]` enables one (crate::search::elasticsearch).
     pub search: Option<Arc<crate::search::elasticsearch::Client>>,
+    /// What this instance keeps in memory instead of asking its database on
+    /// every request: its site settings, its counts and its IP blocks
+    /// (crate::caches).
+    pub caches: Arc<crate::caches::Caches>,
 }
 
 impl AppState {
@@ -241,6 +245,7 @@ impl AppState {
             uris,
             stop,
             search,
+            caches: Arc::default(),
         })
     }
 }

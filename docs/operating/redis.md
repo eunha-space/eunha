@@ -66,8 +66,11 @@ eunha's processes also wake each other through pub/sub. What one process
 queues for an instance — a job, a delivery, a scheduled post — it announces
 on the instance's `eunha:wake` channel, and every process serving the instance
 listens there, so that its queues can sleep until there is work rather than
-poll for it (see [jobs](./jobs)). That is one more subscribing connection per
-instance per process, and no `subscribed:` key.
+poll for it (see [jobs](./jobs)). A save of the server settings is announced
+there too, so that every process forgets the settings it keeps in memory (see
+[administration](./administration#settings-and-the-instance-configuration)).
+That is one more subscribing connection per instance per process, and no
+`subscribed:` key.
 
 Do not treat a prefix as authorization. Give each instance a distinct Redis
 user, the matching key pattern, and only the commands eunha uses:

@@ -439,7 +439,7 @@ pub async fn wakes_published(limit: Duration) {
 }
 
 impl QueueWakes {
-    fn sender(&self) -> u64 {
+    pub(crate) fn sender(&self) -> u64 {
         *self.sender.get_or_init(rand::random)
     }
 
@@ -560,12 +560,19 @@ pub async fn relay_wakes(state: AppState) {
                 }
                 state.queues.notify_all();
                 state.deliverer.wake();
+                state.caches.forget_settings();
             }
             message = wakes.recv() => {
                 let Some(message) = message else {
                     return;
                 };
                 if message.get("from").and_then(serde_json::Value::as_u64) == Some(state.queues.sender()) {
+                    continue;
+                }
+                // A save of the site settings in another process
+                // (crate::settings::changed).
+                if message.get("settings").is_some() {
+                    state.caches.forget_settings();
                     continue;
                 }
                 let Some(wake) = message

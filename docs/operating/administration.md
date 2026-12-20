@@ -289,6 +289,15 @@ lets its holder sign up, but approves them only if whoever wrote it may bypass
 approval (see [invites](./invites)). `site_contact_username` may name a remote
 account (`@name@domain`).
 
+Each instance keeps its settings in memory rather than reading the table on
+every request, as Mastodon keeps them in `Rails.cache`. Saving them, in the
+server settings or through an API that changes one, takes effect at once in
+every process serving the instance, which are told over its `eunha:wake`
+channel in Redis. A change made any other way, such as
+`eunha settings import-config` or an `UPDATE` in `psql`, is seen within a
+minute. The user, post and domain counts of `/api/v1/instance` are kept for ten
+minutes, as Mastodon keeps them.
+
 eunha's instance configuration carried the title, descriptions, contact
 address, whether registrations are open, the privacy policy and the terms of
 service before eunha read the settings, and served them until an administrator

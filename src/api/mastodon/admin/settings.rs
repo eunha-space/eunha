@@ -413,6 +413,7 @@ pub async fn update_admin_settings(
         crate::settings::set_in(&mut *tx, key, value).await?;
     }
     tx.commit().await?;
+    crate::settings::changed(&state).await;
 
     for (var, rendered) in uploads {
         site_uploads::store(&state, var, rendered).await?;
