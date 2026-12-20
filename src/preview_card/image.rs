@@ -71,7 +71,7 @@ pub async fn fetch(state: &AppState, url: Option<&str>) -> Outcome {
     let Ok(bytes) = super::read_body(response, LIMIT, false).await else {
         return Outcome::Clear;
     };
-    match crate::tenants::spawn_blocking(move || process(&bytes, &original_filename)).await {
+    match crate::tenants::spawn_cpu(move || process(&bytes, &original_filename)).await {
         Ok(Some(processed)) => Outcome::New(processed),
         _ => Outcome::Clear,
     }

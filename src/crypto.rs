@@ -12,7 +12,7 @@ async fn off_the_runtime<T: Send + 'static>(
     what: &'static str,
     work: impl FnOnce() -> AppResult<T> + Send + 'static,
 ) -> AppResult<T> {
-    crate::tenants::spawn_blocking(work)
+    crate::tenants::spawn_cpu(work)
         .await
         .map_err(|e| AppError::Internal(anyhow::anyhow!("{what} did not finish: {e}")))?
 }

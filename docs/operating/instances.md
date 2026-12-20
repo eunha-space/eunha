@@ -74,6 +74,11 @@ instance from taking more than its share:
     reply, a follow — so that one instance's fan-out does not hold up
     another's conversation. Every instance in a directory must name the
     same value.
+ -  **Busy cores, per process.** Decoding and resizing images, and hashing
+    passwords, keep a core busy for as long as they take. At most as many of
+    them run at once as the machine has cores, whichever instance they are
+    for, so one instance's burst of uploads waits behind itself rather than
+    leaving the others' requests no core to run on.
  -  **Open files, per process.** Every socket counts against the process's
     limit on open files: deliveries in flight, connections kept for reuse,
     database and Redis connections. A service launchd starts has a soft

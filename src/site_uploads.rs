@@ -341,7 +341,7 @@ pub async fn prepare(
     data: Vec<u8>,
 ) -> AppResult<Result<Rendered, String>> {
     let (var, content_type) = (var.to_owned(), content_type.to_owned());
-    crate::tenants::spawn_blocking(move || render(&var, &content_type, data))
+    crate::tenants::spawn_cpu(move || render(&var, &content_type, data))
         .await
         .map_err(|e| AppError::Internal(e.into()))
 }

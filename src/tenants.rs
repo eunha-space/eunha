@@ -107,6 +107,37 @@ where
     })
 }
 
+/// [`spawn_blocking`] for work that keeps a core busy for as long as it runs
+/// — decoding and resizing an image, hashing a password — waiting first for
+/// one of as many turns as the machine has cores.
+///
+/// Each instance's requests are limited, but not what they hand to the
+/// blocking pool, which grows to hundreds of threads: one instance's burst
+/// of uploads would otherwise take every core from the others, whose
+/// requests then wait on a busy runtime. In turn, first come first served,
+/// the burst queues behind its own work instead. A turn is let go of when
+/// the work finishes, even if whoever was waiting for it has gone.
+pub async fn spawn_cpu<F, R>(work: F) -> Result<R, tokio::task::JoinError>
+where
+    F: FnOnce() -> R + Send + 'static,
+    R: Send + 'static,
+{
+    static TURNS: std::sync::LazyLock<Arc<Semaphore>> = std::sync::LazyLock::new(|| {
+        Arc::new(Semaphore::new(
+            std::thread::available_parallelism().map_or(4, std::num::NonZeroUsize::get),
+        ))
+    });
+    let turn = Arc::clone(&TURNS)
+        .acquire_owned()
+        .await
+        .expect("the CPU turns are never closed");
+    spawn_blocking(move || {
+        let _turn = turn;
+        work()
+    })
+    .await
+}
+
 /// How many tenants are brought up at once.
 const STARTUP_CONCURRENCY: usize = 8;
 

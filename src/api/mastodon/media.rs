@@ -603,7 +603,7 @@ fn not_processed(m: &crate::db::models::MediaAttachment) -> bool {
 /// its small style.
 async fn image_files(state: &AppState, media_id: i64, file: Upload) -> Result<Files, MediaError> {
     let data = file.data;
-    let processed = crate::tenants::spawn_blocking(move || process_image(&data))
+    let processed = crate::tenants::spawn_cpu(move || process_image(&data))
         .await
         .map_err(|e| anyhow::anyhow!("image processing did not finish: {e}"))?
         .ok_or_else(|| not_identified("file"))?;
@@ -650,7 +650,7 @@ async fn gif_files(state: &AppState, media_id: i64, file: Upload) -> Result<File
     let data = file.data;
     // `None` for an animated GIF; for a still one, its geometry and
     // blurhash, or `None` within when it cannot be read.
-    let (data, still) = crate::tenants::spawn_blocking(move || {
+    let (data, still) = crate::tenants::spawn_cpu(move || {
         let still = (!animated(&data)).then(|| {
             let picture = Picture::decode(&data)?;
             Some((
@@ -751,7 +751,7 @@ async fn small_frame(data: &[u8]) -> Result<Thumbnail, MediaError> {
     let png = transcode::small_frame(data)
         .await
         .map_err(processing_failed)?;
-    crate::tenants::spawn_blocking(move || {
+    crate::tenants::spawn_cpu(move || {
         let picture = Picture::decode(&png)?;
         let blurhash = blurhash_of(&picture)?;
         Some(Thumbnail {
@@ -910,7 +910,7 @@ async fn store_transcoded(
 /// pixels, its blurhash and its colours (`ColorExtractor`). `None` when it
 /// is no image this build reads.
 async fn process_thumbnail(data: Vec<u8>) -> Option<Thumbnail> {
-    crate::tenants::spawn_blocking(move || {
+    crate::tenants::spawn_cpu(move || {
         let picture = Picture::decode(&data)?;
         let mut small = thumbnail(
             &picture,

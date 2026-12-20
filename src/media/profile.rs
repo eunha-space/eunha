@@ -128,7 +128,7 @@ pub struct Stored {
 /// bytes are not an image this build reads, which is never stored.
 pub async fn process(kind: Kind, data: Vec<u8>) -> anyhow::Result<Option<Stored>> {
     let fit = kind.fit();
-    let decoded = crate::tenants::spawn_blocking(move || {
+    let decoded = crate::tenants::spawn_cpu(move || {
         let picture = Picture::decode(&data)?;
         if picture.format() == ImageFormat::Gif {
             let static_png = picture.rendition(fit, ImageFormat::Png)?.bytes;
