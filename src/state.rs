@@ -7,6 +7,7 @@ use crate::email::EmailSender;
 use crate::media::Storage;
 use crate::streaming::StreamBus;
 use sqlx::PgPool;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 #[derive(Clone)]
@@ -105,11 +106,7 @@ impl AppState {
                  in the server settings instead, and remove it"
             );
         }
-        let http = reqwest::Client::builder()
-            .user_agent(crate::version::USER_AGENT)
-            .timeout(std::time::Duration::from_secs(30))
-            .build()
-            .expect("failed to build HTTP client");
+        let http = plain_client();
 
         // `ALLOWED_PRIVATE_ADDRESSES`: networks the guarded client may reach
         // although they are not public.
@@ -163,13 +160,9 @@ impl AppState {
         });
 
         // Deliveries, fetches and every other request to a URL someone else
-        // chose share one guarded client and its pool.
-        let federation_client = ojak::client::Client::new(ojak::client::ClientConfig {
-            allow_private: allowed,
-            user_agent: crate::version::USER_AGENT.to_string(),
-            ..ojak::client::ClientConfig::default()
-        })
-        .map_err(|e| anyhow::anyhow!("{e}"))?;
+        // chose share one guarded client and its pool, with every other
+        // instance in the process that allows the same private networks.
+        let federation_client = guarded_client(allowed)?;
         let fetch = federation_client.clone();
         let fetcher = Arc::new(
             ojak::fetch::Fetcher::new(federation_client.clone(), ojak::sig::Scheme::DraftCavage)
@@ -248,6 +241,48 @@ impl AppState {
             caches: Arc::default(),
         })
     }
+}
+
+/// The plain client [`AppState::http`] is: the same for every instance, so
+/// built once for the process, which then keeps one pool of connections and
+/// one copy of the root certificates rather than one an instance.
+fn plain_client() -> reqwest::Client {
+    static CLIENT: std::sync::LazyLock<reqwest::Client> = std::sync::LazyLock::new(|| {
+        reqwest::Client::builder()
+            .user_agent(crate::version::USER_AGENT)
+            .timeout(std::time::Duration::from_secs(30))
+            .build()
+            .expect("failed to build HTTP client")
+    });
+    CLIENT.clone()
+}
+
+/// The guarded client for instances that allow `allowed` private networks,
+/// shared by every one of them in the process. Instances on one machine send
+/// to the same servers, so they reuse each other's connections, and they hold
+/// one pool and one copy of the root certificates between them. What a
+/// request may reach depends only on `allowed`, and each request is signed by
+/// whoever sends it, so nothing of one instance's is another's to see.
+fn guarded_client(mut allowed: Vec<ipnet::IpNet>) -> anyhow::Result<ojak::client::Client> {
+    static CLIENTS: std::sync::LazyLock<
+        std::sync::Mutex<HashMap<Vec<ipnet::IpNet>, ojak::client::Client>>,
+    > = std::sync::LazyLock::new(Default::default);
+    allowed.sort_unstable();
+    allowed.dedup();
+    let mut clients = CLIENTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(client) = clients.get(&allowed) {
+        return Ok(client.clone());
+    }
+    let client = ojak::client::Client::new(ojak::client::ClientConfig {
+        allow_private: allowed.clone(),
+        user_agent: crate::version::USER_AGENT.to_string(),
+        ..ojak::client::ClientConfig::default()
+    })
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    clients.insert(allowed, client.clone());
+    Ok(client)
 }
 
 impl AppState {
