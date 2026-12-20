@@ -76,6 +76,11 @@ The counts are kept where Mastodon's `Rails.cache` keeps them, in the
 lower-cased, expiring when the period ends. A Redis that cannot be reached
 counts nothing, as `Rails.cache` fails safe.
 
+Every throttle a request matches is counted in one pipeline, a single round
+trip to Redis. When one of them has had too many, the counts of the throttles
+after it are given back straight away, so for that moment they read one
+higher.
+
 
 Families
 --------

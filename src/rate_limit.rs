@@ -527,34 +527,66 @@ struct ThrottleData {
     period: i64,
 }
 
-/// `Rack::Attack::Cache#count`: the request counted in the period's key,
-/// which expires when the period does.
-async fn count(state: &AppState, throttle: &Throttle, discriminator: &str, epoch: i64) -> i64 {
-    let key = state.redis_keys.key(format!(
+/// The key a throttle counts this period's requests under
+/// (`Rack::Attack::Cache#count`).
+fn count_key(state: &AppState, throttle: &Throttle, discriminator: &str, epoch: i64) -> String {
+    state.redis_keys.key(format!(
         "cache:rack::attack:{}:{}:{discriminator}",
         epoch / throttle.period,
         throttle.name
-    ));
+    ))
+}
+
+/// `Rack::Attack::Cache#count` for each throttle the request matches, in
+/// order, stopping at the first past its limit as `throttled?`'s `any?` does:
+/// the request is counted against it and every throttle before it, and no
+/// other.
+///
+/// Every count goes to Redis in one pipeline rather than one round trip
+/// each. A throttle after one that was exceeded was counted too, so it is
+/// given back; until then it reads one higher, which can only refuse a
+/// racing request a moment early. A key the request created is set to
+/// expire with its period.
+async fn count_all(state: &AppState, matched: &[(&Throttle, String)], epoch: i64) -> Vec<i64> {
+    if matched.is_empty() {
+        return Vec::new();
+    }
     let mut redis = state.redis.clone();
-    let count: redis::RedisResult<i64> = redis::cmd("INCRBY")
-        .arg(&key)
-        .arg(1)
-        .query_async(&mut redis)
-        .await;
-    match count {
-        Ok(count) => {
-            if count == 1 {
-                let _: redis::RedisResult<()> = redis::cmd("EXPIRE")
-                    .arg(&key)
-                    .arg(throttle.period - epoch % throttle.period + 1)
-                    .query_async(&mut redis)
-                    .await;
-            }
-            count
+    let mut pipe = redis::pipe();
+    for (_, key) in matched {
+        pipe.cmd("INCRBY").arg(key).arg(1);
+    }
+    // `Rails.cache` fails safe: an unreachable cache counts the request as
+    // the first.
+    let Ok(counts): redis::RedisResult<Vec<i64>> = pipe.query_async(&mut redis).await else {
+        return vec![1; matched.len()];
+    };
+    let exceeded = matched
+        .iter()
+        .zip(&counts)
+        .position(|((throttle, _), count)| *count > throttle.limit);
+    let mut after = redis::pipe();
+    let mut follow_up = false;
+    for (index, ((throttle, key), count)) in matched.iter().zip(&counts).enumerate() {
+        if *count == 1 {
+            after
+                .cmd("EXPIRE")
+                .arg(key)
+                .arg(throttle.period - epoch % throttle.period + 1)
+                .ignore();
+            follow_up = true;
         }
-        // `Rails.cache` fails safe: an unreachable cache counts the request
-        // as the first.
-        Err(_) => 1,
+        if exceeded.is_some_and(|exceeded| index > exceeded) {
+            after.cmd("INCRBY").arg(key).arg(-1).ignore();
+            follow_up = true;
+        }
+    }
+    if follow_up {
+        let _: redis::RedisResult<()> = after.query_async(&mut redis).await;
+    }
+    match exceeded {
+        Some(exceeded) => counts[..=exceeded].to_vec(),
+        None => counts,
     }
 }
 
@@ -717,13 +749,17 @@ pub async fn layer(req: Request, next: Next) -> Response {
     let facts = session_facts(&state, facts, &req.headers().clone(), &form).await;
     // `Rack::Attack::Configuration#throttled?`: `any?`, so the throttles
     // after the first one exceeded do not count the request.
+    let matched: Vec<(&Throttle, String)> = THROTTLES
+        .iter()
+        .filter_map(|throttle| {
+            let discriminator = (throttle.discriminator)(&facts)?;
+            let discriminator = discriminator.trim().to_lowercase();
+            Some((throttle, count_key(&state, throttle, &discriminator, epoch)))
+        })
+        .collect();
+    let counts = count_all(&state, &matched, epoch).await;
     let mut throttle_data: Vec<ThrottleData> = Vec::new();
-    for throttle in &THROTTLES {
-        let Some(discriminator) = (throttle.discriminator)(&facts) else {
-            continue;
-        };
-        let discriminator = discriminator.trim().to_lowercase();
-        let count = count(&state, throttle, &discriminator, epoch).await;
+    for (&(throttle, _), &count) in matched.iter().zip(&counts) {
         throttle_data.push(ThrottleData {
             limit: throttle.limit,
             count,
