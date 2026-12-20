@@ -60,6 +60,7 @@ fn workers() -> Vec<Entry> {
         entry::<crate::federation::process_account::RemoteAccountRefreshWorker>(),
         entry::<crate::federation::process_account::RefollowWorker>(),
         entry::<crate::federation::process_account::AccountMergingWorker>(),
+        entry::<crate::federation::backfill::BackfillOutboxWorker>(),
         entry::<crate::federation::featured::SynchronizeFeaturedCollectionWorker>(),
         entry::<crate::federation::featured::SynchronizeFeaturedTagsCollectionWorker>(),
         entry::<crate::federation::featured::SynchronizeFeaturedCollectionsCollectionWorker>(),

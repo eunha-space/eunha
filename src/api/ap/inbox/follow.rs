@@ -713,7 +713,8 @@ pub(super) async fn handle_accept_reject(
 /// `Accept#accept_follow!`: the request becomes a follow, and the account
 /// that accepted it, `target_id`, is fetched again when this is its first
 /// follower here (`RemoteAccountRefreshWorker`), for what it shows only to
-/// followers.
+/// followers. A first follower also has its latest posts read from its
+/// outbox (`backfill-on-first-follow`).
 async fn accept_follow(state: &AppState, request_id: i64, target_id: i64) -> AppResult<()> {
     // `!request.target_account.followers.local.exists?`.
     let is_first_follow = !sqlx::query_scalar!(
@@ -733,6 +734,7 @@ async fn accept_follow(state: &AppState, request_id: i64, target_id: i64) -> App
         )
         .await
         .map_err(crate::error::AppError::Internal)?;
+        crate::federation::backfill::backfill_later(state, target_id).await;
     }
     Ok(())
 }

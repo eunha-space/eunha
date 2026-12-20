@@ -146,6 +146,64 @@ cannot be reached, which retries the job. The first refresh of an account eunha
 stored before this was written fills in everything above.
 
 
+Backfill on a first follow
+--------------------------
+
+Mastodon reads an outbox only for its `totalItems`, so a remote account that
+nobody here followed before shows its pins and nothing else until it posts
+again. eunha reads the account's latest posts from its outbox instead
+(*src/federation/backfill.rs*), when someone here follows it and nobody here
+did before: when its server's `Accept` turns the first local follow request
+into a follow, the moment Mastodon refreshes the account for its first local
+follower. A follow that an import, a move or `eunha accounts follow` makes
+counts the same.
+
+The backfill is a job on the `pull` queue, queued once per account until it has
+run, and retried three times. It reads the outbox and its pages from the
+account's host, signed on behalf of a local follower, and stops at
+`backfill_posts` items (20 unless set; see
+[the instance settings](../operating/instances.md)) or three pages, the outbox
+itself included, whichever comes first. A Mastodon outbox serves twenty posts a
+page, so reading the latest twenty costs two requests, the outbox and its first
+page, and forty three. A page that reaches the limit is the last one fetched.
+
+Of what it reads, only a `Create` by the account itself of a post on the
+account's origin is taken. A boost, someone else's post, a post on another
+server and an activity named only by its IRI are passed over. A post embedded
+in the page is taken as the page has it, with the page's `@context`; one named
+by its IRI is fetched. Each is stored as a fetched post is, with these
+exceptions, so that one follow costs a handful of requests rather than one for
+every account and thread its posts touch:
+
+ -  a mentioned account not known here is left out rather than fetched;
+ -  the post it replies to, when not here, is not fetched
+    (`ThreadResolveWorker`);
+ -  its replies are not fetched;
+ -  its link's preview card is not fetched.
+
+Quotes are processed as they are for any fetched post. A post already here is
+passed over, so a second backfill fetches the pages and nothing else. A post
+older than six hours reaches no feed and notifies no one, as any post fetched
+late; one newer reaches the new follower's home feed. Only a follow sets a
+backfill off, never a post one stores, so one cannot lead to another.
+
+Measured with `cargo test --test backfill -- --ignored --nocapture measure`
+against a fake server serving Mastodon-shaped outboxes of twenty posts a page,
+on an Apple Silicon laptop with PostgreSQL 18 in Docker, in a release build,
+over fifty accounts each:
+
+| `backfill_posts` | Requests per account | Time per account (median, p95) | Database growth per account |
+| ---------------: | -------------------: | -----------------------------: | --------------------------: |
+|               20 |                    2 |                 150 ms, 180 ms |                      27 KiB |
+|               40 |                    3 |                 245 ms, 285 ms |                      48 KiB |
+
+That is about 1.3 KiB a post, of which the `statuses` row is under 600 bytes,
+and about seven milliseconds a post, most of it database round trips.
+The fake server answers at once, so a real one adds its latency to each
+request. A post with attachments, mentions or tags writes rows for each, and
+costs somewhat more.
+
+
 Differences
 -----------
 
@@ -157,3 +215,5 @@ Differences
  -  An RSA key published as a `Multikey` is not read.
  -  Hashtags are compared in lower case without the Unicode compatibility
     folding `HashtagNormalizer` applies.
+ -  A remote account's latest posts are read from its outbox when someone here
+    follows it first (`backfill-on-first-follow`); Mastodon reads none.

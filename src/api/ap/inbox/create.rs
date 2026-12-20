@@ -27,6 +27,10 @@ pub(crate) struct CreateOptions {
     /// `@options[:depth]`: how deep in a chain of quotes this status was
     /// fetched, which bounds verifying its own.
     pub depth: u8,
+    /// Read from its author's outbox by a backfill
+    /// (`backfill-on-first-follow`): stored without fetching its unknown
+    /// mentions, its parent, its replies or its link's card.
+    pub backfill: bool,
 }
 
 pub(super) async fn handle_create(
@@ -360,7 +364,12 @@ async fn create_locked(
     let mut mentions: Vec<Mention> = Vec::new();
     let mut unresolved_mentions: Vec<String> = Vec::new();
     for href in &mention_hrefs {
-        match resolve_or_fetch_remote_account(state, href).await {
+        let resolved = if create_options.backfill {
+            super::resolve_known_account(state, href).await
+        } else {
+            resolve_or_fetch_remote_account(state, href).await
+        };
+        match resolved {
             Ok(id) => {
                 if !mentions.iter().any(|m| m.account_id == id) {
                     mentions.push(Mention {
@@ -628,12 +637,14 @@ async fn create_locked(
     // `LinkCrawlWorker.perform_in(rand(DISTRIBUTE_DELAY), @status.id,
     // @links.first)`: the card named by the first FEP-8967 `Link`
     // attachment, or else the first link in the content.
-    crate::preview_card::crawl_later(
-        state,
-        inserted_id,
-        preview_card_link(&attachments).map(str::to_owned),
-    )
-    .await;
+    if !create_options.backfill {
+        crate::preview_card::crawl_later(
+            state,
+            inserted_id,
+            preview_card_link(&attachments).map(str::to_owned),
+        )
+        .await;
+    }
 
     // Hashtags
     let hashtag_names: Vec<String> = {
@@ -836,7 +847,10 @@ async fn create_locked(
 
     // `fetch_replies`: the first page of the new status's replies, from its
     // author's server.
-    if let Some(collection) = object.get("replies").filter(|r| !r.is_null()) {
+    if let Some(collection) = object
+        .get("replies")
+        .filter(|r| !r.is_null() && !create_options.backfill)
+    {
         crate::federation::replies::fetch_replies_on_create(
             state,
             actor_uri.to_owned(),
@@ -848,7 +862,7 @@ async fn create_locked(
 
     // Thread resolution: store the unknown parent if it is dereferenceable
     // (`ThreadResolveWorker.perform_async(status.id, in_reply_to_uri)`).
-    if let (Some(uri), None) = (in_reply_to_uri, in_reply_to_id) {
+    if let (Some(uri), None, false) = (in_reply_to_uri, in_reply_to_id, create_options.backfill) {
         crate::jobs::push(
             state,
             ThreadResolveWorker {

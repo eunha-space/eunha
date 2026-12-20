@@ -245,6 +245,11 @@ fn default_staff_alert_digest_minutes() -> u64 {
     60
 }
 
+/// Public so a test can assert the default rather than restate it.
+pub fn default_backfill_posts() -> usize {
+    20
+}
+
 fn default_redis_process_metrics() -> bool {
     true
 }
@@ -530,6 +535,12 @@ pub struct InstanceConfig {
     /// counts as a minute.
     #[serde(default = "default_staff_alert_digest_minutes")]
     pub staff_alert_digest_minutes: u64,
+    /// eunha's: how many of a remote account's latest posts are read from
+    /// its outbox when someone here follows it and no one here did before
+    /// (docs/mastodon/remote-actors.md). Twenty unless set; `0` turns it
+    /// off, as Mastodon has it.
+    #[serde(default = "default_backfill_posts")]
+    pub backfill_posts: usize,
     /// eunha's: who hosts the instance, credited on its About page as
     /// "Hosted by …" (`[instance.hosting_provider]`). Unset, no credit.
     #[serde(default)]

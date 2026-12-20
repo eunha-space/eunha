@@ -159,6 +159,9 @@ pub struct FetchOptions {
     pub request_id: Option<String>,
     /// How deep in a chain of quotes the status is.
     pub depth: u8,
+    /// Read from its author's outbox by a backfill (`backfill-on-first-follow`),
+    /// which stores the status without fetching what it leads to.
+    pub backfill: bool,
 }
 
 /// `ActivityPub::FetchRemoteStatusService::DISCOVERIES_PER_REQUEST`.
@@ -333,6 +336,7 @@ pub async fn fetch_remote_status_with(
                 fetched: true,
                 request_id: Some(request_id),
                 depth: options.depth,
+                backfill: options.backfill,
             },
         ))
         .await?;
@@ -440,7 +444,13 @@ use ojak::origin::same_authority as same_host;
 
 /// Looks up a remote account by URI, fetching it from the remote server if unknown.
 pub async fn resolve_or_fetch_remote_account(state: &AppState, actor_uri: &str) -> AppResult<i64> {
-    resolve_or_fetch_remote_account_inner(state, actor_uri, None).await
+    resolve_or_fetch_remote_account_inner(state, actor_uri, None, true).await
+}
+
+/// The account at `actor_uri` if it is local or already known here, without
+/// fetching one that is not ([`AppError::NotFound`]).
+pub async fn resolve_known_account(state: &AppState, actor_uri: &str) -> AppResult<i64> {
+    resolve_or_fetch_remote_account_inner(state, actor_uri, None, false).await
 }
 
 /// Mastodon's `ActivityPub::FetchRemoteAccountService`: the account at
@@ -485,7 +495,7 @@ pub async fn resolve_or_fetch_remote_account_prefetched(
     actor_uri: &str,
     json: Value,
 ) -> AppResult<i64> {
-    resolve_or_fetch_remote_account_inner(state, actor_uri, Some(json)).await
+    resolve_or_fetch_remote_account_inner(state, actor_uri, Some(json), true).await
 }
 
 /// The actor document ojak fetched to verify a signature, which the account
@@ -530,6 +540,7 @@ async fn resolve_or_fetch_remote_account_inner(
     state: &AppState,
     actor_uri: &str,
     prefetched: Option<Value>,
+    fetch_unknown: bool,
 ) -> AppResult<i64> {
     // A portable actor is fetched by the id as given, whose location hints
     // say where, and known by its canonical id.
@@ -591,6 +602,9 @@ async fn resolve_or_fetch_remote_account_inner(
     };
     if let Some(id) = known().await? {
         return Ok(id);
+    }
+    if !fetch_unknown {
+        return Err(AppError::NotFound);
     }
     // `FetchRemoteActorService` and `ProcessAccountService`: an account this
     // instance does not know is neither fetched nor created from a domain it

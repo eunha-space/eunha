@@ -3387,3 +3387,30 @@ to run script there; the link was the way around that."""
 evidence = "src/markdown.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "backfill-on-first-follow"
+kind = "addition"
+summary = "Reads a remote account's latest posts from its outbox when it is first followed here"
+mastodon = """
+Reads a remote account's outbox only for its `totalItems`. An account nobody \
+here followed before shows its pinned posts and nothing older until it posts \
+again."""
+eunha = """
+When a remote account's `Accept` makes the first local follow of it, queues \
+`Eunha::BackfillOutboxWorker`, which reads at most `backfill_posts` (20) of \
+the account's own `Create`s from at most three pages of its outbox and \
+stores each post as a fetched post, without fetching unknown mentioned \
+accounts, the parent, the replies or the link's card. `backfill_posts = 0` \
+turns it off."""
+why = """
+Following someone and seeing an empty profile is the gap users notice most, \
+and docs/design/protocol.md names the lack of backfill as what hurts them \
+more than load does. A follow, unlike merely seeing an actor, happens a few \
+times a day, and leaving out what a post leads to keeps each one to a few \
+requests that cannot set off another backfill. The posts are ordinary \
+`statuses` rows, so a Mastodon on the same database reads them as its own \
+fetched posts."""
+evidence = "tests/backfill.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

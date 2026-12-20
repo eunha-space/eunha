@@ -273,6 +273,10 @@ force_default_locale = false
 # eunha's: how long a staff member's alert digest window stays open, in
 # minutes (see staff alert digests in moderation). An hour unless set.
 staff_alert_digest_minutes = 60
+# eunha's: how many of a remote account's latest posts are read from its
+# outbox when someone here follows it first (see backfill in remote actors).
+# 20 unless set; 0 turns it off.
+backfill_posts = 20
 ~~~~
 
 `default_locale` is Mastodon's `I18n.default_locale`, and a lone instance
