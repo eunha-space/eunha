@@ -10,6 +10,7 @@ import {
   type AccountCollection,
 } from '../api.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
+import { useResponsiveImage } from '../hooks/use-responsive-image.ts'
 import { AccountRow } from '@/components/account-row.tsx'
 import { Blurhash } from '@/components/blurhash.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
@@ -352,17 +353,27 @@ function MediaTile({
           <Images className="size-6" />
         </span>
       ) : (
-        <img
-          src={preview}
-          alt={media.description ?? ''}
-          loading="lazy"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
+        <TileImage media={media} />
       )}
       {moving && !hidden && (
         <Film className="absolute right-1.5 bottom-1.5 size-4 text-white drop-shadow" />
       )}
     </Link>
+  )
+}
+
+function TileImage({ media }: { media: mastodon.v1.MediaAttachment }) {
+  const { ref, src, srcSet, sizes } = useResponsiveImage<HTMLImageElement>(media)
+  return (
+    <img
+      ref={ref}
+      src={src}
+      srcSet={srcSet}
+      sizes={sizes}
+      alt={media.description ?? ''}
+      loading="lazy"
+      className="absolute inset-0 h-full w-full object-cover"
+    />
   )
 }
 

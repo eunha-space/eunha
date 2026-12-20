@@ -98,6 +98,14 @@ uploader declared, so without that a playlist or concat script sent as
     the attachment its blurhash, `meta.small`, and `meta.colors`: the
     background, foreground and accent colours of `ColorExtractor`.
 
+The web client draws an image in a post, and in a profile's media grid,
+from both: it gives the browser the original and the small style with
+their widths from `meta`, and the width the image is drawn at, as
+Mastodon's `MediaGalleryItem` does, so a 2× or 3× screen loads the
+original rather than the small style stretched. Mastodon gives the box's
+width; eunha gives the width the image is drawn at once cropped to fill
+the box, which is wider for a wide image in a square or tall box.
+
 `meta.original` is `image_geometry` for an image and `video_metadata` for
 the rest — width, height, the frame rate as Ruby writes a rational
 (`"30/1"`), duration and bitrate — read from the uploaded file for a video

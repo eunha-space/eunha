@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import type { mastodon } from '../masto.ts'
 import { mediaShownByDefault, useReadingPreferences } from '../reading-preferences.ts'
 import { Blurhash } from '@/components/blurhash.tsx'
+import { useResponsiveImage } from '@/hooks/use-responsive-image.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { ImageViewer } from '@/components/image-viewer.tsx'
 import { motionReduced } from '@/lib/motion.ts'
@@ -18,7 +19,7 @@ function ImageItem({ m, onOpen, disabled }: {
   // The blurhash stays under the image until it has faded in over it, so
   // the one blurs into the other; a transparent image then loses it.
   const [settled, setSettled] = useState(false)
-  const preview = m.previewUrl || m.url || ''
+  const { ref, src: preview, srcSet, sizes } = useResponsiveImage<HTMLImageElement>(m)
   const full = m.url || m.remoteUrl || preview
 
   return (
@@ -31,7 +32,10 @@ function ImageItem({ m, onOpen, disabled }: {
         <Blurhash hash={m.blurhash} className="absolute inset-0 h-full w-full" />
       )}
       <img
+        ref={ref}
         src={preview || full}
+        srcSet={srcSet}
+        sizes={sizes}
         alt={m.description ?? ''}
         title={m.description ?? undefined}
         loading="lazy"
