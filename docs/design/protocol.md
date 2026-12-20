@@ -81,9 +81,17 @@ and eunha already avoids parts of it. These exist today.
     on; inbound verification falls back to the proof when the HTTP Signature
     does not check out (`src/api/ap/inbox.rs`). Mastodon 4.7 verifies these and
     produces none.
+ -  **Post-quantum proofs are verified, not signed.** Inbound verification
+    takes `mldsa44-jcs-2024` as well as `eddsa-jcs-2022`, through
+    `ojak::sig::integrity`, and a remote actor's ML-DSA-44 key is kept in
+    `keypairs` as type `2`, as Mastodon keeps it
+    (`src/federation/process_account.rs`). Mastodon verifies both suites and
+    signs with neither. Fedify signs and verifies only `eddsa-jcs-2022`, and
+    ojak can sign only that one.
 
-The last two matter most here: the cryptographic groundwork for everything below
-is already in the database and already on the wire.
+The last three matter most here: the cryptographic groundwork for everything
+below is already in the database and already on the wire. For Ed25519, though,
+that groundwork comes with an end date, which the next section sets out.
 
 
 Design decisions
@@ -156,6 +164,57 @@ Three consequences, all of which bite the embedded-object design specifically:
     test against Fedify, since GoToSocial and hackers.pub are the peers already
     exchanging proofs with us.
 
+### Signatures outlive their algorithm
+
+NIST IR 8547, final since 27 October 2026, deprecates every quantum-vulnerable
+signature after 2030 and disallows them after 2035, at every key size: EdDSA,
+ECDSA and RSA alike. The 2024 draft spared 128-bit signatures until 2035; the
+final report does not. Ed25519 is not broken. It has an end date, and parts of
+this design sign things meant to be verified long after that date.
+
+So the design divides signatures by how long one has to hold:
+
+ -  **Short-lived signatures** only have to hold until a peer reads them: HTTP
+    Signatures, the per-activity proofs read on delivery, and the delegated
+    server keys below. These stay on Ed25519, and on RSA for HTTP Signatures,
+    until peers verify something else. Moving them sooner would turn off the
+    one mechanism that works today, since Fedify-based servers verify only
+    `eddsa-jcs-2022`.
+ -  **Long-lived signatures** are verified years after they were made: the
+    identity key, the `alsoKnownAs` continuity chain, a signed `Move`, a
+    delegation judged on whether it was valid when it signed, the log's head
+    hashes, and any post meant to stay verifiable once its host is gone. A
+    signature made with Ed25519 alone cannot be strengthened afterwards:
+    signing it again needs the key whose algorithm is the problem. These are
+    signed with ML-DSA-44 (`mldsa44-jcs-2024`, FIPS 204) from the start.
+
+Long-lived signatures are hybrid: two proofs over the same document, one
+`eddsa-jcs-2022` and one `mldsa44-jcs-2024`, each verifiable on its own. A
+verifier that knows both requires both, which hedges against a flaw in an
+algorithm far younger than Ed25519. One that knows only Ed25519 checks that
+proof, and is no worse off than today. Whether every peer accepts a proof set
+holding a suite it does not know has to be tested, against Fedify above all,
+before anything relies on it.
+
+The rules that make the change survivable:
+
+ -  Every proof, delegation and chain link names its cryptosuite. Nothing
+    infers the algorithm from a key's length or from where the key was found.
+ -  Verifiers accept a cryptosuite only for the purposes it is allowed for, and
+    refuse anything else. From 2035, an Ed25519-only chain link is refused even
+    though the suite is still known for delivery.
+ -  Each key is published under its own fragment, as `#ed25519-key` is, with an
+    ML-DSA-44 `Multikey` beside it under `assertionMethod`. Mastodon's
+    `keypairs` already has a type `2` for `ml-dsa-44`, so local keys need no
+    new table.
+ -  Moving the identity off an algorithm is an ordinary rotation: one link in
+    the chain, the old key signing the new one.
+
+The cost is size. An ML-DSA-44 signature is 2,420 bytes and its public key is
+1,312, against 64 and 32 for Ed25519, so a hybrid proof adds about 3 KB of text
+to whatever it is on. That bears on every place below that depends on things
+being small.
+
 ### The handle is a nickname, the key is the identity
 
 Identity is a key; the hostname is a location hint and a human-readable label.
@@ -177,7 +236,8 @@ online, and be governed; nobody has shipped it.
 
 eunha takes the DNS-rooted option with a signed continuity chain: the account
 document lives at a hostname, and each `alsoKnownAs` link is signed by the
-previous identity key. Losing a domain costs a name and a discovery path, not
+previous identity key, with a hybrid proof, since the chain is the longest-lived
+thing in the design. Losing a domain costs a name and a discovery path, not
 the validity of a single post. Recovery is an offline key the user may hold; a
 user who does not hold one has chosen instance-dependence, which is what they
 have today, so it is not a regression.
@@ -189,6 +249,11 @@ and scoped to what a server needs to do. The identity key stays cold. Moving
 hosts is issuing a new delegation and letting the old one lapse; posts signed
 under a lapsed delegation stay verifiable, because the delegation was valid when
 they were signed.
+
+The two keys need not share an algorithm. The delegation is long-lived and gets
+a hybrid proof from the identity key. The delegated key signs short-lived things
+and can stay on Ed25519 while peers verify nothing else, then move with its next
+issue: a short expiry already makes the switch routine.
 
 This is also what makes client-side signing survivable. Nostr's UX is what it is
 because every client needs the actual private key; a scoped, expiring delegation
@@ -218,6 +283,12 @@ Fanout becomes push-a-notification, pull-the-body: delivery carries *actor X
 advanced to sequence N, head hash H*, which is small and safe to drop because
 the log makes recovery possible. Bodies are pulled in ranges, or pushed inline
 when small — which is safe precisely because they authenticate themselves.
+
+Post-quantum signatures make it the head that is signed, not each entry. A
+hybrid proof on every entry would add some 3 KB each, and the hash chain makes
+that unnecessary: a signed head covers every entry before it. Entries can then
+carry the cheap Ed25519 proof that delivery wants, or none, while what has to
+hold for years is signed once per head.
 
 ### Media stays the unsolved part
 
@@ -277,6 +348,12 @@ integrity proof itself (`src/api/ap/inbox.rs`). An extension supplies a third
 primitive and eunha composes three instead of two. No hooks, no inversion of
 control.
 
+Signing `mldsa44-jcs-2024` is the exception. ojak verifies the suite but cannot
+sign it, and the suite is specified rather than ours, so by the test below
+signing with it belongs in ojak: generating an ML-DSA-44 key, encoding its
+`Multikey`, and signing a proof. The hybrid proof set is composition, and stays
+in eunha.
+
 A test that answers the boundary question by compiling rather than by argument:
 
 > If a piece requires *modifying* ojak, it is general and belongs in ojak. If
@@ -332,15 +409,21 @@ Sequence
     with each other: `src/api/ap/inbox/moderation.rs` verifies a move by
     fetching the new account and checking `alsoKnownAs` contains the old URI.
     If the old host is gone or hostile, the move is unprovable or forgeable.
-    Signing it with the account's existing Ed25519 key makes it an attestation
-    the *account* made, verifiable by anyone, without either server being
-    reachable. It needs no new key infrastructure, degrades to today's
-    behaviour for peers that ignore it, and is the first link of the continuity
-    chain.
+    Signing it with the account's key makes it an attestation the *account*
+    made, verifiable by anyone, without either server being reachable. It
+    degrades to today's behaviour for peers that ignore it, and is the first
+    link of the continuity chain. Because it is the first link, it is signed
+    with a hybrid proof, not with the existing Ed25519 key alone: a chain that
+    starts on Ed25519 only would start on an algorithm disallowed in 2035.
+    That needs ML-DSA-44 signing in ojak and a second assertion key per
+    account, so this step is no longer free of new key infrastructure.
 2.  **Raw-document store.** Required before any proof-carrying object can be
     forwarded. `eunha` schema, since it is not a Mastodon table.
 3.  **Proof-carrying embedded `Announce`**, with `@context` retained on the
-    embedded object and a JCS round-trip test against Fedify.
+    embedded object and a JCS round-trip test against Fedify. Its proof is
+    read on delivery, so `eddsa-jcs-2022` is enough here; a hybrid proof would
+    add some 3 KB to every boost, in the very traffic this step exists to
+    shrink.
 4.  **The log.** The ambitious half, and the half that needs storage and a
     delivery-format change. Do the first three before deciding its shape.
 
