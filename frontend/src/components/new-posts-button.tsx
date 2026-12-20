@@ -11,6 +11,7 @@ const AVATARS = 3
  * The way to the posts that came in while the reader was further down a
  * timeline, over its top, with who wrote them, as X has it: at most three,
  * and no one for a boost. Goes before the timeline, in what scrolls with it.
+ * It comes down from above the window as it appears.
  */
 export function NewPostsButton({ fresh }: { fresh: FreshPosts }) {
   if (!fresh.posts.length && !fresh.more) return null
@@ -22,7 +23,7 @@ export function NewPostsButton({ fresh }: { fresh: FreshPosts }) {
     // as far down from the top of the window as it is from the header on a
     // phone (about 20px), so it never sits against the edge.
     <div className="pointer-events-none sticky top-5 z-20 mb-0! flex h-0 justify-center max-md:top-16">
-      <Button size="sm" className="pointer-events-auto gap-2 rounded-full shadow-md hover:bg-primary" onClick={fresh.show}>
+      <Button size="sm" className="motion-drop-in pointer-events-auto gap-2 rounded-full shadow-md hover:bg-primary" onClick={fresh.show}>
         <ArrowUp />
         {authors.length > 0 && (
           <AvatarGroup aria-hidden className="-space-x-1 *:data-[slot=avatar]:ring-1 *:data-[slot=avatar]:ring-primary">

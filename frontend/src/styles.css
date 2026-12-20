@@ -981,3 +981,15 @@
 @keyframes motion-settle {
   from { opacity: 0; }
 }
+
+/* `NewPostsButton`, as it appears: it comes down from above the top of the
+   window, where the posts it stands for are, to where it is held. 100% is
+   its own height, and 5rem clears the most it is held down (4rem, under the
+   header on a phone). */
+.motion-drop-in {
+  animation: motion-drop-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes motion-drop-in {
+  from { transform: translateY(calc(-100% - 5rem)); }
+}
