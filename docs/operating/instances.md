@@ -69,8 +69,11 @@ instance from taking more than its share:
  -  **Deliveries in flight, per process.** `process_delivery_concurrency` in
     `[workers]`, 256 by default, caps outbound ActivityPub deliveries across
     every instance, first come first served, so one with a large fan-out
-    waits its turn instead of opening thousands of connections. Every
-    instance in a directory must name the same value.
+    waits its turn instead of opening thousands of connections. An eighth of
+    them are kept for sends to at most eight inboxes — a direct message, a
+    reply, a follow — so that one instance's fan-out does not hold up
+    another's conversation. Every instance in a directory must name the
+    same value.
  -  **Open files, per process.** Every socket counts against the process's
     limit on open files: deliveries in flight, connections kept for reuse,
     database and Redis connections. A service launchd starts has a soft

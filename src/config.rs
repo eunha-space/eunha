@@ -218,8 +218,10 @@ pub struct WorkersConfig {
     /// delivery loop still claims up to `delivery_concurrency` jobs, but only
     /// this many of all of them are sending at once, first come first served,
     /// so an instance with a large fan-out waits its turn rather than opening
-    /// thousands of connections. Instances sharing a process must all name the
-    /// same value.
+    /// thousands of connections. An eighth of them are kept for sends to a few
+    /// inboxes — a direct message, a reply, a follow — so that one instance's
+    /// fan-out does not hold up another's conversation. Instances sharing a
+    /// process must all name the same value.
     #[serde(default = "default_process_delivery_concurrency")]
     pub process_delivery_concurrency: usize,
     /// Number of job queue loops (docs/operating/jobs.md). Each claims its

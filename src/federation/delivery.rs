@@ -30,20 +30,44 @@ use crate::state::AppState;
 /// belong to. Sized once, before any instance starts, from the value every
 /// instance agreed on; a process that never sizes it, such as a test, gets the
 /// default. Every instance's deliverer holds a permit of it per delivery.
-static DELIVERY_PERMITS: std::sync::OnceLock<Arc<tokio::sync::Semaphore>> =
-    std::sync::OnceLock::new();
+///
+/// A share of the permits is kept for deliveries in an instance's priority
+/// lane — a direct message, a reply, a follow — which the rest never take.
+/// The permits are first come, first served, so without it one instance's
+/// post to thousands of servers would hold another's direct message until it
+/// had been sent everywhere.
+static DELIVERY_PERMITS: std::sync::OnceLock<ProcessPermits> = std::sync::OnceLock::new();
+
+#[derive(Clone)]
+struct ProcessPermits {
+    shared: Arc<tokio::sync::Semaphore>,
+    priority: Arc<tokio::sync::Semaphore>,
+}
+
+impl ProcessPermits {
+    /// `permits` in all, an eighth of them (one at least, when there are two
+    /// or more) kept for the priority lane.
+    fn new(permits: usize) -> Self {
+        let permits = permits.max(1);
+        let priority = if permits < 2 { 0 } else { (permits / 8).max(1) };
+        Self {
+            shared: Arc::new(tokio::sync::Semaphore::new(permits - priority)),
+            priority: Arc::new(tokio::sync::Semaphore::new(priority)),
+        }
+    }
+}
 
 /// Size the process-wide delivery limit. Only the first call has an effect.
 pub fn set_process_delivery_concurrency(permits: usize) {
-    let _ = DELIVERY_PERMITS.set(Arc::new(tokio::sync::Semaphore::new(permits.max(1))));
+    let _ = DELIVERY_PERMITS.set(ProcessPermits::new(permits));
 }
 
-fn delivery_permits() -> Arc<tokio::sync::Semaphore> {
+fn delivery_permits() -> ProcessPermits {
     DELIVERY_PERMITS
         .get_or_init(|| {
-            Arc::new(tokio::sync::Semaphore::new(
+            ProcessPermits::new(
                 crate::config::WorkersConfig::default().process_delivery_concurrency,
-            ))
+            )
         })
         .clone()
 }
@@ -187,13 +211,15 @@ pub fn deliverer(
 ) -> anyhow::Result<Deliverer> {
     let queue = ojak_postgres::PostgresQueue::with_table(db.clone(), QUEUE_TABLE)
         .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let permits = delivery_permits();
     let config = ojak::deliverer::DelivererConfig {
         batch: usize::try_from(workers.delivery_batch).unwrap_or(50).max(1),
         concurrency: workers.delivery_concurrency.max(1),
         // eunha limits deliveries per process, not per host.
         per_host: workers.delivery_concurrency.max(1),
         idle_poll: Duration::from_secs(workers.queue_idle_poll_seconds.max(1)),
-        shared_limit: Some(delivery_permits()),
+        shared_limit: Some(permits.shared),
+        shared_priority_limit: Some(permits.priority),
         queue: QUEUE.to_owned(),
         priority: Some(ojak::deliverer::Priority {
             queue: PRIORITY_QUEUE.to_owned(),
@@ -1264,5 +1290,25 @@ impl ojak::deliverer::BreakerStore for RedisBreakers {
                 tracing::warn!(%error, "could not record a delivery in its circuit breaker");
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ProcessPermits;
+
+    #[test]
+    fn an_eighth_of_the_process_permits_is_kept_for_the_priority_lane() {
+        let permits = |total| {
+            let permits = ProcessPermits::new(total);
+            (
+                permits.shared.available_permits(),
+                permits.priority.available_permits(),
+            )
+        };
+        assert_eq!(permits(256), (224, 32));
+        assert_eq!(permits(4), (3, 1));
+        assert_eq!(permits(1), (1, 0));
+        assert_eq!(permits(0), (1, 0));
     }
 }
