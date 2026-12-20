@@ -12,7 +12,7 @@
 use axum::{
     extract::{Extension, Query},
     http::StatusCode,
-    response::{Html, IntoResponse, Redirect, Response},
+    response::{Html, IntoResponse, Response},
     Json,
 };
 use serde::{Deserialize, Serialize};
@@ -753,225 +753,6 @@ fn generate_token(len: usize) -> String {
         .collect()
 }
 
-// ── POST /api/:server/login  (Elk single-instance sign-in hook) ────────────
-
-/// Elk sends JSON; a form is read the same way.
-#[derive(Debug, Deserialize)]
-pub struct ElkLoginBody {
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_bool")]
-    pub force_login: Option<bool>,
-    #[serde(deserialize_with = "super::extractors::rails::string")]
-    pub origin: String,
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_string")]
-    pub lang: Option<String>,
-}
-
-/// Build the redirect_uri Elk expects: `{origin}/api/{server}/oauth/{encoded_origin}`.
-/// This matches Elk's `getRedirectURI(origin, server)` in server/utils/shared.ts.
-fn elk_redirect_uri(origin: &str, server: &str) -> String {
-    let origin = origin.trim_end_matches('/');
-    format!(
-        "{}/api/{}/oauth/{}",
-        origin,
-        server,
-        urlencoding::encode(origin)
-    )
-}
-
-pub async fn elk_login(
-    state: AppState,
-    Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
-    super::extractors::Params(body): super::extractors::Params<ElkLoginBody>,
-) -> AppResult<Json<String>> {
-    let redirect_uri = elk_redirect_uri(&body.origin, instance.web_domain());
-    let scopes = "read write follow push";
-
-    // Find or create a stable "Elk" OAuth app for this instance, keeping
-    // redirect_uri in sync with the current origin.
-    let existing = sqlx::query_as!(
-        OauthApplication,
-        "SELECT
-         id, name, uid, secret, redirect_uri, scopes, created_at, updated_at, superapp, website,
-         owner_type, owner_id, confidential
-         FROM oauth_applications WHERE name = 'Elk' LIMIT 1",
-    )
-    .fetch_optional(&state.db)
-    .await?;
-
-    let app = match existing {
-        Some(a) if a.redirect_uri == redirect_uri => a,
-        Some(a) => {
-            // Origin changed (or old entry used /signin/callback) — update in place.
-            sqlx::query!(
-                "UPDATE oauth_applications SET redirect_uri = $1 WHERE id = $2",
-                redirect_uri,
-                a.id,
-            )
-            .execute(&state.db)
-            .await?;
-            OauthApplication {
-                redirect_uri: redirect_uri.clone(),
-                ..a
-            }
-        }
-        None => {
-            let client_id = generate_token(32);
-            let client_secret = generate_token(64);
-            sqlx::query_as!(
-                OauthApplication,
-                r#"INSERT INTO oauth_applications
-                     (name, uid, secret, redirect_uri, scopes, created_at, updated_at)
-                   VALUES ('Elk', $1, $2, $3, $4, now(), now())
-                   RETURNING
-                     id, name, uid, secret, redirect_uri, scopes, created_at, updated_at,
-                     superapp, website, owner_type, owner_id, confidential
-                 "#,
-                client_id,
-                client_secret,
-                redirect_uri,
-                scopes,
-            )
-            .fetch_one(&state.db)
-            .await?
-        }
-    };
-
-    let force = body.force_login.unwrap_or(false);
-    let lang = body.lang.unwrap_or_default();
-    let encoded_redirect = urlencoding::encode(&redirect_uri);
-    let encoded_scope = urlencoding::encode(scopes);
-
-    let mut url = format!(
-        "https://{}/oauth/authorize?client_id={}&redirect_uri={}&response_type=code&scope={}",
-        instance.web_domain(),
-        app.uid,
-        encoded_redirect,
-        encoded_scope,
-    );
-    if force {
-        url.push_str("&force_login=true");
-    }
-    if !lang.is_empty() {
-        url.push_str(&format!("&lang={}", urlencoding::encode(&lang)));
-    }
-
-    Ok(Json(url))
-}
-
-// ── GET /api/:server/oauth/:origin  (Elk OAuth callback — server route) ───
-
-#[derive(Debug, Deserialize)]
-pub struct ElkOAuthCallbackQuery {
-    pub code: Option<String>,
-}
-
-pub async fn elk_oauth_callback(
-    state: AppState,
-    Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
-    axum::extract::Path((_server, encoded_origin)): axum::extract::Path<(String, String)>,
-    Query(q): Query<ElkOAuthCallbackQuery>,
-) -> Response {
-    let origin = urlencoding::decode(&encoded_origin)
-        .map(|s| s.into_owned())
-        .unwrap_or_default();
-
-    let code = match q.code {
-        Some(c) => c,
-        None => {
-            tracing::warn!("elk_oauth_callback: missing code");
-            return Redirect::to(&format!("{}/signin/callback?error=missing_code", origin))
-                .into_response();
-        }
-    };
-
-    let app = match sqlx::query_as!(
-        OauthApplication,
-        "SELECT
-         id, name, uid, secret, redirect_uri, scopes, created_at, updated_at, superapp, website,
-         owner_type, owner_id, confidential
-         FROM oauth_applications WHERE name = 'Elk' LIMIT 1",
-    )
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten()
-    {
-        Some(a) => a,
-        None => {
-            tracing::warn!(
-                "elk_oauth_callback: no Elk app found for {}",
-                instance.web_domain()
-            );
-            return Redirect::to(&format!("{}/signin/callback?error=no_app", origin))
-                .into_response();
-        }
-    };
-
-    let code_row = sqlx::query!(
-        r#"DELETE FROM oauth_access_grants
-           WHERE token = $1 AND application_id = $2
-             AND created_at + expires_in * interval '1 second' > now()
-           RETURNING resource_owner_id, scopes"#,
-        code,
-        app.id,
-    )
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten();
-
-    let Some(code_row) = code_row else {
-        tracing::warn!("elk_oauth_callback: code not found or expired");
-        return Redirect::to(&format!("{}/signin/callback?error=invalid_code", origin))
-            .into_response();
-    };
-
-    let account_id = sqlx::query_scalar!(
-        "SELECT account_id FROM users WHERE id = $1",
-        code_row.resource_owner_id,
-    )
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten();
-
-    let Some(_account_id) = account_id else {
-        tracing::warn!("elk_oauth_callback: resource_owner has no account");
-        return Redirect::to(&format!("{}/signin/callback?error=no_account", origin))
-            .into_response();
-    };
-
-    let token_str = generate_token(64);
-    let db_ok = sqlx::query!(
-        r#"INSERT INTO oauth_access_tokens (application_id, resource_owner_id, token, scopes, created_at)
-           VALUES ($1, $2, $3, $4, now())"#,
-        app.id,
-        code_row.resource_owner_id,
-        token_str,
-        code_row.scopes.as_deref().unwrap_or("read"),
-    )
-    .execute(&state.db)
-    .await
-    .is_ok();
-
-    if !db_ok {
-        tracing::error!("elk_oauth_callback: failed to insert access token");
-        return Redirect::to(&format!("{}/signin/callback?error=db_error", origin)).into_response();
-    }
-
-    tracing::info!(
-        instance = %instance.local_domain,
-        "elk_oauth_callback: issued token, redirecting to signin/callback"
-    );
-    let redirect = format!(
-        "{}/signin/callback?server={}&token={}",
-        origin.trim_end_matches('/'),
-        instance.web_domain(),
-        token_str,
-    );
-    Redirect::to(&redirect).into_response()
-}
-
 /// Doorkeeper's `URIChecker.matches?`: the same URI as one registered,
 /// whatever extra query the request adds, unless the registered URI has a
 /// query of its own, which must then be the request's exactly.
@@ -1407,7 +1188,7 @@ fn reauth_cookie(key: &str, session: Option<&str>) -> String {
 
 fn set_cookie(response: &mut Response, name: &str, value: &str) {
     if let Ok(cookie) = axum::http::HeaderValue::from_str(&format!(
-        "{name}={value}; HttpOnly; SameSite=Lax; Path=/"
+        "{name}={value}; HttpOnly; Secure; SameSite=Lax; Path=/"
     )) {
         response
             .headers_mut()
@@ -1417,7 +1198,7 @@ fn set_cookie(response: &mut Response, name: &str, value: &str) {
 
 fn clear_cookie(response: &mut Response, name: &str) {
     if let Ok(cookie) = axum::http::HeaderValue::from_str(&format!(
-        "{name}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"
+        "{name}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"
     )) {
         response
             .headers_mut()
@@ -2019,11 +1800,14 @@ async fn check_password(
     )
     .fetch_optional(&state.db)
     .await
-    .ok()??;
+    .ok()
+    .flatten()
     // `find_user_from_params`: an account with no password cannot use one.
-    if user.encrypted_password.is_empty() {
+    .filter(|user| !user.encrypted_password.is_empty());
+    let Some(user) = user else {
+        crate::crypto::spend_password_check(password).await;
         return None;
-    }
+    };
     if crate::crypto::verify_password(password, &user.encrypted_password)
         .await
         .is_err()

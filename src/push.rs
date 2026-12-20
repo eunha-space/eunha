@@ -93,6 +93,9 @@ pub const PUSH_TTL_SECONDS: i64 = 48 * 3600;
 /// `Web::PushNotificationWorker::URGENCY`.
 const URGENCY: &str = "normal";
 
+/// How much of a push endpoint's refusal is read, for the log.
+const REJECTION_BODY_LIMIT: usize = 64 * 1024;
+
 /// What signs an unsubscribe token without `secret_key_base`.
 const UNSUBSCRIBE_PURPOSE: &[u8] = b"Web::PushSubscription unsubscribe";
 
@@ -648,38 +651,57 @@ async fn send_one(
 
     let message = builder.build()?;
 
-    send_with_reqwest(&state.http, message, unsubscribe_url).await
+    send_guarded(&state.fetch, message, unsubscribe_url).await
 }
 
-async fn send_with_reqwest(
-    http: &reqwest::Client,
+/// POST the encrypted message through the SSRF-guarded client, as
+/// `Web::PushNotificationWorker` sends through `Request`, which refuses
+/// private addresses, every redirect's included: the endpoint is whatever
+/// the subscriber gave. What an endpoint answers is read no further than
+/// [`REJECTION_BODY_LIMIT`].
+async fn send_guarded(
+    client: &ojak::client::Client,
     message: web_push::WebPushMessage,
     unsubscribe_url: &str,
 ) -> anyhow::Result<reqwest::StatusCode> {
+    use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
+
     let endpoint = message.endpoint.to_string();
-    let ttl = message.ttl;
-    let mut req = http
-        .post(endpoint.as_str())
-        .header("TTL", ttl.to_string())
-        .header("Urgency", URGENCY)
-        .header("Unsubscribe-URL", unsubscribe_url);
+    let url = url::Url::parse(&endpoint)?;
+    let mut headers = HeaderMap::new();
+    headers.insert("ttl", HeaderValue::from(message.ttl));
+    headers.insert("urgency", HeaderValue::from_static(URGENCY));
+    headers.insert("unsubscribe-url", HeaderValue::from_str(unsubscribe_url)?);
 
+    let mut body = Vec::new();
     if let Some(payload) = message.payload {
-        req = req
-            .header("Content-Encoding", payload.content_encoding.to_str())
-            .header("Content-Type", "application/octet-stream");
-
+        headers.insert(
+            "content-encoding",
+            HeaderValue::from_static(payload.content_encoding.to_str()),
+        );
+        headers.insert(
+            "content-type",
+            HeaderValue::from_static("application/octet-stream"),
+        );
         for (k, v) in &payload.crypto_headers {
-            req = req.header(*k, v.as_str());
+            headers.insert(
+                HeaderName::from_bytes(k.as_bytes())?,
+                HeaderValue::from_str(v)?,
+            );
         }
-
-        req = req.body(payload.content);
+        body = payload.content;
     }
 
-    let resp = req.send().await?;
+    let resp = client
+        .request(reqwest::Method::POST, &url)?
+        .headers(headers)
+        .body(body)
+        .send()
+        .await?;
     let status = resp.status();
     if !status.is_success() {
-        let body = resp.text().await.unwrap_or_default();
+        let body = resp.bytes(REJECTION_BODY_LIMIT).await.unwrap_or_default();
+        let body = String::from_utf8_lossy(&body);
         tracing::warn!(status = %status, body = %body, endpoint = %endpoint, "push relay rejected message");
     }
 

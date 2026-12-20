@@ -255,9 +255,13 @@ async fn deliver(state: &AppState, url: &str, secret: &str, body: String) -> any
         .map_err(|e| crate::jobs::Discard(e.to_string()))?;
     mac.update(body.as_bytes());
     let signature = hex::encode(mac.finalize().into_bytes());
+    // `Request`, which refuses private addresses, as for any URL someone
+    // other than the operator chose: on a hosted instance that is the
+    // instance's administrators, not the host's.
+    let url = url::Url::parse(url).map_err(|e| crate::jobs::Discard(e.to_string()))?;
     let response = state
-        .http
-        .post(url)
+        .fetch
+        .request(reqwest::Method::POST, &url)?
         .header("Content-Type", "application/json")
         .header("X-Hub-Signature", format!("sha256={signature}"))
         .body(body)

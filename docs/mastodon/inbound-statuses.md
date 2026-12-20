@@ -25,6 +25,13 @@ list of them, with the language from its `@language`
 (`jsonld-natural-language-values` in the divergences): a relay that
 re-compacts an activity sends `content` so.
 
+A boost is stored under its `Announce`'s id, so an `Announce` whose id is not
+on its actor's host is dropped (`announce-id-on-boosters-host` in the
+divergences): it would take another server's URI before that post arrived.
+Fetching what an `Announce` boosts counts against the chain of fetches it was
+found in, so a boost of a boost of a boost stops at the 1,000 statuses one
+chain may discover.
+
 
 Audience and visibility
 -----------------------

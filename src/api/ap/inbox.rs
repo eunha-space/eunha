@@ -481,7 +481,7 @@ pub(super) async fn process_activity(
             "handled"
         }
         "Announce" => {
-            handle_announce(state, instance, activity).await?;
+            handle_announce(state, instance, activity, None).await?;
             "handled"
         }
         // Pleroma's and Akkoma's emoji reaction, a favourite with an emoji

@@ -50,8 +50,7 @@ pub async fn activate(
     activate_with_token(db, user_id, access_token_id, ip, user_agent).await
 }
 
-/// A session for a token that already exists: how `/account/sso` turns the
-/// web client's sign-in into one.
+/// A session for a token that already exists.
 pub async fn activate_with_token(
     db: &PgPool,
     user_id: i64,

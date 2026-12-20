@@ -356,7 +356,7 @@ async fn test_featured_tag_counts_distributable_posts() {
 #[tokio::test]
 async fn test_status_updated_webhook_on_quote_policy_change() {
     use std::sync::{Arc, Mutex};
-    let ctx = TestContext::new("rm-webhook").await;
+    let ctx = TestContext::reaching_loopback("rm-webhook").await;
     let received: Arc<Mutex<Vec<String>>> = Arc::default();
     let sink = received.clone();
     let app = axum::Router::new().route(

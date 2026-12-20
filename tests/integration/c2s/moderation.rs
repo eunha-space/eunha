@@ -1653,7 +1653,7 @@ async fn test_unlock_skips_limited_requesters() {
 #[tokio::test]
 async fn test_webhook_receives_report_created() {
     use std::sync::{Arc, Mutex};
-    let ctx = TestContext::new("mod-webhook").await;
+    let ctx = TestContext::reaching_loopback("mod-webhook").await;
     let received: Arc<Mutex<Vec<(String, String)>>> = Arc::default();
     let sink = received.clone();
     let app = axum::Router::new().route(

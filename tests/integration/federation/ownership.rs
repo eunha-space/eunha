@@ -206,3 +206,69 @@ async fn test_an_embedded_note_from_elsewhere_is_not_taken_as_given() {
     .await;
     assert_eq!(stored(own).await, 1);
 }
+
+/// A boost is stored under its `Announce`'s id, which the booster can only
+/// give out on its own host: one naming another server's URI would take that
+/// URI from the post it belongs to before that post arrived.
+#[tokio::test]
+async fn test_an_announce_id_is_the_boosters_own() {
+    let ctx = TestContext::new("own-announce-id").await;
+    let (mallory_id, mallory, mallory_key) = seed_remote(&ctx, "mallory", "evil.invalid").await;
+    let post = ctx
+        .api
+        .post_status(&ctx.alice_token, "boost me", "public")
+        .await;
+    let post_id: i64 = post["id"].as_str().unwrap().parse().unwrap();
+    let post_uri: String = sqlx::query_scalar("SELECT uri FROM statuses WHERE id = $1")
+        .bind(post_id)
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    let squatted = "https://victim.invalid/users/bob/statuses/42";
+    let boosts = || async {
+        sqlx::query_scalar::<_, String>(
+            "SELECT uri FROM statuses WHERE account_id = $1 AND reblog_of_id = $2",
+        )
+        .bind(mallory_id)
+        .bind(post_id)
+        .fetch_all(&ctx.db)
+        .await
+        .unwrap()
+    };
+
+    send(
+        &ctx,
+        &mallory,
+        &mallory_key,
+        &json!({
+            "@context": "https://www.w3.org/ns/activitystreams",
+            "id": squatted,
+            "type": "Announce",
+            "actor": mallory,
+            "object": post_uri,
+            "to": ["https://www.w3.org/ns/activitystreams#Public"],
+        }),
+    )
+    .await;
+    assert!(
+        boosts().await.is_empty(),
+        "a boost under another host's URI"
+    );
+
+    let own = format!("{mallory}/statuses/1/activity");
+    send(
+        &ctx,
+        &mallory,
+        &mallory_key,
+        &json!({
+            "@context": "https://www.w3.org/ns/activitystreams",
+            "id": own,
+            "type": "Announce",
+            "actor": mallory,
+            "object": post_uri,
+            "to": ["https://www.w3.org/ns/activitystreams#Public"],
+        }),
+    )
+    .await;
+    assert_eq!(boosts().await, vec![own]);
+}

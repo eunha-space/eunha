@@ -25,6 +25,10 @@ do:
     refuses a file its geometry parser cannot read, rather than stored under
     the type the client claimed for them. What is stored is re-encoded, and
     its content type is the one read from the bytes.
+ -  An image over 33,177,600 pixels (7680×4320), or a GIF over 921,600, is
+    refused before it is decoded, with a 422 such as “11500x11500 images
+    are not supported”, as `Attachmentable#check_image_dimension` refuses
+    it.
  -  An avatar is cropped to 400×400, and a header shrunk to at most
     750,000 pixels (1500×500), turned upright and without its metadata.
  -  A GIF keeps its animation: ffmpeg shrinks it as Mastodon's
@@ -69,6 +73,12 @@ under the type the client claimed. HEIC, HEIF and AVIF are not accepted, as
 Mastodon has refused them since 4.7.4; one declared as another image type
 fails processing, answered with a 500 and “Error processing thumbnail for
 uploaded media”, as is a video or audio file ffmpeg cannot read.
+
+ffmpeg and ffprobe read an upload from its file alone
+(`-protocol_whitelist file`), and only with the demuxers of the video and
+audio types accepted (`-format_whitelist`). A file is taken for the type its
+uploader declared, so without that a playlist or concat script sent as
+`video/mp4` would have ffmpeg fetch other URLs or read local files.
 
 ### How it is processed
 

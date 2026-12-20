@@ -224,10 +224,16 @@ pub(super) async fn remove_remote_status(state: &AppState, status_id: i64) -> Ap
 
 /// `ActivityPub::Activity::Announce#perform`: the checks that only read,
 /// then the rest under its lock.
+///
+/// `request_id` is the chain of fetches this `Announce` was found in, when it
+/// was fetched as another `Announce`'s object: fetching what it boosts counts
+/// against the same chain, as `fetch_remote_original_status` passes
+/// `@options[:request_id]` on, so that a chain of boosts of boosts ends.
 pub(super) async fn handle_announce(
     state: &AppState,
     _instance: &crate::config::InstanceConfig,
     activity: &Value,
+    request_id: Option<&str>,
 ) -> AppResult<()> {
     let actor_uri = activity.get("actor").and_then(|a| a.as_str()).unwrap_or("");
     let object = activity.get("object");
@@ -251,6 +257,13 @@ pub(super) async fn handle_announce(
         return Ok(());
     };
     if actor_uri.is_empty() || announce_uri.is_empty() {
+        return Ok(());
+    }
+    // The boost is stored under the `Announce`'s id, which has to be the
+    // booster's to give: one on another host would take that URI from the
+    // post or boost it belongs to.
+    if crate::federation::json_ld::non_matching_uri_hosts(actor_uri, announce_uri) {
+        tracing::debug!(announce_uri, "Announce: id not on the booster's host");
         return Ok(());
     }
 
@@ -310,6 +323,7 @@ pub(super) async fn handle_announce(
             boosted_uri,
             booster_id,
             requested_through_relay,
+            request_id,
         },
     ))
     .await;
@@ -324,6 +338,7 @@ struct Announce<'a> {
     boosted_uri: &'a str,
     booster_id: i64,
     requested_through_relay: bool,
+    request_id: Option<&'a str>,
 }
 
 /// The block `Announce#perform` runs under its lock: `status_from_object`,
@@ -335,6 +350,7 @@ async fn store_boost(state: &AppState, activity: &Value, announce: Announce<'_>)
         boosted_uri,
         booster_id,
         requested_through_relay,
+        request_id,
     } = announce;
     let object = activity.get("object");
     // `status_from_uri(object_uri)`, read again now that the lock is held.
@@ -371,6 +387,7 @@ async fn store_boost(state: &AppState, activity: &Value, announce: Announce<'_>)
                 &virtual_create,
                 &super::create::CreateOptions {
                     fetched: true,
+                    request_id: request_id.map(str::to_owned),
                     ..Default::default()
                 },
             ))
@@ -391,6 +408,7 @@ async fn store_boost(state: &AppState, activity: &Value, announce: Announce<'_>)
                 super::FetchOptions {
                     on_behalf_of: crate::federation::json_ld::local_follower(state, booster_id)
                         .await,
+                    request_id: request_id.map(str::to_owned),
                     ..Default::default()
                 },
             )

@@ -317,7 +317,7 @@ pub(crate) async fn begin(
         return failure_page(state, locale, Failure::Server);
     }
     let cookie = format!(
-        "{STATE_COOKIE}={}; HttpOnly; SameSite=Lax; Path={START_PATH}; Max-Age={STATE_TTL_SECONDS}",
+        "{STATE_COOKIE}={}; HttpOnly; Secure; SameSite=Lax; Path={START_PATH}; Max-Age={STATE_TTL_SECONDS}",
         csrf.secret()
     );
     (
@@ -521,7 +521,8 @@ pub async fn callback(
 
 fn clear_state(mut response: Response) -> Response {
     if let Ok(value) =
-        format!("{STATE_COOKIE}=; HttpOnly; SameSite=Lax; Path={START_PATH}; Max-Age=0").parse()
+        format!("{STATE_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path={START_PATH}; Max-Age=0")
+            .parse()
     {
         response.headers_mut().append(header::SET_COOKIE, value);
     }

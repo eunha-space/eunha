@@ -126,7 +126,6 @@ pub fn exempt(path: &str) -> bool {
         "/account",
         "/account/login",
         "/account/logout",
-        "/account/sso",
         "/account/password",
         "/auth/challenge",
         "/settings/export",

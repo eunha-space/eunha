@@ -3341,3 +3341,40 @@ second mail would leave the first one's code refused while it still looks good."
 evidence = "tests/integration/surfaces/sign_up.rs"
 since = "5.0.0"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "announce-id-on-boosters-host"
+kind = "behaviour"
+summary = "An `Announce` whose id is on another host than its actor's is not stored"
+mastodon = """
+`ActivityPub::Activity::Announce#perform` stores the boost with `uri: \
+@json['id']`, whatever host that id is on."""
+eunha = """
+Drops an `Announce` whose id is not on its actor's host, as a `Create`'s \
+object is refused when it is not."""
+why = """
+`statuses.uri` is unique, so a boost stored under another server's URI takes \
+that URI from the post it names before the post arrives: the post's own \
+`Create` and `Update` then find the boost, and its `Delete` cannot remove it."""
+evidence = "tests/integration/federation/ownership.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "markdown-escaped-links-safe-schemes"
+kind = "behaviour"
+summary = "Policy Markdown keeps only `http`, `https` and `mailto` link destinations"
+mastodon = """
+Renders the terms of service, privacy policy and their changelogs with \
+Redcarpet's `escape_html: true` but without `safe_links_only`, so a \
+`[text](javascript:...)` link keeps its destination."""
+eunha = """
+Empties the destination of a link in that Markdown whose scheme is anything \
+but `http`, `https` or `mailto`; links with no scheme are kept."""
+why = """
+The web client puts this HTML into its own pages, where a `javascript:` link \
+runs as the reader. Escaping the document's HTML says its author is not meant \
+to run script there; the link was the way around that."""
+evidence = "src/markdown.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

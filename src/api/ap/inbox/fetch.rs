@@ -315,6 +315,7 @@ pub async fn fetch_remote_status_with(
             state,
             &state.instance,
             &activity,
+            Some(&request_id),
         ))
         .await?;
     } else if update {

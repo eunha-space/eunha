@@ -49,7 +49,6 @@ pub fn router() -> Router {
                 .patch(setup_post),
         )
         .route("/account/logout", post(logout_post))
-        .route("/account/sso", post(sso_post))
         .route(oidc::START_PATH, post(oidc::start))
         .route(oidc::CALLBACK_PATH, get(oidc::callback))
         .route("/backups/{id}/download", get(backup_download))
@@ -83,6 +82,9 @@ pub fn router() -> Router {
             "/auth/password/reset",
             axum::routing::put(password_reset::update),
         )
+        .route_layer(axum::middleware::map_response(
+            crate::middleware::deny_framing,
+        ))
 }
 
 // ── Session lookup ─────────────────────────────────────────────────────────────
@@ -144,11 +146,13 @@ async fn get_session(
 }
 
 fn set_cookie(token: &str) -> String {
-    format!("{COOKIE_NAME}={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={COOKIE_MAX_AGE}")
+    format!(
+        "{COOKIE_NAME}={token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age={COOKIE_MAX_AGE}"
+    )
 }
 
 fn clear_cookie() -> &'static str {
-    "account_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"
+    "account_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"
 }
 
 /// `Localized#requested_locale`, for no signed-in user, or
@@ -350,7 +354,10 @@ pub async fn login_post(
         .await
         {
             Ok(Some(r)) if !r.encrypted_password.is_empty() => r,
-            _ => return render_error(locale.t("invalid_credentials")),
+            _ => {
+                crate::crypto::spend_password_check(form.password.as_deref().unwrap_or("")).await;
+                return render_error(locale.t("invalid_credentials"));
+            }
         };
         if verify_password(
             form.password.as_deref().unwrap_or(""),
@@ -448,7 +455,8 @@ pub async fn login_post(
 /// Devise's `user_return_to`: the page a signed-out browser asked for, kept
 /// until it has signed in.
 const RETURN_TO_COOKIE: &str = "account_return_to";
-const CLEAR_RETURN_TO: &str = "account_return_to=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0";
+const CLEAR_RETURN_TO: &str =
+    "account_return_to=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0";
 
 /// The stored location, if it is a path on this site.
 /// A cookie the browser sent.
@@ -480,7 +488,7 @@ pub(crate) fn sign_in_redirect(path: &str) -> Response {
 /// The cookie that has signing in go on to `return_to`.
 pub(crate) fn return_to_cookie(return_to: &str) -> String {
     format!(
-        "{RETURN_TO_COOKIE}={}; HttpOnly; SameSite=Lax; Path=/",
+        "{RETURN_TO_COOKIE}={}; HttpOnly; Secure; SameSite=Lax; Path=/",
         urlencoding::encode(return_to)
     )
 }
@@ -535,7 +543,7 @@ fn to_sign_in() -> Response {
 /// (`store_location_for`) and redirects to the sign-in page with a `302`.
 fn redirect_to_sign_in(path: &str) -> Response {
     let cookie = format!(
-        "{RETURN_TO_COOKIE}={}; HttpOnly; SameSite=Lax; Path=/",
+        "{RETURN_TO_COOKIE}={}; HttpOnly; Secure; SameSite=Lax; Path=/",
         urlencoding::encode(path)
     );
     (
@@ -590,62 +598,6 @@ pub async fn backup_download(
         Ok(url) => (axum::http::StatusCode::FOUND, [(header::LOCATION, url)]).into_response(),
         Err(error) => error.into_response(),
     }
-}
-
-// ── POST /account/sso ─────────────────────────────────────────────────────────
-
-#[derive(Debug, Deserialize)]
-pub struct SsoForm {
-    pub token: String,
-}
-
-/// Turn the web client's token into a session on these pages.
-pub async fn sso_post(
-    state: AppState,
-    client_ip: ClientIpExt,
-    headers: HeaderMap,
-    Form(form): Form<SsoForm>,
-) -> Response {
-    let token = sqlx::query!(
-        r#"SELECT t.id, t.resource_owner_id AS "user_id!"
-           FROM oauth_access_tokens t
-           JOIN users u ON u.id = t.resource_owner_id
-           JOIN accounts a ON a.id = u.account_id
-           WHERE t.token = $1
-             AND t.revoked_at IS NULL
-             AND (t.expires_in IS NULL OR t.created_at + t.expires_in * interval '1 second' > now())
-             AND a.domain IS NULL"#,
-        form.token,
-    )
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten();
-
-    let Some(token) = token else {
-        return to_sign_in();
-    };
-    let user_agent = headers
-        .get(axum::http::header::USER_AGENT)
-        .and_then(|v| v.to_str().ok());
-    let session_id = match crate::sessions::activate_with_token(
-        &state.db,
-        token.user_id,
-        token.id,
-        client_addr(client_ip),
-        user_agent,
-    )
-    .await
-    {
-        Ok(id) => id,
-        Err(_) => return to_sign_in(),
-    };
-
-    (
-        [(header::SET_COOKIE, set_cookie(&session_id))],
-        Redirect::to("/account"),
-    )
-        .into_response()
 }
 
 // ── POST /account/logout ───────────────────────────────────────────────────────
@@ -1126,8 +1078,10 @@ pub async fn registration_post(
     use crate::api::mastodon::oauth::{CREATED_BY_APP_COOKIE, REGISTRATION_APP_COOKIE};
     if let Some(app_id) = cookie(&headers, REGISTRATION_APP_COOKIE) {
         for value in [
-            format!("{CREATED_BY_APP_COOKIE}={app_id}; HttpOnly; SameSite=Lax; Path=/"),
-            format!("{REGISTRATION_APP_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"),
+            format!("{CREATED_BY_APP_COOKIE}={app_id}; HttpOnly; Secure; SameSite=Lax; Path=/"),
+            format!(
+                "{REGISTRATION_APP_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"
+            ),
         ] {
             if let Ok(value) = value.parse() {
                 h.append(header::SET_COOKIE, value);
@@ -1360,7 +1314,7 @@ pub async fn sign_in_and_redirect(
     h.append(header::SET_COOKIE, set_cookie(&session_id).parse().unwrap());
     if let Some(path) = return_to {
         if let Ok(value) = HeaderValue::from_str(&format!(
-            "{RETURN_TO_COOKIE}={}; HttpOnly; SameSite=Lax; Path=/",
+            "{RETURN_TO_COOKIE}={}; HttpOnly; Secure; SameSite=Lax; Path=/",
             urlencoding::encode(path)
         )) {
             h.append(header::SET_COOKIE, value);

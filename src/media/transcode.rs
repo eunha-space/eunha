@@ -22,6 +22,18 @@ pub struct Transcoded {
     pub content_type: &'static str,
 }
 
+/// Input options for every `ffmpeg` and `ffprobe` run: the upload is read
+/// from its file and nothing else, and only by the demuxers of the types an
+/// upload may be. A file is taken for what its uploader said it was, so
+/// without these an HLS playlist or `ffconcat` script sent as `video/mp4`
+/// would have ffmpeg fetch URLs, or read local files into the output.
+const INPUT_GUARD: [&str; 4] = [
+    "-protocol_whitelist",
+    "file",
+    "-format_whitelist",
+    "mov,mp4,m4a,3gp,matroska,webm,ogg,wav,mp3,flac,aac,asf,gif",
+];
+
 /// A temporary file that is removed when dropped.
 struct TempFile(PathBuf);
 
@@ -147,6 +159,7 @@ async fn probe_path(src: &Path) -> VideoMetadata {
             "-show_streams",
             "-show_error",
         ])
+        .args(INPUT_GUARD)
         .arg(src)
         .stdin(Stdio::null())
         .output()
@@ -413,9 +426,16 @@ pub async fn gif(src: &[u8], filter: &str) -> anyhow::Result<Vec<u8>> {
     Ok(tokio::fs::read(&out.0).await?)
 }
 
+/// Run `ffmpeg` with `args`, [`INPUT_GUARD`] put before its input.
 async fn run(cmd: &str, args: &[&str]) -> anyhow::Result<()> {
+    let input = args
+        .iter()
+        .position(|arg| *arg == "-i")
+        .ok_or_else(|| anyhow::anyhow!("{cmd} run without an input"))?;
     let output = Command::new(cmd)
-        .args(args)
+        .args(&args[..input])
+        .args(INPUT_GUARD)
+        .args(&args[input..])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .output()

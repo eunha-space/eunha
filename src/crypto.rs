@@ -35,6 +35,14 @@ pub async fn hash_password(password: &str) -> AppResult<String> {
     .await
 }
 
+/// What Devise's `DatabaseAuthenticatable` strategy does when no account
+/// matches (`mapping.to.new.password = password`): hash the password anyway,
+/// so that how long a sign-in takes does not say whether the address has an
+/// account.
+pub async fn spend_password_check(password: &str) {
+    let _ = hash_password(password).await;
+}
+
 fn verify_password_blocking(password: &str, hash: &str) -> AppResult<()> {
     if hash.starts_with("$2a$") || hash.starts_with("$2b$") || hash.starts_with("$2y$") {
         let ok = bcrypt::verify(password, hash)

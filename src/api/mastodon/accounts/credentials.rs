@@ -23,7 +23,11 @@ pub async fn verify_credentials(
     Extension(ResolvedInstance(_instance)): Extension<ResolvedInstance>,
     Extension(auth): Extension<AuthenticatedUser>,
 ) -> AppResult<Json<ApiAccount>> {
-    auth.require_scope("read:accounts")?;
+    // `doorkeeper_authorize! :profile, :read, :'read:accounts'`: `profile`
+    // is good for this action and no other.
+    if !auth.scopes.iter().any(|s| s == "profile") {
+        auth.require_scope("read:accounts")?;
+    }
     let account = fetch_account(&state, auth.account_id).await?;
     let mut api_account = account_from_db(&state.urls, &account);
     api_account.emojis = fetch_account_emojis(&state, &account).await;
@@ -89,6 +93,9 @@ async fn store_profile_image(
     errors: &mut ValidationErrors,
 ) -> AppResult<Option<(String, &'static str, i32)>> {
     state.growth_limits.require_media()?;
+    // `Attachmentable#check_image_dimension`, which avatars and headers
+    // have as well as media attachments.
+    crate::custom_emoji::check_dimensions(&data, &content_type)?;
     let mut own = ValidationErrors::default();
     profile::validate(kind, &content_type, data.len(), &mut own);
     if !own.is_empty() {

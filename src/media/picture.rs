@@ -34,6 +34,12 @@ const FILTER: FilterType = FilterType::Lanczos3;
 /// Mastodon's JPEG quality (`Q: 90`, and `-quality 90` before libvips).
 const JPEG_QUALITY: u8 = 90;
 
+/// `Attachmentable::MAX_MATRIX_LIMIT`: 7680×4320. Each caller that Mastodon
+/// gives `check_image_dimension` refuses a larger image first, with its own
+/// error; this is the floor under all of them, so that no image a few
+/// hundred kilobytes long is decoded into gigabytes.
+const MAX_DECODED_PIXELS: u64 = 33_177_600;
+
 /// How a style sizes its image.
 #[derive(Clone, Copy, Debug)]
 pub enum Fit {
@@ -76,7 +82,8 @@ pub struct Picture {
 
 impl Picture {
     /// Decode an upload and apply its orientation. `None` when the bytes are
-    /// not an image this build can decode.
+    /// not an image this build can decode, or one larger than
+    /// [`MAX_DECODED_PIXELS`].
     ///
     /// CPU-bound: call it from the blocking pool, never on a Tokio worker.
     pub fn decode(data: &[u8]) -> Option<Self> {
@@ -85,6 +92,10 @@ impl Picture {
             .ok()?;
         let format = reader.format()?;
         let mut decoder = reader.into_decoder().ok()?;
+        let (width, height) = decoder.dimensions();
+        if u64::from(width) * u64::from(height) > MAX_DECODED_PIXELS {
+            return None;
+        }
         let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
         let icc_profile = decoder.icc_profile().ok().flatten();
         let mut image = DynamicImage::from_decoder(decoder).ok()?;

@@ -83,6 +83,26 @@ async fn userinfo_answers_a_profile_token_by_get_and_post() {
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
 }
 
+/// `profile` is good for `verify_credentials` and the UserInfo endpoint,
+/// and for nothing else that asks for `read:accounts`: an app that signs
+/// people in with it reads who they are, not their sessions or address.
+#[tokio::test]
+async fn a_profile_token_reads_only_who_it_is_for() {
+    let ctx = TestContext::new("oauth-profile-scope").await;
+    let alice: i64 = ctx.alice_id.parse().unwrap();
+    let token = seed_token_with_scopes(&ctx.db, alice, "profile").await;
+
+    let resp = ctx
+        .api
+        .get("/api/v1/accounts/verify_credentials", Some(&token))
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    for path in ["/api/eunha/v1/sessions", "/api/eunha/v1/login_activities"] {
+        let resp = ctx.api.get(path, Some(&token)).await;
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{path}");
+    }
+}
+
 const PASSWORD: &str = "testpassword123";
 const CALLBACK: &str = "https://client.example/cb";
 

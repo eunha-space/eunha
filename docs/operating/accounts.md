@@ -273,6 +273,9 @@ Doorkeeper's `admin_authenticator`; authorized apps are under
 token with the `profile` scope (401 without a token, 403 without the scope):
 `iss` the instance's root URL, `sub` the actor's URI, `name`,
 `preferred_username`, `profile` the profile page, and `picture` the avatar.
+Besides UserInfo, `profile` is good for
+`GET /api/v1/accounts/verify_credentials` and nothing else; every other
+endpoint that asks for `read:accounts` answers it 403.
 
 
 Push notifications
@@ -284,6 +287,9 @@ lock; a request that finds it held is a 503. The endpoint must be an `http` or
 `https` URL and the keys must be able to encrypt a message, or the request is a
 422 (the old subscription stays destroyed, as in Mastodon). The endpoints take
 JSON or a form (`subscription[keys][auth]`, `data[alerts][mention]`).
+A push is sent through the same SSRF guard as link previews: an endpoint, or
+a redirect from one, at a private, loopback or link-local address is refused
+unless `allowed_private_networks` names it.
 
 A subscription's `data` is stored as given: the `policy` and the
 `alerts` named in Mastodon's notification types, nothing else, and no

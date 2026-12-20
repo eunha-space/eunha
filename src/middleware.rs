@@ -111,12 +111,28 @@ impl AuthenticatedUser {
         {
             return true;
         }
-        // "profile" is a narrow scope that covers read:accounts (for verify_credentials)
-        if required == "read:accounts" && self.scopes.iter().any(|s| s == "profile") {
-            return true;
-        }
         false
     }
+}
+
+/// Rails' default `X-Frame-Options: SAMEORIGIN`, and the same as a
+/// Content-Security-Policy `frame-ancestors`, for the pages where someone
+/// signs in or grants an application access: another site framing them
+/// could have a visitor click through them unaware. A response that says
+/// already who may frame it keeps its own answer.
+pub async fn deny_framing(mut response: axum::response::Response) -> axum::response::Response {
+    use axum::http::{header, HeaderValue};
+    let headers = response.headers_mut();
+    headers
+        .entry(header::X_FRAME_OPTIONS)
+        .or_insert(HeaderValue::from_static("SAMEORIGIN"));
+    if !headers.contains_key(header::CONTENT_SECURITY_POLICY) {
+        headers.insert(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static("frame-ancestors 'self'"),
+        );
+    }
+    response
 }
 
 /// Bearer token authentication. Attaches `AuthenticatedUser` if a valid token
@@ -967,8 +983,6 @@ pub fn open_without_user(method: &axum::http::Method, path: &str, limited: bool)
         "/api/v1/apps" | "/api/v1/accounts" => method == Method::POST,
         // `Api::V1::Peers::SearchController`, unless in limited federation mode.
         "/api/v1/peers/search" => !limited,
-        // eunha's sign-in helpers for Elk, which come before any token.
-        "/api/{server}/login" | "/api/{server}/oauth/{origin}" => true,
         // `Api::V1::Instances::BaseController`, unless in limited federation mode.
         _ if path.starts_with("/api/v1/instance/") => !limited,
         _ => false,

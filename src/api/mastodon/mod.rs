@@ -1513,16 +1513,14 @@ pub fn router() -> Router {
         )
         // OAuth
         .route("/api/v1/apps", post(oauth::register_app))
-        .route("/api/{server}/login", post(oauth::elk_login))
-        .route(
-            "/api/{server}/oauth/{origin}",
-            get(oauth::elk_oauth_callback),
-        )
         .route(
             "/oauth/authorize",
             get(oauth::authorize_form)
                 .post(oauth::authorize_submit)
-                .delete(oauth::authorize_deny),
+                .delete(oauth::authorize_deny)
+                .layer(axum::middleware::map_response(
+                    crate::middleware::deny_framing,
+                )),
         )
         .route("/oauth/authorize/native", get(oauth::authorize_native))
         .route("/oauth/token", post(oauth::issue_token))

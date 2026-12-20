@@ -220,9 +220,12 @@ pub async fn sync(state: &AppState, subscription: &Subscription) -> bool {
 
 async fn try_sync(state: &AppState, subscription: &Subscription) -> Result<bool> {
     let json = subscription.kind == TYPE_JSON;
+    let Ok(url) = url::Url::parse(&subscription.url) else {
+        return Ok(false);
+    };
     let response = state
-        .http
-        .get(&subscription.url)
+        .fetch
+        .request(reqwest::Method::GET, &url)?
         .header(
             reqwest::header::ACCEPT,
             if json { "application/json" } else { "text/csv" },
