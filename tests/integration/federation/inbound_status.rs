@@ -676,3 +676,68 @@ async fn test_remote_edits_snapshot_each_version() {
         .collect();
     assert_eq!(contents, ["<p>first</p>", "<p>second</p>", "<p>third</p>"]);
 }
+
+/// Activity Streams' `xsd:dateTime` may leave the seconds out
+/// (`2026-01-01T10:00Z`), and `String#to_datetime`, which Mastodon reads
+/// `published`, `updated` and a poll's `endTime` with, reads them: the
+/// status keeps its time, an edit its own, and the poll its end.
+#[tokio::test]
+async fn test_times_without_seconds_are_read() {
+    let ctx = TestContext::new("inbound-minute-times").await;
+    let (_, remy, key) = seed_remote(&ctx, "remy", "remote.invalid").await;
+    let at = |time: &str| chrono::NaiveDateTime::parse_from_str(time, "%Y-%m-%d %H:%M:%S").unwrap();
+
+    let note_uri = format!("{remy}/statuses/1");
+    let note = |content: &str, updated: Option<&str>| {
+        json!({
+            "id": note_uri, "type": "Note", "attributedTo": remy,
+            "content": format!("<p>{content}</p>"), "to": [PUBLIC],
+            "cc": [format!("https://{}/users/alice", ctx.domain)],
+            "published": "2026-01-01T10:00Z",
+            "updated": updated,
+        })
+    };
+    send(&ctx, &remy, &key, &create(&remy, note("first", None))).await;
+    let id = status_id(&ctx, &note_uri).await.unwrap();
+    send(
+        &ctx,
+        &remy,
+        &key,
+        &update(&remy, note("second", Some("2026-01-01T19:30+09:00")), 1),
+    )
+    .await;
+    let (created_at, edited_at): (chrono::NaiveDateTime, Option<chrono::NaiveDateTime>) =
+        sqlx::query_as("SELECT created_at, edited_at FROM statuses WHERE id = $1")
+            .bind(id)
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap();
+    assert_eq!(created_at, at("2026-01-01 10:00:00"));
+    assert_eq!(edited_at, Some(at("2026-01-01 10:30:00")));
+
+    let poll_uri = format!("{remy}/statuses/2");
+    send(
+        &ctx,
+        &remy,
+        &key,
+        &create(
+            &remy,
+            question(
+                &ctx,
+                &poll_uri,
+                &remy,
+                &["yes", "no"],
+                json!({"endTime": "2099-01-02T03:04Z"}),
+            ),
+        ),
+    )
+    .await;
+    let poll_status = status_id(&ctx, &poll_uri).await.unwrap();
+    let expires_at: Option<chrono::NaiveDateTime> =
+        sqlx::query_scalar("SELECT expires_at FROM polls WHERE status_id = $1")
+            .bind(poll_status)
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap();
+    assert_eq!(expires_at, Some(at("2099-01-02 03:04:00")));
+}

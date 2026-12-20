@@ -2,6 +2,7 @@
 //!
 //! Mastodon: config/routes.rb, config/application.rb
 
+pub mod account_reach_filter;
 pub mod accounts;
 pub mod activity_tracker;
 pub mod admin_digest;

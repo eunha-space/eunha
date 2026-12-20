@@ -237,7 +237,8 @@ async fn overwhelmed(state: &AppState) -> Result<bool> {
 
 /// `SelfDestructScheduler#delete_account!`: the actor's `Delete`, signed
 /// with its Linked Data Signature, to every inbox known
-/// (`Account.inboxes`), then the account marked deleted
+/// (`Account.inboxes`) that its reach filter, if it has one, may reach,
+/// then the account marked deleted
 /// (`requested_deletion_at`) without a deletion request, and any it had
 /// removed. Nothing else about the account changes.
 async fn delete_account(state: &AppState, account_id: i64) -> Result<()> {
@@ -267,7 +268,12 @@ async fn delete_account(state: &AppState, account_id: i64) -> Result<()> {
         let domain = &state.instance.web_domain();
         let actor = crate::federation::tag::account_uri_of(domain, &account);
         let key_id = crate::federation::tag::key_id_of(domain, &account);
-        let inboxes = inboxes(state).await?;
+        // `account.reach_filter.filter_inboxes(inboxes)` where it has one:
+        // "We most probably don't need to send deletion notices to every
+        // server".
+        let inboxes =
+            crate::account_reach_filter::filter_inboxes(state, account.id, inboxes(state).await?)
+                .await?;
         crate::federation::delivery::deliver_to_inboxes_signed(
             state,
             crate::federation::activity::delete_actor(&actor),

@@ -54,7 +54,7 @@ pub async fn post_status(
     // its duplicate up by it.
     let scheduled_at = match form.scheduled_at.as_deref().filter(|s| !blank(s)) {
         Some(s) => {
-            let t = crate::api::ap::inbox::poll_parser::to_datetime(s)
+            let t = crate::federation::date_time::to_datetime(s)
                 .ok_or_else(|| AppError::Unprocessable("Record invalid".into()))?;
             (t > chrono::Utc::now().naive_utc()).then_some(t)
         }

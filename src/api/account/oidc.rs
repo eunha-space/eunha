@@ -835,9 +835,13 @@ async fn create_for_oidc(
         tracing::error!(%error, "could not make an account for a provider's identity");
         Failure::Server
     };
-    let prepared = crate::accounts::prepare_local(&state.db, true)
-        .await
-        .map_err(|e| server(&e))?;
+    let prepared = crate::accounts::prepare_local(
+        &state.db,
+        true,
+        crate::settings::actors_require_signature(state),
+    )
+    .await
+    .map_err(|e| server(&e))?;
     let mut tx = state.db.begin().await.map_err(|e| server(&e))?;
     let created = crate::accounts::insert_local(
         &mut tx,

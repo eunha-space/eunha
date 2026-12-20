@@ -594,8 +594,7 @@ pub async fn process_featured_item(
             let published = item
                 .get("published")
                 .and_then(Value::as_str)
-                .and_then(|published| chrono::DateTime::parse_from_rfc3339(published).ok())
-                .map(|published| published.naive_utc());
+                .and_then(crate::federation::date_time::to_datetime);
             let mut tx = state.db.begin().await?;
             let inserted = sqlx::query_scalar!(
                 r#"INSERT INTO collection_items

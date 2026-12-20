@@ -6,6 +6,7 @@
 pub mod activity;
 pub mod addressing;
 pub mod consent;
+pub mod date_time;
 pub mod delivery;
 pub mod delivery_failures;
 pub mod featured;

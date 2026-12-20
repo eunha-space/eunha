@@ -445,14 +445,12 @@ async fn create_locked(
     let published = object
         .get("published")
         .and_then(|p| p.as_str())
-        .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
-        .map(|t| t.with_timezone(&chrono::Utc).naive_utc());
+        .and_then(crate::federation::date_time::to_datetime);
     // `edited_at`, unless it is the same moment as `created_at`.
     let edited_at = object
         .get("updated")
         .and_then(|p| p.as_str())
-        .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
-        .map(|t| t.with_timezone(&chrono::Utc).naive_utc())
+        .and_then(crate::federation::date_time::to_datetime)
         .filter(|edited| Some(*edited) != published);
 
     // `conversation_from_uri(@object['conversation'])`.

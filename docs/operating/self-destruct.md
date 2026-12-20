@@ -56,7 +56,9 @@ Every minute, as Mastodon's `SelfDestructScheduler` does, it takes the next 50
 local accounts not yet marked deleted, the instance actor among them, and for
 each queues a `Delete` of the actor, signed with its Linked Data Signature, to
 the preferred inbox — the shared one if there is one — of every ActivityPub
-account it knows, less the servers it no longer delivers to. Each account is
+account it knows, less the servers it no longer delivers to, and, for an
+account with a [reach filter](../mastodon/serving.md#account-deletion-reach),
+less the servers the filter says never fetched it. Each account is
 then marked deleted (`requested_deletion_at`) without a deletion request.
 Next, it does the same for up to 50 accounts awaiting deletion, removing their
 deletion requests. A pass is skipped while more than 10,000 deliveries and jobs

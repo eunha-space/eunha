@@ -40,28 +40,46 @@ Account deletion reach
 Mastodon 5.0 (#40283) sends an account's `Delete` to the servers that know the
 account rather than to every server it knows. Followers and enabled relays
 always receive it; among the other known inboxes, only the hosts that fetched
-the actor do. Migration 040 enables this for local accounts created since: when
-signed actor fetches are required, eunha records the verified signer's
-preferred inbox host before serving the actor, in a bounded PostgreSQL set of
-up to 4,096 hosts per account.
+the actor do. Each local account made while signed actor fetches are required
+gets a row in `account_reach_filters`, and every signed fetch of its actor adds
+the signer's preferred inbox host to it before the actor is served.
+
+eunha reads and writes that row as Mastodon does, so a database moved between
+the two keeps every account's history either way. The hosts are kept in Bloom
+filters laid out and hashed as the `bloom_fit` gem's: each host is salted with
+the row's four-character `salt` (`<salt>:<host>`), the first filter is sized
+for 50 hosts at a false-positive rate of 0.01%, and a larger one (100, 350,
+1,000, 1,500, then 5,000 hosts) follows each time the last fills. Past the
+largest the row is marked `saturated` and its filters dropped, and the
+account's `Delete` goes everywhere. `bloom_filter` holds the filters as a
+MessagePack array of `[size, hashes, bitmap]`. Mastodon queues a fetcher's
+host in Redis (`account_reach:<id>:to_add`) and folds it in later; eunha adds
+it as the actor is served, and folds in whatever a Mastodon process left
+queued when the filter is next used (`account-reach-recorded-as-served`).
 
 Only a fetch that had to be signed counts, as upstream's
 `AccountReachFilter.record_reach_for` does: while signatures are not required
-it deletes the account's filter instead. A server can then learn of the account
-from an unsigned fetch that names nobody, so the hosts of the signed fetches are
-not all the hosts that know it, and narrowing to them would leave some of those
-servers without the `Delete`. Upstream requires signed actor fetches by default
-(`authorized_fetch` is `actors`); eunha serves actors unsigned
-(`no-authorized-fetch`), so it requires them, and narrows, in limited federation
-mode alone. On any other instance an actor fetch clears the account's history,
-as upstream's filter is deleted, and deletion is delivered broadly.
+a fetch deletes the account's filter instead. A server can then learn of the
+account from an unsigned fetch that names nobody, so the hosts of the signed
+fetches are not all the hosts that know it, and narrowing to them would leave
+some of those servers without the `Delete`. Upstream requires signed actor
+fetches by default (`authorized_fetch` is `actors`); eunha serves actors
+unsigned (`no-authorized-fetch`), so it requires them, makes filters for new
+accounts, and narrows, in limited federation mode alone. On any other instance
+an actor fetch deletes the account's filter, and deletion is delivered broadly.
 
-Older accounts, empty histories, unidentifiable requesters, and histories that
-exceed the limit fall back to broad delivery too. Deletion freezes the history
-before queueing notices, so later fetches cannot introduce an untracked
-recipient while deletion is in progress. eunha neither reads nor writes
-Mastodon's `account_reach_filters` (`account-reach-storage`): an account moving
-between the two starts with no history, and is deleted broadly.
+An account with no filter, or one that cannot be read, is deleted broadly; one
+whose filter holds nothing is deleted to its followers and relays alone, as
+upstream's is, since no other server ever fetched it. Deletion takes the filter
+under its lock and deletes it before queueing the `Delete`; a fetch that comes
+for the filter as it goes is answered `410 Gone`, so a server the `Delete`
+misses is not shown the account. Self-destruct mode narrows each account's
+`Delete` by its filter too, as `SelfDestructScheduler` does.
+
+eunha used to keep its own exact sets of hosts instead, in
+`eunha.account_reach`. `eunha migrate` makes each that would still have
+narrowed a deletion into the account's filter, in limited federation mode, and
+migration 047 drops the table.
 
 
 How long a cache may keep them

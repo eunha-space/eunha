@@ -1922,29 +1922,29 @@ since = "5.0.0-beta.1"
 reviewed_for = "5.0.4"
 
 [[divergence]]
-id = "account-reach-storage"
+id = "account-reach-recorded-as-served"
 kind = "behaviour"
-summary = "Tracks actor reach in its own bounded set, not in account_reach_filters"
+summary = "Folds a signed fetcher's host into the reach filter as the actor is served"
 mastodon = """
-Queues the inbox host of each signed actor fetch in Redis and folds it into \
-Bloom filters serialized with MessagePack in \
-`public.account_reach_filters.bloom_filter`, one row per local account \
-created while actor fetches must be signed, and narrows an account's \
-`Delete` to the inboxes the filter may contain."""
+Adds the inbox host of each signed actor fetch to a Redis set \
+(`account_reach:<id>:to_add`) and folds the set into the account's \
+`account_reach_filters` row five minutes later, in \
+`UpdateAccountReachWorker`, or when the filter is next used. A fetch that \
+arrives while the account's deletion chooses its `Delete`'s inboxes is \
+served, and its host is dropped with the filter."""
 eunha = """
-Records the verified signer's inbox host synchronously in \
-`eunha.account_reach`, a set of at most 4,096 hosts per account, and neither \
-reads nor writes `public.account_reach_filters`. An account whose history is \
-missing, incomplete or over the bound is deleted broadly, so one moving \
-between Mastodon and eunha loses its history and is delivered to every known \
-inbox. As upstream, a fetch counts only while actor fetches must be signed, \
-which in eunha is limited federation mode alone (`no-authorized-fetch`)."""
+Reads the row first and, for a host the filter does not already hold, adds \
+it under the row's lock before serving the actor, writing the same \
+MessagePack Bloom filters. Hosts a Mastodon process queued in Redis are \
+folded in when the filter is next used, as Mastodon's own are. A fetch \
+that finds the row gone once it holds the lock, because the deletion has \
+just taken it, is answered `410 Gone`."""
 why = """
-An atomic database update coordinates signed fetches with account deletion \
-without Redis buffering, and an exact set needs no false-positive tuning. \
-Reading or writing upstream's filters would mean reproducing the `bloom_fit` \
-gem's bit layout and hashing byte for byte, for a history that at worst \
-costs one broad delivery to rebuild."""
+eunha has no worker to debounce into, and a filter rarely changes once the \
+servers following an account have fetched it, so a read without a lock \
+answers most fetches and the write is rare. Taking the row's lock also lets \
+a deletion close the account to servers its `Delete` will not reach, which \
+upstream's queue cannot."""
 evidence = "tests/integration/federation/account_delete.rs"
 since = "5.0.0-beta.1"
 reviewed_for = "5.0.4"

@@ -1034,6 +1034,19 @@ async fn migrate_databases(
                 if moved > 0 {
                     println!("{label}{moved} signing key(s) moved into `keypairs`.");
                 }
+                // Before the migration that drops `eunha.account_reach`. An
+                // instance with no configuration to say whether actor fetches
+                // must be signed keeps none, and deletes broadly.
+                let reach = eunha::account_reach_filter::convert_legacy(
+                    &db,
+                    instance
+                        .as_ref()
+                        .is_ok_and(|instance| instance.limited_federation_mode),
+                )
+                .await?;
+                if reach > 0 {
+                    println!("{label}{reach} account reach histories kept as reach filters.");
+                }
                 migrate::run(&db).await?;
                 println!("{label}Migrations applied.");
                 if let Some(encryptor) = &encryptor {

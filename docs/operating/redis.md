@@ -116,6 +116,10 @@ again, which processing an activity tolerates; Mastodon keeps no such record
 at all. Kept in Redis rather than in each process's memory, a redelivery is
 recognised whichever process it reaches. Set
 `redis_coordination_url` to route locks, ActivityPub deletion tombstones,
+the hosts a Mastodon process queued for an account's
+[reach filter](../mastodon/serving.md#account-deletion-reach)
+(`account_reach:<id>:to_add`, which eunha reads and empties but never adds
+to),
 posting idempotency, notification grouping, the count of notification
 requests still being unfiltered, async refreshes and their job
 batches (see

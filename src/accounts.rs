@@ -91,13 +91,17 @@ pub struct LocalUser {
 ///
 /// The account, its key and its user are written in one transaction, so a
 /// failure part way leaves no account without a user holding the username.
+///
+/// `reach_filter` is whether actor fetches must be signed, so that a new
+/// account starts recording who fetches it (`Account#prepare_reach_filter`).
 pub async fn create_local(
     db: &PgPool,
     encryptor: Option<&Encryptor>,
     domain: &str,
     user: NewLocalUser<'_>,
+    reach_filter: bool,
 ) -> Result<LocalUser> {
-    let prepared = prepare_local(db, user.account_id.is_none()).await?;
+    let prepared = prepare_local(db, user.account_id.is_none(), reach_filter).await?;
     let mut tx = db.begin().await?;
     let created = insert_local(&mut tx, encryptor, domain, user, prepared).await?;
     tx.commit().await?;
@@ -108,11 +112,18 @@ pub async fn create_local(
 pub struct PreparedLocal {
     keys: Option<(String, String)>,
     age_verified: bool,
+    reach_filter: bool,
 }
 
 /// A fresh signing key, when the user needs a new account, and whether the
-/// instance asks for an age.
-pub async fn prepare_local(db: &PgPool, new_account: bool) -> Result<PreparedLocal> {
+/// instance asks for an age. A new account gets a reach filter when
+/// `reach_filter`, as `Account#prepare_reach_filter` builds one while actor
+/// fetches must be signed ([`crate::settings::actors_require_signature`]).
+pub async fn prepare_local(
+    db: &PgPool,
+    new_account: bool,
+    reach_filter: bool,
+) -> Result<PreparedLocal> {
     let keys = if new_account {
         // A 2048-bit key is on the order of a hundred milliseconds of CPU.
         Some(
@@ -130,7 +141,11 @@ pub async fn prepare_local(db: &PgPool, new_account: bool) -> Result<PreparedLoc
     // `User#set_age_verified_at`: when the instance asks for an age, every
     // user it creates has had theirs checked.
     let age_verified = crate::settings::min_age(db).await.is_some();
-    Ok(PreparedLocal { keys, age_verified })
+    Ok(PreparedLocal {
+        keys,
+        age_verified,
+        reach_filter,
+    })
 }
 
 /// [`create_local`] inside a transaction the caller holds, so that what else
@@ -142,7 +157,11 @@ pub async fn insert_local(
     user: NewLocalUser<'_>,
     prepared: PreparedLocal,
 ) -> Result<LocalUser> {
-    let PreparedLocal { keys, age_verified } = prepared;
+    let PreparedLocal {
+        keys,
+        age_verified,
+        reach_filter,
+    } = prepared;
     let account_id = match (user.account_id, keys) {
         // `account.suspended_at = nil; account.requested_deletion_at = nil`:
         // the account keeps its id, actor and keys.
@@ -157,7 +176,7 @@ pub async fn insert_local(
         .await?
         .ok_or_else(|| anyhow!("the account to reattach is gone"))?,
         (None, Some((private_key, public_key))) => {
-            insert_local_account(
+            let id = insert_local_account(
                 tx,
                 encryptor,
                 domain,
@@ -165,7 +184,11 @@ pub async fn insert_local(
                 &private_key,
                 &public_key,
             )
-            .await?
+            .await?;
+            if reach_filter {
+                crate::account_reach_filter::create_for(tx, id).await?;
+            }
+            id
         }
         (None, None) => bail!("no signing key was made for the new account"),
     };
@@ -569,6 +592,7 @@ pub async fn create_from_command(
             confirmation_token: None,
             account_id: reattach,
         },
+        crate::settings::actors_require_signature(state),
     )
     .await?;
 
@@ -1868,6 +1892,8 @@ pub async fn convert_pending_signups(
                 confirmation_token: Some(&token),
                 account_id: None,
             },
+            // `actors_require_signature?`.
+            instance.limited_federation_mode,
         )
         .await?;
         sqlx::query("UPDATE users SET confirmation_sent_at = $2 WHERE id = $1")

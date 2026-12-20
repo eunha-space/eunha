@@ -424,8 +424,7 @@ impl Processor<'_> {
             .json
             .get("published")
             .and_then(Value::as_str)
-            .and_then(|published| chrono::DateTime::parse_from_rfc3339(published).ok())
-            .map(|published| published.naive_utc());
+            .and_then(crate::federation::date_time::to_datetime);
         let feature_approval_policy = crate::db::models::feature_policy::parse(
             self.json
                 .get("interactionPolicy")
@@ -984,19 +983,11 @@ impl RemoteKey {
 }
 
 /// The `expires` of a `Multikey` as the `keypairs.expires_at` column takes
-/// it: an XSD dateTime in UTC, or a bare date for its start; anything else
-/// is no expiry, as Rails casts what it cannot read to `nil`.
+/// it: an XSD dateTime in UTC, with or without seconds or a zone, or a bare
+/// date for its start; anything else is no expiry, as Rails casts what it
+/// cannot read to `nil`.
 fn key_expiry(value: &Value) -> Option<chrono::NaiveDateTime> {
-    let text = value.as_str()?.trim();
-    if let Ok(time) = chrono::DateTime::parse_from_rfc3339(text) {
-        return Some(time.naive_utc());
-    }
-    if let Ok(time) = chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%S%.f") {
-        return Some(time);
-    }
-    chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d")
-        .ok()
-        .and_then(|date| date.and_hms_opt(0, 0, 0))
+    crate::federation::date_time::to_datetime(value.as_str()?)
 }
 
 /// `process_emoji`.
@@ -1031,8 +1022,7 @@ async fn process_emoji(state: &AppState, domain: &str, tag: &Value) -> Result<()
     let updated = tag
         .get("updated")
         .and_then(Value::as_str)
-        .and_then(|updated| chrono::DateTime::parse_from_rfc3339(updated).ok())
-        .map(|updated| updated.naive_utc());
+        .and_then(crate::federation::date_time::to_datetime);
     let existing = sqlx::query!(
         "SELECT id, image_remote_url, updated_at FROM custom_emojis WHERE shortcode = $1 AND domain = $2",
         shortcode,
@@ -2140,6 +2130,11 @@ mod tests {
         assert_eq!(key_expiry(&json!(1_800_000_000)), None);
         assert_eq!(
             key_expiry(&json!("2027-01-02T12:00:00+09:00")),
+            chrono::NaiveDate::from_ymd_opt(2027, 1, 2).and_then(|d| d.and_hms_opt(3, 0, 0))
+        );
+        // `xsd:dateTime` may leave the seconds out.
+        assert_eq!(
+            key_expiry(&json!("2027-01-02T12:00+09:00")),
             chrono::NaiveDate::from_ymd_opt(2027, 1, 2).and_then(|d| d.and_hms_opt(3, 0, 0))
         );
     }

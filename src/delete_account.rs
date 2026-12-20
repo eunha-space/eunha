@@ -451,11 +451,9 @@ pub async fn call(state: &AppState, account_id: i64, options: Options) -> Result
     }
     distribute_activities(state, &account, &options).await?;
     purge_content(state, &account, &options).await?;
+    // `@account.reach_filter&.destroy`, after the `Delete` is queued.
     if account.is_local() {
-        sqlx::query("UPDATE eunha.account_reach SET inbox_hosts = NULL, closed = true WHERE account_id = $1")
-            .bind(account_id)
-            .execute(&state.db)
-            .await?;
+        crate::account_reach_filter::destroy(state, account_id).await?;
     }
     fulfill_deletion_request(state, account_id).await?;
     Ok(())
@@ -494,14 +492,15 @@ async fn distribute_activities(
     Ok(())
 }
 
-/// Record the preferred inbox host of a verified actor fetch. If the requester
-/// cannot be identified, invalidate the history and deliver broadly on deletion.
-/// Returns false once deletion has frozen the reach set.
+/// `AccountsController#record_reach!`: the signer's preferred inbox
+/// (`preferred_inbox_url`, its shared inbox if it has one) into the account's
+/// reach filter, as [`crate::account_reach_filter::record_reach_for`] does.
+/// Returns false once the account's deletion has taken the filter.
 pub(crate) async fn record_actor_fetch(
     state: &AppState,
     account_id: i64,
     signer: Option<&str>,
-) -> Result<bool, sqlx::Error> {
+) -> Result<bool> {
     let inbox: Option<String> = match signer {
         Some(uri) => {
             sqlx::query_scalar(
@@ -514,23 +513,7 @@ pub(crate) async fn record_actor_fetch(
         }
         None => None,
     };
-    let host = inbox.as_deref().and_then(ojak::origin::host_of);
-    let closed = sqlx::query_scalar::<_, bool>(
-        "UPDATE eunha.account_reach
-         SET inbox_hosts = CASE
-             WHEN closed OR inbox_hosts IS NULL THEN inbox_hosts
-             WHEN $2::text IS NULL THEN NULL
-             WHEN $2 = ANY(inbox_hosts) THEN inbox_hosts
-             WHEN cardinality(inbox_hosts) >= 4096 THEN NULL
-             ELSE array_append(inbox_hosts, $2)
-         END
-         WHERE account_id = $1 RETURNING closed",
-    )
-    .bind(account_id)
-    .bind(host)
-    .fetch_optional(&state.db)
-    .await?;
-    Ok(closed != Some(true))
+    crate::account_reach_filter::record_reach_for(state, account_id, inbox.as_deref()).await
 }
 
 /// `delete_actor!` — announce the deletion to followers, relays and known peers. Mastodon
@@ -567,25 +550,13 @@ async fn delete_actor(state: &AppState, account: &Account) -> Result<()> {
     Ok(())
 }
 
-/// Followers and enabled relays always receive a Delete. Other inboxes are
-/// narrowed only when signed actor fetches provided a usable reach history.
+/// `delivery_inboxes` and `low_priority_delivery_inboxes`: followers and
+/// enabled relays always receive the `Delete`; every other inbox known does
+/// when the account has no reach filter, and otherwise only those the filter
+/// may reach (`reach_filter.filter_inboxes`). The filter is taken and
+/// deleted here, so that no fetch is recorded into it once they are chosen.
 async fn delete_actor_inboxes(state: &AppState, account_id: i64) -> Result<Vec<String>> {
-    let hosts = sqlx::query_scalar::<_, Option<Vec<String>>>(
-        "UPDATE eunha.account_reach SET closed = true WHERE account_id = $1
-         RETURNING inbox_hosts",
-    )
-    .bind(account_id)
-    .fetch_optional(&state.db)
-    .await?
-    .flatten();
-    let hosts = hosts
-        .filter(|hosts| !hosts.is_empty())
-        .map(|hosts| hosts.into_iter().collect::<std::collections::HashSet<_>>());
-    let filter = if crate::settings::actors_require_signature(state) {
-        hosts.as_ref()
-    } else {
-        None
-    };
+    let filter = crate::account_reach_filter::take(state, account_id).await?;
 
     let rows: Vec<(String, bool)> = sqlx::query_as(
         "SELECT inbox, bool_or(required) FROM (
@@ -606,16 +577,15 @@ async fn delete_actor_inboxes(state: &AppState, account_id: i64) -> Result<Vec<S
     .bind(account_id)
     .fetch_all(&state.db)
     .await?;
-    Ok(rows
-        .into_iter()
-        .filter_map(|(inbox, required)| {
-            (required
-                || filter.is_none_or(|hosts| {
-                    ojak::origin::host_of(&inbox).is_none_or(|host| hosts.contains(&host))
-                }))
-            .then_some(inbox)
-        })
-        .collect())
+    let (required, others): (Vec<_>, Vec<_>) =
+        rows.into_iter().partition(|(_, required)| *required);
+    let mut inboxes: Vec<String> = required.into_iter().map(|(inbox, _)| inbox).collect();
+    let others = others.into_iter().map(|(inbox, _)| inbox).collect();
+    inboxes.extend(match filter {
+        Some(filter) => filter.filter_inboxes(others),
+        None => others,
+    });
+    Ok(inboxes)
 }
 
 /// `RejectFollowSerializer` for each follow a remote account has of local

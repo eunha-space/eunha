@@ -860,9 +860,13 @@ async fn register_once(
     let confirmation_token = crypto::generate_token(32);
     let time_zone = crate::time_zones::normalize(form.time_zone.as_deref());
 
-    let prepared = crate::accounts::prepare_local(&state.db, true)
-        .await
-        .map_err(AppError::Internal)?;
+    let prepared = crate::accounts::prepare_local(
+        &state.db,
+        true,
+        crate::settings::actors_require_signature(state),
+    )
+    .await
+    .map_err(AppError::Internal)?;
     let mut tx = state.db.begin().await?;
     let created = crate::accounts::insert_local(
         &mut tx,

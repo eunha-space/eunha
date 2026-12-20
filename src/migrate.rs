@@ -407,6 +407,9 @@ pub async fn rehearse(source: &str, clone_name: &str, replace: bool) -> Result<R
         &crate::rails_encryption::generate_secret(),
     );
     crate::federation::keypair::move_legacy_keys(&db, Some(&throwaway)).await?;
+    // Likewise eunha's own reach histories, before the migration that drops
+    // them, as an instance requiring signed actor fetches keeps them.
+    crate::account_reach_filter::convert_legacy(&db, true).await?;
     tracing::info!("applying {} pending migration(s)", applied.len());
     let started = Instant::now();
     run(&db).await?;

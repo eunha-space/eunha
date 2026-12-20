@@ -470,8 +470,7 @@ async fn store_boost(state: &AppState, activity: &Value, announce: Announce<'_>)
     let published = activity
         .get("published")
         .and_then(|p| p.as_str())
-        .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
-        .map(|t| t.with_timezone(&chrono::Utc).naive_utc())
+        .and_then(crate::federation::date_time::to_datetime)
         .unwrap_or_else(|| chrono::Utc::now().naive_utc());
 
     // Derive the boost's visibility from the Announce's own `to`/`cc` audience,
@@ -826,8 +825,7 @@ pub(super) async fn handle_update(
             let edited_at = object
                 .get("updated")
                 .and_then(|p| p.as_str())
-                .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
-                .map(|t| t.with_timezone(&chrono::Utc).naive_utc());
+                .and_then(crate::federation::date_time::to_datetime);
 
             // `ProcessStatusUpdateService`: the post's quote policy as it now is.
             let actor_account: Option<i64> = sqlx::query_scalar!(
@@ -1258,10 +1256,8 @@ async fn create_from_update(state: &AppState, activity: &Value, object: &Value) 
     let too_old = object
         .get("published")
         .and_then(Value::as_str)
-        .and_then(|p| chrono::DateTime::parse_from_rfc3339(p).ok())
-        .is_some_and(|p| {
-            p.with_timezone(&chrono::Utc) < chrono::Utc::now() - chrono::Duration::days(1)
-        });
+        .and_then(crate::federation::date_time::to_datetime)
+        .is_some_and(|p| p < chrono::Utc::now().naive_utc() - chrono::Duration::days(1));
     if suspended || too_old {
         return Ok(());
     }
