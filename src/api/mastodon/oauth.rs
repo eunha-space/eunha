@@ -1661,7 +1661,7 @@ pub async fn authorize_submit(
 /// then whatever [`crate::api::account::sign_in`] asks for.
 async fn sign_in_to_authorize(
     state: AppState,
-    instance: crate::config::InstanceConfig,
+    instance: std::sync::Arc<crate::config::InstanceConfig>,
     client_ip: Option<Extension<crate::remote_ip::ClientIp>>,
     headers: axum::http::HeaderMap,
     form: AuthorizeForm,

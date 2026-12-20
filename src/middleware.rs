@@ -18,7 +18,7 @@ use crate::{config::InstanceConfig, error::AppError, state::AppState};
 
 /// Resolved instance config, injected into request extensions by [`resolve_instance`].
 #[derive(Clone)]
-pub struct ResolvedInstance(pub InstanceConfig);
+pub struct ResolvedInstance(pub std::sync::Arc<InstanceConfig>);
 
 /// Injects the instance config into every request's extensions, and runs the
 /// request in its tenant's span, so that everything it logs — and every task it
@@ -29,7 +29,7 @@ pub async fn resolve_instance(
     next: Next,
 ) -> Result<Response, AppError> {
     req.extensions_mut()
-        .insert(ResolvedInstance((*state.instance).clone()));
+        .insert(ResolvedInstance(state.instance.clone()));
     let span = crate::tenants::span(&state.instance.local_domain);
     Ok(next.run(req).instrument(span).await)
 }
