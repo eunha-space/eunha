@@ -18,6 +18,7 @@
 //! Mastodon: app/models/fasp.rb, app/models/fasp/
 
 pub mod api;
+pub mod declared;
 pub mod events;
 pub mod keys;
 pub mod request;
@@ -252,6 +253,143 @@ impl Provider {
             tracing::warn!(provider = self.id, %error, "could not record a FASP's availability");
         }
     }
+}
+
+/// `Fasp::Capability#update_remote_capability`, a `before_update`: the provider
+/// hears of the change first, and a provider that cannot be told leaves it
+/// unsaved. One that did not change tells nobody.
+pub async fn set_capability_enabled(
+    state: &AppState,
+    provider: &Provider,
+    capability: &Capability,
+    enabled: bool,
+) -> Result<(), request::Error> {
+    if capability.enabled == enabled {
+        return Ok(());
+    }
+    let path = format!(
+        "/capabilities/{}/{}/activation",
+        capability.name,
+        capability.major_version()
+    );
+    if enabled {
+        request::post(state, provider, &path, None).await?;
+    } else {
+        request::delete(state, provider, &path).await?;
+    }
+    sqlx::query!(
+        "UPDATE fasp_capabilities SET enabled = $2, updated_at = now() WHERE id = $1",
+        capability.id,
+        enabled,
+    )
+    .execute(&state.db)
+    .await
+    .map_err(anyhow::Error::from)?;
+    Ok(())
+}
+
+/// `Fasp::Provider#update_info!` with `confirm: true`: confirm the provider,
+/// and record what its `/provider_info` says about itself. Nothing is saved
+/// if the provider cannot be asked. Capabilities it no longer lists go; those
+/// it still does keep whether they are enabled.
+pub async fn confirm(state: &AppState, provider: &Provider) -> Result<(), request::Error> {
+    let mut confirmed = provider.clone();
+    confirmed.confirmed = true;
+    let info = request::get(state, &confirmed, "/provider_info")
+        .await?
+        .unwrap_or(Value::Null);
+    let string = |name: &str| info.get(name).and_then(Value::as_str).map(str::to_owned);
+    let privacy_policy = info.get("privacyPolicy").filter(|v| !v.is_null()).cloned();
+    let capabilities: Vec<(String, String)> = info
+        .get("capabilities")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|c| {
+            let name = c.get("id")?.as_str()?.to_owned();
+            // `find_or_create_by!` on a string column casts a number to one.
+            let version = match c.get("version") {
+                Some(Value::String(v)) => v.clone(),
+                Some(Value::Null) | None => String::new(),
+                Some(other) => other.to_string(),
+            };
+            Some((name, version))
+        })
+        .collect();
+    let names: Vec<String> = capabilities.iter().map(|(n, _)| n.clone()).collect();
+    let saved: sqlx::Result<()> = async {
+        let mut tx = state.db.begin().await?;
+        sqlx::query!(
+            "DELETE FROM fasp_capabilities WHERE fasp_provider_id = $1 AND NOT (name = ANY($2))",
+            provider.id,
+            &names,
+        )
+        .execute(&mut *tx)
+        .await?;
+        for (name, version) in &capabilities {
+            sqlx::query!(
+                r#"INSERT INTO fasp_capabilities
+                     (fasp_provider_id, name, version, created_at, updated_at)
+                   VALUES ($1, $2, $3, now(), now())
+                   ON CONFLICT (fasp_provider_id, name, version) DO NOTHING"#,
+                provider.id,
+                name,
+                version,
+            )
+            .execute(&mut *tx)
+            .await?;
+        }
+        sqlx::query!(
+            r#"UPDATE fasp_providers
+                  SET confirmed = true, privacy_policy = $2, sign_in_url = $3,
+                      contact_email = $4, fediverse_account = $5, updated_at = now()
+                WHERE id = $1"#,
+            provider.id,
+            privacy_policy,
+            string("signInUrl"),
+            string("contactEmail"),
+            string("fediverseAccount"),
+        )
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await
+    }
+    .await;
+    saved.map_err(|e| request::Error::Other(e.into()))
+}
+
+/// `Fasp::Provider#destroy`: the provider, and its subscriptions, backfill
+/// requests, debug callbacks and capabilities with it.
+pub async fn delete_provider(state: &AppState, id: i64) -> sqlx::Result<()> {
+    let mut tx = state.db.begin().await?;
+    sqlx::query!(
+        "DELETE FROM fasp_backfill_requests WHERE fasp_provider_id = $1",
+        id
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "DELETE FROM fasp_debug_callbacks WHERE fasp_provider_id = $1",
+        id
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "DELETE FROM fasp_subscriptions WHERE fasp_provider_id = $1",
+        id
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "DELETE FROM fasp_capabilities WHERE fasp_provider_id = $1",
+        id
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!("DELETE FROM fasp_providers WHERE id = $1", id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await
 }
 
 /// `ActivityPub::TagManager#uri_for(account)`.

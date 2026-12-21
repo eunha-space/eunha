@@ -147,7 +147,9 @@ pub async fn update_admin_fasp_provider(
             .iter()
             .find(|c| c.name == attributes.name)
             .ok_or(AppError::NotFound)?;
-        set_capability_enabled(&state, &provider, capability, attributes.enabled).await?;
+        fasp::set_capability_enabled(&state, &provider, capability, attributes.enabled)
+            .await
+            .map_err(provider_error)?;
     }
     Ok(Json(AdminFaspProvider::load(&state, &provider).await?))
 }
@@ -181,41 +183,10 @@ async fn change_activation(
         .await?
         .ok_or(AppError::NotFound)?;
     let provider = find(&state, capability.fasp_provider_id).await?;
-    set_capability_enabled(&state, &provider, &capability, enabled).await?;
+    fasp::set_capability_enabled(&state, &provider, &capability, enabled)
+        .await
+        .map_err(provider_error)?;
     Ok(Json(AdminFaspProvider::load(&state, &provider).await?))
-}
-
-/// `Fasp::Capability#update_remote_capability`, a `before_update`: the provider
-/// hears of the change first, and a provider that cannot be told leaves it
-/// unsaved. One that did not change tells nobody.
-async fn set_capability_enabled(
-    state: &AppState,
-    provider: &Provider,
-    capability: &Capability,
-    enabled: bool,
-) -> AppResult<()> {
-    if capability.enabled == enabled {
-        return Ok(());
-    }
-    let path = format!(
-        "/capabilities/{}/{}/activation",
-        capability.name,
-        capability.major_version()
-    );
-    if enabled {
-        fasp::request::post(state, provider, &path, None).await
-    } else {
-        fasp::request::delete(state, provider, &path).await
-    }
-    .map_err(provider_error)?;
-    sqlx::query!(
-        "UPDATE fasp_capabilities SET enabled = $2, updated_at = now() WHERE id = $1",
-        capability.id,
-        enabled,
-    )
-    .execute(&state.db)
-    .await?;
-    Ok(())
 }
 
 /// `DELETE /api/v1/admin/fasp/providers/:id`: the provider and its
@@ -227,35 +198,7 @@ pub async fn delete_admin_fasp_provider(
 ) -> AppResult<Json<Value>> {
     authorize(&state, &auth, true).await?;
     let provider = find(&state, id).await?;
-    let mut tx = state.db.begin().await?;
-    sqlx::query!(
-        "DELETE FROM fasp_backfill_requests WHERE fasp_provider_id = $1",
-        provider.id
-    )
-    .execute(&mut *tx)
-    .await?;
-    sqlx::query!(
-        "DELETE FROM fasp_debug_callbacks WHERE fasp_provider_id = $1",
-        provider.id
-    )
-    .execute(&mut *tx)
-    .await?;
-    sqlx::query!(
-        "DELETE FROM fasp_subscriptions WHERE fasp_provider_id = $1",
-        provider.id
-    )
-    .execute(&mut *tx)
-    .await?;
-    sqlx::query!(
-        "DELETE FROM fasp_capabilities WHERE fasp_provider_id = $1",
-        provider.id
-    )
-    .execute(&mut *tx)
-    .await?;
-    sqlx::query!("DELETE FROM fasp_providers WHERE id = $1", provider.id)
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
+    fasp::delete_provider(&state, provider.id).await?;
     Ok(Json(json!({})))
 }
 
@@ -271,66 +214,9 @@ pub async fn confirm_admin_fasp_registration(
 ) -> AppResult<Json<AdminFaspProvider>> {
     authorize(&state, &auth, true).await?;
     let provider = find(&state, id).await?;
-    let mut confirmed = provider.clone();
-    confirmed.confirmed = true;
-    let info = fasp::request::get(&state, &confirmed, "/provider_info")
+    fasp::confirm(&state, &provider)
         .await
-        .map_err(provider_error)?
-        .unwrap_or(Value::Null);
-    let string = |name: &str| info.get(name).and_then(Value::as_str).map(str::to_owned);
-    let privacy_policy = info.get("privacyPolicy").filter(|v| !v.is_null()).cloned();
-    let capabilities: Vec<(String, String)> = info
-        .get("capabilities")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|c| {
-            let name = c.get("id")?.as_str()?.to_owned();
-            // `find_or_create_by!` on a string column casts a number to one.
-            let version = match c.get("version") {
-                Some(Value::String(v)) => v.clone(),
-                Some(Value::Null) | None => String::new(),
-                Some(other) => other.to_string(),
-            };
-            Some((name, version))
-        })
-        .collect();
-    let names: Vec<String> = capabilities.iter().map(|(n, _)| n.clone()).collect();
-    let mut tx = state.db.begin().await?;
-    sqlx::query!(
-        "DELETE FROM fasp_capabilities WHERE fasp_provider_id = $1 AND NOT (name = ANY($2))",
-        provider.id,
-        &names,
-    )
-    .execute(&mut *tx)
-    .await?;
-    for (name, version) in &capabilities {
-        sqlx::query!(
-            r#"INSERT INTO fasp_capabilities
-                 (fasp_provider_id, name, version, created_at, updated_at)
-               VALUES ($1, $2, $3, now(), now())
-               ON CONFLICT (fasp_provider_id, name, version) DO NOTHING"#,
-            provider.id,
-            name,
-            version,
-        )
-        .execute(&mut *tx)
-        .await?;
-    }
-    sqlx::query!(
-        r#"UPDATE fasp_providers
-              SET confirmed = true, privacy_policy = $2, sign_in_url = $3,
-                  contact_email = $4, fediverse_account = $5, updated_at = now()
-            WHERE id = $1"#,
-        provider.id,
-        privacy_policy,
-        string("signInUrl"),
-        string("contactEmail"),
-        string("fediverseAccount"),
-    )
-    .execute(&mut *tx)
-    .await?;
-    tx.commit().await?;
+        .map_err(provider_error)?;
     Ok(Json(
         AdminFaspProvider::load(&state, &find(&state, id).await?).await?,
     ))

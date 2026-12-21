@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE fasp_providers\n                  SET confirmed = true, privacy_policy = $2, sign_in_url = $3,\n                      contact_email = $4, fediverse_account = $5, updated_at = now()\n                WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Jsonb",
+        "Varchar",
+        "Varchar",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7e1e5d628aa5b007635935f9670c26272fe2c3f755fbb00779d184f89ab25a3b"
+}

@@ -576,6 +576,13 @@ pub struct InstanceConfig {
     /// not know is ignored, as Mastodon ignores one.
     #[serde(default)]
     pub experimental_features: Vec<String>,
+    /// The FASPs this instance uses without an administrator registering
+    /// them (`[[instance.fasp.providers]]`, docs/operating/fasp.md): it
+    /// registers itself with each while `fasp` is among the
+    /// `experimental_features`, and removes one the configuration stops
+    /// naming.
+    #[serde(default)]
+    pub fasp: FaspConfig,
     /// Mastodon's `ES_*` settings: full-text search with Elasticsearch or
     /// OpenSearch (docs/operating/search.md). Off unless `enabled` is set.
     #[serde(default)]
@@ -676,6 +683,36 @@ impl OidcConfig {
             .as_deref()
             .filter(|field| !field.is_empty())
             .unwrap_or("sub")
+    }
+}
+
+/// `[instance.fasp]`: the FASPs the configuration declares.
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+pub struct FaspConfig {
+    #[serde(default)]
+    pub providers: Vec<DeclaredFaspProvider>,
+}
+
+/// One of `[[instance.fasp.providers]]`.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct DeclaredFaspProvider {
+    /// Where the provider's API is, as its `/registration` and every other
+    /// path is put after it.
+    pub base_url: String,
+    /// The name shown for it; the host of `base_url` when not given.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// The capabilities to turn on, by identifier (`account_search`,
+    /// `follow_recommendation`, `data_sharing`, ...). Not given, every one the
+    /// provider offers is turned on; one it does not offer is passed over.
+    #[serde(default)]
+    pub capabilities: Option<Vec<String>>,
+}
+
+impl DeclaredFaspProvider {
+    /// `base_url` without a trailing slash, as it is matched and stored.
+    pub fn normalized_base_url(&self) -> String {
+        self.base_url.trim().trim_end_matches('/').to_owned()
     }
 }
 

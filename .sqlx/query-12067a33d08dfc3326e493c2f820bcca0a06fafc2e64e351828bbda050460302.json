@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO eunha.fasp_declared_providers (fasp_provider_id, base_url) VALUES ($1, $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "12067a33d08dfc3326e493c2f820bcca0a06fafc2e64e351828bbda050460302"
+}

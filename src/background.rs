@@ -63,6 +63,12 @@ pub fn spawn(state: AppState) -> Vec<JoinHandle<()>> {
         "archive queue",
         crate::portability::backup::run_queue(state.clone()),
     ));
+    // The FASPs the configuration declares, set up in the background: a
+    // configuration that changed restarts the instance, so this runs again.
+    tasks.push(until_stopped(&state, "declared FASPs", {
+        let state = state.clone();
+        async move { crate::fasp::declared::reconcile_later(&state).await }
+    }));
 
     // Queue loops are sized from `[workers]` in config. Each loop claims work
     // with `FOR UPDATE SKIP LOCKED`, so adding loops within this process scales

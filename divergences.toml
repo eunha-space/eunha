@@ -783,6 +783,38 @@ since = "4.7.1"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "fasp-declared-providers"
+kind = "addition"
+summary = "Registers with the FASPs its configuration declares"
+mastodon = """
+A provider registers itself with the server \
+(`POST /api/fasp/registration`), and an administrator confirms it and \
+enables its capabilities in the admin pages. Nothing in the configuration \
+names a provider."""
+eunha = """
+Also takes providers from `[[instance.fasp.providers]]`. Each time the \
+instance starts with `fasp` on, it registers itself with a declared provider \
+it has not registered with, by posting its API's base URL, the provider's id \
+and an Ed25519 public key to the provider's `/registration`, as \
+`Fasp::EnableProviderService` does in Mastodon after 5.0.4, but signed with \
+its instance actor's key (RFC 9421). A `201` saves the provider confirmed. It \
+then reads each declared provider's `/provider_info` again, turns on the \
+capabilities the configuration names (every one when it names none) and off \
+the rest, and deletes a declared provider the configuration no longer names. \
+Providers an administrator registered are left alone. Declared ones are \
+remembered in `eunha.fasp_declared_providers`."""
+why = """
+A hosting service runs a discovery provider for the instances it hosts, and \
+cannot ask each owner to compare fingerprints and tick capabilities. The \
+configuration it already writes is where the choice belongs, and turning a \
+provider off there has to take effect. Registering the way upstream now does \
+keeps the provider's side standard; the signature lets a provider accept an \
+instance it serves without asking anyone."""
+evidence = "tests/fasp.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "remote-account-images-not-downloaded"
 kind = "omission"
 summary = "Caches no remote media: avatars, headers, emojis and post media load from their servers"

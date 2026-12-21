@@ -37,6 +37,8 @@ struct Received {
     body: Value,
     /// Whether eunha's signature on it verified against eunha's key.
     verified: bool,
+    /// The `keyid` its `Signature-Input` names, if it is signed.
+    key_id: Option<String>,
 }
 
 #[derive(Default)]
@@ -189,9 +191,33 @@ async fn serve(
         query: uri.query().unwrap_or("").to_owned(),
         body: serde_json::from_slice(&body).unwrap_or(Value::Null),
         verified,
+        key_id: headers
+            .get("signature-input")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.split("keyid=\"").nth(1))
+            .and_then(|v| v.split('"').next())
+            .map(str::to_owned),
     };
     fake.state.lock().unwrap().received.push(received);
     match (method.as_str(), path.as_str()) {
+        // A server registering itself, as Mastodon's
+        // `Fasp::EnableProviderService` does: accepted at once, the answer
+        // unsigned, since the server has no key of the provider's yet.
+        ("POST", "/registration") => {
+            let received: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+            let key = received["publicKey"]
+                .as_str()
+                .and_then(|k| eunha::fasp::keys::public_key_from_base64(k).ok());
+            fake.state.lock().unwrap().server_key = key;
+            (
+                StatusCode::CREATED,
+                axum::Json(json!({
+                    "serverId": "server-declared",
+                    "publicKey": fake.public_key_base64(),
+                })),
+            )
+                .into_response()
+        }
         ("GET", "/provider_info") => signed(
             &fake,
             StatusCode::OK,
@@ -1226,4 +1252,104 @@ async fn test_fasp_announcements_wait_on_the_fasp_queue() {
         b["objectUris"] == json!([uri])
     })
     .await;
+}
+
+/// A provider the configuration declares: eunha registers itself with it,
+/// signing as its instance actor, confirms it, turns on the capabilities the
+/// configuration names and no others, does it only once, and removes it
+/// when the configuration stops naming it.
+#[tokio::test]
+async fn test_fasp_declared_providers() {
+    let fake = spawn_fake().await;
+    eunha::federation::webfinger::use_plain_http_for_tests();
+    let base = fake.base.clone();
+    let ctx = TestContext::with_config("fasp-declared", move |config| {
+        config.allowed_private_networks = vec!["127.0.0.0/8".into()];
+        config.instance.experimental_features = vec!["fasp".into()];
+        config.instance.fasp.providers = vec![eunha::config::DeclaredFaspProvider {
+            base_url: format!("{base}/"),
+            name: Some("Discovery".into()),
+            capabilities: Some(vec!["account_search".into(), "data_sharing".into()]),
+        }];
+    })
+    .await;
+
+    eunha::fasp::declared::reconcile(&ctx.state).await.unwrap();
+
+    let registration = fake
+        .wait_for("a registration", |r| r.path == "/registration")
+        .await;
+    assert_eq!(registration.method, "POST");
+    assert_eq!(
+        registration.body["baseUrl"],
+        format!("https://{}/api/fasp", ctx.domain)
+    );
+    assert_eq!(
+        registration.key_id.as_deref(),
+        Some(format!("https://{}/actor#main-key", ctx.domain).as_str()),
+        "the registration is signed as the instance actor"
+    );
+    let fasp_id = registration.body["faspId"].as_str().unwrap().to_owned();
+
+    for name in ["account_search", "data_sharing"] {
+        let path = format!("/capabilities/{name}/0/activation");
+        let activation = fake
+            .wait_for(&path, |r| r.method == "POST" && r.path == path)
+            .await;
+        assert!(
+            activation.verified,
+            "{path} is signed with the key eunha registered"
+        );
+        assert_eq!(activation.key_id.as_deref(), Some("server-declared"));
+    }
+    assert!(
+        !fake
+            .received()
+            .iter()
+            .any(|r| r.path.starts_with("/capabilities/follow_recommendation")),
+        "a capability the configuration does not name stays off"
+    );
+
+    let (confirmed, name, base_url): (bool, String, String) =
+        sqlx::query_as("SELECT confirmed, name, base_url FROM fasp_providers WHERE id = $1")
+            .bind(fasp_id.parse::<i64>().unwrap())
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap();
+    assert!(confirmed);
+    assert_eq!(name, "Discovery");
+    assert_eq!(base_url, fake.base);
+
+    // The provider can now call the instance under the id it was given.
+    let response = provider_call(
+        &ctx,
+        &fake,
+        "POST",
+        "/api/fasp/data_sharing/v0/event_subscriptions",
+        Some(json!({"category": "account", "subscriptionType": "lifecycle", "maxBatchSize": 10})),
+        &fasp_id,
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::CREATED);
+
+    // Again, as after a restart: no second registration.
+    eunha::fasp::declared::reconcile(&ctx.state).await.unwrap();
+    let registrations = fake
+        .received()
+        .iter()
+        .filter(|r| r.path == "/registration")
+        .count();
+    assert_eq!(registrations, 1);
+
+    // The configuration stops naming it: it goes, its subscription with it.
+    let mut state = ctx.state.clone();
+    let mut instance = (*state.instance).clone();
+    instance.fasp.providers.clear();
+    state.instance = std::sync::Arc::new(instance);
+    eunha::fasp::declared::reconcile(&state).await.unwrap();
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM fasp_providers")
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
 }

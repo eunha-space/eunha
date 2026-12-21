@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT fasp_provider_id FROM eunha.fasp_declared_providers WHERE base_url = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "fasp_provider_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "eunha.fasp_declared_providers",
+            "name": "fasp_provider_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c66251a0a153a05a3b2336dce0ad23306c8c561bb68c7b2fe09b61d926e651c6"
+}

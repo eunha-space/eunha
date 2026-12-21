@@ -63,6 +63,55 @@ not. Deleting a provider deletes its subscriptions, backfill requests and debug
 callbacks with it.
 
 
+Declaring a provider in the configuration
+-----------------------------------------
+
+A provider can also be named in the instance's configuration, so that no
+administrator has to register it. A hosting service does this for a discovery
+provider it runs for the instances it hosts:
+
+~~~~ toml
+[instance]
+experimental_features = ["fasp"]
+
+[[instance.fasp.providers]]
+base_url = "https://discovery.example"
+name = "Example discovery"
+capabilities = ["account_search", "follow_recommendation", "data_sharing"]
+~~~~
+
+`name` is what the admin pages show; without it, the host of `base_url` is
+shown. `capabilities` names the ones to turn on; without it, every one the
+provider offers is turned on.
+
+Each time the instance starts with `fasp` on, and so after a `SIGHUP` that
+changed its configuration, a job on the `fasp` queue brings the providers in
+line with it:
+
+ -  It registers with a declared provider it has not registered with yet, the
+    way Mastodon does after 5.0.4 (`Fasp::EnableProviderService`). It makes an
+    Ed25519 key pair and posts to the provider's `/registration` its API's base
+    URL (`https://<domain>/api/fasp`), the id it will know the provider by
+    (`faspId`) and its public key. The post is signed with the instance actor's
+    key (RFC 9421, `keyid` `https://<domain>/actor#main-key`), so the provider
+    can tell which instance is asking. A `201` carrying the provider's
+    `serverId` and `publicKey` saves the provider. A `403` means the provider
+    wants an administrator to register by hand, which is logged with the
+    `manualRegistration` page it names, and nothing is saved.
+ -  It confirms each declared provider by reading its `/provider_info` again,
+    and turns on the capabilities the configuration names and off the others,
+    telling the provider of each change.
+ -  It deletes a provider it declared that the configuration no longer names,
+    with its subscriptions and backfill requests.
+
+A provider that cannot be reached is tried again on Sidekiq's schedule, up to
+twelve times. A provider an administrator registered is never changed this
+way, even if the configuration declares its base URL; the instance keeps the
+declared ones in `eunha.fasp_declared_providers`. The admin pages list declared
+providers with the others, and a change made there lasts until the instance
+next starts.
+
+
 Signatures
 ----------
 

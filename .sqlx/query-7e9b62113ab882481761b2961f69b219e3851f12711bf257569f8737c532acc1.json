@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO fasp_capabilities\n                     (fasp_provider_id, name, version, created_at, updated_at)\n                   VALUES ($1, $2, $3, now(), now())\n                   ON CONFLICT (fasp_provider_id, name, version) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Varchar",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7e9b62113ab882481761b2961f69b219e3851f12711bf257569f8737c532acc1"
+}
