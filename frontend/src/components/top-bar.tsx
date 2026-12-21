@@ -4,6 +4,7 @@ import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
 import { refreshPage } from '@/lib/refresh.ts'
 import {
   Bell,
+  ChevronLeft,
   Bookmark,
   Clock,
   CircleUser,
@@ -12,6 +13,7 @@ import {
   Hash,
   Home,
   Info,
+  Languages,
   List,
   LogIn,
   LogOut,
@@ -24,6 +26,7 @@ import {
   Search,
   Settings,
   Shield,
+  SunMoon,
   Ticket,
   UserPlus,
   Users,
@@ -48,7 +51,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
 import { ModeToggle, ThemeMenuRow } from '@/components/mode-toggle.tsx'
-import { LanguageButton, LanguageSubmenu } from '@/components/language-menu.tsx'
+import { LanguageButton, LanguageSubmenu, LanguageToggle } from '@/components/language-menu.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useAvailableInvites } from '../hooks/use-available-invites.ts'
 import { useUnreadConversations } from '../hooks/use-unread-conversations.ts'
@@ -120,6 +123,11 @@ const messages = defineMessages({
     defaultMessage: '{count} available single-use invite links',
   },
   accountMenu: { id: 'eunha.account_menu.label', defaultMessage: 'Account menu' },
+  account: { id: 'eunha.drawer.account', defaultMessage: 'Account' },
+  signOut: { id: 'eunha.drawer.sign_out', defaultMessage: 'Sign out' },
+  back: { id: 'column_back_button.label', defaultMessage: 'Back' },
+  theme: { id: 'eunha.theme.label', defaultMessage: 'Theme' },
+  language: { id: 'mastodon.admin.statuses.language', defaultMessage: 'Language' },
   addAccount: { id: 'eunha.account_menu.add_account', defaultMessage: 'Add account' },
   signInFailed: { id: 'eunha.account_menu.sign_in_failed', defaultMessage: 'Could not start sign-in' },
   profile: { id: 'eunha.account_menu.profile', defaultMessage: 'Profile' },
@@ -612,9 +620,19 @@ function AccountCard({
 }
 
 // The top of the phone's drawer, signed in: who you are, as X's drawer opens.
-// The avatar and name lead to the profile; the button beside them opens the
-// account menu, which the rail's card opens on a wider screen.
-function DrawerProfile({ account, onNavigate }: { account: MeAccount; onNavigate: () => void }) {
+// The avatar and name lead to the profile; the button beside them slides the
+// drawer over to the account panel (`DrawerAccountPanel`), which holds what
+// the rail's card menu holds on a wider screen. A menu opened over the
+// drawer read as a second window stacked on the first.
+function DrawerProfile({
+  account,
+  onNavigate,
+  onOpenAccount,
+}: {
+  account: MeAccount
+  onNavigate: () => void
+  onOpenAccount: () => void
+}) {
   const intl = useIntl()
   const avatar = useAnimatedImage(
     account.avatarStatic === undefined ? null : account.avatar,
@@ -637,17 +655,138 @@ function DrawerProfile({ account, onNavigate }: { account: MeAccount; onNavigate
           </span>
         </span>
       </Link>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={intl.formatMessage(messages.accountMenu)}
-          className={cn(buttonVariants({ variant: 'outline', size: 'icon' }), 'shrink-0 rounded-full')}
-        >
-          <MoreHorizontal />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent side="bottom" align="end" className="account-menu min-w-60">
-          <AccountMenuItems account={account} onNavigate={onNavigate} />
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <Button
+        variant="outline"
+        size="icon"
+        className="shrink-0 rounded-full"
+        onClick={onOpenAccount}
+        aria-label={intl.formatMessage(messages.accountMenu)}
+      >
+        <MoreHorizontal />
+      </Button>
+    </div>
+  )
+}
+
+// The drawer's account panel: the account menu's rows as rows of the drawer
+// itself, which it slides over to and back from with the arrow at its top.
+// Theme and language are switches in their rows rather than menus, so
+// nothing opens over the drawer here either.
+function DrawerAccountPanel({
+  account,
+  onBack,
+  onFollow,
+}: {
+  account: MeAccount
+  onBack: () => void
+  onFollow: (to: string) => (event: MouseEvent) => void
+}) {
+  const intl = useIntl()
+  const t = intl.formatMessage
+  const wrapstodonYear = useAnnualReportYear(getToken())
+  const avatar = useAnimatedImage(
+    account.avatarStatic === undefined ? null : account.avatar,
+    account.avatarStatic,
+  )
+  const others = getSavedAccounts().filter((saved) => saved.account.id !== account.id)
+  const row = (to: string, icon: ReactNode, label: ReactNode, extra?: ReactNode) => (
+    <SidebarMenuItem>
+      <SidebarMenuButton className={drawerRow} onClick={onFollow(to)} render={<Link to={to} />}>
+        {icon}
+        <span className="truncate">{label}</span>
+        {extra}
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
+  return (
+    <div className="drawer-account-panel flex min-h-0 flex-1 flex-col">
+      <SidebarHeader className="flex-row items-center gap-1 border-b px-2 py-2">
+        <Button variant="ghost" size="icon" onClick={onBack} aria-label={t(messages.back)}>
+          <ChevronLeft className="size-5" />
+        </Button>
+        <span className="text-base font-semibold">{t(messages.account)}</span>
+      </SidebarHeader>
+      <SidebarContent className="gap-0">
+        <div className="flex flex-col gap-2 px-4 pt-4 pb-2">
+          <Avatar className="size-13" {...avatar.hover}>
+            <AvatarImage src={avatar.src} alt="" />
+            <AvatarFallback>{account.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
+          </Avatar>
+          <span className="min-w-0">
+            <DisplayName
+              account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
+              className="block truncate text-[1.0625rem] font-semibold"
+            />
+            <span className="text-muted-foreground block text-sm leading-snug">
+              <HandleLines acct={account.acct} />
+            </span>
+          </span>
+        </div>
+        <SidebarGroup className="py-1">
+          <SidebarMenu>
+            {row(`/@${account.acct}`, <CircleUser />, t(messages.profile))}
+            {row('/settings', <Settings />, t(messages.settings))}
+            {wrapstodonYear !== null &&
+              row(
+                `/wrapstodon/${wrapstodonYear}`,
+                <Orbit />,
+                t(messages.wrapstodon, { year: wrapstodonYear }),
+                <UiBadge variant="secondary" className="ml-auto">{t(messages.wrapstodonBadge)}</UiBadge>,
+              )}
+            <SidebarMenuItem className="flex h-11 items-center gap-4 px-3 text-base [&>svg]:size-5">
+              <SunMoon aria-hidden />
+              <span className="flex-1">{t(messages.theme)}</span>
+              <ModeToggle />
+            </SidebarMenuItem>
+            <SidebarMenuItem className="flex h-11 items-center gap-4 px-3 text-base [&>svg]:size-5">
+              <Languages aria-hidden />
+              <span className="flex-1">{t(messages.language)}</span>
+              <LanguageToggle />
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
+        <SidebarSeparator className="bg-border mx-3 my-1 shrink-0" />
+        <SidebarGroup className="py-1">
+          {others.length > 0 && <SidebarGroupLabel>{t(messages.switchAccount)}</SidebarGroupLabel>}
+          <SidebarMenu>
+            {others.map(({ account: other }) => (
+              <SidebarMenuItem key={other.id}>
+                <SidebarMenuButton className={drawerRow} onClick={() => switchAccount(other.id)}>
+                  <Avatar className="size-5" aria-hidden>
+                    <AvatarImage src={other.avatarStatic ?? other.avatar} alt="" />
+                    <AvatarFallback className="text-[10px]">{other.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
+                  </Avatar>
+                  <span className="truncate">{handle(other.acct)}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                className={drawerRow}
+                onClick={() => beginLogin(true).catch(() => toast.error(t(messages.signInFailed)))}
+              >
+                <Plus /> <span>{t(messages.addAccount)}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                className={cn(drawerRow, 'text-destructive hover:text-destructive')}
+                onClick={async () => {
+                  await logout()
+                  clearMe()
+                  location.assign('/')
+                }}
+              >
+                <LogOut />
+                {/* Plain: the panel's head already names the account, and in
+                    Korean the handle comes first, so truncating cut off the
+                    words that say what the row does. */}
+                <span className="truncate">{t(messages.signOut)}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
+      </SidebarContent>
     </div>
   )
 }
@@ -823,6 +962,28 @@ function MobileDrawer({
   const reclick = useReclickRefresh()
   // A back swipe closes the drawer rather than leaving the page under it.
   useBackDismiss(openMobile, close)
+  // Which of the drawer's two panels shows: the places, or the account panel
+  // the profile header's button slides over to. It opens on the places.
+  const [panel, setPanel] = useState<'places' | 'account'>('places')
+  // Back from the account panel the places slide in from the left, as the
+  // panel slid in from the right; opened afresh, the drawer just opens.
+  const [cameBack, setCameBack] = useState(false)
+  useEffect(() => {
+    if (!openMobile) {
+      setPanel('places')
+      setCameBack(false)
+    }
+  }, [openMobile])
+  // Following a link closes the drawer, in place of its history entry, so
+  // that going back from where it leads lands on the page it was opened on.
+  const follow = (to: string) => (event: MouseEvent) => {
+    reclick(to)(event)
+    if (!event.defaultPrevented && isOverlayEntry() && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+      event.preventDefault()
+      navigate(to, { replace: true })
+    }
+    close()
+  }
 
   const all = [...rows, ...more]
   const profile = account ? `/@${account.acct}` : null
@@ -855,16 +1016,7 @@ function MobileDrawer({
             <SidebarMenuButton
               className={drawerRow}
               isActive={isCurrent(item, location.pathname)}
-              onClick={(event) => {
-                reclick(item.to)(event)
-                // In place of the drawer's history entry, so that going back
-                // from where it leads lands on the page it was opened on.
-                if (!event.defaultPrevented && isOverlayEntry() && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
-                  event.preventDefault()
-                  navigate(item.to, { replace: true })
-                }
-                close()
-              }}
+              onClick={follow(item.to)}
               render={<NavLink to={item.to} end={item.end} />}
             >
               <item.icon />
@@ -882,11 +1034,27 @@ function MobileDrawer({
     feeds.length > 0 && section(feeds, t(messages.feeds)),
   ].filter(Boolean)
 
+  if (panel === 'account' && token && account) {
+    return (
+      <Sidebar>
+        <DrawerAccountPanel
+          account={account}
+          onBack={() => {
+            setPanel('places')
+            setCameBack(true)
+          }}
+          onFollow={follow}
+        />
+      </Sidebar>
+    )
+  }
+
   return (
     <Sidebar>
+      <div className="drawer-places flex min-h-0 flex-1 flex-col" data-came-back={cameBack || undefined}>
       <SidebarHeader>
         {token && account ? (
-          <DrawerProfile account={account} onNavigate={close} />
+          <DrawerProfile account={account} onNavigate={close} onOpenAccount={() => setPanel('account')} />
         ) : (
           <ServerMark title={title} icon={icon} onNavigate={close} />
         )}
@@ -911,6 +1079,7 @@ function MobileDrawer({
           )}
         </SidebarFooter>
       )}
+      </div>
     </Sidebar>
   )
 }

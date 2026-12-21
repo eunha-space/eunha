@@ -3,6 +3,7 @@ import { defineMessages, useIntl } from 'react-intl'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button.tsx'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group.tsx'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,5 +91,40 @@ export function LanguageButton() {
         <LanguageItems />
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+// In the phone drawer's account panel, beside the theme switch and shaped
+// like it: each language a segment, named in itself, so choosing one opens
+// no menu over the drawer. While there are two languages they fit side by
+// side; more would want a list instead.
+export function LanguageToggle() {
+  const intl = useIntl()
+  const { locale, setLocale } = useLocale()
+  return (
+    <ToggleGroup
+      aria-label={intl.formatMessage(messages.language)}
+      size="sm"
+      spacing={0}
+      value={[locale]}
+      onValueChange={(value) => {
+        const next = value.find((v) => v !== locale) ?? value[0]
+        if (LOCALES.some((l) => l.code === next) && next !== locale) {
+          setLocale(next as Locale).catch(() => toast.error(intl.formatMessage(messages.saveFailed)))
+        }
+      }}
+      className="h-8 rounded-lg! border p-[3px]"
+    >
+      {LOCALES.map(({ code, name }) => (
+        <ToggleGroupItem
+          key={code}
+          value={code}
+          lang={code}
+          className="text-muted-foreground aria-pressed:text-foreground aria-pressed:bg-muted h-full min-w-0 rounded-[calc(var(--radius-lg)-3px)]! px-2 text-xs"
+        >
+          {name}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   )
 }

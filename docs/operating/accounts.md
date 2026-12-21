@@ -339,7 +339,8 @@ instead (see *divergences.toml*).
 Multiple accounts in the web client
 -----------------------------------
 
-The account menu in the desktop sidebar and mobile drawer lists, under
+The account menu in the desktop sidebar, and the mobile drawer's account
+panel, list, under
 **Switch account**, the other accounts signed in on this instance in this
 browser. Choose **Add account** to sign in through OAuth without removing the
 current account, then choose an account in the menu to switch to it.

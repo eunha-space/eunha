@@ -783,6 +783,32 @@
   }
 }
 
+/* The phone drawer's two panels (`MobileDrawer`): the account panel slides
+   in from the right over the places, and the places slide back in from the
+   left, so the drawer reads as one surface moving, not a window opening. */
+.drawer-account-panel {
+  animation: drawer-from-right 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.drawer-places[data-came-back] {
+  animation: drawer-from-left 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes drawer-from-right {
+  from { transform: translateX(100%); }
+}
+
+@keyframes drawer-from-left {
+  from { transform: translateX(-30%); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-account-panel,
+  .drawer-places[data-came-back] {
+    animation: none;
+  }
+}
+
 /* `RefreshBar`: a 2px mint bar while the page reloads after its rail row is
    clicked again. This one runs across the top of the reading column, for a
    page with no header to draw it on. */

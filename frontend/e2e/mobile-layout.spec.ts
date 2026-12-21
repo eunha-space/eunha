@@ -227,6 +227,37 @@ test.describe('the phone navigation', () => {
     await expect(drawer.locator('[data-slot="sidebar-content"]').getByRole('link', { name: 'About' })).toHaveCount(0)
   })
 
+  // The account menu is a panel the drawer slides over to, not a menu over
+  // it: a second window stacked on the drawer read as two modals.
+  test('the account button slides the drawer to the account panel and back', async ({ page }) => {
+    await signedIn(page, [], [])
+    await page.goto('/')
+    await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
+    const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
+    await drawer.getByRole('button', { name: 'Account menu' }).click()
+
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(drawer.getByText('Account', { exact: true })).toBeVisible()
+    await expect(drawer).toContainText('@alice@community.example')
+    await expect(drawer.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/@alice')
+    await expect(drawer.getByRole('link', { name: 'Settings' })).toBeVisible()
+    await expect(drawer.getByRole('group', { name: 'Theme' })).toBeVisible()
+    await expect(drawer.getByRole('group', { name: 'Language' })).toBeVisible()
+    await expect(drawer.getByRole('button', { name: 'Add account' })).toBeVisible()
+    await expect(drawer.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
+    await expect(drawer.getByRole('link', { name: 'Home' })).toHaveCount(0)
+
+    await drawer.getByRole('button', { name: 'Back' }).click()
+    await expect(drawer.getByRole('link', { name: 'Home' })).toBeVisible()
+    await expect(drawer.getByRole('button', { name: 'Account menu' })).toBeVisible()
+
+    // Following a row closes the drawer, as the places' rows do.
+    await drawer.getByRole('button', { name: 'Account menu' }).click()
+    await drawer.getByRole('link', { name: 'Settings' }).click()
+    await expect(page).toHaveURL(/\/settings/)
+    await expect(drawer).toHaveCount(0)
+  })
+
   test('the drawer names each list and followed hashtag', async ({ page }) => {
     await signedIn(page, [{ id: '7', title: 'Friends' }], [{ name: 'rust', url: '' }])
     await page.goto('/')
