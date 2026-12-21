@@ -34,7 +34,7 @@ use openidconnect::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::{accept_language, client_addr, set_cookie, stored_location, ClientIpExt};
+use super::{client_addr, set_cookie, stored_location, ClientIpExt};
 use crate::{locale::Locale, state::AppState, templates};
 
 /// OmniAuth's name for the strategy: `identities.provider` and
@@ -339,7 +339,7 @@ pub struct StartForm {
 
 /// `POST /auth/auth/openid_connect`: the sign-in pages' button.
 pub async fn start(state: AppState, headers: HeaderMap, Form(form): Form<StartForm>) -> Response {
-    let locale = Locale::detect(None, accept_language(&headers));
+    let locale = Locale::from_request(None, &headers);
     // The session cookie is `SameSite=Lax`: a form another site posts here
     // starts a sign-in, never a link.
     let signed_in = super::signed_in_user(&headers, &state).await;
@@ -433,7 +433,7 @@ pub async fn callback(
     headers: HeaderMap,
     Query(query): Query<CallbackQuery>,
 ) -> Response {
-    let locale = Locale::detect(None, accept_language(&headers));
+    let locale = Locale::from_request(None, &headers);
     let ip = client_addr(client_ip);
     let user_agent = headers
         .get(header::USER_AGENT)

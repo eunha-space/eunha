@@ -1,13 +1,6 @@
-<!DOCTYPE html>
-<html lang="{{ lang }}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ title }} — {{ domain }}</title>
-<script>(function(){var t=localStorage.getItem('eunha-theme')||'system';var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.add(d?'dark':'light')})();</script>
-<link rel="stylesheet" href="/auth.css">
-</head>
-<body class="centered">
+{% extends "_layout.html" %}
+{% block title %}{{ title }} — {{ domain }}{% endblock %}
+{% block main %}
 <div class="card">
   <h1>{{ title }}</h1>
   <p class="sub">{{ domain }}</p>
@@ -25,5 +18,4 @@
   <p class="footer"><a href="{{ link_href }}">{{ link_text }}</a></p>
   {% endif %}
 </div>
-</body>
-</html>
+{% endblock %}

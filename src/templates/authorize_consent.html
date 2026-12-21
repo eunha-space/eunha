@@ -1,13 +1,6 @@
-<!DOCTYPE html>
-<html lang="{{ lang }}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ t_title }} - {{ domain }}</title>
-<script>(function(){var t=localStorage.getItem('eunha-theme')||'system';var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.add(d?'dark':'light')})();</script>
-<link rel="stylesheet" href="/auth.css">
-</head>
-<body class="centered">
+{% extends "_layout.html" %}
+{% block title %}{{ t_title }} - {{ domain }}{% endblock %}
+{% block main %}
 <div class="card">
   <div class="account-header">
     <span>{{ t_signed_in_as }} <strong class="username">@{{ username }}@{{ domain }}</strong></span>
@@ -50,5 +43,4 @@
     </div>
   </div>
 </div>
-</body>
-</html>
+{% endblock %}

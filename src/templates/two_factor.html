@@ -1,25 +1,11 @@
-<!DOCTYPE html>
-<html lang="{{ lang }}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ t_two_factor_title }} · {{ domain }}</title>
-<script>(function(){var t=localStorage.getItem('eunha-theme')||'system';var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.add(d?'dark':'light')})();</script>
-<link rel="stylesheet" href="/auth.css">
-<style>
-.qr svg{width:200px;height:200px;background:#fff;padding:8px;border-radius:8px}
-.secret,.codes{font-family:ui-monospace,monospace;word-break:break-all}
-.codes{columns:2;padding-left:1.2em}
-.hidden{display:none}
-.link{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;width:auto;margin-top:12px}
-</style>
-</head>
-<body class="centered">
+{% extends "_layout.html" %}
+{% block title %}{{ t_two_factor_title }} · {{ domain }}{% endblock %}
+{% block main %}
 <div class="card">
   <h1>{{ t_two_factor_title }}</h1>
   <p class="sub">{{ domain }}</p>
-  {% if notice %}<div class="notice">{{ notice }}</div>{% endif %}
-  {% if error %}<div class="error" id="error">{{ error }}</div>{% endif %}
+  {% if notice %}<div class="notice" role="status">{{ notice }}</div>{% endif %}
+  {% if error %}<div class="error" id="error" role="alert">{{ error }}</div>{% endif %}
 
   {% macro continuation(attempt, oauth) %}
     <input type="hidden" name="attempt" value="{{ attempt }}">
@@ -41,8 +27,10 @@
       {{ continuation(attempt, oauth) }}
       <p class="hint"><strong>{{ t_sign_in_token_title }}</strong></p>
       <p class="hint">{{ t_sign_in_token_hint }}</p>
-      <label for="sign_in_token_attempt">{{ t_sign_in_token_attempt }}</label>
-      <input type="text" id="sign_in_token_attempt" name="sign_in_token_attempt" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" autofocus required>
+      <div class="field">
+        <label for="sign_in_token_attempt">{{ t_sign_in_token_attempt }}</label>
+        <input type="text" id="sign_in_token_attempt" name="sign_in_token_attempt" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" autofocus required>
+      </div>
       <button type="submit">{{ t_sign_in }}</button>
     </form>
     <form method="POST" action="{{ action }}">
@@ -53,8 +41,10 @@
     <form method="POST" action="{{ action }}" id="otp-authentication-form"{% if webauthn_enabled %} class="hidden"{% endif %}>
       {{ continuation(attempt, oauth) }}
       <p class="hint">{{ t_otp_hint }}</p>
-      <label for="otp_attempt">{{ t_otp_attempt }}</label>
-      <input type="text" id="otp_attempt" name="otp_attempt" inputmode="numeric" autocomplete="one-time-code" autofocus required>
+      <div class="field">
+        <label for="otp_attempt">{{ t_otp_attempt }}</label>
+        <input type="text" id="otp_attempt" name="otp_attempt" inputmode="numeric" autocomplete="one-time-code" autofocus required>
+      </div>
       <button type="submit">{{ t_sign_in }}</button>
       {% if webauthn_enabled %}
       <button type="button" class="link" id="link-to-webauthn">{{ t_link_to_webauthn }}</button>
@@ -103,8 +93,10 @@
     <p class="secret">{{ secret }}</p>
     <form method="POST" action="{{ action }}">
       {{ continuation(attempt, oauth) }}
-      <label for="setup_otp_attempt">{{ t_otp_code_hint }}</label>
-      <input type="text" id="setup_otp_attempt" name="setup_otp_attempt" inputmode="numeric" autocomplete="one-time-code" autofocus required>
+      <div class="field">
+        <label for="setup_otp_attempt">{{ t_otp_code_hint }}</label>
+        <input type="text" id="setup_otp_attempt" name="setup_otp_attempt" inputmode="numeric" autocomplete="one-time-code" autofocus required>
+      </div>
       <button type="submit">{{ t_otp_enable }}</button>
     </form>
   {% elif mode == "recovery_codes" %}
@@ -119,5 +111,4 @@
     </form>
   {% endif %}
 </div>
-</body>
-</html>
+{% endblock %}

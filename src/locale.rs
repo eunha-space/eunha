@@ -2,8 +2,49 @@
 //!
 //! Mastodon: none
 
-/// Two-locale support (en / ko) for server-rendered pages.
+/// The cookie the language switcher on these pages sets, and the web client
+/// with it when its language is chosen (*frontend/src/i18n.tsx*), so the
+/// choice holds on the next page, which may have no `?lang=` to carry it.
+pub const COOKIE: &str = "eunha_locale";
 
+fn chosen_cookie(headers: &axum::http::HeaderMap) -> Option<String> {
+    headers
+        .get_all(axum::http::header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .find_map(|part| {
+            let (name, value) = part.trim().split_once('=')?;
+            (name == COOKIE).then(|| value.to_owned())
+        })
+}
+
+/// `path_and_query` without its `lang` parameter: where the language switcher
+/// reloads a page from, the language then coming from [`COOKIE`] rather than
+/// an address that would pin the old one.
+pub fn switch_url(path_and_query: &str) -> String {
+    let (path, query) = path_and_query
+        .split_once('?')
+        .unwrap_or((path_and_query, ""));
+    let kept: Vec<&str> = query
+        .split('&')
+        .filter(|pair| !pair.is_empty() && pair.split('=').next() != Some("lang"))
+        .collect();
+    if kept.is_empty() {
+        path.to_owned()
+    } else {
+        format!("{path}?{}", kept.join("&"))
+    }
+}
+
+/// `url` with `lang=code` added: the switcher's own address, for a browser
+/// that follows the link without running its script.
+pub fn with_lang(url: &str, code: &str) -> String {
+    let separator = if url.contains('?') { '&' } else { '?' };
+    format!("{url}{separator}lang={code}")
+}
+
+/// Two-locale support (en / ko) for server-rendered pages.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Locale {
     En,
@@ -33,6 +74,34 @@ impl Locale {
             }
         }
         Self::En
+    }
+
+    /// The locale a page is shown in: `?lang=` (or a form's `lang`), then the
+    /// one chosen with the pages' language switcher ([`COOKIE`]), then
+    /// `Accept-Language`, then English.
+    pub fn from_request(lang_param: Option<&str>, headers: &axum::http::HeaderMap) -> Self {
+        let chosen = Self::chosen(lang_param, headers);
+        let accept_language = headers
+            .get(axum::http::header::ACCEPT_LANGUAGE)
+            .and_then(|v| v.to_str().ok());
+        Self::detect(chosen.map(Self::as_str), accept_language)
+    }
+
+    /// The locale picked on purpose, by `?lang=` or the switcher, rather
+    /// than the browser's.
+    pub fn chosen(lang_param: Option<&str>, headers: &axum::http::HeaderMap) -> Option<Self> {
+        lang_param
+            .and_then(Self::parse)
+            .or_else(|| chosen_cookie(headers).and_then(|c| Self::parse(&c)))
+    }
+
+    /// The locale `code` names, if it is one of these pages'.
+    pub fn parse(code: &str) -> Option<Self> {
+        match code.to_lowercase().as_str() {
+            "ko" => Some(Self::Ko),
+            "en" => Some(Self::En),
+            _ => None,
+        }
     }
 
     pub fn as_str(self) -> &'static str {
@@ -613,8 +682,49 @@ impl Locale {
             (Self::Ko, "admin.dashboard.website") => "웹사이트",
             (Self::En, "generic.none") => "None",
             (Self::Ko, "generic.none") => "없음",
+            // ── the pages' shared layout (templates/_layout.html) ────────────
+            (Self::En, "layout.language") => "Language",
+            (Self::Ko, "layout.language") => "언어",
+            (Self::En, "layout.or") => "or",
+            (Self::Ko, "layout.or") => "또는",
             // fallback
             _ => "",
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::{header, HeaderMap, HeaderValue};
+
+    #[test]
+    fn the_switcher_reloads_without_the_lang_parameter() {
+        assert_eq!(switch_url("/account/login"), "/account/login");
+        assert_eq!(switch_url("/auth/signup?lang=ko"), "/auth/signup");
+        assert_eq!(
+            switch_url("/oauth/authorize?client_id=a&lang=en&scope=read"),
+            "/oauth/authorize?client_id=a&scope=read"
+        );
+        assert_eq!(with_lang("/auth/signup", "ko"), "/auth/signup?lang=ko");
+        assert_eq!(with_lang("/x?a=1", "en"), "/x?a=1&lang=en");
+    }
+
+    #[test]
+    fn a_chosen_language_outranks_the_browsers_but_not_the_address() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::ACCEPT_LANGUAGE,
+            HeaderValue::from_static("en-US,en"),
+        );
+        assert_eq!(Locale::from_request(None, &headers), Locale::En);
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_static("account_session=x; eunha_locale=ko"),
+        );
+        assert_eq!(Locale::from_request(None, &headers), Locale::Ko);
+        assert_eq!(Locale::from_request(Some("en"), &headers), Locale::En);
+        // A value that is not one of the pages' locales is passed over.
+        assert_eq!(Locale::from_request(Some("fr"), &headers), Locale::Ko);
     }
 }

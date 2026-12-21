@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{% endblock %}</title>
+<script>(function(){var t=localStorage.getItem('eunha-theme')||'system';var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.add(d?'dark':'light')})();</script>
+<link rel="stylesheet" href="/auth.css">
+<script>
+// The language switcher. The choice is kept for the pages that follow, in
+// the cookie the server reads (`eunha_locale`) and the web client's own
+// `eunha:locale`; then this page is fetched again in it and swapped in where
+// it stands, with whatever was already typed carried over. With a modifier
+// key, or should the fetch fail, the link is an ordinary one with `?lang=`.
+// No library: the sign-up page loads no script from elsewhere.
+document.addEventListener('click', function (event) {
+  var link = event.target.closest && event.target.closest('a[data-lang]');
+  if (!link || !window.fetch || !window.DOMParser || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (link.getAttribute('aria-current')) return;
+  var lang = link.dataset.lang;
+  var url = link.dataset.url;
+  document.cookie = 'eunha_locale=' + lang + '; path=/; max-age=31536000; samesite=lax';
+  try { localStorage.setItem('eunha:locale', lang); } catch (e) {}
+  var typed = [];
+  document.querySelectorAll('input[id], textarea[id], select[id]').forEach(function (field) {
+    if (field.type === 'hidden' || field.type === 'file' || field.type === 'submit') return;
+    typed.push([field.id, field.type === 'checkbox' || field.type === 'radio' ? field.checked : field.value]);
+  });
+  var root = document.documentElement;
+  root.classList.add('switching-language');
+  fetch(url, { credentials: 'same-origin', headers: { Accept: 'text/html' } })
+    .then(function (response) {
+      if (!response.ok) throw new Error(response.status);
+      return response.text();
+    })
+    .then(function (html) {
+      var page = new DOMParser().parseFromString(html, 'text/html');
+      document.title = page.title;
+      root.lang = lang;
+      document.body.replaceChildren.apply(document.body, Array.from(page.body.childNodes));
+      // A parsed script does not run; a copy of it does.
+      document.body.querySelectorAll('script').forEach(function (parsed) {
+        var script = document.createElement('script');
+        Array.from(parsed.attributes).forEach(function (a) { script.setAttribute(a.name, a.value); });
+        script.textContent = parsed.textContent;
+        parsed.replaceWith(script);
+      });
+      if (window.htmx) htmx.process(document.body);
+      history.replaceState(history.state, '', url);
+      typed.forEach(function (entry) {
+        var field = document.getElementById(entry[0]);
+        if (!field) return;
+        if (typeof entry[1] === 'boolean') {
+          field.checked = entry[1];
+        } else if (entry[1] && !field.value) {
+          field.value = entry[1];
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      });
+      var current = document.querySelector('a[data-lang="' + lang + '"]');
+      if (current) current.focus();
+    })
+    .catch(function () { location.href = link.href; })
+    .finally(function () { root.classList.remove('switching-language'); });
+});
+</script>
+<script>
+// Signing out of the account pages also forgets the accounts an older web
+// client (Elk) kept in this browser, then goes home.
+function clearElkAndGo() {
+  Object.keys(localStorage).filter(function (k) { return k.startsWith('elk-'); }).forEach(function (k) { localStorage.removeItem(k); });
+  var request = indexedDB.open('keyval-store');
+  request.onsuccess = function (e) {
+    var tx = e.target.result.transaction('keyval', 'readwrite');
+    tx.objectStore('keyval').delete('elk-users');
+    tx.oncomplete = go;
+    tx.onerror = go;
+  };
+  request.onerror = go;
+  function go() { location.replace('/'); }
+}
+</script>
+{% block head %}{% endblock %}
+</head>
+<body>
+<div class="shell shell--{% block layout %}card{% endblock %}">
+<header class="site-header">
+  <span class="site-header__domain">{{ domain or instance_domain }}</span>
+  <div class="site-header__actions">
+    {% block header_actions %}{% endblock %}
+    {% if lang_url %}
+    <nav class="lang-switch" aria-label="{{ t('layout.language') }}">
+      {% for code, name in [("en", "English"), ("ko", "한국어")] %}
+      <a href="{{ lang_url | with_lang(code) }}" hreflang="{{ code }}" lang="{{ code }}" data-lang="{{ code }}"{% if lang == code %} aria-current="true"{% endif %} data-url="{{ lang_url }}">{{ name }}</a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+  </div>
+</header>
+<main class="site-main">
+{% block main %}{% endblock %}
+</main>
+</div>
+</body>
+</html>

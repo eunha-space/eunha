@@ -8,7 +8,7 @@
 //! Mastodon: app/controllers/backups_controller.rb
 
 use axum::{
-    extract::Query,
+    extract::{OriginalUri, Query},
     http::{header, HeaderMap, HeaderName, HeaderValue},
     response::{Html, IntoResponse, Redirect, Response},
     routing::{get, post},
@@ -186,7 +186,7 @@ pub async fn account_home(
     client_ip: ClientIpExt,
     headers: HeaderMap,
 ) -> Response {
-    let locale = Locale::detect(None, accept_language(&headers));
+    let locale = Locale::from_request(None, &headers);
 
     let Some(session) = get_session(&headers, &state, client_addr(client_ip)).await else {
         return to_sign_in();
@@ -202,6 +202,7 @@ pub async fn account_home(
         "account_home.html",
         minijinja::context! {
             lang => locale.as_str(),
+            lang_url => "/account",
             domain,
             username => session.username,
             t_account => locale.t("account"),
@@ -236,9 +237,10 @@ pub async fn login_page(
         ResolvedInstance,
     >,
     headers: HeaderMap,
+    OriginalUri(uri): OriginalUri,
     Query(query): Query<LoginQuery>,
 ) -> Response {
-    let locale = Locale::detect(None, accept_language(&headers));
+    let locale = Locale::from_request(None, &headers);
     let domain = instance.local_domain.to_owned();
 
     let (notice, error) = match query.confirmed.as_deref() {
@@ -259,6 +261,7 @@ pub async fn login_page(
         "account_login.html",
         minijinja::context! {
             lang => locale.as_str(),
+            lang_url => crate::locale::switch_url(&uri.to_string()),
             domain,
             error,
             notice,
@@ -295,7 +298,7 @@ pub async fn login_post(
     headers: HeaderMap,
     Form(form): Form<LoginForm>,
 ) -> Response {
-    let locale = Locale::detect(None, accept_language(&headers));
+    let locale = Locale::from_request(None, &headers);
     let domain = instance.local_domain.to_owned();
     let htmx = is_htmx(&headers);
     let ip = client_addr(client_ip);
@@ -692,7 +695,7 @@ pub async fn password_page(
     headers: HeaderMap,
     Query(query): Query<PasswordQuery>,
 ) -> Response {
-    let locale = Locale::detect(None, accept_language(&headers));
+    let locale = Locale::from_request(None, &headers);
 
     let Some(_session) = get_session(&headers, &state, client_addr(client_ip)).await else {
         return to_sign_in();
@@ -707,6 +710,7 @@ pub async fn password_page(
         "account_password.html",
         minijinja::context! {
             lang => locale.as_str(),
+            lang_url => "/account/password",
             domain,
             ok,
             err,
@@ -744,7 +748,7 @@ pub async fn password_post(
     headers: HeaderMap,
     Form(form): Form<PasswordForm>,
 ) -> Response {
-    let locale = Locale::detect(None, accept_language(&headers));
+    let locale = Locale::from_request(None, &headers);
     let htmx = is_htmx(&headers);
 
     macro_rules! err {
@@ -847,7 +851,7 @@ pub async fn delete_page(
     headers: HeaderMap,
     Query(query): Query<DeleteQuery>,
 ) -> Response {
-    let locale = Locale::detect(None, accept_language(&headers));
+    let locale = Locale::from_request(None, &headers);
 
     let Some(session) = get_session(&headers, &state, client_addr(client_ip)).await else {
         return to_sign_in();
@@ -864,6 +868,7 @@ pub async fn delete_page(
         "account_delete.html",
         minijinja::context! {
             lang => locale.as_str(),
+            lang_url => "/account/delete",
             domain => instance.local_domain.to_owned(),
             err => query.err.as_deref() == Some("1"),
             has_password => !account.encrypted_password.is_empty(),
@@ -941,7 +946,7 @@ pub async fn delete_post(
     headers: HeaderMap,
     Form(form): Form<DeleteForm>,
 ) -> Response {
-    let locale = Locale::detect(None, accept_language(&headers));
+    let locale = Locale::from_request(None, &headers);
     let htmx = is_htmx(&headers);
 
     let Some(session) = get_session(&headers, &state, client_addr(client_ip)).await else {
@@ -1125,7 +1130,7 @@ pub async fn setup_page(
     headers: HeaderMap,
     Query(query): Query<SetupQuery>,
 ) -> Response {
-    let locale = Locale::detect(None, accept_language(&headers));
+    let locale = Locale::from_request(None, &headers);
     let error = match query.code.as_deref() {
         Some("locked") => Some(locale.t("code_locked").to_owned()),
         Some(_) => Some(locale.t("code_wrong").to_owned()),
@@ -1150,7 +1155,7 @@ async fn render_setup(
     sent: bool,
     error: Option<String>,
 ) -> Response {
-    let locale = Locale::detect(None, accept_language(headers));
+    let locale = Locale::from_request(None, headers);
     // `authenticate_user!`.
     let Some(session) = get_session(headers, state, client_addr(client_ip)).await else {
         return redirect_to_sign_in("/auth/setup");
@@ -1176,6 +1181,7 @@ async fn render_setup(
         "auth_setup.html",
         minijinja::context! {
             lang => locale.as_str(),
+            lang_url => "/auth/setup",
             domain => instance.local_domain.to_owned(),
             email => user.email.clone(),
             sent,

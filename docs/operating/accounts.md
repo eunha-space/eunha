@@ -566,9 +566,9 @@ does, and also reads hyphens as underscores.
     is one of Mastodon's interface locales (`I18n.available_locales`, spelled
     as Mastodon spells them, such as `en` or `pt-BR`); any other value is
     dropped rather than refused, as `User` normalizes it. The web sign-up
-    saves the locale the page was asked in instead (`lang`, then
-    `Accept-Language`, then the instance's default locale), whatever the
-    form says.
+    saves the locale the page was asked in instead (`lang` or the language
+    picked with the pages' language switcher, then `Accept-Language`, then
+    the instance's default locale), whatever the form says.
 
 Registrations closed with no invite good for use, or an IP block on signing
 up, refuse the sign-up with `403`, as `check_enabled_registrations` does.
@@ -1100,6 +1100,24 @@ progress is remembered in Redis for two weeks (`account_cleanup:<id>`), so
 posts already looked at and kept are not looked at again; taking back a
 favourite, bookmark or pin that kept a post makes it a candidate again. Each
 post is deleted as its author deleting it would, and other servers are told.
+
+
+The pages' language
+-------------------
+
+The server-rendered pages (signing in and up, authorizing an app, the
+two-factor and email-code steps, resetting a password, and the account pages)
+speak English or Korean. Each takes its language from `lang` in the address
+or the form, then from the language picked with the pages' language switcher,
+then from `Accept-Language`, then English.
+
+The switcher sits in the header of every page that can be loaded again where
+it stands; a page shown in answer to a form, such as a failed sign-in, has
+none. Picking a language keeps it in the `eunha_locale` cookie for a year, and
+in the web client's own `eunha:locale` so the web client opens in it too, then
+fetches the page again in that language and puts it in place without a
+reload, keeping whatever was already typed into the form. Without script the
+switcher's links are ordinary ones that add `lang`.
 
 
 Time zones

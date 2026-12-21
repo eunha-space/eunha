@@ -1017,8 +1017,7 @@ pub async fn authorize_form(
         return (StatusCode::BAD_REQUEST, INVALID_REDIRECT_URI).into_response();
     }
 
-    let accept_lang = headers.get("accept-language").and_then(|v| v.to_str().ok());
-    let locale = crate::locale::Locale::detect(params.lang.as_deref(), accept_lang);
+    let locale = crate::locale::Locale::from_request(params.lang.as_deref(), &headers);
     // Whether to offer signing up is the registrations setting's.
     let instance = crate::settings::Snapshot::load(&state)
         .await
@@ -1235,6 +1234,7 @@ async fn render_require_reauth(
             domain => state.instance.local_domain,
             prompt => prompt,
             continue_to => here,
+            lang_url => crate::locale::switch_url(here),
             t_title => locale.t("require_reauth_title"),
             t_log_out_and_continue => locale.t("require_reauth_log_out_and_continue"),
         },
@@ -1479,6 +1479,7 @@ async fn render_consent(
             permissions => permissions,
             prompt => prompt,
             continue_to => here,
+            lang_url => crate::locale::switch_url(here),
             t_title => locale.t("authorization_required"),
             t_review_permissions => locale.t("review_permissions"),
             t_authorize => locale.t("authorize_button"),
@@ -1525,7 +1526,6 @@ fn render_authorize(
         "/oauth/authorize?{}",
         extras.query(client_id, redirect_uri, scope)
     );
-    let (toggle_en_url, toggle_ko_url) = (format!("{base}&lang=en"), format!("{base}&lang=ko"));
     let signup_url = format!("/auth/signup?lang={}", locale.as_str());
     // Signing in to the site's own web app is just signing in: only another
     // app is named, as what the sign-in continues to.
@@ -1546,8 +1546,7 @@ fn render_authorize(
             extras => extras,
             error => error,
             lang => locale.as_str(),
-            toggle_en_url => toggle_en_url,
-            toggle_ko_url => toggle_ko_url,
+            lang_url => base,
             registrations_open => instance.registrations_open && !instance.oidc.only(),
             signup_url => signup_url,
             oidc => crate::api::account::oidc::button(instance, locale),
@@ -1630,7 +1629,7 @@ pub async fn authorize_submit(
     let Some(user_id) = crate::api::account::signed_in_user(&headers, &state).await else {
         return found(&page);
     };
-    let locale = crate::locale::Locale::detect(form.lang.as_deref(), None);
+    let locale = crate::locale::Locale::from_request(form.lang.as_deref(), &headers);
     let continuation = crate::api::account::sign_in::Continuation::Oauth {
         client_id: form.client_id.clone(),
         redirect_uri: form.redirect_uri.clone(),
@@ -1673,7 +1672,7 @@ async fn sign_in_to_authorize(
         .get(axum::http::header::USER_AGENT)
         .and_then(|v| v.to_str().ok())
         .map(str::to_owned);
-    let locale = crate::locale::Locale::detect(form.lang.as_deref(), None);
+    let locale = crate::locale::Locale::from_request(form.lang.as_deref(), &headers);
     let instance = crate::settings::Snapshot::load(&state)
         .await
         .amend(&instance);

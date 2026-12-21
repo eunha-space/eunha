@@ -1,5 +1,6 @@
 /* Shared styling for eunha's server-rendered auth/account pages (signup,
- * authorize, account portal). The tiny inline script in each template adds
+ * authorize, account portal), which extend src/templates/_layout.html. The
+ * layout's inline script adds
  * `light`/`dark` to <html> from the same `eunha-theme` localStorage key the SPA
  * uses, and the palette below is the SPA's own (frontend/src/styles.css), token
  * for token, so a client's sign-in page reads as the same site as the app it
@@ -73,11 +74,23 @@ body {
 
 /* ── Centered card layout (signup, authorize, account login) ──────────── */
 
-body.centered {
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+.shell--card .site-main {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
+}
+
+/* While the page is fetched again in the other language. */
+.switching-language .site-main {
+  opacity: 0.6;
 }
 
 .card {
@@ -322,24 +335,55 @@ a {
   color: var(--foreground);
 }
 
-/* Language toggle */
-.lang {
-  text-align: right;
+/* Language toggle, in the header */
+.lang-switch {
+  display: flex;
+  gap: 0.6rem;
   font-size: 0.75rem;
-  margin-bottom: 1rem;
 }
 
-.lang a {
+.lang-switch a {
   color: var(--muted-foreground);
   text-decoration: none;
 }
 
-.lang a:hover {
+.lang-switch a:hover,
+.lang-switch a[aria-current] {
   color: var(--foreground);
 }
 
-.lang-active {
-  color: var(--foreground) !important;
+.lang-switch a[aria-current] {
+  cursor: default;
+}
+
+/* The forgot-password link, beside the password field's label. */
+.field__label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.field__aside {
+  font-size: 0.78rem;
+  color: var(--muted-foreground);
+}
+
+/* Between the password form and a single sign-on provider. */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  font-size: 0.78rem;
+  color: var(--muted-foreground);
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border);
 }
 
 /* Secondary "sign up" affordance on the authorize page */
@@ -367,8 +411,11 @@ a {
 
 /* ── Account portal layout (account home, change password) ────────────── */
 
-.topbar {
+.topbar,
+.site-header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
   align-items: center;
   justify-content: space-between;
   padding: 0.75rem 1.5rem;
@@ -377,12 +424,14 @@ a {
   color: var(--muted-foreground);
 }
 
-.topbar-domain {
+.topbar-domain,
+.site-header__domain {
   font-weight: 500;
   color: var(--foreground);
 }
 
-.topbar-right {
+.topbar-right,
+.site-header__actions {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -451,4 +500,40 @@ a {
 .nav-link:hover {
   background: var(--muted);
   border-color: var(--ring);
+}
+
+/* ── Two-factor steps ──────────────────────────────────────────────────── */
+
+.qr svg {
+  width: 200px;
+  height: 200px;
+  background: #fff;
+  padding: 8px;
+  border-radius: 8px;
+}
+
+.secret,
+.codes {
+  font-family: ui-monospace, monospace;
+  word-break: break-all;
+}
+
+.codes {
+  columns: 2;
+  padding-left: 1.2em;
+}
+
+.hidden {
+  display: none;
+}
+
+button.link {
+  width: auto;
+  margin-top: 12px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }

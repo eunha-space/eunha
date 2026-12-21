@@ -8,7 +8,7 @@
 
 use axum::{
     extract::Form,
-    http::{header, HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode},
     response::{Html, IntoResponse, Redirect, Response},
 };
 use serde::Deserialize;
@@ -21,12 +21,7 @@ use crate::{
 };
 
 fn locale(headers: &HeaderMap) -> Locale {
-    Locale::detect(
-        None,
-        headers
-            .get(header::ACCEPT_LANGUAGE)
-            .and_then(|v| v.to_str().ok()),
-    )
+    Locale::from_request(None, headers)
 }
 
 /// A page with a form that takes a code.

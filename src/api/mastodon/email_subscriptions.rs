@@ -97,12 +97,7 @@ pub async fn create(
 // ── The pages ──────────────────────────────────────────────────────────────
 
 fn page_locale(headers: &HeaderMap) -> Locale {
-    Locale::detect(
-        None,
-        headers
-            .get(axum::http::header::ACCEPT_LANGUAGE)
-            .and_then(|v| v.to_str().ok()),
-    )
+    Locale::from_request(None, headers)
 }
 
 struct Page<'a> {

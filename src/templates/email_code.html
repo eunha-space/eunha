@@ -1,31 +1,27 @@
-<!DOCTYPE html>
-<html lang="{{ lang }}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ title }} · {{ domain }}</title>
-<script>(function(){var t=localStorage.getItem('eunha-theme')||'system';var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.add(d?'dark':'light')})();</script>
-<link rel="stylesheet" href="/auth.css">
-</head>
-<body class="centered">
+{% extends "_layout.html" %}
+{% block title %}{{ title }} · {{ domain }}{% endblock %}
+{% block main %}
 <div class="card">
   <h1>{{ title }}</h1>
   <p class="sub">{{ domain }}</p>
-  {% if notice %}<div class="notice">{{ notice }}</div>{% endif %}
-  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+  {% if notice %}<div class="notice" role="status">{{ notice }}</div>{% endif %}
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
   <p class="hint">{{ hint }}</p>
   <form method="POST" action="{{ action }}">
     {% for field in hidden %}<input type="hidden" name="{{ field[0] }}" value="{{ field[1] }}">
     {% endfor %}
     {% if ask_email %}
-    <label for="email">{{ t_email }}</label>
-    <input type="email" id="email" name="email" value="{{ email }}" required autocomplete="email"{% if not email %} autofocus{% endif %}>
+    <div class="field">
+      <label for="email">{{ t_email }}</label>
+      <input type="email" id="email" name="email" value="{{ email }}" required autocomplete="email"{% if not email %} autofocus{% endif %}>
+    </div>
     {% endif %}
-    <label for="code">{{ t_code }}</label>
-    <input type="text" id="code" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="9"{% if email or not ask_email %} autofocus{% endif %}>
+    <div class="field">
+      <label for="code">{{ t_code }}</label>
+      <input type="text" id="code" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="9"{% if email or not ask_email %} autofocus{% endif %}>
+    </div>
     <button type="submit">{{ button }}</button>
   </form>
   {% if footer_href %}<p class="footer"><a href="{{ footer_href }}">{{ footer_text }}</a></p>{% endif %}
 </div>
-</body>
-</html>
+{% endblock %}

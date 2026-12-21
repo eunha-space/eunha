@@ -23,12 +23,7 @@ const UPDATED: &str = "Your password has been changed successfully.";
 const INVALID_TOKEN: &str = "Password reset token is invalid or expired. Please request a new one.";
 
 fn locale(headers: &HeaderMap) -> Locale {
-    Locale::detect(
-        None,
-        headers
-            .get(header::ACCEPT_LANGUAGE)
-            .and_then(|v| v.to_str().ok()),
-    )
+    Locale::from_request(None, headers)
 }
 
 /// Whether the request came from a browser's form rather than an API client.
@@ -51,6 +46,9 @@ fn render(
         "password_reset.html",
         minijinja::context! {
             lang => locale.as_str(),
+            // Only the request form has an address of its own to reload:
+            // the new password one carries its token in the form.
+            lang_url => (mode == "new").then_some("/auth/password/new"),
             domain => &state.instance.local_domain,
             mode,
             token,

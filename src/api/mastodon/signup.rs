@@ -165,8 +165,7 @@ pub async fn signup_get(
     }
     // Someone with only the link may paste the whole of it.
     let invite = invite_code_from(q.invite.as_deref().unwrap_or(""));
-    let accept_lang = headers.get("accept-language").and_then(|v| v.to_str().ok());
-    let locale = crate::locale::Locale::detect(q.lang.as_deref(), accept_lang);
+    let locale = crate::locale::Locale::from_request(q.lang.as_deref(), &headers);
     let instance = crate::settings::Snapshot::load(&state)
         .await
         .amend(&instance);
@@ -184,7 +183,9 @@ pub async fn signup_get(
         // A language picked on the form is the account's; otherwise
         // `POST /auth` goes by the browser's, from every language Mastodon
         // offers.
-        picked_language: q.lang.is_some().then(|| locale.as_str()),
+        picked_language: crate::locale::Locale::chosen(q.lang.as_deref(), &headers)
+            .is_some()
+            .then(|| locale.as_str()),
         min_age: crate::settings::Snapshot::load(&state).await.min_age(),
         ask_reason: instance.approval_required
             && !invitation.as_ref().is_some_and(|i| i.bypasses_approval),
@@ -1304,12 +1305,11 @@ fn render(
     // form is the one anyone would get.
     let invite = if invitation.is_some() { invite } else { "" };
     let enc_invite = urlencoding::encode(invite);
-    let toggle_url = |lang: &str| {
-        if invite.is_empty() {
-            format!("/auth/signup?lang={lang}")
-        } else {
-            format!("/auth/signup?invite={enc_invite}&lang={lang}")
-        }
+    // Where the language switcher reloads the form from.
+    let lang_url = if invite.is_empty() {
+        "/auth/signup".to_owned()
+    } else {
+        format!("/auth/signup?invite={enc_invite}")
     };
     // `auth.user_agreement_html`, or `user_privacy_agreement_html` when there
     // are no terms of service.
@@ -1344,8 +1344,7 @@ fn render(
             invited_by,
             invite_autofollow => invitation.is_some_and(|i| i.autofollow),
             lang => locale.as_str(),
-            toggle_en_url => toggle_url("en"),
-            toggle_ko_url => toggle_url("ko"),
+            lang_url => lang_url,
             t_create_account => locale.t("create_account"),
             t_username => locale.t("username"),
             t_handle_hint => locale.t("handle_hint"),

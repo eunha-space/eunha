@@ -294,7 +294,8 @@ not asked: eunha reads every request as asking for the default locale, so the
 locale a web sign-up saves, the language a translation is into, trends, an
 email subscription and the server-rendered pages (which speak English or
 Korean) all take `default_locale` unless a `lang` parameter or the user's own
-locale names another, as `Localized` does.
+locale names another, as `Localized` does, or, on the server-rendered pages,
+the language picked with their language switcher.
 
 `experimental_features` turns on what Mastodon keeps behind
 `EXPERIMENTAL_FEATURES`; the one eunha knows, `fasp`, is described under

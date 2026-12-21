@@ -1,36 +1,35 @@
-<!DOCTYPE html>
-<html lang="{{ lang }}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ t_account }} · {{ domain }}</title>
-<script>(function(){var t=localStorage.getItem('eunha-theme')||'system';var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.add(d?'dark':'light')})();</script>
-<link rel="stylesheet" href="/auth.css">
-<script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
-</head>
-<body class="centered">
+{% extends "_layout.html" %}
+{% block title %}{{ t_account }} · {{ domain }}{% endblock %}
+{% block head %}<script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>{% endblock %}
+{% block main %}
 <div class="card">
   <h1>{{ t_account }}</h1>
   <p class="sub">{{ domain }}</p>
   <div id="msg">
-    {% if notice %}<div class="success">{{ notice }}</div>{% endif %}
-    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    {% if notice %}<div class="success" role="status">{{ notice }}</div>{% endif %}
+    {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
   </div>
   {% if password_form or not (oidc and oidc.only) %}
   <form hx-post="/account/login" hx-target="#msg" hx-swap="innerHTML">
-    <label for="email">{{ t_email }}</label>
-    <input type="email" id="email" name="email" required autocomplete="username">
-    <label for="password">{{ t_password }}</label>
-    <input type="password" id="password" name="password" required autocomplete="current-password">
+    <div class="field">
+      <label for="email">{{ t_email }}</label>
+      <input type="email" id="email" name="email" required autocomplete="username">
+    </div>
+    <div class="field">
+      <div class="field__label-row">
+        <label for="password">{{ t_password }}</label>
+        <a class="field__aside" href="/auth/password/new">{{ t_forgot_password }}</a>
+      </div>
+      <input type="password" id="password" name="password" required autocomplete="current-password">
+    </div>
     <button type="submit">{{ t_sign_in }}</button>
   </form>
-  <p class="footer"><a href="/auth/password/new">{{ t_forgot_password }}</a></p>
   {% endif %}
   {% if oidc %}
+  {% if not oidc.only %}<div class="divider"><span>{{ t('layout.or') }}</span></div>{% endif %}
   <form class="sso" method="POST" action="/auth/auth/openid_connect">
     <button type="submit"{% if not oidc.only %} class="outline"{% endif %}>{{ oidc.label }}</button>
   </form>
   {% endif %}
 </div>
-</body>
-</html>
+{% endblock %}

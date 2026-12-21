@@ -95,7 +95,8 @@ async fn test_the_form_itself() {
 
     let body = page(&ctx, "/auth/signup?lang=ko").await;
     assert!(body.contains(r#"action="/auth?lang=ko""#));
-    assert!(body.contains(r#"<span class="lang-active">KO</span>"#));
+    assert!(body.contains(r#"data-lang="ko" aria-current="true""#));
+    assert!(body.contains(r#"signup?lang=en" hreflang="en""#));
 }
 
 /// `GET /auth/signup/username` says what signing up would say about the
