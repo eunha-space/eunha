@@ -15,6 +15,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release workflow starts it on the version commit it pushes, which
+  # starts nothing by itself.
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always

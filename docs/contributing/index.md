@@ -29,9 +29,10 @@ server from the repository root so it can find that directory. See
 Releasing
 ---------
 
-`mise run release patch` (or `minor`) releases eunha to crates.io, the
-downloads and the container image. [Releasing](./releasing.md) says which to
-pick, when to release, and how the crates.io package is built.
+eunha space releases eunha to crates.io, the downloads and the container image
+once a week; `mise run release` releases a commit by hand.
+[Releasing](./releasing.md) says how a release is made, when, and how the
+crates.io package is built.
 
 
 Federation

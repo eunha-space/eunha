@@ -5,21 +5,41 @@ A release is one tag, `v<semver>+mastodon.<x.y.z>`, on a commit of `main`. The
 tag starts three workflows: *crates.yml* publishes eunha to [crates.io],
 *downloads.yml* attaches the executables to a GitHub release, and
 *container.yml* publishes the image. Between releases, `main` ships as the
-`nightly` downloads and the `latest` image.
-
-Release with:
-
-~~~~ sh
-mise run release patch   # or minor, or major
-~~~~
-
-It releases `main` as origin has it, and only once CI has passed on that commit
-(it asks `gh`; without `gh` it says so and goes on). It bumps the semver half of
-*Cargo.toml*'s version, commits that to `main` as `Release eunha x.y.z`, tags
-it, and pushes both. *crates.yml* then waits for CI on the release commit and
-publishes the crate.
+`nightly` downloads and the `latest` image, and eunha space deploys every build
+of it.
 
 [crates.io]: https://crates.io/crates/eunha
+
+
+Releasing a commit
+------------------
+
+*Cargo.toml* on `main` names the release still to come. Releasing a commit
+tags it with the version its *Cargo.toml* names, so the commit released need
+not be the newest one. The *Tag release* workflow (*tag-release.yml*) does it,
+given the commit:
+
+1.  It checks that the commit is on `main`, that CI passed on it, and that its
+    version has no tag yet.
+2.  It tags the commit and pushes the tag.
+3.  It moves `main` on to the next minor version with
+    *scripts/next\_version.sh*, as a commit `Start eunha x.y.0`, unless `main`
+    has moved on already.
+4.  It starts *crates.yml*, *downloads.yml* and *container.yml* on the tag, and
+    CI and the other `main` workflows on the version commit. A tag or a commit
+    the workflow pushes with its own token starts no workflow by itself.
+
+*crates.yml* then waits for CI on the tagged commit and publishes the crate.
+Running the workflow again for a commit already tagged starts the tag's
+workflows again, and a version crates.io has already is skipped.
+
+eunha space runs the workflow on its own (below). To release by hand, for
+instance a security fix that should not wait:
+
+~~~~ sh
+mise run release            # the newest commit of main
+mise run release 1a2b3c4d   # or a given one
+~~~~
 
 
 Versions
@@ -31,32 +51,43 @@ The version has two halves, `0.3.0+mastodon.5.0.0`:
     build implements ([Tracking Mastodon](../mastodon/tracking.md)). It
     changes when eunha adopts a Mastodon release, in that commit, and *build.rs*
     holds it to *mastodon.toml*.
- -  The semver part is eunha's own, and `mise run release` bumps it. crates.io
+ -  The semver part is eunha's own. Every release is a minor one, and the Tag
+    release workflow moves `main` on to the next minor as it tags one. crates.io
     ignores everything after `+`, so every release needs a new semver, even one
     that only adopts a Mastodon patch release.
 
-Until 1.0, the semver parts mean:
-
- -  **Minor** (`0.3.0`): upgrading asks something of the operator beyond
-    `eunha migrate`, such as a setting to add or rename, a removed command or
-    option, or a new service to run; or the release adopts a new Mastodon
-    minor or major release.
- -  **Patch** (`0.2.1`): everything else, new features included, and the
-    adoption of a Mastodon patch release.
-
-Say what an operator has to do in the GitHub release's notes for a minor
-release.
+Until 1.0 a minor release may ask something of the operator beyond
+`eunha migrate`, such as a setting to add or rename, a removed command or
+option, or a new service to run. Say what an operator has to do in the GitHub
+release's notes, or that `eunha migrate` is all.
 
 
 Cadence
 -------
 
- -  **Every two weeks, on Monday**, when `main` has something for operators
-    since the last release. Patch unless something in it is minor.
+eunha space's control plane releases eunha [once a week](#automatic-releases),
+the newest commit its fleet has run long enough without trouble. Outside that:
+
  -  **Within a day** of adopting a Mastodon release that fixes a security
-    problem, as a patch.
- -  **As soon as** a new Mastodon minor or major release is adopted, as a
-    minor, so that the published crate never lags the schema `main` targets.
+    problem, by hand.
+ -  **As soon as** a new Mastodon minor or major release is adopted, by hand,
+    so that the published crate never lags the schema `main` targets.
+
+### Automatic releases
+
+eunha space deploys every build of `main` to its runtimes, channel by channel
+(see *docs/releases.md* in eunha space). A commit is *releasable* once its
+rollout reached every channel a day ago or more, and since then no rollout has
+halted and no runtime has been rolled back, or deployed by hand to an older
+build. A problem the fleet met after a commit was everywhere holds that commit
+back, and every older one; the next commit to go everywhere and run a day
+without one is releasable again.
+
+Once a week, the control plane runs the Tag release workflow for the newest
+releasable commit, unless it is not newer than the last release, and tells
+operators on Discord. The interval and the day the fleet has to run a commit
+are settings in the console's **Releases** section, and automatic releases
+are off until they are turned on there.
 
 
 Publishing to crates.io
@@ -79,7 +110,7 @@ exists, so the first version is published by hand, after `cargo login`:
 
 ~~~~ sh
 mise run crate:publish
-mise run release current   # tag the version just published
+mise run release <commit>   # tag the commit just published
 ~~~~
 
 Then, in the crate's settings on crates.io, add a trusted publisher for the

@@ -16,14 +16,28 @@ run = "cd frontend && pnpm install && pnpm run build"
 
 [tasks."crate:package"]
 description = "Build the web frontend and the crates.io package, and check that the package builds"
-run = ["mise run frontend", "SQLX_OFFLINE=true cargo package --locked"]
+# cargo counts the built frontend/dist, which git ignores but the package
+# carries, as uncommitted changes; --allow-dirty lets it through once git
+# itself has nothing uncommitted.
+run = [
+  "test -z \"$(git status --porcelain)\" || { echo 'commit or stash your changes first' >&2; exit 1; }",
+  "mise run frontend",
+  "SQLX_OFFLINE=true cargo package --locked --allow-dirty",
+]
 
 [tasks."crate:publish"]
 description = "Build the web frontend and publish eunha to crates.io"
-run = ["mise run frontend", "SQLX_OFFLINE=true cargo publish --locked"]
+# cargo counts the built frontend/dist, which git ignores but the package
+# carries, as uncommitted changes; --allow-dirty lets it through once git
+# itself has nothing uncommitted.
+run = [
+  "test -z \"$(git status --porcelain)\" || { echo 'commit or stash your changes first' >&2; exit 1; }",
+  "mise run frontend",
+  "SQLX_OFFLINE=true cargo publish --locked --allow-dirty",
+]
 
 [tasks.release]
-description = "Release eunha: bump the version (patch, minor or major), commit, tag and push; CI publishes"
+description = "Release a commit of main (the newest by default): CI tags it, moves main to the next minor and publishes"
 run = "scripts/release.sh"
 
 [tasks."mastodon:status"]

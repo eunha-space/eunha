@@ -1,0 +1,140 @@
+# Releases a commit of main: tags it with the version its Cargo.toml names,
+# moves main on to the next minor version, and starts the workflows a tag
+# starts. eunha space's control plane runs this every week with the
+# newest commit its fleet has run long enough without trouble; `mise run
+# release` runs it by hand. See docs/contributing/releasing.md.
+#
+# A tag or a commit pushed with this workflow's own token starts no other
+# workflow, so it starts them itself: workflow_dispatch is the one event that
+# token may trigger.
+name: Tag release
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: The commit of main to release (40 hexadecimal digits)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: tag-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Check the commit
+        id: release
+        env:
+          SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::$SHA is not a full commit id"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "::error::$SHA is not on main"
+            exit 1
+          fi
+          version=$(git show "$SHA:Cargo.toml" | sed -n 's/^version = "\(.*\)"$/\1/p' | head -n 1)
+          tag="v$version"
+          if git rev-parse --quiet --verify "refs/tags/$tag" > /dev/null; then
+            if [ "$(git rev-parse "$tag^{commit}")" != "$SHA" ]; then
+              echo "::error::$tag exists already, on another commit; a newer commit of main is needed"
+              exit 1
+            fi
+            echo "$tag is on $SHA already; starting its workflows again"
+            echo "tagged=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tagged=false" >> "$GITHUB_OUTPUT"
+          fi
+          ci=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&per_page=1" \
+            --jq '.workflow_runs[0] | select(.) | "\(.status) \(.conclusion)"')
+          if [ "$ci" != "completed success" ]; then
+            echo "::error::CI has not passed on $SHA (${ci:-no run})"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "semver=${version%%+*}" >> "$GITHUB_OUTPUT"
+          echo "mastodon=${version#*+mastodon.}" >> "$GITHUB_OUTPUT"
+
+      - name: Tag it
+        if: steps.release.outputs.tagged != 'true'
+        env:
+          SHA: ${{ inputs.sha }}
+          TAG: ${{ steps.release.outputs.tag }}
+          SEMVER: ${{ steps.release.outputs.semver }}
+          MASTODON: ${{ steps.release.outputs.mastodon }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" "$SHA" -m "eunha $SEMVER (Mastodon $MASTODON)"
+          git push origin "refs/tags/$TAG"
+
+      # Main names the release still to come. Commits made since the released
+      # one may have moved it on already (a release by hand, or this workflow
+      # run again); only a main that still names the released version moves.
+      - name: Move main on to the next version
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch --quiet origin main
+            git checkout --quiet --detach origin/main
+            current=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+            if [ "$current" != "$VERSION" ]; then
+              echo "main names $current already"
+              exit 0
+            fi
+            next=$(scripts/next_version.sh)
+            git commit --quiet -am "Start eunha ${next%%+*}" -m "eunha ${VERSION%%+*} is released; main now names the next release."
+            if git push --quiet origin HEAD:main; then
+              echo "main names $next"
+              echo "moved=true" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            echo "main moved while this ran (attempt $attempt); trying again"
+            sleep 5
+          done
+          echo "::error::could not push the next version to main"
+          exit 1
+
+      - name: Start the release's workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          for workflow in crates.yml downloads.yml container.yml; do
+            gh workflow run "$workflow" --ref "$TAG"
+          done
+          # The version commit on main would otherwise have no CI run and no
+          # build for the fleet.
+          if [ "${moved:-}" = true ]; then
+            for workflow in ci.yml release.yml downloads.yml container.yml; do
+              gh workflow run "$workflow" --ref main
+            done
+          fi
+          {
+            echo "## Released $TAG"
+            echo
+            echo "crates.io publishes once CI has passed on the tagged commit."
+          } >> "$GITHUB_STEP_SUMMARY"

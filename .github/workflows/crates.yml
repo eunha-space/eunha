@@ -1,5 +1,5 @@
 # Publishes eunha to crates.io from a release tag, `v<semver>+mastodon.<x.y.z>`,
-# which `mise run release` makes (docs/contributing/releasing.md). The same tag
+# which the Tag release workflow makes (docs/contributing/releasing.md). The same tag
 # also starts the Downloads workflow's GitHub release and the Container
 # workflow's image, so one tag is one release everywhere.
 #
@@ -151,4 +151,7 @@ jobs:
         if: steps.published.outputs.skip != 'true'
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-        run: cargo publish --locked
+        # cargo counts the frontend/dist just built, which git ignores but the
+        # package carries, as uncommitted changes. The checkout is otherwise
+        # the tagged commit as it is.
+        run: cargo publish --locked --allow-dirty
