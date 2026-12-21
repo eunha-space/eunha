@@ -154,8 +154,10 @@ With `follow_recommendation` enabled, `GET /api/v2/suggestions` asks each such
 provider's `/follow_recommendation/v0/accounts` whom the account might follow,
 in the same way. Each account it names that the instance did not know is
 fetched and kept as a recommendation in `fasp_follow_recommendations`, and is
-suggested with the source `fasp` from then on. Recommendations are forgotten
-after a day.
+suggested with the source `fasp` from then on, unless it is remote and the
+`local_suggestions_only` setting is on (see
+[follow recommendations](./administration#follow-recommendations)).
+Recommendations are forgotten after a day.
 
 
 Background work

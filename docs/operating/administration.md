@@ -254,6 +254,7 @@ in two `<meta>` elements, `directory-has-people` and
 | `media_cache_retention_period`, `content_cache_retention_period` | the daily vacuum, below                                                                          |
 | `wrapstodon`                                                     | annual reports, and `/api/v2/instance`'s `wrapstodon` from 10 to 31 December                     |
 | `bootstrap_timeline_accounts`                                    | follow suggestions (see [below](#follow-recommendations))                                        |
+| `local_suggestions_only`                                         | eunha's: no remote accounts in follow suggestions ([below](#follow-recommendations))             |
 | `noindex`                                                        | the default of each member's `noindex` (see [account security](./accounts))                      |
 | `override_robots`, `custom_robots`                               | `/robots.txt`: `custom_robots` when `override_robots` is on, the default rules otherwise (below) |
 | `backups_retention_period`                                       | archive takeouts are deleted after it (see [import and export](./import-export))                 |
@@ -786,8 +787,20 @@ memorial are suggested, and never one the user follows, has asked to follow,
 blocks, is blocked by, mutes, dismissed, or whose domain the user blocks. The
 list is shuffled, and keeps its order for a quarter of an hour, so paging
 through it with `offset` sees one list, as Mastodon's cached list does.
-Mastodon's similar-profiles source needs Elasticsearch and its FASP source a
-FASP provider; eunha has neither, as a Mastodon without them has neither.
+Mastodon's similar-profiles source needs Elasticsearch, which eunha does not
+have; its FASP source (`fasp`) joins the others while the `fasp` experimental
+feature is on and a provider recommends accounts (see [FASP](./fasp)).
+
+Every source but `featured` suggests remote accounts as readily as local ones:
+a remote account followed by someone the member follows is a friend of a
+friend, and one enough local members follow, or whose posts they boost and
+favourite, is among the server's recommendations. With eunha's
+`local_suggestions_only` setting on (**Recommend only local accounts** under
+Discovery), those sources suggest only local accounts. The accounts
+`bootstrap_timeline_accounts` names are still suggested, remote or not, since
+an administrator named each of them; the recommendations themselves, and the
+moderators' list of them below, are unchanged. Mastodon has no such setting;
+it is off by default (`local-suggestions-only`).
 
 Once a day, at a time of its own between 06:00 and 09:59 UTC, each instance
 refreshes the recommendations as Mastodon's

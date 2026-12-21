@@ -8,6 +8,11 @@
 //! (`fasp`) join them. `SimilarProfilesSource` needs Elasticsearch, which
 //! eunha does not have.
 //!
+//! With eunha's `local_suggestions_only` setting on, the sources that pick
+//! accounts by themselves (all but `featured`, whose accounts an administrator
+//! named) suggest only local accounts (divergences.toml,
+//! `local-suggestions-only`).
+//!
 //! Mastodon: app/models/account_suggestions.rb, app/models/account_suggestions/
 //! Mastodon: app/workers/scheduler/follow_recommendations_scheduler.rb
 
@@ -43,6 +48,12 @@ const BASE_SCOPE: &str = r#"
     AND a.id <> $1
     AND NOT EXISTS (SELECT 1 FROM follow_recommendation_mutes r
                     WHERE r.target_account_id = a.id AND r.account_id = $1)"#;
+
+/// eunha's `local_suggestions_only`, as SQL over `accounts a`: with `$local`
+/// true, only local accounts.
+fn local_clause(local: &str) -> String {
+    format!("(NOT {local} OR a.domain IS NULL)")
+}
 
 /// `AccountSuggestions::SettingSource`: the accounts the setting names, as
 /// `username` or `username@domain`.
@@ -92,42 +103,50 @@ async fn featured(state: &AppState, viewer: i64) -> anyhow::Result<Vec<i64>> {
 }
 
 /// `AccountSuggestions::FriendsOfFriendsSource#source_query`.
-async fn friends_of_friends(state: &AppState, viewer: i64) -> anyhow::Result<Vec<i64>> {
-    Ok(sqlx::query_scalar!(
+async fn friends_of_friends(
+    state: &AppState,
+    viewer: i64,
+    local_only: bool,
+) -> anyhow::Result<Vec<i64>> {
+    let local = local_clause("$3");
+    let sql = format!(
         r#"WITH first_degree AS (
              SELECT target_account_id FROM follows
              JOIN accounts AS target_accounts ON follows.target_account_id = target_accounts.id
              WHERE account_id = $1 AND NOT target_accounts.hide_collections
            )
-           SELECT accounts.id
-           FROM accounts
-           JOIN follows ON follows.target_account_id = accounts.id
-           JOIN account_stats ON account_stats.account_id = accounts.id
+           SELECT a.id
+           FROM accounts a
+           JOIN follows ON follows.target_account_id = a.id
+           JOIN account_stats ON account_stats.account_id = a.id
            LEFT OUTER JOIN follow_recommendation_mutes
-             ON follow_recommendation_mutes.target_account_id = accounts.id
+             ON follow_recommendation_mutes.target_account_id = a.id
             AND follow_recommendation_mutes.account_id = $1
            WHERE follows.account_id IN (SELECT * FROM first_degree)
              AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.target_account_id = follows.target_account_id AND b.account_id = $1)
              AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.target_account_id = $1 AND b.account_id = follows.target_account_id)
              AND NOT EXISTS (SELECT 1 FROM mutes m WHERE m.target_account_id = follows.target_account_id AND m.account_id = $1)
-             AND (accounts.domain IS NULL OR NOT EXISTS (SELECT 1 FROM account_domain_blocks b WHERE b.account_id = $1 AND b.domain = accounts.domain))
+             AND (a.domain IS NULL OR NOT EXISTS (SELECT 1 FROM account_domain_blocks b WHERE b.account_id = $1 AND b.domain = a.domain))
              AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.target_account_id = follows.target_account_id AND f.account_id = $1)
              AND NOT EXISTS (SELECT 1 FROM follow_requests f WHERE f.target_account_id = follows.target_account_id AND f.account_id = $1)
              AND follows.target_account_id <> $1
-             AND accounts.discoverable
-             AND accounts.suspended_at IS NULL
-             AND accounts.silenced_at IS NULL
-             AND accounts.moved_to_account_id IS NULL
-             AND accounts.memorial = FALSE
+             AND a.discoverable
+             AND a.suspended_at IS NULL
+             AND a.silenced_at IS NULL
+             AND a.moved_to_account_id IS NULL
+             AND a.memorial = FALSE
              AND follow_recommendation_mutes.target_account_id IS NULL
-           GROUP BY accounts.id, account_stats.id
+             AND {local}
+           GROUP BY a.id, account_stats.id
            ORDER BY COUNT(*) DESC, account_stats.followers_count ASC
-           LIMIT $2"#,
-        viewer,
-        BATCH_SIZE,
-    )
-    .fetch_all(&state.db)
-    .await?)
+           LIMIT $2"#
+    );
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
+        .bind(viewer)
+        .bind(BATCH_SIZE)
+        .bind(local_only)
+        .fetch_all(&state.db)
+        .await?)
 }
 
 /// `AccountSuggestions::GlobalSource`: the recommendations, those whose
@@ -137,7 +156,9 @@ async fn global(
     state: &AppState,
     viewer: i64,
     locale: &str,
+    local_only: bool,
 ) -> anyhow::Result<Vec<(i64, Vec<String>)>> {
+    let local = local_clause("$4");
     let sql = format!(
         "SELECT g.account_id, g.reason FROM global_follow_recommendations g
          JOIN account_summaries s ON s.account_id = g.account_id
@@ -145,6 +166,7 @@ async fn global(
          WHERE NOT EXISTS (SELECT 1 FROM follow_recommendation_suppressions x
                            WHERE x.account_id = g.account_id)
            AND {BASE_SCOPE}
+           AND {local}
          ORDER BY (s.language IS NOT DISTINCT FROM $2) DESC, g.rank DESC
          LIMIT $3"
     );
@@ -152,26 +174,30 @@ async fn global(
         .bind(viewer)
         .bind(locale)
         .bind(BATCH_SIZE)
+        .bind(local_only)
         .fetch_all(&state.db)
         .await?)
 }
 
 /// `AccountSuggestions::FaspSource`: the accounts providers recommended to
 /// the viewer, while the `fasp` feature is on.
-async fn fasp(state: &AppState, viewer: i64) -> anyhow::Result<Vec<i64>> {
+async fn fasp(state: &AppState, viewer: i64, local_only: bool) -> anyhow::Result<Vec<i64>> {
     if !crate::fasp::enabled(state) {
         return Ok(vec![]);
     }
+    let local = local_clause("$3");
     let sql = format!(
         "SELECT a.id FROM accounts a
          WHERE a.id IN (SELECT r.recommended_account_id FROM fasp_follow_recommendations r
                          WHERE r.requesting_account_id = $1)
            AND {BASE_SCOPE}
+           AND {local}
          LIMIT $2"
     );
     Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(viewer)
         .bind(BATCH_SIZE)
+        .bind(local_only)
         .fetch_all(&state.db)
         .await?)
 }
@@ -208,6 +234,8 @@ pub async fn get(
         .unwrap_or_default()
         .to_owned();
 
+    let local_only = crate::settings::boolean(state, "local_suggestions_only").await;
+
     let mut order: Vec<i64> = vec![];
     let mut sources: HashMap<i64, Vec<String>> = HashMap::new();
     let mut add = |id: i64, source: String| {
@@ -222,15 +250,15 @@ pub async fn get(
     for id in featured(state, viewer).await? {
         add(id, "featured".into());
     }
-    for id in friends_of_friends(state, viewer).await? {
+    for id in friends_of_friends(state, viewer, local_only).await? {
         add(id, "friends_of_friends".into());
     }
-    for (id, reasons) in global(state, viewer, &locale).await? {
+    for (id, reasons) in global(state, viewer, &locale, local_only).await? {
         for reason in reasons {
             add(id, reason);
         }
     }
-    for id in fasp(state, viewer).await? {
+    for id in fasp(state, viewer, local_only).await? {
         add(id, "fasp".into());
     }
     let mut all: Vec<(i64, Vec<String>)> = order

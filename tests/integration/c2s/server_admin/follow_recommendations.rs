@@ -132,3 +132,111 @@ async fn test_follow_recommendations() {
     let _ = carol_token;
     assert!(logs(&ctx).await.is_empty());
 }
+
+/// A discoverable remote account on `remote.example`, with the stats
+/// `friends_of_friends` joins.
+async fn remote_account(ctx: &TestContext, username: &str) -> i64 {
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO accounts (id, username, domain, uri, url, discoverable, protocol, created_at, updated_at)
+         VALUES (timestamp_id('accounts'), $1, 'remote.example', 'https://remote.example/users/' || $1,
+                 'https://remote.example/@' || $1, true, 1, now(), now())
+         RETURNING id",
+    )
+    .bind(username)
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO account_stats (account_id, created_at, updated_at) VALUES ($1, now(), now())",
+    )
+    .bind(id)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    id
+}
+
+/// With eunha's `local_suggestions_only` on, neither friends of friends, the
+/// global recommendations nor a provider suggest a remote account; the
+/// accounts `bootstrap_timeline_accounts` names still are, remote or not
+/// (`local-suggestions-only`).
+#[tokio::test]
+async fn test_local_suggestions_only() {
+    let ctx = TestContext::new("srv-follow-recs-local").await;
+    let (carol, _) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
+    discoverable(&ctx, carol).await;
+    let remy = remote_account(&ctx, "remy").await;
+    let rita = remote_account(&ctx, "rita").await;
+    let rex = remote_account(&ctx, "rex").await;
+
+    // Alice follows bob, who follows carol and remy: both are friends of a
+    // friend.
+    sqlx::query("UPDATE accounts SET hide_collections = false WHERE id = $1")
+        .bind(id(&ctx.bob_id))
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
+    ctx.api.follow(&ctx.bob_token, &carol.to_string()).await;
+    sqlx::query(
+        "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
+         VALUES (timestamp_id('follows'), $1, $2, now(), now())",
+    )
+    .bind(id(&ctx.bob_id))
+    .bind(remy)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    // Rita is among the server's recommendations, as enough local members
+    // following her would make her.
+    sqlx::query(
+        "INSERT INTO account_summaries (account_id, language, sensitive) VALUES ($1, 'en', false)",
+    )
+    .bind(rita)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO global_follow_recommendations (account_id, rank, reason)
+         VALUES ($1, 1, ARRAY['most_followed'])",
+    )
+    .bind(rita)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    // And the administrator features rex.
+    crate::helpers::set_setting(&ctx.db, "bootstrap_timeline_accounts", "rex@remote.example").await;
+
+    let sources = |found: &[Value], account: i64| {
+        find(found, &account.to_string()).map(|s| s["sources"].clone())
+    };
+    let found = suggested(&ctx).await;
+    assert_eq!(sources(&found, carol), Some(json!(["friends_of_friends"])));
+    assert_eq!(sources(&found, remy), Some(json!(["friends_of_friends"])));
+    assert_eq!(sources(&found, rita), Some(json!(["most_followed"])));
+    assert_eq!(sources(&found, rex), Some(json!(["featured"])));
+
+    // The administrator turns the setting on.
+    make_admin(&ctx).await;
+    json_ok(patch_settings(&ctx, json!({"local_suggestions_only": true})).await).await;
+    let found = suggested(&ctx).await;
+    assert_eq!(sources(&found, carol), Some(json!(["friends_of_friends"])));
+    assert_eq!(sources(&found, remy), None, "no remote friend of a friend");
+    assert_eq!(sources(&found, rita), None, "no remote recommendation");
+    assert_eq!(sources(&found, rex), Some(json!(["featured"])));
+    let v1 = json_ok(
+        ctx.api
+            .get("/api/v1/suggestions", Some(&ctx.alice_token))
+            .await,
+    )
+    .await;
+    let v1_ids: Vec<&str> = v1
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|a| a["id"].as_str())
+        .collect();
+    assert!(!v1_ids.contains(&remy.to_string().as_str()));
+    assert!(!v1_ids.contains(&rita.to_string().as_str()));
+}

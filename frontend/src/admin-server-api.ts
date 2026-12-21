@@ -33,6 +33,7 @@ export interface AdminSettings {
   registrations_mode: 'open' | 'approved' | 'none'
   closed_registrations_message: string
   bootstrap_timeline_accounts: string
+  local_suggestions_only: boolean
   theme: string
   activity_api_enabled: boolean
   peers_api_enabled: boolean

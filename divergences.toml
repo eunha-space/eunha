@@ -3436,3 +3436,26 @@ fetched posts."""
 evidence = "tests/backfill.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "local-suggestions-only"
+kind = "addition"
+summary = "Let an administrator keep remote accounts out of follow suggestions"
+mastodon = """
+Suggests remote accounts as readily as local ones: as friends of friends, and \
+as the server's most followed and most interacted-with accounts, which count \
+local members' follows and interactions whatever server the account is on."""
+eunha = """
+Offers the `local_suggestions_only` site setting, off by default, under \
+Discovery in the admin settings. While it is on, friends of friends, the \
+server's recommendations and a FASP's suggest only local accounts. The \
+accounts `bootstrap_timeline_accounts` names are still suggested, remote or \
+not: an administrator named each of them. The recommendations themselves, and \
+the moderators' list of them, are unchanged."""
+why = """
+A community that wants its new members to find each other first, rather than \
+the large remote accounts its members happen to follow, has no other way to \
+say so; an empty home timeline now shows the suggestions to every new member."""
+evidence = "tests/integration/c2s/server_admin/follow_recommendations.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

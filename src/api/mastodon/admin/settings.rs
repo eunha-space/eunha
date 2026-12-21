@@ -45,6 +45,8 @@ const KEYS: &[(&str, Kind)] = &[
     ("registrations_mode", Kind::Text),
     ("closed_registrations_message", Kind::Text),
     ("bootstrap_timeline_accounts", Kind::Text),
+    // eunha's: suggest only local accounts, but for those named above.
+    ("local_suggestions_only", Kind::Boolean),
     ("theme", Kind::Text),
     ("activity_api_enabled", Kind::Boolean),
     ("peers_api_enabled", Kind::Boolean),
