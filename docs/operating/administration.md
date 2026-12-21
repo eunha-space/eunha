@@ -263,8 +263,8 @@ yet, so the empty list links to the directory. Mastodon's web client offers
 members no directory from Explore, and its `/directory` page redirects here.
 
 A member's empty home timeline shows the same suggestions in its place, under
-**Follow people to get started**, and under them the local timeline, **What
-people here are posting**, scrolling on as the local page does; where members
+**Your timeline is empty**, and under them the local timeline, **What people
+here are posting**, scrolling on as the local page does; where members
 may not read the local timeline, a link to Explore takes its place. It is what
 a new member sees on their first sign-in, single sign-on included, and on a
 phone, which has no sidebar. Following someone there brings a button that

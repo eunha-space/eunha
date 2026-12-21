@@ -38,10 +38,10 @@ export function HomeWelcome({ token, onShowPosts }: { token: string; onShowPosts
     <div className="space-y-4 py-2">
       <div className="space-y-1 px-2">
         <h2 className="text-lg font-semibold">
-          {t({ id: 'onboarding.follows.title', defaultMessage: 'Follow people to get started' })}
+          {t({ id: 'eunha.home_welcome.timeline_is_empty', defaultMessage: 'Your timeline is empty' })}
         </h2>
         <p className="text-muted-foreground text-sm">
-          {t({ id: 'eunha.home_welcome.timeline_is_empty', defaultMessage: 'Your timeline is empty. Fill it with what you like.' })}
+          {t({ id: 'eunha.home_welcome.fill_it', defaultMessage: 'Fill it with what you like.' })}
         </p>
       </div>
       {followed && (
