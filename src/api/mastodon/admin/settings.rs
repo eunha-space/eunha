@@ -96,7 +96,6 @@ const KEYS: &[(&str, Kind)] = &[
     ("local_topic_feed_access", Kind::Text),
     ("remote_topic_feed_access", Kind::Text),
     ("landing_page", Kind::Text),
-    ("wrapstodon", Kind::Boolean),
     ("email_footer_text", Kind::Text),
 ];
 

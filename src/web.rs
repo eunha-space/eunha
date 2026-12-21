@@ -2,8 +2,6 @@
 //!
 //! Mastodon: app/controllers/custom_css_controller.rb
 //! Mastodon: app/controllers/robots_controller.rb
-//! Mastodon: app/controllers/wrapstodon_controller.rb
-//! Mastodon: app/views/wrapstodon/show.html.haml
 //! Mastodon: app/controllers/concerns/web_app_controller_concern.rb
 //! Mastodon: app/views/layouts/application.html.haml
 //! Mastodon: app/controllers/remote_accounts_controller.rb
@@ -29,7 +27,7 @@ use axum::{
     response::{Html, IntoResponse, Response},
 };
 
-use crate::{middleware::AuthenticatedUser, state::AppState};
+use crate::state::AppState;
 
 const DIST: &str = "frontend/dist";
 
@@ -57,12 +55,8 @@ async fn dist_html(path: &str) -> Option<String> {
     String::from_utf8(dist_file(path).await?.into_owned()).ok()
 }
 
-pub async fn serve(state: AppState, uri: Uri, viewer: Option<AuthenticatedUser>) -> Response {
+pub async fn serve(state: AppState, uri: Uri) -> Response {
     let path = uri.path().trim_start_matches('/');
-
-    if let Some((username, year, share_key)) = wrapstodon_path(path) {
-        return wrapstodon(&state, viewer.as_ref(), username, year, share_key).await;
-    }
 
     // `CustomCssController`, at both of Mastodon's paths.
     if path == "custom.css" || (path.starts_with("css/") && path.ends_with(".css")) {
@@ -799,115 +793,6 @@ fn with_icons(html: &str, links: &str, keep_svg: bool) -> String {
     html
 }
 
-/// `/@:account_username/wrapstodon/:year/:share_key`, Mastodon's
-/// `public_wrapstodon` route.
-fn wrapstodon_path(path: &str) -> Option<(&str, &str, &str)> {
-    let rest = path.strip_prefix('@')?;
-    let mut segments = rest.split('/');
-    let (username, literal, year, share_key) = (
-        segments.next()?,
-        segments.next()?,
-        segments.next()?,
-        segments.next()?,
-    );
-    (segments.next().is_none()
-        && literal == "wrapstodon"
-        && ![username, year, share_key].iter().any(|s| s.is_empty()))
-    .then_some((username, year, share_key))
-}
-
-/// `WrapstodonController#show`: the web app, carrying the report as
-/// `wrapstodon/show` does, for anyone with the link. A refusal is the web app
-/// too, under the refusal's status, for the page to say so.
-async fn wrapstodon(
-    state: &AppState,
-    viewer: Option<&AuthenticatedUser>,
-    username: &str,
-    year: &str,
-    share_key: &str,
-) -> Response {
-    use crate::api::mastodon::annual_reports::{shared, Shared};
-
-    let found = match shared(state, viewer, username, year, share_key).await {
-        Ok(found) => found,
-        Err(error) => return error.into_response(),
-    };
-    let mut response = match found {
-        Shared::SignInRequired => serve_index(state).await,
-        Shared::NotFound => with_status(serve_index(state).await, StatusCode::NOT_FOUND),
-        // `expires_in(3.minutes, public: true)`.
-        Shared::Gone => with_cache(
-            with_status(serve_index(state).await, StatusCode::GONE),
-            "max-age=180, public",
-        ),
-        Shared::Suspended => with_cache(
-            with_status(serve_index(state).await, StatusCode::FORBIDDEN),
-            "max-age=180, public",
-        ),
-        Shared::Found(report) => {
-            let site_title = crate::settings::site_title(state).await;
-            let page = wrapstodon_page(state, &site_title, &report);
-            let response = serve_page(state, page).await;
-            // `expires_in 10.minutes, public: true if current_account.nil?`.
-            if viewer.is_some_and(|v| v.user_id.is_some()) {
-                with_cache(response, "private, no-store")
-            } else {
-                with_cache(response, "max-age=600, public")
-            }
-        }
-    };
-    // `vary_by 'Accept, Accept-Language, Cookie'`.
-    response.headers_mut().insert(
-        header::VARY,
-        HeaderValue::from_static("Accept, Accept-Language, Cookie"),
-    );
-    response
-}
-
-/// `wrapstodon/show`: its title, `noindex`, the OpenGraph tags, and the
-/// report in `#wrapstodon-data`.
-fn wrapstodon_page(
-    state: &AppState,
-    site_title: &str,
-    report: &crate::api::mastodon::annual_reports::SharedReport,
-) -> Page {
-    let account = &report.account;
-    // `display_name(account)`.
-    let name = Some(account.display_name.as_str())
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or(&account.username);
-    let title = format!("Wrapstodon {} for {name}", report.year);
-    let description = format!("See how {name} used Mastodon this year!");
-    let meta = |attribute: &str, key: &str, content: &str| {
-        format!(
-            r#"<meta {attribute}="{}" content="{}" />"#,
-            escape_html_attribute(key),
-            escape_html_attribute(content)
-        )
-    };
-    let mut head = String::new();
-    head.push_str(&meta("name", "robots", "noindex, noarchive"));
-    head.push_str(&meta("property", "og:site_name", site_title));
-    head.push_str(&meta("property", "og:type", "article"));
-    head.push_str(&meta("property", "og:title", &title));
-    // `acct(@account)[1..]`.
-    head.push_str(&meta(
-        "property",
-        "profile:username",
-        &format!("{}@{}", account.username, state.instance.local_domain),
-    ));
-    head.push_str(&meta("name", "description", &description));
-    head.push_str(&meta("property", "og:description", &description));
-    Page {
-        title: Some(title),
-        head,
-        body: format!(
-            r#"<script type="application/json" id="wrapstodon-data">{}</script>"#,
-            json_escape(&report.payload.to_string())
-        ),
-    }
-}
-
 fn with_status(mut response: Response, status: StatusCode) -> Response {
     *response.status_mut() = status;
     response
@@ -992,23 +877,6 @@ mod tests {
         assert!(html.contains(r#"href="https://media.example/favicon/32.png?a&amp;b""#));
         assert!(html.contains(r#"href="https://media.example/app_icon/1024.png""#));
         assert!(html.find("app_icon/1024").unwrap() < html.find("<title>").unwrap());
-    }
-
-    #[test]
-    fn wrapstodon_path_is_mastodons_route() {
-        assert_eq!(
-            super::wrapstodon_path("@alice/wrapstodon/2025/0123abcd"),
-            Some(("alice", "2025", "0123abcd"))
-        );
-        for path in [
-            "@alice/wrapstodon/2025",
-            "@alice/wrapstodon/2025/key/more",
-            "@alice/wrapped/2025/key",
-            "alice/wrapstodon/2025/key",
-            "@alice/wrapstodon//key",
-        ] {
-            assert_eq!(super::wrapstodon_path(path), None, "{path}");
-        }
     }
 
     #[test]

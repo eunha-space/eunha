@@ -7,7 +7,6 @@
 pub mod accounts;
 pub mod admin;
 pub mod announcements;
-pub mod annual_reports;
 pub mod async_refreshes;
 pub mod bookmarks;
 pub mod collections;
@@ -1270,27 +1269,6 @@ pub fn router() -> Router {
         .route(
             "/api/v1_alpha/async_refreshes/{id}",
             get(async_refreshes::show_async_refresh),
-        )
-        // Annual reports
-        .route(
-            "/api/v1/annual_reports",
-            get(annual_reports::list_annual_reports),
-        )
-        .route(
-            "/api/v1/annual_reports/{year}",
-            get(annual_reports::get_annual_report),
-        )
-        .route(
-            "/api/v1/annual_reports/{year}/read",
-            post(annual_reports::read_annual_report),
-        )
-        .route(
-            "/api/v1/annual_reports/{year}/generate",
-            post(annual_reports::generate_annual_report),
-        )
-        .route(
-            "/api/v1/annual_reports/{year}/state",
-            get(annual_reports::get_annual_report_state),
         )
         // Scheduled statuses
         .route(

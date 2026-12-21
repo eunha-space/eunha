@@ -1419,7 +1419,6 @@ mod tests {
             "@a.b",
             "@alice/nope",
             "@alice/123/nope",
-            "@alice/wrapstodon/2025/key",
             "tags/",
             "explore",
         ] {

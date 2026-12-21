@@ -1033,7 +1033,6 @@ pub fn requires_user(method: &axum::http::Method, path: &str) -> bool {
     if matches!(
         first,
         "announcements"
-            | "annual_reports"
             | "async_refreshes"
             | "blocks"
             | "bookmarks"

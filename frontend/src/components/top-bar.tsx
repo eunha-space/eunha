@@ -21,7 +21,6 @@ import {
   Mail,
   Menu,
   MoreHorizontal,
-  Orbit,
   PenLine,
   Plus,
   Search,
@@ -40,7 +39,6 @@ import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, logoutAll, switchAccount } from '../auth.ts'
 import { clearMe, getMeAccount, loadMe, type MeAccount } from '../me.ts'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
-import { Badge as UiBadge } from '@/components/ui/badge.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import {
   AlertDialog,
@@ -67,7 +65,6 @@ import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useAvailableInvites } from '../hooks/use-available-invites.ts'
 import { useUnreadConversations } from '../hooks/use-unread-conversations.ts'
 import { useHasScheduled } from '../hooks/use-has-scheduled.ts'
-import { useAnnualReportYear } from '../hooks/use-annual-report-entry.ts'
 import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
 import { useUnreadNotifications } from '../hooks/use-unread-notifications.ts'
 import { useFeedShortcuts, type FeedShortcuts } from '../hooks/use-feed-shortcuts.ts'
@@ -154,8 +151,6 @@ const messages = defineMessages({
   signInFailed: { id: 'eunha.account_menu.sign_in_failed', defaultMessage: 'Could not start sign-in' },
   profile: { id: 'eunha.account_menu.profile', defaultMessage: 'Profile' },
   settings: { id: 'tabs_bar.settings', defaultMessage: 'Settings' },
-  wrapstodon: { id: 'eunha.wrapstodon.title', defaultMessage: 'Wrapstodon {year}' },
-  wrapstodonBadge: { id: 'annual_report.nav_item.badge', defaultMessage: 'New' },
   signOutOf: { id: 'eunha.account_menu.sign_out_of', defaultMessage: 'Sign out @{acct}' },
   signOutAll: { id: 'eunha.account_menu.sign_out_all', defaultMessage: 'Sign out of all accounts' },
   signOutTitle: { id: 'eunha.sign_out.title', defaultMessage: 'Sign out @{acct}?' },
@@ -680,9 +675,6 @@ function AccountMenuItems({
   onNavigate?: () => void
 }) {
   const intl = useIntl()
-  // Mastodon's `AnnualReportMenuItem` (#42256): this year's Wrapstodon,
-  // while there is one the member can have.
-  const wrapstodonYear = useAnnualReportYear(getToken())
   return (
     <>
       <div className="account-menu-header mb-1.5 border-b px-2 pt-1.5 pb-2.5">
@@ -700,14 +692,6 @@ function AccountMenuItems({
       <DropdownMenuItem render={<Link to="/settings" onClick={onNavigate} />}>
         <Settings /> <FormattedMessage {...messages.settings} />
       </DropdownMenuItem>
-      {wrapstodonYear !== null && (
-        <DropdownMenuItem render={<Link to={`/wrapstodon/${wrapstodonYear}`} onClick={onNavigate} />}>
-          <Orbit /> <FormattedMessage {...messages.wrapstodon} values={{ year: wrapstodonYear }} />
-          <UiBadge variant="secondary" className="ml-auto">
-            <FormattedMessage {...messages.wrapstodonBadge} />
-          </UiBadge>
-        </DropdownMenuItem>
-      )}
       <DropdownMenuSeparator />
       <ThemeMenuRow />
       <LanguageSubmenu />
@@ -849,7 +833,6 @@ function DrawerAccountPanel({
 }) {
   const intl = useIntl()
   const t = intl.formatMessage
-  const wrapstodonYear = useAnnualReportYear(getToken())
   const avatar = useAnimatedImage(
     account.avatarStatic === undefined ? null : account.avatar,
     account.avatarStatic,
@@ -892,13 +875,6 @@ function DrawerAccountPanel({
           <SidebarMenu>
             {row(`/@${account.acct}`, <CircleUser />, t(messages.profile))}
             {row('/settings', <Settings />, t(messages.settings))}
-            {wrapstodonYear !== null &&
-              row(
-                `/wrapstodon/${wrapstodonYear}`,
-                <Orbit />,
-                t(messages.wrapstodon, { year: wrapstodonYear }),
-                <UiBadge variant="secondary" className="ml-auto">{t(messages.wrapstodonBadge)}</UiBadge>,
-              )}
             <SidebarMenuItem className="flex h-11 items-center gap-4 px-3 text-base [&>svg]:size-5">
               <SunMoon aria-hidden />
               <span className="flex-1">{t(messages.theme)}</span>

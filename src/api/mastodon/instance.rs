@@ -552,7 +552,7 @@ pub async fn get_instance_v2(
         rules: crate::moderation::rules::serialize(&state, None).await?,
         // `Mastodon::Version.api_versions`.
         api_versions: serde_json::json!({ "mastodon": 12 }),
-        wrapstodon: super::annual_reports::current_campaign(&state).await,
+        wrapstodon: None,
     }))
 }
 

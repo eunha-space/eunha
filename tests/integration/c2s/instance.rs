@@ -112,25 +112,15 @@ async fn test_instance_v2() {
             ctx.domain
         ))
     );
-    // `AnnualReport.current_campaign`: the year from 10 December, while the
-    // `wrapstodon` setting is on.
-    let now = chrono::Utc::now();
-    use chrono::Datelike;
-    let campaign = if now.month() == 12 && now.day() >= 10 {
-        json!(now.year())
-    } else {
-        Value::Null
-    };
-    assert_eq!(body["wrapstodon"], campaign);
-    crate::helpers::set_setting(&ctx.db, "wrapstodon", "false").await;
-    let body: Value = ctx
-        .api
-        .get("/api/v2/instance", None)
-        .await
-        .json()
-        .await
-        .unwrap();
+    // eunha has no Wrapstodon (divergences.toml, `no-wrapstodon`): never a
+    // campaign, and no annual reports API.
     assert_eq!(body["wrapstodon"], Value::Null);
+    assert!(body.as_object().unwrap().contains_key("wrapstodon"));
+    let resp = ctx
+        .api
+        .get("/api/v1/annual_reports", Some(&ctx.alice_token))
+        .await;
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
 }
 
 /// The pictures the instance API names when nothing was uploaded are served

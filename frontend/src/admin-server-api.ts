@@ -85,7 +85,6 @@ export interface AdminSettings {
   local_topic_feed_access: string
   remote_topic_feed_access: string
   landing_page: string
-  wrapstodon: boolean
   email_footer_text: string
 }
 

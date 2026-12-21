@@ -172,10 +172,6 @@ async fn unrouted(state: state::AppState, req: Request) -> axum::response::Respo
         response.extensions_mut().insert(rate_limit::Unrouted);
         response
     } else {
-        let viewer = req
-            .extensions()
-            .get::<middleware::AuthenticatedUser>()
-            .cloned();
-        web::serve(state, uri, viewer).await
+        web::serve(state, uri).await
     }
 }

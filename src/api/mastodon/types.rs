@@ -329,7 +329,8 @@ pub struct InstanceV2 {
     pub contact: InstanceContact,
     pub rules: Vec<Rule>,
     pub api_versions: serde_json::Value,
-    /// `AnnualReport.current_campaign`.
+    /// `AnnualReport.current_campaign`, which is never on: eunha has no
+    /// Wrapstodon (divergences.toml, `no-wrapstodon`).
     pub wrapstodon: Option<i32>,
 }
 

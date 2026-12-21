@@ -5,7 +5,6 @@ mod admin;
 mod admin_digest;
 mod aggregate_reblogs;
 mod announcements;
-mod annual_reports;
 mod apps;
 mod async_refreshes;
 mod blocks;

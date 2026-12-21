@@ -45,8 +45,7 @@ pub fn default(var: &str) -> Value {
         | "peers_api_enabled"
         | "activity_api_enabled"
         | "profile_directory"
-        | "show_staff_badge"
-        | "wrapstodon" => Value::from(true),
+        | "show_staff_badge" => Value::from(true),
         "trendable_by_default"
         | "require_invite_text"
         | "noindex"

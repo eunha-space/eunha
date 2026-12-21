@@ -612,66 +612,6 @@ test('a decided appeal names who handled it', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'bob', exact: true })).toHaveAttribute('href', '/admin/accounts/4')
 })
 
-// Mastodon #42256: the account menu offers this year's Wrapstodon, and its
-// page builds the report and then shows it.
-test('a member builds their Wrapstodon from the account menu', async ({ page }) => {
-  await signIn(page, 1 << 16)
-  await page.route('**/api/v2/instance', (r) =>
-    r.fulfill({
-      json: {
-        domain: 'community.example', title: 'Community', icon: [], registrations: { enabled: false },
-        configuration: { timelines_access: { live_feeds: { local: 'public', remote: 'public' } } },
-        wrapstodon: 2026,
-      },
-    }),
-  )
-  let state = 'eligible'
-  await page.route('**/api/v1/annual_reports/2026/state', (r) => r.fulfill({ json: { state } }))
-  await page.route('**/api/v1/annual_reports/2026/generate', (r) => {
-    state = 'available'
-    return r.fulfill({ status: 202, body: '' })
-  })
-  await page.route('**/api/v1/annual_reports/2026', (r) =>
-    r.fulfill({
-      json: {
-        annual_reports: [{
-          year: 2026,
-          account_id: '1',
-          share_url: null,
-          schema_version: 2,
-          data: { archetype: 'oracle', time_series: [], top_hashtags: [], top_statuses: {} },
-        }],
-        accounts: [account('1', 'alice')],
-        statuses: [],
-      },
-    }),
-  )
-  await page.goto('/')
-  await page.locator('aside').getByRole('button', { name: 'Account menu' }).click()
-  await page.getByRole('menuitem', { name: /Wrapstodon 2026/ }).click()
-  await expect(page).toHaveURL(/\/wrapstodon\/2026$/)
-  await page.getByRole('button', { name: 'Build my Wrapstodon' }).click()
-  await expect(page.getByText('The Oracle')).toBeVisible()
-})
-
-test('the account menu leaves Wrapstodon out for an ineligible member', async ({ page }) => {
-  await signIn(page, 1 << 16)
-  await page.route('**/api/v2/instance', (r) =>
-    r.fulfill({
-      json: {
-        domain: 'community.example', title: 'Community', icon: [], registrations: { enabled: false },
-        configuration: { timelines_access: { live_feeds: { local: 'public', remote: 'public' } } },
-        wrapstodon: 2026,
-      },
-    }),
-  )
-  await page.route('**/api/v1/annual_reports/2026/state', (r) => r.fulfill({ json: { state: 'ineligible' } }))
-  await page.goto('/')
-  await page.locator('aside').getByRole('button', { name: 'Account menu' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: /Wrapstodon/ })).toHaveCount(0)
-})
-
 // On an iPhone a focused text field brings up the keyboard over half the
 // drawer, where a drag no longer scrolls the list: the drawer opens with
 // itself focused, and Tab goes on to Find a page.

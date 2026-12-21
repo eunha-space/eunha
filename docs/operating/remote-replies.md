@@ -111,17 +111,12 @@ Mastodon-Async-Refresh: id="…", retry=3, result_count=0
 and so does every response for the same thread while the walk runs, signed
 in or not. The client polls `GET /api/v1_alpha/async_refreshes/:id` (a user
 token with the `read` scope) until its `status` is `finished`;
-`result_count` counts the replies that were new. Generating an annual report
-(`POST /api/v1/annual_reports/:year/generate`) works the same way, with
-`retry=2` and no count, and `GET /api/v1/annual_reports/:year/state` answers
-`generating` with the header while it runs. As in Mastodon, a report is
-generated only for the current campaign (`AnnualReport.current_campaign`: the
-year, from 10 to 31 December while the `wrapstodon` setting is on); asked for
-any other year, or once the report exists, `generate` answers `{}`, and a year
-is `eligible` only during its campaign.
+`result_count` counts the replies that were new. Mastodon also refreshes
+annual reports this way; eunha has none (see
+[administration](./administration#annual-reports)).
 
-A refresh is a Redis hash, `context:{status_id}:refresh` or
-`wrapstodon:{account_id}:{year}`, kept in the coordination pool under the
+A refresh is a Redis hash, `context:{status_id}:refresh`, kept in the
+coordination pool under the
 instance's prefix. It lives a day while running and an hour once finished.
 A walk and the replies it queues are one batch (`worker_batch:{id}`, in
 the same pool, living an hour), and the refresh is finished when the last of

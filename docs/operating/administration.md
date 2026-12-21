@@ -316,7 +316,6 @@ in two `<meta>` elements, `directory-has-people` and
 | `welcome_email`                                                  | eunha's: send new users the welcome mail an hour after joining; off unless turned on             |
 | `opt_in_*`                                                       | the `optIn*` metadata in nodeinfo                                                                |
 | `media_cache_retention_period`, `content_cache_retention_period` | the daily vacuum, below                                                                          |
-| `wrapstodon`                                                     | annual reports, and `/api/v2/instance`'s `wrapstodon` from 10 to 31 December                     |
 | `bootstrap_timeline_accounts`                                    | follow suggestions (see [below](#follow-recommendations))                                        |
 | `local_suggestions_only`                                         | eunha's: no remote accounts in follow suggestions ([below](#follow-recommendations))             |
 | `noindex`                                                        | the default of each member's `noindex` (see [account security](./accounts))                      |
@@ -928,38 +927,11 @@ answers `503`.
 Annual reports
 --------------
 
-While the `wrapstodon` setting is on, from 10 to 31 December, members can
-generate a report of their year (`POST /api/v1/annual_reports/:year/generate`,
-see [remote replies](./remote-replies) for how the client waits for it). The
-report is Mastodon's schema 2, made from its sources over the posts whose ids
-fall in the year: an archetype from the counts of posts, replies, boosts and
-polls; the most boosted public or unlisted post that has stats (the most
-favourited and most replied are left empty, as Mastodon leaves them); the
-posts of the year and the follows made in it; and the hashtag used most, more
-than once, by its display name. The API answers with the report's accounts
-(for schema 2, its owner; for a Mastodon 2024 report, the accounts it names)
-and its posts. Reports eunha made before migration 033 were labelled schema 1;
-see [migrations](./migrations). Each report gets a random share key, and the
-API's `share_url` is the page that shows it to anyone with the link, at
-Mastodon's address:
-`https://<domain>/@<username>/wrapstodon/<year>/<share_key>`. A report imported
-without a share key has no `share_url`.
-
-In the web client, the account menu offers **Wrapstodon** and the year while
-there is a campaign and the member is not ineligible for it, as Mastodon's
-navigation does again since 5.0.1 (#42256). It leads to `/wrapstodon/<year>`,
-where an eligible member builds the report, waits while it is generated, and
-then reads it as the shared page draws it.
-
-The page is the web app, carrying the report as Mastodon's does: in a
-`<script id="wrapstodon-data">` holding the same JSON as the annual reports
-API, serialized for no viewer, with the instance's `domain`. It is marked
-`noindex` and cached publicly for ten minutes. A wrong share key, year or
-account, or an account that is unconfirmed or awaiting approval, is a `404`; a
-suspended account is a `403` while the suspension can be undone and a `410`
-once it cannot. eunha's web app draws the report its own way; what that changes
-from Mastodon's page, and what limited federation mode does to it, is recorded
-as the `shared-wrapstodon-page` divergence.
+eunha has no Wrapstodon, Mastodon's annual reports: there is no `wrapstodon`
+setting, `/api/v2/instance` always gives `wrapstodon` as `null`, and
+`/api/v1/annual_reports` is not found, nor is any shared report page. Reports in
+an imported database stay in `generated_annual_reports`, unread, and go with
+their account when it is deleted. This is the `no-wrapstodon` divergence.
 
 
 Custom emoji
