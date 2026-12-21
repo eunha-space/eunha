@@ -12,6 +12,7 @@ import { NewPostsButton } from '@/components/new-posts-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
+import { HomeWelcome } from '@/components/home-welcome.tsx'
 import { useArrivedIds, useTurnedOn } from '@/lib/motion.ts'
 import { useReadingPreferences } from '@/reading-preferences.ts'
 import { t } from '@/i18n.tsx'
@@ -172,9 +173,12 @@ export function StatusFeed({
           })}
         </TimelineStack>
       )}
-      {statuses?.length === 0 && (
-        <p className="text-muted-foreground text-sm">{EMPTY[kind]}</p>
-      )}
+      {statuses?.length === 0 &&
+        (kind === 'home' && token ? (
+          <HomeWelcome token={token} onShowPosts={feed.reload} />
+        ) : (
+          <p className="text-muted-foreground text-sm">{EMPTY[kind]}</p>
+        ))}
       <InfiniteScroll
         onLoadMore={feed.loadMore}
         loading={feed.loadingMore}

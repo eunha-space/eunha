@@ -3019,6 +3019,28 @@ since = "5.0.0"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "empty-home-suggests-follows"
+kind = "behaviour"
+summary = "An empty home timeline suggests people to follow in place"
+mastodon = """
+A new account's first visit to the web client is sent to `/start`, the \
+onboarding page of follow suggestions; after that, an empty home timeline \
+says only that it is empty."""
+eunha = """
+There is no follow step at `/start`. Whenever a member's home timeline is \
+empty, it shows **Follow people to get started** with the member's follow \
+suggestions, links to the local timeline and Explore, and, once someone is \
+followed, a button that loads the timeline again."""
+why = """
+A member who signs up through a single sign-on provider never passes \
+eunha's onboarding, and on a phone there is no sidebar of suggestions, so \
+the first page a new member saw was blank. An empty timeline is the moment \
+to suggest people, whenever it comes."""
+evidence = "frontend/e2e/home-welcome.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "people-for-visitors"
 kind = "addition"
 summary = "Explore's People tab has the local profile directory, for visitors and members"

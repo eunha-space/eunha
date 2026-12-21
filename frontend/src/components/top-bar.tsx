@@ -202,6 +202,14 @@ function canViewFederated(signedIn: boolean, account: MeAccount | null): boolean
 }
 
 /**
+ * Whether the local timeline is open to a member whatever their role, for
+ * the places outside the rail that point to it.
+ */
+export function localFeedOpenToMembers(): boolean {
+  return canViewFeed(true, null, liveFeedAccess().local)
+}
+
+/**
  * `local_live_feed_access` and `remote_live_feed_access`, from the instance
  * the top bar last loaded.
  */

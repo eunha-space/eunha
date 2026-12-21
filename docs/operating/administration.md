@@ -203,6 +203,15 @@ blocks or mutes. A new member who follows no one may have no suggestions
 yet, so the empty list links to the directory. Mastodon's web client offers
 members no directory from Explore, and its `/directory` page redirects here.
 
+A member's empty home timeline shows the same suggestions in its place,
+under **Follow people to get started**, with links to the local timeline
+(when members may read it) and Explore. It is what a new member sees on
+their first sign-in, single sign-on included, and on a phone, which has no
+sidebar. Following someone there brings a button that loads the timeline
+again, since the server merges the posts of someone newly followed without
+telling the stream. Mastodon instead sends a new account to `/start`, an
+onboarding page of suggestions, once.
+
 Signed out, the People tab is the directory alone, at either address;
 Mastodon has no People tab for visitors. The directory lists only
 discoverable accounts, so those are the people a visitor sees, and a member
