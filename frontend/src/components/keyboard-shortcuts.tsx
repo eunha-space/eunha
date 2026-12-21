@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input.tsx'
 import { Kbd, KbdGroup } from '@/components/ui/kbd.tsx'
 import { POST_SELECTOR, shortcutsOf, type PostShortcuts } from '@/lib/post-shortcuts.ts'
 import { refreshPage } from '@/lib/refresh.ts'
+import { shortcutKey } from '@/lib/shortcut-key.ts'
 import { t } from '@/i18n.tsx'
 
 // The web client's keyboard shortcuts, X's (the `web-keyboard-shortcuts`
@@ -24,6 +25,8 @@ import { t } from '@/i18n.tsx'
 // a two-key jump to another page. Nothing here runs while a dialog, menu or
 // the composer is open, or with Command, Control or Alt held, so the
 // browser's own shortcuts and those of whatever is open keep their keys.
+// Keys are read by `shortcutKey`, so they work under a Hangul or other
+// non-Latin input source too.
 
 // The composer sends on Command-Enter on Apple's systems, Control-Enter
 // elsewhere.
@@ -108,7 +111,7 @@ export function KeyboardShortcuts() {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return
       if (editable(event.target) || overlaid()) return
-      const key = event.key
+      const key = shortcutKey(event)
       const member = !!getToken()
       const handled = (() => {
         if (chord.current && Date.now() - chord.current < CHORD_MS) {

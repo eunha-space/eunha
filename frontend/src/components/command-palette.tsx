@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/command.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
 import { onOpenCommandPalette } from '@/lib/command-palette.ts'
+import { shortcutKey } from '@/lib/shortcut-key.ts'
 import { t } from '@/i18n.tsx'
 
 // The Cmd K palette (Ctrl K off Apple's systems): one box that jumps to a
@@ -119,7 +120,7 @@ export function CommandPalette() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'k' || !(apple ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey) return
+      if (shortcutKey(event).toLowerCase() !== 'k' || !(apple ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey) return
       if (event.isComposing) return
       event.preventDefault()
       setOpen((now) => !now)

@@ -10,6 +10,11 @@ dialog, a menu or the composer is open, or with Command, Control or Alt held,
 so the browser's own shortcuts keep their keys and typing is never taken for a
 command.
 
+Keys work under any input source, not only English. With 두벌식 Hangul,
+Cyrillic, kana or another layout whose keys are not Latin letters, a shortcut
+is the key at the same place on a US keyboard: **ㅓ** is **J** and **ㅎ ㅜ** is
+**G N**. A Latin layout such as Dvorak or AZERTY keeps its own letters.
+
 
 Actions
 -------

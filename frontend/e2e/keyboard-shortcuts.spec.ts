@@ -122,3 +122,22 @@ test('question mark lists the shortcuts', async ({ page }) => {
   await page.keyboard.press('n')
   await expect(page.getByRole('heading', { name: 'New post' })).toHaveCount(0)
 })
+
+test('keys work under a Hangul input source', async ({ page }) => {
+  await home(page)
+  // 두벌식 puts ㅓ on J, ㅎ on G and ㅜ on N; an input method may also hold a
+  // key back as Process.
+  const press = (key: string, code: string, shiftKey = false) =>
+    page.evaluate(
+      ([key, code, shiftKey]) =>
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key, code, shiftKey, bubbles: true, cancelable: true })),
+      [key, code, shiftKey] as const,
+    )
+  await press('ㅓ', 'KeyJ')
+  await expect(card(page, 'first post')).toBeFocused()
+  await press('Process', 'KeyJ')
+  await expect(card(page, 'second post')).toBeFocused()
+  await press('ㅎ', 'KeyG')
+  await press('ㅜ', 'KeyN')
+  await expect(page).toHaveURL(/\/notifications$/)
+})
