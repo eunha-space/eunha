@@ -24,8 +24,10 @@ Actions
 | **.**       | Loads new posts: reloads the page in place   |
 | **?**       | Lists the shortcuts                          |
 
-**N**, **M**, **/** and **I** need a signed-in member. The composer takes the
-caret as it opens, except on a touch screen.
+**N**, **M**, **/** and **I** need a signed-in member. The composer window
+takes the caret as it opens, on a touch screen too, where it fills the screen
+and the keyboard comes up with it; the composer on the share page does not
+take it there.
 
 **⌘ K** is **Ctrl K** off Apple's systems, and unlike the other keys it works
 with the caret in a text field too.

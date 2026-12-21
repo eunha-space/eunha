@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -27,6 +28,7 @@ import { useMentionAutocomplete } from '../hooks/use-mention-autocomplete.ts'
 import { useEmojiAutocomplete } from '../hooks/use-emoji-autocomplete.ts'
 import { insertShortcode, insertUnicodeEmoji } from '../hooks/use-custom-emojis.ts'
 import { useAnimatedImage } from '../hooks/use-animated-image.ts'
+import { useIsMobile } from '../hooks/use-mobile.ts'
 import { useReadingPreferences } from '../reading-preferences.ts'
 import { EmojiPicker, type PickedEmoji } from '@/components/emoji-picker.tsx'
 import type { AnyEmoji } from '@/lib/emoji-search.ts'
@@ -189,6 +191,20 @@ export function Compose({
   const [text, setText] = useState(initialText)
   const [caret, setCaret] = useState(initialText.length)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const isMobile = useIsMobile()
+  // Puts the caret in the field at `at`. The focus is given at once, while
+  // the tap that opened the composer is still being handled, as a phone
+  // raises its keyboard only for a focus given then; the caret is placed a
+  // frame later, once the field holds the text it was seeded with.
+  const focusAt = (at: number) => {
+    const el = textareaRef.current
+    if (!el) return
+    el.focus({ preventScroll: true })
+    requestAnimationFrame(() => {
+      const field = textareaRef.current
+      if (field && field === document.activeElement) field.setSelectionRange(at, at)
+    })
+  }
   // Mastodon's `quoteCompose`: quoting a followers-only post (only ever your
   // own) keeps the quote among the same followers.
   const quoteFloor = quoteOf?.visibility === 'private' ? 'private' : undefined
@@ -287,51 +303,37 @@ export function Compose({
   // When a reply is opened, prefill the composer with the conversation's
   // handles (like Mastodon's COMPOSE_REPLY) and park the caret after them so
   // the user types their message after the mentions.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!replyTo) return
     const seed = statusToTextMentions(replyTo, getMeId())
     setText(seed)
     setCaret(seed.length)
-    requestAnimationFrame(() => {
-      const el = textareaRef.current
-      if (!el) return
-      el.focus()
-      el.setSelectionRange(seed.length, seed.length)
-    })
+    focusAt(seed.length)
     // Reseed only when the reply target changes, never on each keystroke.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replyTo?.id])
 
   // A message opened against a person starts with their handle, the same way a
   // reply starts with the thread's. Upstream calls this `directCompose`.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!messageTo) return
     const seed = `@${messageTo.acct} `
     setText(seed)
     setCaret(seed.length)
-    requestAnimationFrame(() => {
-      const el = textareaRef.current
-      if (!el) return
-      el.focus()
-      el.setSelectionRange(seed.length, seed.length)
-    })
+    focusAt(seed.length)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messageTo?.id])
 
   // A draft that starts with text, such as a mention from a profile, is
   // written after it. An empty one takes the caret too, so a post opened
   // with N (`KeyboardShortcuts`) or the New post button can be typed at
-  // once, as Mastodon's composer is; on a touch screen only one with text,
-  // which would otherwise throw the keyboard up over the page.
-  useEffect(() => {
+  // once, as Mastodon's composer is. On a touch screen so does the window,
+  // which fills the screen anyway; an empty composer on a page (Share's)
+  // does not, as the keyboard would come up over the page.
+  useLayoutEffect(() => {
     if (replyTo || messageTo) return
-    if (!initialText && window.matchMedia?.('(pointer: coarse)').matches) return
-    requestAnimationFrame(() => {
-      const el = textareaRef.current
-      if (!el) return
-      el.focus()
-      el.setSelectionRange(initialText.length, initialText.length)
-    })
+    if (!initialText && framed && window.matchMedia?.('(pointer: coarse)').matches) return
+    focusAt(initialText.length)
     // Once, when the composer opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -798,8 +800,12 @@ export function Compose({
             </button>
           </p>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        {/* One row: the tools on the left, the count and the button on the
+            right. On a phone the tools scroll sideways rather than wrap,
+            which left the count and the button alone on a line of their
+            own. */}
+        <div className="flex items-center gap-2">
+          <div className="-mx-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1 [scrollbar-width:none] md:gap-2">
             <Button
               type="button"
               variant="ghost"
@@ -816,7 +822,7 @@ export function Compose({
               onClick={() => setPoll({ options: ['', ''], expiresIn: 86400, multiple: false })}>
               <ChartBar />
             </Button>
-            <PostLanguagePicker value={language} onChange={setLanguageOverride} disabled={busy} />
+            <PostLanguagePicker value={language} onChange={setLanguageOverride} disabled={busy} compact={isMobile} />
             <ComposeSchedule value={scheduledAt} onChange={setScheduledAt} disabled={busy} />
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -864,14 +870,14 @@ export function Compose({
               </DropdownMenuContent>
             </DropdownMenu>
             {uploading && (
-              <span className="text-muted-foreground motion-safe:animate-pulse text-xs">
+              <span className="text-muted-foreground motion-safe:animate-pulse text-xs whitespace-nowrap">
                 {t({ id: 'eunha.compose.uploading', defaultMessage: 'Uploading…' })}
               </span>
             )}
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <span aria-label={t({ id: 'eunha.compose.post_character_count', defaultMessage: 'Post character count' })} className={cn(
-              'text-muted-foreground text-xs tabular-nums', postLength > maxPostLength && 'text-destructive',
+              'text-muted-foreground text-xs whitespace-nowrap tabular-nums', postLength > maxPostLength && 'text-destructive',
             )}>
               {postLength}/{maxPostLength}
             </span>

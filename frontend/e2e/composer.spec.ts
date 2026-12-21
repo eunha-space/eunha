@@ -529,3 +529,27 @@ test('the composer previews the card a link will get, and drops it for media', a
   })
   await expect(preview).toBeHidden()
 })
+
+// On a phone the window fills the screen: it takes the caret as it opens, so
+// the keyboard comes up, and its tools, count and button keep to one row.
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 393, height: 740 }, hasTouch: true, isMobile: true })
+
+  test('the composer takes the caret and keeps its toolbar to one row', async ({ page }) => {
+    await signedIn(page)
+    await page.goto('/')
+    await page.getByRole('button', { name: 'New post', exact: true }).first().click()
+    await expect(page.getByPlaceholder('What would you like to say?')).toBeFocused()
+    await page.getByPlaceholder('What would you like to say?').fill('x'.repeat(1234))
+
+    const count = page.getByLabel('Post character count')
+    await expect(count).toHaveText('1234/500')
+    const box = (await count.boundingBox())!
+    const media = (await page.getByRole('button', { name: 'Add media' }).boundingBox())!
+    const publish = (await page.getByRole('button', { name: 'Publish' }).boundingBox())!
+    // One line of text, on the row the tools are on.
+    expect(box.height).toBeLessThan(24)
+    expect(Math.abs(box.y + box.height / 2 - (media.y + media.height / 2))).toBeLessThan(4)
+    expect(Math.abs(publish.y + publish.height / 2 - (media.y + media.height / 2))).toBeLessThan(4)
+  })
+})
