@@ -1243,7 +1243,6 @@
   "eunha.notifications.unknown_type": "{name} · {type}",
   "eunha.notifications.you_have_blocked_removing": "You have blocked {targetName}, removing {lost}.",
   "eunha.onboarding.discoverable_hint": "When you opt in to discoverability, your posts may appear in search results and trending, your profile may be suggested to people with similar interests to you, and others may feature you in their collections.",
-  "eunha.panes.federated": "Federated",
   "eunha.poll.closed_suffix": "· closed",
   "eunha.poll.ends": "· ends {date}",
   "eunha.post_content.read_more": "Read more",

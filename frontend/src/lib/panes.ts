@@ -19,7 +19,7 @@ export const PANES: { id: PaneId; title: string }[] = [
   { id: 'home', get title() { return t({ id: 'account.following', defaultMessage: 'Following' }) } },
   { id: 'notifications', get title() { return t({ id: 'column.notifications', defaultMessage: 'Notifications' }) } },
   { id: 'local', get title() { return t({ id: 'firehose.local', defaultMessage: 'This server' }) } },
-  { id: 'public', get title() { return t({ id: 'eunha.panes.federated', defaultMessage: 'Federated' }) } },
+  { id: 'public', get title() { return t({ id: 'eunha.navigation.other_servers', defaultMessage: 'Other servers' }) } },
   { id: 'messages', get title() { return t({ id: 'tabs_bar.messages', defaultMessage: 'Messages' }) } },
 ]
 
