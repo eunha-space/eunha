@@ -21,7 +21,7 @@ Tags
 ----
 
  -  `main` and `latest`: the most recent successful build of `main`.
- -  `v*`: the full Git tag, for example `v0.2.0`.
+ -  `v*`: the full Git tag, for example `v0.1.0`.
  -  `sha-<full-commit-sha>`: the source revision for each published build.
  -  Manual runs on other branches publish a normalized branch tag and SHA tag,
     leaving `latest` unchanged.

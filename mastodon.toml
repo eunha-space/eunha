@@ -3,7 +3,7 @@
 # This file is the single source of truth for the "which Mastodon are we?"
 # question. Three things are kept in sync with it:
 #
-#   * `Cargo.toml`'s version build metadata (`0.2.0+mastodon.5.0.4`), which
+#   * `Cargo.toml`'s version build metadata (`0.1.0+mastodon.5.0.4`), which
 #     build.rs verifies against this file — a mismatch fails the build.
 #   * `migrations/`, which must reproduce this release's schema exactly.
 #   * The version string reported by `/api/v1/instance`, `/api/v2/instance`
