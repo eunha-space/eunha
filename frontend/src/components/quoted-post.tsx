@@ -18,6 +18,7 @@ import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { useReadingPreferences } from '../reading-preferences.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
+import { handle } from '@/lib/handle.ts'
 
 // A quote that isn't accepted shows a status message in place of the embedded
 // post. Copy mirrors Mastodon's web client (quote.tsx): pending quotes stay
@@ -462,7 +463,7 @@ export function QuotedPost({
           className="text-foreground truncate font-semibold"
         />
         <span className="text-muted-foreground truncate">
-          @{status.account.acct}
+          {handle(status.account.acct)}
         </span>
         {linked && (
           <Link

@@ -18,7 +18,7 @@ import {
   Flag,
   Quote,
   Repeat2,
-  Reply,
+  MessageCircle,
   Star,
   Trash2,
   Languages,
@@ -98,6 +98,7 @@ import { usePostShortcuts } from '@/lib/post-shortcuts.ts'
 import { useTagFollow } from '../hooks/use-tag-follow.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
+import { fullAcct, handle } from '@/lib/handle.ts'
 
 function TagFollowItem({ name, token }: { name: string; token: string }) {
   const { following, disabled, toggle } = useTagFollow(name, token)
@@ -203,8 +204,8 @@ function RelationshipItems({
       update(await setMute(author.id, token, muting))
       toast.success(
         muting
-          ? t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: author.acct })
-          : t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: author.acct }),
+          ? t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: fullAcct(author.acct) })
+          : t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: fullAcct(author.acct) }),
       )
     } catch (e) {
       toast.error(errorMessage(e))
@@ -727,7 +728,7 @@ export function StatusCard({
     if (!token || isOwn) return
     try {
       rememberRelationship(await setMute(status.account.id, token, true))
-      toast.success(t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: status.account.acct }))
+      toast.success(t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: fullAcct(status.account.acct) }))
     } catch (e) {
       toast.error(errorMessage(e))
     }
@@ -737,7 +738,7 @@ export function StatusCard({
     setBlocking(true)
     try {
       rememberRelationship(await setBlock(status.account.id, token, true))
-      toast.success(t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or', defaultMessage: 'Blocked @{acct}. They cannot follow you or see your posts, and any follow between you is undone.' }, { acct: status.account.acct }))
+      toast.success(t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or', defaultMessage: 'Blocked @{acct}. They cannot follow you or see your posts, and any follow between you is undone.' }, { acct: fullAcct(status.account.acct) }))
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {
@@ -883,8 +884,10 @@ export function StatusCard({
                 >
                   <DisplayName account={status.account} />
                 </AccountLink>
-                <div className="text-muted-foreground flex min-w-0 items-center gap-1">
-                  <span className="truncate">@{status.account.acct}</span>
+                {/* Short of room, the handle gives way before the name: it is
+                    shown in full, server and all, and runs the longer. */}
+                <div className="text-muted-foreground flex min-w-0 shrink-[4] items-center gap-1">
+                  <span className="truncate">{handle(status.account.acct)}</span>
                   {/* The focused post gives its time in full under it. */}
                   {!detailed && (
                     <span data-post-time="" className="flex shrink-0 items-center gap-1 text-xs">
@@ -1154,7 +1157,7 @@ export function StatusCard({
             )}
             <div className="-mb-1 -ml-2.5 flex items-center gap-1">
               <ActionButton
-                icon={<Reply />}
+                icon={<MessageCircle />}
                 count={counted ? status.repliesCount : undefined}
                 label={t({ id: 'status.reply', defaultMessage: 'Reply' })}
                 onClick={reply}
@@ -1302,7 +1305,7 @@ export function StatusCard({
         <AlertDialog open onOpenChange={setConfirmingBlock}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>{t({ id: 'eunha.profile.block_title', defaultMessage: 'Block @{acct}?' }, { acct: status.account.acct })}</AlertDialogTitle>
+              <AlertDialogTitle>{t({ id: 'eunha.profile.block_title', defaultMessage: 'Block @{acct}?' }, { acct: fullAcct(status.account.acct) })}</AlertDialogTitle>
               <AlertDialogDescription>
                 {t({ id: 'eunha.profile.they_will_not_be_able_to', defaultMessage: 'They will not be able to follow you or see your posts, and you will not see theirs. Any follow between you is undone now, and unblocking later does not restore it.' })}
               </AlertDialogDescription>

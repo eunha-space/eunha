@@ -168,7 +168,7 @@ test('a deleted local account renders without IP history or sign-in controls', a
   )
   await page.route('**/api/v1/admin/account_moderation_notes?target_account_id=9', (r) => r.fulfill({ json: [] }))
   await page.goto('/admin/accounts/9')
-  await expect(page.getByRole('heading', { name: '@deleted', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^@deleted@/ })).toBeVisible()
   await expect(page.getByText('Recent IPs', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Sign-in and role', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0)

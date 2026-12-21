@@ -27,6 +27,7 @@ import {
 import { Switch } from '@/components/ui/switch.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
+import { fullAcct } from '@/lib/handle.ts'
 
 type Category = mastodon.v1.ReportCategory
 
@@ -144,7 +145,7 @@ export function ReportDialog({
         category,
         ruleIds: category === 'violation' ? ruleIds : undefined,
       })
-      toast.success(t({ id: 'eunha.report_dialog.reported_moderators_will_take_a_look', defaultMessage: 'Reported @{acct}. Moderators will take a look.' }, { acct: account.acct }))
+      toast.success(t({ id: 'eunha.report_dialog.reported_moderators_will_take_a_look', defaultMessage: 'Reported @{acct}. Moderators will take a look.' }, { acct: fullAcct(account.acct) }))
       onOpenChange(false)
     } catch (e) {
       toast.error(errorMessage(e))
@@ -161,7 +162,7 @@ export function ReportDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {t({ id: 'eunha.report_dialog.title', defaultMessage: 'Report @{acct}?' }, { acct: account.acct })}
+            {t({ id: 'eunha.report_dialog.title', defaultMessage: 'Report @{acct}?' }, { acct: fullAcct(account.acct) })}
           </DialogTitle>
           <DialogDescription>
             {t({ id: 'eunha.report_dialog.moderators_on_this_server_will_see', defaultMessage: 'Moderators on this server will see the report and the posts you pick.' })}

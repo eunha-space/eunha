@@ -266,5 +266,7 @@ test('people on this server are listed before people elsewhere', async ({ page }
   await expect(people.getByRole('link', { name: /@bobo/ })).toBeVisible()
   const handles = (await people.locator('a[href^="/@"] .text-muted-foreground').allTextContents())
     .filter((text) => text.startsWith('@'))
-  expect(handles).toEqual(['@bob', '@bobo', '@bobby@remote.example', '@bobcat@far.example'])
+  // A local account's handle is shown in full too (`full-handles`).
+  const here = `@${new URL(page.url()).host}`
+  expect(handles).toEqual([`@bob${here}`, `@bobo${here}`, '@bobby@remote.example', '@bobcat@far.example'])
 })

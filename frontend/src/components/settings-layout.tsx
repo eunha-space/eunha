@@ -13,6 +13,7 @@ import {
   Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle,
 } from '@/components/ui/item.tsx'
 import { t } from '@/i18n.tsx'
+import { fullAcct } from '@/lib/handle.ts'
 
 /**
  * The settings pages, at Mastodon's paths for them and in the order its
@@ -92,7 +93,7 @@ export function SettingsIndex() {
       <TopBar />
       <PageHeader title={t({ id: 'tabs_bar.settings', defaultMessage: 'Settings' })} />
       <p className="text-muted-foreground mb-4 text-sm">
-        {me ? t({ id: 'eunha.settings.signed_in_as', defaultMessage: 'Signed in as @{acct}' }, { acct: me.acct }) : t({ id: 'eunha.settings.your_account', defaultMessage: 'Your account' })}
+        {me ? t({ id: 'eunha.settings.signed_in_as', defaultMessage: 'Signed in as @{acct}' }, { acct: fullAcct(me.acct) }) : t({ id: 'eunha.settings.your_account', defaultMessage: 'Your account' })}
       </p>
       {!token ? (
         <SignIn />

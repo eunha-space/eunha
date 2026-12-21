@@ -93,9 +93,11 @@ test('a post draws its listed emoji, still until hovered, and leaves the rest as
   await expect(emoji).toHaveAttribute('src', /\/emoji\/blob\.png$/)
 
   // The display name and the poll's options draw theirs too.
-  const name = page.getByRole('link', { name: /Alice/ }).filter({ has: page.locator('img.custom-emoji') })
+  const name = page.locator('[data-post]').getByRole('link', { name: /Alice/ }).filter({ has: page.locator('img.custom-emoji') })
   await expect(name.locator('img.custom-emoji')).toHaveAttribute('src', /\/emoji\/blob\.png$/)
-  await name.hover()
+  // The name itself, not the middle of its link, which is as wide as the
+  // handle under it.
+  await name.locator('img.custom-emoji').hover()
   await expect(name.locator('img.custom-emoji')).toHaveAttribute('src', /\/emoji\/blob\.gif$/)
   await expect(page.getByText('Yes').locator('img.custom-emoji')).toHaveAttribute('alt', ':blob:')
 })

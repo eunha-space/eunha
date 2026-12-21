@@ -135,3 +135,73 @@ test.describe('on a wide screen', () => {
     await expect(page.locator('header.mobile-header')).toBeHidden()
   })
 })
+
+// The phone's navigation, after a round of user testing: the avatar opens a
+// drawer that hides nothing behind More, with its sections ruled apart and no
+// Lists or Hashtags for a member who has none; the timelines switch from tabs
+// in the top bar; the back gesture closes the drawer.
+test.describe('the phone navigation', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  const signedIn = async (page: import('@playwright/test').Page, lists: unknown[], tags: unknown[]) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+      localStorage.setItem('eunha:active-account', '1')
+    })
+    await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v1/lists', (r) => r.fulfill({ json: lists }))
+    await page.route('**/api/v1/followed_tags**', (r) => r.fulfill({ json: tags }))
+    await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: {
+      id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', avatar: '/icons/android-chrome-96x96.png',
+      avatar_static: '/icons/android-chrome-96x96.png', source: { privacy: 'public' },
+    } }))
+    await page.route('**/api/v2/instance', (r) => r.fulfill({ json: {
+      domain: 'community.example', title: 'Community', registrations: { enabled: false },
+      icon: [{ src: '/icons/android-chrome-96x96.png', size: '96x96' }],
+      configuration: { translation: { enabled: false }, timelines_access: { live_feeds: { local: 'public', remote: 'public' } } },
+    } }))
+  }
+
+  test('the avatar opens the drawer, and the icon is in the middle', async ({ page }) => {
+    await signedIn(page, [], [])
+    await page.goto('/')
+    const header = page.locator('header.mobile-header')
+    const icon = header.getByRole('link', { name: 'Community' })
+    await expect(icon).toBeVisible()
+    const box = (await icon.boundingBox())!
+    expect(Math.abs(box.x + box.width / 2 - 195)).toBeLessThan(2)
+
+    await expect(header.getByRole('navigation', { name: 'Timelines' }).getByRole('link')).toHaveText([
+      'Following', 'This server', 'All servers',
+    ])
+
+    await header.getByRole('button', { name: 'Open menu' }).click()
+    const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
+    await expect(drawer.getByRole('link', { name: 'This server' })).toBeVisible()
+    await expect(drawer.getByRole('link', { name: 'All servers' })).toBeVisible()
+    await expect(drawer.getByRole('button', { name: 'More places' })).toHaveCount(0)
+    await expect(drawer.getByRole('link', { name: 'Lists' })).toHaveCount(0)
+    await expect(drawer.getByRole('link', { name: 'Hashtags' })).toHaveCount(0)
+
+    await page.goBack()
+    await expect(drawer).toHaveCount(0)
+    await expect(page).toHaveURL(/\/$/)
+  })
+
+  test('the drawer names each list and followed hashtag', async ({ page }) => {
+    await signedIn(page, [{ id: '7', title: 'Friends' }], [{ name: 'rust', url: '' }])
+    await page.goto('/')
+    await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
+    const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
+    await expect(drawer.getByRole('link', { name: 'Friends' })).toHaveAttribute('href', '/lists/7')
+    await expect(drawer.getByRole('link', { name: '#rust' })).toHaveAttribute('href', '/tags/rust')
+
+    // Going where a row leads takes the drawer's place in the history: back
+    // from there is the page the drawer was opened on.
+    await drawer.getByRole('link', { name: 'Friends' }).click()
+    await expect(page).toHaveURL(/\/lists\/7$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(drawer).toHaveCount(0)
+  })
+})

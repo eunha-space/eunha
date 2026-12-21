@@ -43,7 +43,7 @@ test('the sidebar retains the server’s name while instance details refresh aft
   // The instance is asked for again once a minute has passed.
   await page.clock.fastForward(61_000)
   const refresh = page.waitForRequest('**/api/v2/instance')
-  await page.locator('aside.sidebar-frame').getByRole('link', { name: 'Local' }).click()
+  await page.locator('aside.sidebar-frame').getByRole('link', { name: 'This server' }).click()
   await refresh
   await expect(page).toHaveURL(/\/local$/)
   await expect(name).toBeVisible()
@@ -86,10 +86,10 @@ test('the rail carries the timelines, and no tab strip remains', async ({ page }
   // The timelines other than home are in More.
   const more = rail.getByRole('button', { name: 'More places' })
   await more.click()
-  await page.getByRole('menuitem', { name: 'Local' }).click()
+  await page.getByRole('menuitem', { name: 'This server' }).click()
   await expect(page).toHaveURL(/\/local$/)
   await more.click()
-  await page.getByRole('menuitem', { name: 'Federated' }).click()
+  await page.getByRole('menuitem', { name: 'All servers' }).click()
   await expect(page).toHaveURL(/\/public$/)
 })
 
@@ -100,8 +100,8 @@ test('signed out, the local row owns the root path', async ({ page }) => {
   await liveFeedAccess(page, 'public')
   await page.goto('/')
 
-  await expect(page.locator('aside').getByRole('link', { name: 'Federated' })).toBeVisible()
-  const local = page.locator('aside').getByRole('link', { name: 'Local' })
+  await expect(page.locator('aside').getByRole('link', { name: 'All servers' })).toBeVisible()
+  const local = page.locator('aside').getByRole('link', { name: 'This server' })
   await expect(local).toHaveClass(/bg-muted/)
   // And there is still a way to change the theme without an account menu.
   await expect(page.getByRole('group', { name: 'Theme' })).toBeVisible()
@@ -115,8 +115,8 @@ test('signed out, the federated row follows remote_live_feed_access', async ({ p
   await page.goto('/')
 
   const rail = page.locator('aside')
-  await expect(rail.getByRole('link', { name: 'Local' })).toBeVisible()
-  await expect(rail.getByRole('link', { name: 'Federated' })).toHaveCount(0)
+  await expect(rail.getByRole('link', { name: 'This server' })).toBeVisible()
+  await expect(rail.getByRole('link', { name: 'All servers' })).toHaveCount(0)
 })
 
 // A visitor who opens `/public` anyway lands on the front page, and asks for
@@ -134,7 +134,9 @@ test('signed out, /public goes to / unless remote_live_feed_access is public', a
 
   await liveFeedAccess(page, 'public')
   await page.goto('/public')
-  await expect(page.locator('.page-frame').getByRole('heading', { name: 'Federated', level: 1 })).toBeVisible()
+  await expect(
+    page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'All servers' }),
+  ).toHaveAttribute('aria-current', 'page')
   await expect(page).toHaveURL(/\/public$/)
 })
 
@@ -145,8 +147,8 @@ test('signed out, the local row follows local_live_feed_access', async ({ page }
   await page.goto('/explore')
 
   const rail = page.locator('aside')
-  await expect(rail.getByRole('link', { name: 'Federated' })).toBeVisible()
-  await expect(rail.getByRole('link', { name: 'Local' })).toHaveCount(0)
+  await expect(rail.getByRole('link', { name: 'All servers' })).toBeVisible()
+  await expect(rail.getByRole('link', { name: 'This server' })).toHaveCount(0)
 })
 
 // With the feeds `disabled`, Mastodon's client shows them to a role whose
@@ -175,8 +177,8 @@ for (const [role, permissions, shown] of [
     await expect(rail.getByRole('link', { name: 'Home' })).toBeVisible()
     await rail.getByRole('button', { name: 'More places' }).click()
     await expect(page.getByRole('menuitem', { name: 'Lists' })).toBeVisible()
-    await expect(page.getByRole('menuitem', { name: 'Local' })).toHaveCount(shown ? 1 : 0)
-    await expect(page.getByRole('menuitem', { name: 'Federated' })).toHaveCount(shown ? 1 : 0)
+    await expect(page.getByRole('menuitem', { name: 'This server' })).toHaveCount(shown ? 1 : 0)
+    await expect(page.getByRole('menuitem', { name: 'All servers' })).toHaveCount(shown ? 1 : 0)
   })
 }
 
@@ -205,12 +207,12 @@ test('in limited federation mode, the federated feed is offered nowhere', async 
 
   const rail = page.locator('aside.sidebar-frame')
   await rail.getByRole('button', { name: 'More places' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Search', 'Local', 'Lists', 'Hashtags'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Search', 'This server', 'Lists', 'Hashtags'])
   await page.keyboard.press('Escape')
 
   await page.keyboard.press('ControlOrMeta+k')
-  await page.getByRole('dialog').getByRole('combobox').fill('Federated')
-  await expect(page.getByRole('option', { name: 'Federated', exact: true })).toHaveCount(0)
+  await page.getByRole('dialog').getByRole('combobox').fill('All servers')
+  await expect(page.getByRole('option', { name: 'All servers', exact: true })).toHaveCount(0)
   await page.keyboard.press('Escape')
 
   await page.goto('/public')
@@ -220,16 +222,19 @@ test('in limited federation mode, the federated feed is offered nowhere', async 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-  await expect(sidebar.getByRole('link', { name: 'Local' })).toBeVisible()
-  await expect(sidebar.getByRole('link', { name: 'Federated' })).toHaveCount(0)
+  await expect(sidebar.getByRole('link', { name: 'This server' })).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: 'All servers' })).toHaveCount(0)
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
   const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
-  await drawer.getByRole('button', { name: 'More places' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Local' })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: 'Federated' })).toHaveCount(0)
+  await expect(drawer.getByRole('link', { name: 'This server' })).toBeVisible()
+  await expect(drawer.getByRole('link', { name: 'All servers' })).toHaveCount(0)
+  // Nor the timeline's tabs.
+  await page.keyboard.press('Escape')
+  const tabs = page.getByRole('navigation', { name: 'Timelines' })
+  await expect(tabs.getByRole('link')).toHaveText(['Following', 'This server'])
 })
 
 // Signed in, the rail lists where you go most, then More with the other
@@ -256,7 +261,7 @@ test('signed in, the rail leads with your places and folds the feeds into More',
   ])
   await expect(rail.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/@alice')
   await rail.getByRole('button', { name: 'More places' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Search', 'Local', 'Federated', 'Lists', 'Hashtags'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Search', 'This server', 'All servers', 'Lists', 'Hashtags'])
   await page.keyboard.press('Escape')
   await expect(rail.getByRole('link', { name: 'Scheduled posts' })).toHaveCount(0)
 
@@ -292,7 +297,7 @@ test('with trends off, Search takes the place of Explore in the rail', async ({ 
     'Home', 'Search', 'Notifications', 'Messages', 'Saved', 'Profile', 'About',
   ])
   await rail.getByRole('button', { name: 'More places' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Local', 'Federated', 'Lists', 'Hashtags'])
+  await expect(page.getByRole('menuitem')).toHaveText(['This server', 'All servers', 'Lists', 'Hashtags'])
 })
 
 // Search is a member's: signed out, with nothing to explore, the rail offers
@@ -311,7 +316,7 @@ test('signed out, an empty Explore leaves no Search in its place', async ({ page
   await page.goto('/')
 
   const rail = page.locator('aside.sidebar-frame')
-  await expect(rail.getByRole('navigation').getByRole('link')).toHaveText(['Local', 'Federated', 'About'])
+  await expect(rail.getByRole('navigation').getByRole('link')).toHaveText(['This server', 'All servers', 'About'])
   await expect(page.getByRole('complementary', { name: 'Sidebar' })).toBeVisible()
   await expect(page.getByRole('search')).toHaveCount(0)
 })

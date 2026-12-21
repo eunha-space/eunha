@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label.tsx'
 import { ChoiceSelect } from '@/components/admin/admin-common.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
+import { handle } from '@/lib/handle.ts'
 
 const EXPIRIES = { '604800': '7 days', '86400': '1 day', get '0'() { return t({ id: 'mastodon.invites.expires_in_prompt', defaultMessage: 'Never' }) } }
 
@@ -60,7 +61,7 @@ export function InviteGrantForm({ onGranted }: { onGranted?: () => void }) {
   const items = {
     '': t({ id: 'eunha.invite_grant_form.choose_a_recipient', defaultMessage: 'Choose a recipient' }),
     everyone: t({ id: 'eunha.invite_grant_form.all_local_users', defaultMessage: 'All local users ({count})' }, { count: members?.length ?? 0 }),
-    ...Object.fromEntries((members ?? []).map((m) => [m.id, `@${m.acct}`])),
+    ...Object.fromEntries((members ?? []).map((m) => [m.id, handle(m.acct)])),
   }
   const visibleItems = {
     '': t({ id: 'eunha.invite_grant_form.choose_a_recipient', defaultMessage: 'Choose a recipient' }),
@@ -72,7 +73,7 @@ export function InviteGrantForm({ onGranted }: { onGranted?: () => void }) {
             m.id === recipient ||
             m.acct.toLowerCase().includes(query.toLowerCase()),
         )
-        .map((m) => [m.id, `@${m.acct}`]),
+        .map((m) => [m.id, handle(m.acct)]),
     ),
   }
   const submit = async () => {
@@ -153,7 +154,7 @@ export function InviteGrantForm({ onGranted }: { onGranted?: () => void }) {
             <dd>
               {recipient === 'everyone'
                 ? t({ id: 'eunha.invite_grant_form.all_local_users_recipients', defaultMessage: 'All local users ({recipients})' }, { recipients })
-                : `@${selected?.acct}`}
+                : handle(selected?.acct)}
             </dd>
             <dt className="text-muted-foreground">{t({ id: 'eunha.invite_grant_form.people_each_can_invite', defaultMessage: 'People each can invite' })}</dt>
             <dd>{number}</dd>

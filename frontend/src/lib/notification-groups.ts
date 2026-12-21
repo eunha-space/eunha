@@ -1,11 +1,11 @@
 import type { mastodon } from '../masto.ts'
 
 /**
- * Back-to-back notifications of the same kind, read as one: "A and B boosted
- * your post" in place of two lines. Only neighbours merge, so the list keeps
- * its order, and the notifications themselves stay as the server sent them:
- * paging, the read marker and the streaming updates all work on those, and
- * this is how they are drawn.
+ * Notifications of the same kind close together in time, read as one: "A and
+ * B boosted your post" in place of two lines, even with a reply or a follow
+ * in between. The entry stands where its newest is. The notifications
+ * themselves stay as the server sent them: paging, the read marker and the
+ * streaming updates all work on those, and this is how they are drawn.
  */
 export interface NotificationGroup {
   /** The newest of them, which the entry shows for its post and its kind. */
@@ -38,21 +38,36 @@ function mergeKey(n: mastodon.v1.Notification): string | null {
   }
 }
 
+/**
+ * How far apart in time a group may run, as Mastodon's grouped notifications
+ * do (`Notification::Groups::MAXIMUM_GROUP_SPAN_HOURS`): a favourite this
+ * morning and another last week are two pieces of news, not one.
+ */
+const MAXIMUM_GROUP_SPAN_MS = 12 * 60 * 60 * 1000
+
 export function groupNotifications(items: mastodon.v1.Notification[]): NotificationGroup[] {
-  const groups: (NotificationGroup & { merge: string | null })[] = []
+  const groups: NotificationGroup[] = []
+  // The newest group for each merge key, which an older notification of the
+  // same key joins while it is within the span.
+  const open = new Map<string, NotificationGroup>()
   for (const n of items) {
     const merge = mergeKey(n)
-    const last = groups.at(-1)
-    if (merge && last?.merge === merge) {
-      last.notifications.push(n)
-      if (!last.accounts.some((a) => a.id === n.account.id)) last.accounts.push(n.account)
+    const group = merge ? open.get(merge) : undefined
+    if (
+      group &&
+      Date.parse(group.notification.createdAt) - Date.parse(n.createdAt) < MAXIMUM_GROUP_SPAN_MS
+    ) {
+      group.notifications.push(n)
+      if (!group.accounts.some((a) => a.id === n.account.id)) group.accounts.push(n.account)
       continue
     }
-    groups.push({ merge, notification: n, notifications: [n], accounts: [n.account], key: n.id })
+    const created = { notification: n, notifications: [n], accounts: [n.account], key: n.id }
+    groups.push(created)
+    if (merge) open.set(merge, created)
   }
-  // Keyed by the oldest, so one that streams in on top joins the entry rather
-  // than drawing it anew. The key changes only when an older page carries the
-  // run on, down where the reader is loading more.
+  // Keyed by the oldest, so one that streams in on top joins the entry, which
+  // moves up to it, rather than drawing it anew. The key changes only when an
+  // older page carries the group on, down where the reader is loading more.
   return groups.map(({ notification, notifications, accounts }) => ({
     notification,
     notifications,

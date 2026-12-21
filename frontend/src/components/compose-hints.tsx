@@ -4,6 +4,7 @@ import type { mastodon } from '../masto.ts'
 import { getMeId } from '../me.ts'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
+import { fullAcct } from '@/lib/handle.ts'
 
 /**
  * Advice, never a blocker.
@@ -40,7 +41,7 @@ export function ComposeHints({
           id="eunha.compose_hints.followers_reply"
           defaultMessage="Only people following <b>@{acct}</b> can see the post you're replying to."
           values={{
-            acct: replyTo.account.acct,
+            acct: fullAcct(replyTo.account.acct),
             b: (chunks) => <b className="font-medium">{chunks}</b>,
           }}
         />

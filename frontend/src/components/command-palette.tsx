@@ -22,6 +22,7 @@ import { Spinner } from '@/components/ui/spinner.tsx'
 import { onOpenCommandPalette } from '@/lib/command-palette.ts'
 import { shortcutKey } from '@/lib/shortcut-key.ts'
 import { t } from '@/i18n.tsx'
+import { handle } from '@/lib/handle.ts'
 
 // The Cmd K palette (Ctrl K off Apple's systems): one box that jumps to a
 // page of the web client and, for a member, searches people, hashtags and
@@ -247,7 +248,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                   <AvatarFallback>{(account.displayName || account.username).slice(0, 1).toUpperCase()}</AvatarFallback>
                 </Avatar>
                 <DisplayName account={account} className="truncate font-medium" />
-                <span className="text-muted-foreground min-w-0 truncate">@{account.acct}</span>
+                <span className="text-muted-foreground min-w-0 truncate">{handle(account.acct)}</span>
               </CommandItem>
             ))}
           </CommandGroup>
@@ -277,7 +278,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                   <AvatarFallback>{status.account.username.slice(0, 1).toUpperCase()}</AvatarFallback>
                 </Avatar>
                 <span className="min-w-0 truncate">
-                  <span className="text-muted-foreground">@{status.account.acct} </span>
+                  <span className="text-muted-foreground">{handle(status.account.acct)} </span>
                   {summary(status)}
                 </span>
               </CommandItem>

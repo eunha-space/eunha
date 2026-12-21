@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
 import { refreshPage } from '@/lib/refresh.ts'
 import { openCommandPalette } from '@/lib/command-palette.ts'
 import {
@@ -10,12 +11,13 @@ import {
   Compass,
   Globe,
   Hash,
-  MessageCircle,
   Home,
   Info,
   List,
   LogIn,
   LogOut,
+  Mail,
+  Menu,
   MoreHorizontal,
   Orbit,
   PenLine,
@@ -55,17 +57,19 @@ import { useHasScheduled } from '../hooks/use-has-scheduled.ts'
 import { useAnnualReportYear } from '../hooks/use-annual-report-entry.ts'
 import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
 import { useUnreadNotifications } from '../hooks/use-unread-notifications.ts'
+import { useFeedShortcuts, type FeedShortcuts } from '../hooks/use-feed-shortcuts.ts'
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupLabel,
   SidebarHeader,
+  SidebarSeparator,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
-  SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar.tsx'
 import { cn } from '@/lib/utils.ts'
@@ -74,6 +78,7 @@ import { PERMISSION } from '../admin-api.ts'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { DisplayName } from '@/components/emoji.tsx'
 import { RightSidebar, useRightSidebar } from '@/components/right-sidebar.tsx'
+import { fullAcct, handle } from '@/lib/handle.ts'
 
 // Roomier rows and a full-width pill for the current one, matching the weight
 // 5.0 gives the rail now that it carries fewer things.
@@ -89,8 +94,15 @@ const messages = defineMessages({
   messages: { id: 'tab_bar.messages', defaultMessage: 'Messages' },
   search: { id: 'navigation_bar.search', defaultMessage: 'Search' },
   explore: { id: 'tabs_bar.explore', defaultMessage: 'Explore' },
-  local: { id: 'mastodon.admin.accounts.location.local', defaultMessage: 'Local' },
-  federated: { id: 'eunha.navigation.federated', defaultMessage: 'Federated' },
+  // Not Mastodon's Local and Federated, which mean nothing to someone who
+  // has not read about the fediverse: Mastodon's own live feed tabs' words
+  // for the one, and the same plain words for the other
+  // (`plain-live-feed-names`).
+  local: { id: 'firehose.local', defaultMessage: 'This server' },
+  federated: { id: 'eunha.navigation.all_servers', defaultMessage: 'All servers' },
+  feeds: { id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' },
+  allLists: { id: 'eunha.navigation.all_lists', defaultMessage: 'All lists' },
+  allTags: { id: 'eunha.navigation.all_hashtags', defaultMessage: 'All followed hashtags' },
   lists: { id: 'column.lists', defaultMessage: 'Lists' },
   followedTags: { id: 'search_results.hashtags', defaultMessage: 'Hashtags' },
   saved: { id: 'eunha.tabs_bar.saved', defaultMessage: 'Saved' },
@@ -102,6 +114,7 @@ const messages = defineMessages({
   morePlaces: { id: 'eunha.navigation.more_places', defaultMessage: 'More places' },
   newPost: { id: 'tabs_bar.publish', defaultMessage: 'New post' },
   openMenu: { id: 'eunha.navigation.open_menu', defaultMessage: 'Open menu' },
+
   unread: { id: 'notifications.unread_with_count', defaultMessage: '{count} unread' },
   inviteCount: {
     id: 'eunha.navigation.invite_count',
@@ -202,6 +215,17 @@ function canViewFederated(signedIn: boolean, account: MeAccount | null): boolean
 }
 
 /**
+ * Which of the local and federated feeds this reader is offered, as the
+ * navigation offers them, for the timelines' tabs.
+ */
+export function liveFeedsFor(token: string | null, account: MeAccount | null): { local: boolean; federated: boolean } {
+  return {
+    local: canViewFeed(!!token, account, liveFeedAccess().local),
+    federated: canViewFederated(!!token, account),
+  }
+}
+
+/**
  * Whether the local timeline is open to a member whatever their role, for
  * the places outside the rail that point to it.
  */
@@ -230,6 +254,8 @@ export function useNav(
   unreadMessages: number,
   account: MeAccount | null,
   invites: { count: number | null; hasAvailable: boolean },
+  // Given, Lists and Hashtags are left out once it says there are none.
+  shortcuts?: FeedShortcuts,
 ): Nav {
   const intl = useIntl()
   const t = intl.formatMessage
@@ -293,7 +319,7 @@ export function useNav(
       { to: '/', end: true, icon: Home, label: t(messages.home) },
       explore,
       { to: '/notifications', icon: Bell, label: t(messages.notifications), badge: unread },
-      { to: '/messages', icon: MessageCircle, label: t(messages.messages), badge: unreadMessages },
+      { to: '/messages', icon: Mail, label: t(messages.messages), badge: unreadMessages },
       { to: '/bookmarks', icon: Bookmark, label: t(messages.saved) },
       ...(account
         ? [{ to: `/@${account.acct}`, icon: CircleUser, label: t(messages.profile) }]
@@ -315,8 +341,12 @@ export function useNav(
       ...(trends ? [{ to: '/search', icon: Search, label: t(messages.search) }] : []),
       ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),
       ...federated,
-      { to: '/lists', icon: List, label: t(messages.lists), matchAlso: (path) => path.startsWith('/lists/') },
-      { to: '/followed_tags', icon: Hash, label: t(messages.followedTags) },
+      ...(shortcuts?.noLists
+        ? []
+        : [{ to: '/lists', icon: List, label: t(messages.lists), matchAlso: (path: string) => path.startsWith('/lists/') }]),
+      ...(shortcuts?.noTags
+        ? []
+        : [{ to: '/followed_tags', icon: Hash, label: t(messages.followedTags) }]),
     ],
   }
 }
@@ -447,7 +477,7 @@ function OtherAccounts({ current }: { current: string }) {
               {account.displayName.slice(0, 1).toUpperCase()}
             </AvatarFallback>
           </Avatar>
-          <span className="truncate">@{account.acct}</span>
+          <span className="truncate">{handle(account.acct)}</span>
         </DropdownMenuItem>
       ))}
     </DropdownMenuGroup>
@@ -500,7 +530,7 @@ function AccountCard({
             className="block truncate text-sm font-medium"
           />
           <span className="text-muted-foreground block truncate text-xs">
-            @{account.acct}
+            {handle(account.acct)}
           </span>
         </span>
         <MoreHorizontal className="text-muted-foreground mx-2 size-5 shrink-0" />
@@ -545,7 +575,7 @@ function AccountCard({
           >
             <LogOut />
             <span className="truncate">
-              <FormattedMessage {...messages.signOutOf} values={{ acct: account.acct }} />
+              <FormattedMessage {...messages.signOutOf} values={{ acct: fullAcct(account.acct) }} />
             </span>
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -611,7 +641,8 @@ function DesktopRail({
   const unread = useUnreadNotifications(token)
   const inviteCount = useAvailableInvites(token)
   const unreadMessages = useUnreadConversations(token)
-  const { rows, more } = useNav(token, unread, unreadMessages, account, inviteCount)
+  const shortcuts = useFeedShortcuts(token)
+  const { rows, more } = useNav(token, unread, unreadMessages, account, inviteCount, shortcuts)
   const { pathname } = useLocation()
   const reclick = useReclickRefresh()
 
@@ -685,7 +716,16 @@ function DesktopRail({
 }
 
 // The small-screen drawer: the shadcn Sidebar component, which renders inside a
-// portaled Sheet toggled by `SidebarTrigger`. Only rendered below `xl`.
+// portaled Sheet that the header's avatar opens. Only rendered below `md`.
+//
+// Nothing is folded away here, as it is in the rail's More menu: a phone's
+// drawer has the height for every place, so it lists them in three sections
+// ruled apart — where you go, what you read, and the rest — with the
+// account at the foot. The feeds name each list and followed hashtag, and say
+// nothing of lists or hashtags while there are none (`empty-feeds-hidden`).
+const drawerRow = 'h-11 gap-4 px-3 text-base [&>svg]:size-5'
+const SHORTCUTS = 5
+
 function MobileDrawer({
   token,
   title,
@@ -699,57 +739,91 @@ function MobileDrawer({
   account: MeAccount | null
   registrationsOpen: boolean
 }) {
-  const { setOpenMobile } = useSidebar()
+  const intl = useIntl()
+  const t = intl.formatMessage
+  const { openMobile, setOpenMobile } = useSidebar()
   const location = useLocation()
+  const navigate = useNavigate()
   const unread = useUnreadNotifications(token)
   const inviteCount = useAvailableInvites(token)
   const unreadMessages = useUnreadConversations(token)
-  const { rows, more } = useNav(token, unread, unreadMessages, account, inviteCount)
+  const shortcuts = useFeedShortcuts(token)
+  const hasScheduled = useHasScheduled(token ?? '')
+  const { rows, more } = useNav(token, unread, unreadMessages, account, inviteCount, shortcuts)
   const close = () => setOpenMobile(false)
   const reclick = useReclickRefresh()
+  // A back swipe closes the drawer rather than leaving the page under it.
+  useBackDismiss(openMobile, close)
+
+  const all = [...rows, ...more]
+  const profile = account ? `/@${account.acct}` : null
+  const isFeed = (to: string) => to === '/local' || to === '/public'
+  const isOther = (to: string) => ['/about', '/invites', '/admin'].includes(to)
+  const main = all.filter(
+    (item) => !isFeed(item.to) && !isOther(item.to) && item.to !== profile &&
+      item.to !== '/lists' && item.to !== '/followed_tags',
+  )
+  const feeds: NavItem[] = [
+    ...all.filter((item) => isFeed(item.to)),
+    ...shortcuts.lists.slice(0, SHORTCUTS).map((list) => ({ to: `/lists/${list.id}`, icon: List, label: list.title })),
+    ...(shortcuts.lists.length > SHORTCUTS ? [{ to: '/lists', end: true, icon: List, label: t(messages.allLists) }] : []),
+    ...shortcuts.tags.slice(0, SHORTCUTS).map((tag) => ({ to: `/tags/${encodeURIComponent(tag.name)}`, icon: Hash, label: `#${tag.name}` })),
+    ...(shortcuts.tags.length > SHORTCUTS ? [{ to: '/followed_tags', icon: Hash, label: t(messages.allTags) }] : []),
+  ]
+  const other: NavItem[] = [
+    ...(token && hasScheduled ? [{ to: '/scheduled', icon: Clock, label: t(messages.scheduled) }] : []),
+    ...all.filter((item) => isOther(item.to)),
+  ]
+
+  const section = (items: NavItem[], label?: string) => (
+    <SidebarGroup className="py-1">
+      {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
+      <SidebarMenu>
+        {items.map((item) => (
+          <SidebarMenuItem key={item.to}>
+            <SidebarMenuButton
+              className={drawerRow}
+              isActive={isCurrent(item, location.pathname)}
+              onClick={(event) => {
+                reclick(item.to)(event)
+                // In place of the drawer's history entry, so that going back
+                // from where it leads lands on the page it was opened on.
+                if (!event.defaultPrevented && isOverlayEntry() && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+                  event.preventDefault()
+                  navigate(item.to, { replace: true })
+                }
+                close()
+              }}
+              render={<NavLink to={item.to} end={item.end} />}
+            >
+              <item.icon />
+              <span className="truncate">{item.label}</span>
+              <InviteCount count={item.inviteCount} />
+              {item.badge ? <Badge count={item.badge} /> : null}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
+    </SidebarGroup>
+  )
+  const sections = [
+    main.length > 0 && section(main),
+    feeds.length > 0 && section(feeds, t(messages.feeds)),
+    other.length > 0 && section(other),
+  ].filter(Boolean)
 
   return (
     <Sidebar>
       <SidebarHeader>
         <ServerMark title={title} icon={icon} onNavigate={close} />
       </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup className="gap-3">
-          <SidebarMenu>
-            {rows.map((item) => (
-              <SidebarMenuItem key={item.to}>
-                <SidebarMenuButton
-                  isActive={isCurrent(item, location.pathname)}
-                  onClick={(event) => {
-                    reclick(item.to)(event)
-                    close()
-                  }}
-                  render={<NavLink to={item.to} end={item.end} />}
-                >
-                  <item.icon />
-                  <span>{item.label}</span>
-                  <InviteCount count={item.inviteCount} />
-                  {item.badge ? <Badge count={item.badge} /> : null}
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
-            {more.length > 0 && (
-              <SidebarMenuItem>
-                <MoreMenu
-                  items={more}
-                  onNavigate={close}
-                  className={(active) =>
-                    cn(
-                      'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex h-8 w-full items-center gap-2 rounded-md p-2 text-left text-sm outline-none [&>svg]:size-4',
-                      active && 'bg-sidebar-accent text-sidebar-accent-foreground font-medium',
-                    )
-                  }
-                />
-              </SidebarMenuItem>
-            )}
-          </SidebarMenu>
-          {token && <ComposeActions token={token} onNavigate={close} />}
-        </SidebarGroup>
+      <SidebarContent className="gap-0">
+        {sections.map((part, index) => (
+          <div key={index}>
+            {index > 0 && <SidebarSeparator className="bg-border mx-3 my-1" />}
+            {part}
+          </div>
+        ))}
       </SidebarContent>
       <SidebarFooter>
         <div className="flex flex-col gap-3">
@@ -766,6 +840,32 @@ function MobileDrawer({
         </div>
       </SidebarFooter>
     </Sidebar>
+  )
+}
+
+// What opens the drawer: the member's own avatar, as on X's phone app, where
+// the drawer is "you" and everything that is yours. A visitor, who has none,
+// gets the usual three lines.
+function DrawerButton({ account }: { account: MeAccount | null }) {
+  const intl = useIntl()
+  const { toggleSidebar } = useSidebar()
+  return (
+    <button
+      type="button"
+      onClick={toggleSidebar}
+      aria-label={intl.formatMessage(messages.openMenu)}
+      // 32px on the content margin, and a 40px target around it.
+      className="focus-visible:ring-ring relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none after:absolute after:-inset-1 focus-visible:ring-2"
+    >
+      {account ? (
+        <Avatar className="size-8">
+          <AvatarImage src={account.avatarStatic ?? account.avatar} alt="" />
+          <AvatarFallback>{account.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
+        </Avatar>
+      ) : (
+        <Menu className="size-6" />
+      )}
+    </button>
   )
 }
 
@@ -817,11 +917,17 @@ function TabBar({ token, account }: { token: string; account: MeAccount | null }
 function MobileHeader({
   token,
   title,
+  icon,
+  account,
   registrationsOpen,
+  tabs,
 }: {
   token: string | null
   title: string
+  icon: string | null
+  account: MeAccount | null
   registrationsOpen: boolean
+  tabs?: ReactNode
 }) {
   const { openCompose } = useComposeModal()
   const intl = useIntl()
@@ -832,12 +938,22 @@ function MobileHeader({
     // side than the other reads as a mistake once there is nothing between
     // them. `.mobile-header` supplies the horizontal half — see styles.css,
     // which explains why it cannot simply be `px-3` here.
-    <header className="mobile-header flex items-center gap-2 border-b py-2 md:hidden">
-      <SidebarTrigger aria-label={intl.formatMessage(messages.openMenu)} />
-      <Link to="/" className="min-w-0 truncate text-lg font-semibold no-underline">
-        {title}
+    //
+    // Laid out as X's phone app is: the avatar that opens the drawer on the
+    // left, the server's icon in the middle, and the page's tabs, if it has
+    // any, under them as part of the same bar.
+    <header className={cn('mobile-header grid grid-cols-[1fr_auto_1fr] items-center gap-x-2 pt-2 md:hidden', tabs ? '' : 'border-b pb-2')}>
+      <div className="flex items-center">
+        <DrawerButton account={token ? account : null} />
+      </div>
+      <Link to="/" aria-label={title} title={title} className="flex min-w-0 items-center justify-center no-underline">
+        {icon ? (
+          <img src={icon} alt="" className="size-8 rounded-lg object-cover" />
+        ) : (
+          <span className="max-w-[45vw] truncate text-lg font-semibold">{title}</span>
+        )}
       </Link>
-      <div className="ml-auto flex shrink-0 items-center gap-2">
+      <div className="flex items-center justify-end gap-1">
         {token ? (
           <>
             {/* A phone has no Cmd K: this opens the same palette, which
@@ -850,27 +966,28 @@ function MobileHeader({
             >
               <Search />
             </Button>
-            <Button size="sm" onClick={() => openCompose()}>
-              <PenLine /> <FormattedMessage {...messages.newPost} />
+            <Button
+              size="icon-sm"
+              className="rounded-full"
+              onClick={() => openCompose()}
+              aria-label={intl.formatMessage(messages.newPost)}
+              title={intl.formatMessage(messages.newPost)}
+            >
+              <PenLine />
             </Button>
           </>
         ) : (
-          <>
-            {registrationsOpen && (
-              <Button size="sm" onClick={() => window.location.assign('/auth/signup')}>
-                <UserPlus /> <FormattedMessage {...messages.createAccount} />
-              </Button>
-            )}
-            <Button
-              variant={registrationsOpen ? 'ghost' : 'default'}
-              size="sm"
-              onClick={() => beginLogin()}
-            >
-              <LogIn /> <FormattedMessage {...messages.signIn} />
-            </Button>
-          </>
+          // One way in fits beside the icon; the drawer has both.
+          <Button
+            size="sm"
+            onClick={() => (registrationsOpen ? window.location.assign('/auth/signup') : beginLogin())}
+          >
+            {registrationsOpen ? <UserPlus /> : <LogIn />}
+            <FormattedMessage {...(registrationsOpen ? messages.createAccount : messages.signIn)} />
+          </Button>
         )}
       </div>
+      {tabs && <div className="col-span-3 -mx-3 mt-1">{tabs}</div>}
     </header>
   )
 }
@@ -881,12 +998,14 @@ function TopBarInner({
   icon,
   account,
   registrationsOpen,
+  tabs,
 }: {
   token: string | null
   title: string
   icon: string | null
   account: MeAccount | null
   registrationsOpen: boolean
+  tabs?: ReactNode
 }) {
   const { isMobile } = useSidebar()
   const wide = useRightSidebar()
@@ -908,11 +1027,18 @@ function TopBarInner({
         account={account}
         registrationsOpen={registrationsOpen}
       />
-      <MobileHeader
-        token={token}
-        title={title}
-        registrationsOpen={registrationsOpen}
-      />
+      {isMobile ? (
+        <MobileHeader
+          token={token}
+          title={title}
+          icon={icon}
+          account={account}
+          registrationsOpen={registrationsOpen}
+          tabs={tabs}
+        />
+      ) : (
+        tabs
+      )}
       {isMobile && token && <TabBar token={token} account={account} />}
       {/* Below `xl` the Sidebar renders as a Sheet drawer; above it the
           DesktopRail handles navigation, so skip the component's own rail. */}
@@ -936,8 +1062,9 @@ const serverTitle =
   document.querySelector<HTMLMetaElement>('meta[name="application-name"]')?.content || null
 
 // `title` is the page's, for the browser tab only; the rail and the mobile
-// header always name the server.
-export function TopBar({ title }: { title?: string }) {
+// header always name the server. `tabs`, a timeline's switcher, goes in the
+// phone's sticky header, and at the top of the column from `md`.
+export function TopBar({ title, tabs }: { title?: string; tabs?: ReactNode }) {
   const token = getToken()
   const [instance, setInstance] = useState(getCachedInstance)
   const [account, setAccount] = useState<MeAccount | null>(() => getMeAccount())
@@ -1001,6 +1128,7 @@ export function TopBar({ title }: { title?: string }) {
         icon={icon}
         account={account}
         registrationsOpen={registrationsOpen}
+        tabs={tabs}
       />
     </SidebarProvider>
   )

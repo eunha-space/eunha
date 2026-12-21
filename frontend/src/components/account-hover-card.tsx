@@ -15,6 +15,7 @@ import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { useContentLinks } from '@/hooks/use-content-links.ts'
 import { localizeLinks } from '@/lib/content.ts'
 import { t } from '@/i18n.tsx'
+import { handle } from '@/lib/handle.ts'
 
 /** A link to an account's profile that, hovered for a moment, shows a card
  *  of the account with a follow button, as Mastodon's web client does
@@ -107,7 +108,7 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
         >
           <DisplayName account={account} />
         </Link>
-        <div className="text-muted-foreground truncate">@{account.acct}</div>
+        <div className="text-muted-foreground truncate">{handle(account.acct)}</div>
       </div>
       {account.note && (
         <EmojiHtml

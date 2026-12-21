@@ -41,15 +41,17 @@ async function dragColumn(
   await page.mouse.up()
 }
 
-// The nav says Home; the column says what the feed is. Both are deliberate,
-// and the accessible label stays "Home" so the two never disagree for a screen
-// reader.
+// The nav says Home; the timeline's tab says what the feed is. Both are
+// deliberate, and the accessible label stays "Home" so the two never disagree
+// for a screen reader.
+const currentTab = (page: import('@playwright/test').Page, name: string) =>
+  page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name, exact: true })
+
 test('the home column is headed Following', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')
 
-  const column = page.locator('.page-frame')
-  await expect(column.getByRole('heading', { name: 'Following', level: 1 })).toBeVisible()
+  await expect(currentTab(page, 'Following')).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('region', { name: 'Home' })).toBeVisible()
   // And the rail still calls it Home.
   await expect(page.locator('aside').getByRole('link', { name: 'Home' })).toBeVisible()
@@ -58,14 +60,10 @@ test('the home column is headed Following', async ({ page }) => {
 test('local and federated columns are headed by their feed', async ({ page }) => {
   await signedIn(page)
   await page.goto('/local')
-  await expect(
-    page.locator('.page-frame').getByRole('heading', { name: 'Local', level: 1 }),
-  ).toBeVisible()
+  await expect(currentTab(page, 'This server')).toHaveAttribute('aria-current', 'page')
 
   await page.goto('/public')
-  await expect(
-    page.locator('.page-frame').getByRole('heading', { name: 'Federated', level: 1 }),
-  ).toBeVisible()
+  await expect(currentTab(page, 'All servers')).toHaveAttribute('aria-current', 'page')
 })
 
 // The advanced layout is off unless asked for, which is the whole point of
@@ -82,14 +80,14 @@ test('the advanced layout is opt-in and remembers its panes', async ({ page }) =
   await expect(page.locator('.advanced-pane')).toHaveCount(3)
 
   // Closing one sticks across a reload, because it is stored, not just state.
-  await page.getByRole('button', { name: 'Close Local' }).click()
+  await page.getByRole('button', { name: 'Close This server' }).click()
   await expect(page.locator('.advanced-pane')).toHaveCount(2)
   await page.reload()
   await expect(page.locator('.advanced-pane')).toHaveCount(2)
 
   // Only what is missing is offered back.
   await page.getByRole('button', { name: 'Add a timeline' }).click()
-  await expect(page.getByRole('menuitem')).toContainText(['Local'])
+  await expect(page.getByRole('menuitem')).toContainText(['This server'])
 })
 
 // In limited federation mode the federated feed is offered nowhere, so the
@@ -110,7 +108,7 @@ test('in limited federation mode, the advanced layout has no federated column', 
 
   await expect(page.locator('.advanced-pane')).toHaveCount(1)
   await page.getByRole('button', { name: 'Add a timeline' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Notifications', 'Local', 'Messages'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Notifications', 'This server', 'Messages'])
 })
 
 // It opens on the two panes a second column is *for* — the feed and what is
@@ -212,7 +210,7 @@ test('the last pane cannot be closed', async ({ page }) => {
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
 
-  await page.getByRole('button', { name: 'Close Local' }).click()
+  await page.getByRole('button', { name: 'Close This server' }).click()
   await page.getByRole('button', { name: 'Close Notifications' }).click()
   await expect(page.locator('.advanced-pane')).toHaveCount(1)
 
@@ -231,22 +229,22 @@ test('a column can be dragged into a new place, and it sticks', async ({ page })
   await page.goto('/')
 
   const titles = page.locator('.advanced-pane > header > button')
-  await expect(titles).toHaveText(['Following', 'Notifications', 'Local'])
+  await expect(titles).toHaveText(['Following', 'Notifications', 'This server'])
 
   // Local, from the far end, onto Following at the near one.
   await dragColumn(page, 2, 0)
-  await expect(titles).toHaveText(['Local', 'Following', 'Notifications'])
+  await expect(titles).toHaveText(['This server', 'Following', 'Notifications'])
 
   // Stored, not just state: an order that forgets itself on reload is not an
   // order anybody would arrange.
   await page.reload()
-  await expect(titles).toHaveText(['Local', 'Following', 'Notifications'])
+  await expect(titles).toHaveText(['This server', 'Following', 'Notifications'])
 
   // And the whole row in one pass, which is the case that would land short of
   // where it was dropped if the order were settled from the last thing the
   // pointer happened to be over.
   await dragColumn(page, 0, 2)
-  await expect(titles).toHaveText(['Following', 'Notifications', 'Local'])
+  await expect(titles).toHaveText(['Following', 'Notifications', 'This server'])
 })
 
 // The bar is the grip, all of it: the title, the space either side of it, the
@@ -263,7 +261,7 @@ test('the whole bar is the grip, except the close button', async ({ page }) => {
   // `dragColumn` presses the bar 3px from its top edge, above the title and
   // clear of every control in it.
   await dragColumn(page, 0, 1)
-  await expect(titles).toHaveText(['Notifications', 'Following', 'Local'])
+  await expect(titles).toHaveText(['Notifications', 'Following', 'This server'])
 
   // The close button moves nothing — nor does the refused drag leave a click
   // behind that closes the column.
@@ -274,7 +272,7 @@ test('the whole bar is the grip, except the close button', async ({ page }) => {
   await page.mouse.move(cb.x + 100, cb.y)
   await page.mouse.move(cb.x + 200, cb.y)
   await page.mouse.up()
-  await expect(titles).toHaveText(['Notifications', 'Following', 'Local'])
+  await expect(titles).toHaveText(['Notifications', 'Following', 'This server'])
   await expect(page.locator('.advanced-pane')).toHaveCount(3)
 })
 
@@ -324,7 +322,7 @@ test('the title still scrolls its column to the top', async ({ page }) => {
   await expect(page.locator('.advanced-pane > header > button')).toHaveText([
     'Following',
     'Notifications',
-    'Local',
+    'This server',
   ])
 })
 
@@ -351,7 +349,7 @@ test('creeping across a boundary settles on one order', async ({ page }) => {
   await page.mouse.up()
 
   const titles = page.locator('.advanced-pane > header > button')
-  await expect(titles).toHaveText(['Notifications', 'Following', 'Local'])
+  await expect(titles).toHaveText(['Notifications', 'Following', 'This server'])
 })
 
 // What follows the cursor is the column itself: dnd-kit lifts this very
@@ -405,7 +403,7 @@ test('columns slide into their new places', async ({ page }) => {
   )
   await page.mouse.up()
   expect(animating).toBeGreaterThan(0)
-  await expect(titles).toHaveText(['Notifications', 'Following', 'Local'])
+  await expect(titles).toHaveText(['Notifications', 'Following', 'This server'])
 })
 
 // Escape abandons a drag in progress, and the row goes back to the order it
@@ -428,7 +426,7 @@ test('escape abandons a drag; letting go keeps what is shown', async ({ page }) 
   await page.mouse.move(last.x + last.width / 2, hb.y + 3)
   await page.keyboard.press('Escape')
   await page.mouse.up()
-  await expect(titles).toHaveText(['Following', 'Notifications', 'Local'])
+  await expect(titles).toHaveText(['Following', 'Notifications', 'This server'])
 
   // Released below the row rather than on it, having passed over the third
   // column: the order it was left in is the order it keeps.
@@ -438,9 +436,9 @@ test('escape abandons a drag; letting go keeps what is shown', async ({ page }) 
   await page.mouse.move(last.x + last.width / 2, hb.y + 3)
   await page.mouse.move(last.x + last.width / 2, last.y + last.height + 60)
   await page.mouse.up()
-  await expect(titles).toHaveText(['Notifications', 'Local', 'Following'])
+  await expect(titles).toHaveText(['Notifications', 'This server', 'Following'])
   await page.reload()
-  await expect(titles).toHaveText(['Notifications', 'Local', 'Following'])
+  await expect(titles).toHaveText(['Notifications', 'This server', 'Following'])
 })
 
 // Dragging is the only move a mouse offers and the one nothing else can make,
@@ -458,14 +456,14 @@ test('a column can be moved with the keyboard', async ({ page }) => {
   await page.keyboard.press('Space')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Space')
-  await expect(titles).toHaveText(['Notifications', 'Following', 'Local'])
+  await expect(titles).toHaveText(['Notifications', 'Following', 'This server'])
 
   // And Escape puts it back rather than leaving it where it had got to.
   await page.locator('.advanced-pane > header').nth(1).focus()
   await page.keyboard.press('Space')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Escape')
-  await expect(titles).toHaveText(['Notifications', 'Following', 'Local'])
+  await expect(titles).toHaveText(['Notifications', 'Following', 'This server'])
 })
 
 // The right sidebar sits beside one reading column; the advanced layout's

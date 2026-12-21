@@ -164,12 +164,39 @@ says: it is left out of the sidebar, the phone menu, the command palette and
 the advanced layout's columns, and `/public` sends everyone to `/`. The API
 still serves the feed to whoever the setting lets read it.
 
+The two live feeds are named **This server** (`/local`) and **All servers**
+(`/public`), not Mastodon's Local and Federated, which mean little to someone
+who has not read about the fediverse; This server is the word Mastodon's own
+live feed column uses. The home, local and federated timelines are not
+headed by a title but switched between by a row of tabs, **Following**,
+**This server** and **All servers**, each shown to whoever may read that
+feed. On a phone the tabs ride in the top bar, which stays on screen.
+
 Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved,
 the member's Profile, About, and Invite people while there are invites to
 give; Moderation, for staff, follows on its own. **More**, above the
-**New post** button, holds Search, Local, Federated, Lists and Hashtags (the
-hashtags the member follows). Signed out, it lists Local, Federated, Explore
-and About.
+**New post** button, holds Search, This server, All servers, Lists and
+Hashtags (the hashtags the member follows); Lists and Hashtags are left out
+for a member who has none. Signed out, it lists This server, All servers,
+Explore and About.
+
+On a phone the top bar has the member's avatar on the left, which opens the
+navigation drawer, the instance's icon (`site_uploads`‘ `app_icon`, else
+eunha's) in the middle, and Search and New post on the right; Home, Explore,
+Notifications, Messages and Profile stay in the tab bar at the foot of the
+screen. The drawer folds nothing into a More menu: it lists every place in
+three sections ruled apart, the places a member goes, **Feeds** (the two live
+feeds, then each of the member's lists and followed hashtags, up to five of
+each, with a link to the rest), and About, Invite people and Moderation, with
+the account at the foot. The browser's back gesture closes the drawer, the
+new-post window and the image viewer rather than leaving the page under them.
+
+The web client shows every handle in full, `@alice@community.example`, a
+local account's too, where Mastodon's shows a local account as `@alice`: a
+handle is how someone is found from another server. It shows Mastodon's
+grouped notifications the same way the server would group them: favourites
+and boosts of one post, follows, and sign-ups that arrive within twelve hours
+of each other read as one entry, even with other notifications between them.
 
 Explore shows the instance's [trends](./moderation#trends), so, as in
 Mastodon's web client, the sidebar shows it only while the `trends` setting is

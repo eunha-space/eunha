@@ -160,6 +160,7 @@
   "explore.title": "유행 중",
   "filter_modal.select_filter.expired": "만료됨",
   "filter_warning.matches_filter": "\"<span>{title}</span>\" 필터에 걸림",
+  "firehose.local": "이 서버",
   "follow_request.reject": "거부",
   "follow_suggestions.dismiss": "다시 보지 않기",
   "follow_suggestions.featured_longer": "{domain} 팀이 손수 고름",

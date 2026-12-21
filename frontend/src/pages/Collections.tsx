@@ -13,6 +13,7 @@ import { Switch } from '@/components/ui/switch.tsx'
 import { errorMessage } from '@/lib/utils.ts'
 import { AccountListSkeleton, RowsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
+import { handle } from '@/lib/handle.ts'
 
 type Collection = AccountCollection & {
   account_id: string
@@ -160,7 +161,7 @@ function CollectionDetail({ id, token, accountId }: { id: string; token: string 
             return (
               <div key={item.id} className="flex items-center justify-between gap-2 rounded-md border p-3">
                 <div>
-                  {account ? <Link to={`/@${account.acct}`}>{account.display_name || `@${account.acct}`}</Link>
+                  {account ? <Link to={`/@${account.acct}`}>{account.display_name || handle(account.acct)}</Link>
                     : <span>{t({ id: 'eunha.collections.unavailable_account', defaultMessage: 'Unavailable account' })}</span>}
                   {item.state !== 'accepted' && <p className="text-muted-foreground text-xs">{item.state}</p>}
                 </div>

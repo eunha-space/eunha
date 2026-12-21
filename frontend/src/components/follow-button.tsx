@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/spinner.tsx'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
 import { useWidthGlide } from '@/lib/motion.ts'
 import { t } from '@/i18n.tsx'
+import { fullAcct } from '@/lib/handle.ts'
 
 /** Follow (Follow back, for someone who follows you), Requested or Following, for an account in a list: the profile's
  *  follow button without the rest of its menu. Pressing it again unfollows,
@@ -44,7 +45,7 @@ export function FollowButton({
     try {
       onChange(await setFollow(account.id, token, !on))
     } catch {
-      toast.error(t({ id: 'eunha.follow_button.could_not_update', defaultMessage: 'Could not update the follow for @{acct}' }, { acct: account.acct }))
+      toast.error(t({ id: 'eunha.follow_button.could_not_update', defaultMessage: 'Could not update the follow for @{acct}' }, { acct: fullAcct(account.acct) }))
     } finally {
       setBusy(false)
     }

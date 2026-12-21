@@ -1,3 +1,4 @@
+import { useBackDismiss } from '@/hooks/use-back-dismiss.ts'
 import {
   createContext,
   useCallback,
@@ -111,6 +112,13 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   }, [finishClose])
 
   const drafting = open && dirty && !closing
+
+  // A back swipe closes the window as its close button would, asking first
+  // when there is a draft to lose.
+  useBackDismiss(open, () => {
+    if (dirty) setConfirmingDiscard(true)
+    else close()
+  })
 
   // The close button, the dimmed page and Escape: straight away when there
   // is nothing to lose, else once the writer says to discard it.

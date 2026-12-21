@@ -4,10 +4,9 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { TimelineTabs } from '@/components/timeline-tabs.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
-import { t } from '@/i18n.tsx'
 
 /**
  * What decides who may read the federated feed, from the instance:
@@ -64,8 +63,7 @@ export default function PublicTimeline({ local }: { local?: boolean } = {}) {
   return (
     <>
       <div className="page-frame">
-        <TopBar />
-        <PageHeader title={isLocal ? t({ id: 'mastodon.admin.accounts.location.local', defaultMessage: 'Local' }) : t({ id: 'eunha.public_timeline.federated', defaultMessage: 'Federated' })} />
+        <TopBar tabs={<TimelineTabs />} />
         <div className="space-y-2">
           {/* Until the instance says whether the feed is offered, the
               federated feed is not asked for. */}

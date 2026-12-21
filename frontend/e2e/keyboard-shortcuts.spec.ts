@@ -70,7 +70,7 @@ test('J and K move between posts, and keys act on the selected one', async ({ pa
   // X asks before blocking.
   await card(page, 'first post').focus()
   await page.keyboard.press('x')
-  await expect(page.getByRole('alertdialog', { name: 'Block @bob?' })).toBeVisible()
+  await expect(page.getByRole('alertdialog', { name: /^Block @bob@\S+\?$/ })).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
 
   await card(page, 'first post').focus()

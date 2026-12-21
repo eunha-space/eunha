@@ -127,7 +127,7 @@ test('a profile can be muted, and says what a mute does', async ({ page }) => {
 
   // The confirmation names the limits of the mute rather than just reporting it.
   await expect(
-    page.getByText(/^Muted @bob\..*still mention you and react to your posts/),
+    page.getByText(/^Muted @bob@\S+\. .*still mention you and react to your posts/),
   ).toBeVisible()
   expect(muteCalls).toBe(1)
 
@@ -218,7 +218,7 @@ test('blocking a profile asks first, and says what the block undoes', async ({
   expect(blockCalls).toBe(0)
 
   await page.getByRole('button', { name: 'Block', exact: true }).click()
-  await expect(page.getByText(/^Blocked @bob\./)).toBeVisible()
+  await expect(page.getByText(/^Blocked @bob@\S+\./)).toBeVisible()
   expect(blockCalls).toBe(1)
 
   await expect(

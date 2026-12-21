@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils.ts'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
+import { handle } from '@/lib/handle.ts'
 
 type Data = {
   lists: mastodon.v1.List[]
@@ -145,8 +146,8 @@ export function RightSidebar({
   }
 
   const feeds = [
-    ...(local ? [{ to: '/local', icon: Users, label: t({ id: 'mastodon.admin.accounts.location.local', defaultMessage: 'Local' }) }] : []),
-    ...(federated ? [{ to: '/public', icon: Globe, label: t({ id: 'eunha.navigation.federated', defaultMessage: 'Federated' }) }] : []),
+    ...(local ? [{ to: '/local', icon: Users, label: t({ id: 'firehose.local', defaultMessage: 'This server' }) }] : []),
+    ...(federated ? [{ to: '/public', icon: Globe, label: t({ id: 'eunha.navigation.all_servers', defaultMessage: 'All servers' }) }] : []),
     ...data.lists.slice(0, 6).map((list) => ({ to: `/lists/${list.id}`, icon: List, label: list.title })),
   ]
   const trends = data.trends.slice(0, 5)
@@ -249,7 +250,7 @@ export function RightSidebar({
                   </Avatar>
                   <span className="min-w-0 text-sm">
                     <DisplayName account={account} className="block truncate font-medium" />
-                    <span className="text-muted-foreground block truncate text-xs">@{account.acct}</span>
+                    <span className="text-muted-foreground block truncate text-xs">{handle(account.acct)}</span>
                   </span>
                 </Link>
                 {relationship && (

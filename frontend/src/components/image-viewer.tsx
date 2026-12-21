@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useBackDismiss } from '@/hooks/use-back-dismiss.ts'
 import { ChevronLeft, ChevronRight, ExternalLink, Minimize, X, ZoomIn } from 'lucide-react'
 
 import { Button } from '@/components/ui/button.tsx'
@@ -59,6 +60,8 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
     document.addEventListener('keydown', navigate, true)
     return () => document.removeEventListener('keydown', navigate, true)
   }, [selected, images.length, onSelect])
+  // A back swipe closes the viewer, not the page under it.
+  useBackDismiss(selected !== null, () => { setOriginalFor(null); onClose() })
   if (!image) return null
   const original = originalFor === image.id
   const dismiss = () => { setOriginalFor(null); onClose() }

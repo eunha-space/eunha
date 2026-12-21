@@ -338,7 +338,7 @@ for (const width of [390, 1280]) {
     const cardBox = await box(card)
     // The link, which truncates the name; the text inside it runs on unclipped.
     const name = await box(card.getByRole('link', { name: long.display_name, exact: true }))
-    const handle = await box(card.getByText('@alice', { exact: true }))
+    const handle = await box(card.getByText(/^@alice@/))
     const time = await box(card.locator('[data-post-time]'))
     const badge = await box(card.locator('[data-pinned-badge]'))
     const more = await box(card.getByRole('button', { name: 'More', exact: true }))

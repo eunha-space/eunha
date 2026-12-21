@@ -1000,3 +1000,14 @@
 @keyframes motion-drop-in {
   from { transform: translateY(calc(-100% - 5rem)); }
 }
+
+/* The timelines' tabs (components/timeline-tabs.tsx). On a phone they are the
+   lower half of the sticky top bar, which already reaches the screen's
+   edges, and the posts begin on their rule, as they do on X. */
+.mobile-header .timeline-tabs {
+  margin-inline: 0;
+}
+
+.mobile-header:has(.timeline-tabs) {
+  margin-bottom: 0;
+}

@@ -46,8 +46,9 @@ test('clicking Home on Home reloads the timeline in place with a bar', async ({ 
   const bar = page.getByRole('progressbar', { name: 'Refreshing' })
   await expect(bar).toHaveCount(0)
 
-  const header = page.getByRole('heading', { name: 'Following', level: 1 }).locator('..')
-  const next = header.locator('xpath=following-sibling::*[1]')
+  const header = page.getByRole('navigation', { name: 'Timelines' })
+  // `TopBar` draws the tabs inside a wrapper with no box of its own.
+  const next = header.locator('xpath=../following-sibling::*[1]')
   const headerBox = await header.boundingBox()
   const nextBox = await next.boundingBox()
   await page.locator('.sidebar-frame').getByRole('link', { name: 'Home', exact: true }).click()

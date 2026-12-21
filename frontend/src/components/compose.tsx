@@ -63,6 +63,7 @@ import { ComposeSchedule, scheduledTime, scheduleProblem } from '@/components/co
 import { ComposePoll, type PollDraft } from '@/components/compose-poll.tsx'
 import { countGraphemes, countPostCharacters, guessPostLanguage, postLanguageName } from '@/lib/post-language.ts'
 import { t } from '@/i18n.tsx'
+import { fullAcct, handle } from '@/lib/handle.ts'
 
 const MAX_ATTACHMENTS = 4
 
@@ -556,7 +557,7 @@ export function Compose({
         {replyTo && (
           <div className="text-muted-foreground flex items-center justify-between text-xs">
             <span>
-              {t({ id: 'eunha.compose.replying_to', defaultMessage: 'Replying to @{acct}' }, { acct: replyTo.account.acct })}
+              {t({ id: 'eunha.compose.replying_to', defaultMessage: 'Replying to @{acct}' }, { acct: fullAcct(replyTo.account.acct) })}
             </span>
             {onCancelReply && (
               <button className="underline" onClick={onCancelReply}>
@@ -671,7 +672,7 @@ export function Compose({
                     <SuggestionAvatar account={a} />
                     <DisplayName account={a} className="truncate font-medium" />
                     <span className="text-muted-foreground truncate text-xs">
-                      @{a.acct}
+                      {handle(a.acct)}
                     </span>
                   </button>
                 </li>

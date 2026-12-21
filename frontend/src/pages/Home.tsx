@@ -3,7 +3,7 @@ import { isAdvancedLayout } from '../lib/panes.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { TimelineTabs } from '@/components/timeline-tabs.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { AdvancedLayout } from '@/components/advanced-layout.tsx'
 import {
@@ -45,19 +45,22 @@ function HomeTimeline() {
   return (
     <>
       <div className="page-frame">
-        <TopBar />
-        {/* "Following", not "Home": the rail already says where you are, and
-            this names what the feed actually is. Upstream keeps "Home" as the
-            column's accessible label for the same reason. */}
-        <PageHeader title={t({ id: 'account.following', defaultMessage: 'Following' })}>
-          {announcements.items.length > 0 && (
-            <AnnouncementsButton
-              unread={announcements.unread}
-              shown={announcements.shown}
-              onToggle={announcements.toggle}
-            />
-          )}
-        </PageHeader>
+        {/* The tabs name the feed: "Following", not "Home", since the
+            navigation already says where you are and this names what the
+            feed actually is. */}
+        <TopBar
+          tabs={
+            <TimelineTabs>
+              {announcements.items.length > 0 && (
+                <AnnouncementsButton
+                  unread={announcements.unread}
+                  shown={announcements.shown}
+                  onToggle={announcements.toggle}
+                />
+              )}
+            </TimelineTabs>
+          }
+        />
         {announcements.shown && token && (
           <AnnouncementsPanel
             items={announcements.items}

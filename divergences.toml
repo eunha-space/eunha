@@ -3481,3 +3481,58 @@ search, so a newcomer had no way to find people with the same interests."""
 evidence = "tests/integration/surfaces/sign_up.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "plain-live-feed-names"
+kind = "behaviour"
+summary = "The web client names the live feeds This server and All servers, switched by tabs"
+mastodon = """
+The web client's navigation names the live feeds Local and Federated (Live \
+feeds), each a column with its own heading."""
+eunha = """
+The web client names them This server and All servers, and the home, local \
+and federated timelines are switched between by a row of tabs (Following, \
+This server, All servers), which on a phone sit in the sticky top bar."""
+why = """
+User testing found Local and Federated meant nothing to people who had not \
+read about the fediverse. This server is the word Mastodon's own live feed \
+column uses for the local feed."""
+evidence = "frontend/e2e/columns.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "empty-feeds-hidden"
+kind = "behaviour"
+summary = "The web client leaves out Lists and Hashtags for a member who has none"
+mastodon = """
+The web client's navigation always offers Lists and Followed hashtags."""
+eunha = """
+The phone's navigation drawer lists each of the member's lists and followed \
+hashtags under Feeds, with nothing about either while there are none, and \
+the desktop sidebar's More menu leaves out Lists and Hashtags while the \
+member has none. Both are still reachable by address and from the command \
+palette."""
+why = """
+User testing found empty rows read as broken features, and the phone drawer \
+has the room to name each list where it had one row for all of them."""
+evidence = "frontend/e2e/mobile-layout.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "full-handles"
+kind = "behaviour"
+summary = "The web client shows every handle with its domain, a local account's too"
+mastodon = """
+The web client shows a local account's handle as `@user`, without the \
+instance's domain, outside the profile's copy button."""
+eunha = """
+The web client shows every handle as `@user@domain`, on posts, profiles, \
+account rows, menus, hover cards, notifications and dialogs."""
+why = """
+A handle is how someone is found from another server, and user testing \
+found the short form hid which server that was."""
+evidence = "frontend/e2e/search.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"

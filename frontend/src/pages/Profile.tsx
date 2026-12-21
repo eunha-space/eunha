@@ -47,7 +47,6 @@ import {
   setMute,
   updateAccountImages,
   updateAccountProfile,
-  getCachedInstance,
 } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { loadMe } from '../me.ts'
@@ -113,6 +112,7 @@ import { localizeLinks } from '@/lib/content.ts'
 import { FeedSkeleton, LinesSkeleton, ProfileSkeleton } from '@/components/skeletons.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
+import { fullAcct } from '@/lib/handle.ts'
 
 // Limits mirror Mastodon's server-side validations (app/models/account.rb,
 // app/models/featured_tag.rb): display name ≤ 40, note ≤ 500, at most 4 custom
@@ -206,20 +206,21 @@ function SortableFieldRow({
   )
 }
 
-// `@user@domain`, breakable only before the domain's `@` and, failing that,
-// anywhere: a handle too long for its line splits into the user and the
-// server rather than mid-word.
+// `@user@domain`, always with the domain, a local account's too: a handle is
+// how someone is found from another server, and a profile is where people
+// go to read it off. Breakable only before the domain's `@` and, failing
+// that, anywhere: a handle too long for its line splits into the user and
+// the server rather than mid-word.
 function HandleText({ acct }: { acct: string }) {
-  const at = acct.indexOf('@')
+  const full = fullAcct(acct)
+  const at = full.indexOf('@')
   return (
     <span className="min-w-0 wrap-anywhere">
-      @{at < 0 ? acct : <>{acct.slice(0, at)}<wbr />{acct.slice(at)}</>}
+      @{full.slice(0, at)}<wbr />{full.slice(at)}
     </span>
   )
 }
 
-// The full `@user@domain` handle: a local account's `acct` has no domain, so
-// it takes this instance's, as Mastodon's web client shows it.
 function CopyHandleButton({ acct }: { acct: string }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
@@ -227,9 +228,7 @@ function CopyHandleButton({ acct }: { acct: string }) {
     const timer = window.setTimeout(() => setCopied(false), 1500)
     return () => window.clearTimeout(timer)
   }, [copied])
-  const handle = acct.includes('@')
-    ? `@${acct}`
-    : `@${acct}@${getCachedInstance()?.domain ?? window.location.host}`
+  const handle = `@${fullAcct(acct)}`
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(handle)
@@ -1243,8 +1242,8 @@ export default function Profile() {
       setRel(await setMute(account.id, token, muting))
       toast.success(
         muting
-          ? t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: account.acct })
-          : t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: account.acct }),
+          ? t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: fullAcct(account.acct) })
+          : t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: fullAcct(account.acct) }),
       )
     } catch (e) {
       toast.error(errorMessage(e))
@@ -1264,8 +1263,8 @@ export default function Profile() {
       setRel(await setBlock(account.id, token, blocking))
       toast.success(
         blocking
-          ? t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or', defaultMessage: 'Blocked @{acct}. They cannot follow you or see your posts, and any follow between you is undone.' }, { acct: account.acct })
-          : t({ id: 'eunha.profile.unblocked', defaultMessage: 'Unblocked @{acct}.' }, { acct: account.acct }),
+          ? t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or', defaultMessage: 'Blocked @{acct}. They cannot follow you or see your posts, and any follow between you is undone.' }, { acct: fullAcct(account.acct) })
+          : t({ id: 'eunha.profile.unblocked', defaultMessage: 'Unblocked @{acct}.' }, { acct: fullAcct(account.acct) }),
       )
     } catch (e) {
       toast.error(errorMessage(e))
@@ -1287,7 +1286,7 @@ export default function Profile() {
           <Button
             size="sm"
             variant="outline"
-            aria-label={t({ id: 'eunha.profile.more_actions_for', defaultMessage: 'More actions for @{acct}' }, { acct: account.acct })}
+            aria-label={t({ id: 'eunha.profile.more_actions_for', defaultMessage: 'More actions for @{acct}' }, { acct: fullAcct(account.acct) })}
           >
             <MoreHorizontal />
           </Button>
@@ -1401,7 +1400,7 @@ export default function Profile() {
         <div className="rounded-lg border p-6 text-center">
           <h2 className="font-semibold">{t({ id: 'empty_column.account_suspended', defaultMessage: 'Account suspended' })}</h2>
           <p className="text-muted-foreground mt-1 text-sm">
-            {t({ id: 'eunha.profile.no_longer_available', defaultMessage: 'The profile of @{acct} is no longer available.' }, { acct: account.acct })}
+            {t({ id: 'eunha.profile.no_longer_available', defaultMessage: 'The profile of @{acct} is no longer available.' }, { acct: fullAcct(account.acct) })}
           </p>
         </div>
       )}
@@ -1726,7 +1725,7 @@ export default function Profile() {
       <AlertDialog open={confirmingBlock} onOpenChange={setConfirmingBlock}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t({ id: 'eunha.profile.block_title', defaultMessage: 'Block @{acct}?' }, { acct: account?.acct })}</AlertDialogTitle>
+            <AlertDialogTitle>{t({ id: 'eunha.profile.block_title', defaultMessage: 'Block @{acct}?' }, { acct: fullAcct(account?.acct) })}</AlertDialogTitle>
             <AlertDialogDescription>
               {t({ id: 'eunha.profile.they_will_not_be_able_to', defaultMessage: 'They will not be able to follow you or see your posts, and you will not see theirs. Any follow between you is undone now, and unblocking later does not restore it.' })}
             </AlertDialogDescription>

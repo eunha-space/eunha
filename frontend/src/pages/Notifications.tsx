@@ -35,6 +35,7 @@ import { DisplayName } from '@/components/emoji.tsx'
 import { NotificationsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
+import { fullAcct, handle } from '@/lib/handle.ts'
 
 function iconFor(type: string): ReactNode {
   switch (type) {
@@ -288,7 +289,7 @@ function NotificationItem({
           <div className="flex flex-wrap gap-x-3 gap-y-1">
             {accounts.map((account) => (
               <Link key={account.id} to={`/admin/accounts/${account.id}`} className="text-sm">
-                {t({ id: 'eunha.notifications.review_account', defaultMessage: 'Review @{acct}' }, { acct: account.acct })}
+                {t({ id: 'eunha.notifications.review_account', defaultMessage: 'Review @{acct}' }, { acct: fullAcct(account.acct) })}
               </Link>
             ))}
           </div>
@@ -302,7 +303,7 @@ function NotificationItem({
               <FormattedMessage
                 id='eunha.notifications.report_on'
                 defaultMessage='Report on {target}'
-                values={{ target: <span className="font-medium">@{n.report.targetAccount.acct}</span> }}
+                values={{ target: <span className="font-medium">{handle(n.report.targetAccount.acct)}</span> }}
               />
               {' · '}
               {CATEGORY_LABELS[n.report.category] ?? n.report.category}

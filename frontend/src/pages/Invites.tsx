@@ -36,6 +36,7 @@ import {
 import { SectionSkeleton } from '@/components/skeletons.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
 import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
+import { handle } from '@/lib/handle.ts'
 
 const MAX_USES = {
   get '0'() { return t({ id: 'eunha.invites.unlimited_uses', defaultMessage: 'Unlimited uses' }) },
@@ -138,7 +139,7 @@ function JoinedThrough({ invite }: { invite: Invite }) {
         {accounts.map((account, i) => (
           <span key={account.id}>
             {i > 0 && ', '}
-            <Link to={`/@${account.acct}`}>@{account.acct}</Link>
+            <Link to={`/@${account.acct}`}>{handle(account.acct)}</Link>
           </span>
         ))}
         {hidden > 0 && (accounts.length ? ', ' : '') + t({ id: 'eunha.invites.hidden_members', defaultMessage: '{count, plural, one {# member who hides} other {# members who hide}} their network' }, { count: hidden })}

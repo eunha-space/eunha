@@ -5,6 +5,7 @@ import type { mastodon } from '../masto.ts'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { DisplayName } from '@/components/emoji.tsx'
+import { handle } from '@/lib/handle.ts'
 
 export function AccountRow({
   account,
@@ -29,7 +30,7 @@ export function AccountRow({
         </Avatar>
         <div className="min-w-0">
           <DisplayName account={account} className="block truncate font-medium" />
-          <div className="text-muted-foreground truncate text-sm">@{account.acct}</div>
+          <div className="text-muted-foreground truncate text-sm">{handle(account.acct)}</div>
         </div>
       </Link>
       {action && <div className="shrink-0 pr-2">{action}</div>}
