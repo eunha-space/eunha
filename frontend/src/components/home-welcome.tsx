@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { getInstance } from '../api.ts'
 import { FollowSuggestions } from '@/components/follow-suggestions.tsx'
+import { StatusFeed } from '@/components/status-feed.tsx'
 import { localFeedOpenToMembers } from '@/components/top-bar.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { t } from '@/i18n.tsx'
@@ -13,12 +15,24 @@ import { t } from '@/i18n.tsx'
  * a provider never passes that step, and on a phone there is no sidebar of
  * suggestions beside the timeline, so without this the page is blank.
  *
+ * Under the people, the local timeline, scrolling on as the local page does,
+ * where the instance lets members read it: a new member sees what people here
+ * post, and can follow them from their posts, before following anyone.
+ *
  * Following someone does not reach the timeline by itself: the server merges
  * their posts into it without a stream event, so once a follow is made the
  * panel offers to load the timeline again.
  */
 export function HomeWelcome({ token, onShowPosts }: { token: string; onShowPosts: () => void }) {
   const [followed, setFollowed] = useState(false)
+  // Whether members may read the local timeline is in the instance document,
+  // which may not have come yet on a first sign-in.
+  const [localOpen, setLocalOpen] = useState(localFeedOpenToMembers)
+  useEffect(() => {
+    getInstance()
+      .then(() => setLocalOpen(localFeedOpenToMembers()))
+      .catch(() => {})
+  }, [])
   const link = 'text-primary hover:underline'
   return (
     <div className="space-y-4 py-2">
@@ -38,16 +52,20 @@ export function HomeWelcome({ token, onShowPosts }: { token: string; onShowPosts
         </div>
       )}
       <FollowSuggestions token={token} onFollow={() => setFollowed(true)} />
-      <p className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 px-2 text-sm">
-        {localFeedOpenToMembers() && (
-          <Link to="/local" className={link}>
-            {t({ id: 'eunha.home_welcome.read_local', defaultMessage: 'Read what people here are posting' })}
+      {localOpen ? (
+        <section className="space-y-2 pt-2">
+          <h2 className="px-2 text-lg font-semibold">
+            {t({ id: 'eunha.home_welcome.local_heading', defaultMessage: 'What people here are posting' })}
+          </h2>
+          <StatusFeed kind="local" token={token} />
+        </section>
+      ) : (
+        <p className="px-2 text-sm">
+          <Link to="/explore" className={link}>
+            {t({ id: 'tabs_bar.explore', defaultMessage: 'Explore' })}
           </Link>
-        )}
-        <Link to="/explore" className={link}>
-          {t({ id: 'tabs_bar.explore', defaultMessage: 'Explore' })}
-        </Link>
-      </p>
+        </p>
+      )}
     </div>
   )
 }
