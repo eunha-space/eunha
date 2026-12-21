@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
@@ -76,7 +76,8 @@ import {
 } from '@/components/ui/dropdown-menu.tsx'
 import { MediaAttachments } from '@/components/media-attachments.tsx'
 import { Poll } from '@/components/poll.tsx'
-import { QuotedStatus } from '@/components/quoted-post.tsx'
+import { INTERACTIVE, QuotedStatus } from '@/components/quoted-post.tsx'
+import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { exactTime, RelativeTime } from '@/components/relative-time.tsx'
 import { AnimateEmoji, DisplayName, EmojiText } from '@/components/emoji.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
@@ -484,6 +485,7 @@ export function StatusCard({
   const [translating, setTranslating] = useState(false)
   const translationLanguages = useTranslationLanguages(!!token)
   const navigate = useNavigate()
+  const isMobile = useIsMobile()
   const { openCompose } = useComposeModal()
   const { openInteraction } = useInteractionDialog()
 
@@ -765,6 +767,18 @@ export function StatusCard({
     open: () => navigate(threadPath),
     media: () => postEl.current?.querySelector<HTMLElement>('[data-media-open]')?.click(),
   })
+  // On a phone a tap anywhere on a post that is not one of its controls
+  // opens it, as X's app does; there is no pointer to aim at the time. Not
+  // the post a thread is about, which is already open, nor one being edited.
+  const openOnTap = (event: MouseEvent<HTMLDivElement>) => {
+    if (!isMobile || detailed || editing || event.defaultPrevented || event.button !== 0) return
+    const target = event.target as HTMLElement
+    // A portal's events bubble through React to here: a menu, dialog or the
+    // image viewer opened from the post is not inside it on the page.
+    if (!event.currentTarget.contains(target) || target.closest(INTERACTIVE)) return
+    if (window.getSelection()?.toString()) return
+    navigate(threadPath)
+  }
   const setPostEl = (el: HTMLDivElement | null) => {
     postEl.current = el
     return postRef(el)
@@ -801,6 +815,7 @@ export function StatusCard({
       ref={setPostEl}
       data-post=""
       tabIndex={-1}
+      onClick={openOnTap}
       className="focus-visible:ring-ring gap-0 scroll-mt-16 rounded-none border-0 bg-transparent py-0 shadow-none ring-0 outline-none focus-visible:ring-2 focus-visible:ring-inset"
     >
       <CardContent className="px-3 py-3 sm:px-4">

@@ -207,7 +207,11 @@ the home indicator on a phone that has one, as an installed app reaches the
 bottom of the screen. In the installed app, which has no reload button and
 no pull to refresh of the browser's, pulling the page down from its top
 reloads it in place, as clicking the navigation's row for the page already
-open does.
+open does. A swipe left or right across a timeline goes to the timeline tab
+beside it (Following, This server, Other servers), as X's app does; one that
+starts at the screen's side is left to the system's back gesture. A tap on a
+post anywhere but its links, buttons and media opens it, as a click does in
+Mastodon's web client.
 
 On a wider screen the account card at the foot of the sidebar shows the
 member's avatar, name and `@username`; the account menu it opens is headed

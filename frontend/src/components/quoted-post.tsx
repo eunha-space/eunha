@@ -382,7 +382,9 @@ function CompactBody({
 }
 
 // Clicks on these inside a quote are theirs, not a click on the quote.
-const INTERACTIVE = 'a, button, input, label, video, audio, iframe'
+// The controls inside a post that a tap on the post leaves to themselves.
+export const INTERACTIVE =
+  'a, button, input, textarea, select, label, summary, video, audio, iframe, [role="button"], [role="menuitem"], [contenteditable]'
 
 // A read-only rendering of a post embedded inside another: the target of a
 // quote, both when displayed on a status card and when previewed in the
@@ -440,6 +442,8 @@ export function QuotedPost({
     // not inside the quote on the page.
     if (!event.currentTarget.contains(target) || target.closest(INTERACTIVE)) return
     if (window.getSelection()?.toString()) return
+    // The post around the quote opens on a tap too; this one is the tap's.
+    event.preventDefault()
     navigate(threadPath)
   }
 
