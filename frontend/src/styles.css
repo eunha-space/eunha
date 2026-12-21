@@ -879,6 +879,26 @@
   margin-inline: calc(var(--frame-gutter, 0px) * -1);
 }
 
+/* A page header with a way back stays on screen as the page scrolls: under
+   the phone's top bar, whose height `MobileHeader` publishes, or at the top
+   of the window where there is none. It takes the frame's top gutter as
+   padding, so it sits where it did until it sticks, and then keeps that
+   room above its title; its ground hides what scrolls beneath it. */
+.page-header-sticky {
+  position: sticky;
+  top: var(--mobile-header-height, 0px);
+  z-index: 20;
+  margin-top: calc(var(--frame-gutter, 0px) * -1);
+  padding-top: var(--frame-gutter, 0px);
+  background: var(--background);
+}
+
+/* What is scrolled to (a post taken by `j` and `k`, a focused field) clears
+   that header as well as the top bar. */
+html:has(.page-header-sticky) {
+  scroll-padding-top: calc(var(--mobile-header-height, 0px) + 3.5rem);
+}
+
 /* The admin pages have no frame to step out of: `PageHeader`'s rule already
    spans their content, so the padding that would bring its title back in
    from the frame's edge would only indent it from the text below. */

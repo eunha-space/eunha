@@ -914,6 +914,30 @@ function TabBar({ token, account }: { token: string; account: MeAccount | null }
   )
 }
 
+/**
+ * Publishes the bar's height as `--mobile-header-height` on the root, so a
+ * page header that stays on screen (`.page-header-sticky`) stops under it.
+ * Above `md` the bar is not drawn, its height is 0, and such a header stops
+ * at the top of the window.
+ */
+function useMobileHeaderHeight() {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const root = document.documentElement
+    const update = () => root.style.setProperty('--mobile-header-height', `${el.offsetHeight}px`)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--mobile-header-height')
+    }
+  }, [])
+  return ref
+}
+
 function MobileHeader({
   token,
   title,
@@ -931,6 +955,7 @@ function MobileHeader({
 }) {
   const { openCompose } = useComposeModal()
   const intl = useIntl()
+  const header = useMobileHeaderHeight()
 
   return (
     // Even padding rather than the old `pb-2` with none above: the bar's rule
@@ -942,7 +967,7 @@ function MobileHeader({
     // Laid out as X's phone app is: the avatar that opens the drawer on the
     // left, the server's icon in the middle, and the page's tabs, if it has
     // any, under them as part of the same bar.
-    <header className={cn('mobile-header grid grid-cols-[1fr_auto_1fr] items-center gap-x-2 pt-2 md:hidden', tabs ? '' : 'border-b pb-2')}>
+    <header ref={header} className={cn('mobile-header grid grid-cols-[1fr_auto_1fr] items-center gap-x-2 pt-2 md:hidden', tabs ? '' : 'border-b pb-2')}>
       <div className="flex items-center">
         <DrawerButton account={token ? account : null} />
       </div>

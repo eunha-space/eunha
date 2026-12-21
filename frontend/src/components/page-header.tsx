@@ -46,6 +46,8 @@ export function PageHeader({
         'relative flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1',
         rule ? 'page-rule frame-bleed mb-3 border-b px-3 pb-2' : 'mb-2',
         back && rule && 'pl-1',
+        // A page one goes back from keeps the way back on screen.
+        back && rule && 'page-header-sticky',
       )}
     >
       {back && <BackButton fallback={back} />}
