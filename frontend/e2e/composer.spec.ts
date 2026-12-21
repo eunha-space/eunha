@@ -258,7 +258,7 @@ test('the composer fills a phone screen, with nothing dimmed behind it', async (
   await page.goto('/')
   await page.getByRole('button', { name: 'New post', exact: true }).click()
   await page.waitForFunction(() => {
-    const panel = document.querySelector('h2')?.closest('.fixed')
+    const panel = [...document.querySelectorAll('h2')].find((h) => h.textContent === 'New post')?.closest('.fixed')
     return !!panel && getComputedStyle(panel).transform === 'none'
   })
 
@@ -302,14 +302,14 @@ test('the writing area grows with its content and then scrolls', async ({ page }
   // scaled box. Wait for the transform to go before believing any number.
   const settled = () =>
     page.waitForFunction(() => {
-      const panel = document.querySelector('h2')?.closest('.fixed')
+      const panel = [...document.querySelectorAll('h2')].find((h) => h.textContent === 'New post')?.closest('.fixed')
       return !!panel && getComputedStyle(panel).transform === 'none'
     })
 
   const geometry = async () => {
     await settled()
     return page.evaluate(() => {
-      const panel = document.querySelector('h2')!.closest('.fixed')!
+      const panel = [...document.querySelectorAll('h2')].find((h) => h.textContent === 'New post')!.closest('.fixed')!
       const scroller = panel.querySelector('.overflow-y-auto')!
       const content = scroller.firstElementChild!
       const textarea = panel.querySelector('textarea')!
