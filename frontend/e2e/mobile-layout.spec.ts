@@ -171,13 +171,13 @@ test.describe('the phone navigation', () => {
     expect(Math.abs(box.x + box.width / 2 - 195)).toBeLessThan(2)
 
     await expect(header.getByRole('navigation', { name: 'Timelines' }).getByRole('link')).toHaveText([
-      'Following', 'This server', 'All servers',
+      'Following', 'This server', 'Other servers',
     ])
 
     await header.getByRole('button', { name: 'Open menu' }).click()
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
     await expect(drawer.getByRole('link', { name: 'This server' })).toBeVisible()
-    await expect(drawer.getByRole('link', { name: 'All servers' })).toBeVisible()
+    await expect(drawer.getByRole('link', { name: 'Other servers' })).toBeVisible()
     await expect(drawer.getByRole('button', { name: 'More places' })).toHaveCount(0)
     await expect(drawer.getByRole('link', { name: 'Lists' })).toHaveCount(0)
     await expect(drawer.getByRole('link', { name: 'Hashtags' })).toHaveCount(0)

@@ -3485,18 +3485,36 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "plain-live-feed-names"
 kind = "behaviour"
-summary = "The web client names the live feeds This server and All servers, switched by tabs"
+summary = "The web client names the live feeds This server and Other servers, switched by tabs"
 mastodon = """
 The web client's navigation names the live feeds Local and Federated (Live \
 feeds), each a column with its own heading."""
 eunha = """
-The web client names them This server and All servers, and the home, local \
+The web client names them This server and Other servers, and the home, local \
 and federated timelines are switched between by a row of tabs (Following, \
-This server, All servers), which on a phone sit in the sticky top bar."""
+This server, Other servers), which on a phone sit in the sticky top bar."""
 why = """
 User testing found Local and Federated meant nothing to people who had not \
 read about the fediverse. This server is the word Mastodon's own live feed \
 column uses for the local feed."""
+evidence = "frontend/e2e/columns.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "other-servers-feed"
+kind = "behaviour"
+summary = "The web client's federated feed shows only other servers' posts"
+mastodon = """
+The web client's Federated feed asks for `/api/v1/timelines/public` and the \
+`public` stream, which carry this server's posts as well as other servers'."""
+eunha = """
+The web client's Other servers feed asks for `remote=true` and the \
+`public:remote` stream, so it shows only posts from other servers. The API \
+itself is unchanged."""
+why = """
+Beside a This server tab, a feed that repeats this server's posts reads as \
+a mistake, and the tab's name promises other servers."""
 evidence = "frontend/e2e/columns.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"

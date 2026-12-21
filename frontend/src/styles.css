@@ -888,7 +888,7 @@ html:has(.page-header-sticky) {
 
 /* The timelines' tabs start at the very top of the column, as its first row,
    rather than under the frame's top padding, which left a strip of empty
-   column above Following, This server and All servers. On a phone they sit
+   column above Following, This server and Other servers. On a phone they sit
    in the top bar instead (below). */
 .page-frame .timeline-tabs {
   margin-top: calc(var(--frame-gutter, 0px) * -1);

@@ -698,12 +698,18 @@ export async function dismissSuggestion(id: string, token: string): Promise<void
   if (!res.ok) throw new Error(t({ id: 'eunha.api.request_failed', defaultMessage: 'Request failed ({status})' }, { status: res.status }))
 }
 
+// This server's posts, or only other servers': the federated feed leaves out
+// local posts, which the local feed already shows (`other-servers-feed`).
 export async function getPublicTimeline(
-  local: boolean,
+  scope: 'local' | 'remote',
   token?: string,
   maxId?: string,
 ): Promise<mastodon.v1.Status[]> {
-  return restClient(token).v1.timelines.public.list({ local, limit: maxId ? 40 : 20, maxId })
+  return restClient(token).v1.timelines.public.list({
+    ...(scope === 'local' ? { local: true } : { remote: true }),
+    limit: maxId ? 40 : 20,
+    maxId,
+  })
 }
 
 // Direct-message threads. Paginated by the id of each conversation's last

@@ -98,7 +98,7 @@ const messages = defineMessages({
   // for the one, and the same plain words for the other
   // (`plain-live-feed-names`).
   local: { id: 'firehose.local', defaultMessage: 'This server' },
-  federated: { id: 'eunha.navigation.all_servers', defaultMessage: 'All servers' },
+  federated: { id: 'eunha.navigation.other_servers', defaultMessage: 'Other servers' },
   feeds: { id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' },
   allLists: { id: 'eunha.navigation.all_lists', defaultMessage: 'All lists' },
   allTags: { id: 'eunha.navigation.all_hashtags', defaultMessage: 'All followed hashtags' },

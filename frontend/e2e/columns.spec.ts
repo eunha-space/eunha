@@ -63,7 +63,22 @@ test('local and federated columns are headed by their feed', async ({ page }) =>
   await expect(currentTab(page, 'This server')).toHaveAttribute('aria-current', 'page')
 
   await page.goto('/public')
-  await expect(currentTab(page, 'All servers')).toHaveAttribute('aria-current', 'page')
+  await expect(currentTab(page, 'Other servers')).toHaveAttribute('aria-current', 'page')
+})
+
+// Other servers is the federated feed without this server's own posts, which
+// This server already shows (`other-servers-feed`).
+test('the Other servers feed asks only for remote posts', async ({ page }) => {
+  await signedIn(page)
+  const asked: URL[] = []
+  await page.route('**/api/v1/timelines/public**', (route) => {
+    asked.push(new URL(route.request().url()))
+    return route.fulfill({ json: [] })
+  })
+  await page.goto('/public')
+  await expect.poll(() => asked.length).toBeGreaterThan(0)
+  expect(asked[0].searchParams.get('remote')).toBe('true')
+  expect(asked[0].searchParams.has('local')).toBe(false)
 })
 
 // The advanced layout is off unless asked for, which is the whole point of

@@ -47,7 +47,7 @@ export function StatusFeed({
         ? token
           ? getHomeTimeline(token, maxId)
           : Promise.resolve([])
-        : getPublicTimeline(kind === 'local', token ?? undefined, maxId),
+        : getPublicTimeline(kind === 'local' ? 'local' : 'remote', token ?? undefined, maxId),
     [kind, token],
     `timeline:${kind}`,
   )
@@ -58,7 +58,7 @@ export function StatusFeed({
         ? client.user.subscribe()
         : kind === 'local'
           ? client.public.local.subscribe()
-          : client.public.subscribe(),
+          : client.public.remote.subscribe(),
     [kind],
   )
 

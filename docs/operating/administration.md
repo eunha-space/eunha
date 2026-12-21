@@ -164,20 +164,23 @@ says: it is left out of the sidebar, the phone menu, the command palette and
 the advanced layout's columns, and `/public` sends everyone to `/`. The API
 still serves the feed to whoever the setting lets read it.
 
-The two live feeds are named **This server** (`/local`) and **All servers**
+The two live feeds are named **This server** (`/local`) and **Other servers**
 (`/public`), not Mastodon's Local and Federated, which mean little to someone
 who has not read about the fediverse; This server is the word Mastodon's own
 live feed column uses. The home, local and federated timelines are not
 headed by a title but switched between by a row of tabs, **Following**,
-**This server** and **All servers**, each shown to whoever may read that
+**This server** and **Other servers**, each shown to whoever may read that
 feed. On a phone the tabs ride in the top bar, which stays on screen.
+Unlike Mastodon's Federated feed, Other servers shows only posts from other
+servers (`remote=true` and the `public:remote` stream), since This server
+already shows the rest; the API is unchanged.
 
 Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved,
 the member's Profile, About, and Invite people while there are invites to
 give; Moderation, for staff, follows on its own. **More**, above the
-**New post** button, holds Search, This server, All servers, Lists and
+**New post** button, holds Search, This server, Other servers, Lists and
 Hashtags (the hashtags the member follows); Lists and Hashtags are left out
-for a member who has none. Signed out, it lists This server, All servers,
+for a member who has none. Signed out, it lists This server, Other servers,
 Explore and About.
 
 On a phone the top bar has the member's avatar on the left, which opens the

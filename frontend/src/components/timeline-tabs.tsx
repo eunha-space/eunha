@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
 /**
- * Following, This server and All servers as one row of tabs, each as wide as
+ * Following, This server and Other servers as one row of tabs, each as wide as
  * the others, the current one in bold over a bar. It stands in for the
  * timeline's heading: the tab says which feed this is. Signed out, "/" is
  * the local timeline, so its tab owns that path; a feed the reader may not
@@ -46,7 +46,7 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
   const tabs = [
     ...(token ? [{ to: '/', label: t({ id: 'account.following', defaultMessage: 'Following' }) }] : []),
     ...(local ? [{ to: token ? '/local' : '/', label: t({ id: 'firehose.local', defaultMessage: 'This server' }) }] : []),
-    ...(federated ? [{ to: '/public', label: t({ id: 'eunha.navigation.all_servers', defaultMessage: 'All servers' }) }] : []),
+    ...(federated ? [{ to: '/public', label: t({ id: 'eunha.navigation.other_servers', defaultMessage: 'Other servers' }) }] : []),
   ]
   return (
     <nav

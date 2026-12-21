@@ -147,7 +147,7 @@ export function RightSidebar({
 
   const feeds = [
     ...(local ? [{ to: '/local', icon: Users, label: t({ id: 'firehose.local', defaultMessage: 'This server' }) }] : []),
-    ...(federated ? [{ to: '/public', icon: Globe, label: t({ id: 'eunha.navigation.all_servers', defaultMessage: 'All servers' }) }] : []),
+    ...(federated ? [{ to: '/public', icon: Globe, label: t({ id: 'eunha.navigation.other_servers', defaultMessage: 'Other servers' }) }] : []),
     ...data.lists.slice(0, 6).map((list) => ({ to: `/lists/${list.id}`, icon: List, label: list.title })),
   ]
   const trends = data.trends.slice(0, 5)
