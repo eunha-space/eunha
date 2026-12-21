@@ -268,11 +268,16 @@ async fn insert_local_account(
     let outbox_url = own.uri(Own::Outbox)?;
     let shared_inbox_url = uris.shared_inbox_uri();
 
+    // A new account starts discoverable and indexable, whichever way it was
+    // made, where Mastodon leaves both off and only its onboarding step offers
+    // to turn them on (divergences.toml, `discoverable-indexable-by-default`).
+    // The columns' own defaults stay Mastodon's.
     let account_id = sqlx::query_scalar!(
         r#"INSERT INTO accounts
              (id, username, url, uri, public_key,
-              inbox_url, outbox_url, shared_inbox_url, id_scheme, created_at, updated_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8, 1, now(), now())
+              inbox_url, outbox_url, shared_inbox_url, id_scheme,
+              discoverable, indexable, created_at, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8, 1, true, true, now(), now())
            RETURNING id"#,
         new_account_id,
         username,

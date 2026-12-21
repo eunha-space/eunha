@@ -783,6 +783,14 @@ Mastodon's sources, each suggestion with the sources that put it there:
  -  `most_followed` and `most_interactions`: the server's recommendations,
     those mostly posting in the user's language first.
 
+A new local account starts discoverable and indexable, however it was made:
+by signing up in the web client or an app, through single sign-on, or with
+`eunha accounts create`. In Mastodon only the web client's onboarding step
+turns them on, so its other accounts start out of suggestions, the profile
+directory, trends and post search; the difference is in
+[the divergence list](../mastodon/divergences). A member turns either off in
+their privacy settings, and accounts that already exist keep what they have.
+
 Only discoverable accounts that are not limited, suspended, moved or a
 memorial are suggested, and never one the user follows, has asked to follow,
 blocks, is blocked by, mutes, dismissed, or whose domain the user blocks. The

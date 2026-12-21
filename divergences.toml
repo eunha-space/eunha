@@ -3459,3 +3459,25 @@ say so; an empty home timeline now shows the suggestions to every new member."""
 evidence = "tests/integration/c2s/server_admin/follow_recommendations.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "discoverable-indexable-by-default"
+kind = "behaviour"
+summary = "A new local account starts discoverable and indexable"
+mastodon = """
+Creates an account with `discoverable` nil and `indexable` false. Only the web \
+client's onboarding profile step, whose switch starts on, turns both on; a \
+sign-up through an app's `POST /api/v1/accounts`, an OpenID Connect sign-up and \
+`tootctl accounts create` leave both off until the member changes them."""
+eunha = """
+Creates every local account, however it is made, with `discoverable` and \
+`indexable` true. The onboarding step and the privacy settings still turn \
+either off. The columns' defaults are Mastodon's, existing accounts are not \
+changed, and a remote account that does not publish a flag still has it off."""
+why = """
+Off for anyone who skips the web client's onboarding left most of a small \
+instance's members out of suggestions, the profile directory, trends and post \
+search, so a newcomer had no way to find people with the same interests."""
+evidence = "tests/integration/surfaces/sign_up.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

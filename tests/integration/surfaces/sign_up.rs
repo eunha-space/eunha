@@ -140,6 +140,28 @@ async fn test_a_sign_up_is_an_unconfirmed_user_at_once() {
     assert_eq!(checked, json!(true));
 }
 
+/// A sign-up through an app never sees the onboarding step's switch, and its
+/// account still starts discoverable and indexable, where Mastodon leaves both
+/// off (divergences.toml, `discoverable-indexable-by-default`).
+#[tokio::test]
+async fn test_a_new_account_is_discoverable_and_indexable() {
+    let ctx = TestContext::new("signup-discoverable").await;
+    let (_, app_token) = ctx.app_token("read write").await;
+    let response = ctx
+        .api
+        .post_json("/api/v1/accounts", Some(&app_token), &carol())
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let (discoverable, indexable): (Option<bool>, bool) = sqlx::query_as(
+        "SELECT discoverable, indexable FROM accounts WHERE username = 'carol' AND domain IS NULL",
+    )
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    assert_eq!(discoverable, Some(true));
+    assert!(indexable);
+}
+
 /// `doorkeeper_authorize! :write, :'write:accounts'` and
 /// `require_client_credentials!`.
 #[tokio::test]
