@@ -208,19 +208,23 @@ function AdminNav() {
   )
 }
 
-/** The bar across the top: the drawer's button, the server, and the way back. */
+/**
+ * The bar across the top: the drawer's button, the server, and the way back.
+ * In the sidebar's colours, light or dark as the theme is, so the two read as
+ * one frame around the page.
+ */
 function AdminHeader({ siteTitle, icon }: { siteTitle: string; icon: string | null }) {
   return (
-    <header className="bg-brand-navy text-brand-cream border-brand-cream/10 sticky top-0 z-20 flex border-b h-(--admin-header-height) shrink-0 items-center gap-3 px-3 md:px-4">
-      <SidebarTrigger className="hover:bg-brand-cream/10 hover:text-brand-cream md:hidden" />
-      <Link to="/admin" className="text-brand-cream flex min-w-0 items-center gap-2.5 no-underline">
+    <header className="bg-sidebar text-sidebar-foreground border-sidebar-border sticky top-0 z-20 flex border-b h-(--admin-header-height) shrink-0 items-center gap-3 px-3 md:px-4">
+      <SidebarTrigger className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:hidden" />
+      <Link to="/admin" className="text-sidebar-foreground flex min-w-0 items-center gap-2.5 no-underline">
         {icon && <img src={icon} alt="" className="size-7 shrink-0 rounded-md object-cover" />}
         <span className="truncate font-semibold">{siteTitle}</span>
-        <span className="text-brand-cream/70 hidden text-sm sm:inline">
+        <span className="text-muted-foreground hidden text-sm sm:inline">
           {t({ id: 'navigation_bar.administration', defaultMessage: 'Administration' })}
         </span>
       </Link>
-      <Link to="/" className="text-brand-mint ml-auto flex shrink-0 items-center gap-1.5 text-sm no-underline hover:underline">
+      <Link to="/" className="text-primary ml-auto flex shrink-0 items-center gap-1.5 text-sm no-underline hover:underline">
         <ArrowLeft className="size-4" aria-hidden />
         {t({ id: 'eunha.admin.shell.back', defaultMessage: 'Back to eunha' })}
       </Link>
