@@ -349,7 +349,10 @@ would otherwise only be offered for authorization again, and continues to the
 authorization page with `force_login=true`, which asks for the other account's
 email and password. Signing out there ends only that cookie session; the tokens
 saved in the switcher stay. Signing in again to the same account replaces its
-saved token. Only completed OAuth logins are saved in the switcher. If a
+saved token. Only completed OAuth logins are saved in the switcher.
+**Sign out of all accounts**, offered while more than one account is saved,
+signs each of them out as signing out signs out one, and leaves the browser
+signed in to none. Either way of signing out asks for confirmation first. If a
 password reset revokes the saved token, search offers **Sign in again**.
 Completing OAuth from there returns to the same search. Legacy `eunha:token`
 logins are no longer read or migrated; sign in again. Tokens live only in

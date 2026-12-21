@@ -116,7 +116,28 @@ export function getToken(): string | null {
 
 export async function logout() {
   const id = localStorage.getItem(ACTIVE_ACCOUNT_KEY)
-  const token = getToken()
+  await signOutOf(id, getToken())
+  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(
+    getSavedAccounts().filter((entry) => entry.account.id !== id),
+  ))
+  const remaining = getSavedAccounts()[0]
+  if (remaining) localStorage.setItem(ACTIVE_ACCOUNT_KEY, remaining.account.id)
+  else localStorage.removeItem(ACTIVE_ACCOUNT_KEY)
+  clearMe()
+}
+
+/**
+ * Signs out every account saved in this browser, as `logout` signs out one,
+ * and forgets them all: the browser is left signed in to none.
+ */
+export async function logoutAll() {
+  await Promise.all(getSavedAccounts().map(({ account, token }) => signOutOf(account.id, token)))
+  localStorage.removeItem(ACCOUNTS_KEY)
+  localStorage.removeItem(ACTIVE_ACCOUNT_KEY)
+  clearMe()
+}
+
+async function signOutOf(id: string | null, token: string | null) {
   if (id && token) await disableBrowserPush(id, token).catch(() => {})
 
   // Mastodon's `logOut` signs the browser out of the server too
@@ -144,14 +165,6 @@ export async function logout() {
       }),
     }).catch(() => {})
   }
-
-  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(
-    getSavedAccounts().filter((entry) => entry.account.id !== id),
-  ))
-  const remaining = getSavedAccounts()[0]
-  if (remaining) localStorage.setItem(ACTIVE_ACCOUNT_KEY, remaining.account.id)
-  else localStorage.removeItem(ACTIVE_ACCOUNT_KEY)
-  clearMe()
 }
 
 function storedClient(): ClientCreds | null {

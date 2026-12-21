@@ -198,9 +198,10 @@ drawer rather than a menu opened over it. It folds nothing into a More menu: it
 lists every place in sections ruled apart, the places a member goes (Search
 among them), **Feeds** (the two live feeds, then each of the member's lists and
 followed hashtags, up to five of each, with a link to the rest), and, at the
-foot under the server's name, About, Invite people and Moderation. The
-browser's back gesture closes the drawer, the new-post window and the image
-viewer rather than leaving the page under them.
+foot under the server's name, About, Invite people and Moderation, then
+Settings and Sign out, with Sign out of all accounts while more than one is
+signed in. The browser's back gesture closes the drawer, the new-post window
+and the image viewer rather than leaving the page under them.
 
 On a wider screen the account card at the foot of the sidebar shows the
 member's avatar, name and `@username`; the account menu it opens is headed

@@ -37,16 +37,59 @@ test('switching resets the profile and sign-out removes only the selected accoun
   // The menu offers only the other account, and names the one it signs out.
   await expect(page.getByRole('menuitem', { name: /^@alice@/ })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: /^@bob@/ })).toHaveCount(0)
-  // Signing out reloads the page once the server has signed the browser out.
+  // Signing out asks first, and cancelling keeps the account.
+  await page.getByRole('menuitem', { name: /^Sign out @bob@/ }).click()
+  const confirm = page.getByRole('alertdialog')
+  await expect(confirm).toContainText(/Sign out @bob@/)
+  await confirm.getByRole('button', { name: 'Cancel' }).click()
+  await expect(confirm).toHaveCount(0)
+  expect(revoked).toEqual([])
+  // Confirmed, it reloads the page once the server has signed the browser out.
+  await page.getByRole('button', { name: 'Account menu' }).click()
+  await page.getByRole('menuitem', { name: /^Sign out @bob@/ }).click()
   await Promise.all([
     page.waitForEvent('load'),
-    page.getByRole('menuitem', { name: /^Sign out @bob@/ }).click(),
+    confirm.getByRole('button', { name: 'Sign out', exact: true }).click(),
   ])
   await expect.poll(() => page.evaluate(() => localStorage.getItem('eunha:active-account'))).toBe('1')
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('eunha:accounts') ?? '[]').length)).toBe(1)
   // Signed out of the server too, so that signing in asks for a password again.
   expect(revoked).toEqual(['bob-token'])
   expect(loggedOut).toEqual([bob.id])
+})
+
+test('signing out of all accounts signs every saved account out, once confirmed', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(({ alice, bob }) => {
+    localStorage.setItem('eunha:active-account', '1')
+    localStorage.setItem('eunha:me-account', JSON.stringify(alice))
+    localStorage.setItem('eunha:me-id', alice.id)
+    localStorage.setItem('eunha:accounts', JSON.stringify([
+      { token: 'alice-token', account: alice }, { token: 'bob-token', account: bob },
+    ]))
+    localStorage.setItem('eunha:client', JSON.stringify({ client_id: 'web' }))
+  }, { alice, bob })
+  await page.route('**/api/v1/accounts/verify_credentials', (route) =>
+    route.fulfill({ json: { ...alice, username: alice.acct, display_name: alice.displayName, source: { privacy: 'public' } } }))
+  const revoked: string[] = []
+  await page.route('**/oauth/revoke', (route) => {
+    revoked.push(new URLSearchParams(route.request().postData() ?? '').get('token') ?? '')
+    return route.fulfill({ json: {} })
+  })
+  await page.route('**/account/logout', (route) => route.fulfill({ body: '' }))
+  await page.reload()
+
+  await page.getByRole('button', { name: 'Account menu' }).click()
+  await page.getByRole('menuitem', { name: 'Sign out of all accounts' }).click()
+  const confirm = page.getByRole('alertdialog')
+  await expect(confirm).toContainText('All 2 accounts')
+  await Promise.all([
+    page.waitForEvent('load'),
+    confirm.getByRole('button', { name: 'Sign out of all accounts' }).click(),
+  ])
+  expect(revoked.sort()).toEqual(['alice-token', 'bob-token'])
+  expect(await page.evaluate(() => localStorage.getItem('eunha:accounts'))).toBeNull()
+  expect(await page.evaluate(() => localStorage.getItem('eunha:active-account'))).toBeNull()
 })
 
 test('a legacy standalone token does not sign the browser in', async ({ page }) => {

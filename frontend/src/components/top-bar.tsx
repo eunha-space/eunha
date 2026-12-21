@@ -36,11 +36,21 @@ import { toast } from 'sonner'
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
 import { directoryHasPeople, trendsEnabled } from '@/lib/server-meta.ts'
 import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
-import { beginLogin, getSavedAccounts, getToken, logout, switchAccount } from '../auth.ts'
+import { beginLogin, getSavedAccounts, getToken, logout, logoutAll, switchAccount } from '../auth.ts'
 import { clearMe, getMeAccount, loadMe, type MeAccount } from '../me.ts'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
 import { Badge as UiBadge } from '@/components/ui/badge.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog.tsx'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -135,6 +145,15 @@ const messages = defineMessages({
   wrapstodon: { id: 'eunha.wrapstodon.title', defaultMessage: 'Wrapstodon {year}' },
   wrapstodonBadge: { id: 'annual_report.nav_item.badge', defaultMessage: 'New' },
   signOutOf: { id: 'eunha.account_menu.sign_out_of', defaultMessage: 'Sign out @{acct}' },
+  signOutAll: { id: 'eunha.account_menu.sign_out_all', defaultMessage: 'Sign out of all accounts' },
+  signOutTitle: { id: 'eunha.sign_out.title', defaultMessage: 'Sign out @{acct}?' },
+  signOutMessage: { id: 'eunha.sign_out.message', defaultMessage: 'You can sign in again at any time.' },
+  signOutAllTitle: { id: 'eunha.sign_out_all.title', defaultMessage: 'Sign out of all accounts?' },
+  signOutAllMessage: {
+    id: 'eunha.sign_out_all.message',
+    defaultMessage: 'All {count} accounts signed in on this browser will be signed out.',
+  },
+  cancel: { id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' },
   switchAccount: { id: 'eunha.account_menu.switch_account', defaultMessage: 'Switch account' },
   signIn: { id: 'sign_in_banner.sign_in', defaultMessage: 'Sign in' },
   createAccount: { id: 'sign_in_banner.create_account', defaultMessage: 'Create account' },
@@ -466,6 +485,64 @@ function ServerMark({
   )
 }
 
+// Signing out asks first: of this account, or, while there is more than one,
+// of every account in this browser. Whatever offers it (the rail's menu, the
+// drawer) asks through `requestSignOut`, and the one `SignOutConfirm` that
+// `TopBar` mounts asks the question, outside any menu or drawer, which have
+// closed by then.
+type SignOutKind = 'one' | 'all'
+let askSignOut: ((kind: SignOutKind) => void) | null = null
+
+function requestSignOut(kind: SignOutKind) {
+  askSignOut?.(kind)
+}
+
+function SignOutConfirm({ account }: { account: MeAccount | null }) {
+  const intl = useIntl()
+  const t = intl.formatMessage
+  const [kind, setKind] = useState<SignOutKind | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    askSignOut = setKind
+    return () => {
+      if (askSignOut === setKind) askSignOut = null
+    }
+  }, [])
+  const count = getSavedAccounts().length
+  return (
+    <AlertDialog open={kind !== null} onOpenChange={(open) => !open && !busy && setKind(null)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {kind === 'all'
+              ? t(messages.signOutAllTitle)
+              : t(messages.signOutTitle, { acct: fullAcct(account?.acct ?? '') })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {kind === 'all' ? t(messages.signOutAllMessage, { count }) : t(messages.signOutMessage)}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>{t(messages.cancel)}</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              if (kind === 'all') await logoutAll()
+              else await logout()
+              clearMe()
+              location.assign('/')
+            }}
+          >
+            {kind === 'all' ? t(messages.signOutAll) : t(messages.signOut)}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
 // The other accounts saved in this browser, to switch to. The current one is
 // left out: the card the menu grows from already shows it.
 function OtherAccounts({ current }: { current: string }) {
@@ -554,19 +631,20 @@ function AccountMenuItems({
         <Plus /> <FormattedMessage {...messages.addAccount} />
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem
-        variant="destructive"
-        onClick={async () => {
-          await logout()
-          clearMe()
-          location.assign('/')
-        }}
-      >
+      <DropdownMenuItem variant="destructive" onClick={() => requestSignOut('one')}>
         <LogOut />
         <span className="truncate">
           <FormattedMessage {...messages.signOutOf} values={{ acct: fullAcct(account.acct) }} />
         </span>
       </DropdownMenuItem>
+      {getSavedAccounts().length > 1 && (
+        <DropdownMenuItem variant="destructive" onClick={() => requestSignOut('all')}>
+          <LogOut />
+          <span className="truncate">
+            <FormattedMessage {...messages.signOutAll} />
+          </span>
+        </DropdownMenuItem>
+      )}
     </>
   )
 }
@@ -676,10 +754,12 @@ function DrawerAccountPanel({
   account,
   onBack,
   onFollow,
+  onSignOut,
 }: {
   account: MeAccount
   onBack: () => void
   onFollow: (to: string) => (event: MouseEvent) => void
+  onSignOut: (kind: SignOutKind) => void
 }) {
   const intl = useIntl()
   const t = intl.formatMessage
@@ -771,11 +851,7 @@ function DrawerAccountPanel({
             <SidebarMenuItem>
               <SidebarMenuButton
                 className={cn(drawerRow, 'text-destructive hover:text-destructive')}
-                onClick={async () => {
-                  await logout()
-                  clearMe()
-                  location.assign('/')
-                }}
+                onClick={() => onSignOut('one')}
               >
                 <LogOut />
                 {/* Plain: the panel's head already names the account, and in
@@ -784,6 +860,14 @@ function DrawerAccountPanel({
                 <span className="truncate">{t(messages.signOut)}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
+            {others.length > 0 && (
+              <SidebarMenuItem>
+                <SidebarMenuButton className={cn(drawerRow, 'text-destructive hover:text-destructive')} onClick={() => onSignOut('all')}>
+                  <LogOut />
+                  <span className="truncate">{t(messages.signOutAll)}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
@@ -974,6 +1058,12 @@ function MobileDrawer({
       setCameBack(false)
     }
   }, [openMobile])
+  // Signing out asks first, in a dialog of its own once the drawer has
+  // closed, so that only one window is ever open over the page.
+  const signOutFromDrawer = (kind: SignOutKind) => {
+    close()
+    requestSignOut(kind)
+  }
   // Following a link closes the drawer, in place of its history entry, so
   // that going back from where it leads lands on the page it was opened on.
   const follow = (to: string) => (event: MouseEvent) => {
@@ -1007,7 +1097,7 @@ function MobileDrawer({
   // they sit apart at the foot, under the server's name.
   const other: NavItem[] = all.filter((item) => isOther(item.to))
 
-  const section = (items: NavItem[], label?: string) => (
+  const section = (items: NavItem[], label?: string, extra?: ReactNode) => (
     <SidebarGroup className="py-1">
       {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
       <SidebarMenu>
@@ -1026,6 +1116,7 @@ function MobileDrawer({
             </SidebarMenuButton>
           </SidebarMenuItem>
         ))}
+        {extra}
       </SidebarMenu>
     </SidebarGroup>
   )
@@ -1044,6 +1135,7 @@ function MobileDrawer({
             setCameBack(true)
           }}
           onFollow={follow}
+          onSignOut={signOutFromDrawer}
         />
       </Sidebar>
     )
@@ -1068,9 +1160,41 @@ function MobileDrawer({
           </div>
         ))}
       </SidebarContent>
-      {(other.length > 0 || !token) && (
+      {(other.length > 0 || !token || account) && (
         <SidebarFooter className="bg-muted/50 gap-2 border-t p-0 pb-2">
-          {other.length > 0 && section(other, title || undefined)}
+          {/* Settings and signing out sit with About and the rest at the foot
+              too, so they take no trip to the account panel; signing out of
+              every account follows while there is more than one. */}
+          {(other.length > 0 || (token && account)) &&
+            section(other, title || undefined, token && account && (
+              <>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    className={drawerRow}
+                    isActive={location.pathname === '/settings' || location.pathname.startsWith('/settings/')}
+                    onClick={follow('/settings')}
+                    render={<NavLink to="/settings" />}
+                  >
+                    <Settings />
+                    <span className="truncate">{t(messages.settings)}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton className={drawerRow} onClick={() => signOutFromDrawer('one')}>
+                    <LogOut />
+                    <span className="truncate">{t(messages.signOut)}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                {getSavedAccounts().length > 1 && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton className={drawerRow} onClick={() => signOutFromDrawer('all')}>
+                      <LogOut />
+                      <span className="truncate">{t(messages.signOutAll)}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+              </>
+            ))}
           {!token && (
             <div className="flex flex-col gap-3 px-2 pb-1">
               <SignedOutActions registrationsOpen={registrationsOpen} />
@@ -1308,6 +1432,7 @@ function TopBarInner({
       )}
       {isMobile && token && <TabBar token={token} account={account} />}
       {isMobile && token && compose && <ComposeFab />}
+      {token && <SignOutConfirm account={account} />}
       {/* Below `xl` the Sidebar renders as a Sheet drawer; above it the
           DesktopRail handles navigation, so skip the component's own rail. */}
       {isMobile && (

@@ -225,6 +225,14 @@ test.describe('the phone navigation', () => {
     await expect(foot).toContainText('Community')
     await expect(foot.getByRole('link', { name: 'About' })).toBeVisible()
     await expect(drawer.locator('[data-slot="sidebar-content"]').getByRole('link', { name: 'About' })).toHaveCount(0)
+    // Settings and Sign out follow About, so neither takes the account panel.
+    await expect(foot.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
+    await foot.getByRole('button', { name: 'Sign out', exact: true }).click()
+    // The drawer closes, and only the question is open over the page.
+    await expect(drawer).toHaveCount(0)
+    await expect(page.getByRole('alertdialog')).toContainText(/Sign out @alice@/)
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
   })
 
   // The account menu is a panel the drawer slides over to, not a menu over
