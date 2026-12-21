@@ -249,3 +249,23 @@ test('the appearance page sets how the background is drawn', async ({ page }) =>
   expect(saved).toContain('name="background_phones"')
   expect(saved).not.toContain('name="site_title"')
 })
+
+// The feed access choices are named in the reader's language on every select,
+// the hashtag and link feeds' too, whose two choices are a subset of the rest.
+test.describe('in Korean', () => {
+  test.use({ locale: 'ko-KR' })
+
+  test('the discovery page names feed access in Korean', async ({ page }) => {
+    await signIn(page, MANAGE_SETTINGS)
+    await page.route('**/api/v1/admin/settings', (r) =>
+      r.fulfill({ json: { ...settings, local_live_feed_access: 'public', local_topic_feed_access: 'public' } }),
+    )
+    await page.goto('/admin/settings/discovery')
+    await expect(page.getByRole('heading', { name: '서버 설정 · 발견하기' })).toBeVisible()
+    await expect(page.getByRole('combobox')).toHaveCount(2)
+    for (const select of await page.getByRole('combobox').all()) {
+      await expect(select).toContainText('모두')
+    }
+    await expect(page.getByText('Everyone')).toHaveCount(0)
+  })
+})

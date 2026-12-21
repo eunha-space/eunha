@@ -129,7 +129,8 @@ const PAGES: Record<string, { title: string; preamble: string; fields: Field[] }
         key: 'local_topic_feed_access',
         kind: 'select',
         get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.local_topic_feed_access', defaultMessage: 'Access to hashtag and link feeds featuring local posts' }) },
-        items: { public: FEED_ACCESS.public, authenticated: FEED_ACCESS.authenticated },
+        // Getters, as FEED_ACCESS's are, so the labels follow the language.
+        items: { get public() { return FEED_ACCESS.public }, get authenticated() { return FEED_ACCESS.authenticated } },
         limited: VISITORS_SIGN_IN,
       },
       { key: 'allow_referrer_origin', kind: 'switch', get label() { return t({ id: 'eunha.admin.settings.allow_external_websites_to_see_your', defaultMessage: 'Allow external websites to see your server as the source of traffic' }) } },

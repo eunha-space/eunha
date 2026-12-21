@@ -879,6 +879,13 @@
   margin-inline: calc(var(--frame-gutter, 0px) * -1);
 }
 
+/* The admin pages have no frame to step out of: `PageHeader`'s rule already
+   spans their content, so the padding that would bring its title back in
+   from the frame's edge would only indent it from the text below. */
+.admin-shell .page-rule {
+  padding-inline: 0;
+}
+
 /* A profile's header image takes the gap above it too, so it meets the rule
    of the page header over it, whose bottom margin this cancels. */
 .page-frame .frame-bleed-top {
