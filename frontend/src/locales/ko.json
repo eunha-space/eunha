@@ -842,6 +842,7 @@
   "eunha.follow_button.could_not_update": "@{acct} 팔로우 상태를 바꾸지 못했습니다",
   "eunha.follow_requests.no_pending_follow_requests": "대기 중인 팔로우 요청이 없습니다.",
   "eunha.follow_requests.sign_in_to_review_your_follow": "팔로우 요청을 검토하려면 로그인하세요.",
+  "eunha.follow_suggestions.hand_picked_by_the_team": "{name} 팀이 손수 고름",
   "eunha.followed_tags.could_not_load_followed_hashtags": "팔로우한 해시태그를 불러오지 못했습니다.",
   "eunha.followed_tags.could_not_unfollow": "#{name} 팔로우를 해제하지 못했습니다",
   "eunha.followed_tags.sign_in_to_manage_the_hashtags": "팔로우하는 해시태그를 관리하려면 로그인하세요.",

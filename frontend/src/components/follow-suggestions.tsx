@@ -15,14 +15,15 @@ import { directoryHasPeople } from '@/lib/server-meta.ts'
 // Why an account is suggested, in the words Mastodon's Explore uses: the
 // first of its reasons, as upstream's card shows only that one. Shown once
 // above each group of accounts suggested for the same reason.
-function reason(source: mastodon.v1.SuggestionSource | undefined, domain: string) {
+function reason(source: mastodon.v1.SuggestionSource | undefined, domain: string, name: string) {
   switch (source) {
     case 'friends_of_friends':
       return t({ id: 'follow_suggestions.friends_of_friends_longer', defaultMessage: 'Popular among people you follow' })
     case 'similar_to_recently_followed':
       return t({ id: 'follow_suggestions.similar_to_recently_followed_longer', defaultMessage: 'Similar to profiles you recently followed' })
     case 'featured':
-      return t({ id: 'follow_suggestions.featured_longer', defaultMessage: 'Hand-picked by the {domain} team' }, { domain })
+      // Mastodon names the team by the domain; the server's name reads better.
+      return t({ id: 'eunha.follow_suggestions.hand_picked_by_the_team', defaultMessage: 'Hand-picked by the {name} team' }, { name })
     case 'most_followed':
     case 'most_interactions':
       return t({ id: 'follow_suggestions.popular_suggestion_longer', defaultMessage: 'Popular on {domain}' }, { domain })
@@ -43,6 +44,7 @@ export function FollowSuggestions({ token, onFollow }: { token: string; onFollow
   const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>({})
   const [error, setError] = useState<string | null>(null)
   const domain = getCachedInstance()?.domain ?? window.location.host
+  const name = getCachedInstance()?.title || domain
 
   useEffect(() => {
     let cancelled = false
@@ -95,7 +97,7 @@ export function FollowSuggestions({ token, onFollow }: { token: string; onFollow
   // Grouped by reason, each reason said once above its group rather than
   // above every row: on a small instance nearly everyone is "Popular on …".
   // The sort is stable, so each group keeps the server's order.
-  const why = (s: mastodon.v1.Suggestion) => reason(s.sources?.[0], domain)
+  const why = (s: mastodon.v1.Suggestion) => reason(s.sources?.[0], domain, name)
   const reasons = [...new Set(items.map(why))]
   const grouped = [...items].sort((a, b) => reasons.indexOf(why(a)) - reasons.indexOf(why(b)))
   return (
