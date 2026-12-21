@@ -4,7 +4,10 @@
     <meta charset="UTF-8" />
     <!-- No pinch zoom and no zooming in on a focused field, as an app on
          the phone behaves: the layout is already drawn for the screen. -->
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <!-- `viewport-fit=cover` so that iOS reports the home indicator's inset
+         (`env(safe-area-inset-bottom)`), which the tab bar, the floating
+         New post button and the drawer's foot keep clear of. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <!-- Added to a phone's home screen, it opens as an app of its own (the
          manifest says `standalone`), which iOS also needs for web push. -->

@@ -11,6 +11,7 @@
 // which also sets the language of its mail), then the one chosen in this
 // browser, then the browser's own languages, then English. The account's
 // is cached so a reload paints in it before the preferences API answers.
+import { beginLanguageRemount, endLanguageRemount } from '@/lib/language-remount.ts'
 import {
   createContext,
   Fragment,
@@ -157,8 +158,12 @@ export function LocaleProvider({
     const messages = await loadMessages(locale)
     applyToDocument(locale)
     setCurrent(locale, messages)
+    beginLanguageRemount()
     setState({ locale, messages })
   }, [])
+  // Runs after the remounted tree's own effects, which may ask whether they
+  // came back from the remount.
+  useEffect(() => endLanguageRemount(), [state.locale])
 
   // The account's own setting, once the preferences API answers. None set
   // leaves the interface as it is.

@@ -230,6 +230,8 @@ test.describe('the phone navigation', () => {
     await expect(drawer.locator('[data-slot="sidebar-content"]').getByRole('link', { name: 'About' })).toHaveCount(0)
     // Settings and Sign out follow About, so neither takes the account panel.
     await expect(foot.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
+    // Signed in to one account, there is no signing out of all of them.
+    await expect(foot.getByRole('button', { name: 'Sign out of all accounts' })).toHaveCount(0)
     await foot.getByRole('button', { name: 'Sign out', exact: true }).click()
     // The drawer closes, and only the question is open over the page.
     await expect(drawer).toHaveCount(0)
@@ -267,6 +269,26 @@ test.describe('the phone navigation', () => {
     await drawer.getByRole('link', { name: 'Settings' }).click()
     await expect(page).toHaveURL(/\/settings/)
     await expect(drawer).toHaveCount(0)
+  })
+
+  test('changing the language keeps the drawer open on the account panel', async ({ page }) => {
+    await signedIn(page, [], [])
+    await page.route('**/api/v1/preferences', (r) => r.fulfill({ json: {} }))
+    await page.route('**/api/v1/accounts/update_credentials', (r) => r.fulfill({ json: {} }))
+    await page.goto('/')
+    const before = await page.evaluate(() => history.length)
+    await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
+    const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
+    await drawer.getByRole('button', { name: 'Account menu' }).click()
+    await drawer.getByRole('group', { name: 'Language' }).getByText('한국어').click()
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
+    await expect(drawer.getByText('계정', { exact: true })).toBeVisible()
+    // Still one history entry for the drawer, which going back closes.
+    expect(await page.evaluate(() => history.length)).toBe(before + 1)
+    await page.goBack()
+    await expect(drawer).toHaveCount(0)
+    await expect(page).toHaveURL(/\/$/)
   })
 
   test('the drawer names each list and followed hashtag', async ({ page }) => {

@@ -3520,6 +3520,43 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "web-install-app"
+kind = "behaviour"
+summary = "The web client offers to install itself as an app"
+mastodon = """
+The web client serves a manifest and leaves installing to the browser's own \
+menus; nothing in it offers to install."""
+eunha = """
+The phone drawer and the account menu offer Install app where the browser \
+can install the web client: the browser's own install window where it sends \
+`beforeinstallprompt`, and on an iPhone or iPad the Share menu's Add to Home \
+Screen steps. It is not offered once the web client is open as an app."""
+why = """
+On a phone the browser's install command is buried in its menus, and on an \
+iPhone web push works only from the home screen, which few find unaided."""
+evidence = "frontend/e2e/install.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "web-pull-to-refresh"
+kind = "behaviour"
+summary = "The installed web client reloads the page when it is pulled down"
+mastodon = """
+The web client has no pull to refresh; installed as an app, it can be \
+reloaded only by clicking the navigation's row for the page already open."""
+eunha = """
+Opened as an installed app on a phone, pulling the page down from its top \
+reloads it in place, as clicking the navigation's row for the page already \
+open does. In a browser tab the browser's own pull to refresh is left alone."""
+why = """
+An installed app has no reload button, and on a phone pulling down is how \
+a feed is refreshed."""
+evidence = "frontend/e2e/pull-to-refresh.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "empty-feeds-hidden"
 kind = "behaviour"
 summary = "The web client leaves out Lists and Hashtags for a member who has none"

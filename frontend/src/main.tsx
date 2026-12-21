@@ -1,3 +1,5 @@
+// First, to catch the browser's offer to install, which comes early.
+import '@/lib/install.ts'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'

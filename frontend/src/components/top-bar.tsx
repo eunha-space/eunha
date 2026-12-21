@@ -8,6 +8,7 @@ import {
   Bookmark,
   Clock,
   CircleUser,
+  Download,
   Compass,
   Globe,
   Hash,
@@ -85,6 +86,17 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar.tsx'
 import { cn } from '@/lib/utils.ts'
+import { PullToRefresh } from '@/components/pull-to-refresh.tsx'
+import { isLanguageRemount } from '@/lib/language-remount.ts'
+import { installApp, setIosStepsOpener, useInstallKind } from '@/lib/install.ts'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog.tsx'
 import { firstAdminSection } from '@/lib/admin-sections.ts'
 import { PERMISSION } from '../admin-api.ts'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
@@ -154,6 +166,22 @@ const messages = defineMessages({
     defaultMessage: 'All {count} accounts signed in on this browser will be signed out.',
   },
   cancel: { id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' },
+  close: { id: 'lightbox.close', defaultMessage: 'Close' },
+  installApp: { id: 'eunha.install.label', defaultMessage: 'Install app' },
+  installStepsTitle: { id: 'eunha.install.ios.title', defaultMessage: 'Add to Home Screen' },
+  installStepsMessage: {
+    id: 'eunha.install.ios.message',
+    defaultMessage: 'It opens full screen, as an app does, and can show notifications.',
+  },
+  installStepShare: {
+    id: 'eunha.install.ios.step_share',
+    defaultMessage: "Open your browser's {share} menu.",
+  },
+  installStepAdd: { id: 'eunha.install.ios.step_add', defaultMessage: "Choose {add}. If it isn't listed, scroll the list." },
+  installStepConfirm: { id: 'eunha.install.ios.step_confirm', defaultMessage: 'Confirm with {add}.' },
+  installShare: { id: 'eunha.install.ios.share', defaultMessage: 'Share' },
+  installAddToHome: { id: 'eunha.install.ios.add_to_home', defaultMessage: 'Add to Home Screen' },
+  installAdd: { id: 'eunha.install.ios.add', defaultMessage: 'Add' },
   switchAccount: { id: 'eunha.account_menu.switch_account', defaultMessage: 'Switch account' },
   signIn: { id: 'sign_in_banner.sign_in', defaultMessage: 'Sign in' },
   createAccount: { id: 'sign_in_banner.create_account', defaultMessage: 'Create account' },
@@ -497,6 +525,64 @@ function requestSignOut(kind: SignOutKind) {
   askSignOut?.(kind)
 }
 
+// Install app in the account menu, where this browser can install it.
+function InstallMenuItem() {
+  const t = useIntl().formatMessage
+  const kind = useInstallKind()
+  if (!kind) return null
+  return (
+    <DropdownMenuItem onClick={() => void installApp()}>
+      <Download />
+      {t(messages.installApp)}
+    </DropdownMenuItem>
+  )
+}
+
+// On iPhone and iPad, where a page cannot start an install, Install app
+// explains the Share menu's Add to Home Screen instead. Safari moves its
+// Share button between releases, so the steps name no place for it.
+function InstallSteps() {
+  const t = useIntl().formatMessage
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    setIosStepsOpener(() => setOpen(true))
+    return () => setIosStepsOpener(null)
+  }, [])
+  const chip = (label: string) => (
+    <span className="bg-muted rounded-md px-1.5 py-0.5 font-semibold whitespace-nowrap">{label}</span>
+  )
+  const steps = [
+    t(messages.installStepShare, { share: chip(t(messages.installShare)) }),
+    t(messages.installStepAdd, { add: chip(t(messages.installAddToHome)) }),
+    t(messages.installStepConfirm, { add: chip(t(messages.installAdd)) }),
+  ]
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="install-steps" showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>{t(messages.installStepsTitle)}</DialogTitle>
+          <DialogDescription>{t(messages.installStepsMessage)}</DialogDescription>
+        </DialogHeader>
+        <ol className="flex flex-col gap-3 text-sm leading-relaxed">
+          {steps.map((step, index) => (
+            <li key={index} className="flex items-start gap-3">
+              <span className="bg-muted flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold">
+                {index + 1}
+              </span>
+              <span>{step}</span>
+            </li>
+          ))}
+        </ol>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)}>
+            {t(messages.close)}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function SignOutConfirm({ account }: { account: MeAccount | null }) {
   const intl = useIntl()
   const t = intl.formatMessage
@@ -625,6 +711,7 @@ function AccountMenuItems({
       <DropdownMenuSeparator />
       <ThemeMenuRow />
       <LanguageSubmenu />
+      <InstallMenuItem />
       <DropdownMenuSeparator />
       <OtherAccounts current={account.id} />
       <DropdownMenuItem onClick={() => beginLogin(true).catch(() => toast.error(intl.formatMessage(messages.signInFailed)))}>
@@ -785,7 +872,7 @@ function DrawerAccountPanel({
         </Button>
         <span className="text-base font-semibold">{t(messages.account)}</span>
       </SidebarHeader>
-      <SidebarContent className="gap-0">
+      <SidebarContent className="gap-0 pb-[env(safe-area-inset-bottom)]">
         <div className="flex flex-col gap-2 px-4 pt-4 pb-2">
           <Avatar className="size-13" {...avatar.hover}>
             <AvatarImage src={avatar.src} alt="" />
@@ -1017,6 +1104,9 @@ function DesktopRail({
 const drawerRow = 'h-11 gap-4 px-3 text-base [&>svg]:size-5'
 const SHORTCUTS = 5
 
+// The drawer's panel, while a change of language remounts it open.
+let carriedDrawer: 'places' | 'account' | null = null
+
 function MobileDrawer({
   token,
   title,
@@ -1052,16 +1142,39 @@ function MobileDrawer({
   // panel slid in from the right; opened afresh, the drawer just opens.
   const [cameBack, setCameBack] = useState(false)
   useEffect(() => {
-    if (!openMobile) {
+    if (openMobile) carriedDrawer = null
+    else if (!carriedDrawer) {
       setPanel('places')
       setCameBack(false)
     }
   }, [openMobile])
+  // Open across a change of language, on the panel it was on.
+  const openRef = useRef({ open: openMobile, panel })
+  openRef.current = { open: openMobile, panel }
+  useEffect(() => {
+    // The remounted drawer renders before the one it replaces has carried
+    // its panel over, so it takes the panel up here.
+    if (carriedDrawer) {
+      setPanel(carriedDrawer)
+      setOpenMobile(true)
+    }
+    return () => {
+      if (isLanguageRemount() && openRef.current.open) carriedDrawer = openRef.current.panel
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // Signing out asks first, in a dialog of its own once the drawer has
   // closed, so that only one window is ever open over the page.
   const signOutFromDrawer = (kind: SignOutKind) => {
     close()
     requestSignOut(kind)
+  }
+  // Installing too: the browser's window, or the iPhone steps, opens over
+  // the page rather than over the drawer.
+  const installKind = useInstallKind()
+  const installFromDrawer = () => {
+    close()
+    void installApp()
   }
   // Following a link closes the drawer, in place of its history entry, so
   // that going back from where it leads lands on the page it was opened on.
@@ -1160,7 +1273,7 @@ function MobileDrawer({
         ))}
       </SidebarContent>
       {(other.length > 0 || !token || account) && (
-        <SidebarFooter className="bg-muted/50 gap-2 border-t p-0 pb-2">
+        <SidebarFooter className="bg-muted/50 gap-2 border-t p-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
           {/* Settings and signing out sit with About and the rest at the foot
               too, so they take no trip to the account panel; signing out of
               every account follows while there is more than one. */}
@@ -1178,6 +1291,14 @@ function MobileDrawer({
                     <span className="truncate">{t(messages.settings)}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
+                {installKind && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton className={drawerRow} onClick={installFromDrawer}>
+                      <Download />
+                      <span className="truncate">{t(messages.installApp)}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
                 <SidebarMenuItem>
                   <SidebarMenuButton className={drawerRow} onClick={() => signOutFromDrawer('one')}>
                     <LogOut />
@@ -1186,7 +1307,10 @@ function MobileDrawer({
                 </SidebarMenuItem>
                 {getSavedAccounts().length > 1 && (
                   <SidebarMenuItem>
-                    <SidebarMenuButton className={drawerRow} onClick={() => signOutFromDrawer('all')}>
+                    <SidebarMenuButton
+                      className={cn(drawerRow, 'text-destructive hover:text-destructive')}
+                      onClick={() => signOutFromDrawer('all')}
+                    >
                       <LogOut />
                       <span className="truncate">{t(messages.signOutAll)}</span>
                     </SidebarMenuButton>
@@ -1431,7 +1555,9 @@ function TopBarInner({
       )}
       {isMobile && token && <TabBar token={token} account={account} />}
       {isMobile && token && compose && <ComposeFab />}
+      {isMobile && <PullToRefresh />}
       {token && <SignOutConfirm account={account} />}
+      {token && <InstallSteps />}
       {/* Below `xl` the Sidebar renders as a Sheet drawer; above it the
           DesktopRail handles navigation, so skip the component's own rail. */}
       {isMobile && (

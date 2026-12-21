@@ -1053,3 +1053,9 @@ html:has(.page-header-sticky) {
 .mobile-header:has(.timeline-tabs) {
   margin-bottom: 0;
 }
+
+/* The installed app's pull to refresh (pull-to-refresh.tsx) moves a circle
+   down instead of the page bouncing at its top. */
+html[data-pull-to-refresh] {
+  overscroll-behavior-y: none;
+}

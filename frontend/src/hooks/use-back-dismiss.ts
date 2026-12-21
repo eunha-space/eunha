@@ -1,6 +1,11 @@
 import { useEffect, useId, useRef } from 'react'
+import { isLanguageRemount } from '@/lib/language-remount.ts'
 
 type OverlayState = { eunhaOverlay?: string } | null
+
+// The entry of an overlay unmounted, still open, by a change of language,
+// for the same overlay to take over when it comes back open.
+let carried: string | null = null
 
 /**
  * Lets the browser's back gesture close an overlay — the phone's drawer, the
@@ -21,14 +26,22 @@ export function useBackDismiss(open: boolean, close: () => void): void {
 
   useEffect(() => {
     if (!open) return
-    window.history.pushState({ ...(window.history.state ?? {}), eunhaOverlay: id }, '')
+    const state = { ...(window.history.state ?? {}), eunhaOverlay: id }
+    if (carried && (window.history.state as OverlayState)?.eunhaOverlay === carried) {
+      window.history.replaceState(state, '')
+    } else {
+      window.history.pushState(state, '')
+    }
+    carried = null
     const onPop = () => {
       if ((window.history.state as OverlayState)?.eunhaOverlay !== id) closeRef.current()
     }
     window.addEventListener('popstate', onPop)
     return () => {
       window.removeEventListener('popstate', onPop)
-      if ((window.history.state as OverlayState)?.eunhaOverlay === id) window.history.back()
+      if ((window.history.state as OverlayState)?.eunhaOverlay !== id) return
+      if (isLanguageRemount()) carried = id
+      else window.history.back()
     }
   }, [open, id])
 }

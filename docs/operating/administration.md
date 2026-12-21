@@ -202,11 +202,26 @@ rest), and, at the foot under the server's name, About, Invite people and
 Moderation, then Settings and Sign out, with Sign out of all accounts while
 more than one is signed in. The browser's back gesture closes the drawer, the
 new-post window and the image viewer rather than leaving the page under them.
+The tab bar, the floating New post button and the drawer's foot keep clear of
+the home indicator on a phone that has one, as an installed app reaches the
+bottom of the screen. In the installed app, which has no reload button and
+no pull to refresh of the browser's, pulling the page down from its top
+reloads it in place, as clicking the navigation's row for the page already
+open does.
 
 On a wider screen the account card at the foot of the sidebar shows the
 member's avatar, name and `@username`; the account menu it opens is headed
 by the full handle, which breaks only at its second `@` when it does not fit
 on one line.
+
+Both the drawer, between Settings and Sign out, and the account menu offer
+**Install app** where the browser can install the web client as an app of
+its own, and not once it is open as one. In Chrome, Edge and Samsung
+Internet, which say so with `beforeinstallprompt`, it opens the browser's
+install window; on an iPhone or iPad, where a page cannot start an install,
+it explains the Share menu's Add to Home Screen, which web push there also
+needs. Firefox installs no web apps, so it offers nothing. Installing takes
+the manifest at `/manifest.json`, whose name and icons are the server's.
 
 The web client shows every handle in full, `@alice@community.example`, a
 local account's too, where Mastodon's shows a local account as `@alice`: a
