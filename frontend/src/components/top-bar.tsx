@@ -697,8 +697,9 @@ function AccountCard({
   )
 }
 
-// The top of the phone's drawer, signed in: who you are, as X's drawer opens.
-// The avatar and name lead to the profile; the button beside them slides the
+// The top of the phone's drawer, signed in: who you are, as X's drawer opens,
+// with `@username` as the rail's card has it; the account panel, as the
+// card's menu, has the full handle. The avatar and name lead to the profile; the button beside them slides the
 // drawer over to the account panel (`DrawerAccountPanel`), which holds what
 // the rail's card menu holds on a wider screen. A menu opened over the
 // drawer read as a second window stacked on the first.
@@ -728,9 +729,7 @@ function DrawerProfile({
             account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
             className="block truncate text-[1.0625rem] font-semibold"
           />
-          <span className="text-muted-foreground block text-sm leading-snug">
-            <HandleLines acct={account.acct} />
-          </span>
+          <span className="text-muted-foreground block truncate text-sm">@{account.acct.split('@')[0]}</span>
         </span>
       </Link>
       <Button

@@ -219,7 +219,10 @@ test.describe('the phone navigation', () => {
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
     const top = drawer.locator('[data-slot="sidebar-header"]')
     await expect(top.getByRole('link', { name: /Alice/ })).toHaveAttribute('href', '/@alice')
-    await expect(top).toContainText('@alice@community.example')
+    // `@username`, as the rail's card shows it; the account panel has the
+    // full handle.
+    await expect(top).toContainText('@alice')
+    await expect(top).not.toContainText('@alice@')
     await expect(top.getByRole('button', { name: 'Account menu' })).toBeVisible()
     const foot = drawer.locator('[data-slot="sidebar-footer"]')
     await expect(foot).toContainText('Community')

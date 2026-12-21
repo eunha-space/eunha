@@ -3548,9 +3548,9 @@ instance's domain, outside the profile's copy button."""
 eunha = """
 The web client shows every handle as `@user@domain`, on posts, profiles, \
 account rows, menus, hover cards, notifications and dialogs. The one \
-exception is the member's own account card in the desktop sidebar, which \
-has room only for `@user`; the account menu it opens heads with the full \
-handle."""
+exception is the member's own name at the foot of the desktop sidebar and \
+the top of the phone drawer, which show `@user`; the account menu and the \
+account panel they open head with the full handle."""
 why = """
 A handle is how someone is found from another server, and user testing \
 found the short form hid which server that was."""

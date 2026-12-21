@@ -190,18 +190,18 @@ pencil button floating over the bottom-right corner of the page, above the
 tab bar, except on the share page and in a private conversation, which have
 composers of their own. Home, Explore, Notifications, Messages and Profile stay
 in the tab bar at the foot of the screen. The drawer opens with the member:
-their avatar and name, which lead to the profile, their full handle, and a
-button that slides the drawer over to an account panel with a back arrow:
-Profile, Settings, theme and language as switches, the other accounts to
-switch to, Add account and Sign out, the account menu's rows as rows of the
-drawer rather than a menu opened over it. It folds nothing into a More menu: it
-lists every place in sections ruled apart, the places a member goes (Search
-among them), **Feeds** (the two live feeds, then each of the member's lists and
-followed hashtags, up to five of each, with a link to the rest), and, at the
-foot under the server's name, About, Invite people and Moderation, then
-Settings and Sign out, with Sign out of all accounts while more than one is
-signed in. The browser's back gesture closes the drawer, the new-post window
-and the image viewer rather than leaving the page under them.
+their avatar and name, which lead to the profile, `@username`, and a button
+that slides the drawer over to an account panel with a back arrow, headed by
+the full handle: Profile, Settings, theme and language as switches, the other
+accounts to switch to, Add account and Sign out, the account menu's rows as
+rows of the drawer rather than a menu opened over it. It folds nothing into a
+More menu: it lists every place in sections ruled apart, the places a member
+goes (Search among them), **Feeds** (the two live feeds, then each of the
+member's lists and followed hashtags, up to five of each, with a link to the
+rest), and, at the foot under the server's name, About, Invite people and
+Moderation, then Settings and Sign out, with Sign out of all accounts while
+more than one is signed in. The browser's back gesture closes the drawer, the
+new-post window and the image viewer rather than leaving the page under them.
 
 On a wider screen the account card at the foot of the sidebar shows the
 member's avatar, name and `@username`; the account menu it opens is headed
