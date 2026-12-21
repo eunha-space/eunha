@@ -163,6 +163,7 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const sheetRef = React.useRef<HTMLDivElement>(null)
 
   if (collapsible === "none") {
     return (
@@ -184,6 +185,12 @@ function Sidebar({
       <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
         <SheetContent
           dir={dir}
+          // Focus goes to the drawer itself, not to its first field as the
+          // dialog's default would: a focused text field brings up the
+          // iPhone's keyboard over half the drawer, where a drag no longer
+          // scrolls the list. Tab reaches the field from here.
+          initialFocus={sheetRef}
+          ref={sheetRef}
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
@@ -191,7 +198,7 @@ function Sidebar({
           // Safari's bars, where `h-full` can reach under them), clips to it,
           // and scrolls its content, which keeps a swipe that reaches the end
           // of the list from passing to the locked page behind it.
-          className="w-(--sidebar-width) gap-0 overflow-hidden bg-sidebar p-0 text-sidebar-foreground data-[side=left]:h-dvh data-[side=right]:h-dvh [&>button]:hidden [&_[data-sidebar=content]]:overscroll-contain"
+          className="w-(--sidebar-width) gap-0 overflow-hidden bg-sidebar p-0 outline-none text-sidebar-foreground data-[side=left]:h-dvh data-[side=right]:h-dvh [&>button]:hidden [&_[data-sidebar=content]]:overscroll-contain"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,

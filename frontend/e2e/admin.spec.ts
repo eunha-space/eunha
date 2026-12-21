@@ -671,3 +671,31 @@ test('the account menu leaves Wrapstodon out for an ineligible member', async ({
   await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: /Wrapstodon/ })).toHaveCount(0)
 })
+
+// On an iPhone a focused text field brings up the keyboard over half the
+// drawer, where a drag no longer scrolls the list: the drawer opens with
+// itself focused, and Tab goes on to Find a page.
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 600 } })
+
+  test('the sections drawer opens without focusing its search field', async ({ page }) => {
+    await signIn(page, ADMINISTRATOR)
+    await page.route('**/api/v1/admin/dashboard', (r) => r.fulfill({ json: {
+      pending_appeals_count: 0, pending_reports_count: 0, pending_tags_count: 0, pending_users_count: 0, pending_server_checks: 0,
+    } }))
+    await page.route('**/api/v1/admin/measures', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v1/admin/dimensions', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v1/admin/retention', (r) => r.fulfill({ json: [] }))
+    await page.route(/\/api\/v1\/admin\/action_logs(\?.*)?$/, (r) => r.fulfill({ json: [] }))
+    await page.goto('/admin')
+    await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Toggle Sidebar' }).tap()
+    const drawer = page.locator('[data-slot="sidebar"][data-mobile="true"]')
+    const search = drawer.getByRole('searchbox', { name: 'Find a page' })
+    await expect(drawer).toBeFocused()
+    await expect(search).not.toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(search).toBeFocused()
+  })
+})
