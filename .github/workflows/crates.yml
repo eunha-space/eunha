@@ -97,14 +97,24 @@ jobs:
         id: published
         env:
           SEMVER: ${{ steps.release.outputs.semver }}
+        # crates.io keeps a version with its build metadata
+        # (`0.1.0+mastodon.5.0.4`) and refuses a second one with the same
+        # semver, so the semver is looked for among every version it has. A
+        # crate it does not have yet answers 404.
         run: |
-          status=$(curl -sS -o /dev/null -w '%{http_code}' \
+          body=$(mktemp)
+          status=$(curl -sS -o "$body" -w '%{http_code}' \
             -A "eunha release workflow (https://github.com/${GITHUB_REPOSITORY})" \
-            "https://crates.io/api/v1/crates/eunha/$SEMVER")
+            "https://crates.io/api/v1/crates/eunha/versions")
           case "$status" in
             200)
-              echo "eunha $SEMVER is on crates.io already; nothing to publish"
-              echo "skip=true" >> "$GITHUB_OUTPUT" ;;
+              if jq -e --arg semver "$SEMVER" \
+                'any(.versions[]; (.num | split("+")[0]) == $semver)' "$body" > /dev/null; then
+                echo "eunha $SEMVER is on crates.io already; nothing to publish"
+                echo "skip=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "skip=false" >> "$GITHUB_OUTPUT"
+              fi ;;
             404) echo "skip=false" >> "$GITHUB_OUTPUT" ;;
             *)
               echo "::error::crates.io answered $status"
