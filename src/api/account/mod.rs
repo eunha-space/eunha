@@ -197,6 +197,7 @@ pub async fn account_home(
     }
 
     let domain = instance.local_domain.to_owned();
+    let notices = status_notices(&state, session.user_id, locale).await;
 
     let html = templates::render(
         "account_home.html",
@@ -205,6 +206,7 @@ pub async fn account_home(
             lang_url => "/account",
             domain,
             username => session.username,
+            notices,
             t_account => locale.t("account"),
             t_change_password => locale.t("change_password"),
             t_sign_out => locale.t("sign_out"),
@@ -213,6 +215,48 @@ pub async fn account_home(
         },
     );
     Html(html).into_response()
+}
+
+/// The warnings at the head of Mastodon's account settings page
+/// (*auth/registrations/_status*), where `require_functional!` sends a
+/// confirmed user who may not use the account yet: one awaiting approval, or
+/// one whose account redirects elsewhere. Without them, someone an app's
+/// sign-in sent here would not know why.
+async fn status_notices(state: &AppState, user_id: i64, locale: Locale) -> Vec<String> {
+    let Ok(Some(standing)) = crate::user_standing::UserStanding::of_user(&state.db, user_id).await
+    else {
+        return Vec::new();
+    };
+    if !standing.approved {
+        return vec![locale.t("auth.status.pending").to_owned()];
+    }
+    if !standing.moved {
+        return Vec::new();
+    }
+    // `Account#pretty_acct`: the username alone for a local account.
+    let moved_to = sqlx::query_as::<_, (String, Option<String>)>(
+        "SELECT target.username, target.domain
+         FROM users u
+         JOIN accounts a ON a.id = u.account_id
+         JOIN accounts target ON target.id = a.moved_to_account_id
+         WHERE u.id = $1",
+    )
+    .bind(user_id)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten();
+    moved_to
+        .map(|(username, domain)| {
+            let acct = match domain {
+                Some(domain) => format!("{username}@{domain}"),
+                None => username,
+            };
+            vec![locale
+                .t("auth.status.redirecting_to")
+                .replace("%{acct}", &acct)]
+        })
+        .unwrap_or_default()
 }
 
 // ── GET /account/login ─────────────────────────────────────────────────────────

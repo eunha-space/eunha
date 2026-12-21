@@ -682,6 +682,19 @@ impl Locale {
             (Self::Ko, "admin.dashboard.website") => "웹사이트",
             (Self::En, "generic.none") => "None",
             (Self::Ko, "generic.none") => "없음",
+            // ── `auth.status`, on the account page ───────────────────────────
+            (Self::En, "auth.status.pending") => {
+                "Your application is pending review by our staff. This may take some time. You will receive an email if your application is approved."
+            }
+            (Self::Ko, "auth.status.pending") => {
+                "당신의 가입 신청은 스태프의 검사를 위해 대기 중입니다. 시간이 조금 걸릴 수 있습니다. 가입 신청이 승인되면 이메일을 받게 됩니다."
+            }
+            (Self::En, "auth.status.redirecting_to") => {
+                "Your account is inactive because it is currently redirecting to %{acct}."
+            }
+            (Self::Ko, "auth.status.redirecting_to") => {
+                "계정이 %{acct}로 리다이렉트 중이기 때문에 비활성 상태입니다."
+            }
             // ── the pages' shared layout (templates/_layout.html) ────────────
             (Self::En, "layout.language") => "Language",
             (Self::Ko, "layout.language") => "언어",

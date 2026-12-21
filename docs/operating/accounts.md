@@ -242,7 +242,11 @@ Mastodon's `require_functional!` for a signed-in user who is not functional:
 one whose role requires two-factor authentication they lack is taken through
 setting it up, then back to the page; one pending approval, a memorial or
 moved goes to the account page; and one with an unconfirmed address to
-`/auth/setup`. Each keeps the page to come back to.
+`/auth/setup`. Each keeps the page to come back to. The account page says why,
+as Mastodon's account settings page does: that the application is pending
+review, or which account it redirects to. Mastodon also links to cancelling
+the redirect there; eunha's web client has no page for that yet, only
+`DELETE /api/v1/accounts/redirect`.
 
 A request's token is read as Doorkeeper reads it: from an
 `Authorization: Bearer` header (`bearer` in any case), an `access_token`

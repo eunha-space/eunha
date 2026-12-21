@@ -278,3 +278,56 @@ async fn test_mastodon_sign_in_and_sign_up_paths_reach_the_forms() {
     assert!(body.contains(r#"<a href="/account/login">"#), "{body}");
     assert!(!body.contains("/auth/sign_in"));
 }
+
+/// The account page says why someone `require_functional!` sent there may
+/// not use the account yet, as Mastodon's account settings page does
+/// (`auth/registrations/_status`).
+#[tokio::test]
+async fn test_account_page_says_why_the_account_is_not_usable() {
+    let ctx = TestContext::new("acct-home-status").await;
+    let cookie =
+        crate::helpers::account_session_cookie(&ctx.api, "alice@test.invalid", "testpassword123")
+            .await;
+    let home = || async {
+        ctx.api
+            .http
+            .get(ctx.api.url("/account"))
+            .header("host", &ctx.api.host)
+            .header("cookie", &cookie)
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap()
+    };
+
+    let body = home().await;
+    assert!(!body.contains(r#"class="notice""#), "{body}");
+
+    sqlx::query("UPDATE users SET approved = false WHERE email = 'alice@test.invalid'")
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    let body = home().await;
+    assert!(
+        body.contains("Your application is pending review by our staff."),
+        "{body}"
+    );
+
+    sqlx::query("UPDATE users SET approved = true WHERE email = 'alice@test.invalid'")
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE accounts SET moved_to_account_id = $1 WHERE id = $2")
+        .bind(ctx.bob_id.parse::<i64>().unwrap())
+        .bind(ctx.alice_id.parse::<i64>().unwrap())
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    let body = home().await;
+    assert!(
+        body.contains("Your account is inactive because it is currently redirecting to bob."),
+        "{body}"
+    );
+}
