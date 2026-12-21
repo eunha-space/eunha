@@ -1062,7 +1062,9 @@ function MobileHeader({
           </Button>
         )}
       </div>
-      {tabs && <div className="col-span-3 -mx-3">{tabs}</div>}
+      {/* 8px under the avatar row, as above it: flush, a tab's hover
+          ground ran straight into the avatar and the icon. */}
+      {tabs && <div className="col-span-3 -mx-3 mt-2">{tabs}</div>}
     </header>
   )
 }

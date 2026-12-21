@@ -610,19 +610,15 @@ export function Compose({
           <Textarea
             ref={textareaRef}
             // Borderless, like 5.0's: the panel is the frame, so the field
-            // inside it does not need one. `outline` rather than a ring
-            // because that is what upstream draws on focus — 2px in the brand
-            // colour, inset — and the placeholder gets out of the way once
-            // there is a cursor to see. `dark:bg-transparent` is needed too:
+            // inside it does not need one, and no outline when it has the
+            // caret either: the blinking caret already says it is live,
+            // where upstream draws a 2px brand-coloured outline. The
+            // placeholder stays until something is typed, so an empty field
+            // still says what it is for. `dark:bg-transparent` is needed too:
             // the shadcn base tints textareas in dark mode.
             className={cn(
               'min-h-24 max-h-[50vh] field-sizing-content resize-none overflow-y-auto border-0 bg-transparent px-1 shadow-none dark:bg-transparent',
-              'focus-visible:border-0 focus-visible:ring-0',
-              // `focus`, not `focus-visible`: upstream draws this on click as
-              // well as on tab, and for a writing surface knowing it is live
-              // is worth the outline either way.
-              'focus:[outline:2px_solid_var(--color-primary)] focus:[outline-offset:-2px]',
-              'focus:placeholder:text-transparent',
+              'focus-visible:border-0 focus-visible:ring-0 focus:outline-none',
             )}
             rows={3}
             // A message has no To: field — recipients are @-mentioned in the

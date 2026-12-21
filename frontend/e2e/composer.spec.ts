@@ -293,6 +293,19 @@ test('the placeholder tells a message writer where the recipients go', async ({
   )
 })
 
+// The field draws no outline with the caret in it, and an empty field keeps
+// its placeholder: the caret says it is live, the placeholder what it is for.
+test('the focused field has no outline and keeps its placeholder', async ({ page }) => {
+  await signedIn(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  const field = page.getByRole('textbox')
+  await expect(field).toBeFocused()
+  await expect(field).toHaveCSS('outline-style', 'none')
+  const placeholder = await field.evaluate((el) => getComputedStyle(el, '::placeholder').color)
+  expect(placeholder).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/)
+})
+
 test('the writing area grows with its content and then scrolls', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')

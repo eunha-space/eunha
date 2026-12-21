@@ -202,10 +202,11 @@ test.describe('the phone navigation', () => {
     expect(button.x + button.width).toBeGreaterThan(390 - 24)
     expect(button.y + button.height).toBeLessThan(tabBar.y)
 
-    // The tabs are the bar's second row, right under the avatar's.
+    // The tabs are the bar's second row, 8px under the avatar's, as the
+    // avatar is 8px under the top: flush, a tab's hover ground touched it.
     const avatar = (await header.getByRole('button', { name: 'Open menu' }).boundingBox())!
     const tabs = (await header.getByRole('navigation', { name: 'Timelines' }).boundingBox())!
-    expect(tabs.y - (avatar.y + avatar.height)).toBeLessThan(6)
+    expect(tabs.y - (avatar.y + avatar.height)).toBeCloseTo(avatar.y, 0)
 
     await fab.click()
     await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
