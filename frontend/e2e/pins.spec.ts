@@ -294,6 +294,24 @@ for (const width of [390, 1280]) {
   })
 }
 
+// The button is a row of the stack: it has the rule over it and no box of its
+// own, though a button's border would otherwise take the stack's colour.
+test('the button for the rest of the pins draws no box of its own', async ({ page }) => {
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))
+  await page.route('**/api/v1/accounts/1/statuses**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/1/statuses?pinned=true**', (route) =>
+    route.fulfill({ json: [status('3', 'newest pin', true), status('2', 'older pin', true)] }),
+  )
+
+  await page.goto('/@alice')
+  const button = page.getByRole('button', { name: 'View all pinned posts' })
+  const widths = await button.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth]
+  })
+  expect(widths).toEqual(['1px', '0px', '0px', '0px'])
+})
+
 // A card's top line reads name, handle, then the time with its visibility
 // icon, and the pin badge and the menu sit apart at its right end. On a phone
 // the name and handle stack and the time follows the handle; nothing leaves
