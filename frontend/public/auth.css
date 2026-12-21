@@ -527,9 +527,14 @@ a {
   display: none;
 }
 
+/* A button that reads as a link, such as switching to the other second
+   factor. Its text is long enough to wrap in the card, so its lines are
+   balanced rather than leaving a word or two alone on the last one. */
 button.link {
   width: auto;
   margin-top: 12px;
+  line-height: 1.4;
+  text-wrap: balance;
   padding: 0;
   background: none;
   border: 0;
