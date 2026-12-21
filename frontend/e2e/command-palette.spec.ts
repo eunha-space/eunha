@@ -111,17 +111,3 @@ test('signed out, the palette only goes to pages', async ({ page }) => {
   await expect(page.getByText('Nothing found.')).toBeVisible()
   expect(searched).toBe(false)
 })
-
-test.describe('on a phone', () => {
-  test.use({ viewport: { width: 375, height: 812 } })
-
-  test("the header's search button opens the palette", async ({ page }) => {
-    await signIn(page)
-    await searching(page)
-    await page.goto('/')
-    await page.locator('header.mobile-header').getByRole('button', { name: 'Search' }).click()
-    await page.getByRole('dialog').getByRole('combobox').fill('bob')
-    await page.getByRole('option', { name: /Bob Builder/ }).click()
-    await expect(page).toHaveURL(/\/@bob$/)
-  })
-})

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 're
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
 import { refreshPage } from '@/lib/refresh.ts'
-import { openCommandPalette } from '@/lib/command-palette.ts'
 import {
   Bell,
   Bookmark,
@@ -484,8 +483,90 @@ function OtherAccounts({ current }: { current: string }) {
   )
 }
 
-// Everything about the signed-in person, in one card at the foot of the rail:
-// who you are, and the menu that used to be four separate controls.
+// A handle that may break onto a second line only at its second `@`, so a
+// long one reads as `@user` over `@domain` rather than being cut mid-word.
+function HandleLines({ acct }: { acct: string }) {
+  const full = fullAcct(acct)
+  const at = full.indexOf('@')
+  if (at < 0) return <span className="whitespace-nowrap">@{full}</span>
+  return (
+    <>
+      <span className="whitespace-nowrap">@{full.slice(0, at)}</span>
+      <wbr />
+      <span className="whitespace-nowrap">{full.slice(at)}</span>
+    </>
+  )
+}
+
+// The account menu, which the rail's card and the drawer's profile header
+// both open. It is headed by who you are, with the full handle the card
+// itself has no room for.
+function AccountMenuItems({
+  account,
+  onNavigate,
+}: {
+  account: MeAccount
+  onNavigate?: () => void
+}) {
+  const intl = useIntl()
+  // Mastodon's `AnnualReportMenuItem` (#42256): this year's Wrapstodon,
+  // while there is one the member can have.
+  const wrapstodonYear = useAnnualReportYear(getToken())
+  return (
+    <>
+      <div className="account-menu-header mb-1.5 border-b px-2 pt-1.5 pb-2.5">
+        <DisplayName
+          account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
+          className="block truncate text-sm font-semibold"
+        />
+        <span className="text-muted-foreground block text-xs leading-snug">
+          <HandleLines acct={account.acct} />
+        </span>
+      </div>
+      <DropdownMenuItem render={<Link to={`/@${account.acct}`} onClick={onNavigate} />}>
+        <CircleUser /> <FormattedMessage {...messages.profile} />
+      </DropdownMenuItem>
+      <DropdownMenuItem render={<Link to="/settings" onClick={onNavigate} />}>
+        <Settings /> <FormattedMessage {...messages.settings} />
+      </DropdownMenuItem>
+      {wrapstodonYear !== null && (
+        <DropdownMenuItem render={<Link to={`/wrapstodon/${wrapstodonYear}`} onClick={onNavigate} />}>
+          <Orbit /> <FormattedMessage {...messages.wrapstodon} values={{ year: wrapstodonYear }} />
+          <UiBadge variant="secondary" className="ml-auto">
+            <FormattedMessage {...messages.wrapstodonBadge} />
+          </UiBadge>
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuSeparator />
+      <ThemeMenuRow />
+      <LanguageSubmenu />
+      <DropdownMenuSeparator />
+      <OtherAccounts current={account.id} />
+      <DropdownMenuItem onClick={() => beginLogin(true).catch(() => toast.error(intl.formatMessage(messages.signInFailed)))}>
+        <Plus /> <FormattedMessage {...messages.addAccount} />
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        variant="destructive"
+        onClick={async () => {
+          await logout()
+          clearMe()
+          location.assign('/')
+        }}
+      >
+        <LogOut />
+        <span className="truncate">
+          <FormattedMessage {...messages.signOutOf} values={{ acct: fullAcct(account.acct) }} />
+        </span>
+      </DropdownMenuItem>
+    </>
+  )
+}
+
+// The signed-in person at the foot of the rail, as a pill like the rail's
+// rows: avatar, name and `@username`. The whole card is the menu's button,
+// and the menu, which floats above it, heads with the full handle, which
+// does not fit beside the avatar in the rail's width.
 function AccountCard({
   account,
   onNavigate,
@@ -494,31 +575,22 @@ function AccountCard({
   onNavigate?: () => void
 }) {
   const intl = useIntl()
-  const cardRef = useRef<HTMLButtonElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
-  // Mastodon's `AnnualReportMenuItem` (#42256): this year's Wrapstodon,
-  // while there is one the member can have.
-  const wrapstodonYear = useAnnualReportYear(getToken())
   // An account cached before the still avatar was stored has none to show
   // until `loadMe` fills it in, and the animated one is not shown in its place.
   const avatar = useAnimatedImage(
     account.avatarStatic === undefined ? null : account.avatar,
     account.avatarStatic,
   )
+  const username = account.acct.split('@')[0]
   return (
-    // While the menu is open the card squares its top corners and takes the
-    // menu's surface, so the two read as one panel grown up out of the card
-    // (see `.account-menu` in styles.css).
-    // The whole card is the menu's button: Profile is the menu's first row,
-    // and a rail row of its own.
     <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
       <DropdownMenuTrigger
-        ref={cardRef}
         data-menu-open={menuOpen || undefined}
         aria-label={intl.formatMessage(messages.accountMenu)}
-        className="account-card hover:bg-muted/60 focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2 rounded-lg border p-2 text-left outline-none focus-visible:ring-2"
+        className="account-card bg-muted/60 hover:bg-muted data-menu-open:bg-accent focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-full py-2 pr-3 pl-2 text-left outline-none focus-visible:ring-2"
       >
-        <Avatar className="size-8" {...avatar.hover}>
+        <Avatar className="size-9" {...avatar.hover}>
           <AvatarImage src={avatar.src} alt="" />
           <AvatarFallback>
             {account.displayName.slice(0, 1).toUpperCase()}
@@ -527,59 +599,56 @@ function AccountCard({
         <span className="min-w-0 flex-1">
           <DisplayName
             account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
-            className="block truncate text-sm font-medium"
+            className="block truncate text-[0.95rem] font-semibold"
           />
-          <span className="text-muted-foreground block truncate text-xs">
-            {handle(account.acct)}
+          <span className="text-muted-foreground block truncate text-[0.8125rem]">@{username}</span>
+        </span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" sideOffset={6} className="account-menu min-w-56">
+        <AccountMenuItems account={account} onNavigate={onNavigate} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+// The top of the phone's drawer, signed in: who you are, as X's drawer opens.
+// The avatar and name lead to the profile; the button beside them opens the
+// account menu, which the rail's card opens on a wider screen.
+function DrawerProfile({ account, onNavigate }: { account: MeAccount; onNavigate: () => void }) {
+  const intl = useIntl()
+  const avatar = useAnimatedImage(
+    account.avatarStatic === undefined ? null : account.avatar,
+    account.avatarStatic,
+  )
+  return (
+    <div className="flex items-start gap-2 px-2 pt-2">
+      <Link to={`/@${account.acct}`} onClick={onNavigate} className="flex min-w-0 flex-1 flex-col gap-2.5 no-underline">
+        <Avatar className="size-12" {...avatar.hover}>
+          <AvatarImage src={avatar.src} alt="" />
+          <AvatarFallback>{account.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
+        </Avatar>
+        <span className="min-w-0">
+          <DisplayName
+            account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
+            className="block truncate text-[1.0625rem] font-semibold"
+          />
+          <span className="text-muted-foreground block text-sm leading-snug">
+            <HandleLines acct={account.acct} />
           </span>
         </span>
-        <MoreHorizontal className="text-muted-foreground mx-2 size-5 shrink-0" />
-      </DropdownMenuTrigger>
-        <DropdownMenuContent
-          anchor={cardRef}
-          side="top"
-          align="center"
-          sideOffset={-1}
-          className="account-menu"
+      </Link>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={intl.formatMessage(messages.accountMenu)}
+          className={cn(buttonVariants({ variant: 'outline', size: 'icon' }), 'shrink-0 rounded-full')}
         >
-          <DropdownMenuItem render={<Link to={`/@${account.acct}`} onClick={onNavigate} />}>
-            <CircleUser /> <FormattedMessage {...messages.profile} />
-          </DropdownMenuItem>
-          <DropdownMenuItem render={<Link to="/settings" onClick={onNavigate} />}>
-            <Settings /> <FormattedMessage {...messages.settings} />
-          </DropdownMenuItem>
-          {wrapstodonYear !== null && (
-            <DropdownMenuItem render={<Link to={`/wrapstodon/${wrapstodonYear}`} onClick={onNavigate} />}>
-              <Orbit /> <FormattedMessage {...messages.wrapstodon} values={{ year: wrapstodonYear }} />
-              <UiBadge variant="secondary" className="ml-auto">
-                <FormattedMessage {...messages.wrapstodonBadge} />
-              </UiBadge>
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuSeparator />
-          <ThemeMenuRow />
-          <LanguageSubmenu />
-          <DropdownMenuSeparator />
-          <OtherAccounts current={account.id} />
-          <DropdownMenuItem onClick={() => beginLogin(true).catch(() => toast.error(intl.formatMessage(messages.signInFailed)))}>
-            <Plus /> <FormattedMessage {...messages.addAccount} />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            onClick={async () => {
-              await logout()
-              clearMe()
-              location.assign('/')
-            }}
-          >
-            <LogOut />
-            <span className="truncate">
-              <FormattedMessage {...messages.signOutOf} values={{ acct: fullAcct(account.acct) }} />
-            </span>
-          </DropdownMenuItem>
+          <MoreHorizontal />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="bottom" align="end" className="account-menu min-w-60">
+          <AccountMenuItems account={account} onNavigate={onNavigate} />
         </DropdownMenuContent>
-    </DropdownMenu>
+      </DropdownMenu>
+    </div>
   )
 }
 
@@ -759,10 +828,13 @@ function MobileDrawer({
   const profile = account ? `/@${account.acct}` : null
   const isFeed = (to: string) => to === '/local' || to === '/public'
   const isOther = (to: string) => ['/about', '/invites', '/admin'].includes(to)
-  const main = all.filter(
-    (item) => !isFeed(item.to) && !isOther(item.to) && item.to !== profile &&
-      item.to !== '/lists' && item.to !== '/followed_tags',
-  )
+  const main: NavItem[] = [
+    ...all.filter(
+      (item) => !isFeed(item.to) && !isOther(item.to) && item.to !== profile &&
+        item.to !== '/lists' && item.to !== '/followed_tags',
+    ),
+    ...(token && hasScheduled ? [{ to: '/scheduled', icon: Clock, label: t(messages.scheduled) }] : []),
+  ]
   const feeds: NavItem[] = [
     ...all.filter((item) => isFeed(item.to)),
     ...shortcuts.lists.slice(0, SHORTCUTS).map((list) => ({ to: `/lists/${list.id}`, icon: List, label: list.title })),
@@ -770,10 +842,9 @@ function MobileDrawer({
     ...shortcuts.tags.slice(0, SHORTCUTS).map((tag) => ({ to: `/tags/${encodeURIComponent(tag.name)}`, icon: Hash, label: `#${tag.name}` })),
     ...(shortcuts.tags.length > SHORTCUTS ? [{ to: '/followed_tags', icon: Hash, label: t(messages.allTags) }] : []),
   ]
-  const other: NavItem[] = [
-    ...(token && hasScheduled ? [{ to: '/scheduled', icon: Clock, label: t(messages.scheduled) }] : []),
-    ...all.filter((item) => isOther(item.to)),
-  ]
+  // About, Invite people and Moderation: the server's, not the member's, so
+  // they sit apart at the foot, under the server's name.
+  const other: NavItem[] = all.filter((item) => isOther(item.to))
 
   const section = (items: NavItem[], label?: string) => (
     <SidebarGroup className="py-1">
@@ -809,14 +880,18 @@ function MobileDrawer({
   const sections = [
     main.length > 0 && section(main),
     feeds.length > 0 && section(feeds, t(messages.feeds)),
-    other.length > 0 && section(other),
   ].filter(Boolean)
 
   return (
     <Sidebar>
       <SidebarHeader>
-        <ServerMark title={title} icon={icon} onNavigate={close} />
+        {token && account ? (
+          <DrawerProfile account={account} onNavigate={close} />
+        ) : (
+          <ServerMark title={title} icon={icon} onNavigate={close} />
+        )}
       </SidebarHeader>
+      {token && <SidebarSeparator className="bg-border mx-3 my-1 shrink-0" />}
       <SidebarContent className="gap-0">
         {sections.map((part, index) => (
           <div key={index}>
@@ -825,20 +900,17 @@ function MobileDrawer({
           </div>
         ))}
       </SidebarContent>
-      <SidebarFooter>
-        <div className="flex flex-col gap-3">
-          {token && account ? (
-            <AccountCard account={account} onNavigate={close} />
-          ) : (
-            !token && (
-              <>
-                <SignedOutActions registrationsOpen={registrationsOpen} />
-                <VisitorPreferences />
-              </>
-            )
+      {(other.length > 0 || !token) && (
+        <SidebarFooter className="bg-muted/50 gap-2 border-t p-0 pb-2">
+          {other.length > 0 && section(other, title || undefined)}
+          {!token && (
+            <div className="flex flex-col gap-3 px-2 pb-1">
+              <SignedOutActions registrationsOpen={registrationsOpen} />
+              <VisitorPreferences />
+            </div>
           )}
-        </div>
-      </SidebarFooter>
+        </SidebarFooter>
+      )}
     </Sidebar>
   )
 }
@@ -953,8 +1025,6 @@ function MobileHeader({
   registrationsOpen: boolean
   tabs?: ReactNode
 }) {
-  const { openCompose } = useComposeModal()
-  const intl = useIntl()
   const header = useMobileHeaderHeight()
 
   return (
@@ -966,7 +1036,9 @@ function MobileHeader({
     //
     // Laid out as X's phone app is: the avatar that opens the drawer on the
     // left, the server's icon in the middle, and the page's tabs, if it has
-    // any, under them as part of the same bar.
+    // any, under them as part of the same bar. Signed in, nothing sits on the
+    // right: New post floats over the page (`ComposeFab`), and Search is a
+    // row of the drawer.
     <header ref={header} className={cn('mobile-header grid grid-cols-[1fr_auto_1fr] items-center gap-x-2 pt-2 md:hidden', tabs ? '' : 'border-b pb-2')}>
       <div className="flex items-center">
         <DrawerButton account={token ? account : null} />
@@ -979,29 +1051,7 @@ function MobileHeader({
         )}
       </Link>
       <div className="flex items-center justify-end gap-1">
-        {token ? (
-          <>
-            {/* A phone has no Cmd K: this opens the same palette, which
-                searches and goes to pages (`CommandPalette`). */}
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={openCommandPalette}
-              aria-label={intl.formatMessage(messages.search)}
-            >
-              <Search />
-            </Button>
-            <Button
-              size="icon-sm"
-              className="rounded-full"
-              onClick={() => openCompose()}
-              aria-label={intl.formatMessage(messages.newPost)}
-              title={intl.formatMessage(messages.newPost)}
-            >
-              <PenLine />
-            </Button>
-          </>
-        ) : (
+        {!token && (
           // One way in fits beside the icon; the drawer has both.
           <Button
             size="sm"
@@ -1012,8 +1062,27 @@ function MobileHeader({
           </Button>
         )}
       </div>
-      {tabs && <div className="col-span-3 -mx-3 mt-1">{tabs}</div>}
+      {tabs && <div className="col-span-3 -mx-3">{tabs}</div>}
     </header>
+  )
+}
+
+// A phone's New post: a round pencil button floating over the page's
+// bottom-right corner, just above the tab bar, where a thumb finds it, as on
+// X's phone app. A page that is a composer (sharing) or has one at the foot
+// of the screen (a private conversation's message box) turns it off.
+function ComposeFab() {
+  const { openCompose } = useComposeModal()
+  const intl = useIntl()
+  return (
+    <Button
+      onClick={() => openCompose()}
+      aria-label={intl.formatMessage(messages.newPost)}
+      title={intl.formatMessage(messages.newPost)}
+      className="compose-fab fixed right-4 bottom-[calc(var(--tab-bar-height)+1rem)] z-30 size-14 rounded-full shadow-lg md:hidden [&_svg:not([class*='size-'])]:size-6"
+    >
+      <PenLine />
+    </Button>
   )
 }
 
@@ -1024,6 +1093,7 @@ function TopBarInner({
   account,
   registrationsOpen,
   tabs,
+  compose,
 }: {
   token: string | null
   title: string
@@ -1031,6 +1101,7 @@ function TopBarInner({
   account: MeAccount | null
   registrationsOpen: boolean
   tabs?: ReactNode
+  compose: boolean
 }) {
   const { isMobile } = useSidebar()
   const wide = useRightSidebar()
@@ -1065,6 +1136,7 @@ function TopBarInner({
         tabs
       )}
       {isMobile && token && <TabBar token={token} account={account} />}
+      {isMobile && token && compose && <ComposeFab />}
       {/* Below `xl` the Sidebar renders as a Sheet drawer; above it the
           DesktopRail handles navigation, so skip the component's own rail. */}
       {isMobile && (
@@ -1088,8 +1160,10 @@ const serverTitle =
 
 // `title` is the page's, for the browser tab only; the rail and the mobile
 // header always name the server. `tabs`, a timeline's switcher, goes in the
-// phone's sticky header, and at the top of the column from `md`.
-export function TopBar({ title, tabs }: { title?: string; tabs?: ReactNode }) {
+// phone's sticky header, and at the top of the column from `md`. `compose`
+// off leaves out the phone's floating New post, for a page that has a
+// composer of its own.
+export function TopBar({ title, tabs, compose = true }: { title?: string; tabs?: ReactNode; compose?: boolean }) {
   const token = getToken()
   const [instance, setInstance] = useState(getCachedInstance)
   const [account, setAccount] = useState<MeAccount | null>(() => getMeAccount())
@@ -1154,6 +1228,7 @@ export function TopBar({ title, tabs }: { title?: string; tabs?: ReactNode }) {
         account={account}
         registrationsOpen={registrationsOpen}
         tabs={tabs}
+        compose={compose}
       />
     </SidebarProvider>
   )

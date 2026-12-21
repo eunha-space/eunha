@@ -1904,7 +1904,7 @@ id = "web-command-palette"
 kind = "addition"
 summary = "Cmd K opens a palette that searches and goes to pages"
 mastodon = "The web client has no command palette: search is the search box and its page, and pages are reached from the navigation or `g` shortcuts."
-eunha = "Cmd K (Ctrl K off Apple's systems), or the phone header's search button, opens a palette that lists the client's pages, narrowed by name as one types, and for a signed-in member searches people, hashtags and posts on this server as they type, with a last row that opens the search page for the same words. Arrows move, Enter opens, Escape closes. Signed out it lists pages only."
+eunha = "Cmd K (Ctrl K off Apple's systems) opens a palette that lists the client's pages, narrowed by name as one types, and for a signed-in member searches people, hashtags and posts on this server as they type, with a last row that opens the search page for the same words. Arrows move, Enter opens, Escape closes. Signed out it lists pages only."
 why = "Getting anywhere from the keyboard without learning a shortcut per page, and seeing who or what a few letters match without leaving the page, is what people coming from X, Slack or GitHub expect of Cmd K."
 evidence = "frontend/e2e/command-palette.spec.ts"
 since = "5.0.0"
@@ -3529,7 +3529,10 @@ The web client shows a local account's handle as `@user`, without the \
 instance's domain, outside the profile's copy button."""
 eunha = """
 The web client shows every handle as `@user@domain`, on posts, profiles, \
-account rows, menus, hover cards, notifications and dialogs."""
+account rows, menus, hover cards, notifications and dialogs. The one \
+exception is the member's own account card in the desktop sidebar, which \
+has room only for `@user`; the account menu it opens heads with the full \
+handle."""
 why = """
 A handle is how someone is found from another server, and user testing \
 found the short form hid which server that was."""

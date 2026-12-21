@@ -19,7 +19,6 @@ import {
   CommandList,
 } from '@/components/ui/command.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
-import { onOpenCommandPalette } from '@/lib/command-palette.ts'
 import { shortcutKey } from '@/lib/shortcut-key.ts'
 import { t } from '@/i18n.tsx'
 import { handle } from '@/lib/handle.ts'
@@ -30,8 +29,7 @@ import { handle } from '@/lib/handle.ts'
 // the search page's first three parts, on this server only; the last row
 // hands the words to the search page, which also looks up handles and links
 // on other servers. Search is a member's (`no-search-for-visitors`), so a
-// visitor's palette only goes to pages. On a phone the header's search button
-// opens it.
+// visitor's palette only goes to pages.
 
 // How many of each kind of result the palette lists.
 const SHOWN = 5
@@ -127,11 +125,7 @@ export function CommandPalette() {
       setOpen((now) => !now)
     }
     window.addEventListener('keydown', onKey)
-    const off = onOpenCommandPalette(() => setOpen(true))
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      off()
-    }
+    return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   return (

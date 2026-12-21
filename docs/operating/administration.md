@@ -181,15 +181,25 @@ for a member who has none. Signed out, it lists This server, All servers,
 Explore and About.
 
 On a phone the top bar has the member's avatar on the left, which opens the
-navigation drawer, the instance's icon (`site_uploads`‘ `app_icon`, else
-eunha's) in the middle, and Search and New post on the right; Home, Explore,
-Notifications, Messages and Profile stay in the tab bar at the foot of the
-screen. The drawer folds nothing into a More menu: it lists every place in
-three sections ruled apart, the places a member goes, **Feeds** (the two live
-feeds, then each of the member's lists and followed hashtags, up to five of
-each, with a link to the rest), and About, Invite people and Moderation, with
-the account at the foot. The browser's back gesture closes the drawer, the
-new-post window and the image viewer rather than leaving the page under them.
+navigation drawer, and the instance's icon (`site_uploads`‘ `app_icon`, else
+eunha's) in the middle; signed in, nothing more. **New post** is a round
+pencil button floating over the bottom-right corner of the page, above the
+tab bar, except on the share page and in a private conversation, which have
+composers of their own. Home, Explore, Notifications, Messages and Profile stay
+in the tab bar at the foot of the screen. The drawer opens with the member:
+their avatar and name, which lead to the profile, their full handle, and a
+button for the account menu. It folds nothing into a More menu: it lists every
+place in sections ruled apart, the places a member goes (Search among them),
+**Feeds** (the two live feeds, then each of the member's lists and followed
+hashtags, up to five of each, with a link to the rest), and, at the foot under
+the server's name, About, Invite people and Moderation. The browser's back
+gesture closes the drawer, the new-post window and the image viewer rather than
+leaving the page under them.
+
+On a wider screen the account card at the foot of the sidebar shows the
+member's avatar, name and `@username`; the account menu it opens is headed
+by the full handle, which breaks only at its second `@` when it does not fit
+on one line.
 
 The web client shows every handle in full, `@alice@community.example`, a
 local account's too, where Mastodon's shows a local account as `@alice`: a

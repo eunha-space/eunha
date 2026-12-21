@@ -69,7 +69,7 @@ export default function MessageWith() {
 
   return (
     <div className="page-frame flex flex-col pb-(--tab-bar-height)">
-      <TopBar />
+      <TopBar compose={false} />
       <PageHeader title={account ? <DisplayName account={account} /> : name} back="/messages" />
       {!token ? (
         <Card>

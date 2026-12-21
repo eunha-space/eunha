@@ -84,9 +84,9 @@ test.describe('on a phone', () => {
     })
   }
 
-  // Below `md` the header is the only way to the menu and to New post, and it
-  // used to scroll away with the page: far down a timeline, both meant
-  // scrolling all the way back up. Both mountings again — `/local` puts
+  // Below `md` the header is the only way to the menu, and it used to scroll
+  // away with the page: far down a timeline, that meant scrolling all the way
+  // back up. Both mountings again — `/local` puts
   // `TopBar` inside the frame, `/share` outside it.
   for (const path of ['/local', '/share'] as const) {
     test(`the header stays on screen far down the page (${path})`, async ({ page }) => {
@@ -106,7 +106,6 @@ test.describe('on a phone', () => {
 
       const box = await header.boundingBox()
       expect(box?.y).toBe(0)
-      await expect(header.getByRole('button', { name: 'New post', exact: true })).toBeInViewport()
 
       await header.getByRole('button', { name: 'Open menu' }).click()
       await expect(page.locator('[data-mobile="true"][data-slot="sidebar"]')).toBeVisible()
@@ -188,6 +187,45 @@ test.describe('the phone navigation', () => {
     await expect(page).toHaveURL(/\/$/)
   })
 
+  test('New post floats above the tab bar, and the header holds only the avatar and icon', async ({ page }) => {
+    await signedIn(page, [], [])
+    await page.goto('/')
+    const header = page.locator('header.mobile-header')
+    await expect(header.getByRole('button', { name: 'Open menu' })).toBeVisible()
+    await expect(header.getByRole('button', { name: 'Search' })).toHaveCount(0)
+    await expect(header.getByRole('button', { name: 'New post' })).toHaveCount(0)
+
+    const fab = page.locator('.compose-fab')
+    await expect(fab).toHaveAccessibleName('New post')
+    const button = (await fab.boundingBox())!
+    const tabBar = (await page.locator('nav.tab-bar').boundingBox())!
+    expect(button.x + button.width).toBeGreaterThan(390 - 24)
+    expect(button.y + button.height).toBeLessThan(tabBar.y)
+
+    // The tabs are the bar's second row, right under the avatar's.
+    const avatar = (await header.getByRole('button', { name: 'Open menu' }).boundingBox())!
+    const tabs = (await header.getByRole('navigation', { name: 'Timelines' }).boundingBox())!
+    expect(tabs.y - (avatar.y + avatar.height)).toBeLessThan(6)
+
+    await fab.click()
+    await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
+  })
+
+  test('the drawer opens with the member, and keeps the server apart at its foot', async ({ page }) => {
+    await signedIn(page, [], [])
+    await page.goto('/')
+    await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
+    const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
+    const top = drawer.locator('[data-slot="sidebar-header"]')
+    await expect(top.getByRole('link', { name: /Alice/ })).toHaveAttribute('href', '/@alice')
+    await expect(top).toContainText('@alice@community.example')
+    await expect(top.getByRole('button', { name: 'Account menu' })).toBeVisible()
+    const foot = drawer.locator('[data-slot="sidebar-footer"]')
+    await expect(foot).toContainText('Community')
+    await expect(foot.getByRole('link', { name: 'About' })).toBeVisible()
+    await expect(drawer.locator('[data-slot="sidebar-content"]').getByRole('link', { name: 'About' })).toHaveCount(0)
+  })
+
   test('the drawer names each list and followed hashtag', async ({ page }) => {
     await signedIn(page, [{ id: '7', title: 'Friends' }], [{ name: 'rust', url: '' }])
     await page.goto('/')
@@ -203,5 +241,40 @@ test.describe('the phone navigation', () => {
     await page.goBack()
     await expect(page).toHaveURL(/\/$/)
     await expect(drawer).toHaveCount(0)
+  })
+})
+
+// The rail's account card shows `@username`, which fits beside the avatar,
+// and its menu heads with the full handle; the timelines' tabs are the
+// column's first row, with no strip of frame above them.
+test.describe('the desktop account card', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('shows the username, and the menu the full handle', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+      localStorage.setItem('eunha:active-account', '1')
+    })
+    await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: {
+      id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', avatar: '', avatar_static: '',
+      source: { privacy: 'public' },
+    } }))
+    await page.route('**/api/v2/instance', (r) => r.fulfill({ json: {
+      domain: 'a-rather-long-community.example', title: 'Community', registrations: { enabled: false },
+      configuration: { translation: { enabled: false }, timelines_access: { live_feeds: { local: 'public', remote: 'public' } } },
+    } }))
+    await page.goto('/')
+
+    const card = page.locator('.account-card')
+    await expect(card).toContainText('@alice')
+    await expect(card).not.toContainText('@alice@')
+
+    const tabs = page.locator('.page-frame .timeline-tabs')
+    expect((await tabs.boundingBox())!.y).toBeLessThan(1)
+
+    await card.click()
+    const header = page.locator('.account-menu-header')
+    await expect(header).toContainText('@alice@a-rather-long-community.example')
   })
 })

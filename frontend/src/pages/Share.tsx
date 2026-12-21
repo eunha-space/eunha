@@ -24,7 +24,7 @@ export default function Share() {
 
   return (
     <>
-      <TopBar />
+      <TopBar compose={false} />
       <div className="page-frame">
         <Compose
           token={token}

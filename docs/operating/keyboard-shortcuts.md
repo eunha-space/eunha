@@ -50,10 +50,10 @@ with the same words, which also looks up a handle or a link on another server.
 
 **↑** and **↓** move, **Enter** opens, and **Escape** or **⌘ K** again closes
 it. As results come in, the first row stays selected, so **Enter** opens the
-best match, until the arrows pick another. On a phone, the header's search
-button opens it. Signed out, it only goes to pages, as search is a member's
-(`no-search-for-visitors`). The palette is the `web-command-palette` addition
-in *divergences.toml*.
+best match, until the arrows pick another. A phone, with no key to press,
+has the drawer's Search row instead. Signed out, it only goes to pages, as
+search is a member's (`no-search-for-visitors`). The palette is the
+`web-command-palette` addition in *divergences.toml*.
 
 
 Moving through posts

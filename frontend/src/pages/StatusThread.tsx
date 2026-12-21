@@ -142,7 +142,7 @@ export default function StatusThread() {
     const names = participantNames(messages, readerId())
     return (
       <div className={cn('page-frame flex flex-col', token && latest && 'pb-(--tab-bar-height)')}>
-        <TopBar />
+        <TopBar compose={false} />
         <PageHeader
           title={
             // Every name with its emoji, as the Messages list draws them.
