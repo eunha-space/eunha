@@ -5,7 +5,14 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Check, CircleAlert, LoaderCircle } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
-import { getRelationships, search } from '../api.ts'
+import {
+  getAsyncRefresh,
+  getRelationships,
+  search,
+  searchAccountsWithRefresh,
+  type AsyncRefreshHeader,
+} from '../api.ts'
+import { ApiError } from '../eunha-api.ts'
 import { beginLogin, getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
 import { TopBar } from '@/components/top-bar.tsx'
@@ -37,6 +44,17 @@ interface Found {
 
 const nothing: Found = { accounts: [], hashtags: [], statuses: [] }
 
+// How long to keep asking whether the discovery providers have answered.
+const PROVIDER_PATIENCE_MS = 30_000
+
+const pick = (r: mastodon.v2.Search): Found => ({
+  accounts: r.accounts,
+  hashtags: r.hashtags,
+  statuses: r.statuses,
+})
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
 // `@user@example.com` or `user@example.com`: a handle WebFinger can look up.
 const HANDLE = /^@?[\w.-]+@([\w-]+(?:\.[\w-]+)+)$/
 
@@ -56,13 +74,8 @@ function uniqueById<T extends { id: string }>(items: T[]) {
 /** The parts of a search, each its own request, so that what this server has
  *  shows at once and a slow post search or a remote fetch shows as a step
  *  still running rather than holding everything back. */
-function planSearch(q: string, signedIn: boolean) {
+function planSearch(q: string, signedIn: boolean, onRefresh: (refresh: AsyncRefreshHeader) => void) {
   type Part = { key: string; label: string; run: (token?: string) => Promise<Found> }
-  const pick = (r: mastodon.v2.Search): Found => ({
-    accounts: r.accounts,
-    hashtags: r.hashtags,
-    statuses: r.statuses,
-  })
   const parts: Part[] = []
   if (signedIn && /^https?:\/\//.test(q)) {
     // A URL is fetched rather than searched for.
@@ -76,26 +89,38 @@ function planSearch(q: string, signedIn: boolean) {
   parts.push({
     key: 'accounts',
     label: t({ id: 'eunha.search.people_on_this_server', defaultMessage: 'People on this server' }),
-    run: (token) => search(q, token, { type: 'accounts', resolve: false }).then(pick),
+    // Signed in, the account search also asks the instance's discovery
+    // providers, and says how to follow up on what they find.
+    run: (token) =>
+      token
+        ? searchAccountsWithRefresh(q, token).then(({ result, refresh }) => {
+            // A search for `@name` finishes a refresh other than the one its
+            // header names, so it would never be seen to finish.
+            if (refresh && !q.startsWith('@')) onRefresh(refresh)
+            return pick(result)
+          })
+        : search(q, token, { type: 'accounts', resolve: false }).then(pick),
   })
   const handle = signedIn ? HANDLE.exec(q) : null
   if (handle) {
     parts.push({
       key: 'remote',
       label: t({ id: 'eunha.search.looking_up', defaultMessage: 'Looking up {handle} on {host}' }, { handle: q.startsWith('@') ? q : `@${q}`, host: handle[1] }),
-      run: (token) => search(q, token, { type: 'accounts' }).then(pick),
+      run: (token) => search(q, token, { type: 'accounts', besideAccountSearch: true }).then(pick),
     })
   }
   parts.push({
     key: 'hashtags',
     label: t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' }),
-    run: (token) => search(q, token, { type: 'hashtags', resolve: false }).then(pick),
+    run: (token) =>
+      search(q, token, { type: 'hashtags', resolve: false, besideAccountSearch: true }).then(pick),
   })
   if (signedIn) {
     parts.push({
       key: 'statuses',
       label: t({ id: 'account.posts', defaultMessage: 'Posts' }),
-      run: (token) => search(q, token, { type: 'statuses', resolve: false }).then(pick),
+      run: (token) =>
+        search(q, token, { type: 'statuses', resolve: false, besideAccountSearch: true }).then(pick),
     })
   }
   return parts
@@ -130,10 +155,41 @@ export default function Search() {
       return
     }
     let cancelled = false
-    const parts = planSearch(query, !!token)
-    setSteps(parts.map(({ key, label }) => ({ key, label, state: 'running' })))
     const update = (key: string, patch: Partial<Step>) =>
       setSteps((all) => all.map((step) => (step.key === key ? { ...step, ...patch } : step)))
+    // The discovery providers answer in the background: ask after them until
+    // they have, then search again for the accounts they found.
+    const followUp = async (refresh: AsyncRefreshHeader) => {
+      if (!token || cancelled) return
+      setSteps((all) => [
+        ...all.filter((step) => step.key !== 'elsewhere'),
+        {
+          key: 'elsewhere',
+          label: t({ id: 'eunha.search.searching_the_fediverse', defaultMessage: 'Searching across the fediverse' }),
+          state: 'running',
+        },
+      ])
+      const deadline = Date.now() + PROVIDER_PATIENCE_MS
+      while (Date.now() < deadline) {
+        await sleep(refresh.retry * 1000)
+        if (cancelled) return
+        const { status, resultCount } = await getAsyncRefresh(refresh.id, token)
+        if (cancelled) return
+        if (status !== 'finished') continue
+        if (resultCount) {
+          const { result } = await searchAccountsWithRefresh(query, token, refresh.id)
+          if (cancelled) return
+          setFound((all) => ({ ...all, elsewhere: pick(result) }))
+        }
+        update('elsewhere', { state: 'done', found: resultCount ?? 0 })
+        return
+      }
+      update('elsewhere', { state: 'done', found: 0 })
+    }
+    const parts = planSearch(query, !!token, (refresh) => {
+      followUp(refresh).catch((error) => !cancelled && update('elsewhere', { state: 'failed', error }))
+    })
+    setSteps(parts.map(({ key, label }) => ({ key, label, state: 'running' })))
     for (const part of parts) {
       part
         .run(token ?? undefined)
@@ -159,9 +215,14 @@ export default function Search() {
 
   const errors = steps.flatMap((step) => (step.error != null ? [step.error] : []))
   const needsSignIn =
-    !!token && errors.some((e) => e instanceof MastoHttpError && e.statusCode === 401)
+    !!token &&
+    errors.some(
+      (e) =>
+        (e instanceof MastoHttpError && e.statusCode === 401) ||
+        (e instanceof ApiError && e.status === 401),
+    )
   // What a remote lookup found comes first: it is the exact match.
-  const ordered = ['remote', 'accounts', 'hashtags', 'statuses'].map((k) => found[k] ?? nothing)
+  const ordered = ['remote', 'accounts', 'elsewhere', 'hashtags', 'statuses'].map((k) => found[k] ?? nothing)
   // Then this server's own people before other servers', each in the order
   // the search ranked them.
   const exact = new Set((found.remote ?? nothing).accounts.map((a) => a.id))

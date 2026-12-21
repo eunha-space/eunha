@@ -3,6 +3,8 @@
 import { restClient, type mastodon } from './masto.ts'
 import { t } from '@/i18n.tsx'
 import { sharedRequest } from '@/lib/shared-request.ts'
+import { camelize } from '@/lib/camelize.ts'
+import { ApiError } from './eunha-api.ts'
 import type { BackgroundOptions } from './lib/site-background.ts'
 
 let cachedInstance: mastodon.v2.Instance | null = null
@@ -808,14 +810,75 @@ export function votePoll(
   return restClient(token).v1.polls.$select(pollId).votes.create({ choices })
 }
 
+// A search asks the instance's discovery providers (FASP) only when it is the
+// one that starts the refresh for its query, and a request naming a refresh
+// (`Mastodon-Async-Refresh-Id`) starts none. A search sent beside the account
+// search for the same query carries this, so the account search is the one
+// that asks, whichever of them arrives first.
+const BESIDE_ACCOUNT_SEARCH = { 'Mastodon-Async-Refresh-Id': 'none' }
+
 export async function search(
   q: string,
   token?: string,
-  options: { type?: 'accounts' | 'hashtags' | 'statuses'; resolve?: boolean } = {},
+  options: {
+    type?: 'accounts' | 'hashtags' | 'statuses'
+    resolve?: boolean
+    besideAccountSearch?: boolean
+  } = {},
 ): Promise<mastodon.v2.Search> {
   // Remote accounts and posts are resolved only for authenticated searches.
   const resolve = !!token && (options.resolve ?? true)
-  return restClient(token).v2.search.list({ q, resolve, type: options.type, limit: 20 })
+  const headers = options.besideAccountSearch ? BESIDE_ACCOUNT_SEARCH : undefined
+  return restClient(token, headers).v2.search.list({ q, resolve, type: options.type, limit: 20 })
+}
+
+/** A `Mastodon-Async-Refresh` header: what to ask about, and how soon. */
+export interface AsyncRefreshHeader {
+  id: string
+  retry: number
+}
+
+function parseAsyncRefresh(header: string | null): AsyncRefreshHeader | null {
+  const id = header?.match(/id="([^"]+)"/)?.[1]
+  const retry = header?.match(/retry=(\d+)/)?.[1]
+  return id ? { id, retry: retry ? Number(retry) : 3 } : null
+}
+
+/**
+ * `GET /api/v2/search` for accounts on this server, with the refresh it
+ * answers with when the instance's discovery providers are asked too. The
+ * accounts they name that this server did not know are fetched meanwhile; a
+ * search naming the refresh (`refreshId`) finds them without asking again.
+ */
+export async function searchAccountsWithRefresh(
+  q: string,
+  token: string,
+  refreshId?: string,
+): Promise<{ result: mastodon.v2.Search; refresh: AsyncRefreshHeader | null }> {
+  const params = new URLSearchParams({ q, type: 'accounts', resolve: 'false', limit: '20' })
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
+  if (refreshId) headers['Mastodon-Async-Refresh-Id'] = refreshId
+  const res = await fetch(`${window.location.origin}/api/v2/search?${params}`, { headers })
+  if (!res.ok) throw new ApiError(res.status, res.statusText)
+  return {
+    result: camelize(await res.json()) as mastodon.v2.Search,
+    refresh: parseAsyncRefresh(res.headers.get('Mastodon-Async-Refresh')),
+  }
+}
+
+/** `GET /api/v1_alpha/async_refreshes/:id`. */
+export async function getAsyncRefresh(
+  id: string,
+  token: string,
+): Promise<{ status: 'running' | 'finished'; resultCount: number | null }> {
+  const res = await fetch(`${window.location.origin}/api/v1_alpha/async_refreshes/${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw new ApiError(res.status, res.statusText)
+  const { async_refresh } = (await res.json()) as {
+    async_refresh: { status: 'running' | 'finished'; result_count: number | null }
+  }
+  return { status: async_refresh.status, resultCount: async_refresh.result_count }
 }
 
 export function getFollowedTags(token: string): mastodon.Paginator<mastodon.v1.Tag[]> {

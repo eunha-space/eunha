@@ -153,6 +153,16 @@ counted in the refresh keyed by that stripped query, which is finished at the
 end. As upstream, a search for posts or hashtags, or for `@name`, leaves the
 refresh its header names running until it expires a day later.
 
+The web client's search page sends its people, hashtag and post searches side
+by side. Only the people search may start the refresh: the others carry
+`Mastodon-Async-Refresh-Id`, so that whichever arrives first, it is the account
+search that asks the providers. While signed in, the page then shows
+*Searching across the fediverse* and asks after the refresh as often as its
+header says, for up to 30 seconds. When it finishes having fetched accounts, the
+page searches for people again, naming the refresh so the providers are not
+asked twice, and adds the accounts it finds. A search for `@name` is not
+followed up, as its refresh never finishes.
+
 With `follow_recommendation` enabled, `GET /api/v2/suggestions` asks each such
 provider's `/follow_recommendation/v0/accounts` whom the account might follow,
 in the same way. Each account it names that the instance did not know is

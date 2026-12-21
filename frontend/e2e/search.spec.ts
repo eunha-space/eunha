@@ -270,3 +270,39 @@ test('people on this server are listed before people elsewhere', async ({ page }
   const here = `@${new URL(page.url()).host}`
   expect(handles).toEqual([`@bob${here}`, `@bobo${here}`, '@bobby@remote.example', '@bobcat@far.example'])
 })
+
+test('search follows up on what the discovery providers find', async ({ page }) => {
+  await signedIn(page)
+  const carol = account('3', 'carol@far.example')
+  const besides: (string | null)[] = []
+  let refreshes = 0
+  await page.route('**/api/v2/search**', (r) => {
+    const url = new URL(r.request().url())
+    const type = url.searchParams.get('type')
+    const refreshId = r.request().headers()['mastodon-async-refresh-id'] ?? null
+    const empty = { accounts: [], hashtags: [], statuses: [] }
+    if (type !== 'accounts') {
+      besides.push(refreshId)
+      return r.fulfill({ json: empty })
+    }
+    // The follow-up names the refresh and finds what the providers fetched.
+    if (refreshId === 'abc') return r.fulfill({ json: { ...empty, accounts: [carol] } })
+    return r.fulfill({
+      json: empty,
+      headers: { 'Mastodon-Async-Refresh': 'id="abc", retry=1' },
+    })
+  })
+  await page.route('**/api/v1_alpha/async_refreshes/abc', (r) => {
+    refreshes += 1
+    const status = refreshes < 2 ? 'running' : 'finished'
+    return r.fulfill({ json: { async_refresh: { id: 'abc', status, result_count: 1 } } })
+  })
+
+  await page.goto('/search?q=carol')
+  const progress = page.getByRole('list', { name: 'Search progress' })
+  await expect(progress.getByText('Searching across the fediverse · 1 found')).toBeVisible()
+  await expect(page.getByText('carol@far.example').first()).toBeVisible()
+  // Only the account search may ask the providers.
+  expect(besides.length).toBeGreaterThan(0)
+  expect(besides.every((id) => id === 'none')).toBe(true)
+})

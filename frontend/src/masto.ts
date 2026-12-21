@@ -10,8 +10,8 @@ import {
 const url = window.location.origin
 const streamingApiUrl = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`
 
-export const restClient = (accessToken?: string) =>
-  createRestAPIClient({ url, accessToken })
+export const restClient = (accessToken?: string, headers?: Record<string, string>) =>
+  createRestAPIClient({ url, accessToken, requestInit: headers ? { headers } : undefined })
 
 export const oauthClient = () => createOAuthAPIClient({ url })
 
