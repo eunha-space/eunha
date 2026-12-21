@@ -120,8 +120,11 @@ provider's `/data_sharing/v0/announcements`:
 The hooks sit where eunha creates, edits and deletes statuses — posting,
 scheduled posts, boosts, and what arrives over federation — where it favourites
 them, and where it creates accounts, updates a profile and deletes an account.
-eunha does not yet record the `discoverable` and `indexable` flags remote
-actors publish, so for now only local accounts and their posts qualify.
+As in Mastodon, remote accounts and their posts qualify as local ones do: eunha
+keeps the `discoverable` and `indexable` flags a remote actor publishes, and
+announces the remote accounts it stores or refreshes and the posts that arrive
+from them, so a provider learns of what the instance hears from the rest of the
+fediverse.
 
 A provider asks for what already exists with
 `POST /api/fasp/data_sharing/v0/backfill_requests`, naming a category and a
