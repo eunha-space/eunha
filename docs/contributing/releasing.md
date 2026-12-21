@@ -53,8 +53,18 @@ The version has two halves, `0.3.0+mastodon.5.0.0`:
     holds it to *mastodon.toml*.
  -  The semver part is eunha's own. Every release is a minor one, and the Tag
     release workflow moves `main` on to the next minor as it tags one. crates.io
-    ignores everything after `+`, so every release needs a new semver, even one
-    that only adopts a Mastodon patch release.
+    shows the part after `+` but tells versions apart by the semver alone, and
+    Cargo ignores it when it resolves `eunha = "0.2"`, so every release needs a
+    new semver, even one that only adopts a Mastodon patch release.
+
+The `+mastodon` part stays for as long as eunha tracks a Mastodon release: it
+is the one place that says, wherever the version is shown, which Mastodon
+schema and API a build implements, which an operator running eunha on a
+Mastodon database needs to know. It goes in the release that stops tracking
+Mastodon, along with *mastodon.toml* and the check in *build.rs*, since there
+would then be no Mastodon release for it to name. Change the version
+`/api/v1/instance` reports (`0.2.0 (compatible; Mastodon 5.0.4)`) with care
+then: Mastodon's clients read it to decide what to offer.
 
 Until 1.0 a minor release may ask something of the operator beyond
 `eunha migrate`, such as a setting to add or rename, a removed command or
