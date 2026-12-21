@@ -99,7 +99,7 @@ impl AuthenticatedUser {
             }
         }
         // "follow" covers all social-graph operations (read + write on follows/blocks/mutes)
-        if matches!(
+        matches!(
             required,
             "write:follows"
                 | "write:blocks"
@@ -108,10 +108,6 @@ impl AuthenticatedUser {
                 | "read:blocks"
                 | "read:mutes"
         ) && self.scopes.iter().any(|s| s == "follow")
-        {
-            return true;
-        }
-        false
     }
 }
 
