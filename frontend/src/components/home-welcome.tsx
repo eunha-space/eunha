@@ -41,7 +41,7 @@ export function HomeWelcome({ token, onShowPosts }: { token: string; onShowPosts
           {t({ id: 'onboarding.follows.title', defaultMessage: 'Follow people to get started' })}
         </h2>
         <p className="text-muted-foreground text-sm">
-          {t({ id: 'empty_column.home', defaultMessage: 'Your home timeline is empty! Follow more people to fill it up.' })}
+          {t({ id: 'eunha.home_welcome.timeline_is_empty', defaultMessage: 'Your timeline is empty. Fill it with what you like.' })}
         </p>
       </div>
       {followed && (
