@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   Bookmark,
   Clock,
+  ExternalLink,
   CircleUser,
   Download,
   Compass,
@@ -34,7 +35,7 @@ import {
 
 import { toast } from 'sonner'
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
-import { directoryHasPeople, trendsEnabled } from '@/lib/server-meta.ts'
+import { directoryHasPeople, sidebarLinks, trendsEnabled } from '@/lib/server-meta.ts'
 import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, logoutAll, switchAccount } from '../auth.ts'
 import { clearMe, getMeAccount, loadMe, type MeAccount } from '../me.ts'
@@ -451,6 +452,23 @@ function MoreMenu({
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+// The administrator's own links (`sidebar_links`), each leaving the site in
+// a new tab, and marked as going elsewhere.
+function SiteLinks({ className }: { className: string }) {
+  const links = sidebarLinks()
+  if (links.length === 0) return null
+  return (
+    <>
+      {links.map((link) => (
+        <a key={link.url + link.label} href={link.url} target="_blank" rel="noopener noreferrer" className={className}>
+          <ExternalLink className="size-5" aria-hidden />
+          <span className="min-w-0 truncate">{link.label}</span>
+        </a>
+      ))}
+    </>
   )
 }
 
@@ -1041,6 +1059,11 @@ function DesktopRail({
               />
             </div>
           )}
+          {sidebarLinks().length > 0 && (
+            <div className="border-border mt-2 flex flex-col gap-0.5 border-t pt-2">
+              <SiteLinks className={navLink} />
+            </div>
+          )}
           {token && (
             // 14px and the nav's 2px: New post stands 16px apart.
             <div className="mt-3.5">
@@ -1208,9 +1231,27 @@ function MobileDrawer({
       </SidebarMenu>
     </SidebarGroup>
   )
+  const links = sidebarLinks()
   const sections = [
     main.length > 0 && section(main),
     feeds.length > 0 && section(feeds, t(messages.feeds)),
+    links.length > 0 && (
+      <SidebarGroup className="py-1">
+        <SidebarMenu>
+          {links.map((link) => (
+            <SidebarMenuItem key={link.url + link.label}>
+              <SidebarMenuButton
+                className={drawerRow}
+                render={<a href={link.url} target="_blank" rel="noopener noreferrer" onClick={close} />}
+              >
+                <ExternalLink />
+                <span className="truncate">{link.label}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
+        </SidebarMenu>
+      </SidebarGroup>
+    ),
   ].filter(Boolean)
 
   if (panel === 'account' && token && account) {

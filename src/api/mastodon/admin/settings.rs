@@ -86,6 +86,12 @@ const KEYS: &[(&str, Kind)] = &[
     // eunha's: whether new members get `UserMailer#welcome`.
     ("welcome_email", Kind::Boolean),
     ("theme_color", Kind::Text),
+    // eunha's own: the instance's look (`site_look`).
+    ("accent_color", Kind::Text),
+    ("background_color", Kind::Text),
+    ("background_color_dark", Kind::Text),
+    ("font_family", Kind::Text),
+    ("sidebar_links", Kind::Text),
     ("custom_robots", Kind::Text),
     ("override_robots", Kind::Boolean),
     ("app_icon", Kind::Upload),
@@ -384,8 +390,31 @@ pub async fn update_admin_settings(
     if text("background_focal_point").is_some_and(|v| focal_point(&v).is_none()) {
         error("background_focal_point", "is invalid".into());
     }
-    if text("background_fill").is_some_and(|v| !v.trim().is_empty() && !hex_colour(v.trim())) {
-        error("background_fill", "is invalid".into());
+    for key in [
+        "background_fill",
+        "accent_color",
+        "background_color",
+        "background_color_dark",
+    ] {
+        if text(key).is_some_and(|v| !v.trim().is_empty() && !hex_colour(v.trim())) {
+            error(key, "is invalid".into());
+        }
+    }
+    let fonts: Vec<&str> = crate::site_look::FONTS
+        .iter()
+        .map(|(name, _)| *name)
+        .collect();
+    inclusion("font_family", &fonts, &mut error);
+    // A colour of their own needs the colour.
+    let theme_color = text("theme_color").unwrap_or_else(|| snapshot.string("theme_color"));
+    let accent = text("accent_color").unwrap_or_else(|| snapshot.string("accent_color"));
+    if theme_color == "custom" && !hex_colour(accent.trim()) {
+        error("accent_color", "can't be blank".into());
+    }
+    if let Some(links) = text("sidebar_links") {
+        if let Err(message) = crate::site_look::parse_links(&links) {
+            error("sidebar_links", message);
+        }
     }
     for &(key, min, max) in BACKGROUND_RANGES {
         if let Some(n) = integers.get(key).and_then(Yaml::as_i64) {

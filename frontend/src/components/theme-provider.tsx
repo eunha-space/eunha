@@ -17,6 +17,19 @@ export type Palette = keyof typeof PALETTES
 export const isPalette = (value: unknown): value is Palette =>
   typeof value === 'string' && Object.hasOwn(PALETTES, value)
 
+/**
+ * What a page may draw with: one of eunha's palettes, or `custom`, the
+ * administrator's own accent (`site_look`), only while the site has one —
+ * its colours come with the page, and without them it would draw nothing.
+ */
+export type DrawnPalette = Palette | 'custom'
+
+export const siteHasCustomPalette = () =>
+  document.documentElement.dataset.sitePalette === 'custom'
+
+export const isDrawnPalette = (value: unknown): value is DrawnPalette =>
+  isPalette(value) || (value === 'custom' && siteHasCustomPalette())
+
 /** Where ThemeProvider keeps the browser's palette (index.html reads it too). */
 export const PALETTE_STORAGE_KEY = 'eunha-theme-palette'
 
@@ -31,8 +44,8 @@ type ThemeProviderProps = {
 
 type ThemeProviderState = {
   theme: Theme
-  palette: Palette
-  setPalette: (palette: Palette) => void
+  palette: DrawnPalette
+  setPalette: (palette: DrawnPalette) => void
   setTheme: (theme: Theme) => void
 }
 
@@ -56,20 +69,20 @@ export function ThemeProvider({
   )
 
   const paletteKey = `${storageKey}-palette`
-  const [palette, setPalette] = useState<Palette>(() => {
+  const [palette, setPalette] = useState<DrawnPalette>(() => {
     const saved = localStorage.getItem(paletteKey)
-    if (isPalette(saved)) return saved
+    if (isDrawnPalette(saved)) return saved
     // The site's palette, which the server puts on <html> from its
     // `theme_color` setting.
     const site = document.documentElement.dataset.sitePalette
-    return isPalette(site) ? site : 'mint'
+    return isDrawnPalette(site) ? site : 'mint'
   })
 
   // The account's palette arrives with its preferences (appearance.ts).
   useEffect(() => {
     const onAccountPalette = (event: Event) => {
       const chosen = (event as CustomEvent<unknown>).detail
-      if (isPalette(chosen)) setPalette(chosen)
+      if (isDrawnPalette(chosen)) setPalette(chosen)
     }
     window.addEventListener(PALETTE_EVENT, onAccountPalette)
     return () => window.removeEventListener(PALETTE_EVENT, onAccountPalette)
@@ -102,8 +115,11 @@ export function ThemeProvider({
   const value = {
     theme,
     palette,
-    setPalette: (palette: Palette) => {
-      localStorage.setItem(paletteKey, palette)
+    // The site's own accent is not kept as the browser's choice: it is the
+    // site's, and goes when the site changes it.
+    setPalette: (palette: DrawnPalette) => {
+      if (palette === 'custom') localStorage.removeItem(paletteKey)
+      else localStorage.setItem(paletteKey, palette)
       setPalette(palette)
     },
     setTheme: (theme: Theme) => {

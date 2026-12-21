@@ -38,10 +38,34 @@ type Field = (
   | { key: Key; kind: 'switch'; label: string; hint?: string }
   | { key: Key; kind: 'select'; label: string; hint?: string; items: Record<string, string> }
   | { key: Key; kind: 'upload'; label: string; hint?: string }
+  // `#rrggbb`. `optional`: blank, eunha's own, unless switched to a colour of
+  // the administrator's, which starts at `initial`. `shownWhen`: drawn only
+  // while that setting has that value.
+  | {
+      key: Key; kind: 'color'; label: string; hint?: string; initial: string
+      optional?: { readonly label: string }; shownWhen?: [Key, string]
+    }
   // The background's pictures and settings, one part of the form
   // (components/admin/background-settings.tsx) that saves `BACKGROUND_KEYS`.
   | { key: 'background'; kind: 'background'; label: string; hint?: string }
 ) & { limited?: LimitedEffect }
+
+// eunha's palettes, and the administrator's own colour (`accent_color`).
+const SITE_PALETTES: Record<string, string> = {
+  get mint() { return PALETTES.mint },
+  get lilac() { return PALETTES.lilac },
+  get ocean() { return PALETTES.ocean },
+  get rose() { return PALETTES.rose },
+  get amber() { return PALETTES.amber },
+  get custom() { return t({ id: 'eunha.admin.settings.palette_custom', defaultMessage: 'A colour of your own' }) },
+}
+
+const FONTS = {
+  get default() { return t({ id: 'eunha.admin.settings.font_default', defaultMessage: 'Default (the system’s sans-serif)' }) },
+  get serif() { return t({ id: 'eunha.admin.settings.font_serif', defaultMessage: 'Serif' }) },
+  get rounded() { return t({ id: 'eunha.admin.settings.font_rounded', defaultMessage: 'Rounded' }) },
+  get mono() { return t({ id: 'eunha.admin.settings.font_mono', defaultMessage: 'Monospace' }) },
+}
 
 const FEED_ACCESS = {
   get public() { return t({ id: 'mastodon.admin.settings.feed_access.modes.public', defaultMessage: 'Everyone' }) },
@@ -177,7 +201,12 @@ const PAGES: Record<string, { title: string; preamble: string; fields: Field[] }
     get title() { return t({ id: 'mastodon.admin.settings.appearance.title', defaultMessage: 'Appearance' }) },
     get preamble() { return t({ id: 'eunha.admin.settings.customize_the_web_interface', defaultMessage: 'Customize the web interface.' }) },
     fields: [
-      { key: 'theme_color', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.defaults.setting_theme_color', defaultMessage: 'Theme color' }) }, get hint() { return t({ id: 'eunha.admin.settings.theme_color_hint', defaultMessage: 'The palette visitors and members who have not chosen one see. Other servers that show where a post is from, such as Misskey, draw this server in its colour.' }) }, items: PALETTES },
+      { key: 'theme_color', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.defaults.setting_theme_color', defaultMessage: 'Theme color' }) }, get hint() { return t({ id: 'eunha.admin.settings.theme_color_hint', defaultMessage: 'The palette visitors and members who have not chosen one see. Other servers that show where a post is from, such as Misskey, draw this server in its colour.' }) }, items: SITE_PALETTES },
+      { key: 'accent_color', kind: 'color', initial: '#197a68', shownWhen: ['theme_color', 'custom'], get label() { return t({ id: 'eunha.admin.settings.accent_color', defaultMessage: 'Accent colour' }) }, get hint() { return t({ id: 'eunha.admin.settings.accent_color_hint', defaultMessage: 'Buttons, links and highlights. The light theme darkens it, and the dark theme lightens it, as far as its text needs to stay readable.' }) } },
+      { key: 'background_color', kind: 'color', initial: '#f6f1e7', optional: { get label() { return t({ id: 'eunha.admin.settings.background_color_own', defaultMessage: 'eunha’s cream' }) } }, get label() { return t({ id: 'eunha.admin.settings.background_color', defaultMessage: 'Page colour, light theme' }) }, get hint() { return t({ id: 'eunha.admin.settings.background_color_hint', defaultMessage: 'The page behind everything; cards, panels and the sidebar are shaded from it. Keep it light: the text stays dark.' }) } },
+      { key: 'background_color_dark', kind: 'color', initial: '#14224a', optional: { get label() { return t({ id: 'eunha.admin.settings.background_color_dark_own', defaultMessage: 'eunha’s navy' }) } }, get label() { return t({ id: 'eunha.admin.settings.background_color_dark', defaultMessage: 'Page colour, dark theme' }) }, get hint() { return t({ id: 'eunha.admin.settings.background_color_dark_hint', defaultMessage: 'The same for the dark theme. Keep it dark: the text stays light.' }) } },
+      { key: 'font_family', kind: 'select', get label() { return t({ id: 'eunha.admin.settings.font_family', defaultMessage: 'Font' }) }, get hint() { return t({ id: 'eunha.admin.settings.font_family_hint', defaultMessage: 'Drawn with the fonts on each reader’s device, so nothing is downloaded. For a font of your own, load it in the custom CSS.' }) }, items: FONTS },
+      { key: 'sidebar_links', kind: 'textarea', get label() { return t({ id: 'eunha.admin.settings.sidebar_links', defaultMessage: 'Links in the navigation' }) }, get hint() { return t({ id: 'eunha.admin.settings.sidebar_links_hint', defaultMessage: 'Up to eight, one a line, as Label | https://example.com. They open in a new tab, from the sidebar and the phone menu.' }) }, rows: 4 },
       { key: 'custom_css', kind: 'textarea', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.custom_css', defaultMessage: 'Custom CSS' }) }, get hint() { return t({ id: 'eunha.admin.settings.you_can_apply_custom_styles_on', defaultMessage: 'You can apply custom styles on the web version of this server.' }) }, rows: 10 },
       { key: 'background', kind: 'background', get label() { return t({ id: 'eunha.admin.settings.background', defaultMessage: 'Background' }) } },
     ],
@@ -201,7 +230,7 @@ function initialDraft(fields: Field[], settings: AdminSettings): Draft {
     const value = settings[field.key]
     // Mastodon's own colours (`indigo`, its default, …) draw as eunha's
     // first palette, as the server reads them.
-    if (field.key === 'theme_color' && !isPalette(value)) {
+    if (field.key === 'theme_color' && !isPalette(value) && value !== 'custom') {
       draft[field.key] = 'mint'
       continue
     }
@@ -209,6 +238,53 @@ function initialDraft(fields: Field[], settings: AdminSettings): Draft {
       typeof value === 'boolean' ? value : value === null || value === undefined ? '' : String(value)
   }
   return draft
+}
+
+// A colour picker beside its hex, which can be typed. With `own`, a switch
+// first: on, blank, for eunha's own colour; off, a colour of the
+// administrator's.
+function ColorField({
+  id,
+  value,
+  initial,
+  own,
+  onChange,
+}: {
+  id: string
+  value: string
+  initial: string
+  own?: string
+  onChange: (value: string) => void
+}) {
+  const valid = /^#[0-9a-f]{6}$/i.test(value)
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {own && (
+        <Label className="text-sm font-normal">
+          <Switch checked={!value} onCheckedChange={(on) => onChange(on ? '' : initial)} />
+          {own}
+        </Label>
+      )}
+      {(!own || value) && (
+        <>
+          <Input
+            type="color"
+            aria-label={value}
+            className="h-8 w-14 p-1"
+            value={valid ? value : initial}
+            onChange={(e) => onChange(e.target.value)}
+          />
+          <Input
+            id={id}
+            className="w-28 font-mono text-sm"
+            value={value}
+            placeholder={initial}
+            onChange={(e) => onChange(e.target.value.trim())}
+          />
+        </>
+      )}
+    </div>
+  )
 }
 
 function UploadField({
@@ -335,6 +411,7 @@ export default function Settings() {
           )}
           {def.fields.map((field) => {
             if (field.kind === 'textarea' && field.shownWith && draft[field.shownWith] !== true) return null
+            if (field.kind === 'color' && field.shownWhen && draft[field.shownWhen[0]] !== field.shownWhen[1]) return null
             const id = `setting-${field.key}`
             const value = draft[field.key]
             if (field.kind === 'background') {
@@ -402,6 +479,15 @@ export default function Settings() {
                       label={field.label}
                       value={typeof value === 'string' ? value : ''}
                       items={field.items}
+                      onChange={(v) => set(field.key, v)}
+                    />
+                  )}
+                  {field.kind === 'color' && (
+                    <ColorField
+                      id={id}
+                      value={typeof value === 'string' ? value : ''}
+                      initial={field.initial}
+                      own={field.optional?.label}
                       onChange={(v) => set(field.key, v)}
                     />
                   )}

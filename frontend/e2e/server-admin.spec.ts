@@ -250,6 +250,63 @@ test('the appearance page sets how the background is drawn', async ({ page }) =>
   expect(saved).not.toContain('name="site_title"')
 })
 
+// eunha's own look: an accent of the administrator's, page colours, a font
+// and links of their own, saved from the Appearance page (`site_look`).
+test('the appearance page saves an accent, page colours, a font and links', async ({ page }) => {
+  await signIn(page, MANAGE_SETTINGS)
+  const current = {
+    ...settings,
+    theme_color: 'mint',
+    accent_color: '',
+    background_color: '',
+    background_color_dark: '',
+    font_family: 'default',
+    sidebar_links: '',
+    custom_css: '',
+    background: null,
+    background_dark: null,
+    background_portrait: null,
+    background_fit: 'cover',
+    background_focal_point: '50,50',
+    background_tile_width: null,
+    background_fill: '',
+    background_fade: 0,
+    background_dark_fade: null,
+    background_blur: 0,
+    background_phones: 'drawer',
+  }
+  let saved: string | null = null
+  await page.route('**/api/v1/admin/settings', async (r) => {
+    if (r.request().method() === 'PATCH') saved = r.request().postData()
+    await r.fulfill({ json: current })
+  })
+
+  await page.goto('/admin/settings/appearance')
+  // The accent's field shows only for a colour of one's own.
+  await expect(page.getByLabel('Accent colour', { exact: true })).toHaveCount(0)
+  await page.getByRole('combobox', { name: 'Theme color' }).click()
+  await page.getByRole('option', { name: 'A colour of your own' }).click()
+  await page.getByLabel('Accent colour', { exact: true }).fill('#ff6600')
+
+  // A page colour starts as eunha's own, until switched to one's own.
+  await expect(page.getByLabel('Page colour, light theme', { exact: true })).toHaveCount(0)
+  await page.getByRole('switch', { name: 'eunha’s cream' }).click()
+  await page.getByLabel('Page colour, light theme', { exact: true }).fill('#fdf6e3')
+
+  await page.getByRole('combobox', { name: 'Font' }).click()
+  await page.getByRole('option', { name: 'Serif', exact: true }).click()
+  await page.getByLabel('Links in the navigation').fill('Blog | https://blog.example/')
+
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect.poll(() => saved).toContain('name="theme_color"')
+  expect(saved).toMatch(/name="theme_color"\r\n\r\ncustom/)
+  expect(saved).toMatch(/name="accent_color"\r\n\r\n#ff6600/)
+  expect(saved).toMatch(/name="background_color"\r\n\r\n#fdf6e3/)
+  expect(saved).toMatch(/name="background_color_dark"\r\n\r\n\r\n/)
+  expect(saved).toMatch(/name="font_family"\r\n\r\nserif/)
+  expect(saved).toMatch(/name="sidebar_links"\r\n\r\nBlog \| https:\/\/blog.example\//)
+})
+
 // The feed access choices are named in the reader's language on every select,
 // the hashtag and link feeds' too, whose two choices are a subset of the rest.
 test.describe('in Korean', () => {

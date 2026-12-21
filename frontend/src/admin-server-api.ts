@@ -74,7 +74,15 @@ export interface AdminSettings {
   opt_in_server_recommendation: boolean
   postpone_confirmation_emails: boolean
   welcome_email: boolean
+  /** One of eunha's palettes, or `custom` for `accent_color`. */
   theme_color: string
+  /** eunha's own (`site_look`): `#rrggbb`, or blank. */
+  accent_color: string
+  background_color: string
+  background_color_dark: string
+  font_family: 'default' | 'serif' | 'rounded' | 'mono'
+  /** One link a line, `Label | https://…`. */
+  sidebar_links: string
   custom_robots: string
   override_robots: boolean
   app_icon: SiteUpload | null

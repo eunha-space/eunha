@@ -76,6 +76,7 @@ pub mod sessions;
 pub mod settings;
 pub mod settings_import;
 pub mod sign_in_token;
+pub mod site_look;
 pub mod site_uploads;
 pub mod snowflake;
 pub mod software_updates;

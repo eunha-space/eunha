@@ -13,7 +13,7 @@ import {
 import { updatePreferences } from '../security-api.ts'
 import { applyPreferences } from '../reading-preferences.ts'
 import { ModeToggle } from '@/components/mode-toggle.tsx'
-import { PALETTES, useTheme, type Palette } from '@/components/theme-provider.tsx'
+import { PALETTES, siteHasCustomPalette, useTheme, type DrawnPalette } from '@/components/theme-provider.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import {
@@ -105,11 +105,18 @@ export function AppearanceSettings({ token }: { token: string }) {
         id="appearance-palette"
         label={t({ id: 'eunha.settings.color_palette', defaultMessage: 'Color palette' })}
         value={palette}
-        choices={Object.entries(PALETTES) as [Palette, string][]}
+        choices={[
+          // The administrator's own colour, while the site has one; choosing
+          // it clears the account's choice, so it follows the site's.
+          ...(siteHasCustomPalette()
+            ? [['custom', t({ id: 'eunha.settings.palette_site', defaultMessage: 'This server’s colour' })] as [DrawnPalette, string]]
+            : []),
+          ...(Object.entries(PALETTES) as [DrawnPalette, string][]),
+        ]}
         onChange={(chosen) => {
           setPalette(chosen)
           // The palette follows the account (`web.theme_color`).
-          updatePreferences(token, { theme_color: chosen }).catch(() =>
+          updatePreferences(token, { theme_color: chosen === 'custom' ? '' : chosen }).catch(() =>
             toast.error(t({ id: 'eunha.timeline_preferences.could_not_save_the_setting', defaultMessage: 'Could not save the setting' })),
           )
         }}

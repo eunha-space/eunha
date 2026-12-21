@@ -190,3 +190,66 @@ test('a phone keeps a plain drawer when the settings say so', async ({ page }) =
   await expect(drawer).toBeVisible()
   expect(await drawer.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe('none')
 })
+
+// What the server writes into the page from the Appearance page's own colours,
+// font and links (`site_look`): here written into the dev server's page by
+// hand, as the server would.
+test.describe('the administrator’s own look', () => {
+  const look = async (page: Page) => {
+    await stub(page, null)
+    await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+    await page.route(/\/(local)?$/, async (r) => {
+      if (r.request().resourceType() !== 'document') return r.fallback()
+      const response = await r.fetch()
+      const html = (await response.text())
+        .replace('<html lang="en">', '<html lang="en" data-site-palette="custom">')
+        .replace(
+          '</head>',
+          '<style id="site-look">:root[data-palette="custom"]{--palette-light:oklch(from #ff6600 min(l, 0.52) c h);--palette-dark:oklch(from #ff6600 max(l, 0.78) c h);--palette-complement-light:oklch(from #ff6600 min(l, 0.52) c calc(h + 150));--palette-complement-dark:oklch(from #ff6600 max(l, 0.78) c calc(h + 150))}:root:not(.dark){--background:#fdf6e3}:root{--font-sans:ui-serif, Georgia, serif}html{font-family:ui-serif, Georgia, serif}</style>' +
+            '<meta name="sidebar-links" content="[{&quot;label&quot;:&quot;Blog&quot;,&quot;url&quot;:&quot;https://blog.example/&quot;}]" /></head>',
+        )
+      await r.fulfill({ response, body: html })
+    })
+  }
+
+  test('draws the accent, the page colour and the font', async ({ page }) => {
+    await look(page)
+    await page.goto('/local')
+    const root = page.locator('html')
+    await expect(root).toHaveAttribute('data-palette', 'custom')
+    // The accent, darkened as far as cream text on it needs: no longer the
+    // palette's mint.
+    const primary = await page.evaluate(() => {
+      const probe = document.createElement('div')
+      probe.style.color = 'var(--primary)'
+      document.body.append(probe)
+      return getComputedStyle(probe).color
+    })
+    expect(primary).not.toBe('')
+    expect(primary).not.toContain('0.521 0.09 176.7')
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(253, 246, 227)')
+    await expect(page.locator('body')).toHaveCSS('font-family', /ui-serif/)
+  })
+
+  test('a browser palette of custom is dropped once the site has none', async ({ page }) => {
+    await stub(page, null)
+    await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+    await page.addInitScript(() => localStorage.setItem('eunha-theme-palette', 'custom'))
+    await page.goto('/local')
+    await expect(page.locator('html')).toHaveAttribute('data-palette', 'mint')
+  })
+
+  test('the sidebar and the phone menu carry the links', async ({ page }) => {
+    await look(page)
+    await page.goto('/local')
+    const link = page.locator('aside.sidebar-frame').getByRole('link', { name: 'Blog' })
+    await expect(link).toHaveAttribute('href', 'https://blog.example/')
+    await expect(link).toHaveAttribute('target', '_blank')
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.reload()
+    await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
+    const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
+    await expect(drawer.getByRole('link', { name: 'Blog' })).toHaveAttribute('href', 'https://blog.example/')
+  })
+})

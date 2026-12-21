@@ -33,3 +33,27 @@ export function directoryHasPeople(signedIn: boolean): boolean {
 export function signUpThroughProviderOnly(): boolean {
   return meta('sign-up-through-provider-only') === 'true'
 }
+
+/** One of the administrator's links for the navigation. */
+export type SiteLink = { label: string; url: string }
+
+/**
+ * The administrator's own links for the navigation (`sidebar_links`), which
+ * the server checked when they were saved: each an http or https address.
+ * Checked again here, so a page that carries anything else shows nothing of
+ * it. A page without them (the dev server's) has none.
+ */
+export function sidebarLinks(): SiteLink[] {
+  try {
+    const parsed: unknown = JSON.parse(meta('sidebar-links') ?? '[]')
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (link): link is SiteLink =>
+        typeof link?.label === 'string' &&
+        typeof link?.url === 'string' &&
+        /^https?:\/\//i.test(link.url),
+    )
+  } catch {
+    return []
+  }
+}

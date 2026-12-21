@@ -3645,3 +3645,26 @@ found the short form hid which server that was."""
 evidence = "frontend/e2e/search.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "site-look-settings"
+kind = "addition"
+summary = "An administrator can set the web client's accent, page colours, font and navigation links"
+mastodon = """
+`Form::AdminSettings` offers the theme, its accent colour (`theme_color`, one \
+of the theme's own), the custom stylesheet and the site uploads."""
+eunha = """
+The Appearance page adds `theme_color = custom` with an `accent_color` of the \
+administrator's, `background_color` and `background_color_dark`, \
+`font_family` (system font stacks only) and `sidebar_links`, links of their \
+own in the web client's navigation. The page carries them as a `<style>` \
+before the custom stylesheet, and the links as a `<meta>`; nodeinfo's \
+`themeColor` is the accent. A member clears their own palette with a blank \
+`theme_color`."""
+why = """
+Every eunha instance looked the same, and the custom stylesheet asks for \
+CSS that most administrators do not write. These are the parts of a look \
+people change first, each kept legible by construction."""
+evidence = "tests/integration/c2s/server_admin/mod.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

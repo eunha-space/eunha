@@ -67,6 +67,11 @@ pub fn default(var: &str) -> Value {
         "background_phones" => Value::from("drawer"),
         "background_fill" => Value::from(""),
         "background_fade" | "background_blur" => Value::from(0),
+        // eunha's own: the instance's look (`site_look`).
+        "accent_color" | "background_color" | "background_color_dark" | "sidebar_links" => {
+            Value::from("")
+        }
+        "font_family" => Value::from("default"),
         "backups_retention_period" => Value::from(7),
         _ => Value::Null,
     }

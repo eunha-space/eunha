@@ -34,7 +34,12 @@
           var p =
             localStorage.getItem('eunha-theme-palette') ||
             document.documentElement.dataset.sitePalette
-          if (['mint', 'lilac', 'ocean', 'rose', 'amber'].indexOf(p) >= 0)
+          // `custom`, the administrator's own accent, only while the site
+          // has one, whose colours the server puts in the head.
+          if (
+            ['mint', 'lilac', 'ocean', 'rose', 'amber'].indexOf(p) >= 0 ||
+            (p === 'custom' && document.documentElement.dataset.sitePalette === 'custom')
+          )
             document.documentElement.dataset.palette = p
           // appearance.ts's STORAGE_KEY, TEXT_SIZES and CORNERS.
           var a = JSON.parse(localStorage.getItem('eunha-appearance') || '{}') || {}

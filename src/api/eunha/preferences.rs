@@ -317,7 +317,11 @@ pub async fn update(
         }
         set("web.contrast", contrast.clone().into());
     }
-    if let Some(color) = &form.theme_color {
+    // Blank: none of the member's own, so the site's palette, its own accent
+    // included (`site_look`), is drawn.
+    if form.theme_color.as_deref() == Some("") {
+        set("web.theme_color", "".into());
+    } else if let Some(color) = &form.theme_color {
         let Some(palette) = crate::palettes::known(color) else {
             return Err(AppError::Unprocessable(
                 "Validation failed: Theme color is not included in the list".into(),

@@ -365,6 +365,11 @@ async fn test_mastodon_preferences_read_the_web_settings() {
             .status(),
         StatusCode::UNPROCESSABLE_ENTITY
     );
+    // Blank hands the choice back to the site's palette.
+    let cleared = patch(&ctx, json!({ "theme_color": "" })).await;
+    assert_eq!(cleared.status(), StatusCode::OK);
+    let cleared: serde_json::Value = cleared.json().await.unwrap();
+    assert!(cleared["theme_color"].is_null(), "{cleared}");
 
     let prefs = mastodon("?lang=ja", None).await;
     assert_eq!(prefs["reading:expand:media"], "show_all");

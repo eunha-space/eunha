@@ -651,7 +651,7 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
         "<html lang=\"en\">",
         &format!(
             "<html lang=\"en\" data-site-palette=\"{}\">",
-            crate::palettes::or_default(&settings.string("theme_color"))
+            crate::site_look::site_palette(&settings)
         ),
         1,
     );
@@ -711,6 +711,15 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
         |size| app_icon.as_ref()?.url(state, &size.to_string()),
     );
     html = with_icons(&html, &icons, favicon.is_none());
+    // The accent, background colours and font an administrator chose, before
+    // the custom stylesheet so that it can still override them.
+    head.push_str(&crate::site_look::style(&settings));
+    if let Some(links) = crate::site_look::links_json(&settings) {
+        head.push_str(&format!(
+            r#"<meta name="sidebar-links" content="{}" />"#,
+            escape_html_attribute(&links)
+        ));
+    }
     let custom_css = settings.string("custom_css");
     if !custom_css.trim().is_empty() {
         use sha2::{Digest, Sha256};

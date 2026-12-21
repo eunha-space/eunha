@@ -306,6 +306,8 @@ in two `<meta>` elements, `directory-has-people` and
 | `background`, `background_*`                                     | the picture behind every page of the web client, and how it is drawn (eunha's own); see below    |
 | `custom_css`                                                     | `/custom.css`, linked from every page of the web client                                          |
 | `theme_color`                                                    | the web client's palette until a member chooses one, and nodeinfo's `themeColor`; see below      |
+| `accent_color`, `background_color*`, `font_family`               | eunha's: the web client's own accent, page colours and font; see below                           |
+| `sidebar_links`                                                  | eunha's: links of the administrator's own in the web client's navigation; see below              |
 | `allow_referrer_origin`                                          | the web client's `Referrer-Policy`                                                               |
 | `profile_directory`                                              | `/api/v1/directory` and the `/directory` page, a 404 when off                                    |
 | `trends`, `trendable_by_default`                                 | trends (see [moderation](./moderation#trends))                                                   |
@@ -332,6 +334,35 @@ first paint; a member's own choice is their account's `web.theme_color`
 `metadata.themeColor` is the palette's accent as the light theme draws it:
 Misskey and its forks colour the instance ticker of a post from this server
 with it (`theme-color-palettes`, `nodeinfo-theme-color`).
+
+eunha's Appearance page also has settings of its own, for an instance that
+wants to look like itself rather than like every other eunha
+(`site-look-settings`):
+
+ -  `theme_color = custom` with `accent_color`, a `#rrggbb` colour, draws the
+    site in that accent rather than one of eunha's palettes. The light theme
+    darkens it until the cream text on a button reads, and the dark theme
+    lightens it until the navy does, so any colour stays legible; a second
+    colour, for the states the palettes mark apart (a bookmark beside a
+    boost), turns its hue halfway. Nodeinfo's `themeColor` is the accent as
+    saved. A member may still choose one of eunha's palettes, and gets
+    **This server's colour** back from the same menu, which clears their
+    `web.theme_color`.
+ -  `background_color` and `background_color_dark`, each `#rrggbb` or blank
+    for eunha's cream and navy, are the page's colour in the light and dark
+    theme. Cards, panels and the sidebar are shaded from it; the text keeps
+    its colour, so the light theme wants a light one and the dark a dark one.
+ -  `font_family` is `default` (the system's sans-serif), `serif`, `rounded`
+    or `mono`. Each names fonts already on the reader's device, so no font
+    file is fetched from anyone. A font of your own goes in `custom_css`,
+    with an `@font-face`.
+ -  `sidebar_links`, one link a line as `Label | https://example.com`, puts up
+    to eight links of your own in the sidebar, under its rows, and in the
+    phone's navigation drawer, as a section of their own. Each opens in a
+    new tab. Only `http` and `https` addresses are saved.
+
+The page carries them in its head, before the `custom_css` stylesheet, which
+can still override any of them.
 
 Until you save a site title, eunha displays the instance’s web hostname.
 

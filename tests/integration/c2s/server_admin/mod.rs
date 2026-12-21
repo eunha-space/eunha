@@ -187,6 +187,26 @@ async fn test_settings_validate_as_the_form_does() {
             json!({"background_blur": "40"}),
             "Validation failed: Background blur must be in 0..20",
         ),
+        (
+            json!({"background_color": "cream"}),
+            "Validation failed: Background color is invalid",
+        ),
+        (
+            json!({"font_family": "comic"}),
+            "Validation failed: Font family is not included in the list",
+        ),
+        (
+            json!({"theme_color": "custom"}),
+            "Validation failed: Accent color can't be blank",
+        ),
+        (
+            json!({"sidebar_links": "Blog | https://blog.example/\nRules"}),
+            "Validation failed: Sidebar links line 2 has no `|` between its label and link",
+        ),
+        (
+            json!({"sidebar_links": "Bad | javascript:alert(1)"}),
+            "Validation failed: Sidebar links line 1's link is not an http or https address",
+        ),
     ];
     for (body, message) in cases {
         let error = error_of(
@@ -864,4 +884,82 @@ async fn test_robots_txt_follows_the_crawler_settings() {
         ctx.api.get("/robots.txt", None).await.text().await.unwrap(),
         "User-agent: *\nDisallow: /\n"
     );
+}
+
+/// The Appearance page's own colours, font and links (`site_look`): saved,
+/// then carried by the web app's page, and the accent by nodeinfo.
+#[tokio::test]
+async fn test_site_look_reaches_the_page() {
+    let ctx = TestContext::new("srv-look").await;
+    make_admin(&ctx).await;
+
+    json_ok(
+        patch_settings(
+            &ctx,
+            json!({
+                "theme_color": "custom",
+                "accent_color": "#ff6600",
+                "background_color": "#fdf6e3",
+                "background_color_dark": "#002b36",
+                "font_family": "serif",
+                "sidebar_links": "Blog | https://blog.example/\n\nCode of conduct | https://example.com/coc",
+            }),
+        )
+        .await,
+    )
+    .await;
+    let settings = json_ok(
+        ctx.api
+            .get("/api/v1/admin/settings", Some(&ctx.alice_token))
+            .await,
+    )
+    .await;
+    assert_eq!(settings["accent_color"], "#ff6600");
+    assert_eq!(settings["font_family"], "serif");
+
+    let nodeinfo = json_ok(ctx.api.get("/nodeinfo/2.1", None).await).await;
+    assert_eq!(nodeinfo["metadata"]["themeColor"], "#ff6600");
+
+    // The page itself, once the web app is built.
+    let resp = ctx.api.get("/about", None).await;
+    if resp.status() == StatusCode::OK {
+        let html = resp.text().await.unwrap();
+        assert!(html.contains(r#"data-site-palette="custom""#), "{html}");
+        assert!(
+            html.contains("oklch(from #ff6600 min(l, 0.52) c h)"),
+            "{html}"
+        );
+        assert!(
+            html.contains(":root:not(.dark){--background:#fdf6e3;"),
+            "{html}"
+        );
+        assert!(html.contains(":root.dark{--background:#002b36;"), "{html}");
+        assert!(html.contains("--font-sans:ui-serif"), "{html}");
+        assert!(
+            html.contains(
+                r#"<meta name="sidebar-links" content="[{&quot;label&quot;:&quot;Blog&quot;,&quot;url&quot;:&quot;https://blog.example/&quot;},{&quot;label&quot;:&quot;Code of conduct&quot;,&quot;url&quot;:&quot;https://example.com/coc&quot;}]" />"#
+            ),
+            "{html}"
+        );
+    }
+
+    // Back to a palette of eunha's: the accent stays saved, unused.
+    json_ok(
+        patch_settings(
+            &ctx,
+            json!({"theme_color": "lilac", "font_family": "default", "sidebar_links": ""}),
+        )
+        .await,
+    )
+    .await;
+    let nodeinfo = json_ok(ctx.api.get("/nodeinfo/2.1", None).await).await;
+    assert_eq!(nodeinfo["metadata"]["themeColor"], "#6b48a9");
+    let resp = ctx.api.get("/about", None).await;
+    if resp.status() == StatusCode::OK {
+        let html = resp.text().await.unwrap();
+        assert!(html.contains(r#"data-site-palette="lilac""#));
+        assert!(!html.contains("--palette-light"));
+        assert!(!html.contains("--font-sans"));
+        assert!(!html.contains("sidebar-links"));
+    }
 }
