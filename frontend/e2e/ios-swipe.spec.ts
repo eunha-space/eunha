@@ -85,12 +85,18 @@ test('the bar goes with the row, and rests under the name', async ({ page }) => 
   await open(page)
   const bar = page.locator('[data-slot="timeline-indicator"]')
   const rest = (await bar.boundingBox())!
+  const next = (await page.getByRole('navigation', { name: 'Timelines' }).getByText('This server').boundingBox())!
   await row(page).evaluate((el) => {
     el.style.scrollSnapType = 'none'
     el.scrollLeft = el.clientWidth / 2
   })
   await expect.poll(async () => (await bar.boundingBox())!.x).toBeGreaterThan(rest.x + 10)
   await expect(page.getByText('local 0.')).toBeInViewport()
+  // Halfway between the names, and moved by the scrolling, not by a script.
+  const half = (await bar.boundingBox())!
+  expect(half.x).toBeCloseTo((rest.x + next.x - 8) / 2, 0)
+  expect(half.width).toBeCloseTo((rest.width + next.width + 16) / 2, 0)
+  expect(await bar.evaluate((el) => [el.style.transform, el.getAnimations()[0]?.timeline?.constructor.name])).toEqual(['', 'ScrollTimeline'])
   // Back where it was, nothing has changed.
   await row(page).evaluate((el) => { el.scrollLeft = 0 })
   await expect(page.locator('.timeline-peek')).toHaveCount(0)

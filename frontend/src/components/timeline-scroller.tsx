@@ -3,7 +3,7 @@ import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, use
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { FeedSkeleton } from '@/components/skeletons.tsx'
-import { BesideFeed, drawBar, liftBar, peekAt, putDown, takeOver, type Bar } from '@/components/timeline-beside.tsx'
+import { BesideFeed, drawBar, liftBar, peekAt, putDown, takeOver, tieBar, type Bar } from '@/components/timeline-beside.tsx'
 import { arriveByFinger, useTimelines } from '@/components/timeline-tabs.tsx'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { FeedOverlayContext } from '@/lib/feed-overlay.ts'
@@ -39,6 +39,13 @@ export function TimelineScroller({ children }: { children: ReactNode }) {
   const current = paths.indexOf(pathname)
   const scroller = useRef<HTMLDivElement>(null)
   const bar = useRef<Bar | null>(null)
+  const tie = useRef<Animation | null>(null)
+  const dropBar = useCallback(() => {
+    tie.current?.cancel()
+    tie.current = null
+    putDown(bar.current?.element)
+    bar.current = null
+  }, [])
   const [overlay, setOverlay] = useState<HTMLElement | null>(null)
   const [beside, setBeside] = useState<Record<string, Beside>>({})
   // The same, as the scroll's handlers know it: ahead of what is drawn.
@@ -63,12 +70,11 @@ export function TimelineScroller({ children }: { children: ReactNode }) {
   // What the last swipe set, once the page is another timeline's or is gone.
   useLayoutEffect(
     () => () => {
-      putDown(bar.current?.element)
-      bar.current = null
+      dropBar()
       brought.current = {}
       setBeside({})
     },
-    [pathname],
+    [pathname, dropBar],
   )
 
   const touching = useRef(false)
@@ -89,8 +95,7 @@ export function TimelineScroller({ children }: { children: ReactNode }) {
       // Not at rest: more scrolling is to come, and ends here again.
       if (Math.abs(row.scrollLeft - at * row.clientWidth) > 1) return
       if (at === current) {
-        putDown(bar.current?.element)
-        bar.current = null
+        dropBar()
         if (Object.keys(brought.current).length > 0) {
           brought.current = {}
           setBeside({})
@@ -130,8 +135,11 @@ export function TimelineScroller({ children }: { children: ReactNode }) {
       if (Math.abs(at - current) * row.clientWidth < 1 && !bar.current) return
       const [before, after] = [Math.floor(at), Math.ceil(at)]
       for (const place of [before, after]) if (place !== current) bring(paths[place])
-      bar.current ??= liftBar(row.closest<HTMLElement>('.page-frame')!)
-      if (bar.current) drawBar(bar.current, before, after, at - before)
+      if (!bar.current) {
+        bar.current = liftBar(row.closest<HTMLElement>('.page-frame')!)
+        tie.current = bar.current && tieBar(bar.current, row)
+      }
+      if (bar.current && !tie.current) drawBar(bar.current, before, after, at - before)
       overlay?.setAttribute('data-away', '')
     }
 
@@ -162,7 +170,7 @@ export function TimelineScroller({ children }: { children: ReactNode }) {
       row.removeEventListener('scrollend', settle)
       row.removeEventListener('touchstart', onTouch)
     }
-  }, [overlay, pathname])
+  }, [overlay, pathname, dropBar])
 
   return (
     <>
