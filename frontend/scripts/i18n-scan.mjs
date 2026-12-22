@@ -182,7 +182,7 @@ export function scan(path) {
       // Class names, and an Authorization header's scheme.
       const classy = literal.split(/\s+/).every((w) => !w || /^[a-z0-9:_\-[\]/.!%#()&]+$/.test(w))
       // CSS values, and templates given to attributes that never carry text.
-      const css = /\b(var\(--|calc\(|color-mix\(|translate\()/.test(literal)
+      const css = /\b(var\(--|calc\(|color-mix\(|translate[XYZ]?\()/.test(literal)
       const attr = ts.isJsxExpression(node.parent) && ts.isJsxAttribute(node.parent.parent)
         ? node.parent.parent.name.getText(sf)
         : null
