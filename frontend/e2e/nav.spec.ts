@@ -274,6 +274,8 @@ test('signed in, the rail leads with your places and folds the feeds into More',
   ])
   await rail.getByRole('button', { name: 'More places' }).click()
   await expect(page.getByRole('menuitem')).toHaveText(['Search', 'Lists', 'Hashtags'])
+  // Escape pressed as the menu is still opening is lost.
+  await expect(page.getByRole('menu')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menuitem')).toHaveCount(0)
   await feed.click()
