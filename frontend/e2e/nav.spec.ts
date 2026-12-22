@@ -265,6 +265,25 @@ test('signed in, the rail leads with your places and folds the feeds into More',
   await page.keyboard.press('Escape')
   await expect(rail.getByRole('link', { name: 'Scheduled posts' })).toHaveCount(0)
 
+  // A tall window has room for the two feeds, and only the rest are folded.
+  await page.setViewportSize({ width: 1024, height: 1300 })
+  const feed = rail.getByRole('link', { name: 'Other servers' })
+  await expect(feed).toBeVisible()
+  await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
+    'Home', 'Explore', 'Notifications', 'Messages', 'Saved', 'Profile', 'About', 'This server', 'Other servers',
+  ])
+  await rail.getByRole('button', { name: 'More places' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Search', 'Lists', 'Hashtags'])
+  await page.keyboard.press('Escape')
+  await feed.click()
+  await expect(page).toHaveURL(/\/public$/)
+  await expect(feed).toHaveClass(/bg-muted /)
+  // Wide as well, the right sidebar has them.
+  await page.setViewportSize({ width: 1440, height: 1300 })
+  await expect(feed).toBeHidden()
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expect(feed).toHaveCount(0)
+
   scheduled = [{ id: '1', scheduled_at: '2030-01-01T00:00:00Z', params: { text: 'later' }, media_attachments: [] }]
   await page.evaluate(() => window.dispatchEvent(new Event('eunha:scheduled-changed')))
   await expect(rail.getByRole('link', { name: 'Scheduled posts' })).toBeVisible()

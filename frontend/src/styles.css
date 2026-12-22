@@ -469,7 +469,8 @@
      reading column (21rem either side of the middle) with the rail's
      0.75rem gap, 18rem wide. It needs 83rem of window to fit with a 1rem
      margin; below that, and in the advanced layout, it is not shown and
-     the rail's More menu carries the feeds and search instead. */
+     the rail carries the feeds and search instead: in its More menu,
+     but for This server and Other servers in a tall window. */
   .right-sidebar {
     display: none;
   }

@@ -12,6 +12,7 @@ import { useIntl } from 'react-intl'
 import type { mastodon } from '../masto.ts'
 import { getRelationships, getTrendingTags } from '../api.ts'
 import { restClient } from '../masto.ts'
+import { useMediaQuery } from '@/hooks/use-media-query.ts'
 import { sharedRequest } from '@/lib/shared-request.ts'
 import { cn } from '@/lib/utils.ts'
 import { FollowButton } from '@/components/follow-button.tsx'
@@ -88,16 +89,7 @@ const WIDE = '(min-width: 83rem)'
 
 /** Whether the window is wide enough for the right sidebar, so it is only
  *  mounted, and only asks the server for anything, where it shows. */
-export function useRightSidebar(): boolean {
-  const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches)
-  useEffect(() => {
-    const mql = window.matchMedia(WIDE)
-    const change = () => setWide(mql.matches)
-    mql.addEventListener('change', change)
-    return () => mql.removeEventListener('change', change)
-  }, [])
-  return wide
-}
+export const useRightSidebar = (): boolean => useMediaQuery(WIDE)
 
 export function RightSidebar({
   token,

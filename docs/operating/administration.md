@@ -208,9 +208,10 @@ Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved,
 the member's Profile, About, and Invite people while there are invites to
 give; Moderation, for staff, follows on its own. **More**, above the
 **New post** button, holds Search, This server, Other servers, Lists and
-Hashtags (the hashtags the member follows); Lists and Hashtags are left out
-for a member who has none. Signed out, it lists This server, Other servers,
-Explore and About.
+Hashtags (the hashtags the member follows); a window at least 56rem (896px) tall
+lists This server and Other servers in the sidebar itself instead. Lists and
+Hashtags are left out for a member who has none. Signed out, it lists This
+server, Other servers, Explore and About.
 
 On a phone the top bar has the member's avatar on the left, which opens the
 navigation drawer, and the instance's icon (`site_uploads`‘ `app_icon`, else

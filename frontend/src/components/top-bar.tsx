@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
+import { useMediaQuery } from '@/hooks/use-media-query.ts'
 import { refreshPage } from '@/lib/refresh.ts'
 import {
   Bell,
@@ -924,6 +925,11 @@ function VisitorPreferences() {
   )
 }
 
+// Tall enough for the rail to list the feeds with everything else it may hold:
+// the invites, staff and scheduled posts rows, and a few of the server's links.
+const TALL = '(min-height: 56rem)'
+const isFeed = (item: NavItem) => item.to === '/local' || item.to === '/public'
+
 function DesktopRail({
   token,
   title,
@@ -944,6 +950,31 @@ function DesktopRail({
   const { rows, more } = useNav(token, unread, unreadMessages, account, inviteCount, shortcuts)
   const { pathname } = useLocation()
   const reclick = useReclickRefresh()
+  const tall = useMediaQuery(TALL)
+  const feeds = tall ? more.filter(isFeed) : []
+  const folded = more.filter((item) => !feeds.includes(item))
+  const row = (item: NavItem) => (
+    <NavLink
+      key={item.to}
+      to={item.to}
+      end={item.end}
+      onClick={reclick(item.to)}
+      className={({ isActive }) =>
+        cn(
+          navLink,
+          (isActive || item.matchAlso?.(pathname)) && activeNavLink,
+        )
+      }
+    >
+      <item.icon className="size-5" /> {item.label}
+      <InviteCount count={item.inviteCount} />
+      {item.badge ? (
+        <span className="ml-auto">
+          <Badge count={item.badge} />
+        </span>
+      ) : null}
+    </NavLink>
+  )
 
   return (
     <aside className="sidebar-frame">
@@ -953,35 +984,20 @@ function DesktopRail({
         <ServerMark title={title} icon={icon} />
 
         <nav className="mt-5 flex flex-col gap-0.5">
-          {rows.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              onClick={reclick(item.to)}
-              className={({ isActive }) =>
-                cn(
-                  navLink,
-                  (isActive || item.matchAlso?.(pathname)) && activeNavLink,
-                )
-              }
-            >
-              <item.icon className="size-5" /> {item.label}
-              <InviteCount count={item.inviteCount} />
-              {item.badge ? (
-                <span className="ml-auto">
-                  <Badge count={item.badge} />
-                </span>
-              ) : null}
-            </NavLink>
-          ))}
-          {more.length > 0 && (
+          {rows.map(row)}
+          {feeds.length > 0 && (
+            // Hidden, as More is, where the right sidebar has them.
+            <div className="rail-more">
+              <div className="flex flex-col gap-0.5">{feeds.map(row)}</div>
+            </div>
+          )}
+          {folded.length > 0 && (
             // Where the right sidebar shows, it carries these instead. A row
             // like those above it, with only the nav's own 2px between; New
             // post stands apart below.
             <div className="rail-more">
               <MoreMenu
-                items={more}
+                items={folded}
                 className={(active) => cn(navLink, 'cursor-pointer outline-none', active && activeNavLink)}
               />
             </div>
@@ -1106,19 +1122,18 @@ function MobileDrawer({
     close()
   }
 
-  const isFeed = (to: string) => to === '/local' || to === '/public'
   const isOther = (to: string) => ['/about', '/invites', '/admin'].includes(to)
   const tabs = token ? tabBarItems(rows, account) : []
-  const all = [...rows, ...more].filter((item) => !tabs.includes(item) && !(token && isFeed(item.to)))
+  const all = [...rows, ...more].filter((item) => !tabs.includes(item) && !(token && isFeed(item)))
   const main: NavItem[] = [
-    ...all.filter((item) => !isFeed(item.to) && !isOther(item.to) && item.to !== '/lists' && item.to !== '/followed_tags')
+    ...all.filter((item) => !isFeed(item) && !isOther(item.to) && item.to !== '/lists' && item.to !== '/followed_tags')
       // Search, which people look for most, leads.
       .sort((a, b) => Number(b.to === '/search') - Number(a.to === '/search')),
     ...(token && hasScheduled ? [{ to: '/scheduled', icon: Clock, label: t(messages.scheduled) }] : []),
     ...(token ? [{ to: '/settings', icon: Settings, label: t(messages.settings) }] : []),
   ]
   const feeds: NavItem[] = [
-    ...all.filter((item) => isFeed(item.to)),
+    ...all.filter(isFeed),
     ...shortcuts.lists.slice(0, SHORTCUTS).map((list) => ({ to: `/lists/${list.id}`, icon: List, label: list.title })),
     ...(shortcuts.lists.length > SHORTCUTS ? [{ to: '/lists', end: true, icon: List, label: t(messages.allLists) }] : []),
     ...shortcuts.tags.slice(0, SHORTCUTS).map((tag) => ({ to: `/tags/${encodeURIComponent(tag.name)}`, icon: Hash, label: `#${tag.name}` })),
