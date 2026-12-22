@@ -115,6 +115,9 @@ pub struct AccountSource {
     pub hide_collections: Option<bool>,
     pub attribution_domains: Vec<String>,
     pub quote_policy: String,
+    /// eunha's (`crate::protected`), left out unless it is on.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub protected: bool,
 }
 
 /// `REST::CredentialAccountSerializer#state`: whether the user can use the

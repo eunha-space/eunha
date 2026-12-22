@@ -34,8 +34,13 @@ pub async fn verify_credentials(
     apply_account_stats(&state, &mut api_account, account.id).await;
 
     let d = user_defaults(&state, account.id).await;
-    let (default_privacy, default_sensitive, default_language, default_quote_policy) =
-        (d.privacy, d.sensitive, d.language, d.quote_policy);
+    let (default_privacy, default_sensitive, default_language, default_quote_policy, protected) = (
+        d.privacy,
+        d.sensitive,
+        d.language,
+        d.quote_policy,
+        d.protected,
+    );
 
     let follow_requests: i64 = sqlx::query_scalar!(
         r#"SELECT COUNT(*) FROM (
@@ -66,6 +71,7 @@ pub async fn verify_credentials(
         hide_collections: account.hide_collections,
         attribution_domains: account.attribution_domains.clone().unwrap_or_default(),
         quote_policy: default_quote_policy,
+        protected,
     });
 
     api_account.set_roles(fetch_account_roles(&state, account.id).await);
@@ -164,6 +170,7 @@ async fn do_update_credentials(
     let mut source_language: Option<Option<String>> = None;
     let mut source_hide_collections: Option<Option<bool>> = None;
     let mut source_quote_policy: Option<String> = None;
+    let mut source_protected: Option<bool> = None;
     let mut indexable: Option<Option<bool>> = None;
     // A `source[privacy]` or `source[quote_policy]` that `UserSettings#[]=`
     // refuses, with its message.
@@ -246,6 +253,10 @@ async fn do_update_credentials(
                     ));
                 }
             }
+            // eunha's (`crate::protected`).
+            "source[protected]" => {
+                source_protected = Some(cast_bool(&part.text()).unwrap_or(false));
+            }
             "indexable" | "source[indexable]" => {
                 indexable = Some(cast_bool(&part.text()));
             }
@@ -276,6 +287,30 @@ async fn do_update_credentials(
             }
             _ => {}
         }
+    }
+
+    // Protection holds the account locked and its posts followers-only, so
+    // neither is undone while it is on. Turning it off lets go of both.
+    let was_protected = crate::protected::is(&state.db, auth.account_id).await?;
+    if source_protected.unwrap_or(was_protected) {
+        if matches!(locked, Some(Some(false)))
+            || source_privacy
+                .as_deref()
+                .is_some_and(crate::protected::is_wider)
+        {
+            return Err(AppError::Unprocessable(
+                "Validation failed: Your account is protected, so you approve who follows you \
+                 and only they see your posts. Stop protecting your posts to change that"
+                    .into(),
+            ));
+        }
+        if source_protected.is_some() {
+            locked = Some(Some(true));
+            source_privacy = Some("private".into());
+        }
+    } else if was_protected {
+        locked = locked.or(Some(Some(false)));
+        source_privacy = source_privacy.or(Some("public".into()));
     }
 
     // `Account::Avatar` and `Account::Header`: each image validated, and
@@ -410,7 +445,8 @@ async fn do_update_credentials(
         && (source_privacy.is_some()
             || source_sensitive.is_some()
             || source_language.is_some()
-            || source_quote_policy.is_some())
+            || source_quote_policy.is_some()
+            || source_protected.is_some())
     {
         let mut settings = user_settings_json(state, auth.account_id).await;
         let obj = settings.as_object_mut().expect("settings json object");
@@ -434,6 +470,15 @@ async fn do_update_credentials(
         }
         if let Some(q) = &source_quote_policy {
             obj.insert("default_quote_policy".into(), serde_json::json!(q));
+        }
+        match source_protected {
+            Some(true) => {
+                obj.insert(crate::protected::SETTING.into(), serde_json::json!(true));
+            }
+            Some(false) => {
+                obj.remove(crate::protected::SETTING);
+            }
+            None => {}
         }
         let s = settings.to_string();
         sqlx::query!(
@@ -825,6 +870,7 @@ async fn build_credential_account_response(
         hide_collections: account.hide_collections,
         attribution_domains: account.attribution_domains.clone().unwrap_or_default(),
         quote_policy: defaults.quote_policy,
+        protected: defaults.protected,
     });
     api_account.state = crate::user_standing::UserStanding::of_account(&state.db, auth.account_id)
         .await?

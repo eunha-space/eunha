@@ -228,6 +228,14 @@ export function setDefaultAudience(token: string, privacy: mastodon.v1.StatusVis
   return restClient(token).v1.accounts.updateCredentials({ source: { privacy } })
 }
 
+/** Protects the account, or stops: eunha's `source[protected]`. */
+export function setProtected(token: string, on: boolean) {
+  return restClient(token).v1.accounts.updateCredentials({
+    // masto.js does not model it.
+    source: { protected: on } as { language?: string },
+  })
+}
+
 /**
  * Mastodon's "Who can quote" posting default (`default_quote_policy`), which
  * the composer starts each post's quote policy at.

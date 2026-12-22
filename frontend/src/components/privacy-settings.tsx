@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 
 import { getCurrentAccount } from '../api.ts'
 import { restClient } from '../masto.ts'
-import { loadMe } from '../me.ts'
+import { isProtected, loadMe } from '../me.ts'
 import {
   getPreferences,
   getRelayPreferences,
@@ -13,6 +13,7 @@ import {
   type Preferences,
 } from '../security-api.ts'
 import { EmojiHtml } from '@/components/emoji.tsx'
+import { ProtectedSettings } from '@/components/protected-settings.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { SectionSkeleton } from '@/components/skeletons.tsx'
@@ -25,21 +26,34 @@ interface AccountPrivacy {
   hideCollections: boolean
 }
 
+/** `PrivacySettings` under "Protect your posts", which decides one of them. */
+export function PrivacyPage({ token }: { token: string }) {
+  const [changes, setChanges] = useState(0)
+  return (
+    <>
+      <ProtectedSettings token={token} onChanged={() => setChanges((n) => n + 1)} />
+      <PrivacySettings key={changes} token={token} />
+    </>
+  )
+}
+
 function Toggle({
   label,
   hint,
   checked,
+  disabled,
   onChange,
 }: {
   label: string
   hint?: string
   checked: boolean
+  disabled?: boolean
   onChange: (on: boolean) => void
 }) {
   return (
     <div className="space-y-0.5">
       <Label className="text-sm font-normal">
-        <Switch checked={checked} onCheckedChange={onChange} />
+        <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} />
         {label}
       </Label>
       {hint && <p className="text-muted-foreground pl-10 text-xs">{hint}</p>}
@@ -54,8 +68,10 @@ function Toggle({
  * members to opt in (`Settings::RelayPreferencesController`), when there are
  * any.
  */
-export function PrivacySettings({ token }: { token: string }) {
+function PrivacySettings({ token }: { token: string }) {
   const [account, setAccount] = useState<AccountPrivacy | null>(null)
+  // Protecting the account means approving who follows it.
+  const [approves, setApproves] = useState(false)
   const [prefs, setPrefs] = useState<Preferences | null>(null)
   const [relays, setRelays] = useState<OptInRelay[]>([])
   const [failed, setFailed] = useState(false)
@@ -65,6 +81,7 @@ export function PrivacySettings({ token }: { token: string }) {
       .then((me) => {
         // masto types `indexable` and `hide_collections` only on `source`.
         const extra = me as unknown as { indexable?: boolean; hideCollections?: boolean | null }
+        setApproves(isProtected(me))
         setAccount({
           discoverable: me.discoverable ?? false,
           locked: me.locked,
@@ -127,6 +144,7 @@ export function PrivacySettings({ token }: { token: string }) {
         <Toggle
           label={t({ id: 'mastodon.simple_form.labels.account.unlocked', defaultMessage: 'Automatically accept new followers' })}
           checked={!account.locked}
+          disabled={approves}
           onChange={(on) => void saveAccount({ locked: !on })}
         />
         <Toggle

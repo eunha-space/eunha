@@ -961,6 +961,18 @@ async fn publish_one(
         multiple: poll.get("multiple").and_then(|v| v.as_bool()),
         hide_totals: poll.get("hide_totals").and_then(|v| v.as_bool()),
     });
+    // A post scheduled before its author protected the account goes to
+    // followers alone: refusing it here would lose it.
+    let protected = crate::protected::is(&state.db, account_id)
+        .await
+        .map_err(|e| classify_app(e, "load whether the author is protected"))?;
+    let visibility = string("visibility").map(|v| {
+        if protected && crate::protected::is_wider(&v) {
+            "private".to_owned()
+        } else {
+            v
+        }
+    });
     let form = PostStatusForm {
         status: string("text"),
         in_reply_to_id: id("in_reply_to_id").map(|id| id.to_string()),
@@ -969,7 +981,7 @@ async fn publish_one(
         spoiler_text: string("spoiler_text"),
         sensitive: params["sensitive"].as_bool(),
         language: string("language"),
-        visibility: string("visibility"),
+        visibility,
         media_ids: ids("media_ids"),
         poll,
         scheduled_at: None,

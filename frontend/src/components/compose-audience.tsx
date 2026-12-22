@@ -114,6 +114,7 @@ export function ComposeAudience({
   replyTo,
   meAcct,
   defaultVisibility,
+  followersOnly,
   disabled,
 }: {
   visibility: Visibility
@@ -122,6 +123,8 @@ export function ComposeAudience({
   replyTo?: mastodon.v1.Status | null
   meAcct: string | null
   defaultVisibility: Visibility
+  // The account is protected, so nothing it posts goes further.
+  followersOnly: boolean
   disabled?: boolean
 }) {
   const [confirmingPost, setConfirmingPost] = useState(false)
@@ -130,7 +133,8 @@ export function ComposeAudience({
   // Quiet public is not offered for a new post, only where it already applies:
   // answering a quiet public post, or by the account's own default.
   const offersQuiet =
-    visibility === 'unlisted' || replyTo?.visibility === 'unlisted' || defaultVisibility === 'unlisted'
+    !followersOnly &&
+    (visibility === 'unlisted' || replyTo?.visibility === 'unlisted' || defaultVisibility === 'unlisted')
 
   return (
     <>
@@ -166,7 +170,9 @@ export function ComposeAudience({
               onValueChange={(v) => onVisibilityChange(v as Visibility)}
             >
               <DropdownMenuLabel>{t({ id: 'compose.visibility.title', defaultMessage: 'Visibility' })}</DropdownMenuLabel>
-              <DropdownMenuRadioItem value="public" className={leadingCheck}>{t({ id: 'privacy.public.short', defaultMessage: 'Public' })}</DropdownMenuRadioItem>
+              {!followersOnly && (
+                <DropdownMenuRadioItem value="public" className={leadingCheck}>{t({ id: 'privacy.public.short', defaultMessage: 'Public' })}</DropdownMenuRadioItem>
+              )}
               {offersQuiet && (
                 <DropdownMenuRadioItem value="unlisted" className={leadingCheck}>
                   <span className="flex flex-col">
@@ -177,7 +183,16 @@ export function ComposeAudience({
                   </span>
                 </DropdownMenuRadioItem>
               )}
-              <DropdownMenuRadioItem value="private" className={leadingCheck}>{t({ id: 'account.followers', defaultMessage: 'Followers' })}</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="private" className={leadingCheck}>
+                <span className="flex flex-col">
+                  {t({ id: 'account.followers', defaultMessage: 'Followers' })}
+                  {followersOnly && (
+                    <span className="text-muted-foreground text-xs">
+                      {t({ id: 'eunha.protected.only_followers', defaultMessage: 'Your posts are protected, so only your followers can see them.' })}
+                    </span>
+                  )}
+                </span>
+              </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
           )}
         </DropdownMenuContent>

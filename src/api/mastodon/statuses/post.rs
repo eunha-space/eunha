@@ -104,6 +104,7 @@ pub async fn post_status(
     // must be at least MINIMUM_OFFSET (5 min) in the future and is bounded by
     // total (300) and daily (25) per-account limits.
     if let Some(scheduled_at) = scheduled_at {
+        crate::protected::check(&state.db, account.id, form.visibility.as_deref()).await?;
         // `schedule_status!`: the post it would be is validated
         // (`status_for_validation.valid?`), and one that is not valid is a
         // bare `RecordInvalid`.
@@ -363,6 +364,8 @@ pub(crate) async fn process_status(
             .into());
         }
     }
+
+    crate::protected::check(&state.db, account.id, form.visibility.as_deref()).await?;
 
     // Fall back to the user's stored posting defaults when the form omits them.
     let defaults = crate::api::mastodon::accounts::user_defaults(&state, account.id).await;

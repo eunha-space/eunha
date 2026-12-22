@@ -3902,3 +3902,26 @@ chose it, or answers someone who did, keeps it, and so do other apps."""
 evidence = "frontend/e2e/composer.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "protected-accounts"
+kind = "addition"
+summary = "One setting makes an account's posts for approved followers only"
+mastodon = """
+Approving followers (`locked`) and posting to followers by default are two \
+settings, and a member with both can still post publicly."""
+eunha = """
+\"Protect your posts\" (`source[protected]`) turns both on and holds them. \
+While it is on, a public or quiet public post or boost is refused with a 422, \
+from any app, as is undoing either setting; a post scheduled as public before \
+goes to followers. Posts made before stay as they are. Turning it off accepts \
+the waiting follow requests and makes new posts public by default. The API \
+gives `protected: true` in `source` while it is on."""
+why = """
+It is what X calls a protected account, which people coming from it look for, \
+and either of Mastodon's settings without the other lets anyone read the posts. \
+X also hides earlier posts. Here other servers have those already, so hiding \
+them would promise what cannot be kept, and the switch says so."""
+evidence = "tests/integration/c2s/accounts.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

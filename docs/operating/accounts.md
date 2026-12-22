@@ -841,6 +841,32 @@ language the one chosen, else the member's interface language, else the
 request's (`preferred_posting_language`).
 
 
+Protected accounts
+------------------
+
+“Protect your posts”, at the top of the privacy settings, is X's protected
+account (`protected-accounts`): the member approves each follower, and only
+followers see what they post from then on. It is `source[protected]` in
+`update_credentials`, kept as `protected` in `users.settings`, and shown in
+`source` only while it is on.
+
+ -  Turning it on sets `locked` and makes followers-only the default audience.
+    While it is on neither can be undone, and a public or quiet public post or
+    boost is refused with a 422, whichever app sends it. The composer offers
+    only Followers.
+ -  A post already scheduled as public is published to followers.
+ -  Posts made before stay as they were, as other servers may have copies, and
+    current followers stay. The switch says both before it is turned on.
+ -  Turning it off accepts the waiting follow requests, as unlocking an account
+    does on Mastodon, and makes new posts public by default. Posts made while it
+    was on stay followers-only.
+
+A follower's server is sent the posts, so whoever runs it can read them. A
+profile whose owner approves followers, protected or not, has a lock beside its
+name. Mastodon run on the same database ignores `protected`, but keeps `locked`
+and the default audience.
+
+
 Look and feel
 -------------
 

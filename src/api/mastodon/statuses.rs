@@ -937,6 +937,8 @@ pub async fn reblog_status(
         }
     }
 
+    crate::protected::check(&state.db, auth.account_id, form.visibility.as_deref()).await?;
+
     let boost_account = fetch_account(&state, auth.account_id).await?;
 
     // Determine visibility: hidden originals keep their own visibility;

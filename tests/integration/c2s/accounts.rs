@@ -5774,3 +5774,112 @@ async fn test_directory_page_follows_profile_directory() {
     let closed = ctx.api.get("/directory", None).await;
     assert_eq!(closed.status(), StatusCode::NOT_FOUND);
 }
+
+/// eunha's `source[protected]`: the account approves its followers and posts
+/// to them alone, by whatever way in, until it is turned off.
+#[tokio::test]
+async fn test_a_protected_account_posts_to_followers_alone() {
+    let ctx = TestContext::new("protected").await;
+    let update = async |field: &'static str, value: &'static str| {
+        let resp = ctx
+            .api
+            .http
+            .patch(ctx.api.url("/api/v1/accounts/update_credentials"))
+            .header("host", &ctx.api.host)
+            .bearer_auth(&ctx.alice_token)
+            .multipart(reqwest::multipart::Form::new().text(field, value))
+            .send()
+            .await
+            .unwrap();
+        (resp.status(), resp.json::<Value>().await.unwrap())
+    };
+    let post = async |path: String, body: Value| {
+        let resp = ctx
+            .api
+            .http
+            .post(ctx.api.url(&path))
+            .header("host", &ctx.api.host)
+            .bearer_auth(&ctx.alice_token)
+            .json(&body)
+            .send()
+            .await
+            .unwrap();
+        (resp.status(), resp.json::<Value>().await.unwrap())
+    };
+
+    // Scheduled while the account was public, and due after.
+    let at = (chrono::Utc::now() + chrono::Duration::hours(1)).to_rfc3339();
+    let (status, _) = post(
+        "/api/v1/statuses".into(),
+        json!({"status": "planned", "visibility": "public", "scheduled_at": at}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, before) = post(
+        "/api/v1/statuses".into(),
+        json!({"status": "earlier", "visibility": "public"}),
+    )
+    .await;
+
+    let (status, me) = update("source[protected]", "true").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(me["locked"], true);
+    assert_eq!(me["source"]["privacy"], "private");
+    assert_eq!(me["source"]["protected"], true);
+
+    // Neither half is undone on its own.
+    for (field, value) in [("locked", "false"), ("source[privacy]", "public")] {
+        let (status, _) = update(field, value).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{field}");
+    }
+
+    for visibility in ["public", "unlisted"] {
+        let (status, _) = post(
+            "/api/v1/statuses".into(),
+            json!({"status": "wide", "visibility": visibility}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        let (status, _) = post(
+            "/api/v1/statuses".into(),
+            json!({"status": "wide", "visibility": visibility, "scheduled_at": at}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let (_, posted) = post("/api/v1/statuses".into(), json!({"status": "hello"})).await;
+    assert_eq!(posted["visibility"], "private");
+
+    // An earlier post stays public; boosting it reaches followers alone.
+    let id = before["id"].as_str().unwrap();
+    let (status, _) = post(
+        format!("/api/v1/statuses/{id}/reblog"),
+        json!({"visibility": "public"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (_, boost) = post(format!("/api/v1/statuses/{id}/reblog"), json!({})).await;
+    assert_eq!(boost["visibility"], "private");
+    assert_eq!(boost["reblog"]["visibility"], "public");
+
+    sqlx::query("UPDATE scheduled_statuses SET scheduled_at = now() - interval '1 minute'")
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    eunha::background::publish_due_statuses(&ctx.state)
+        .await
+        .unwrap();
+    let visibility: i32 =
+        sqlx::query_scalar("SELECT visibility FROM statuses WHERE text = 'planned'")
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap();
+    assert_eq!(visibility, eunha::db::models::vis::PRIVATE);
+
+    let (_, me) = update("source[protected]", "false").await;
+    assert_eq!(me["locked"], false);
+    assert_eq!(me["source"]["privacy"], "public");
+    assert!(me["source"].get("protected").is_none());
+    let (_, posted) = post("/api/v1/statuses".into(), json!({"status": "open again"})).await;
+    assert_eq!(posted["visibility"], "public");
+}

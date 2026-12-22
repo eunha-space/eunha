@@ -1715,6 +1715,8 @@ pub struct UserDefaults {
     pub sensitive: bool,
     pub language: Option<String>,
     pub quote_policy: String,
+    /// `crate::protected`, which holds `privacy` at followers-only.
+    pub protected: bool,
 }
 
 /// `setting_default_privacy`, `setting_default_sensitive`,
@@ -1732,12 +1734,19 @@ pub async fn user_defaults(state: &AppState, account_id: i64) -> UserDefaults {
         .ok()
         .flatten()
         .unwrap_or(false);
+    let protected = crate::protected::in_settings(&s);
     UserDefaults {
+        protected,
         privacy: s
             .get("default_privacy")
             .or_else(|| s.get("privacy"))
             .and_then(|v| v.as_str())
-            .unwrap_or(if locked { "private" } else { "public" })
+            .filter(|_| !protected)
+            .unwrap_or(if locked || protected {
+                "private"
+            } else {
+                "public"
+            })
             .to_string(),
         sensitive: s
             .get("default_sensitive")

@@ -56,6 +56,7 @@ pub mod palettes;
 pub mod portability;
 pub mod preview_card;
 pub mod privacy_policy;
+pub mod protected;
 pub mod push;
 pub mod quotes;
 pub mod rails_encryption;

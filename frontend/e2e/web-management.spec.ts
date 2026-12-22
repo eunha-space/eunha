@@ -101,6 +101,50 @@ for (const [privacy, options] of [
   })
 }
 
+test('protecting posts asks first, and holds the settings it decides', async ({ page }) => {
+  let on = false
+  const sent: string[] = []
+  const me = () => ({
+    id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', emojis: [], locked: on,
+    source: { privacy: on ? 'private' : 'public', language: 'en', quote_policy: 'public', ...(on && { protected: true }) },
+  })
+  await page.route('**/api/v1/accounts/verify_credentials', (route) => route.fulfill({ json: me() }))
+  await page.route('**/api/v1/accounts/update_credentials', (route) => {
+    sent.push(route.request().postData() ?? '')
+    on = !on
+    return route.fulfill({ json: me() })
+  })
+  await page.route('**/api/eunha/v1/preferences', (route) =>
+    route.fulfill({ json: { noindex: false, show_application: true } }))
+  await page.goto('/settings/privacy')
+  const protect = page.getByRole('switch', { name: 'Protect your posts' })
+  const accepts = page.getByRole('switch', { name: 'Automatically accept new followers' })
+  await expect(accepts).toBeChecked()
+
+  await protect.click()
+  await expect(page.getByText('Posts that are already public stay public')).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(protect).not.toBeChecked()
+  expect(sent).toEqual([])
+
+  await protect.click()
+  await page.getByRole('button', { name: 'Protect', exact: true }).click()
+  await expect(protect).toBeChecked()
+  expect(sent[0]).toContain('protected')
+  await expect(accepts).not.toBeChecked()
+  await expect(accepts).toBeDisabled()
+
+  await page.goto('/settings/preferences/posting_defaults')
+  await expect(page.getByRole('combobox', { name: 'Who can see new posts' })).toBeDisabled()
+
+  await page.goto('/settings/privacy')
+  await protect.click()
+  await expect(page.getByText('Everyone waiting for your approval is accepted')).toBeVisible()
+  await page.getByRole('button', { name: 'Stop protecting' }).click()
+  await expect(protect).not.toBeChecked()
+  await expect(accepts).toBeEnabled()
+})
+
 test('a keyword filter is created with the selected contexts and action', async ({ page }) => {
   let saved: Record<string, unknown> | null = null
   await page.route('**/api/v2/filters', (route) => {

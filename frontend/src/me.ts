@@ -18,6 +18,9 @@ export interface MeAccount {
   // Who may quote a new post unless the composer says otherwise: the
   // account's `source[quote_policy]`, Mastodon's `default_quote_policy`.
   defaultQuotePolicy?: QuotePolicy
+  // Whether only approved followers see what is posted, which leaves the
+  // composer no wider audience to offer.
+  protected?: boolean
   // For the account card in the sidebar. Cached with the rest so the card
   // renders on first paint instead of appearing a request later.
   displayName: string
@@ -53,6 +56,7 @@ function readCachedAccount(): MeAccount | null {
             ? parsed.defaultVisibility
             : 'public',
           defaultSensitive: parsed.defaultSensitive === true,
+          protected: parsed.protected === true,
           defaultQuotePolicy: isQuotePolicy(parsed.defaultQuotePolicy)
             ? parsed.defaultQuotePolicy
             : undefined,
@@ -97,6 +101,11 @@ export function getDefaultVisibility(): mastodon.v1.StatusVisibility {
   return cachedAccount?.defaultVisibility ?? 'public'
 }
 
+/** Whether `me` protects their posts: eunha's `source[protected]`. */
+export function isProtected(me: { source: object }): boolean {
+  return (me.source as { protected?: unknown }).protected === true
+}
+
 export function getDefaultQuotePolicy(): QuotePolicy {
   return cachedAccount?.defaultQuotePolicy ?? 'public'
 }
@@ -117,6 +126,7 @@ export async function loadMe(token: string, fresh = false): Promise<MeAccount | 
       acct: me.acct,
       defaultVisibility: me.source.privacy ?? 'public',
       defaultSensitive: me.source.sensitive ?? false,
+      protected: isProtected(me),
       // masto files `quote_policy` under the account rather than its source.
       defaultQuotePolicy: (() => {
         const policy = (me.source as unknown as { quotePolicy?: unknown }).quotePolicy

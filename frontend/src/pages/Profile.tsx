@@ -1793,6 +1793,13 @@ export default function Profile() {
           <div className="mt-3 min-w-0">
             <div className="text-xl leading-tight font-bold">
               <DisplayName account={account} />
+              {account.locked && (
+                <Lock
+                  role="img"
+                  className="ml-1.5 inline size-4 align-baseline"
+                  aria-label={t({ id: 'eunha.profile.approves_followers', defaultMessage: 'Approves who can follow them' })}
+                />
+              )}
             </div>
             <div className="text-muted-foreground flex items-center gap-0.5 text-sm">
               <HandleText acct={account.acct} />

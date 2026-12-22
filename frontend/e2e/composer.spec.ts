@@ -131,6 +131,21 @@ test('an account that posts quiet public by default keeps the choice', async ({ 
   await expect(page.getByLabel('Visibility').getByRole('menuitemradio')).toHaveCount(3)
 })
 
+// A protected account has no wider audience to choose, whatever it answers.
+test('a protected account posts to followers alone', async ({ page }) => {
+  await signedIn(page, [{ ...privateStatus, visibility: 'unlisted' }])
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({ json: { ...me, locked: true, source: { privacy: 'private', protected: true } } }),
+  )
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Reply' }).first().click()
+  await expect(audience(page)).toContainText('Your followers')
+  await audience(page).click()
+  const choices = page.getByLabel('Visibility').getByRole('menuitemradio')
+  await expect(choices).toHaveCount(1)
+  await expect(choices).toContainText('Your posts are protected')
+})
+
 // Followers-only posts cannot be quoted by others.
 test('choosing Followers disables quoting', async ({ page }) => {
   await signedIn(page)

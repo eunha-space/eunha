@@ -21,11 +21,11 @@ import { BrowserPushSettings } from '@/components/browser-push-settings.tsx'
 import { PostLanguagePicker } from '@/components/post-language-picker.tsx'
 import { logout } from '../auth.ts'
 import { isAdvancedLayout, setAdvancedLayout } from '../lib/panes.ts'
-import { clearMe, getMeAccount, loadMe } from '../me.ts'
+import { clearMe, getMeAccount, isProtected, loadMe } from '../me.ts'
 import { SettingsLayout } from '@/components/settings-layout.tsx'
 import { EmailSettings } from '@/components/email-settings.tsx'
 import { MailPreferences } from '@/components/mail-preferences.tsx'
-import { PrivacySettings } from '@/components/privacy-settings.tsx'
+import { PrivacyPage } from '@/components/privacy-settings.tsx'
 import { StatusesCleanupSettings } from '@/components/statuses-cleanup-settings.tsx'
 import { SessionsSettings } from '@/components/sessions-settings.tsx'
 import { AppearanceSettings } from '@/components/appearance-settings.tsx'
@@ -280,6 +280,7 @@ function DefaultAudienceSettings({ token, onSaved }: { token: string; onSaved: (
   // Whether it was quiet public when the page opened, so that a change can be
   // taken back.
   const [offersQuiet, setOffersQuiet] = useState(false)
+  const [held, setHeld] = useState(false)
   const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
 
@@ -289,6 +290,7 @@ function DefaultAudienceSettings({ token, onSaved }: { token: string; onSaved: (
       if (!active) return
       setAudience(defaultAudienceOf(me))
       setOffersQuiet(defaultAudienceOf(me) === 'unlisted')
+      setHeld(isProtected(me))
     }).catch(() => setFailed(true))
     return () => { active = false }
   }, [token])
@@ -303,7 +305,7 @@ function DefaultAudienceSettings({ token, onSaved }: { token: string; onSaved: (
       <Select
         items={choices.map(([value, label]) => ({ value, label: t(label) }))}
         value={audience}
-        disabled={saving}
+        disabled={saving || held}
         onValueChange={async (value) => {
           if (typeof value !== 'string') return
           setSaving(true)
@@ -332,7 +334,9 @@ function DefaultAudienceSettings({ token, onSaved }: { token: string; onSaved: (
         </SelectContent>
       </Select>
       <p className="text-muted-foreground text-xs">
-        {t({ id: 'eunha.settings.default_audience_hint', defaultMessage: 'You can choose again for each post.' })}
+        {held
+          ? t({ id: 'eunha.protected.only_followers', defaultMessage: 'Your posts are protected, so only your followers can see them.' })
+          : t({ id: 'eunha.settings.default_audience_hint', defaultMessage: 'You can choose again for each post.' })}
       </p>
     </section>
   )
@@ -523,7 +527,7 @@ export default function Settings({ page }: { page: SettingsPage }) {
           case 'privacy':
             return (
               <>
-                <PrivacySettings token={token} />
+                <PrivacyPage token={token} />
                 <EmailSubscriptions token={token} />
                 <LinkSection
                   title={t({ id: 'eunha.settings.blocked_and_muted', defaultMessage: 'Blocked and muted' })}

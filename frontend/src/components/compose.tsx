@@ -557,6 +557,7 @@ export function Compose({
             replyTo={replyTo}
             meAcct={getMeAccount()?.acct ?? null}
             defaultVisibility={getDefaultVisibility()}
+            followersOnly={getMeAccount()?.protected ?? false}
             disabled={busy}
           />
         </div>
