@@ -452,6 +452,15 @@ test('the lists of a remote account say more may be on its server', async ({ pag
   }
 })
 
+test('follow lists someone hides say so, rather than that there are none', async ({ page }) => {
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: { ...account, id: '3', acct: 'carol', username: 'carol', hide_collections: true } }))
+  await page.route('**/api/v1/accounts/3/**', (route) => route.fulfill({ json: [] }))
+  await page.goto('/@carol/followers')
+  await expect(page.getByText('This user has chosen to not make this information available')).toBeVisible()
+  await expect(page.getByText('Nobody here yet.')).toHaveCount(0)
+})
+
 test('the server in a handle explains itself', async ({ page }) => {
   await page.route('**/api/v1/accounts/lookup**', (route) =>
     route.fulfill({ json: { ...account, id: '3', acct: 'carol@remote.example', username: 'carol' } }))

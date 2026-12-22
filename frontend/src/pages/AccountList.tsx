@@ -52,6 +52,9 @@ export default function AccountList() {
     [account?.id, following, token],
   )
   const accounts = feed.items
+  // masto types it only on `source`. The member's own lists are shown to them.
+  const hidden =
+    !!(account as { hideCollections?: boolean | null } | null)?.hideCollections && account?.id !== getMeId()
 
   // Each person's relationship to the reader, so each row can be followed
   // from the list — Follow back, for a follower not followed yet — as on
@@ -114,7 +117,11 @@ export default function AccountList() {
           />
         ))}
         {accounts?.length === 0 && (
-          <p className="text-muted-foreground text-sm">{t({ id: 'eunha.account_list.nobody_here_yet', defaultMessage: 'Nobody here yet.' })}</p>
+          <p className="text-muted-foreground text-sm">
+            {hidden
+              ? t({ id: 'empty_column.account_hides_collections', defaultMessage: 'This user has chosen to not make this information available' })
+              : t({ id: 'eunha.account_list.nobody_here_yet', defaultMessage: 'Nobody here yet.' })}
+          </p>
         )}
         <InfiniteScroll
           onLoadMore={feed.loadMore}

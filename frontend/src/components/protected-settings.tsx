@@ -19,12 +19,17 @@ import { SectionSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
 /**
- * X's "Protect your posts": followers are approved one by one, and only they
- * see what is posted from then on. Both ways ask first, as neither does what
+ * X's "Protect your posts": followers are approved one by one, only they see
+ * what is posted from then on, and the account is kept out of discovery and
+ * search. Both ways ask first, as neither does what
  * someone coming from X might take it to: turning it on leaves earlier public
  * posts public, and turning it off accepts everyone waiting.
  */
-export function ProtectedSettings({ token, onChanged }: { token: string; onChanged: () => void }) {
+export function ProtectedSettings({ token, onKnown }: {
+  token: string
+  /** Told whether posts are protected, once that is known and as it changes. */
+  onKnown: (on: boolean) => void
+}) {
   const [on, setOn] = useState<boolean>()
   const [failed, setFailed] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -33,10 +38,14 @@ export function ProtectedSettings({ token, onChanged }: { token: string; onChang
   useEffect(() => {
     let active = true
     getCurrentAccount(token)
-      .then((me) => { if (active) setOn(isProtected(me)) })
+      .then((me) => {
+        if (!active) return
+        setOn(isProtected(me))
+        onKnown(isProtected(me))
+      })
       .catch(() => { if (active) setFailed(true) })
     return () => { active = false }
-  }, [token])
+  }, [token, onKnown])
 
   if (on === undefined) return failed ? null : <SectionSkeleton rows={1} />
 
@@ -44,10 +53,11 @@ export function ProtectedSettings({ token, onChanged }: { token: string; onChang
     setAsking(false)
     setSaving(true)
     try {
-      setOn(isProtected(await setProtected(token, !on)))
+      const now = isProtected(await setProtected(token, !on))
+      setOn(now)
       // The composer reads it from the cached account.
       await loadMe(token, true)
-      onChanged()
+      onKnown(now)
     } catch {
       toast.error(t({ id: 'eunha.privacy_settings.could_not_save_the_setting', defaultMessage: 'Could not save the setting' }))
     } finally {
@@ -62,7 +72,7 @@ export function ProtectedSettings({ token, onChanged }: { token: string; onChang
         {t({ id: 'eunha.protected.title', defaultMessage: 'Protect your posts' })}
       </Label>
       <p className="text-muted-foreground text-xs">
-        {t({ id: 'eunha.protected.hint', defaultMessage: 'Only followers you approve can see what you post from now on. A follower on another server has your posts sent there, where whoever runs it could read them.' })}
+        {t({ id: 'eunha.protected.hint', defaultMessage: 'Only followers you approve can see what you post from now on, and who you follow and who follows you. Your profile is kept out of suggestions and search engines. A follower on another server has your posts sent there, where whoever runs it could read them.' })}
       </p>
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
@@ -74,8 +84,8 @@ export function ProtectedSettings({ token, onChanged }: { token: string; onChang
             </AlertDialogTitle>
             <AlertDialogDescription>
               {on
-                ? t({ id: 'eunha.protected.confirm_off', defaultMessage: 'New posts will be public and anyone can follow you. Everyone waiting for your approval is accepted, and followers can see what you posted for followers. Those posts stay for followers only.' })
-                : t({ id: 'eunha.protected.confirm_on', defaultMessage: 'Only followers you approve will see what you post from now on. Posts that are already public stay public, and other servers may have copies. Your current followers stay, so remove anyone who should not see your posts.' })}
+                ? t({ id: 'eunha.protected.confirm_off', defaultMessage: 'New posts will be public and anyone can follow you. Everyone waiting for your approval is accepted, and followers can see what you posted for followers. Those posts stay for followers only. Your earlier choices about discovery, search and who sees your follows come back.' })
+                : t({ id: 'eunha.protected.confirm_on', defaultMessage: 'Only followers you approve will see what you post from now on, and who you follow and who follows you. Your profile is no longer suggested to people or shown in search engines. Posts that are already public stay open to anyone with their link, and other servers may have copies. Your current followers stay, so remove anyone who should not see your posts.' })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 
 import { getCurrentAccount } from '../api.ts'
 import { restClient } from '../masto.ts'
-import { isProtected, loadMe } from '../me.ts'
+import { loadMe } from '../me.ts'
 import {
   getPreferences,
   getRelayPreferences,
@@ -26,13 +26,16 @@ interface AccountPrivacy {
   hideCollections: boolean
 }
 
-/** `PrivacySettings` under "Protect your posts", which decides one of them. */
+/**
+ * `PrivacySettings` under "Protect your posts", which decides them all: while
+ * it is on there is nothing left to choose.
+ */
 export function PrivacyPage({ token }: { token: string }) {
-  const [changes, setChanges] = useState(0)
+  const [protects, setProtects] = useState<boolean>()
   return (
     <>
-      <ProtectedSettings token={token} onChanged={() => setChanges((n) => n + 1)} />
-      <PrivacySettings key={changes} token={token} />
+      <ProtectedSettings token={token} onKnown={setProtects} />
+      {protects === false && <PrivacySettings token={token} />}
     </>
   )
 }
@@ -41,19 +44,17 @@ function Toggle({
   label,
   hint,
   checked,
-  disabled,
   onChange,
 }: {
   label: string
   hint?: string
   checked: boolean
-  disabled?: boolean
   onChange: (on: boolean) => void
 }) {
   return (
     <div className="space-y-0.5">
       <Label className="text-sm font-normal">
-        <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} />
+        <Switch checked={checked} onCheckedChange={onChange} />
         {label}
       </Label>
       {hint && <p className="text-muted-foreground pl-10 text-xs">{hint}</p>}
@@ -63,15 +64,14 @@ function Toggle({
 
 /**
  * Mastodon's privacy settings page (`Settings::PrivacyController`): reach and
- * search on the account, through `update_credentials`, the two user settings
- * it has no API for, through eunha's preferences, and the relays that need
+ * search on the account, through `update_credentials`, the user setting it has
+ * no API for, through eunha's preferences, and the relays that need
  * members to opt in (`Settings::RelayPreferencesController`), when there are
- * any.
+ * any. Its "Display from which app you sent a post" is on the posting defaults
+ * page (`ShowApplicationSettings`).
  */
 function PrivacySettings({ token }: { token: string }) {
   const [account, setAccount] = useState<AccountPrivacy | null>(null)
-  // Protecting the account means approving who follows it.
-  const [approves, setApproves] = useState(false)
   const [prefs, setPrefs] = useState<Preferences | null>(null)
   const [relays, setRelays] = useState<OptInRelay[]>([])
   const [failed, setFailed] = useState(false)
@@ -81,7 +81,6 @@ function PrivacySettings({ token }: { token: string }) {
       .then((me) => {
         // masto types `indexable` and `hide_collections` only on `source`.
         const extra = me as unknown as { indexable?: boolean; hideCollections?: boolean | null }
-        setApproves(isProtected(me))
         setAccount({
           discoverable: me.discoverable ?? false,
           locked: me.locked,
@@ -144,7 +143,6 @@ function PrivacySettings({ token }: { token: string }) {
         <Toggle
           label={t({ id: 'mastodon.simple_form.labels.account.unlocked', defaultMessage: 'Automatically accept new followers' })}
           checked={!account.locked}
-          disabled={approves}
           onChange={(on) => void saveAccount({ locked: !on })}
         />
         <Toggle
@@ -186,14 +184,43 @@ function PrivacySettings({ token }: { token: string }) {
           onChange={(on) => void savePrefs({ noindex: !on })}
         />
       </div>
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold">{t({ id: 'footer.privacy_policy_short', defaultMessage: 'Privacy' })}</h3>
-        <Toggle
-          label={t({ id: 'mastodon.simple_form.labels.settings.show_application', defaultMessage: 'Display from which app you sent a post' })}
-          checked={prefs.show_application}
-          onChange={(on) => void savePrefs({ show_application: on })}
+    </section>
+  )
+}
+
+/** Whether posts say which app they were sent from (`show_application`). */
+export function ShowApplicationSettings({ token }: { token: string }) {
+  const [on, setOn] = useState<boolean>()
+  const [failed, setFailed] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    getPreferences(token)
+      .then((prefs) => setOn(prefs.show_application))
+      .catch(() => setFailed(true))
+  }, [token])
+
+  if (on === undefined) return failed ? null : <SectionSkeleton rows={1} />
+
+  return (
+    <section className="rounded-lg border p-4">
+      <Label className="text-sm font-normal">
+        <Switch
+          checked={on}
+          disabled={saving}
+          onCheckedChange={async (show) => {
+            setSaving(true)
+            try {
+              setOn((await updatePreferences(token, { show_application: show })).show_application)
+            } catch {
+              toast.error(t({ id: 'eunha.privacy_settings.could_not_save_the_setting', defaultMessage: 'Could not save the setting' }))
+            } finally {
+              setSaving(false)
+            }
+          }}
         />
-      </div>
+        {t({ id: 'mastodon.simple_form.labels.settings.show_application', defaultMessage: 'Display from which app you sent a post' })}
+      </Label>
     </section>
   )
 }

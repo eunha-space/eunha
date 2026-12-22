@@ -5883,3 +5883,123 @@ async fn test_a_protected_account_posts_to_followers_alone() {
     let (_, posted) = post("/api/v1/statuses".into(), json!({"status": "open again"})).await;
     assert_eq!(posted["visibility"], "public");
 }
+
+/// A protected account is kept out of discovery and search, and only its
+/// followers see its follows; stopping puts back what it had chosen.
+#[tokio::test]
+async fn test_a_protected_account_is_kept_from_strangers() {
+    let ctx = TestContext::new("protected_reach").await;
+    let update = async |fields: &[(&'static str, &'static str)]| {
+        let mut form = reqwest::multipart::Form::new();
+        for &(field, value) in fields {
+            form = form.text(field, value);
+        }
+        let resp = ctx
+            .api
+            .http
+            .patch(ctx.api.url("/api/v1/accounts/update_credentials"))
+            .header("host", &ctx.api.host)
+            .bearer_auth(&ctx.alice_token)
+            .multipart(form)
+            .send()
+            .await
+            .unwrap();
+        (resp.status(), resp.json::<Value>().await.unwrap())
+    };
+    let noindex = async |change: Option<bool>| {
+        let url = ctx.api.url("/api/eunha/v1/preferences");
+        let request = match change {
+            Some(noindex) => ctx.api.http.patch(url).json(&json!({"noindex": noindex})),
+            None => ctx.api.http.get(url),
+        };
+        let resp = request
+            .header("host", &ctx.api.host)
+            .bearer_auth(&ctx.alice_token)
+            .send()
+            .await
+            .unwrap();
+        (
+            resp.status(),
+            resp.json::<Value>().await.unwrap()["noindex"].clone(),
+        )
+    };
+    // How many of alice's followers and follows bob, or a visitor, is shown.
+    let shown = async |token: Option<&str>| {
+        let mut counts = vec![];
+        for list in ["followers", "following"] {
+            let mut request = ctx
+                .api
+                .http
+                .get(
+                    ctx.api
+                        .url(&format!("/api/v1/accounts/{}/{list}", ctx.alice_id)),
+                )
+                .header("host", &ctx.api.host);
+            if let Some(token) = token {
+                request = request.bearer_auth(token);
+            }
+            let accounts: Value = request.send().await.unwrap().json().await.unwrap();
+            counts.push(accounts.as_array().unwrap().len());
+        }
+        counts
+    };
+    let follow = async |from: &str, to: &str| {
+        sqlx::query(
+            "INSERT INTO follows (account_id, target_account_id, created_at, updated_at)
+             VALUES ($1, $2, now(), now())",
+        )
+        .bind(from.parse::<i64>().unwrap())
+        .bind(to.parse::<i64>().unwrap())
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    };
+    follow(&ctx.alice_id, &ctx.bob_id).await;
+
+    let (status, _) = update(&[("discoverable", "true"), ("indexable", "true")]).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, me) = update(&[("source[protected]", "true")]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(me["discoverable"], false);
+    assert_eq!(me["source"]["indexable"], false);
+    assert_eq!(me["source"]["hide_collections"], true);
+    assert_eq!(noindex(None).await.1, true);
+
+    for (field, value) in [
+        ("discoverable", "true"),
+        ("indexable", "true"),
+        ("hide_collections", "false"),
+    ] {
+        let (status, _) = update(&[(field, value)]).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{field}");
+    }
+    assert_eq!(
+        noindex(Some(false)).await.0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+
+    // Followers alone see the lists: not a visitor, nor bob until they are one.
+    assert_eq!(shown(None).await, [0, 0]);
+    assert_eq!(shown(Some(&ctx.bob_token)).await, [0, 0]);
+    assert_eq!(shown(Some(&ctx.alice_token)).await, [0, 1]);
+    follow(&ctx.bob_id, &ctx.alice_id).await;
+    assert_eq!(shown(Some(&ctx.bob_token)).await, [1, 1]);
+    assert_eq!(shown(None).await, [0, 0]);
+
+    // Asked for again, it does not take its own choices for the member's.
+    let (status, _) = update(&[("source[protected]", "true")]).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, me) = update(&[("source[protected]", "false")]).await;
+    assert_eq!(me["discoverable"], true);
+    assert_eq!(me["source"]["indexable"], true);
+    assert_ne!(me["source"]["hide_collections"], true);
+    assert_eq!(noindex(None).await.1, false);
+    assert_eq!(shown(None).await, [1, 1]);
+
+    // Lists hidden from everyone before stay so, during and after.
+    update(&[("hide_collections", "true")]).await;
+    update(&[("source[protected]", "true")]).await;
+    assert_eq!(shown(Some(&ctx.bob_token)).await, [0, 0]);
+    let (_, me) = update(&[("source[protected]", "false")]).await;
+    assert_eq!(me["source"]["hide_collections"], true);
+}

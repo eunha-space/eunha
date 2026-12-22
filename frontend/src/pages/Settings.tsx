@@ -25,7 +25,7 @@ import { clearMe, getMeAccount, isProtected, loadMe } from '../me.ts'
 import { SettingsLayout } from '@/components/settings-layout.tsx'
 import { EmailSettings } from '@/components/email-settings.tsx'
 import { MailPreferences } from '@/components/mail-preferences.tsx'
-import { PrivacyPage } from '@/components/privacy-settings.tsx'
+import { PrivacyPage, ShowApplicationSettings } from '@/components/privacy-settings.tsx'
 import { StatusesCleanupSettings } from '@/components/statuses-cleanup-settings.tsx'
 import { SessionsSettings } from '@/components/sessions-settings.tsx'
 import { AppearanceSettings } from '@/components/appearance-settings.tsx'
@@ -558,6 +558,7 @@ export default function Settings({ page }: { page: SettingsPage }) {
               <>
                 <PostingLanguageSettings token={token} />
                 <AudienceDefaults token={token} />
+                <ShowApplicationSettings token={token} />
                 <LinkSection
                   title={t({ id: 'navigation_bar.collections', defaultMessage: 'Collections' })}
                   description={t({ id: 'eunha.settings.feature_accounts_you_recommend_on_your', defaultMessage: 'Feature groups of accounts you recommend on your profile.' })}

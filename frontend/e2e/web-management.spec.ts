@@ -122,7 +122,7 @@ test('protecting posts asks first, and holds the settings it decides', async ({ 
   await expect(accepts).toBeChecked()
 
   await protect.click()
-  await expect(page.getByText('Posts that are already public stay public')).toBeVisible()
+  await expect(page.getByText('Posts that are already public stay open to anyone with their link')).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(protect).not.toBeChecked()
   expect(sent).toEqual([])
@@ -131,18 +131,20 @@ test('protecting posts asks first, and holds the settings it decides', async ({ 
   await page.getByRole('button', { name: 'Protect', exact: true }).click()
   await expect(protect).toBeChecked()
   expect(sent[0]).toContain('protected')
-  await expect(accepts).not.toBeChecked()
-  await expect(accepts).toBeDisabled()
+  // It decides the whole section, which goes.
+  await expect(accepts).toHaveCount(0)
+  await expect(page.getByRole('switch')).toHaveCount(1)
 
   await page.goto('/settings/preferences/posting_defaults')
   await expect(page.getByRole('combobox', { name: 'Who can see new posts' })).toBeDisabled()
+  await expect(page.getByRole('switch', { name: 'Display from which app you sent a post' })).toBeChecked()
 
   await page.goto('/settings/privacy')
   await protect.click()
   await expect(page.getByText('Everyone waiting for your approval is accepted')).toBeVisible()
   await page.getByRole('button', { name: 'Stop protecting' }).click()
   await expect(protect).not.toBeChecked()
-  await expect(accepts).toBeEnabled()
+  await expect(accepts).toBeVisible()
 })
 
 test('a keyword filter is created with the selected contexts and action', async ({ page }) => {

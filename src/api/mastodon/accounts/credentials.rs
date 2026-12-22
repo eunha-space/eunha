@@ -289,28 +289,52 @@ async fn do_update_credentials(
         }
     }
 
-    // Protection holds the account locked and its posts followers-only, so
-    // neither is undone while it is on. Turning it off lets go of both.
+    // Protection holds the account locked, its posts followers-only and its
+    // profile out of discovery and search, so none is undone while it is on.
+    // Turning it off lets go of the first two, and puts the rest back.
+    let mut before_protection: Option<crate::protected::Before> = None;
     let was_protected = crate::protected::is(&state.db, auth.account_id).await?;
     if source_protected.unwrap_or(was_protected) {
         if matches!(locked, Some(Some(false)))
             || source_privacy
                 .as_deref()
                 .is_some_and(crate::protected::is_wider)
+            || discoverable == Some(Some(true))
+            || indexable == Some(Some(true))
+            || source_hide_collections.is_some_and(|hides| hides != Some(true))
         {
             return Err(AppError::Unprocessable(
-                "Validation failed: Your account is protected, so you approve who follows you \
-                 and only they see your posts. Stop protecting your posts to change that"
+                "Validation failed: Your account is protected, so you approve who follows you, \
+                 only they see your posts and follows, and it is kept out of discovery and \
+                 search. Stop protecting your posts to change that"
                     .into(),
             ));
         }
         if source_protected.is_some() {
+            let settings = user_settings_json(state, auth.account_id).await;
+            before_protection = match crate::protected::Before::in_settings(&settings) {
+                Some(before) => Some(before),
+                None => {
+                    let account = fetch_account(state, auth.account_id).await?;
+                    Some(crate::protected::Before::of(&account, &settings))
+                }
+            };
             locked = Some(Some(true));
             source_privacy = Some("private".into());
+            discoverable = Some(Some(false));
+            indexable = Some(Some(false));
+            source_hide_collections = Some(Some(true));
         }
     } else if was_protected {
         locked = locked.or(Some(Some(false)));
         source_privacy = source_privacy.or(Some("public".into()));
+        let settings = user_settings_json(state, auth.account_id).await;
+        before_protection = crate::protected::Before::in_settings(&settings);
+        if let Some(before) = &before_protection {
+            discoverable = discoverable.or(Some(before.discoverable));
+            indexable = indexable.or(Some(Some(before.indexable)));
+            source_hide_collections = source_hide_collections.or(Some(before.hide_collections));
+        }
     }
 
     // `Account::Avatar` and `Account::Header`: each image validated, and
@@ -474,9 +498,26 @@ async fn do_update_credentials(
         match source_protected {
             Some(true) => {
                 obj.insert(crate::protected::SETTING.into(), serde_json::json!(true));
+                obj.insert("noindex".into(), serde_json::json!(true));
+                if let Some(before) = &before_protection {
+                    obj.insert(
+                        crate::protected::BEFORE.into(),
+                        serde_json::to_value(before).unwrap_or_default(),
+                    );
+                }
             }
             Some(false) => {
                 obj.remove(crate::protected::SETTING);
+                obj.remove(crate::protected::BEFORE);
+                match before_protection.as_ref().map(|before| before.noindex) {
+                    Some(Some(noindex)) => {
+                        obj.insert("noindex".into(), serde_json::json!(noindex));
+                    }
+                    Some(None) => {
+                        obj.remove("noindex");
+                    }
+                    None => {}
+                }
             }
             None => {}
         }

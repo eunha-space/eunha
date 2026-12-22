@@ -740,7 +740,8 @@ privacy section uses both.
     `<meta name="robots" content="noindex, noarchive">`. A member who never
     chose follows `Setting.noindex`.
  -  `show_application` off hides the app a post was sent from from everyone
-    but its author, as `show_application?` does.
+    but its author, as `show_application?` does. The web client has it with the
+    posting defaults rather than on the privacy page.
  -  `chosen_languages` limits public timelines to those languages; an empty
     list clears it. `locale` is the language eunha writes mail in; one that is
     not among Mastodon's interface locales is cleared.
@@ -845,8 +846,10 @@ Protected accounts
 ------------------
 
 “Protect your posts”, at the top of the privacy settings, is X's protected
-account (`protected-accounts`): the member approves each follower, and only
-followers see what they post from then on. It is `source[protected]` in
+account (`protected-accounts`): the member approves each follower, only
+followers see what they post from then on, and strangers are not led to the
+profile. It decides everything under *Privacy and reach*, so the settings page
+leaves that section out while it is on. It is `source[protected]` in
 `update_credentials`, kept as `protected` in `users.settings`, and shown in
 `source` only while it is on.
 
@@ -854,11 +857,23 @@ followers see what they post from then on. It is `source[protected]` in
     While it is on neither can be undone, and a public or quiet public post or
     boost is refused with a 422, whichever app sends it. The composer offers
     only Followers.
+ -  It turns `discoverable` and `indexable` off, and `noindex` and
+    `hide_collections` on, and refuses to undo any of them with a 422. So the
+    directory, follow suggestions, trends, post search and search engines leave
+    the member out, on other servers too. Searching the server for their name
+    still finds the profile, and its follower and following counts stay public.
+ -  Who they follow and who follows them is shown to the member and to local
+    followers they approved, but to nobody else. Other servers are told that the
+    lists are hidden, as ActivityPub cannot say to whom they may be shown, and
+    may still show the follows of their own members. A member who hid the lists
+    from everyone before keeps them hidden from followers too.
  -  A post already scheduled as public is published to followers.
  -  Posts made before stay as they were, as other servers may have copies, and
     current followers stay. The switch says both before it is turned on.
  -  Turning it off accepts the waiting follow requests, as unlocking an account
-    does on Mastodon, and makes new posts public by default. Posts made while it
+    does on Mastodon, makes new posts public by default, and puts discovery,
+    search and the lists back as they were (`protected_before` in
+    `users.settings`). Posts made while it
     was on stay followers-only.
 
 A follower's server is sent the posts, so whoever runs it can read them. A

@@ -256,6 +256,7 @@ pub async fn update(
         .and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok())
         .filter(serde_json::Value::is_object)
         .unwrap_or_else(|| serde_json::json!({}));
+    let protected = crate::protected::in_settings(&settings);
     let old_own_posts = crate::feed::displays_own(&settings, false);
     let old_own_boosts = crate::feed::displays_own(&settings, true);
     let object = settings.as_object_mut().expect("an object");
@@ -267,6 +268,14 @@ pub async fn update(
 
     // `setting_inverse_alias :indexable, :noindex`.
     if let Some(noindex) = form.noindex.or(form.indexable.map(|i| !i)) {
+        // A protected account's profile is kept out of search engines.
+        if protected && !noindex {
+            return Err(AppError::Unprocessable(
+                "Validation failed: Your account is protected, so search engines are asked not \
+                 to index your profile. Stop protecting your posts to change that"
+                    .into(),
+            ));
+        }
         set("noindex", noindex.into());
     }
     if let Some(show) = form.show_application {

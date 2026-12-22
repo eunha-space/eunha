@@ -743,8 +743,9 @@ pub async fn get_account_followers(
         return Ok((HeaderMap::new(), Json(Vec::<ApiAccount>::new())));
     }
     let viewer_id = viewer.map(|Extension(a)| a.account_id);
-    // Respect hide_collections unless the viewer is the account owner
-    if target.hide_collections.unwrap_or(false) && viewer_id != Some(id) {
+    // `hide_collections`, but from the account itself and, while it is
+    // protected, its followers.
+    if !crate::protected::shows_follows(&state.db, &target, viewer_id).await? {
         return Ok((HeaderMap::new(), Json(Vec::<ApiAccount>::new())));
     }
     // If target has blocked the viewer, return empty list
@@ -865,8 +866,9 @@ pub async fn get_account_following(
         return Ok((HeaderMap::new(), Json(Vec::<ApiAccount>::new())));
     }
     let viewer_id = viewer.map(|Extension(a)| a.account_id);
-    // Respect hide_collections unless the viewer is the account owner
-    if target.hide_collections.unwrap_or(false) && viewer_id != Some(id) {
+    // `hide_collections`, but from the account itself and, while it is
+    // protected, its followers.
+    if !crate::protected::shows_follows(&state.db, &target, viewer_id).await? {
         return Ok((HeaderMap::new(), Json(Vec::<ApiAccount>::new())));
     }
     // If target has blocked the viewer, return empty list

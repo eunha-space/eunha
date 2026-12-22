@@ -3912,10 +3912,13 @@ Approving followers (`locked`) and posting to followers by default are two \
 settings, and a member with both can still post publicly."""
 eunha = """
 \"Protect your posts\" (`source[protected]`) turns both on and holds them. \
+It also turns off `discoverable` and `indexable`, turns on `noindex`, and hides \
+who the account follows and who follows it from all but its local followers. \
 While it is on, a public or quiet public post or boost is refused with a 422, \
-from any app, as is undoing either setting; a post scheduled as public before \
+from any app, as is undoing any of these settings; a post scheduled as public before \
 goes to followers. Posts made before stay as they are. Turning it off accepts \
-the waiting follow requests and makes new posts public by default. The API \
+the waiting follow requests, makes new posts public by default and puts the \
+other settings back as they were. The API \
 gives `protected: true` in `source` while it is on."""
 why = """
 It is what X calls a protected account, which people coming from it look for, \
