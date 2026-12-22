@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { beginLogin, getToken } from '../auth.ts'
 import { restClient, type mastodon } from '../masto.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
+import { ListEnd } from '@/components/infinite-scroll.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -176,6 +177,8 @@ function ManageFilters({ token, heading }: { token: string; heading: string }) {
           )}
         </div>
       ))}
+      {/* The server sends every filter at once. */}
+      {!!feed.items?.length && <ListEnd />}
     </>
   )
 }

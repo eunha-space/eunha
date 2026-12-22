@@ -10,7 +10,7 @@ import { StatusCard } from '@/components/status-card.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { LoadMoreButton } from '@/components/load-more-button.tsx'
+import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select.tsx'
 import { errorMessage } from '@/lib/utils.ts'
 import { AccountListSkeleton, LinesSkeleton } from '@/components/skeletons.tsx'
@@ -114,8 +114,9 @@ function RequestList({ token }: { token: string }) {
           </div>
         </div>
       ))}
-      {feed.items && !feed.done && !feed.error && (
-        <LoadMoreButton disabled={feed.loadingMore} onClick={feed.loadMore}>{t({ id: 'status.load_more', defaultMessage: 'Load more' })}</LoadMoreButton>
+      {feed.items && !feed.error && (
+        <InfiniteScroll onLoadMore={feed.loadMore} loading={feed.loadingMore}
+          done={feed.done} hasItems={feed.items.length > 0} />
       )}
     </section>
   )

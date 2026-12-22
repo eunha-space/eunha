@@ -46,6 +46,9 @@ export function useInfiniteFeed<T extends { id: string }>(
   const [error, setError] = useState<string | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [done, setDone] = useState(restored?.done ?? false)
+  // Goes up with each page that lands, and `loadMore` with it: see
+  // `InfiniteScroll`.
+  const [landed, setLanded] = useState(0)
 
   const fetchRef = useRef(fetchPage)
   fetchRef.current = fetchPage
@@ -98,6 +101,7 @@ export function useInfiniteFeed<T extends { id: string }>(
       .then((page) => {
         if (cancelled) return
         setItems(page)
+        setLanded((n) => n + 1)
         setDone(page.length === 0)
       })
       .catch((e) => {
@@ -129,11 +133,13 @@ export function useInfiniteFeed<T extends { id: string }>(
       const held = new Set(cur.map((item) => item.id))
       const fresh = page.filter((item) => !held.has(item.id))
       if (fresh.length === 0) setDone(true)
-      else
+      else {
+        setLanded((n) => n + 1)
         setItems((prev) => {
           const shown = new Set((prev ?? []).map((item) => item.id))
           return [...(prev ?? []), ...fresh.filter((item) => !shown.has(item.id))]
         })
+      }
     } catch (e) {
       if (run === runRef.current) setError(errorMessage(e))
     } finally {
@@ -142,7 +148,8 @@ export function useInfiniteFeed<T extends { id: string }>(
         setLoadingMore(false)
       }
     }
-  }, [done])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done, landed])
 
   const prepend = useCallback(
     (item: T) =>

@@ -3,7 +3,23 @@ import { useEffect, useRef } from 'react'
 import { LinesSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
+/** Says a list has run out, for one with no `InfiniteScroll` to say it. */
+export function ListEnd() {
+  return (
+    <p className="text-muted-foreground py-4 text-center text-sm">
+      {t({ id: 'eunha.infinite_scroll.end', defaultMessage: 'End' })}
+    </p>
+  )
+}
+
 // A sentinel that calls `onLoadMore` when scrolled near the viewport.
+//
+// The observer speaks only when the sentinel comes into view or leaves it,
+// and under a short list it never leaves: it would speak once, while the
+// first page was still out, and the list would neither go on nor end. The
+// feed hooks give `loadMore` a new identity with each page that lands, so
+// watching again then asks whether the list now reaches past the window. A
+// page that failed changes nothing, so it is not asked for in a loop.
 export function InfiniteScroll({
   onLoadMore,
   loading,
@@ -16,21 +32,19 @@ export function InfiniteScroll({
   hasItems: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const cb = useRef(onLoadMore)
-  cb.current = onLoadMore
 
   useEffect(() => {
     const el = ref.current
     if (!el) return
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) cb.current()
+        if (entries[0]?.isIntersecting) onLoadMore()
       },
       { rootMargin: '400px' },
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [])
+  }, [onLoadMore])
 
   return (
     <div ref={ref} className="text-muted-foreground py-4 text-center text-sm">

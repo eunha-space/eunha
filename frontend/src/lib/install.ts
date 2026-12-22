@@ -34,7 +34,8 @@ if (typeof window !== 'undefined') {
   })
 }
 
-function isStandalone() {
+/** Whether the page is open as an installed app, not in a browser's tab. */
+export function isStandalone() {
   return (
     window.matchMedia?.('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
@@ -48,6 +49,27 @@ function isIos() {
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   )
+}
+
+/**
+ * The attributes of a link that leaves the site. A new tab does it, but for
+ * the app installed on an iPhone or iPad, which has no tabs and opens one in
+ * a sheet over itself; `x-safari-https:` hands the address to Safari instead.
+ */
+export function leavingLink(url: string): { href: string; target?: string; rel: string } {
+  const rel = 'noopener noreferrer'
+  if (isStandalone() && isIos()) return { href: url.replace(/^https?:/i, (scheme) => `x-safari-${scheme.toLowerCase()}`), rel }
+  return { href: url, target: '_blank', rel }
+}
+
+/**
+ * Runs `then` once a `leavingLink` just followed is under way. Closing an
+ * overlay goes back in the history, which calls off a jump to Safari that has
+ * not happened yet; so there it waits for the app to leave the screen.
+ */
+export function whenLeft(then: () => void) {
+  if (isStandalone() && isIos()) document.addEventListener('visibilitychange', then, { once: true })
+  else then()
 }
 
 function current(): InstallKind {

@@ -12,6 +12,7 @@ import { errorMessage } from '@/lib/utils.ts'
 import { ConfirmButton } from '@/components/admin/admin-common.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { ListEnd } from '@/components/infinite-scroll.tsx'
 import { LoadMoreButton } from '@/components/load-more-button.tsx'
 import { RowsSkeleton } from '@/components/skeletons.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
@@ -139,6 +140,7 @@ export function InviteGrantHistory({ refresh = 0 }: { refresh?: number }) {
         </div>
       ))}
       {more && <LoadMoreButton onClick={loadMore}>{t({ id: 'eunha.invite_grant_history.older_handouts', defaultMessage: 'Older handouts' })}</LoadMoreButton>}
+      {!more && !!grants?.length && <ListEnd />}
     </section>
   )
 }

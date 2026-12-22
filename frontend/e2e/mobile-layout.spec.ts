@@ -228,11 +228,20 @@ test.describe('the phone navigation', () => {
     await expect(foot).toContainText('Community')
     await expect(foot.getByRole('link', { name: 'About' })).toBeVisible()
     await expect(drawer.locator('[data-slot="sidebar-content"]').getByRole('link', { name: 'About' })).toHaveCount(0)
-    // Settings and Sign out follow About, so neither takes the account panel.
+    // The profile leads the places, ruled off from the member above it.
+    const places = drawer.locator('[data-slot="sidebar-content"]')
+    await expect(places.getByRole('link').nth(0)).toHaveText('Profile')
+    await expect(places.getByRole('link').nth(0)).toHaveAttribute('href', '/@alice')
+    await expect(places.getByRole('link').nth(1)).toHaveText('Home')
+    expect((await drawer.getByRole('separator').first().boundingBox())!.height).toBe(1)
+    // Settings follows About, so it does not take the account panel.
     await expect(foot.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
-    // Signed in to one account, there is no signing out of all of them.
-    await expect(foot.getByRole('button', { name: 'Sign out of all accounts' })).toHaveCount(0)
-    await foot.getByRole('button', { name: 'Sign out', exact: true }).click()
+    // Signing out is only in the account panel; signed in to one account,
+    // there is no signing out of all of them.
+    await expect(drawer.getByRole('button', { name: /Sign out/ })).toHaveCount(0)
+    await top.getByRole('button', { name: 'Account menu' }).click()
+    await expect(drawer.getByRole('button', { name: 'Sign out of all accounts' })).toHaveCount(0)
+    await drawer.getByRole('button', { name: 'Sign out', exact: true }).click()
     // The drawer closes, and only the question is open over the page.
     await expect(drawer).toHaveCount(0)
     await expect(page.getByRole('alertdialog')).toContainText(/Sign out @alice@/)
@@ -252,7 +261,8 @@ test.describe('the phone navigation', () => {
     await expect(page.getByRole('menu')).toHaveCount(0)
     await expect(drawer.getByText('Account', { exact: true })).toBeVisible()
     await expect(drawer).toContainText('@alice@community.example')
-    await expect(drawer.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/@alice')
+    // The profile is a row of the places instead.
+    await expect(drawer.getByRole('link', { name: 'Profile' })).toHaveCount(0)
     await expect(drawer.getByRole('link', { name: 'Settings' })).toBeVisible()
     await expect(drawer.getByRole('group', { name: 'Theme' })).toBeVisible()
     await expect(drawer.getByRole('group', { name: 'Language' })).toBeVisible()

@@ -32,6 +32,8 @@ test('followed hashtags follow the server cursor and can be removed from the lis
   await expect(page.getByRole('link', { name: '#eunha' })).toHaveAttribute('href', '/tags/eunha')
   await page.getByRole('button', { name: 'Unfollow #eunha' }).click()
   await expect(page.getByRole('link', { name: '#eunha' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Load more' }).click()
+  // The next page comes by itself, as the list does not fill the window, and
+  // the last one is followed by the end.
   await expect(page.getByRole('link', { name: '#한글' })).toHaveAttribute('href', '/tags/%ED%95%9C%EA%B8%80')
+  await expect(page.getByText('End', { exact: true })).toBeVisible()
 })

@@ -3608,6 +3608,26 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "web-swipe-opens-drawer"
+kind = "addition"
+summary = "On a phone, a swipe right on the tab bar's pages opens the navigation"
+mastodon = """
+The web client's navigation opens from its button; a swipe across the page \
+does nothing."""
+eunha = """
+On a narrow screen, a swipe right across Home, Explore, Search, \
+Notifications, Messages or the member's own profile opens the navigation \
+drawer; signed out, across the front page, Explore or About. A swipe that \
+starts at the screen's side, inside a dialog, menu or field, or over \
+something that scrolls sideways is left alone, as is one on any other page."""
+why = """
+X's app opens its drawer this way on the same pages, and the button that \
+opens it is in the corner furthest from the thumb."""
+evidence = "frontend/e2e/mobile-gestures.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "empty-feeds-hidden"
 kind = "behaviour"
 summary = "The web client leaves out Lists and Hashtags for a member who has none"

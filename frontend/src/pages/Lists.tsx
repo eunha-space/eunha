@@ -6,7 +6,7 @@ import { beginLogin, getToken } from '../auth.ts'
 import { restClient, type mastodon } from '../masto.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { AccountRow } from '@/components/account-row.tsx'
-import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
+import { InfiniteScroll, ListEnd } from '@/components/infinite-scroll.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
@@ -55,6 +55,8 @@ function ListIndex({ token }: { token: string }) {
       {feed.items?.map((list) => (
         <Link key={list.id} to={`/lists/${list.id}`} className="block rounded-md border p-3">{list.title}</Link>
       ))}
+      {/* The server sends every list at once. */}
+      {!!feed.items?.length && <ListEnd />}
     </>
   )
 }
@@ -148,6 +150,7 @@ function ListDetail({ id, token }: { id: string; token: string }) {
           {members.items && !members.done && !members.error && (
             <LoadMoreButton disabled={members.loadingMore} onClick={members.loadMore}>{t({ id: 'eunha.lists.load_more_members', defaultMessage: 'Load more members' })}</LoadMoreButton>
           )}
+          {members.done && !!members.items?.length && <ListEnd />}
           {confirmDelete ? (
             <div className="flex flex-wrap items-center gap-2">
               <span>{t({ id: 'eunha.lists.delete_this_list', defaultMessage: 'Delete this list?' })}</span>

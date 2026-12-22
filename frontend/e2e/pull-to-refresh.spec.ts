@@ -66,6 +66,56 @@ test('in the installed app, pulling far enough refreshes the feed', async ({ pag
   await expect(page.locator('.pull-to-refresh')).toHaveCount(0)
 })
 
+test('the circle follows the finger, and settles and leaves without a jump', async ({ page }) => {
+  await signedIn(page, true)
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  // Where the circle is and how much of it shows, on every frame.
+  await page.evaluate(() => {
+    const frames: { y: number; opacity: number }[] = []
+    Object.assign(window, { frames })
+    const sample = () => {
+      const el = document.querySelector('.pull-to-refresh')
+      if (el) frames.push({
+        y: new DOMMatrix(getComputedStyle(el).transform).m42,
+        opacity: Number(getComputedStyle(el.firstElementChild!).opacity),
+      })
+      requestAnimationFrame(sample)
+    }
+    sample()
+  })
+  const touch = await page.context().newCDPSession(page)
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 195, y }] })
+  await send('touchStart', 200)
+  for (let y = 204; y <= 440; y += 4) await send('touchMove', y)
+  await send('touchEnd')
+  await expect(page.getByRole('status', { name: 'Refreshing' })).toBeVisible()
+  await expect(page.locator('.pull-to-refresh')).toHaveCount(0)
+  const frames = await page.evaluate(() => (window as unknown as { frames: { y: number; opacity: number }[] }).frames)
+  // It comes in from nothing, and has faded by the time it is taken away.
+  expect(frames[0].opacity).toBeLessThan(0.3)
+  expect(frames.at(-1)!.opacity).toBeLessThan(0.3)
+  // Let go below the threshold, it comes back up to it by degrees.
+  const furthest = Math.max(...frames.map((frame) => frame.y))
+  expect(furthest).toBeGreaterThan(75)
+  expect(frames.some((frame) => frame.y > 65 && frame.y < furthest - 2)).toBe(true)
+  expect(frames.at(-1)!.y).toBeCloseTo(64, 0)
+})
+
+test('a sideways swipe does not pull', async ({ page }) => {
+  await signedIn(page, true)
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await page.evaluate(() => {
+    const touch = (x: number, y: number) => new Touch({ identifier: 1, target: document.body, clientX: x, clientY: y })
+    window.dispatchEvent(new TouchEvent('touchstart', { touches: [touch(100, 200)] }))
+    window.dispatchEvent(new TouchEvent('touchmove', { touches: [touch(130, 215)] }))
+    window.dispatchEvent(new TouchEvent('touchmove', { touches: [touch(200, 300)] }))
+  })
+  await expect(page.locator('.pull-to-refresh')).toHaveCount(0)
+})
+
 test('in a browser tab, the browser keeps its own pull to refresh', async ({ page }) => {
   const fetches = await signedIn(page, false)
   await page.goto('/')

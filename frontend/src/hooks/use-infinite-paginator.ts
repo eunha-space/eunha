@@ -46,6 +46,9 @@ export function useInfinitePaginator<T>(
   const [error, setError] = useState<string | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [done, setDone] = useState(false)
+  // Goes up with each page that lands, and `loadMore` with it: see
+  // `InfiniteScroll`.
+  const [landed, setLanded] = useState(0)
 
   const openRef = useRef(open)
   openRef.current = open
@@ -76,6 +79,7 @@ export function useInfinitePaginator<T>(
         if (run !== runRef.current) return
         const page = exhausted ? [] : (value ?? [])
         setItems(page)
+        setLanded((n) => n + 1)
         setDone(exhausted === true || page.length === 0)
       })
       .catch((e) => {
@@ -105,7 +109,10 @@ export function useInfinitePaginator<T>(
       // The server stops sending a `next` link once a page comes back empty,
       // so an empty page and an exhausted iterator both mean the end.
       if (page.length === 0) setDone(true)
-      else setItems((prev) => [...(prev ?? []), ...page])
+      else {
+        setItems((prev) => [...(prev ?? []), ...page])
+        setLanded((n) => n + 1)
+      }
     } catch (e) {
       if (run === runRef.current) setError(errorMessage(e))
     } finally {
@@ -114,7 +121,8 @@ export function useInfinitePaginator<T>(
         setLoadingMore(false)
       }
     }
-  }, [done])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done, landed])
 
   // Lets a caller drop or replace rows without refetching — undoing a block
   // should take that account out of the list it was just acted on in.

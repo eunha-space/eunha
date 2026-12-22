@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// On a phone, a swipe sideways moves between the timeline tabs, and a tap on
-// a post opens it, as X's app does.
+// On a phone, a swipe sideways moves between the timeline tabs, a swipe right
+// opens the drawer on the tab bar's pages, and a tap on a post opens it, as
+// X's app does.
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
@@ -80,6 +81,85 @@ test('a swipe sideways goes to the timeline beside this one', async ({ page }) =
   await swipe(page, [5, 500], [250, 500])
   await expect(page).toHaveURL(/\/local$/)
   await on(page, 'This server')
+})
+
+test('the bar is as wide as the timeline’s name, and switching glides', async ({ page }) => {
+  await signIn(page)
+  await page.addInitScript(() => {
+    // What was animated from script, and from which transform.
+    const played: string[] = []
+    Object.assign(window, { played })
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (frames, options) {
+      const from = (frames as Keyframe[])[0].transform
+      if (this.closest('.page-frame') && from) played.push(`${(this as HTMLElement).dataset.slot ?? 'feed'} ${from}`)
+      return animate.call(this, frames, options)
+    }
+  })
+  const played = () => page.evaluate(() => (window as unknown as { played: string[] }).played.splice(0))
+  await page.goto('/')
+  await expect(page.getByText('home post')).toBeVisible()
+  // Nothing moves when a page is first drawn.
+  expect(await played()).toEqual([])
+
+  const tabs = page.getByRole('navigation', { name: 'Timelines' })
+  const bar = tabs.locator('[data-slot="timeline-indicator"]')
+  for (const name of ['Following', 'This server', 'Other servers']) {
+    await tabs.getByRole('link', { name }).click()
+    await on(page, name)
+    await expect.poll(() => bar.evaluate((el) => el.getAnimations().length)).toBe(0)
+    const label = (await tabs.getByText(name, { exact: true }).boundingBox())!
+    const box = (await bar.boundingBox())!
+    expect(box.width).toBeCloseTo(label.width + 16, 0)
+    expect(box.x).toBeCloseTo(label.x - 8, 0)
+  }
+  const forward = await played()
+  expect(forward.filter((entry) => entry === 'feed translateX(35%)')).toHaveLength(2)
+  expect(forward.filter((entry) => entry.startsWith('timeline-indicator translateX(-'))).toHaveLength(2)
+  await swipe(page, [100, 500], [300, 510])
+  await on(page, 'This server')
+  expect(await played()).toContain('feed translateX(-35%)')
+  await expect.poll(() => page.evaluate(() => document.querySelector<HTMLElement>('.page-frame')!.style.overflowX)).toBe('')
+
+  // Back from another page is not a switch.
+  await page.getByRole('navigation').getByRole('link', { name: 'Notifications' }).click()
+  await expect(page).toHaveURL(/notifications/)
+  await page.waitForTimeout(100)
+  await page.getByRole('link', { name: 'Home', exact: true }).click()
+  await expect(page.getByText('home post')).toBeVisible()
+  expect(await played()).toEqual([])
+})
+
+test('a swipe right opens the drawer on the pages of the tab bar', async ({ page }) => {
+  await signIn(page)
+  const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
+  await page.goto('/')
+  await expect(page.getByText('home post')).toBeVisible()
+  // From the screen's side is the system's, and up and down is the scroll.
+  await swipe(page, [5, 500], [250, 500])
+  await swipe(page, [100, 300], [200, 600])
+  await expect(drawer).toHaveCount(0)
+  await swipe(page, [100, 500], [300, 510])
+  await expect(drawer).toBeVisible()
+  await expect(page).toHaveURL(/\/$/)
+  await page.goBack()
+  await expect(drawer).toHaveCount(0)
+
+  for (const path of ['/notifications', '/messages', '/@alice']) {
+    await page.goto(path)
+    await expect(page.getByRole('button', { name: 'Open menu' })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await swipe(page, [100, 700], [300, 710])
+    await expect(drawer, path).toBeVisible()
+  }
+
+  // A page reached from another keeps the swipe to itself.
+  await page.goto('/bookmarks')
+  await expect(page.getByRole('button', { name: 'Open menu' })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await swipe(page, [100, 700], [300, 710])
+  await page.waitForTimeout(300)
+  await expect(drawer).toHaveCount(0)
 })
 
 test('a tap on a post opens it, but not one on its controls', async ({ page }) => {

@@ -1,14 +1,16 @@
 // The switcher between the timelines, as X's phone app has For you and
 // Following along its top bar.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 
 import { getCachedInstance, getInstance } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { getMeAccount } from '../me.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
+import { useSwipe } from '@/hooks/use-swipe.ts'
 import { liveFeedsFor } from '@/components/top-bar.tsx'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
+import { motionReduced } from '@/lib/motion.ts'
 import { useRefreshEdge } from '@/lib/refresh.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
@@ -50,9 +52,12 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
     ...(local ? [{ to: token ? '/local' : '/', label: t({ id: 'firehose.local', defaultMessage: 'This server' }) }] : []),
     ...(federated ? [{ to: '/public', label: t({ id: 'eunha.navigation.other_servers', defaultMessage: 'Other servers' }) }] : []),
   ]
-  useSwipeBetween(tabs.map((tab) => tab.to), pathname)
+  const paths = tabs.map((tab) => tab.to)
+  useSwipeBetween(paths, pathname)
+  const nav = useSwitchMotion(paths, pathname)
   return (
     <nav
+      ref={nav}
       aria-label={t({ id: 'eunha.timeline_tabs.label', defaultMessage: 'Timelines' })}
       className="timeline-tabs frame-bleed relative flex items-stretch border-b"
     >
@@ -63,16 +68,19 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
           end
           className={({ isActive }) =>
             cn(
-              'hover:bg-muted/60 relative flex h-12 min-w-0 flex-1 items-center justify-center px-2 text-[0.95rem] no-underline',
+              'hover:bg-muted/60 relative flex h-12 min-w-0 flex-1 items-center justify-center px-1 text-[0.95rem] no-underline',
               isActive ? 'text-foreground font-bold' : 'text-muted-foreground font-medium',
             )
           }
         >
           {({ isActive }) => (
-            <>
+            // The bar is the name's width and 8px either side of it.
+            <span className="relative flex h-full max-w-full min-w-0 items-center px-2">
               <span className="truncate">{tab.label}</span>
-              {isActive && <span aria-hidden className="bg-primary absolute bottom-0 h-1 w-14 rounded-full" />}
-            </>
+              {isActive && (
+                <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 z-10 h-1 rounded-full" />
+              )}
+            </span>
           )}
         </NavLink>
       ))}
@@ -82,75 +90,84 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
   )
 }
 
-/** How far, in CSS pixels, a finger must travel sideways to switch. */
-const SWIPE_DISTANCE = 64
-// Near the screen's sides the system's own back and forward swipes start.
-const EDGE = 24
-// A drawer, dialog or menu open over the page takes the gesture for itself,
-// as do the fields one types in.
-const OVERLAY = '[data-slot="sheet-content"], [role="dialog"], [role="alertdialog"], [role="menu"]'
-const FIELD = 'input, textarea, select, [contenteditable]'
+// The timeline last shown and where its bar was, measured from the row's
+// left. Each timeline is a page with a row of its own, so what carries from
+// one to the next is kept here. Null once the reader has gone elsewhere:
+// coming back from another page is no switch.
+let last: { path: string; left: number; width: number } | null = null
+let forget = 0
 
-// Something between the finger and the page that scrolls sideways itself
-// (a row of chips, a wide table) keeps the swipe.
-function scrollsSideways(element: Element | null) {
-  for (let el = element; el && el !== document.body; el = el.parentElement) {
-    if (el.scrollWidth > el.clientWidth) {
-      const overflow = getComputedStyle(el).overflowX
-      if (overflow === 'auto' || overflow === 'scroll') return true
+const SWITCH = { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+
+/**
+ * Going from one timeline to another, the bar glides from the old name to the
+ * new one, and the feed comes in from the side its tab is on.
+ */
+function useSwitchMotion(paths: string[], pathname: string) {
+  const ref = useRef<HTMLElement>(null)
+  // On every render: the row's names can come and go under the same path.
+  useLayoutEffect(() => {
+    const nav = ref.current
+    const bar = nav?.querySelector<HTMLElement>('[data-slot="timeline-indicator"]')
+    if (!nav || !bar) return
+    window.clearTimeout(forget)
+    const box = bar.getBoundingClientRect()
+    const from = last
+    // Read back through any glide under way, which moves the box.
+    if (from?.path === pathname && bar.getAnimations().length > 0) return
+    const left = box.left - nav.getBoundingClientRect().left
+    last = { path: pathname, left, width: box.width }
+    if (!from || from.path === pathname || motionReduced()) return
+    bar.animate(
+      [
+        { transform: `translateX(${from.left - left}px)`, width: `${from.width}px` },
+        { transform: 'none', width: `${box.width}px` },
+      ],
+      SWITCH,
+    )
+    const before = paths.indexOf(from.path)
+    const frame = nav.closest<HTMLElement>('.page-frame')
+    const feed = frame?.lastElementChild
+    if (!frame || !feed || feed.contains(nav) || before < 0) return
+    const side = paths.indexOf(pathname) > before ? 1 : -1
+    // Clipped at the column, so that coming in from the right does not make
+    // the page wider. `clip`, unlike `hidden`, leaves the top bar sticky.
+    frame.style.overflowX = 'clip'
+    const slide = feed.animate(
+      [{ transform: `translateX(${side * 35}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+      SWITCH,
+    )
+    const done = () => {
+      frame.style.overflowX = ''
     }
-  }
-  return false
+    slide.onfinish = done
+    slide.oncancel = done
+  })
+  useLayoutEffect(
+    () => () => {
+      // The next timeline's row, if that is where this went, is drawn in the
+      // same commit and has read `last` by then.
+      window.clearTimeout(forget)
+      forget = window.setTimeout(() => {
+        last = null
+      })
+    },
+    [],
+  )
+  return ref
 }
 
 /**
  * On a phone, a swipe left goes to the next of `paths` and a swipe right to
- * the one before, from wherever on the page it starts. A swipe that is more
- * up and down than sideways is the page's scroll and is left alone.
+ * the one before. Before the first there is none: there, a swipe right opens
+ * the drawer (`MobileDrawer`).
  */
 function useSwipeBetween(paths: string[], pathname: string) {
   const isMobile = useIsMobile()
   const navigate = useNavigate()
-  const key = paths.join(' ')
-  useEffect(() => {
-    const list = key.split(' ')
-    const current = list.indexOf(pathname)
-    if (!isMobile || current < 0 || list.length < 2) return
-    let start: { x: number; y: number } | null = null
-    const onStart = (event: TouchEvent) => {
-      const touch = event.touches[0]
-      const target = event.target instanceof Element ? event.target : null
-      start =
-        event.touches.length === 1 &&
-        touch.clientX > EDGE &&
-        touch.clientX < window.innerWidth - EDGE &&
-        !document.querySelector(OVERLAY) &&
-        !target?.closest(FIELD) &&
-        !scrollsSideways(target)
-          ? { x: touch.clientX, y: touch.clientY }
-          : null
-    }
-    const onEnd = (event: TouchEvent) => {
-      if (!start) return
-      const touch = event.changedTouches[0]
-      const dx = touch.clientX - start.x
-      const dy = touch.clientY - start.y
-      start = null
-      if (Math.abs(dx) < SWIPE_DISTANCE || Math.abs(dx) < Math.abs(dy) * 2) return
-      if (window.getSelection()?.toString()) return
-      const next = list[current + (dx < 0 ? 1 : -1)]
-      if (next !== undefined) navigate(next)
-    }
-    const onCancel = () => {
-      start = null
-    }
-    window.addEventListener('touchstart', onStart, { passive: true })
-    window.addEventListener('touchend', onEnd)
-    window.addEventListener('touchcancel', onCancel)
-    return () => {
-      window.removeEventListener('touchstart', onStart)
-      window.removeEventListener('touchend', onEnd)
-      window.removeEventListener('touchcancel', onCancel)
-    }
-  }, [isMobile, key, pathname, navigate])
+  const current = paths.indexOf(pathname)
+  useSwipe(isMobile && current >= 0 && paths.length > 1, (direction) => {
+    const next = paths[current + (direction === 'left' ? 1 : -1)]
+    if (next !== undefined) navigate(next)
+  })
 }

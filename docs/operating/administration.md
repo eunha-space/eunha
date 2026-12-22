@@ -193,33 +193,38 @@ composers of their own. Home, Explore, Notifications, Messages and Profile stay
 in the tab bar at the foot of the screen. The drawer opens with the member:
 their avatar and name, which lead to the profile, `@username`, and a button
 that slides the drawer over to an account panel with a back arrow, headed by
-the full handle: Profile, Settings, theme and language as switches, the other
-accounts to switch to, Add account and Sign out, the account menu's rows as
-rows of the drawer rather than a menu opened over it. It folds nothing into a
+the full handle: Settings, theme and language as switches, the other
+accounts to switch to, Add account, Sign out and, while more than one account
+is signed in, Sign out of all accounts, the account menu's rows as rows of the
+drawer rather than a menu opened over it. Signing out is nowhere else in the
+drawer. It folds nothing into a
 More menu: it lists every place in sections ruled apart, the places a member
-goes (Search among them), **Feeds** (the two live feeds, then each of the
-member's lists and followed hashtags, up to five of each, with a link to the
-rest), and, at the foot under the server's name, About, Invite people and
-Moderation, then Settings and Sign out, with Sign out of all accounts while
-more than one is signed in. The browser's back gesture closes the drawer, the
-new-post window and the image viewer rather than leaving the page under them.
-The tab bar, the floating New post button and the drawer's foot keep clear of
-the home indicator on a phone that has one, as an installed app reaches the
-bottom of the screen. In the installed app, which has no reload button and
-no pull to refresh of the browser's, pulling the page down from its top
-reloads it in place, as clicking the navigation's row for the page already
-open does. A swipe left or right across a timeline goes to the timeline tab
-beside it (Following, This server, Other servers), as X's app does; one that
-starts at the screen's side is left to the system's back gesture. A tap on a
-post anywhere but its links, buttons and media opens it, as a click does in
-Mastodon's web client.
+goes (Profile first, then Home and the rest, Search among them), **Feeds** (the
+two live feeds, then each of the member's lists and followed hashtags, up to
+five of each, with a link to the rest), and, at the foot under the server's
+name, About, Invite people and Moderation, then Settings. The browser's back
+gesture closes the drawer, the new-post window and the image viewer rather than
+leaving the page under them. The tab bar, the floating New post button and the
+drawer's foot keep clear of the home indicator on a phone that has one, as an
+installed app reaches the bottom of the screen. In the installed app, which has
+no reload button and no pull to refresh of the browser's, pulling the page down
+from its top reloads it in place, as clicking the navigation's row for the page
+already open does. On the tab bar's pages a swipe right opens the drawer
+(signed out, on `/`, Explore and About). A swipe left or right across a
+timeline goes to the timeline tab beside it (Following, This server, Other
+servers), as X's app does; a swipe that starts at the screen's side is left to
+the system's back gesture. The bar under the current tab is its name's width,
+and going from one timeline to another glides it to the new name while the feed
+comes in from that side. A list that has run out ends with **End**, one too
+short to scroll included. A tap on a post anywhere but its links, buttons and
+media opens it, as a click does in Mastodon's web client.
 
 On a wider screen the account card at the foot of the sidebar shows the
 member's avatar, name and `@username`; the account menu it opens is headed
 by the full handle, which breaks only at its second `@` when it does not fit
 on one line.
 
-Both the drawer, between Settings and Sign out, and the account menu offer
+Both the drawer, under Settings, and the account menu offer
 **Install app** where the browser can install the web client as an app of
 its own, and not once it is open as one. In Chrome, Edge and Samsung
 Internet, which say so with `beforeinstallprompt`, it opens the browser's
@@ -360,7 +365,9 @@ wants to look like itself rather than like every other eunha
  -  `sidebar_links`, one link a line as `Label | https://example.com`, puts up
     to eight links of your own in the sidebar, under its rows, and in the
     phone's navigation drawer, as a section of their own. Each opens in a
-    new tab. Only `http` and `https` addresses are saved.
+    new tab, or in Safari from the web client installed on an iPhone or iPad,
+    where a new tab would be a sheet over the app. Only `http` and `https`
+    addresses are saved.
 
 The page carries them in its head, before the `custom_css` stylesheet, which
 can still override any of them.

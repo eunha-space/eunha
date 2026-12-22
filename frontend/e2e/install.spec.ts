@@ -47,16 +47,16 @@ test.describe('on a phone', () => {
     await page.goto('/')
     let drawer = await openDrawer(page)
     const foot = drawer.locator('[data-slot="sidebar-footer"]')
-    await expect(foot.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
+    await expect(foot.getByRole('link', { name: 'Settings' })).toBeVisible()
     await expect(foot.getByRole('button', { name: 'Install app' })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(drawer).toHaveCount(0)
 
     await offerInstall(page)
     drawer = await openDrawer(page)
-    // Between Settings and Sign out.
+    // Under Settings.
     const rows = await drawer.locator('[data-slot="sidebar-footer"] [data-slot="sidebar-menu-button"]').allInnerTexts()
-    expect(rows.slice(-3)).toEqual(['Settings', 'Install app', 'Sign out'])
+    expect(rows.slice(-2)).toEqual(['Settings', 'Install app'])
     await drawer.getByRole('button', { name: 'Install app' }).click()
     // The drawer closes, and the browser's own window opens.
     await expect(drawer).toHaveCount(0)

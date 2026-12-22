@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
+import { useSwipe } from '@/hooks/use-swipe.ts'
 import { refreshPage } from '@/lib/refresh.ts'
 import {
   Bell,
@@ -86,7 +87,7 @@ import {
 import { cn } from '@/lib/utils.ts'
 import { PullToRefresh } from '@/components/pull-to-refresh.tsx'
 import { isLanguageRemount } from '@/lib/language-remount.ts'
-import { installApp, setIosStepsOpener, useInstallKind } from '@/lib/install.ts'
+import { installApp, leavingLink, setIosStepsOpener, useInstallKind, whenLeft } from '@/lib/install.ts'
 import {
   Dialog,
   DialogContent,
@@ -463,7 +464,7 @@ function SiteLinks({ className }: { className: string }) {
   return (
     <>
       {links.map((link) => (
-        <a key={link.url + link.label} href={link.url} target="_blank" rel="noopener noreferrer" className={className}>
+        <a key={link.url + link.label} {...leavingLink(link.url)} className={className}>
           <ExternalLink className="size-5" aria-hidden />
           <span className="min-w-0 truncate">{link.label}</span>
         </a>
@@ -891,7 +892,6 @@ function DrawerAccountPanel({
         </div>
         <SidebarGroup className="py-1">
           <SidebarMenu>
-            {row(`/@${account.acct}`, <CircleUser />, t(messages.profile))}
             {row('/settings', <Settings />, t(messages.settings))}
             <SidebarMenuItem className="flex h-11 items-center gap-4 px-3 text-base [&>svg]:size-5">
               <SunMoon aria-hidden />
@@ -1103,6 +1103,10 @@ function DesktopRail({
 const drawerRow = 'h-11 gap-4 px-3 text-base [&>svg]:size-5'
 const SHORTCUTS = 5
 
+// The tab bar's pages; a member's own profile is one too (`TabBar`).
+const MEMBER_ROOTS = ['/', '/explore', '/search', '/notifications', '/messages']
+const VISITOR_ROOTS = ['/', '/explore', '/about']
+
 // The drawer's panel, while a change of language remounts it open.
 let carriedDrawer: 'places' | 'account' | null = null
 
@@ -1134,6 +1138,14 @@ function MobileDrawer({
   const reclick = useReclickRefresh()
   // A back swipe closes the drawer rather than leaving the page under it.
   useBackDismiss(openMobile, close)
+  // On the pages the tab bar leads to, which nothing leads back from, a swipe
+  // right opens the drawer, as on X. A timeline's later tabs go to the tab
+  // before instead (`TimelineTabs`).
+  const ownProfile = token && account ? [`/@${account.acct}`] : []
+  const roots = token ? [...MEMBER_ROOTS, ...ownProfile] : VISITOR_ROOTS
+  useSwipe(!openMobile && roots.includes(location.pathname), (direction) => {
+    if (direction === 'right') setOpenMobile(true)
+  })
   // Which of the drawer's two panels shows: the places, or the account panel
   // the profile header's button slides over to. It opens on the places.
   const [panel, setPanel] = useState<'places' | 'account'>('places')
@@ -1191,6 +1203,8 @@ function MobileDrawer({
   const isFeed = (to: string) => to === '/local' || to === '/public'
   const isOther = (to: string) => ['/about', '/invites', '/admin'].includes(to)
   const main: NavItem[] = [
+    // The member's own profile leads, under their name; the rest follows.
+    ...all.filter((item) => item.to === profile),
     ...all.filter(
       (item) => !isFeed(item.to) && !isOther(item.to) && item.to !== profile &&
         item.to !== '/lists' && item.to !== '/followed_tags',
@@ -1242,7 +1256,7 @@ function MobileDrawer({
             <SidebarMenuItem key={link.url + link.label}>
               <SidebarMenuButton
                 className={drawerRow}
-                render={<a href={link.url} target="_blank" rel="noopener noreferrer" onClick={close} />}
+                render={<a {...leavingLink(link.url)} onClick={() => whenLeft(close)} />}
               >
                 <ExternalLink />
                 <span className="truncate">{link.label}</span>
@@ -1291,9 +1305,8 @@ function MobileDrawer({
       </SidebarContent>
       {(other.length > 0 || !token || account) && (
         <SidebarFooter className="bg-muted/50 gap-2 border-t p-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-          {/* Settings and signing out sit with About and the rest at the foot
-              too, so they take no trip to the account panel; signing out of
-              every account follows while there is more than one. */}
+          {/* Settings sits with About and the rest at the foot too, so it
+              takes no trip to the account panel. Signing out is only there. */}
           {(other.length > 0 || (token && account)) &&
             section(other, title || undefined, token && account && (
               <>
@@ -1313,23 +1326,6 @@ function MobileDrawer({
                     <SidebarMenuButton className={drawerRow} onClick={installFromDrawer}>
                       <Download />
                       <span className="truncate">{t(messages.installApp)}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )}
-                <SidebarMenuItem>
-                  <SidebarMenuButton className={drawerRow} onClick={() => signOutFromDrawer('one')}>
-                    <LogOut />
-                    <span className="truncate">{t(messages.signOut)}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-                {getSavedAccounts().length > 1 && (
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      className={cn(drawerRow, 'text-destructive hover:text-destructive')}
-                      onClick={() => signOutFromDrawer('all')}
-                    >
-                      <LogOut />
-                      <span className="truncate">{t(messages.signOutAll)}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 )}

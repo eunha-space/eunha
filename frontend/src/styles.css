@@ -1059,3 +1059,47 @@ html:has(.page-header-sticky) {
 html[data-pull-to-refresh] {
   overscroll-behavior-y: none;
 }
+
+/* The component writes how far the pull has come (`--pull`, a length, and
+   `--pull-progress` and `--pull-turn`) on every move of the finger. Only
+   transforms and opacity follow it, so no move lays the page out again.
+   Under the finger there is no transition; let go, the circle settles at the
+   threshold or fades back up (`LEAVE_MS` in pull-to-refresh.tsx). */
+.pull-to-refresh {
+  top: calc(var(--mobile-header-height, 0px) - 2.5rem);
+  transform: translate3d(0, var(--pull, 0px), 0);
+  will-change: transform;
+}
+
+.pull-to-refresh > span {
+  opacity: var(--pull-progress, 0);
+  transform: scale(calc(0.6 + 0.4 * var(--pull-progress, 0)));
+  will-change: transform, opacity;
+}
+
+.pull-to-refresh svg {
+  transform: rotate(var(--pull-turn, 0deg));
+}
+
+.pull-to-refresh[data-stage='refreshing'] {
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pull-to-refresh[data-stage='leaving'] > span {
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 220ms ease-out, transform 220ms ease-out;
+}
+
+/* Let go too early it goes back up; with the reload in it goes where it is. */
+.pull-to-refresh[data-stage='leaving']:not([data-ready]) {
+  transform: translate3d(0, 0, 0);
+  transition: transform 220ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pull-to-refresh,
+  .pull-to-refresh > span {
+    transition: none !important;
+  }
+}

@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { defineMessages, useIntl } from 'react-intl'
 import { RefreshCw } from 'lucide-react'
+import { OVERLAY } from '@/hooks/use-swipe.ts'
+import { isStandalone } from '@/lib/install.ts'
 import { refreshPage, useRefreshPhase } from '@/lib/refresh.ts'
 import { cn } from '@/lib/utils.ts'
 
@@ -11,99 +13,145 @@ import { cn } from '@/lib/utils.ts'
 
 /** How far, in CSS pixels, the circle must come down to refresh. */
 export const PULL_THRESHOLD = 64
-const PULL_MAX = 96
-// The finger travels twice as far as the circle, so the pull has weight.
-const RESISTANCE = 0.5
+// The circle nears this and never reaches it: the further the pull, the
+// heavier it gets, rather than stopping dead at an end.
+const PULL_LIMIT = 128
+const RESISTANCE = 0.6
+// A finger that has moved less than this has not chosen a direction yet.
+const SLOP = 8
+// How long the circle takes to go; kept in step with `.pull-to-refresh` in
+// styles.css.
+const LEAVE_MS = 220
 
-function isInstalledApp() {
-  return (
-    window.matchMedia?.('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  )
-}
+const eased = (distance: number) => PULL_LIMIT * (1 - Math.exp((-distance * RESISTANCE) / PULL_LIMIT))
 
 const messages = defineMessages({
   refreshing: { id: 'eunha.pull_to_refresh.refreshing', defaultMessage: 'Refreshing' },
 })
 
-// A drawer, dialog or menu open over the page takes the gesture for itself.
-const OVERLAY = '[data-slot="sheet-content"], [role="dialog"], [role="alertdialog"], [role="menu"]'
+// `pulling`: under the finger, with no transition between it and the circle.
+// `refreshing`: let go past the threshold; it settles there and spins.
+// `leaving`: on its way out, let go too early or with the reload in.
+type Stage = 'idle' | 'pulling' | 'refreshing' | 'leaving'
 
 export function PullToRefresh() {
   const intl = useIntl()
-  const [enabled] = useState(isInstalledApp)
-  const [pull, setPull] = useState(0)
-  const pullRef = useRef(0)
-  const startY = useRef<number | null>(null)
+  const [enabled] = useState(isStandalone)
+  const [stage, setStage] = useState<Stage>('idle')
+  const [ready, setReady] = useState(false)
+  const stageRef = useRef(stage)
+  const circle = useRef<HTMLDivElement>(null)
+  const pull = useRef(0)
   const phase = useRefreshPhase()
-  const [waiting, setWaiting] = useState(false)
+
+  const go = (next: Stage) => {
+    stageRef.current = next
+    setStage(next)
+  }
+
+  // Written to the element rather than rendered, so following the finger
+  // costs no React render; styles.css makes a transform and opacity of it.
+  const draw = () => {
+    circle.current?.style.setProperty('--pull', `${pull.current}px`)
+    circle.current?.style.setProperty('--pull-progress', `${Math.min(1, pull.current / PULL_THRESHOLD)}`)
+    circle.current?.style.setProperty('--pull-turn', `${(pull.current / PULL_THRESHOLD) * 270}deg`)
+  }
+  // The circle's first frame, once it is in the page to be drawn.
+  useLayoutEffect(draw, [stage])
 
   useEffect(() => {
     if (!enabled) return
-    const set = (value: number) => {
-      pullRef.current = value
-      setPull(value)
+    let start: { x: number; y: number } | null = null
+    const leave = () => {
+      start = null
+      if (stageRef.current !== 'pulling') return
+      setReady(false)
+      go('leaving')
     }
     const onStart = (event: TouchEvent) => {
-      startY.current =
-        event.touches.length === 1 && window.scrollY <= 0 && !document.querySelector(OVERLAY)
-          ? event.touches[0].clientY
+      if (event.touches.length !== 1) return leave()
+      start =
+        stageRef.current !== 'refreshing' && window.scrollY <= 0 && !document.querySelector(OVERLAY)
+          ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
           : null
     }
     const onMove = (event: TouchEvent) => {
-      if (startY.current === null) return
-      const distance = event.touches[0].clientY - startY.current
-      if (distance <= 0 || window.scrollY > 0) {
-        startY.current = null
-        set(0)
-        return
+      if (!start) return
+      if (window.scrollY > 0) return leave()
+      const dx = event.touches[0].clientX - start.x
+      const dy = event.touches[0].clientY - start.y
+      if (stageRef.current !== 'pulling') {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < SLOP) return
+        // Up is the page's scroll, and sideways a swipe (`useSwipe`).
+        if (dy <= Math.abs(dx)) {
+          start = null
+          return
+        }
+        go('pulling')
       }
-      set(Math.min(distance * RESISTANCE, PULL_MAX))
+      // From the end of the slop, so the circle does not start with a jump.
+      pull.current = eased(Math.max(0, dy - SLOP))
+      setReady(pull.current >= PULL_THRESHOLD)
+      draw()
     }
     const onEnd = () => {
-      if (startY.current !== null && pullRef.current >= PULL_THRESHOLD) {
-        setWaiting(true)
+      if (start && stageRef.current === 'pulling' && pull.current >= PULL_THRESHOLD) {
+        start = null
+        pull.current = PULL_THRESHOLD
         refreshPage()
+        go('refreshing')
+      } else {
+        leave()
       }
-      startY.current = null
-      set(0)
     }
     window.addEventListener('touchstart', onStart, { passive: true })
     window.addEventListener('touchmove', onMove, { passive: true })
     window.addEventListener('touchend', onEnd)
-    window.addEventListener('touchcancel', onEnd)
+    window.addEventListener('touchcancel', leave)
     // The page no longer bounces at its top, so the circle is what moves.
     document.documentElement.dataset.pullToRefresh = ''
     return () => {
       window.removeEventListener('touchstart', onStart)
       window.removeEventListener('touchmove', onMove)
       window.removeEventListener('touchend', onEnd)
-      window.removeEventListener('touchcancel', onEnd)
+      window.removeEventListener('touchcancel', leave)
       delete document.documentElement.dataset.pullToRefresh
     }
   }, [enabled])
 
-  // Spins until the reload is in.
+  // Spins until the reload is in, and goes as the header's bar fades.
   useEffect(() => {
-    if (waiting && phase === 'idle') setWaiting(false)
-  }, [waiting, phase])
+    if (stage === 'refreshing' && phase !== 'active') go('leaving')
+  }, [stage, phase])
 
-  if (!enabled || (pull === 0 && !waiting)) return null
-  const offset = waiting ? PULL_THRESHOLD : pull
-  const ready = pull >= PULL_THRESHOLD
+  useEffect(() => {
+    if (stage !== 'leaving') return
+    const timer = window.setTimeout(() => {
+      pull.current = 0
+      setReady(false)
+      go('idle')
+    }, LEAVE_MS)
+    return () => window.clearTimeout(timer)
+  }, [stage])
+
+  if (!enabled || stage === 'idle') return null
+  const refreshing = stage === 'refreshing'
   return (
     <div
+      ref={circle}
       className="pull-to-refresh pointer-events-none fixed inset-x-0 z-40 flex justify-center md:hidden"
-      style={{ top: `calc(var(--mobile-header-height, 0px) - 2.5rem + ${offset}px)` }}
-      role={waiting ? 'status' : undefined}
-      aria-label={waiting ? intl.formatMessage(messages.refreshing) : undefined}
-      data-ready={ready || waiting ? '' : undefined}
+      role={refreshing ? 'status' : undefined}
+      aria-label={refreshing ? intl.formatMessage(messages.refreshing) : undefined}
+      data-stage={stage}
+      data-ready={ready || undefined}
     >
       <span className="bg-background flex size-9 items-center justify-center rounded-full border shadow-md">
-        <RefreshCw
-          className={cn('text-muted-foreground size-4.5', (ready || waiting) && 'text-primary', waiting && 'animate-spin')}
-          style={waiting ? undefined : { transform: `rotate(${(pull / PULL_THRESHOLD) * 270}deg)`, opacity: Math.min(1, pull / PULL_THRESHOLD) }}
-        />
+        {/* The spin is the wrapper's and the pull's turn the icon's, so the
+            one takes over from wherever the other had got to. It keeps
+            spinning as it goes, rather than snapping back upright. */}
+        <span className={cn('flex', (refreshing || (stage === 'leaving' && ready)) && 'animate-spin')}>
+          <RefreshCw className={cn('text-muted-foreground size-4.5 transition-colors', ready && 'text-primary')} />
+        </span>
       </span>
     </div>
   )

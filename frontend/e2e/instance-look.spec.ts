@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { devices, expect, test, type Page } from '@playwright/test'
 
 // What the instance looks like beyond its palette: its banner (Mastodon's
 // thumbnail) on the About page and in a visitor's rail, and the background
@@ -251,5 +251,27 @@ test.describe('the administrator’s own look', () => {
     await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
     await expect(drawer.getByRole('link', { name: 'Blog' })).toHaveAttribute('href', 'https://blog.example/')
+  })
+
+  // A new tab of the app installed on an iPhone is a sheet over the app.
+  test('installed on an iPhone, the links open in Safari', async ({ browser }) => {
+    const context = await browser.newContext({ ...devices['iPhone 15'], locale: 'en-US' })
+    const page = await context.newPage()
+    await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+    await look(page)
+    await page.goto('/local')
+    await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
+    const link = page.locator('[data-mobile="true"][data-slot="sidebar"]').getByRole('link', { name: 'Blog' })
+    await expect(link).toHaveAttribute('href', 'x-safari-https://blog.example/')
+    await expect(link).not.toHaveAttribute('target')
+    // The drawer closes behind it, but only once the app has left the
+    // screen: closing goes back, which would call the jump off.
+    await link.evaluate((el) => el.addEventListener('click', (event) => event.preventDefault()))
+    await link.click()
+    await page.waitForTimeout(300)
+    await expect(link).toBeVisible()
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(link).toHaveCount(0)
+    await context.close()
   })
 })
