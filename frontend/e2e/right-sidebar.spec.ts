@@ -44,18 +44,22 @@ test('a wide window shows the right sidebar instead of More', async ({ page }) =
   await expect(page).toHaveURL(/\/search\?q=hello%20world$/)
 })
 
+// The empty home timeline offers people to follow too, asking for 40 where the
+// sidebar asks for 3. Its request comes after the sidebar's would, so once it
+// is in, a sidebar that asked would have been seen.
 test('a narrower window keeps More and asks for no sidebar', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  let asked = false
+  const limits: (string | null)[] = []
   await signedIn(page)
   await page.route('**/api/v2/suggestions**', (r) => {
-    asked = true
+    limits.push(new URL(r.request().url()).searchParams.get('limit'))
     return r.fulfill({ json: [] })
   })
   await page.goto('/')
   await expect(page.locator('aside.sidebar-frame').getByRole('button', { name: 'More places' })).toBeVisible()
   await expect(page.getByRole('complementary', { name: 'Sidebar' })).toHaveCount(0)
-  expect(asked).toBe(false)
+  await expect.poll(() => limits).toContain('40')
+  expect(limits.filter((limit) => limit !== '40')).toEqual([])
 })
 
 // Beside a name and a follow button there is no room for a domain
