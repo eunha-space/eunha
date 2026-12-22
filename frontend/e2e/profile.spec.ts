@@ -343,7 +343,8 @@ test('a local profile has no original page to link to', async ({ page }) => {
   )
 
   await page.goto('/@bob')
-  await expect(page.getByText('@bob', { exact: true })).toBeVisible()
+  // In full once the server's domain is known, `@bob` until then.
+  await expect(page.getByText(/^@bob(@\S+)?$/)).toBeVisible()
   await expect(
     page.getByRole('button', { name: 'More actions for @bob' }),
   ).toBeHidden()

@@ -10,6 +10,9 @@ import { defineConfig, devices } from '@playwright/test'
 // that checkout's code. `E2E_PORT` picks one by hand.
 const port = Number(process.env.E2E_PORT) || 5200 + (createHash('sha256').update(import.meta.dirname).digest().readUInt16BE(0) % 700)
 const url = `http://localhost:${port}`
+// Where the production build for the tests goes, apart from `dist`, which the
+// server serves.
+const out = 'node_modules/.cache/e2e-dist'
 
 export default defineConfig({
   testDir: './e2e',
@@ -22,10 +25,17 @@ export default defineConfig({
     locale: 'en-US',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // A production build, served by `vite preview`: each page is a few bundled
+  // files, where the dev server sends hundreds of modules for every test's
+  // first load. `E2E_DEV=1` tests against the dev server instead, which
+  // reuses one already running and needs no build.
   webServer: {
-    command: `npx vite --port ${port} --strictPort`,
+    command: process.env.E2E_DEV
+      ? `npx vite --port ${port} --strictPort`
+      : `npx vite build --outDir ${out} --emptyOutDir --logLevel warn && npx vite preview --outDir ${out} --port ${port} --strictPort`,
     url,
-    reuseExistingServer: !process.env.CI,
+    // A server already on the port may be serving an older build.
+    reuseExistingServer: !process.env.CI && !!process.env.E2E_DEV,
     timeout: 120_000,
   },
 })

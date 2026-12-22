@@ -15,17 +15,23 @@ function commitHash() {
 }
 
 // The server answers `/remote_interaction_helper` with the helper page; the
-// dev server does the same, so the interaction dialog works under `vite dev`.
+// dev server does the same, so the interaction dialog works under `vite dev`
+// and `vite preview`.
 function remoteInteractionHelper(): Plugin {
+  const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
+    if (req.url?.split('?')[0] === '/remote_interaction_helper') {
+      req.url = '/remote_interaction_helper.html'
+    }
+    next()
+  }
   return {
     name: 'eunha-remote-interaction-helper',
     configureServer(server) {
-      server.middlewares.use((req, _res, next) => {
-        if (req.url?.split('?')[0] === '/remote_interaction_helper') {
-          req.url = '/remote_interaction_helper.html'
-        }
-        next()
-      })
+      server.middlewares.use(rewrite)
+    },
+    // `vite preview` too, which the browser tests run against.
+    configurePreviewServer(server) {
+      server.middlewares.use(rewrite)
     },
   }
 }

@@ -414,7 +414,8 @@ test('invite menu survives navigation and failed refreshes, then updates availab
   await page.clock.fastForward(31_000)
   mode = 'pending'
   await page.locator('aside').getByRole('link', { name: 'Explore', exact: true }).click()
-  await expect(page).toHaveURL(/\/explore$/)
+  // Explore goes on to the tab it has something for, once it knows.
+  await expect(page).toHaveURL(/\/explore(\/\w+)?$/)
   await expect.poll(() => pendingRequests).toBeGreaterThan(0)
   await expect(link).toBeVisible()
   await expect(link).toContainText('1')
