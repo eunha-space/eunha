@@ -670,14 +670,10 @@ pub async fn status_reach_inboxes(
             FROM accounts a
             WHERE $8::bigint IS NULL AND $4::bool AND a.id = $3 AND a.domain IS NOT NULL AND a.protocol = 1 AND ($5::bool OR (a.suspended_at IS NULL AND a.requested_deletion_at IS NULL))
             UNION
-            -- quoted author, unless they were never asked about a
-            -- followers-only quote (`crate::quotes::shown_unasked`)
+            -- quoted author
             SELECT CASE WHEN a.shared_inbox_url <> '' THEN a.shared_inbox_url ELSE a.inbox_url END
             FROM quotes q JOIN accounts a ON a.id = q.quoted_account_id
-            WHERE $8::bigint IS NULL AND q.status_id = $1
-              AND NOT (q.state = 0 AND q.activity_uri IS NULL
-                       AND EXISTS (SELECT 1 FROM statuses s WHERE s.id = $1 AND s.visibility = 2))
-              AND a.domain IS NOT NULL AND a.protocol = 1 AND ($5::bool OR (a.suspended_at IS NULL AND a.requested_deletion_at IS NULL))
+            WHERE $8::bigint IS NULL AND q.status_id = $1 AND a.domain IS NOT NULL AND a.protocol = 1 AND ($5::bool OR (a.suspended_at IS NULL AND a.requested_deletion_at IS NULL))
             UNION
             -- interactors (distributable or unsafe)
             SELECT CASE WHEN a.shared_inbox_url <> '' THEN a.shared_inbox_url ELSE a.inbox_url END
