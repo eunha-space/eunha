@@ -152,8 +152,13 @@ test('the activity tab hides replies and shows boosts until switched', async ({ 
 
   await page.getByRole('switch', { name: 'Replies' }).click()
   await page.getByRole('switch', { name: 'Boosts' }).click()
-  await expect.poll(() => asked.at(-1)?.get('exclude_replies')).toBe('false')
-  expect(asked.at(-1)?.get('exclude_reblogs')).toBe('true')
+  // Each switch asks again, so the first answer may have only the first of them.
+  await expect
+    .poll(() => {
+      const last = asked.at(-1)
+      return [last?.get('exclude_replies'), last?.get('exclude_reblogs')]
+    })
+    .toEqual(['false', 'true'])
 
   // The choice is kept for the next profile, as Mastodon keeps it.
   await page.reload()
