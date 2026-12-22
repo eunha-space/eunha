@@ -96,12 +96,37 @@ eunha recorded histories another way until migration 033; see
 [migrations](../operating/migrations#edit-histories-written-before-migration-033).
 
 
+Followers-only posts
+--------------------
+
+A followers-only post reaches its author's followers and no one else, though it
+mentions or quotes others. Mastodon shows it to whoever it mentions too; this is
+the `followers-only-posts-followers-alone` divergence.
+
+ -  Nothing shows it to an account that does not follow the author: not the
+    post itself, a thread, a profile, search, a quote of it, or what
+    ActivityPub serves. This holds for remote authors' posts as for local ones.
+ -  An account that stops following loses it from the bookmarks, favourites,
+    timelines and notifications that held it.
+ -  No one else is notified of it, nor of an edit of it.
+ -  It is delivered only to servers with a follower. There its `Note` neither
+    addresses nor tags a mentioned account that does not follow, since a server
+    shows a post to whoever it is addressed to; the text still links to them.
+ -  Its `Delete` does go to the servers of those it mentions, or was once asked
+    to quote, which may hold a copy from before.
+
+To reach someone who does not follow you, mention them in a direct message or a
+public post. What another server shows of a post it was sent is up to it, and
+the files attached to a post can be opened by anyone given their address, as on
+Mastodon.
+
+
 Mentions
 --------
 
 An edit mentions whoever its text now names, as `ProcessMentionsService`
 does. Whoever it no longer names stays mentioned, silently: they keep seeing a
-private or direct post, but the post no longer shows them as mentioned, is not
+direct post, but the post no longer shows them as mentioned, is not
 addressed to them, and does not tag them. Naming them again makes the mention
 active again. An account the author blocks, or one on a domain the author
 blocks, is never mentioned, and a mention of it made before is removed.

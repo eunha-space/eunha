@@ -225,5 +225,9 @@ async fn test_quote_policy_and_revoking_require_a_functional_user() {
             &json!({}),
         )
         .await;
-    assert_eq!(revoke.status(), StatusCode::OK);
+    // No one's to do, disabled or not.
+    assert_eq!(
+        error(revoke).await,
+        (StatusCode::FORBIDDEN, "This action is not allowed".into())
+    );
 }

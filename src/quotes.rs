@@ -11,6 +11,7 @@
 use serde_json::Value;
 use sqlx::PgPool;
 
+use crate::db::models::quote_policy::{self, ForAccount};
 use crate::db::models::quote_state;
 use crate::state::AppState;
 
@@ -199,14 +200,16 @@ pub async fn destroy(db: &PgPool, quote: &Quote) -> sqlx::Result<()> {
 }
 
 /// `Quote#ensure_quoted_access`: the quoted author is silently mentioned in
-/// the quoting status, so that they can still see what quotes them.
+/// the quoting status, so that they can still see what quotes them. Never in
+/// a followers-only one, which is for followers alone.
 pub async fn ensure_quoted_access(db: &PgPool, quote: &Quote) {
     let Some(quoted_account_id) = quote.quoted_account_id else {
         return;
     };
     if let Err(error) = sqlx::query!(
         r#"INSERT INTO mentions (status_id, account_id, silent, created_at, updated_at)
-           VALUES ($1, $2, true, now(), now())
+           SELECT s.id, $2, true, now(), now() FROM statuses s
+           WHERE s.id = $1 AND s.visibility <> 2
            ON CONFLICT DO NOTHING"#,
         quote.status_id,
         quoted_account_id,
@@ -216,6 +219,72 @@ pub async fn ensure_quoted_access(db: &PgPool, quote: &Quote) {
     {
         tracing::debug!(quote_id = quote.id, %error, "could not mention the quoted account");
     }
+}
+
+/// Which of the quotes `quote_ids` are shown though not approved, each with
+/// what the quoted author's policy says of the quoter: quotes of someone
+/// else's public or unlisted post, pending, refused or revoked. Such a post
+/// can be linked to and read by anyone, so quoting it takes no one's approval,
+/// before or after (the `public-posts-quoted-without-approval` divergence).
+///
+/// The author blocking the quoter, or their domain, hides no quote either; it
+/// only says that they do not approve.
+pub async fn shown_unapproved(
+    db: &PgPool,
+    quote_ids: &[i64],
+) -> sqlx::Result<std::collections::HashMap<i64, ForAccount>> {
+    if quote_ids.is_empty() {
+        return Ok(Default::default());
+    }
+    let rows = sqlx::query!(
+        r#"SELECT q.id, quoted.quote_approval_policy,
+                  EXISTS (SELECT 1 FROM follows
+                          WHERE account_id = quoter.id AND target_account_id = author.id) AS "follows_author!",
+                  EXISTS (SELECT 1 FROM follows
+                          WHERE account_id = author.id AND target_account_id = quoter.id) AS "followed_by_author!",
+                  (EXISTS (SELECT 1 FROM blocks
+                           WHERE account_id = author.id AND target_account_id = quoter.id)
+                   OR EXISTS (SELECT 1 FROM account_domain_blocks
+                              WHERE account_id = author.id AND domain = quoter.domain)) AS "blocked!"
+           FROM quotes q
+           JOIN statuses quoted ON quoted.id = q.quoted_status_id AND quoted.deleted_at IS NULL
+           JOIN accounts quoter ON quoter.id = q.account_id
+           JOIN accounts author ON author.id = quoted.account_id
+           WHERE q.id = ANY($1::bigint[]) AND q.state IN (0, 2, 3)
+             AND quoted.visibility IN (0, 1) AND quoted.reblog_of_id IS NULL
+             AND author.id <> quoter.id
+             AND author.suspended_at IS NULL AND author.requested_deletion_at IS NULL"#,
+        quote_ids,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            let policy = if r.blocked {
+                ForAccount::Denied
+            } else {
+                quote_policy::for_account(
+                    r.quote_approval_policy,
+                    false,
+                    r.follows_author,
+                    r.followed_by_author,
+                )
+            };
+            (r.id, policy)
+        })
+        .collect())
+}
+
+/// Whether `quote`, of a local author's post, has a stamp to name: it is
+/// accepted, or is pending where the author's policy accepts it without
+/// review. A stamp says the author approves, so one whose policy does not is
+/// given none, though the quote is shown here.
+pub async fn stamped(db: &PgPool, quote: &Quote) -> sqlx::Result<bool> {
+    Ok(quote.accepted()
+        || (quote.state == quote_state::PENDING
+            && shown_unapproved(db, &[quote.id]).await?.get(&quote.id)
+                == Some(&ForAccount::Automatic)))
 }
 
 /// The URI of a local account's quote authorization `quote_id`:
@@ -236,7 +305,7 @@ pub fn local_approval_uri(
 
 /// `ActivityPub::TagManager#approval_uri_for`: a remote quoted author's stamp
 /// is what it said it was; a local one's is ours to name, and is named only
-/// once the quote is accepted unless `check_approval` is off.
+/// once the quote has one ([`stamped`]) unless `check_approval` is off.
 pub async fn approval_uri_for(
     state: &AppState,
     quote: &Quote,
@@ -256,7 +325,7 @@ pub async fn approval_uri_for(
     let Some(quoted) = quoted.filter(|a| a.domain.is_none()) else {
         return Ok(quote.approval_uri.clone());
     };
-    if check_approval && !quote.accepted() {
+    if check_approval && !stamped(&state.db, quote).await? {
         return Ok(None);
     }
     Ok(Some(local_approval_uri(
@@ -352,15 +421,9 @@ pub async fn authorization_object(
 /// either status is sent the `Delete` of the stamp, signed by the quoted
 /// author whatever the mode (`always_sign`).
 ///
-/// `quoting_status_known` is whether the quoting status is still at hand when
-/// it has been deleted: `RemoveStatusService` revokes the quote of a status it
-/// is removing, and reaches that status's audience, where a quote revoked from
-/// the API after its quoting status went reaches only the quoted one's.
-pub async fn revoke(
-    state: &AppState,
-    quote: &Quote,
-    quoting_status_known: bool,
-) -> anyhow::Result<()> {
+/// For a quote that is itself going: its status is deleted, or no longer
+/// quotes the post. No author can revoke someone else's quote here.
+pub async fn revoke(state: &AppState, quote: &Quote) -> anyhow::Result<()> {
     reject(&state.db, quote).await?;
 
     // `distribute_update!`: `DistributionWorker` finds no deleted status.
@@ -428,12 +491,8 @@ pub async fn revoke(
         object,
     );
 
-    let mut inboxes = Vec::new();
-    if quoting_status_known || quoting_status_live == Some(true) {
-        inboxes.extend(
-            crate::federation::delivery::status_reach_of(state, quote.status_id, true).await?,
-        );
-    }
+    let mut inboxes =
+        crate::federation::delivery::status_reach_of(state, quote.status_id, true).await?;
     inboxes
         .extend(crate::federation::delivery::status_reach_of(state, quoted_status_id, true).await?);
     inboxes.sort();
@@ -659,7 +718,7 @@ pub async fn status_removed(state: &AppState, status_id: i64) {
         None => false,
     };
     if quoted_local {
-        if let Err(error) = revoke(state, &quote, true).await {
+        if let Err(error) = revoke(state, &quote).await {
             tracing::warn!(status_id, %error, "could not revoke a removed status's quote");
         }
     }

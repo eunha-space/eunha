@@ -48,6 +48,9 @@ pub async fn get_bookmarks(
                JOIN statuses s ON s.id = b.status_id
                WHERE b.account_id = $1
                  AND s.deleted_at IS NULL
+                 -- Followers-only: for those who still follow its author.
+                 AND (s.visibility <> 2 OR s.account_id = $1 OR EXISTS (
+                       SELECT 1 FROM follows fo WHERE fo.account_id = $1 AND fo.target_account_id = s.account_id))
                  AND ($2::bigint IS NULL OR b.id > $2)
                ORDER BY b.id ASC LIMIT $3"#,
             auth.account_id,
@@ -63,6 +66,9 @@ pub async fn get_bookmarks(
                JOIN statuses s ON s.id = b.status_id
                WHERE b.account_id = $1
                  AND s.deleted_at IS NULL
+                 -- Followers-only: for those who still follow its author.
+                 AND (s.visibility <> 2 OR s.account_id = $1 OR EXISTS (
+                       SELECT 1 FROM follows fo WHERE fo.account_id = $1 AND fo.target_account_id = s.account_id))
                  AND ($2::bigint IS NULL OR b.id < $2)
                  AND ($3::bigint IS NULL OR b.id > $3)
                ORDER BY b.id DESC LIMIT $4"#,

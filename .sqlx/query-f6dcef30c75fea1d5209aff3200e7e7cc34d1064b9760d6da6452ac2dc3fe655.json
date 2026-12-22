@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT inbox FROM (\n             SELECT CASE WHEN a.shared_inbox_url IS NOT NULL AND a.shared_inbox_url <> ''\n                         THEN a.shared_inbox_url ELSE a.inbox_url END AS inbox\n               FROM mentions m\n               JOIN accounts a ON a.id = m.account_id\n               JOIN statuses s ON s.id = m.status_id\n              WHERE m.status_id = $1 AND a.domain IS NOT NULL AND a.protocol = 1 AND a.inbox_url <> ''\n                AND (s.visibility <> 2 OR EXISTS (\n                      SELECT 1 FROM follows f WHERE f.account_id = a.id AND f.target_account_id = s.account_id))\n             UNION\n             SELECT CASE WHEN a.shared_inbox_url IS NOT NULL AND a.shared_inbox_url <> ''\n                         THEN a.shared_inbox_url ELSE a.inbox_url END AS inbox\n               FROM statuses b\n               JOIN accounts a ON a.id = b.account_id\n              WHERE b.reblog_of_id = $1 AND b.deleted_at IS NULL AND a.domain IS NOT NULL AND a.protocol = 1 AND a.inbox_url <> ''\n             UNION\n             SELECT CASE WHEN a.shared_inbox_url IS NOT NULL AND a.shared_inbox_url <> ''\n                         THEN a.shared_inbox_url ELSE a.inbox_url END AS inbox\n               FROM poll_votes pv\n               JOIN polls p ON p.id = pv.poll_id\n               JOIN accounts a ON a.id = pv.account_id\n               JOIN statuses s ON s.id = p.status_id\n              WHERE p.status_id = $1 AND a.domain IS NOT NULL AND a.protocol = 1 AND a.inbox_url <> ''\n                AND (s.visibility <> 2 OR EXISTS (\n                      SELECT 1 FROM follows f WHERE f.account_id = a.id AND f.target_account_id = s.account_id))\n           ) recipients\n           WHERE inbox IS NOT NULL AND inbox <> ''",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "inbox",
+        "type_info": "Varchar",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f6dcef30c75fea1d5209aff3200e7e7cc34d1064b9760d6da6452ac2dc3fe655"
+}

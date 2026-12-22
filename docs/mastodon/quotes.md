@@ -21,9 +21,37 @@ unlisted, which `StatusPolicy#quote?` may allow, still cannot be quoted
 (`Quote#validate_visibility`): nothing is posted, and the answer is a 422,
 where Mastodon's unsaved status fails with a 500. A quote of a boost quotes
 the boosted post. The
-quoted author is mentioned silently in the quote (`ensure_quoted_access`), a
+quoted author is mentioned silently in the quote (`ensure_quoted_access`)
+unless it is followers-only, a
 mention an edit leaves alone, and is notified with a `quote` notification
 about the `Quote`, as `LocalNotificationWorker` writes it.
+
+Quoting someone's public or unlisted post takes no one's approval: it can be
+linked to and read by anyone already. This is the
+`public-posts-quoted-without-approval` divergence. Whoever may see such a post
+may quote it, whatever its policy says, so its `quote_approval.current_user` is
+`automatic` for anyone signed in, and the quote is shown as `accepted` though it
+is pending, was refused or revoked, or is a legacy one
+(`quotes::shown_unapproved`). A local author is notified of each quote.
+
+Nor can the author take their post out of someone else's afterwards, which
+would be the same veto, later. Blocking the quoter stops them quoting the author
+again and leaves the quotes they have made, for everyone but the author, to
+whom a post by someone they block is hidden as ever. An author who wants a post
+gone deletes it.
+
+Mastodon shows a quote only with its author's stamp, and that is all the
+approval is for here. A quote of a local post names one where the author's
+policy grants it (`quotes::stamped`); a local author who allows no quotes is
+not said to have approved, and Mastodon shows “Post pending”. The author of a
+remote post is asked for one, as below, unless their policy has already said
+no.
+
+A followers-only post that quotes someone else is never asked about, whatever
+the policy, because asking hands the post to them. They are not mentioned in
+it, and hear of it only if they follow its author; see
+[who sees a followers-only post](./statuses.md#followers-only-posts). It is
+kept pending, so it is not in the count or the list of quotes.
 
 The web client's Quote item, in a post's boost menu (“Boost or quote”), can be
 chosen only when the post's `quote_approval.current_user` is `automatic` or
@@ -99,22 +127,19 @@ it.
 Revoking
 --------
 
-The quoted author may revoke a quote
-(`POST /api/v1/statuses/:status_id/quotes/:id/revoke`, `QuotePolicy#revoke?`),
-and deleting a quote of a local post revokes it first, as
-`RemoveStatusService` does. Revoking rejects the quote (an accepted one
-becomes `revoked`), refreshes the quoting post in local timelines, and sends
-the `Delete` of its `QuoteAuthorization` stamp, with a Linked Data signature
-whatever the mode, to every server that saw either post (`StatusReachFinder`
-with `unsafe`). A local author's stamp is named
-`{actor}/quote_authorizations/{id}`, under the actor's id scheme, and never
-stored, as Mastodon validates. A remote author's `Delete` of a stamp revokes
-the quote here.
+A quoted author cannot revoke a quote here:
+`POST /api/v1/statuses/:status_id/quotes/:id/revoke` answers 403 to everyone,
+and the web client does not offer it. Mastodon's authors can, and a remote
+author's `Delete` of a stamp, or a `Reject`, marks the quote `revoked` and
+forgets the stamp, which our post then no longer names. Mastodon's readers no
+longer see the quoted post; ours do.
 
-The web client offers it, as Mastodon's does, in the menu of someone else's
-post that quotes yours (“Remove my post from @…’s post”), after a
-confirmation, and says once, on a quote notification, that the menu is
-where to find it.
+Deleting a quote of a local post revokes it first, as `RemoveStatusService`
+does: it sends the `Delete` of the quote's `QuoteAuthorization` stamp, with a
+Linked Data signature whatever the mode, to every server that saw either post
+(`StatusReachFinder` with `unsafe`). A local author's stamp is named
+`{actor}/quote_authorizations/{id}`, under the actor's id scheme, and never
+stored, as Mastodon validates.
 
 Changing a post's quote policy (`PUT /api/v1/statuses/:id/interaction_policy`)
 refreshes it in local timelines, without notifications, and sends it as an
@@ -165,17 +190,17 @@ How a quote is shown
 A status's `quote` is rendered as `REST::StatusSerializer#quote` renders it,
 for the viewer asking, wherever the status appears: on its own, as the post a
 boost carries, in a notification, or in any list of statuses. A legacy quote
-that was never accepted is left out. A quote not accepted shows its state
-alone; an accepted one is `deleted` when the quoted post is gone, and
-otherwise is filtered as `StatusFilter#filter_state_for_quote` has it for the
-viewer (`unauthorized`, `blocked_domain`, `blocked_account`, `muted_account`)
-and carries the quoted post unless it is `unauthorized`. The post it carries
-is rendered whole for the viewer, as any status is: its counts, its author,
-its application, and the viewer's flags and matching filters. The quoted post's
-own quote is rendered shallow, as `REST::ShallowQuoteSerializer` renders it,
-under the same rules for the same viewer: its `quoted_status_id` names the
-post it quotes only where the quote would carry that post, and is `null`
-otherwise.
+that was never accepted is left out. A quote neither accepted nor
+shown without approval shows its state alone; an accepted one is `deleted` when
+the quoted post is gone, and otherwise is filtered as
+`StatusFilter#filter_state_for_quote` has it for the viewer (`unauthorized`,
+`blocked_domain`, `blocked_account`, `muted_account`) and carries the quoted
+post unless it is `unauthorized`. The post it carries is rendered whole for the
+viewer, as any status is: its counts, its author, its application, and the
+viewer's flags and matching filters. The quoted post's own quote is rendered
+shallow, as `REST::ShallowQuoteSerializer` renders it, under the same rules for
+the same viewer: its `quoted_status_id` names the post it quotes only where the
+quote would carry that post, and is `null` otherwise.
 
 Deleting a post answers it with its source, as Mastodon renders it with
 `source_requested`, for a redraft: each post in the answer, the quoted one

@@ -1,0 +1,61 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT q.id, quoted.quote_approval_policy,\n                  EXISTS (SELECT 1 FROM follows\n                          WHERE account_id = quoter.id AND target_account_id = author.id) AS \"follows_author!\",\n                  EXISTS (SELECT 1 FROM follows\n                          WHERE account_id = author.id AND target_account_id = quoter.id) AS \"followed_by_author!\",\n                  (EXISTS (SELECT 1 FROM blocks\n                           WHERE account_id = author.id AND target_account_id = quoter.id)\n                   OR EXISTS (SELECT 1 FROM account_domain_blocks\n                              WHERE account_id = author.id AND domain = quoter.domain)) AS \"blocked!\"\n           FROM quotes q\n           JOIN statuses quoted ON quoted.id = q.quoted_status_id AND quoted.deleted_at IS NULL\n           JOIN accounts quoter ON quoter.id = q.account_id\n           JOIN accounts author ON author.id = quoted.account_id\n           WHERE q.id = ANY($1::bigint[]) AND q.state IN (0, 2, 3)\n             AND quoted.visibility IN (0, 1) AND quoted.reblog_of_id IS NULL\n             AND author.id <> quoter.id\n             AND author.suspended_at IS NULL AND author.requested_deletion_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "quote_approval_policy",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "statuses",
+            "name": "quote_approval_policy"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "follows_author!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "followed_by_author!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "blocked!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "f28b53c062c4f797601af95422df79c07e7176b57aa6c23c3f7285dda8b3a541"
+}

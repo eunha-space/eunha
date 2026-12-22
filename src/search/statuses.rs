@@ -38,7 +38,6 @@ pub async fn search(
                  EXISTS (SELECT 1 FROM mentions m WHERE m.status_id = s.id AND m.account_id = $2) \
                WHEN s.visibility = 2 THEN \
                  EXISTS (SELECT 1 FROM follows f WHERE f.account_id = $2 AND f.target_account_id = s.account_id) \
-                 OR EXISTS (SELECT 1 FROM mentions m WHERE m.status_id = s.id AND m.account_id = $2) \
                ELSE NOT EXISTS (SELECT 1 FROM blocks b WHERE b.account_id = s.account_id AND b.target_account_id = $2) \
              END) \
              AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.account_id = $2 AND b.target_account_id = s.account_id) \

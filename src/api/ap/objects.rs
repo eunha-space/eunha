@@ -218,8 +218,9 @@ impl Servable {
 
 /// `StatusPolicy#show?` for `reader`, who may be no one: a direct or limited
 /// post to whoever it mentions, a followers-only one to its author's
-/// followers too, and any other to everyone but whom its author blocks or
-/// whose domain it blocks. Nothing of an unavailable author's.
+/// followers alone, whoever it mentions, and any other to everyone but whom
+/// its author blocks or whose domain it blocks. Nothing of an unavailable
+/// author's.
 pub(crate) async fn may_show(
     state: &AppState,
     author_id: i64,
@@ -252,7 +253,6 @@ pub(crate) async fn may_show(
                     )
                     .fetch_one(&state.db)
                     .await?
-                    || mentioned(reader).await?
             }
             None => false,
         },

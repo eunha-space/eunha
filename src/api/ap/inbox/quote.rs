@@ -271,7 +271,7 @@ pub(super) async fn update_quote(
             // The quoted post changed: the old quote goes, revoked first if
             // it was an accepted quote of ours.
             if quote.accepted() && quoted_account_local(state, &quote).await? {
-                crate::quotes::revoke(state, &quote, true)
+                crate::quotes::revoke(state, &quote)
                     .await
                     .map_err(crate::error::AppError::Internal)?;
             }

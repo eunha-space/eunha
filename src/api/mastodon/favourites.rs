@@ -48,6 +48,9 @@ pub async fn get_favourites(
                JOIN statuses s ON s.id = f.status_id
                WHERE f.account_id = $1
                  AND s.deleted_at IS NULL
+                 -- Followers-only: for those who still follow its author.
+                 AND (s.visibility <> 2 OR s.account_id = $1 OR EXISTS (
+                       SELECT 1 FROM follows fo WHERE fo.account_id = $1 AND fo.target_account_id = s.account_id))
                  AND ($2::bigint IS NULL OR f.id > $2)
                ORDER BY f.id ASC LIMIT $3"#,
             auth.account_id,
@@ -63,6 +66,9 @@ pub async fn get_favourites(
                JOIN statuses s ON s.id = f.status_id
                WHERE f.account_id = $1
                  AND s.deleted_at IS NULL
+                 -- Followers-only: for those who still follow its author.
+                 AND (s.visibility <> 2 OR s.account_id = $1 OR EXISTS (
+                       SELECT 1 FROM follows fo WHERE fo.account_id = $1 AND fo.target_account_id = s.account_id))
                  AND ($2::bigint IS NULL OR f.id < $2)
                  AND ($3::bigint IS NULL OR f.id > $3)
                ORDER BY f.id DESC LIMIT $4"#,

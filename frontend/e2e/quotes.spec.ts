@@ -120,50 +120,18 @@ async function signedIn(page: Page) {
   await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
 }
 
-test('the quoted author can remove their post from a quote, after confirming', async ({ page }) => {
+test('a quote of your post offers no way to take your post out of it', async ({ page }) => {
   await signedIn(page)
   const quoting = status('10', bob, { quote: { state: 'accepted', quoted_status: status('20', alice) } })
-  await page.route('**/api/v1/statuses/10', (r) => r.fulfill({ json: quoting }))
-  await page.route('**/api/v1/statuses/10/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
-  let revoked = false
-  await page.route('**/api/v1/statuses/20/quotes/10/revoke', (r) => {
-    revoked = r.request().method() === 'POST'
-    return r.fulfill({ json: { ...quoting, quote: { state: 'revoked', quoted_status: null } } })
-  })
-  await page.goto('/@bob/10')
-  await page.getByRole('button', { name: 'More', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Remove my post from @bob’s post' }).click()
-  await expect(page.getByText('This action cannot be undone.')).toBeVisible()
-  await page.getByRole('button', { name: 'Remove post' }).click()
-  await expect(page.getByText('Post removed by author')).toBeVisible()
-  expect(revoked).toBe(true)
-})
-
-test('a quote of your post is not offered for removal to its own author', async ({ page }) => {
-  await signedIn(page)
-  const quoting = status('10', alice, { quote: { state: 'accepted', quoted_status: status('20', alice) } })
-  await page.route('**/api/v1/statuses/10', (r) => r.fulfill({ json: quoting }))
-  await page.route('**/api/v1/statuses/10/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
-  await page.goto('/@alice/10')
-  await page.getByRole('button', { name: 'More', exact: true }).click()
-  await expect(page.getByRole('menuitem', { name: /Remove my post/ })).toHaveCount(0)
-})
-
-test('a quote notification says once where to remove the quote', async ({ page }) => {
-  await signedIn(page)
-  const quoting = (id: string) => status(id, bob, { quote: { state: 'accepted', quoted_status: status('20', alice) } })
   await page.route('**/api/v1/notifications**', (r) => r.fulfill({ json: [
-    { id: '1', type: 'quote', created_at: '2026-01-01T00:00:00Z', account: bob, status: quoting('10') },
-    { id: '2', type: 'quote', created_at: '2026-01-01T00:00:00Z', account: bob, status: quoting('11') },
+    { id: '1', type: 'quote', created_at: '2026-01-01T00:00:00Z', account: bob, status: quoting },
   ] }))
   await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
   await page.goto('/notifications')
-  await expect(page.getByText('Want to remove your quoted post?')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Got it' }).click()
-  await expect(page.getByText('Want to remove your quoted post?')).toHaveCount(0)
-  await page.reload()
   await expect(page.getByText('quoted your post').first()).toBeVisible()
-  await expect(page.getByText('Want to remove your quoted post?')).toHaveCount(0)
+  await page.getByRole('button', { name: 'More', exact: true }).first().click()
+  await expect(page.getByRole('menuitem', { name: /Report/ })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: /Remove my post/ })).toHaveCount(0)
 })
 
 test('quoting a post opens the composer with the post in it', async ({ page }) => {
@@ -179,19 +147,6 @@ test('quoting a post opens the composer with the post in it', async ({ page }) =
   await page.getByRole('menuitem', { name: 'Quote' }).click()
   await expect(page.getByRole('heading', { name: 'Quote post' })).toBeVisible()
   await expect(page.getByText('Quoting this post')).toBeVisible()
-})
-
-test('opening a post’s menu dismisses the remove-quote hint', async ({ page }) => {
-  await signedIn(page)
-  const quoting = status('10', bob, { quote: { state: 'accepted', quoted_status: status('20', alice) } })
-  await page.route('**/api/v1/notifications**', (r) => r.fulfill({ json: [
-    { id: '1', type: 'quote', created_at: '2026-01-01T00:00:00Z', account: bob, status: quoting },
-  ] }))
-  await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
-  await page.goto('/notifications')
-  await expect(page.getByText('Want to remove your quoted post?')).toBeVisible()
-  await page.getByRole('button', { name: 'More', exact: true }).first().click()
-  await expect(page.getByText('Want to remove your quoted post?')).toHaveCount(0)
 })
 
 const approval = (current_user: string, automatic = ['public'], manual: string[] = []) =>
@@ -396,7 +351,7 @@ test('a quote carries the quoted post’s content warning over', async ({ page }
   await expect(page.getByRole('button', { name: 'Quote', exact: true })).toBeEnabled()
 })
 
-test('a followers-only quote of someone else asks first', async ({ page }) => {
+test('a followers-only quote is posted without asking', async ({ page }) => {
   await signedIn(page)
   let posts = 0
   await page.route('**/api/v1/statuses', async (r) => {
@@ -410,16 +365,8 @@ test('a followers-only quote of someone else asks first', async ({ page }) => {
   await page.keyboard.press('Escape')
   await page.getByPlaceholder('What would you like to say?').fill('for my followers')
   await page.getByRole('button', { name: 'Quote', exact: true }).click()
-  await expect(page.getByText('Share with followers and mentioned users?')).toBeVisible()
-  await page.getByRole('button', { name: 'Back to editing' }).click()
-  expect(posts).toBe(0)
-
-  await page.getByRole('button', { name: 'Quote', exact: true }).click()
-  await page.getByRole('checkbox').click()
-  await page.getByRole('button', { name: 'Publish post' }).click()
   await expect.poll(() => posts).toBe(1)
-  const dismissed = await page.evaluate(() => localStorage.getItem('eunha:dismissed:quote/private_notify:1'))
-  expect(dismissed).toBe('1')
+  await expect(page.getByText('Share with followers and mentioned users?')).toBeHidden()
 })
 
 test('quoting a quiet public post says what that does first', async ({ page }) => {

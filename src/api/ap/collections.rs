@@ -637,7 +637,7 @@ pub async fn feature_authorization_document(
 /// `ActivityPub::QuoteAuthorizationsController#show`: the stamp by which a
 /// local account authorized a quote of one of its posts, at
 /// `/users/{username}/quote_authorizations/{id}` (or under `/ap/users/{id}`).
-/// Only an accepted quote of `who`'s whose two statuses are both still there
+/// Only a quote of `who`'s that has one (`crate::quotes::stamped`) and whose two statuses are both still there
 /// has one, and only a quoted status `reader` may be shown
 /// (`StatusPolicy#show?`). Says too whether the quoted status is
 /// distributable, which its caching depends on.
@@ -650,8 +650,11 @@ pub async fn quote_authorization_document(
     let account = super::objects::load_local_account(state, who).await?;
     let quote = crate::quotes::find(&state.db, id)
         .await?
-        .filter(|q| q.accepted() && q.quoted_account_id == Some(account.id))
+        .filter(|q| q.quoted_account_id == Some(account.id))
         .ok_or(AppError::NotFound)?;
+    if !crate::quotes::stamped(&state.db, &quote).await? {
+        return Err(AppError::NotFound);
+    }
     let quoted_status_id = quote.quoted_status_id.ok_or(AppError::NotFound)?;
     // `@quote.status.present? && @quote.quoted_status.present?`.
     let statuses = sqlx::query!(

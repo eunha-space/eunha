@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO mentions (status_id, account_id, silent, created_at, updated_at)\n           SELECT s.id, $2, true, now(), now() FROM statuses s\n           WHERE s.id = $1 AND s.visibility <> 2\n           ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "02b5f256e34c4209782d978ffa62d574d4caf830f1f517b4d2ab403ec4d3eb6d"
+}

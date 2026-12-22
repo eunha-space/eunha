@@ -231,7 +231,8 @@ async fn attach_quotes(
 struct ResolvedQuote {
     /// `quotes.id`.
     id: i64,
-    /// `quotes.state`.
+    /// `quotes.state`, or accepted for a quote shown without its
+    /// author's approval (`crate::quotes::shown_unapproved`).
     state: i32,
     /// `object.quoted_status`, under `Status`'s `default_scope { kept }`:
     /// `None` when the quoted post is gone or was never known.
@@ -317,6 +318,18 @@ async fn resolve_quotes(
     )
     .fetch_all(&state.db)
     .await?;
+    // A quote of a public post is shown whether or not it was approved.
+    let unapproved: Vec<i64> = quote_rows
+        .iter()
+        .filter(|r| r.state != crate::db::models::quote_state::ACCEPTED)
+        .map(|r| r.id)
+        .collect();
+    let shown = crate::quotes::shown_unapproved(&state.db, &unapproved).await?;
+    for row in &mut quote_rows {
+        if shown.contains_key(&row.id) {
+            row.state = crate::db::models::quote_state::ACCEPTED;
+        }
+    }
     // `Quote#acceptable?`.
     if acceptable_only {
         quote_rows.retain(|r| r.state == crate::db::models::quote_state::ACCEPTED || !r.legacy);
@@ -362,9 +375,6 @@ async fn resolve_quotes(
         let relations = sqlx::query!(
             r#"SELECT a.id,
                       (a.suspended_at IS NOT NULL OR a.requested_deletion_at IS NOT NULL) AS "unavailable!",
-                      EXISTS (SELECT 1 FROM blocks WHERE account_id = a.id AND target_account_id = $2) AS "blocks_viewer!",
-                      EXISTS (SELECT 1 FROM account_domain_blocks adb JOIN accounts v ON v.id = $2
-                              WHERE adb.account_id = a.id AND adb.domain = v.domain) AS "blocks_viewer_domain!",
                       EXISTS (SELECT 1 FROM blocks WHERE account_id = $2 AND target_account_id = a.id) AS "blocked!",
                       EXISTS (SELECT 1 FROM account_domain_blocks
                               WHERE account_id = $2 AND domain = a.domain) AS "domain_blocked!",
@@ -400,8 +410,11 @@ async fn resolve_quotes(
             let shown = !r.unavailable
                 && match qs.visibility {
                     vis::DIRECT | vis::LIMITED => mentioned.contains(&qs.id),
-                    vis::PRIVATE => r.following || mentioned.contains(&qs.id),
-                    _ => viewer_id.is_none() || (!r.blocks_viewer && !r.blocks_viewer_domain),
+                    vis::PRIVATE => r.following,
+                    // A public post stays in what quotes it, the author
+                    // blocking the viewer or not (the
+                    // `public-posts-quoted-without-approval` divergence).
+                    _ => true,
                 };
             let filter = if !shown {
                 Some("unauthorized")

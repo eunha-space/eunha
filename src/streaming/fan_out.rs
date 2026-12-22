@@ -357,7 +357,11 @@ async fn try_distribute(
     if update {
         let mentioned = sqlx::query_scalar!(
             r#"SELECT m.account_id FROM mentions m JOIN accounts a ON a.id = m.account_id
-               WHERE m.status_id = $1 AND NOT m.silent AND a.domain IS NULL"#,
+               JOIN statuses s ON s.id = m.status_id
+               WHERE m.status_id = $1 AND NOT m.silent AND a.domain IS NULL
+                 AND (s.visibility <> 2 OR EXISTS (
+                       SELECT 1 FROM follows f
+                       WHERE f.account_id = m.account_id AND f.target_account_id = s.account_id))"#,
             s.status.id
         )
         .fetch_all(&state.db)

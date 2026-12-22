@@ -1031,6 +1031,28 @@ async fn notify(
         return;
     }
 
+    // A followers-only post is for its author's followers alone: no one else
+    // hears of it, though it mentions or quotes them (the
+    // `followers-only-posts-followers-alone` divergence).
+    if let Some(status_id) = status_id {
+        let withheld = sqlx::query_scalar!(
+            r#"SELECT EXISTS (
+                 SELECT 1 FROM statuses s
+                 WHERE s.id = $1 AND s.visibility = 2 AND s.account_id <> $2
+                   AND NOT EXISTS (SELECT 1 FROM follows f
+                                   WHERE f.account_id = $2 AND f.target_account_id = s.account_id)
+               ) AS "e!""#,
+            status_id,
+            recipient_id,
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap_or(true);
+        if withheld {
+            return;
+        }
+    }
+
     // `return blocked if message? && from_staff?`: a mention from staff whose
     // role may bypass the recipient's is held to none of the recipient's
     // blocks, mutes or filters below.

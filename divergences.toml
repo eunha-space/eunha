@@ -2564,6 +2564,56 @@ since = "5.0.3"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "followers-only-posts-followers-alone"
+kind = "behaviour"
+summary = "A followers-only post reaches its author's followers and no one it merely names"
+mastodon = """
+`StatusPolicy#show?` shows a private post to its author's followers and to \
+whoever it mentions, silently or not. The mentioned are notified of it and \
+sent it, and `Quote#ensure_quoted_access` silently mentions a quoted author, \
+who is sent the whole post in a `QuoteRequest`. Bookmarks, favourites, feeds \
+and notifications keep a post for an account that has stopped following."""
+eunha = """
+Shows, sends and notifies of a private post, local or remote, to its author's \
+followers alone. A `Note` sent to followers neither addresses nor tags a \
+mentioned account that does not follow, a quoted author is never asked about \
+a private quote, and an account that stops following loses what it had kept. \
+Only the `Delete` goes to those who may have been sent a copy."""
+why = """
+An author who protects their posts chose who reads them, by accepting each \
+follower. Naming or quoting someone else is not that choice, and a post that \
+leaves for one more server cannot be taken back. A direct message is there for \
+addressing someone who does not follow."""
+evidence = "tests/integration/federation/quote.rs"
+since = "5.0.0-beta.1"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "public-posts-quoted-without-approval"
+kind = "behaviour"
+summary = "Anyone may quote a public or unlisted post, and the quote is shown without its author's approval"
+mastodon = """
+A post's quote policy decides who may quote it, and a quote is shown only once \
+its author, or their policy, accepts it: until then as “Post pending”, never \
+if refused, and a legacy quote not at all. The author can revoke a quote \
+later, and one who blocks the viewer is hidden from them in it."""
+eunha = """
+Lets whoever can see a public or unlisted post quote it, and shows such a \
+quote whatever its state, local or remote, revoked included. `POST \
+/api/v1/statuses/:status_id/quotes/:id/revoke` answers 403, and a block stops \
+new quotes but leaves those already made. Still asks a remote author, unless their policy has said \
+no, so that Mastodon's readers are shown the quote, and gives a local author's \
+stamp only where their policy grants it."""
+why = """
+A public post can be linked to, copied and read by anyone, so an approval \
+asked for quoting it withholds nothing; it only hides from readers what the \
+link beside it opens. Taking the post out of a quote later is the same veto \
+over someone else's post, and so is blocking them if it empties their quotes."""
+evidence = "tests/integration/federation/quote.rs"
+since = "5.0.0-beta.1"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "quote-of-a-post-not-for-everyone-rejected"
 kind = "behaviour"
 summary = "Refuses to quote someone else's private post with a 422, rather than failing"

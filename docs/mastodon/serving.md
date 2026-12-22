@@ -25,7 +25,7 @@ ask about, in either mode. A post, its activity,
 and its replies, likes and shares are served as `StatusPolicy#show?` allows
 that reader, by an account that is still there: a public or unlisted one to
 anyone its author does not block, by account or by domain; a followers-only
-one to a follower or an account it mentions; a direct one to an account it
+one to a follower; a direct one to an account it
 mentions. A quote's stamp is served as its quoted post is. A boost's
 activity is its `Announce`, and the boost itself is a `302` to the post it
 boosted (`redirect_to_original`). An account's collections
@@ -176,9 +176,9 @@ An account's collections
  -  `…/outbox`: its posts and boosts, newest first, twenty to a page, each as
     the `Create` or `Announce` that posted it, as `AccountStatusesFilter`
     picks them for the signer (its followers-only posts to a follower, and
-    any that mention the signer). Pages are `?page=true`, `?max_id=…&page=true`
-    and `?min_id=…&page=true`, as `OutboxesController` writes them, the last
-    being the one up from `min_id=0`.
+    any other that mentions the signer). Pages are `?page=true`,
+    `?max_id=…&page=true` and `?min_id=…&page=true`, as `OutboxesController`
+    writes them, the last being the one up from `min_id=0`.
  -  `…/collections/featured`: its pinned posts, newest pin first, a public or
     unlisted one embedded and any other named.
  -  `…/collections/tags`: the hashtags it features, each linking to its posts

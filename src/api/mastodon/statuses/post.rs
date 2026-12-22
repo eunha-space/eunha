@@ -7,6 +7,7 @@
 //! Mastodon: app/services/process_hashtags_service.rb
 
 use super::*;
+use crate::db::models::quote_policy::ForAccount;
 
 // ── POST /api/v1/statuses ──────────────────────────────────────────────────
 
@@ -550,6 +551,12 @@ pub(crate) async fn process_status(
     // once when the quoted post is ours (the policy was checked above); a
     // remote author is asked (`QuoteRequestWorker`, below), and the request
     // is named under the quoter (`Quote#set_activity_uri`).
+    //
+    // No approval is needed to show a quote of a public post
+    // (`crate::quotes::shown_unapproved`). A remote author is asked only for
+    // Mastodon's readers, who are shown no quote without a stamp; not when
+    // their policy has already answered, and never about a followers-only
+    // post, which asking would hand to them.
     let mut quote_row: Option<crate::quotes::Quote> = None;
     if let Some(quoted_status) = quoted.as_ref() {
         let qid = quoted_status.id;
@@ -560,20 +567,25 @@ pub(crate) async fn process_status(
         .fetch_one(&state.db)
         .await?;
         let quoted_is_remote = quoted.domain.is_some();
-        let activity_uri = quoted_is_remote.then(|| {
+        let policy = quote_policy_for(&state, account, quoted_status).await?;
+        let allowed = policy.is_some_and(|p| p != ForAccount::Denied)
+            && (visibility_int != crate::db::models::vis::PRIVATE
+                || quoted.account_id == account.id);
+        let activity_uri = (quoted_is_remote && allowed).then(|| {
             format!(
                 "{}/quote_requests/{}",
                 crate::federation::tag::account_uri_of(state.instance.web_domain(), account),
                 uuid::Uuid::new_v4()
             )
         });
-        // `accept! if @quoted_status.local? && StatusPolicy#quote?`.
-        let quote_state =
-            if !quoted_is_remote && quote_allowed(&state, account, quoted_status).await? {
-                crate::db::models::quote_state::ACCEPTED
-            } else {
-                crate::db::models::quote_state::PENDING
-            };
+        // `accept! if @quoted_status.local? && StatusPolicy#quote?`, which
+        // counts the quote and lists it to its author: not a followers-only
+        // one.
+        let quote_state = if !quoted_is_remote && allowed {
+            crate::db::models::quote_state::ACCEPTED
+        } else {
+            crate::db::models::quote_state::PENDING
+        };
         let quote_id = sqlx::query_scalar!(
             r#"INSERT INTO quotes (id, status_id, quoted_status_id, account_id, quoted_account_id, activity_uri, state, created_at, updated_at)
                VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now())
@@ -711,9 +723,10 @@ pub(crate) async fn process_status(
         notified.insert(mentioned.id);
     }
 
-    // `notify_quoted_account!`: a local author whose post this accepted quote
-    // quotes.
-    if let Some(quote) = quote_row.as_ref().filter(|q| q.accepted()) {
+    // `notify_quoted_account!`: a local author whose post this quotes,
+    // accepted or not, so that they can take their post out of it. They hear
+    // of a followers-only one only as a follower.
+    if let Some(quote) = &quote_row {
         crate::quotes::notify(&state, quote).await;
     }
 
@@ -929,19 +942,27 @@ async fn find_quotable(state: &AppState, account: &Account, id: &str) -> AppResu
     .fetch_optional(&state.db)
     .await?
     .ok_or_else(quoted_not_found)?;
-    if !quote_allowed(state, account, &quoted).await? {
-        return Err(quoted_not_found());
+    // Any public or unlisted post one can see may be quoted, whatever its
+    // policy: it is as open to being linked.
+    let public = matches!(
+        quoted.visibility,
+        crate::db::models::vis::PUBLIC | crate::db::models::vis::UNLISTED
+    );
+    match quote_policy_for(state, account, &quoted).await? {
+        None => return Err(quoted_not_found()),
+        Some(ForAccount::Denied) if !public => return Err(quoted_not_found()),
+        Some(_) => {}
     }
     Ok(quoted)
 }
 
-/// `StatusPolicy#quote?`: `show? && !blocking_author? &&
-/// quote_policy_for_account(current_account) != :denied`.
-pub(crate) async fn quote_allowed(
+/// `StatusPolicy#quote?`: `show? && !blocking_author?`, or `None`, and then
+/// `quote_policy_for_account(current_account)`.
+async fn quote_policy_for(
     state: &AppState,
     account: &Account,
     quoted: &DbStatus,
-) -> AppResult<bool> {
+) -> AppResult<Option<ForAccount>> {
     let Some(relation) = sqlx::query!(
         r#"SELECT
              (a.suspended_at IS NOT NULL OR a.requested_deletion_at IS NOT NULL) AS "unavailable!",
@@ -959,26 +980,27 @@ pub(crate) async fn quote_allowed(
     .fetch_optional(&state.db)
     .await?
     else {
-        return Ok(false);
+        return Ok(None);
     };
     let own = account.id == quoted.account_id;
     use crate::db::models::vis;
     let shown = !relation.unavailable
         && match quoted.visibility {
             vis::DIRECT | vis::LIMITED => own || relation.mentioned,
-            vis::PRIVATE => own || relation.follows_author || relation.mentioned,
+            vis::PRIVATE => own || relation.follows_author,
             _ => own || !relation.blocked,
         };
     // `quote_policy_for_account` denies a direct post, not a limited one,
     // which `Quote#validate_visibility` refuses later unless it is one's own.
-    let policy_denies = quoted.visibility == vis::DIRECT
-        || crate::db::models::quote_policy::for_account(
-            quoted.quote_approval_policy,
-            own,
-            relation.follows_author,
-            relation.followed_by_author,
-        ) == crate::db::models::quote_policy::ForAccount::Denied;
-    Ok(shown && !(relation.blocked && !own) && !policy_denies)
+    if !shown || (relation.blocked && !own) || quoted.visibility == vis::DIRECT {
+        return Ok(None);
+    }
+    Ok(Some(crate::db::models::quote_policy::for_account(
+        quoted.quote_approval_policy,
+        own,
+        relation.follows_author,
+        relation.followed_by_author,
+    )))
 }
 
 /// `Api::InteractionPoliciesConcern#quote_approval_policy`: the policy asked

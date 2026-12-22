@@ -7,7 +7,6 @@ import {
   Link as LinkIcon,
   ExternalLink,
   Hash,
-  Link2Off,
   Globe,
   Lock,
   LockOpen,
@@ -38,7 +37,6 @@ import {
   translateStatus,
   setBookmark,
   setFavourite,
-  revokeQuote,
   setPin,
   setReblog,
   updateStatus,
@@ -85,7 +83,6 @@ import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useInteractionDialog, type InteractionIntent } from '@/components/interaction-dialog.tsx'
 import { PostLanguagePicker } from '@/components/post-language-picker.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
-import { dismissRemoveQuoteHint, RemoveQuoteHint } from '@/components/remove-quote-hint.tsx'
 import { stripQuoteFallback } from '@/lib/content.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
 import { boostItemState, quoteItemState } from '@/lib/statuses.ts'
@@ -479,7 +476,6 @@ export function StatusCard({
   const [confirmingBlock, setConfirmingBlock] = useState(false)
   const [blocking, setBlocking] = useState(false)
   const [boostOpen, setBoostOpen] = useState(false)
-  const [revoking, setRevoking] = useState(false)
   const [showFiltered, setShowFiltered] = useState(false)
   const [translation, setTranslation] = useState<StatusTranslation | null>(null)
   const [showTranslation, setShowTranslation] = useState(false)
@@ -503,12 +499,6 @@ export function StatusCard({
   // where its full context lives — offer it the way Mastodon's web client does.
   const remoteUrl = status.account.acct.includes('@') ? status.url : null
   const canReport = !!token && !isOwn
-  // Someone else's post quoting yours: Mastodon's `revokeQuote` interaction
-  // (`isQuoted && isNotMine`) takes your post out of it.
-  const quotedPost =
-    status.quote && 'quotedStatus' in status.quote ? status.quote.quotedStatus : null
-  const canRevokeQuote =
-    !!token && !isOwn && !!quotedPost && quotedPost.account.id === getMeId()
   const booster = boostedBy ?? status.account
   // The post's own page on the instance it came from: `url` where it has one,
   // or its ActivityPub id.
@@ -629,7 +619,6 @@ export function StatusCard({
       setMenuOpen(open)
       return
     }
-    dismissRemoveQuoteHint()
     setMenuLoading(true)
     loadMenuRelationships(status.account, booster, token).then((loaded) => {
       if (request !== menuRequest.current) return
@@ -646,15 +635,6 @@ export function StatusCard({
     setBoostOpen(open)
     if (open && token && !status.quoteApproval) {
       getStatus(status.id, token).then(setStatus).catch(() => {})
-    }
-  }
-
-  const onRevokeQuote = async () => {
-    if (!quotedPost) return
-    try {
-      setStatus(await revokeQuote(quotedPost.id, status.id, token))
-    } catch (e) {
-      toast.error(errorMessage(e))
     }
   }
 
@@ -1000,16 +980,7 @@ export function StatusCard({
                         loaded={menuRelationships}
                       />
                     )}
-                    {(canRevokeQuote || canReport || isOwn) && <DropdownMenuSeparator />}
-                    {canRevokeQuote && (
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={() => setRevoking(true)}
-                      >
-                        <Link2Off />{' '}
-                        {t({ id: 'status.revoke_quote', defaultMessage: 'Remove my post from @{name}’s post' }, { name: status.account.username })}
-                      </DropdownMenuItem>
-                    )}
+                    {(canReport || isOwn) && <DropdownMenuSeparator />}
                     {canReport && (
                       <DropdownMenuItem
                         variant="destructive"
@@ -1289,34 +1260,9 @@ export function StatusCard({
               onVisitor={() => interactRemotely('favourite')}
               className="mt-2"
             />
-            <RemoveQuoteHint
-              canShow={canRevokeQuote && filterContext === 'notifications'}
-            />
           </div>
         </div>
       </CardContent>
-      {canRevokeQuote && (
-        <AlertDialog open={revoking} onOpenChange={setRevoking}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t({ id: 'confirmations.revoke_quote.title', defaultMessage: 'Remove post?' })}</AlertDialogTitle>
-              <AlertDialogDescription>{t({ id: 'confirmations.revoke_quote.message', defaultMessage: 'This action cannot be undone.' })}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}</AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                onClick={() => {
-                  setRevoking(false)
-                  void onRevokeQuote()
-                }}
-              >
-                {t({ id: 'confirmations.revoke_quote.confirm', defaultMessage: 'Remove post' })}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
       {confirmingBlock && (
         <AlertDialog open onOpenChange={setConfirmingBlock}>
           <AlertDialogContent>

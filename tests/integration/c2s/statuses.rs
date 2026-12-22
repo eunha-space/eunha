@@ -63,7 +63,7 @@ async fn test_get_private_status_mentioned_non_follower() {
         .api
         .get(&format!("/api/v1/statuses/{id}"), Some(&ctx.bob_token))
         .await;
-    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
 }
 
 /// GET a private status as an accepted follower → 200.
@@ -4037,7 +4037,7 @@ async fn test_batch_get_statuses_skips_invisible() {
 
 /// GET /api/v1/statuses?id[]=... includes private statuses mentioning the viewer.
 #[tokio::test]
-async fn test_batch_get_statuses_shows_private_to_mentioned() {
+async fn test_batch_get_statuses_hides_private_from_mentioned_non_follower() {
     let ctx = TestContext::new("batch-private-mention").await;
 
     let prv: Value = ctx
@@ -4068,8 +4068,8 @@ async fn test_batch_get_statuses_shows_private_to_mentioned() {
         .unwrap();
     let ids: Vec<&str> = statuses.iter().filter_map(|s| s["id"].as_str()).collect();
     assert!(
-        ids.contains(&prv_id),
-        "mentioned recipient should see private status in batch"
+        !ids.contains(&prv_id),
+        "a mention does not show a followers-only status"
     );
 }
 
@@ -5576,7 +5576,7 @@ async fn test_context_shows_private_status_to_follower() {
 
 /// Private statuses in a thread context are visible to mentioned non-followers.
 #[tokio::test]
-async fn test_context_shows_private_status_to_mentioned_non_follower() {
+async fn test_context_hides_private_status_from_mentioned_non_follower() {
     let ctx = TestContext::new("ctx-prv-mentioned").await;
 
     let public_s = ctx
@@ -5621,8 +5621,8 @@ async fn test_context_shows_private_status_to_mentioned_non_follower() {
         .collect();
 
     assert!(
-        descendant_ids.contains(&private_id),
-        "private reply should appear in context for mentioned non-follower",
+        !descendant_ids.contains(&private_id),
+        "a mention does not show a followers-only reply",
     );
 }
 
@@ -7434,6 +7434,7 @@ async fn test_update_interaction_policy() {
         Some("automatic")
     );
 
+    // And so may anyone who sees it.
     let seen_by_bob: Value = ctx
         .api
         .get(
@@ -7446,7 +7447,7 @@ async fn test_update_interaction_policy() {
         .unwrap();
     assert_eq!(
         seen_by_bob["quote_approval"]["current_user"].as_str(),
-        Some("denied")
+        Some("automatic")
     );
 
     let bad = ctx
@@ -7631,10 +7632,9 @@ async fn test_quote_quoter_blocked_quotee_returns_404() {
     assert_eq!(resp.status(), StatusCode::NOT_FOUND);
 }
 
-/// A quote still waiting for its author's consent (as one of a remote post
-/// waits) shows its state, and a `null` quoted post.
+/// A quote of a public post is shown while its author has not answered.
 #[tokio::test]
-async fn test_pending_quote_is_null_in_response() {
+async fn test_pending_quote_is_shown_in_response() {
     let ctx = TestContext::new("quote-pending").await;
     let original: Value = ctx
         .api
@@ -7680,12 +7680,8 @@ async fn test_pending_quote_is_null_in_response() {
         !quote["quote"].is_null(),
         "pending quote must appear in the response"
     );
-    // `REST::QuoteSerializer` writes `quoted_status` even when it is nil.
-    assert_eq!(
-        quote["quote"],
-        json!({"state": "pending", "quoted_status": null}),
-        "pending quote must not embed quoted_status"
-    );
+    assert_eq!(quote["quote"]["state"], "accepted");
+    assert_eq!(quote["quote"]["quoted_status"]["id"], original["id"]);
 }
 
 /// GET /api/v1/statuses/:id/quotes does not return pending quotes.
@@ -7888,14 +7884,19 @@ async fn test_get_quotes_private_visibility_rules() {
         .await;
     let original_id = original["id"].as_str().unwrap();
 
-    // Bob quotes with private visibility (accepted because original is public)
+    // Bob quotes with private visibility.
     ctx.api.post_json(
         "/api/v1/statuses",
         Some(&ctx.bob_token),
         &json!({"status": "private quote", "quoted_status_id": original_id, "visibility": "private"}),
     ).await;
+    // As a quote accepted before eunha kept these to followers would be.
+    sqlx::query("UPDATE quotes SET state = 1")
+        .execute(&ctx.db)
+        .await
+        .unwrap();
 
-    // Alice owns the quoted post so she CAN see Bob's private quote
+    // Alice owns the quoted post, but does not follow bob.
     let quotes_alice: Value = ctx
         .api
         .get(
@@ -7908,8 +7909,8 @@ async fn test_get_quotes_private_visibility_rules() {
         .unwrap();
     assert_eq!(
         quotes_alice.as_array().unwrap().len(),
-        1,
-        "owner of quoted post should see private quoting posts"
+        0,
+        "the quoted author must follow to see a private quoting post"
     );
 
     // Bob sees his own private quote: `StatusFilter#filtered?` never hides
@@ -7946,51 +7947,10 @@ async fn test_get_quotes_private_visibility_rules() {
     );
 }
 
-/// POST /api/v1/statuses/:status_id/quotes/:id/revoke — success case.
+/// POST /api/v1/statuses/:status_id/quotes/:id/revoke is no one's to do, and
+/// the quote stays.
 #[tokio::test]
-async fn test_revoke_quote_success() {
-    let ctx = TestContext::new("quote-revoke-success").await;
-
-    let original = ctx
-        .api
-        .post_status(&ctx.alice_token, "alice's original", "public")
-        .await;
-    let original_id = original["id"].as_str().unwrap();
-
-    let quote: Value = ctx.api.post_json(
-        "/api/v1/statuses",
-        Some(&ctx.bob_token),
-        &json!({"status": "bob's quote", "quoted_status_id": original_id, "visibility": "public"}),
-    ).await.json().await.unwrap();
-    let quote_status_id = quote["id"].as_str().unwrap();
-
-    // Alice (quoted post author) revokes the quote
-    let resp = ctx
-        .api
-        .post_json(
-            &format!("/api/v1/statuses/{original_id}/quotes/{quote_status_id}/revoke"),
-            Some(&ctx.alice_token),
-            &json!({}),
-        )
-        .await;
-    assert_eq!(resp.status(), StatusCode::OK);
-    let body: Value = resp.json().await.unwrap();
-    assert_eq!(body["id"].as_str(), Some(quote_status_id));
-    // After revoke the quote field must be present with state "revoked"
-    assert!(
-        !body["quote"].is_null(),
-        "quote must be present after revoke"
-    );
-    assert_eq!(
-        body["quote"]["state"].as_str(),
-        Some("revoked"),
-        "quote state must be 'revoked' after revocation"
-    );
-}
-
-/// POST revoke by wrong user (not the quoted post author) returns 403.
-#[tokio::test]
-async fn test_revoke_quote_wrong_user_returns_403() {
+async fn test_revoke_quote_returns_403() {
     let ctx = TestContext::new("quote-revoke-403").await;
 
     let original = ctx
@@ -8006,16 +7966,29 @@ async fn test_revoke_quote_wrong_user_returns_403() {
     ).await.json().await.unwrap();
     let quote_status_id = quote["id"].as_str().unwrap();
 
-    // Bob tries to revoke his own quote — only Alice (the quoted author) can do this
-    let resp = ctx
+    for token in [&ctx.alice_token, &ctx.bob_token] {
+        let resp = ctx
+            .api
+            .post_json(
+                &format!("/api/v1/statuses/{original_id}/quotes/{quote_status_id}/revoke"),
+                Some(token),
+                &json!({}),
+            )
+            .await;
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    }
+    let after: Value = ctx
         .api
-        .post_json(
-            &format!("/api/v1/statuses/{original_id}/quotes/{quote_status_id}/revoke"),
+        .get(
+            &format!("/api/v1/statuses/{quote_status_id}"),
             Some(&ctx.bob_token),
-            &json!({}),
         )
-        .await;
-    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(after["quote"]["state"], "accepted");
+    assert_eq!(after["quote"]["quoted_status"]["id"], original["id"]);
 }
 
 /// POST revoke without a token returns 401.
@@ -8648,12 +8621,15 @@ async fn test_nested_quote_follows_the_quote_rules() {
     set("UPDATE quotes SET state = 0 WHERE status_id = $1").await;
     assert_eq!(
         nested("alice").await,
-        json!({"state": "pending", "quoted_status_id": null})
+        json!({"state": "accepted", "quoted_status_id": original})
     );
 
-    // `acceptable?`: a legacy quote that was never accepted is not shown.
+    // A legacy quote is shown like any other, though never accepted.
     set("UPDATE quotes SET legacy = true WHERE status_id = $1").await;
-    assert_eq!(nested("alice").await, Value::Null);
+    assert_eq!(
+        nested("alice").await,
+        json!({"state": "accepted", "quoted_status_id": original})
+    );
 
     set(
         "UPDATE quotes SET legacy = false, state = 1, quoted_status_id = NULL WHERE status_id = $1",
@@ -8899,7 +8875,7 @@ async fn test_deleted_quote_post_shows_its_quote_as_source() {
     let deleted: Value = resp.json().await.unwrap();
     assert_eq!(deleted["text"], "bob quotes alice", "{deleted}");
     assert!(deleted.get("content").is_none(), "{deleted}");
-    assert_eq!(deleted["quote"]["state"], "pending", "{deleted}");
+    assert_eq!(deleted["quote"]["state"], "accepted", "{deleted}");
     let quoted = &deleted["quote"]["quoted_status"];
     assert_eq!(quoted["id"].as_str(), Some(inner.as_str()), "{deleted}");
     assert_eq!(quoted["text"], "alice quotes herself", "{deleted}");

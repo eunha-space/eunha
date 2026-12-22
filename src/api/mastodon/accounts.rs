@@ -445,6 +445,7 @@ pub async fn get_account_statuses(
                    OR ($7::boolean AND visibility = 2)
                    OR (
                      NOT $8::boolean
+                     AND visibility <> 2
                      AND EXISTS (SELECT 1 FROM mentions
                                  WHERE status_id = statuses.id AND account_id = $5)
                    )

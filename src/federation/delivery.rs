@@ -660,20 +660,28 @@ pub async fn status_reach_inboxes(
     let rows: Vec<String> = sqlx::query_scalar!(
         r#"
         SELECT DISTINCT inbox AS "inbox!" FROM (
-            -- mentioned accounts (non-reblog statuses only)
+            -- mentioned accounts (non-reblog statuses only). A followers-only
+            -- post goes to followers alone, below; only its deletion goes to
+            -- whoever it mentions, who may have been sent it once
             SELECT CASE WHEN a.shared_inbox_url <> '' THEN a.shared_inbox_url ELSE a.inbox_url END AS inbox
             FROM mentions m JOIN accounts a ON a.id = m.account_id
-            WHERE $8::bigint IS NULL AND m.status_id = $1 AND a.domain IS NOT NULL AND a.protocol = 1 AND ($5::bool OR (a.suspended_at IS NULL AND a.requested_deletion_at IS NULL))
+            WHERE $8::bigint IS NULL AND m.status_id = $1
+              AND ($5::bool OR NOT EXISTS (SELECT 1 FROM statuses s WHERE s.id = $1 AND s.visibility = 2))
+              AND a.domain IS NOT NULL AND a.protocol = 1 AND ($5::bool OR (a.suspended_at IS NULL AND a.requested_deletion_at IS NULL))
             UNION
             -- replied-to author (distributable only)
             SELECT CASE WHEN a.shared_inbox_url <> '' THEN a.shared_inbox_url ELSE a.inbox_url END
             FROM accounts a
             WHERE $8::bigint IS NULL AND $4::bool AND a.id = $3 AND a.domain IS NOT NULL AND a.protocol = 1 AND ($5::bool OR (a.suspended_at IS NULL AND a.requested_deletion_at IS NULL))
             UNION
-            -- quoted author
+            -- quoted author, but never of a followers-only post, save to take
+            -- back one they were once sent
             SELECT CASE WHEN a.shared_inbox_url <> '' THEN a.shared_inbox_url ELSE a.inbox_url END
             FROM quotes q JOIN accounts a ON a.id = q.quoted_account_id
-            WHERE $8::bigint IS NULL AND q.status_id = $1 AND a.domain IS NOT NULL AND a.protocol = 1 AND ($5::bool OR (a.suspended_at IS NULL AND a.requested_deletion_at IS NULL))
+            WHERE $8::bigint IS NULL AND q.status_id = $1
+              AND (NOT EXISTS (SELECT 1 FROM statuses s WHERE s.id = $1 AND s.visibility = 2)
+                   OR ($5::bool AND q.activity_uri IS NOT NULL))
+              AND a.domain IS NOT NULL AND a.protocol = 1 AND ($5::bool OR (a.suspended_at IS NULL AND a.requested_deletion_at IS NULL))
             UNION
             -- interactors (distributable or unsafe)
             SELECT CASE WHEN a.shared_inbox_url <> '' THEN a.shared_inbox_url ELSE a.inbox_url END

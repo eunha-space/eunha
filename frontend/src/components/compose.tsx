@@ -33,20 +33,7 @@ import { useReadingPreferences } from '../reading-preferences.ts'
 import { EmojiPicker, type PickedEmoji } from '@/components/emoji-picker.tsx'
 import type { AnyEmoji } from '@/lib/emoji-search.ts'
 import { DisplayName } from '@/components/emoji.tsx'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { Checkbox } from '@/components/ui/checkbox.tsx'
-import { Label } from '@/components/ui/label.tsx'
-import { dismiss, isDismissed } from '@/lib/dismissed.ts'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
@@ -67,8 +54,6 @@ import { fullAcct, handle } from '@/lib/handle.ts'
 
 const MAX_ATTACHMENTS = 4
 
-// Mastodon's `PRIVATE_QUOTE_MODAL_ID`.
-const PRIVATE_QUOTE_NOTIFY = 'quote/private_notify'
 
 // A suggested account's avatar: still until hovered, unless GIFs auto-play.
 function SuggestionAvatar({ account }: { account: mastodon.v1.Account }) {
@@ -226,8 +211,6 @@ export function Compose({
   const navigate = useNavigate()
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [confirmingPrivateQuote, setConfirmingPrivateQuote] = useState(false)
-  const [privateQuoteDismissed, setPrivateQuoteDismissed] = useState(false)
   const [warningOpen, setWarningOpen] = useState(false)
   const [warning, setWarning] = useState('')
   const [sensitive, setSensitive] = useState<boolean>()
@@ -417,21 +400,8 @@ export function Compose({
     ((warningOpen ? warning : '') + text).trim().length > 0 || attachments.length > 0
   const submittable = canPost && !uploading
 
-  // Mastodon's `CONFIRM_PRIVATE_QUOTE_NOTIFY`: a followers-only post that
-  // quotes someone else is shown to them, and to whoever it mentions, so it
-  // asks first, unless told not to again.
-  const asksBeforePrivateQuote =
-    !!quoteOf &&
-    visibility === 'private' &&
-    quoteOf.account.id !== getMeId() &&
-    !isDismissed(PRIVATE_QUOTE_NOTIFY)
-
-  const submit = async (confirmed = false) => {
+  const submit = async () => {
     if (!submittable || busy) return
-    if (asksBeforePrivateQuote && !confirmed) {
-      setConfirmingPrivateQuote(true)
-      return
-    }
     setBusy(true)
     setError(null)
     try {
@@ -888,35 +858,6 @@ export function Compose({
             </Button>
           </div>
         </div>
-        <AlertDialog open={confirmingPrivateQuote} onOpenChange={setConfirmingPrivateQuote}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t({ id: 'confirmations.private_quote_notify.title', defaultMessage: 'Share with followers and mentioned users?' })}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t({ id: 'confirmations.private_quote_notify.message', defaultMessage: 'The person you are quoting and other mentions will be notified and will be able to view your post, even if they\'\'re not following you.' })}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <Label className="text-sm font-normal">
-              <Checkbox
-                checked={privateQuoteDismissed}
-                onCheckedChange={setPrivateQuoteDismissed}
-              />
-              {t({ id: 'confirmations.private_quote_notify.do_not_show_again', defaultMessage: 'Don\'\'t show me this message again' })}
-            </Label>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t({ id: 'confirmations.private_quote_notify.cancel', defaultMessage: 'Back to editing' })}</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  setConfirmingPrivateQuote(false)
-                  if (privateQuoteDismissed) dismiss(PRIVATE_QUOTE_NOTIFY)
-                  void submit(true)
-                }}
-              >
-                {t({ id: 'confirmations.private_quote_notify.confirm', defaultMessage: 'Publish post' })}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
     </CardContent>
   )
 

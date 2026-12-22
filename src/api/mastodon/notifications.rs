@@ -246,7 +246,17 @@ async fn batch_notification_status_ids(
            LEFT JOIN polls      p ON p.id = n.activity_id AND n.activity_type = 'Poll'
            LEFT JOIN quotes     q ON q.id = n.activity_id AND n.activity_type = 'Quote'
            WHERE n.id = ANY($1::bigint[])
-             AND n.activity_id IS NOT NULL"#,
+             AND n.activity_id IS NOT NULL
+             -- Nothing of a followers-only post to who does not follow its author.
+             AND NOT EXISTS (
+               SELECT 1 FROM statuses ps
+               WHERE ps.id = COALESCE(m.status_id, f.status_id, p.status_id, q.status_id,
+                                      st.reblog_of_id,
+                                      CASE WHEN n.activity_type = 'Status' THEN n.activity_id END)
+                 AND ps.visibility = 2 AND ps.account_id <> n.account_id
+                 AND NOT EXISTS (SELECT 1 FROM follows pf
+                                 WHERE pf.account_id = n.account_id
+                                   AND pf.target_account_id = ps.account_id))"#,
         notification_ids,
     )
     .fetch_all(&state.db)
@@ -281,7 +291,8 @@ fn excluded_visibilities(qs: Option<&str>) -> Option<Vec<i32>> {
 }
 
 /// The SQL that keeps a notification out under [`excluded_visibilities`],
-/// bound as `$n` (`int[]`) on `notifications n`.
+/// bound as `$n` (`int[]`) on `notifications n`, and any about a
+/// followers-only post of someone the recipient does not follow.
 macro_rules! not_excluded_visibility {
     ($n:literal) => {
         concat!(
@@ -292,7 +303,19 @@ macro_rules! not_excluded_visibility {
                  WHERE n.activity_type = 'Mention' AND em.id = n.activity_id
                    AND es.visibility = ANY($",
             $n,
-            "::int[])))"
+            "::int[])))
+               AND NOT EXISTS (
+                 SELECT 1 FROM statuses ps
+                 WHERE ps.id = CASE n.activity_type
+                         WHEN 'Mention' THEN (SELECT status_id FROM mentions WHERE id = n.activity_id)
+                         WHEN 'Quote' THEN (SELECT status_id FROM quotes WHERE id = n.activity_id)
+                         WHEN 'Poll' THEN (SELECT status_id FROM polls WHERE id = n.activity_id)
+                         WHEN 'Status' THEN CASE WHEN n.type <> 'reblog' THEN n.activity_id END
+                       END
+                   AND ps.visibility = 2 AND ps.account_id <> n.account_id
+                   AND NOT EXISTS (SELECT 1 FROM follows pf
+                                   WHERE pf.account_id = n.account_id
+                                     AND pf.target_account_id = ps.account_id))"
         )
     };
 }
@@ -2199,8 +2222,12 @@ pub async fn get_notification_requests(
              sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
              account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
              trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-             FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
+             FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL
+               AND (visibility <> 2 OR account_id = $2 OR EXISTS (
+                     SELECT 1 FROM follows f
+                     WHERE f.account_id = $2 AND f.target_account_id = statuses.account_id))",
             &last_status_ids,
+            auth.account_id,
         )
         .fetch_all(&state.db)
         .await?;
@@ -2729,8 +2756,12 @@ async fn fetch_last_status(
          visibility, spoiler_text, reply, language, conversation_id, local, account_id,
          application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
          ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-         FROM statuses WHERE id = $1 AND deleted_at IS NULL",
+         FROM statuses WHERE id = $1 AND deleted_at IS NULL
+               AND (visibility <> 2 OR account_id = $2 OR EXISTS (
+                     SELECT 1 FROM follows f
+                     WHERE f.account_id = $2 AND f.target_account_id = statuses.account_id))",
         status_id,
+        viewer_id,
     )
     .fetch_optional(&state.db)
     .await

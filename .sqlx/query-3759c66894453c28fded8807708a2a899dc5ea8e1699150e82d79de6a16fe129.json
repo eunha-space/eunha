@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT\n             s.id, s.uri, s.text, s.created_at, s.updated_at, s.in_reply_to_id, s.reblog_of_id,\n             s.url, s.sensitive, s.visibility, s.spoiler_text, s.reply, s.language,\n             s.conversation_id, s.local, s.account_id, s.application_id,\n             s.in_reply_to_account_id, s.poll_id, s.deleted_at, s.edited_at, s.trendable,\n             s.ordered_media_attachment_ids, s.fetched_replies_at, s.quote_approval_policy\n          FROM statuses s JOIN accounts a ON a.id = s.account_id\n           WHERE s.id = ANY($1) AND s.deleted_at IS NULL\n             AND (s.account_id = $2 OR (\n               a.suspended_at IS NULL AND a.requested_deletion_at IS NULL\n               AND (CASE\n                 WHEN s.visibility IN (3, 4) THEN\n                   EXISTS (SELECT 1 FROM mentions m WHERE m.status_id = s.id AND m.account_id = $2)\n                 WHEN s.visibility = 2 THEN\n                   EXISTS (SELECT 1 FROM follows f\n                           WHERE f.account_id = $2 AND f.target_account_id = s.account_id)\n                   OR EXISTS (SELECT 1 FROM mentions m WHERE m.status_id = s.id AND m.account_id = $2)\n                 ELSE NOT EXISTS (SELECT 1 FROM blocks b\n                                  WHERE b.account_id = s.account_id AND b.target_account_id = $2)\n               END)\n               AND NOT EXISTS (SELECT 1 FROM blocks b\n                               WHERE b.account_id = $2 AND b.target_account_id = s.account_id)\n               AND NOT (a.domain IS NOT NULL AND EXISTS (\n                 SELECT 1 FROM account_domain_blocks d WHERE d.account_id = $2 AND d.domain = a.domain))\n               AND NOT EXISTS (SELECT 1 FROM mutes mu\n                               WHERE mu.account_id = $2 AND mu.target_account_id = s.account_id)\n               AND NOT (a.silenced_at IS NOT NULL AND NOT EXISTS (\n                 SELECT 1 FROM follows f WHERE f.account_id = $2 AND f.target_account_id = s.account_id))\n             ))",
+  "query": "SELECT\n         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,\n         visibility, spoiler_text, reply, language, conversation_id, local, account_id,\n         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,\n         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy\n         FROM statuses WHERE id = $1 AND deleted_at IS NULL\n               AND (visibility <> 2 OR account_id = $2 OR EXISTS (\n                     SELECT 1 FROM follows f\n                     WHERE f.account_id = $2 AND f.target_account_id = statuses.account_id))",
   "describe": {
     "columns": [
       {
@@ -281,7 +281,7 @@
     ],
     "parameters": {
       "Left": [
-        "Int8Array",
+        "Int8",
         "Int8"
       ]
     },
@@ -313,5 +313,5 @@
       false
     ]
   },
-  "hash": "5b11e5e86cff4b66782ec33b3bc312ffd361a4a47fa8a7d919746d25df6912bd"
+  "hash": "3759c66894453c28fded8807708a2a899dc5ea8e1699150e82d79de6a16fe129"
 }

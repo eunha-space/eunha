@@ -186,7 +186,8 @@ async fn reported_status_ids(
                        s.visibility IN (0, 1)
                        OR (s.visibility = 2 AND EXISTS (
                              SELECT 1 FROM follows f WHERE f.account_id = $2 AND f.target_account_id = $1))
-                       OR EXISTS (SELECT 1 FROM mentions m WHERE m.status_id = s.id AND m.account_id = $2)
+                       OR (s.visibility <> 2 AND EXISTS (
+                             SELECT 1 FROM mentions m WHERE m.status_id = s.id AND m.account_id = $2))
                      )
                    )
                  )

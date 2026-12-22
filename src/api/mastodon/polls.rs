@@ -473,7 +473,10 @@ pub(crate) async fn federate_poll_update(state: &AppState, status_id: i64) -> an
                          THEN a.shared_inbox_url ELSE a.inbox_url END AS inbox
                FROM mentions m
                JOIN accounts a ON a.id = m.account_id
+               JOIN statuses s ON s.id = m.status_id
               WHERE m.status_id = $1 AND a.domain IS NOT NULL AND a.protocol = 1 AND a.inbox_url <> ''
+                AND (s.visibility <> 2 OR EXISTS (
+                      SELECT 1 FROM follows f WHERE f.account_id = a.id AND f.target_account_id = s.account_id))
              UNION
              SELECT CASE WHEN a.shared_inbox_url IS NOT NULL AND a.shared_inbox_url <> ''
                          THEN a.shared_inbox_url ELSE a.inbox_url END AS inbox
@@ -486,7 +489,10 @@ pub(crate) async fn federate_poll_update(state: &AppState, status_id: i64) -> an
                FROM poll_votes pv
                JOIN polls p ON p.id = pv.poll_id
                JOIN accounts a ON a.id = pv.account_id
+               JOIN statuses s ON s.id = p.status_id
               WHERE p.status_id = $1 AND a.domain IS NOT NULL AND a.protocol = 1 AND a.inbox_url <> ''
+                AND (s.visibility <> 2 OR EXISTS (
+                      SELECT 1 FROM follows f WHERE f.account_id = a.id AND f.target_account_id = s.account_id))
            ) recipients
            WHERE inbox IS NOT NULL AND inbox <> ''"#,
         status_id,

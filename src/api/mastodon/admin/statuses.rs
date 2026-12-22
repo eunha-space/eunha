@@ -243,8 +243,8 @@ async fn allowed_status_ids(
                  (s.visibility IN (0, 1)
                   OR (s.visibility = 2 AND EXISTS (
                         SELECT 1 FROM follows f WHERE f.account_id = $2 AND f.target_account_id = $1))
-                  OR EXISTS (
-                        SELECT 1 FROM mentions m WHERE m.status_id = s.id AND m.account_id = $2))
+                  OR (s.visibility <> 2 AND EXISTS (
+                        SELECT 1 FROM mentions m WHERE m.status_id = s.id AND m.account_id = $2)))
                  AND (s.reblog_of_id IS NULL OR (
                    (ra.domain IS NULL OR ra.domain NOT IN (
                       SELECT domain FROM account_domain_blocks WHERE account_id = $2))

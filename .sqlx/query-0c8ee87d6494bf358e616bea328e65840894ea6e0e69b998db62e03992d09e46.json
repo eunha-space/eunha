@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT b.id AS sort_id, b.status_id FROM bookmarks b\n               JOIN statuses s ON s.id = b.status_id\n               WHERE b.account_id = $1\n                 AND s.deleted_at IS NULL\n                 AND ($2::bigint IS NULL OR b.id < $2)\n                 AND ($3::bigint IS NULL OR b.id > $3)\n               ORDER BY b.id DESC LIMIT $4",
+  "query": "SELECT b.id AS sort_id, b.status_id FROM bookmarks b\n               JOIN statuses s ON s.id = b.status_id\n               WHERE b.account_id = $1\n                 AND s.deleted_at IS NULL\n                 -- Followers-only: for those who still follow its author.\n                 AND (s.visibility <> 2 OR s.account_id = $1 OR EXISTS (\n                       SELECT 1 FROM follows fo WHERE fo.account_id = $1 AND fo.target_account_id = s.account_id))\n                 AND ($2::bigint IS NULL OR b.id > $2)\n               ORDER BY b.id ASC LIMIT $3",
   "describe": {
     "columns": [
       {
@@ -30,7 +30,6 @@
       "Left": [
         "Int8",
         "Int8",
-        "Int8",
         "Int8"
       ]
     },
@@ -39,5 +38,5 @@
       false
     ]
   },
-  "hash": "aec80f6127461ce302d0519dce9a58b4fea608a84f3d74438300c007edb0e498"
+  "hash": "0c8ee87d6494bf358e616bea328e65840894ea6e0e69b998db62e03992d09e46"
 }

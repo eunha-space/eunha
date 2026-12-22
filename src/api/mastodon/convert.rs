@@ -906,9 +906,19 @@ fn build_quote_approval(
             .map(str::to_owned)
             .collect()
     };
+    // Anyone signed in may quote a public or unlisted post, whatever its
+    // author's policy (`public-posts-quoted-without-approval`). Otherwise
     // `quote_policy_for_account`: no one to ask, a direct post or a reblog is
     // `denied`.
     let current_user = match viewer {
+        Some(_)
+            if matches!(
+                s.visibility,
+                crate::db::models::vis::PUBLIC | crate::db::models::vis::UNLISTED
+            ) && s.reblog_of_id.is_none() =>
+        {
+            quote_policy::ForAccount::Automatic
+        }
         Some(ctx) if s.visibility != crate::db::models::vis::DIRECT && s.reblog_of_id.is_none() => {
             quote_policy::for_account(
                 policy,

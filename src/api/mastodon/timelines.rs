@@ -365,7 +365,7 @@ pub async fn home_timeline(
         )
         .await?
     } else {
-        feed_statuses(&state, &ids).await?
+        feed_statuses(&state, &ids, auth.account_id).await?
     };
 
     let mut resp =
@@ -389,7 +389,7 @@ pub async fn home_timeline(
 /// over, and as the home and list timelines then render them: what is kept
 /// (`Status.kept`), newest first (`recent`), with no filter of its own — what
 /// a feed may hold was decided as it was written.
-async fn feed_statuses(state: &AppState, ids: &[i64]) -> AppResult<Vec<DbStatus>> {
+async fn feed_statuses(state: &AppState, ids: &[i64], viewer_id: i64) -> AppResult<Vec<DbStatus>> {
     if ids.is_empty() {
         return Ok(vec![]);
     }
@@ -400,8 +400,14 @@ async fn feed_statuses(state: &AppState, ids: &[i64]) -> AppResult<Vec<DbStatus>
          visibility, spoiler_text, reply, language, conversation_id, local, account_id,
          application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
          ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-         FROM statuses WHERE id = ANY($1) AND deleted_at IS NULL ORDER BY id DESC",
+         FROM statuses WHERE id = ANY($1) AND deleted_at IS NULL
+           -- A feed may still hold what its owner no longer follows.
+           AND (visibility <> 2 OR account_id = $2 OR EXISTS (
+                 SELECT 1 FROM follows fo
+                 WHERE fo.account_id = $2 AND fo.target_account_id = statuses.account_id))
+         ORDER BY id DESC",
         ids,
+        viewer_id,
     )
     .fetch_all(&state.db)
     .await?)
@@ -433,6 +439,9 @@ async fn filtered_feed_statuses(
              SELECT * FROM statuses s
              WHERE s.id = ANY($1) AND s.deleted_at IS NULL
                AND (NOT $2 OR s.visibility <> 3)
+               AND (s.visibility <> 2 OR s.account_id = $6 OR EXISTS (
+                     SELECT 1 FROM follows fo
+                     WHERE fo.account_id = $6 AND fo.target_account_id = s.account_id))
                AND (NOT $3 OR s.reblog_of_id IS NULL)
                AND (NOT $4 OR NOT EXISTS (SELECT 1 FROM quotes q WHERE q.status_id = s.id))
                AND (NOT $5 OR s.in_reply_to_id IS NULL OR s.in_reply_to_id = $6)
@@ -489,7 +498,7 @@ pub async fn list_timeline(
         limit as isize,
     )
     .await;
-    let statuses = feed_statuses(&state, &ids).await?;
+    let statuses = feed_statuses(&state, &ids, auth.account_id).await?;
 
     render_timeline(&state, &req_headers, &uri, statuses, Some(auth.account_id)).await
 }

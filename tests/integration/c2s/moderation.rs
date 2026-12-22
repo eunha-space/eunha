@@ -1487,7 +1487,8 @@ async fn test_quote_policy_bitmap() {
             .status()
         }
     };
-    assert_eq!(quote(ctx.bob_token.clone()).await, StatusCode::NOT_FOUND);
+    // The policy is kept for other servers; it stops no one here.
+    assert_eq!(quote(ctx.bob_token.clone()).await, StatusCode::OK);
     ctx.api.follow(&ctx.bob_token, &ctx.alice_id).await;
     assert_eq!(quote(ctx.bob_token.clone()).await, StatusCode::OK);
 }

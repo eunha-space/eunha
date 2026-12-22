@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.account_id FROM mentions m JOIN accounts a ON a.id = m.account_id\n               JOIN statuses s ON s.id = m.status_id\n               WHERE m.status_id = $1 AND NOT m.silent AND a.domain IS NULL\n                 AND (s.visibility <> 2 OR EXISTS (\n                       SELECT 1 FROM follows f\n                       WHERE f.account_id = m.account_id AND f.target_account_id = s.account_id))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "account_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "mentions",
+            "name": "account_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9d8869a85062be91400a25c921b1c93e505f72b9b53a6dac6ef94304835bc684"
+}

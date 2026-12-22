@@ -52,16 +52,17 @@ so is anything delivered to a local account's own inbox, whose owner eunha
 remembers on the job (Mastodon's `delivered_to_account_id`).
 
 Every account already known in the audience, and the owner of the inbox it
-was delivered to, can read the status (`process_audience`). Those it tags
-are mentioned; the others are mentioned silently, and a direct message with
-a silent mention becomes **limited** (`visibility = 4`), which the API shows
-as `private`. A limited status is shown only to its author and the accounts
-it mentions, and is never boosted. A local account the status tags but does
-not address is mentioned, but its notification is decided as if the sender
-were limited (`silenced_account_ids`), so a policy that filters or drops
-limited accounts applies. Only tagged mentions notify, and a mention
-notification is about the `Mention` (`activity_type` `Mention`), as
-Mastodon's are.
+was delivered to, can read the status (`process_audience`), unless it is
+followers-only, which [followers alone](./statuses.md#followers-only-posts)
+can. Those it tags are mentioned; the others are mentioned silently, and a
+direct message with a silent mention becomes **limited** (`visibility = 4`),
+which the API shows as `private`. A limited status is shown only to its author
+and the accounts it mentions, and is never boosted. A local account the status
+tags but does not address is mentioned, but its notification is decided as if
+the sender were limited (`silenced_account_ids`), so a policy that filters or
+drops limited accounts applies. Only tagged mentions notify, and a mention
+notification is about the `Mention` (`activity_type` `Mention`), as Mastodon's
+are.
 
 A direct message goes into its author's conversations, whether the author
 is local or remote (`deliver_to_conversation!`), and into those of each

@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT n.id AS \"id!\",\n               CASE n.activity_type\n                   -- `status&.reblog` for a boost, the boost being the activity.\n                   WHEN 'Status'    THEN CASE WHEN n.\"type\" = 'reblog' THEN st.reblog_of_id ELSE n.activity_id END\n                   WHEN 'Mention'   THEN m.status_id\n                   WHEN 'Favourite' THEN f.status_id\n                   WHEN 'Poll'      THEN p.status_id\n                   WHEN 'Quote'     THEN q.status_id\n                   ELSE NULL\n               END AS \"status_id: i64\"\n           FROM notifications n\n           LEFT JOIN statuses  st ON st.id = n.activity_id AND n.activity_type = 'Status' AND n.\"type\" = 'reblog'\n           LEFT JOIN mentions   m ON m.id = n.activity_id AND n.activity_type = 'Mention'\n           LEFT JOIN favourites f ON f.id = n.activity_id AND n.activity_type = 'Favourite'\n           LEFT JOIN polls      p ON p.id = n.activity_id AND n.activity_type = 'Poll'\n           LEFT JOIN quotes     q ON q.id = n.activity_id AND n.activity_type = 'Quote'\n           WHERE n.id = ANY($1::bigint[])\n             AND n.activity_id IS NOT NULL\n             -- Nothing of a followers-only post to who does not follow its author.\n             AND NOT EXISTS (\n               SELECT 1 FROM statuses ps\n               WHERE ps.id = COALESCE(m.status_id, f.status_id, p.status_id, q.status_id,\n                                      st.reblog_of_id,\n                                      CASE WHEN n.activity_type = 'Status' THEN n.activity_id END)\n                 AND ps.visibility = 2 AND ps.account_id <> n.account_id\n                 AND NOT EXISTS (SELECT 1 FROM follows pf\n                                 WHERE pf.account_id = n.account_id\n                                   AND pf.target_account_id = ps.account_id))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "notifications",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "status_id: i64",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "46f4cfe6669da7e3872ee1e60d4104b4c2043ccd328b04a7eb60cc8adba317f2"
+}

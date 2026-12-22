@@ -456,19 +456,8 @@ pub async fn get_status(
             } else {
                 false
             };
-            let is_mentioned = if let Some(vid) = viewer_id {
-                sqlx::query_scalar!(
-                    "SELECT 1 as e FROM mentions WHERE status_id = $1 AND account_id = $2",
-                    id,
-                    vid,
-                )
-                .fetch_optional(&state.db)
-                .await?
-                .is_some()
-            } else {
-                false
-            };
-            if !is_author && !is_follower && !is_mentioned {
+            // Being mentioned is not enough: followers only.
+            if !is_author && !is_follower {
                 return Err(AppError::NotFound);
             }
         }
@@ -1794,6 +1783,8 @@ pub(crate) async fn check_status_visible(
     let shown = match status.visibility {
         // `requires_mention?`.
         vis::DIRECT | vis::LIMITED => owned || mention_exists().await?,
+        // Followers alone, whoever it mentions (the
+        // `followers-only-posts-followers-alone` divergence).
         vis::PRIVATE => {
             owned
                 || sqlx::query_scalar!(
@@ -1805,7 +1796,6 @@ pub(crate) async fn check_status_visible(
                 )
                 .fetch_one(&state.db)
                 .await?
-                || mention_exists().await?
         }
         // `!author_blocking?`.
         _ => {
@@ -2411,8 +2401,8 @@ pub async fn store_status_mentions(
     }
     // A mention the text no longer makes is kept, silently: withdrawing
     // access from someone who was already notified would confuse more than
-    // it helps, so whoever an edit stops mentioning can still see a private
-    // or direct post. (One already silent, which `Quote#ensure_quoted_access`
+    // it helps, so whoever an edit stops mentioning can still see a direct
+    // post. (One already silent, which `Quote#ensure_quoted_access`
     // made, stays as it is.)
     sqlx::query!(
         r#"UPDATE mentions SET silent = true

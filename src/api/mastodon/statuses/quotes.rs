@@ -71,8 +71,13 @@ pub async fn get_status_quotes(
              sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
              account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
              trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-             FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
+             FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL
+               -- Followers-only: to followers alone, the quoted author too.
+               AND (visibility <> 2 OR account_id = $2 OR EXISTS (
+                     SELECT 1 FROM follows f
+                     WHERE f.account_id = $2 AND f.target_account_id = statuses.account_id))",
             &status_ids,
+            viewer_id,
         )
         .fetch_all(&state.db)
         .await?
@@ -128,56 +133,17 @@ pub async fn get_status_quotes(
 
 // ── POST /api/v1/statuses/:status_id/quotes/:id/revoke ────────────────────
 
-/// `Api::V1::Statuses::QuotesController#revoke`: the quoted author takes back
-/// a quote of their post (`RevokeQuoteService`).
+/// `Api::V1::Statuses::QuotesController#revoke`, refused to everyone: a public
+/// post is quoted without its author's approval, and they cannot take it out
+/// of someone else's afterwards (the `public-posts-quoted-without-approval`
+/// divergence). An app that offers it is told so, whatever quote it names.
 pub async fn revoke_quote(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    Path((quoted_status_id, quoting_status_id)): Path<(i64, i64)>,
-) -> AppResult<impl axum::response::IntoResponse> {
+    Path((quoted_status_id, _quoting_status_id)): Path<(i64, i64)>,
+) -> AppResult<Json<serde_json::Value>> {
     auth.require_scope("write:statuses")?;
-
-    // `set_status`: the quoted status, as `StatusPolicy#show?` lets the
-    // caller see it.
     let (quoted_status, _) = fetch_status_with_account(&state, quoted_status_id).await?;
     check_status_visible(&state, &quoted_status, auth.account_id).await?;
-
-    // `set_quote`: `@status.quotes.find_by!(status_id:)`, in whatever state.
-    // A deleted quoting status's quote went with it.
-    let quote = sqlx::query_scalar!(
-        r#"SELECT q.id FROM quotes q JOIN statuses s ON s.id = q.status_id
-           WHERE q.quoted_status_id = $1 AND q.status_id = $2 AND s.deleted_at IS NULL"#,
-        quoted_status_id,
-        quoting_status_id,
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(AppError::NotFound)?;
-    let quote = crate::quotes::find(&state.db, quote)
-        .await?
-        .ok_or(AppError::NotFound)?;
-
-    // `QuotePolicy#revoke?`
-    if quote.quoted_account_id.is_none() || quote.quoted_account_id != Some(auth.account_id) {
-        return Err(AppError::Forbidden);
-    }
-
-    crate::quotes::revoke(&state, &quote, false).await?;
-
-    let quoting_status = sqlx::query_as!(
-        DbStatus,
-        "SELECT
-         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
-         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
-         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
-         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-         FROM statuses WHERE id = $1 AND deleted_at IS NULL",
-        quoting_status_id,
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(AppError::NotFound)?;
-    Ok(Json(
-        serialize_status_for_viewer(&state, &quoting_status, auth.account_id).await?,
-    ))
+    Err(AppError::Forbidden)
 }

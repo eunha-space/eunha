@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                 SELECT 1 FROM statuses s\n                 WHERE s.id = $1 AND s.visibility = 2 AND s.account_id <> $2\n                   AND NOT EXISTS (SELECT 1 FROM follows f\n                                   WHERE f.account_id = $2 AND f.target_account_id = s.account_id)\n               ) AS \"e!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "e!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3f35c2d12529e8245bcbb86efa6fd7f707bc3483908f8622cde29b31b1e0f34c"
+}

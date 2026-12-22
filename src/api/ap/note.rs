@@ -293,6 +293,12 @@ pub async fn build_note(
                 Some(_) => m.url.clone().unwrap_or_default(),
             },
         });
+        // Naming someone in `cc` or `tag` has the server receiving a
+        // followers-only post show it to them. One who does not follow the
+        // author is linked in the text and no more.
+        if s.visibility == crate::db::models::vis::PRIVATE && !m.is_follower {
+            continue;
+        }
         mention_tags.push(json!({
             "type": "Mention",
             "href": href.clone(),

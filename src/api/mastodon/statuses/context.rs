@@ -282,8 +282,7 @@ pub async fn get_status_context(
 /// one signed out) see, in the order of `ids`. A post of the viewer's own is
 /// never filtered; any other is when `StatusPolicy#show?` refuses it (its
 /// author unavailable; a direct or limited post not mentioning the viewer; a
-/// private one of an author they do not follow and that does not mention
-/// them; any other whose author blocks them), when the viewer blocks or
+/// private one of an author they do not follow; any other whose author blocks them), when the viewer blocks or
 /// mutes its author or blocks its author's domain, or when its author is
 /// silenced and not followed by the viewer.
 pub(crate) async fn permitted_statuses(
@@ -312,7 +311,6 @@ pub(crate) async fn permitted_statuses(
                  WHEN s.visibility = 2 THEN
                    EXISTS (SELECT 1 FROM follows f
                            WHERE f.account_id = $2 AND f.target_account_id = s.account_id)
-                   OR EXISTS (SELECT 1 FROM mentions m WHERE m.status_id = s.id AND m.account_id = $2)
                  ELSE NOT EXISTS (SELECT 1 FROM blocks b
                                   WHERE b.account_id = s.account_id AND b.target_account_id = $2)
                END)

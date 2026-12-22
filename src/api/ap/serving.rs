@@ -1518,7 +1518,7 @@ async fn outbox_page(ctx: &Ctx, account_id: i64, cursor: Option<&str>) -> AppRes
                   OR ($2::bigint IS NOT NULL
                       AND ((s.visibility = 2 AND EXISTS (SELECT 1 FROM follows
                                 WHERE account_id = $2 AND target_account_id = $1))
-                           OR EXISTS (SELECT 1 FROM mentions m
+                           OR s.visibility <> 2 AND EXISTS (SELECT 1 FROM mentions m
                                       WHERE m.status_id = s.id AND m.account_id = $2))))
              -- `filtered_reblogs_scope`: no boost of whom the signer
              -- blocks, is blocked by or mutes, nor of a domain it blocks.
