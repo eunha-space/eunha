@@ -44,16 +44,47 @@ async function request(path: string, token: string, method = 'GET', body?: objec
   return response
 }
 
+/** The instance's Web Push key, empty where it has none. */
+export async function getPushKey(token: string) {
+  const response = await request('/api/eunha/v1/preferences/push_key', token)
+  return (await response.json() as { public_key: string }).public_key
+}
+
+// The accounts whose offer on the Notifications page was put away in this
+// browser, by its ✕ or by turning notifications off in Settings.
+const DISMISSED_KEY = 'eunha:push-prompt-dismissed'
+
+function dismissedPrompts(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]')
+    return Array.isArray(saved) ? saved.filter((id) => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+export function pushPromptDismissed(id: string) {
+  return dismissedPrompts().includes(id)
+}
+
+export function dismissPushPrompt(id: string) {
+  try {
+    localStorage.setItem(DISMISSED_KEY, JSON.stringify([...new Set([...dismissedPrompts(), id])]))
+  } catch {
+    // Without storage it is offered again next time.
+  }
+}
+
 export async function getBrowserPush(id: string, token: string): Promise<BrowserPushState> {
   const [key, registration, response] = await Promise.all([
-    request('/api/eunha/v1/preferences/push_key', token).then((res) => res.json() as Promise<{ public_key: string }>),
+    getPushKey(token),
     navigator.serviceWorker.getRegistration(scope(id)),
     request(endpoint, token),
   ])
   const subscription = await registration?.pushManager.getSubscription()
   const server = response.ok ? await response.json() as { endpoint: string; alerts: Alerts; policy: Policy } : null
   return {
-    available: !!key.public_key,
+    available: !!key,
     enabled: !!subscription && server?.endpoint === subscription.endpoint,
     alerts: server?.alerts ?? {},
     policy: server?.policy ?? 'all',
@@ -85,16 +116,15 @@ export async function enableBrowserPush(id: string, token: string) {
   if (await Notification.requestPermission() !== 'granted') {
     throw new Error(t({ id: 'eunha.browser_push.browser_notification_permission_was_declined', defaultMessage: 'Browser notification permission was declined' }))
   }
-  const response = await request('/api/eunha/v1/preferences/push_key', token)
-  const { public_key } = await response.json() as { public_key: string }
-  if (!public_key) throw new Error(t({ id: 'eunha.browser_push.this_instance_has_no_browser_notification', defaultMessage: 'This instance has no browser notification key' }))
+  const publicKey = await getPushKey(token)
+  if (!publicKey) throw new Error(t({ id: 'eunha.browser_push.this_instance_has_no_browser_notification', defaultMessage: 'This instance has no browser notification key' }))
 
   const registration = await navigator.serviceWorker.register('/push-worker.js', { scope: scope(id) })
   await waitForActivation(registration)
   const existing = await registration.pushManager.getSubscription()
   const subscription = existing ?? await registration.pushManager.subscribe({
     userVisibleOnly: true,
-    applicationServerKey: public_key,
+    applicationServerKey: publicKey,
   })
   try {
     await request(endpoint, token, 'POST', {

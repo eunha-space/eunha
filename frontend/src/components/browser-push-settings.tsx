@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { getActiveAccountId } from '../auth.ts'
 import {
-  browserPushSupported, disableBrowserPush, enableBrowserPush, getBrowserPush,
+  browserPushSupported, disableBrowserPush, dismissPushPrompt, enableBrowserPush, getBrowserPush,
   pushAlertLabels, setBrowserPushAlert, type BrowserPushState,
 } from '@/lib/browser-push.ts'
 import { Label } from '@/components/ui/label.tsx'
@@ -47,8 +47,12 @@ export function BrowserPushSettings({ token }: { token: string }) {
     <section className="space-y-2 rounded-lg border p-4">
       <h2 className="font-semibold">{t({ id: 'eunha.browser_push_settings.browser_notifications', defaultMessage: 'Browser notifications' })}</h2>
       <p className="text-muted-foreground text-sm">{t({ id: 'eunha.browser_push_settings.receive_alerts_for_this_account_when', defaultMessage: 'Receive alerts for this account when eunha is closed.' })}</p>
-      <Button variant="outline" size="sm" disabled={busy} onClick={() => void run(() =>
-        state.enabled ? disableBrowserPush(id, token) : enableBrowserPush(id, token))}>
+      <Button variant="outline" size="sm" disabled={busy} onClick={() => void run(async () => {
+        if (!state.enabled) return enableBrowserPush(id, token)
+        // Whoever turns them off is not offered them again.
+        dismissPushPrompt(id)
+        await disableBrowserPush(id, token)
+      })}>
         {state.enabled ? t({ id: 'eunha.browser_push_settings.disable_on_this_browser', defaultMessage: 'Disable on this browser' }) : t({ id: 'eunha.browser_push_settings.enable_on_this_browser', defaultMessage: 'Enable on this browser' })}
       </Button>
       {state.enabled && (Object.keys(pushAlertLabels) as (keyof typeof pushAlertLabels)[]).map((alert) => (

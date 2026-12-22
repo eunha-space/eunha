@@ -20,6 +20,7 @@ import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStreamingSubscription } from '../hooks/use-streaming-subscription.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
+import { PushPrompt } from '@/components/push-prompt.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { FollowRequestActions } from '@/components/follow-request-actions.tsx'
@@ -470,6 +471,7 @@ export function NotificationRequestsButton() {
 }
 
 export default function Notifications() {
+  const token = getToken()
   return (
     <>
       <div className="page-frame">
@@ -478,6 +480,7 @@ export default function Notifications() {
           <NotificationRequestsButton />
         </PageHeader>
         <div className="space-y-2">
+          {token && <PushPrompt key={token} token={token} />}
           <NotificationsFeed />
         </div>
       </div>
