@@ -903,6 +903,14 @@ a palette chosen in the browser is kept there.
 How posts are shown
 -------------------
 
+The appearance page's *How posts are shown* offers two choices: whether media
+is hidden, and whether GIFs play by themselves. `aggregate_reblogs`,
+`show_stats_in_feed`, `show_remote_reactions`, `display_own_posts`,
+`display_own_boosts` and `expand_content_warnings` have no switch there
+(`few-timeline-preferences`): they keep their defaults unless set through
+`PATCH /api/eunha/v1/preferences` or before, on Mastodon, and are still
+followed.
+
 The web client loads the signed-in account's `display_media`,
 `expand_content_warnings`, `auto_play` and `show_stats_in_feed` when it
 starts, keeps a copy per

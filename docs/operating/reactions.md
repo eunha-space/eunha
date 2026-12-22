@@ -65,10 +65,10 @@ above them, so the buttons stay where they are when a post gets its first
 reaction. A post's **Favourites** list shows, beside each person who reacted,
 the emoji they reacted with.
 
-A member who would rather not see other servers' custom emoji turns off **Show
-other servers' custom emoji reactions** in their timeline preferences
-(`show_remote_reactions`, `web.show_remote_reactions`; on unless turned off).
-Those reactions are then counted together under one star, as Mastodon shows
+With the member's `show_remote_reactions` off (`web.show_remote_reactions`; on
+unless turned off through `PATCH /api/eunha/v1/preferences`, as the settings
+page has no switch for it), other servers' custom emoji are not drawn. Those
+reactions are then counted together under one star, as Mastodon shows
 every reaction as a favourite, and the **Favourites** list shows a star for
 them. Unicode emoji and this instance's custom emoji are still shown.
 

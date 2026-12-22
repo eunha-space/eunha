@@ -112,7 +112,9 @@ test('hiding all media covers media not marked sensitive', async ({ page }) => {
 
 test('a saved preference is kept for the account and used on the next page', async ({ page }) => {
   await setup(page, { display_media: 'default', expand_content_warnings: false, auto_play: false })
-  await expect(page.getByText('What happens next')).toHaveCount(0)
+  const moving = page.locator('img[src="/media/avatar.gif"]').first()
+  await expect(page.getByText('Film spoilers')).toBeVisible()
+  await expect(moving).toHaveCount(0)
   let saved: Reading = { display_media: 'default', expand_content_warnings: false, auto_play: false }
   await page.route('**/api/eunha/v1/preferences', async (r) => {
     if (r.request().method() === 'PATCH') saved = { ...saved, ...r.request().postDataJSON() }
@@ -127,18 +129,16 @@ test('a saved preference is kept for the account and used on the next page', asy
   const response = page.waitForResponse(
     r => r.url().endsWith('/api/eunha/v1/preferences') && r.request().method() === 'PATCH',
   )
-  await page.getByRole('switch', { name: 'Always expand posts marked with content warnings' }).click()
+  await page.getByRole('switch', { name: 'Auto-play animated GIFs' }).click()
   await response
-  await expect.poll(() => saved.expand_content_warnings).toBe(true)
+  await expect.poll(() => saved.auto_play).toBe(true)
   // The page has taken the answer, and cached it, once the switch shows it.
-  await expect(
-    page.getByRole('switch', { name: 'Always expand posts marked with content warnings' }),
-  ).toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Auto-play animated GIFs' })).toBeChecked()
 
   // Paints from what the save cached, before (here: without) a fresh load.
   await page.route('**/api/eunha/v1/preferences', r => r.abort())
   await page.goBack()
-  await expect(page.getByText('What happens next')).toBeVisible()
+  await expect(moving).toBeAttached()
 })
 
 // Mastodon's `withCounters`: with `web.show_stats_in_feed` off, a post in a

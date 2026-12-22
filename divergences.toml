@@ -3943,3 +3943,22 @@ for reach. 재게시 says what it does, beside 인용 and 좋아요, which X has
 evidence = "tests/integration/c2s/notification_emails.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "few-timeline-preferences"
+kind = "behaviour"
+summary = "The settings page offers two choices of how posts are shown"
+mastodon = """
+Its preferences pages also have switches for grouping boosts, interaction \
+counts in feeds and expanding content warnings, among others."""
+eunha = """
+Offers how media is hidden and whether GIFs play. `aggregate_reblogs`, \
+`web.show_stats_in_feed`, `web.expand_content_warnings`, and eunha's \
+`display_own_posts`, `display_own_boosts` and `web.show_remote_reactions` are \
+kept, followed and served as before, but only the API sets them."""
+why = """
+Each has a default that suits nearly everyone, and a page of switches hides \
+the ones that matter. People do differ on sensitive media and on motion."""
+evidence = "frontend/src/components/timeline-preferences.tsx"
+since = "5.0.4"
+reviewed_for = "5.0.4"

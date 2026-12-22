@@ -26,10 +26,10 @@ const DISPLAY_MEDIA: [Preferences['display_media'], MessageDescriptor][] = [
 ]
 
 /**
- * Mastodon's "Group boosts in timelines" (`aggregate_reblogs`), and from its
- * appearance page how media, content warnings and GIFs are shown
- * (`web.display_media`, `web.expand_content_warnings`, `web.auto_play`),
- * which apps read from `GET /api/v1/preferences`.
+ * From Mastodon's appearance page, how media and GIFs are shown
+ * (`web.display_media`, `web.auto_play`), which apps read from
+ * `GET /api/v1/preferences`. The rest of its choices, and eunha's own, are
+ * the API's alone (`few-timeline-preferences` in divergences.toml).
  */
 export function TimelinePreferences({ token }: { token: string }) {
   const [prefs, setPrefs] = useState<Preferences | null>(null)
@@ -44,7 +44,7 @@ export function TimelinePreferences({ token }: { token: string }) {
       .catch(() => setFailed(true))
   }, [token])
 
-  if (!prefs) return failed ? null : <SectionSkeleton rows={3} />
+  if (!prefs) return failed ? null : <SectionSkeleton rows={2} />
 
   const save = async (changes: Parameters<typeof updatePreferences>[1]) => {
     try {
@@ -60,58 +60,6 @@ export function TimelinePreferences({ token }: { token: string }) {
   return (
     <section className="space-y-2 rounded-lg border p-4">
       <h2 className="font-semibold">{t({ id: 'eunha.timeline_preferences.title', defaultMessage: 'How posts are shown' })}</h2>
-      <div className="space-y-0.5">
-        <Label className="text-sm font-normal">
-          <Switch
-            checked={prefs.aggregate_reblogs}
-            onCheckedChange={(on) => void save({ aggregate_reblogs: on })}
-          />
-          {t({ id: 'mastodon.simple_form.labels.defaults.setting_aggregate_reblogs', defaultMessage: 'Group boosts in timelines' })}
-        </Label>
-        <p className="text-muted-foreground pl-10 text-xs">
-          {t({ id: 'mastodon.simple_form.hints.defaults.setting_aggregate_reblogs', defaultMessage: 'Do not show new boosts for posts that have been recently boosted (only affects newly-received boosts)' })}
-        </p>
-      </div>
-      <Label className="text-sm font-normal">
-        <Switch
-          checked={prefs.show_stats_in_feed}
-          onCheckedChange={(on) => void save({ show_stats_in_feed: on })}
-        />
-        {t({ id: 'mastodon.simple_form.labels.defaults.setting_show_stats_in_feed', defaultMessage: 'Show interaction statistics in feeds' })}
-      </Label>
-      <div className="space-y-0.5">
-        <Label className="text-sm font-normal">
-          <Switch
-            checked={prefs.show_remote_reactions}
-            onCheckedChange={(on) => void save({ show_remote_reactions: on })}
-          />
-          {t({ id: 'eunha.timeline_preferences.show_remote_reactions', defaultMessage: 'Show other servers’ custom emoji reactions' })}
-        </Label>
-        <p className="text-muted-foreground pl-10 text-xs">
-          {t({ id: 'eunha.timeline_preferences.show_remote_reactions_hint', defaultMessage: 'When off, they are counted together under a star.' })}
-        </p>
-      </div>
-      <Label className="text-sm font-normal">
-        <Switch
-          checked={prefs.display_own_posts}
-          onCheckedChange={(on) => void save({ display_own_posts: on })}
-        />
-        {t({ id: 'eunha.timeline_preferences.show_my_posts_in_my_home', defaultMessage: 'Show my posts in my home feed' })}
-      </Label>
-      <Label className="text-sm font-normal">
-        <Switch
-          checked={prefs.display_own_boosts}
-          onCheckedChange={(on) => void save({ display_own_boosts: on })}
-        />
-        {t({ id: 'eunha.timeline_preferences.show_my_boosts_in_my_home', defaultMessage: 'Show my boosts in my home feed' })}
-      </Label>
-      <Label className="text-sm font-normal">
-        <Switch
-          checked={prefs.expand_content_warnings}
-          onCheckedChange={(on) => void save({ expand_content_warnings: on })}
-        />
-        {t({ id: 'mastodon.simple_form.labels.defaults.setting_expand_spoilers', defaultMessage: 'Always expand posts marked with content warnings' })}
-      </Label>
       <Label className="text-sm font-normal">
         <Switch checked={prefs.auto_play} onCheckedChange={(on) => void save({ auto_play: on })} />
         {t({ id: 'mastodon.simple_form.labels.defaults.setting_auto_play_gif', defaultMessage: 'Auto-play animated GIFs' })}
