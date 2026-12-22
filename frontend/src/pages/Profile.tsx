@@ -36,7 +36,6 @@ import {
   deleteProfileHeader,
   getAccountFeaturedTags,
   getAccountStatuses,
-  getAsyncRefresh,
   getCurrentAccount,
   getFeaturedTags,
   getFeaturedTagSuggestions,
@@ -80,7 +79,8 @@ import { StatusCard } from '@/components/status-card.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useInteractionDialog } from '@/components/interaction-dialog.tsx'
-import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
+import { InfiniteScroll, ListFetching } from '@/components/infinite-scroll.tsx'
+import { followRefresh } from '@/lib/follow-refresh.ts'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { EmailSubscriptionForm } from '@/components/email-subscription-form.tsx'
@@ -1094,13 +1094,7 @@ const BACKFILL_PATIENCE_MS = 60_000
 /** How many times a page of older posts has the account's server asked. */
 const OLDER_ROUNDS = 5
 
-async function refreshFinished(refresh: AsyncRefreshHeader, token: string) {
-  const deadline = Date.now() + BACKFILL_PATIENCE_MS
-  while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, refresh.retry * 1000))
-    if ((await getAsyncRefresh(refresh.id, token)).status === 'finished') return
-  }
-}
+const holdOlder = () => {}
 
 /** Ids go by when a post was written, and are too long for a number. */
 const newestFirst = (a: { id: string }, b: { id: string }) =>
@@ -1164,7 +1158,7 @@ function ActivityPane({
             return statuses
           }
         }
-        await refreshFinished(refresh, token)
+        await followRefresh(refresh, token, { patience: BACKFILL_PATIENCE_MS })
       }
     },
     [account.id, token, replies, boosts, tagged],
@@ -1180,28 +1174,23 @@ function ActivityPane({
   useEffect(() => {
     if (!backfill || !token || peeking) return
     let cancelled = false
-    const follow = async () => {
-      const deadline = Date.now() + BACKFILL_PATIENCE_MS
-      let shown = 0
-      while (Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, backfill.retry * 1000))
-        if (cancelled) return
-        const { status, resultCount } = await getAsyncRefresh(backfill.id, token)
-        if (cancelled) return
+    let shown = 0
+    followRefresh(backfill, token, {
+      patience: BACKFILL_PATIENCE_MS,
+      cancelled: () => cancelled,
+      onLook: async (count, finished) => {
         // Read to the end, the feed starts over from what is complete.
-        if (status === 'finished') return reloadFeed()
-        if ((resultCount ?? 0) > shown) {
-          shown = resultCount ?? 0
-          const latest = await latestPosts()
-          if (cancelled) return
-          mutateFeed((held) => {
-            const ids = new Set(held.map((s) => s.id))
-            return [...held, ...latest.filter((s) => !ids.has(s.id))].sort(newestFirst)
-          })
-        }
-      }
-    }
-    follow()
+        if (finished) return reloadFeed()
+        if (count <= shown) return
+        const latest = await latestPosts()
+        if (cancelled) return
+        shown = count
+        mutateFeed((held) => {
+          const ids = new Set(held.map((s) => s.id))
+          return [...held, ...latest.filter((s) => !ids.has(s.id))].sort(newestFirst)
+        })
+      },
+    })
       .catch(() => {})
       .finally(() => {
         if (!cancelled) onBackfill(null)
@@ -1286,17 +1275,19 @@ function ActivityPane({
           )}
         </div>
         {backfill && (
-          <p role="status" className="text-muted-foreground text-sm">
+          <ListFetching>
             {t({ id: 'eunha.profile.fetching_posts', defaultMessage: 'Fetching recent posts from {domain}' }, { domain: account.acct.split('@')[1] ?? '' })}
-          </p>
+          </ListFetching>
         )}
         {statuses?.length === 0 && !backfill && (
           <p className="text-muted-foreground text-sm">{t({ id: 'eunha.profile.no_posts_yet', defaultMessage: 'No posts yet.' })}</p>
         )}
+        {/* Older posts wait for the latest: asked for now, they would only
+            follow the same refresh a second time. */}
         <InfiniteScroll
-          onLoadMore={feed.loadMore}
+          onLoadMore={backfill ? holdOlder : feed.loadMore}
           loading={feed.loadingMore}
-          done={feed.done}
+          done={feed.done && !backfill}
           hasItems={!!statuses?.length}
         />
       </div>

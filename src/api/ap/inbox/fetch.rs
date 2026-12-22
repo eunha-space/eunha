@@ -353,7 +353,7 @@ pub async fn fetch_remote_status_with(
 /// `FetchRemoteStatusService#fetch_status`: `fetch_resource(uri, true,
 /// on_behalf_of, raise_on_error: :all)`, where a `404` for a public status
 /// we hold from elsewhere removes it.
-async fn fetch_status(
+pub async fn fetch_status(
     state: &AppState,
     uri: &str,
     on_behalf_of: Option<i64>,

@@ -387,14 +387,29 @@ test("a remote profile takes in its latest posts as they are fetched", async ({ 
     olderPolls += 1
     return route.fulfill({ json: { async_refresh: { id: 'def', status: 'finished', result_count: 1 } } })
   })
+  // One request too many first, which is waited out.
+  let limited = false
   await page.route('**/api/v1_alpha/async_refreshes/abc', (route) => {
+    if (!limited) {
+      limited = true
+      return route.fulfill({
+        status: 429,
+        headers: { 'X-RateLimit-Reset': new Date(Date.now() + 1500).toISOString() },
+        json: { error: 'Too many requests' },
+      })
+    }
     polls += 1
     return route.fulfill({ json: { async_refresh: { id: 'abc', status: 'finished', result_count: 2 } } })
   })
 
   await page.goto('/@carol@remote.example')
   await expect(page.getByText('A stray')).toBeVisible()
-  await expect(page.getByText('Fetching recent posts from remote.example')).toBeVisible()
+  const fetching = page.getByRole('status').filter({ hasText: 'Fetching recent posts from remote.example' })
+  await expect(fetching).toBeVisible()
+  // In the middle, as the end of the list is told, and in its place.
+  await expect(fetching).toHaveCSS('justify-content', 'center')
+  await expect(fetching.locator('.animate-spin')).toBeVisible()
+  await expect(page.getByText('End', { exact: true })).toBeHidden()
   // The stray waits for the posts above it, read on coming to it.
   await expect(page.getByText(/^(The newest|The next|An older one|A stray)$/)).toHaveText([
     'The newest',

@@ -19,6 +19,7 @@
 //! Mastodon: none
 
 use anyhow::Result;
+use futures::FutureExt;
 use serde_json::Value;
 
 use crate::async_refresh::{increment_result_count, AsyncRefresh, FinishOnDrop};
@@ -39,6 +40,11 @@ const OPTIONS: crate::jobs::Options = crate::jobs::Options::DEFAULT
 
 /// The most items read of a page an older read takes whole.
 const MAX_PAGE_ITEMS: usize = 100;
+
+/// How many posts a page names only by their IRIs are fetched at a time. Some
+/// servers (Hackers' Pub) name all of them so, and one after another they take
+/// a round trip each.
+const FETCHES_AT_ONCE: usize = 6;
 
 /// How many times an hour one account's older posts may be read on.
 const MAX_OLDER_READS_PER_HOUR: i64 = 30;
@@ -410,32 +416,55 @@ impl Outbox {
             if let Some(own) = current.get("@context") {
                 context = Some(own.clone());
             }
-            for item in items(&current).into_iter().take(MAX_PAGE_ITEMS) {
-                let Some(post) = own_post(item, &self.actor_uri) else {
-                    continue;
-                };
-                if done.items >= limit && !older {
-                    return Ok((seen, current_url));
+            let mut posts: Vec<&Value> = items(&current)
+                .into_iter()
+                .take(MAX_PAGE_ITEMS)
+                .filter_map(|item| own_post(item, &self.actor_uri))
+                .collect();
+            let room = limit.saturating_sub(done.items);
+            let cut = !older && posts.len() > room;
+            if cut {
+                posts.truncate(room);
+            }
+            // Found a few at a time, and stored one by one in their order. All
+            // of a few are found before the first is stored: a lookup left
+            // halfway meanwhile would keep the database connection it holds,
+            // which storing may be waiting for.
+            for few in posts.chunks(FETCHES_AT_ONCE) {
+                let mut lookups = Vec::with_capacity(few.len());
+                for &post in few {
+                    lookups.push(find(state, post, context.as_ref(), self.on_behalf_of).boxed());
                 }
-                done.items += 1;
-                let (id, new) = store(
-                    state,
-                    post,
-                    context.as_ref(),
-                    &self.actor_uri,
-                    self.on_behalf_of,
-                    &self.request_id,
-                )
-                .await;
-                if let Some(id) = id {
-                    let (low, high) = seen.unwrap_or((id, id));
-                    seen = Some((low.min(id), high.max(id)));
+                for found in futures::future::join_all(lookups).await {
+                    done.items += 1;
+                    let (id, new) = match found {
+                        Found::Held(id) => (Some(id), false),
+                        Found::Document(uri, document) => {
+                            store(
+                                state,
+                                &uri,
+                                document,
+                                &self.actor_uri,
+                                self.on_behalf_of,
+                                &self.request_id,
+                            )
+                            .await
+                        }
+                        Found::Nothing => (None, false),
+                    };
+                    if let Some(id) = id {
+                        let (low, high) = seen.unwrap_or((id, id));
+                        seen = Some((low.min(id), high.max(id)));
+                    }
+                    if new {
+                        done.stored += 1;
+                        let key = refresh_key(self.account_id, older);
+                        increment_result_count(state, &key, 1).await;
+                    }
                 }
-                if new {
-                    done.stored += 1;
-                    let key = refresh_key(self.account_id, older);
-                    increment_result_count(state, &key, 1).await;
-                }
+            }
+            if cut {
+                return Ok((seen, current_url));
             }
             let Some(next) = current
                 .get("next")
@@ -507,43 +536,68 @@ fn own_post<'a>(item: &'a Value, actor_uri: &str) -> Option<&'a Value> {
     ojak::origin::same_origin(uri, actor_uri).then_some(object)
 }
 
-/// Stores `post` as a fetched post, without what it leads to. Gives its id,
-/// if it is here now, and whether it is new.
-async fn store(
+/// What there is of a post an outbox lists.
+enum Found {
+    /// It is here already, by this id.
+    Held(i64),
+    /// Its IRI and its document, to be stored.
+    Document(String, Value),
+    /// It could not be had.
+    Nothing,
+}
+
+/// Finds `post` here, as its page has it, or at its IRI.
+async fn find(
     state: &AppState,
     post: &Value,
     context: Option<&Value>,
-    actor_uri: &str,
     on_behalf_of: Option<i64>,
-    request_id: &str,
-) -> (Option<i64>, bool) {
+) -> Found {
     let Some(uri) = json_ld::value_or_id(post) else {
-        return (None, false);
+        return Found::Nothing;
     };
     match sqlx::query_scalar!("SELECT id FROM statuses WHERE uri = $1", uri)
         .fetch_optional(&state.db)
         .await
     {
         Ok(None) => {}
-        Ok(held) => return (held, false),
-        Err(_) => return (None, false),
+        Ok(Some(id)) => return Found::Held(id),
+        Err(_) => return Found::Nothing,
     }
-    // An embedded post is taken as the page has it, with the page's
-    // `@context`, which the post itself does not repeat.
-    let prefetched_body = match (post, context) {
-        (Value::Object(_), Some(context)) => {
-            let mut post = post.clone();
-            post["@context"] = context.clone();
-            Some(post)
+    if post.is_object() {
+        // Taken as the page has it, with the page's `@context`, which the
+        // post itself does not repeat.
+        let mut document = post.clone();
+        if let Some(context) = context {
+            document["@context"] = context.clone();
         }
-        (Value::Object(_), None) => Some(post.clone()),
-        _ => None,
-    };
+        return Found::Document(uri.to_owned(), document);
+    }
+    match crate::api::ap::inbox::fetch_status(state, uri, on_behalf_of).await {
+        Ok(Some(document)) => Found::Document(uri.to_owned(), document),
+        Ok(None) => Found::Nothing,
+        Err(error) => {
+            tracing::debug!(uri, ?error, "backfilled post not fetched");
+            Found::Nothing
+        }
+    }
+}
+
+/// Stores the post `document` as a fetched post, without what it leads to.
+/// Gives its id, if it is here now, and whether it is new.
+async fn store(
+    state: &AppState,
+    uri: &str,
+    document: Value,
+    actor_uri: &str,
+    on_behalf_of: Option<i64>,
+    request_id: &str,
+) -> (Option<i64>, bool) {
     let fetched = crate::api::ap::inbox::fetch_remote_status_with(
         state,
         uri,
         crate::api::ap::inbox::FetchOptions {
-            prefetched_body,
+            prefetched_body: Some(document),
             on_behalf_of,
             expected_actor_uri: Some(actor_uri.to_owned()),
             request_id: Some(request_id.to_owned()),

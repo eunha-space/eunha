@@ -26,7 +26,7 @@ use create::handle_create;
 use feature::handle_feature_request;
 pub use fetch::{
     fetch_remote_account, fetch_remote_poll, fetch_remote_status, fetch_remote_status_by_url,
-    fetch_remote_status_prefetched, fetch_remote_status_with, resolve_known_account,
+    fetch_remote_status_prefetched, fetch_remote_status_with, fetch_status, resolve_known_account,
     resolve_or_fetch_remote_account, resolve_or_fetch_remote_account_prefetched,
     store_key_fetched_actor, unanswered, FetchOptions,
 };

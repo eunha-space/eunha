@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 
 import { LinesSkeleton } from '@/components/skeletons.tsx'
+import { Spinner } from '@/components/ui/spinner.tsx'
 import { t } from '@/i18n.tsx'
 
 /** Says a list has run out, for one with no `InfiniteScroll` to say it. */
@@ -8,6 +9,17 @@ export function ListEnd() {
   return (
     <p className="text-muted-foreground py-4 text-center text-sm">
       {t({ id: 'eunha.infinite_scroll.end', defaultMessage: 'End' })}
+    </p>
+  )
+}
+
+/** Says that more of a list is on its way from another server, in the place
+ *  and the manner in which the list later says it has ended. */
+export function ListFetching({ children }: { children: ReactNode }) {
+  return (
+    <p role="status" className="text-muted-foreground flex items-center justify-center gap-2 px-3 py-4 text-center text-sm">
+      <Spinner role="presentation" aria-label={undefined} aria-hidden className="shrink-0" />
+      <span className="animate-pulse">{children}</span>
     </p>
   )
 }

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigationType, useParams } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
-import { getAsyncRefresh, getStatus, getStatusContextWithRefresh, type AsyncRefreshHeader } from '../api.ts'
+import { followRefresh } from '@/lib/follow-refresh.ts'
+import { ListFetching } from '@/components/infinite-scroll.tsx'
+import { getStatus, getStatusContextWithRefresh, type AsyncRefreshHeader } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
@@ -103,24 +105,18 @@ export default function StatusThread() {
   useEffect(() => {
     if (!refresh || !token) return
     let cancelled = false
-    const follow = async () => {
-      const deadline = Date.now() + REFRESH_PATIENCE_MS
-      let shown = 0
-      while (Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, refresh.retry * 1000))
+    let shown = 0
+    followRefresh(refresh, token, {
+      patience: REFRESH_PATIENCE_MS,
+      cancelled: () => cancelled,
+      onLook: async (count) => {
+        if (count <= shown) return
+        const { context } = await getStatusContextWithRefresh(id, token)
         if (cancelled) return
-        const { status, resultCount } = await getAsyncRefresh(refresh.id, token)
-        if (cancelled) return
-        if ((resultCount ?? 0) > shown) {
-          shown = resultCount ?? 0
-          const { context } = await getStatusContextWithRefresh(id, token)
-          if (cancelled) return
-          setContext(context)
-        }
-        if (status === 'finished') return
-      }
-    }
-    follow()
+        shown = count
+        setContext(context)
+      },
+    })
       .catch(() => {})
       .finally(() => {
         if (!cancelled) setRefresh(null)
@@ -295,9 +291,9 @@ export default function StatusThread() {
         </TimelineStack>
       )}
       {refresh && status && (
-        <p role="status" className="text-muted-foreground mt-3 text-sm">
+        <ListFetching>
           {t({ id: 'eunha.status_thread.fetching_posts', defaultMessage: 'Fetching the rest of this thread from other servers' })}
-        </p>
+        </ListFetching>
       )}
     </div>
   )

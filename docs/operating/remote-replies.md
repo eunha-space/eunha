@@ -67,6 +67,12 @@ post joined counts in the walk's `result_count`.
 The web client follows the refresh and adds the posts to the open thread as
 they arrive.
 
+Following a refresh costs requests of the token's own 300 in five minutes (see
+[rate limits](./rate-limits.md)), so the web client looks at `retry` seconds
+first and then further and further apart, up to ten seconds, on a thread, a
+profile and a search alike. Refused with a `429`, it waits until the
+`X-RateLimit-Reset` given and goes on.
+
 
 How a fetched post is stored
 ----------------------------

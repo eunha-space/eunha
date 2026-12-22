@@ -171,9 +171,11 @@ Of what it reads, only a `Create` by the account itself of a post on the
 account's origin is taken. A boost, someone else's post, a post on another
 server and an activity named only by its IRI are passed over. A post embedded
 in the page is taken as the page has it, with the page's `@context`; one named
-by its IRI is fetched. Each is stored as a fetched post is, with these
-exceptions, so that one follow costs a handful of requests rather than one for
-every account and thread its posts touch:
+by its IRI is fetched, six at a time, as a server that names all of them so
+(Hackers' Pub) would otherwise take a round trip for each in turn. Each is
+stored as a fetched post is, with these exceptions, so that one follow costs a
+handful of requests rather than one for every account and thread its posts
+touch:
 
  -  a mentioned account not known here is left out rather than fetched;
  -  the post it replies to, when not here, is not fetched

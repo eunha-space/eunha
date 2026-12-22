@@ -13,10 +13,18 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** For a `429`, when the server takes requests again (`Date.now()`'s ms). */
+    public retryAt?: number,
   ) {
     super(message)
     this.name = 'ApiError'
   }
+}
+
+/** The error a response that is not `ok` stands for. */
+export function responseError(res: Response): ApiError {
+  const reset = res.status === 429 ? Date.parse(res.headers.get('X-RateLimit-Reset') ?? '') : NaN
+  return new ApiError(res.status, res.statusText, Number.isNaN(reset) ? undefined : reset)
 }
 
 async function eunhaFetch(

@@ -34,6 +34,10 @@ const PUBLIC: &str = "https://www.w3.org/ns/activitystreams#Public";
 struct Remote {
     documents: Arc<Mutex<HashMap<String, Value>>>,
     requests: Arc<Mutex<Vec<String>>>,
+    /// How long each answer takes.
+    delay: Arc<Mutex<std::time::Duration>>,
+    /// Requests being answered now, and the most there were at once.
+    at_once: Arc<Mutex<(usize, usize)>>,
 }
 
 impl Remote {
@@ -56,6 +60,14 @@ impl Remote {
 async fn serve(State(remote): State<Remote>, uri: Uri) -> axum::response::Response {
     use axum::response::IntoResponse;
     remote.requests.lock().unwrap().push(uri.path().to_owned());
+    {
+        let mut at_once = remote.at_once.lock().unwrap();
+        at_once.0 += 1;
+        at_once.1 = at_once.1.max(at_once.0);
+    }
+    let delay = *remote.delay.lock().unwrap();
+    tokio::time::sleep(delay).await;
+    remote.at_once.lock().unwrap().0 -= 1;
     match remote.documents.lock().unwrap().get(uri.path()) {
         Some(document) => (
             [("content-type", "application/activity+json")],
@@ -375,6 +387,52 @@ async fn a_first_follow_reads_the_latest_posts_and_nothing_they_lead_to() {
             "/users/rob/outbox/page/2"
         ]
     );
+}
+
+/// Hackers' Pub names every post of an outbox by its IRI alone.
+#[tokio::test]
+async fn posts_named_by_iri_are_fetched_a_few_at_a_time() {
+    let ctx = context(12).await;
+    let remote = Remote::default();
+    let base = spawn_remote(&remote).await;
+    let (rob_id, rob, _) = account(&ctx, &remote, &base, "rob").await;
+    let mut items = Vec::new();
+    for n in (1..=15).rev() {
+        let mut post = note(&rob, n);
+        post["@context"] = json!(AS);
+        remote.put(&format!("/users/rob/statuses/{n}"), post);
+        items.push(create(&rob, json!(format!("{rob}/statuses/{n}"))));
+    }
+    // One that is gone keeps the others from nothing.
+    remote
+        .documents
+        .lock()
+        .unwrap()
+        .remove("/users/rob/statuses/14");
+    remote.put(
+        "/users/rob/outbox",
+        json!({
+            "@context": AS,
+            "id": format!("{rob}/outbox"),
+            "type": "OrderedCollection",
+            "orderedItems": items,
+        }),
+    );
+    *remote.delay.lock().unwrap() = std::time::Duration::from_millis(100);
+
+    let done = eunha::federation::backfill::backfill(&ctx.state, rob_id)
+        .await
+        .unwrap();
+
+    assert_eq!((done.items, done.stored), (12, 11));
+    let expected: Vec<String> = (4..=15)
+        .rev()
+        .filter(|n| *n != 14)
+        .map(|n| format!("{rob}/statuses/{n}"))
+        .collect();
+    assert_eq!(statuses_of(&ctx, rob_id).await, expected);
+    let most = remote.at_once.lock().unwrap().1;
+    assert!((2..=6).contains(&most), "{most} at once");
 }
 
 #[tokio::test]

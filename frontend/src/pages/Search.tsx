@@ -6,13 +6,13 @@ import { Check, CircleAlert, LoaderCircle } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import {
-  getAsyncRefresh,
   getRelationships,
   search,
   searchWithRefresh,
   type AsyncRefreshHeader,
 } from '../api.ts'
 import { ApiError } from '../eunha-api.ts'
+import { followRefresh } from '@/lib/follow-refresh.ts'
 import { beginLogin, getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
 import { TopBar } from '@/components/top-bar.tsx'
@@ -52,8 +52,6 @@ const pick = (r: mastodon.v2.Search): Found => ({
   hashtags: r.hashtags,
   statuses: r.statuses,
 })
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // `@user@example.com` or `user@example.com`: a handle WebFinger can look up.
 const HANDLE = /^@?[\w.-]+@([\w-]+(?:\.[\w-]+)+)$/
@@ -198,25 +196,19 @@ export default function Search() {
           state: 'running',
         },
       ])
-      const deadline = Date.now() + PROVIDER_PATIENCE_MS
       let shown = 0
-      while (Date.now() < deadline) {
-        await sleep(refresh.retry * 1000)
-        if (cancelled) return
-        const { status, resultCount } = await getAsyncRefresh(refresh.id, token)
-        if (cancelled) return
-        const count = resultCount ?? 0
-        if (count > shown && (type === 'statuses' || status === 'finished')) {
+      await followRefresh(refresh, token, {
+        patience: PROVIDER_PATIENCE_MS,
+        cancelled: () => cancelled,
+        onLook: async (count, finished) => {
+          if (count <= shown || (type !== 'statuses' && !finished)) return
           const { result } = await searchWithRefresh(type, query, token, refresh.id)
           if (cancelled) return
           shown = count
           setFound((all) => addFound(all, pick(result)))
-        }
-        if (status !== 'finished') continue
-        update(key, { state: 'done', found: count })
-        return
-      }
-      update(key, { state: 'done', found: shown })
+        },
+      })
+      if (!cancelled) update(key, { state: 'done', found: shown })
     }
     const parts = planSearch(query, !!token, (type, refresh) => {
       followUp(type, refresh).catch(
