@@ -15,38 +15,7 @@ test.beforeEach(async ({ page }) => {
   )
 })
 
-for (const [privacy, options] of [
-  ['public', ['Public', 'Followers']],
-  // Offered only to an account that already posts so.
-  ['unlisted', ['Public', 'Quiet public', 'Followers']],
-] as const) {
-  test(`the default audience is chosen, from ${privacy}`, async ({ page }) => {
-    let source: Record<string, unknown> = { privacy, language: 'en', quote_policy: 'public' }
-    const me = () => ({ id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', emojis: [], source })
-    await page.route('**/api/v1/accounts/verify_credentials', (route) => route.fulfill({ json: me() }))
-    await page.route('**/api/v1/accounts/update_credentials', (route) => {
-      expect(route.request().postData()).toContain('private')
-      source = { ...source, privacy: 'private' }
-      return route.fulfill({ json: me() })
-    })
-    await page.route('**/api/eunha/v1/preferences', (route) =>
-      route.fulfill({ json: { noindex: false, show_application: true } }))
-    // Mastodon's address for it leads to where it is.
-    await page.goto('/settings/preferences/posting_defaults')
-    await expect(page).toHaveURL(/\/settings\/privacy$/)
-    const picker = page.getByRole('combobox', { name: 'Who can see new posts' })
-    await picker.click()
-    await expect(page.getByRole('option')).toHaveText([...options])
-    await page.getByRole('option', { name: 'Followers' }).click()
-    await expect(picker).toContainText('Followers')
-    // The composer starts from it.
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('eunha:me-account') ?? '{}').defaultVisibility,
-    )).toBe('private')
-  })
-}
-
-test('protecting posts asks first, and holds the settings it decides', async ({ page }) => {
+test('protecting posts asks first, and is the only privacy setting', async ({ page }) => {
   let on = false
   const sent: string[] = []
   const me = () => ({
@@ -59,12 +28,13 @@ test('protecting posts asks first, and holds the settings it decides', async ({ 
     on = !on
     return route.fulfill({ json: me() })
   })
-  await page.route('**/api/eunha/v1/preferences', (route) =>
-    route.fulfill({ json: { noindex: false, show_application: true } }))
-  await page.goto('/settings/privacy')
+  // Mastodon's address for the posting defaults leads here.
+  await page.goto('/settings/preferences/posting_defaults')
+  await expect(page).toHaveURL(/\/settings\/privacy$/)
   const protect = page.getByRole('switch', { name: 'Protect your posts' })
-  const accepts = page.getByRole('switch', { name: 'Automatically accept new followers' })
-  await expect(accepts).toBeChecked()
+  await expect(protect).not.toBeChecked()
+  await expect(page.getByRole('switch')).toHaveCount(1)
+  await expect(page.getByRole('combobox')).toHaveCount(0)
 
   await protect.click()
   await expect(page.getByText('Posts that are already public stay open to anyone with their link')).toBeVisible()
@@ -76,19 +46,13 @@ test('protecting posts asks first, and holds the settings it decides', async ({ 
   await page.getByRole('button', { name: 'Protect', exact: true }).click()
   await expect(protect).toBeChecked()
   expect(sent[0]).toContain('protected')
-  // It decides the whole section, which goes.
-  await expect(accepts).toHaveCount(0)
-  await expect(page.getByRole('switch')).toHaveCount(1)
-
-  await expect(page.getByRole('combobox', { name: 'Who can see new posts' })).toHaveCount(0)
 
   await protect.click()
   await expect(page.getByText('Everyone waiting for your approval is accepted')).toBeVisible()
+  await expect(page.getByText('Your profile and posts can be suggested and found in search')).toBeVisible()
   await page.getByRole('button', { name: 'Stop protecting' }).click()
   await expect(protect).not.toBeChecked()
-  await expect(accepts).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'Who can see new posts' })).toBeEnabled()
-  await expect(page.getByRole('switch', { name: 'Display from which app you sent a post' })).toBeChecked()
+  await expect(page.getByRole('switch')).toHaveCount(1)
 })
 
 test('a keyword filter is created with the selected contexts and action', async ({ page }) => {

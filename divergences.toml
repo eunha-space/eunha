@@ -3893,8 +3893,7 @@ page lists quiet public among the defaults."""
 eunha = """
 The composer offers Public and Followers. Quiet public is a third choice only \
 in a reply to a quiet public post, which starts at it, and for an account whose \
-default it already is; the privacy page lists it only for such an \
-account. The API takes and gives `unlisted` as Mastodon does."""
+default it already is. The API takes and gives `unlisted` as Mastodon does."""
 why = """
 Someone coming from X has no idea of a public post that is kept out of public \
 feeds, and would have to learn one to write their first post. Whoever already \
@@ -3917,8 +3916,8 @@ who the account follows and who follows it from all but its local followers. \
 While it is on, a public or quiet public post or boost is refused with a 422, \
 from any app, as is undoing any of these settings; a post scheduled as public before \
 goes to followers. Posts made before stay as they are. Turning it off accepts \
-the waiting follow requests, makes new posts public by default and puts the \
-other settings back as they were. The API \
+the waiting follow requests, makes new posts public by default and turns \
+the other settings on. The API \
 gives `protected: true` in `source` while it is on."""
 why = """
 It is what X calls a protected account, which people coming from it look for, \
@@ -3972,12 +3971,32 @@ A preferences page sets the default audience, quote policy, language and \
 sensitivity, and the composer starts each post at them."""
 eunha = """
 The web composer makes the language and quote policy of a post the defaults \
-for the next (`default_language`, `default_quote_policy`), and the default \
-audience is on the privacy page. The settings and their API are Mastodon's."""
+for the next (`default_language`, `default_quote_policy`). Protecting posts \
+decides the default audience. The settings and their API are Mastodon's."""
 why = """
 Each of these is already in the composer, so a page for them asked the same \
 thing twice. The audience is not taken from the last post, which would make a \
 post public because the one before it was."""
 evidence = "frontend/e2e/composer.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "protection-is-the-only-privacy-setting"
+kind = "behaviour"
+summary = "The web client's privacy page offers protected posts, not each setting"
+mastodon = """
+A page of switches: discovery, accepting followers, showing follows, post \
+search, search engines and the app name on posts."""
+eunha = """
+The page has \"Protect your posts\" alone. New accounts start with the rest on, \
+and turning protection off turns them all on, whatever they were. The API \
+still takes each of them, and an account that set them otherwise keeps them \
+until then. Relays a member must opt in to are still asked about."""
+why = """
+X has the one choice, public or protected. Six switches on how a public \
+account is found ask a newcomer about things they have no reason to know, and \
+an account with some of them off is hard to find without its owner knowing."""
+evidence = "frontend/e2e/web-management.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"

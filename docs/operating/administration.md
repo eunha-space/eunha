@@ -331,14 +331,13 @@ followed without telling the stream. Mastodon instead sends a new account to
 Signed out, the People tab is the directory alone, at either address;
 Mastodon has no People tab for visitors. The directory lists only
 discoverable accounts that have posted, so those are the people a visitor sees,
-and a member leaves it by turning off **Feature profile and posts in discovery
-algorithms** under **Privacy and reach**. While it lists someone, the sidebar
-offers visitors Explore even when nothing trends. Without it, a visitor has no
-People tab, and its addresses show the posts. An instance closed to visitors,
-in limited federation mode or with `disallow_unauthenticated_api_access`, never
-offers them the directory, as its API refuses it to them; members still have
-theirs. The page says which in two `<meta>` elements, `directory-has-people`
-and `directory-for-visitors`.
+and a member leaves it by turning on **Protect your posts** under **Privacy and
+safety**. While it lists someone, the sidebar offers visitors Explore even when
+nothing trends. Without it, a visitor has no People tab, and its addresses show
+the posts. An instance closed to visitors, in limited federation mode or with
+`disallow_unauthenticated_api_access`, never offers them the directory, as its
+API refuses it to them; members still have theirs. The page says which in two
+`<meta>` elements, `directory-has-people` and `directory-for-visitors`.
 
 | Setting                                                          | What reads it                                                                                    |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |

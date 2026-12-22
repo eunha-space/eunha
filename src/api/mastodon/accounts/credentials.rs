@@ -291,7 +291,8 @@ async fn do_update_credentials(
 
     // Protection holds the account locked, its posts followers-only and its
     // profile out of discovery and search, so none is undone while it is on.
-    // Turning it off lets go of the first two, and puts the rest back.
+    // Turning it off opens all of it, whatever it was before, but for what the
+    // same request sets.
     let mut before_protection: Option<crate::protected::Before> = None;
     let was_protected = crate::protected::is(&state.db, auth.account_id).await?;
     if source_protected.unwrap_or(was_protected) {
@@ -316,7 +317,7 @@ async fn do_update_credentials(
                 Some(before) => Some(before),
                 None => {
                     let account = fetch_account(state, auth.account_id).await?;
-                    Some(crate::protected::Before::of(&account, &settings))
+                    Some(crate::protected::Before::of(&account))
                 }
             };
             locked = Some(Some(true));
@@ -328,13 +329,9 @@ async fn do_update_credentials(
     } else if was_protected {
         locked = locked.or(Some(Some(false)));
         source_privacy = source_privacy.or(Some("public".into()));
-        let settings = user_settings_json(state, auth.account_id).await;
-        before_protection = crate::protected::Before::in_settings(&settings);
-        if let Some(before) = &before_protection {
-            discoverable = discoverable.or(Some(before.discoverable));
-            indexable = indexable.or(Some(Some(before.indexable)));
-            source_hide_collections = source_hide_collections.or(Some(before.hide_collections));
-        }
+        discoverable = discoverable.or(Some(Some(true)));
+        indexable = indexable.or(Some(Some(true)));
+        source_hide_collections = source_hide_collections.or(Some(Some(false)));
     }
 
     // `Account::Avatar` and `Account::Header`: each image validated, and
@@ -509,14 +506,9 @@ async fn do_update_credentials(
             Some(false) => {
                 obj.remove(crate::protected::SETTING);
                 obj.remove(crate::protected::BEFORE);
-                match before_protection.as_ref().map(|before| before.noindex) {
-                    Some(Some(noindex)) => {
-                        obj.insert("noindex".into(), serde_json::json!(noindex));
-                    }
-                    Some(None) => {
-                        obj.remove("noindex");
-                    }
-                    None => {}
+                if was_protected {
+                    obj.insert("noindex".into(), serde_json::json!(false));
+                    obj.insert("show_application".into(), serde_json::json!(true));
                 }
             }
             None => {}

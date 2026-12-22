@@ -84,7 +84,7 @@ export function ProtectedSettings({ token, onKnown }: {
             </AlertDialogTitle>
             <AlertDialogDescription>
               {on
-                ? t({ id: 'eunha.protected.confirm_off', defaultMessage: 'New posts will be public and anyone can follow you. Everyone waiting for your approval is accepted, and followers can see what you posted for followers. Those posts stay for followers only. Your earlier choices about discovery, search and who sees your follows come back.' })
+                ? t({ id: 'eunha.protected.confirm_off', defaultMessage: 'New posts will be public and anyone can follow you. Everyone waiting for your approval is accepted, and followers can see what you posted for followers. Those posts stay for followers only. Your profile and posts can be suggested and found in search, search engines included, and anyone can see who you follow, who follows you and which app you post from.' })
                 : t({ id: 'eunha.protected.confirm_on', defaultMessage: 'Only followers you approve will see what you post from now on, and who you follow and who follows you. Your profile is no longer suggested to people or shown in search engines. Posts that are already public stay open to anyone with their link, and other servers may have copies. Your current followers stay, so remove anyone who should not see your posts.' })}
             </AlertDialogDescription>
           </AlertDialogHeader>

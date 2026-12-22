@@ -730,8 +730,9 @@ Privacy and preferences
 What Mastodon's privacy page and preference pages set without an API is served
 at `GET` and `PATCH /api/eunha/v1/preferences`; what Mastodon's API already
 sets (`discoverable`, `locked`, `indexable`, `hide_collections`, the posting
-defaults under `source`) stays with `update_credentials`. The settings page's
-privacy section uses both.
+defaults under `source`) stays with `update_credentials`. The web client's
+settings offer none of these but “Protect your posts” (see
+[Protected accounts](#protected-accounts)); other apps can still set them.
 
  -  `noindex` (the privacy form's “include profile page in search engines”,
     posted inverted as `indexable`, which is also accepted) asks search
@@ -832,9 +833,9 @@ Boosts in timelines](#boosts-in-timelines)).
 that `sensitive`, `privacy`, `language` and `quote_policy` for the other
 posting defaults, which it still reads when Mastodon's key is missing.
 There is no page of posting defaults (`no-posting-defaults-page`), and
-Mastodon's address for it leads to the privacy page, which sets “Who can see new
-posts” (`source[privacy]`) while posts are not protected. The composer keeps
-the posting language and “Who can quote” as they were last chosen, through
+Mastodon's address for it leads to the privacy page, where protecting posts is
+what decides the default audience (`source[privacy]`). The composer keeps the
+posting language and “Who can quote” as they were last chosen, through
 `default_language` and `default_quote_policy` at
 `PATCH /api/eunha/v1/preferences`: `update_credentials` sets the same, but
 sends the profile to every follower's server. A member's collections are
@@ -853,10 +854,10 @@ Protected accounts
 “Protect your posts”, at the top of the privacy settings, is X's protected
 account (`protected-accounts`): the member approves each follower, only
 followers see what they post from then on, and strangers are not led to the
-profile. It decides everything under *Privacy and reach*, so the settings page
-leaves that section out while it is on. It is `source[protected]` in
-`update_credentials`, kept as `protected` in `users.settings`, and shown in
-`source` only while it is on.
+profile. It is the only choice on the web client's privacy page
+(`protection-is-the-only-privacy-setting`): an account is open or it is
+protected. It is `source[protected]` in `update_credentials`, kept as
+`protected` in `users.settings`, and shown in `source` only while it is on.
 
  -  Turning it on sets `locked` and makes followers-only the default audience.
     While it is on neither can be undone, and a public or quiet public post or
@@ -876,10 +877,11 @@ leaves that section out while it is on. It is `source[protected]` in
  -  Posts made before stay as they were, as other servers may have copies, and
     current followers stay. The switch says both before it is turned on.
  -  Turning it off accepts the waiting follow requests, as unlocking an account
-    does on Mastodon, makes new posts public by default, and puts discovery,
-    search and the lists back as they were (`protected_before` in
-    `users.settings`). Posts made while it
-    was on stay followers-only.
+    does on Mastodon, makes new posts public by default, and turns on
+    discovery, search, search engines, the follow lists and the app name on
+    posts, whatever they were before. The prompt says so. An account that never
+    was protected keeps what it had. Posts made while it was on stay
+    followers-only.
 
 A follower's server is sent the posts, so whoever runs it can read them. A
 profile whose owner approves followers, protected or not, has a lock beside its

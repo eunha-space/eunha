@@ -35,8 +35,8 @@ export const SETTINGS_PAGES: {
   {
     to: '/settings/privacy',
     icon: EyeOff,
-    label: () => t({ id: 'eunha.navigation_bar.privacy_and_reach', defaultMessage: 'Privacy and reach' }),
-    summary: () => t({ id: 'eunha.settings_layout.privacy_summary', defaultMessage: 'Discovery, blocks, filters' }),
+    label: () => t({ id: 'eunha.navigation_bar.privacy_and_reach', defaultMessage: 'Privacy and safety' }),
+    summary: () => t({ id: 'eunha.settings_layout.privacy_summary', defaultMessage: 'Protected posts, blocks, filters' }),
   },
   {
     to: '/settings/preferences/appearance',

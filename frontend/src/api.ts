@@ -216,14 +216,6 @@ export async function getDefaultPostLanguage(token: string) {
   return preferences['posting:default:language']
 }
 
-/**
- * Mastodon's posting privacy (`default_privacy`), which the composer starts
- * each post at.
- */
-export function setDefaultAudience(token: string, privacy: mastodon.v1.StatusVisibility) {
-  return restClient(token).v1.accounts.updateCredentials({ source: { privacy } })
-}
-
 /** Protects the account, or stops: eunha's `source[protected]`. */
 export function setProtected(token: string, on: boolean) {
   return restClient(token).v1.accounts.updateCredentials({

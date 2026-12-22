@@ -5996,10 +5996,32 @@ async fn test_a_protected_account_is_kept_from_strangers() {
     assert_eq!(noindex(None).await.1, false);
     assert_eq!(shown(None).await, [1, 1]);
 
-    // Lists hidden from everyone before stay so, during and after.
+    // Lists hidden from everyone before are hidden from followers too.
     update(&[("hide_collections", "true")]).await;
     update(&[("source[protected]", "true")]).await;
     assert_eq!(shown(Some(&ctx.bob_token)).await, [0, 0]);
+
+    // Turning it off opens everything, whatever it was before.
     let (_, me) = update(&[("source[protected]", "false")]).await;
-    assert_eq!(me["source"]["hide_collections"], true);
+    assert_eq!(me["source"]["hide_collections"], false);
+    assert_eq!(shown(None).await, [1, 1]);
+    update(&[
+        ("discoverable", "false"),
+        ("indexable", "false"),
+        ("locked", "true"),
+        ("source[privacy]", "private"),
+    ])
+    .await;
+    noindex(Some(true)).await;
+    // An account that is not protected keeps what it chose.
+    let (_, me) = update(&[("source[protected]", "false")]).await;
+    assert_eq!(me["discoverable"], false);
+    assert_eq!(noindex(None).await.1, true);
+    update(&[("source[protected]", "true")]).await;
+    let (_, me) = update(&[("source[protected]", "false")]).await;
+    assert_eq!(me["locked"], false);
+    assert_eq!(me["discoverable"], true);
+    assert_eq!(me["source"]["indexable"], true);
+    assert_eq!(me["source"]["privacy"], "public");
+    assert_eq!(noindex(None).await.1, false);
 }

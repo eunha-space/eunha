@@ -275,6 +275,7 @@ test('signed in, the rail leads with your places and folds the feeds into More',
   await rail.getByRole('button', { name: 'More places' }).click()
   await expect(page.getByRole('menuitem')).toHaveText(['Search', 'Lists', 'Hashtags'])
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('menuitem')).toHaveCount(0)
   await feed.click()
   await expect(page).toHaveURL(/\/public$/)
   await expect(feed).toHaveClass(/bg-muted /)

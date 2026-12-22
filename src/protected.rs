@@ -11,8 +11,11 @@
 //! `discoverable` or `indexable`, search engines are asked to stay away
 //! (`noindex`), and its followers and follows are hidden
 //! (`hide_collections`) from all but the followers it approved. These are
-//! set where Mastodon reads them, so everything that honours them does, and
-//! what they were is kept under [`BEFORE`] until protection is turned off.
+//! set where Mastodon reads them, so everything that honours them does.
+//!
+//! Turning it off opens the account the whole way, as on X: it turns all of
+//! them on, and the app name on posts, whatever they were before. The web
+//! client offers none of them on its own.
 //!
 //! Mastodon: none
 
@@ -28,23 +31,17 @@ pub const SETTING: &str = "protected";
 /// The key in `users.settings` of what protection replaced ([`Before`]).
 pub const BEFORE: &str = "protected_before";
 
-/// What the settings protection decides were before it.
+/// What protection has to know of the settings it replaced: whether the member
+/// hid who they follow from everyone, which hides it from followers as well.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Before {
-    pub discoverable: Option<bool>,
-    pub indexable: bool,
     pub hide_collections: Option<bool>,
-    /// None when the member had not chosen, and followed the site's.
-    pub noindex: Option<bool>,
 }
 
 impl Before {
-    pub fn of(account: &Account, settings: &serde_json::Value) -> Self {
+    pub fn of(account: &Account) -> Self {
         Self {
-            discoverable: account.discoverable,
-            indexable: account.indexable,
             hide_collections: account.hide_collections,
-            noindex: settings.get("noindex").and_then(serde_json::Value::as_bool),
         }
     }
 

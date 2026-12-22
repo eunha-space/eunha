@@ -135,7 +135,7 @@ test('settings lists its pages, each with the way back', async ({ page }) => {
 
   await page.goto('/settings')
   const pages = page.getByRole('navigation', { name: 'Settings pages' })
-  await expect(pages.getByRole('link')).toHaveCount(7)
+  await expect(pages.getByRole('link')).toHaveCount(6)
   await expect(page.getByRole('heading', { name: 'Delete account' })).toHaveCount(0)
 
   await pages.getByRole('link', { name: /Appearance/ }).click()
