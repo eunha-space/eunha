@@ -24,7 +24,11 @@ export default defineConfig({
     // browser's language when nothing else picks one (see src/i18n.tsx).
     locale: 'en-US',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // What only iPhone and iPad do, in the engine they do it in.
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: 'ios-*.spec.ts' },
+  ],
   // A production build, served by `vite preview`: each page is a few bundled
   // files, where the dev server sends hundreds of modules for every test's
   // first load. `E2E_DEV=1` tests against the dev server instead, which

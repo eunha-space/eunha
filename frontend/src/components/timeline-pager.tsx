@@ -2,13 +2,14 @@
 import { startTransition, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { getToken } from '../auth.ts'
-import { StatusFeed, type TimelineKind } from '@/components/status-feed.tsx'
+import { BesideFeed, drawBar, liftBar, peekAt, putDown, takeOver, type Bar } from '@/components/timeline-beside.tsx'
+import { TimelineScroller } from '@/components/timeline-scroller.tsx'
 import { arriveByFinger, useTimelines } from '@/components/timeline-tabs.tsx'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { useSwipe } from '@/hooks/use-swipe.ts'
 import { motionReduced } from '@/lib/motion.ts'
-import { PeekContext, positionOf, resumeState, type Peek } from '@/lib/resume.ts'
+import { isIos } from '@/lib/install.ts'
+import type { Peek } from '@/lib/resume.ts'
 
 // Faster than this, in pixels a millisecond, a finger letting go is a flick,
 // which goes the way it was moving however far it got.
@@ -18,21 +19,12 @@ const SETTLE = { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
 // little and comes back.
 const GIVE = 0.2
 
-// What a drag sets on the feed and the bar, taken off again after it.
-const LIFTED = ['transform', 'transform-origin', 'will-change']
-
-let peeks = 0
-
-const kindOf = (path: string): TimelineKind =>
-  path === '/public' ? 'public' : path === '/local' || !getToken() ? 'local' : 'home'
-
 type Drag = {
   frame: HTMLElement
   width: number
-  /** The bar under the tabs' names, and where it is and would go. */
-  bar: HTMLElement | null
-  from: DOMRect | null
-  to: DOMRect | null
+  bar: Bar | null
+  /** Which side the feed it brings in is on. */
+  side: 1 | -1
   next: string | undefined
   peek: Peek | null
   /** Let go and on its way there; run at once, it is there. */
@@ -48,8 +40,16 @@ type Drag = {
  * The timeline brought in is a feed of its own, drawn beside this one. The
  * page it leads to then takes up from it (`PeekContext`), so what is on
  * screen does not change as one stands in for the other.
+ *
+ * On iPhone and iPad the browser's own scrolling does this instead, for its
+ * frame rate: `TimelineScroller`.
  */
 export function TimelinePager({ children }: { children: ReactNode }) {
+  const [ios] = useState(isIos)
+  return ios ? <TimelineScroller>{children}</TimelineScroller> : <DraggedPager>{children}</DraggedPager>
+}
+
+function DraggedPager({ children }: { children: ReactNode }) {
   const isMobile = useIsMobile()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -62,13 +62,9 @@ export function TimelinePager({ children }: { children: ReactNode }) {
   const caught = useRef(0)
   const [beside, setBeside] = useState<{ path: string; side: 1 | -1; top: number; peek: Peek } | null>(null)
 
-  const draw = ({ bar, from, to, width }: Drag, dx: number) => {
+  const draw = ({ bar, side, width }: Drag, dx: number) => {
     pager.current!.style.transform = `translateX(${dx}px)`
-    if (!bar || !from) return
-    const part = to ? Math.min(1, Math.abs(dx) / width) : 0
-    // Scaled, not resized, so that no move of the finger lays the page out.
-    const scale = 1 + ((to ?? from).width / from.width - 1) * part
-    bar.style.transform = `translateX(${((to ?? from).left - from.left) * part}px) scaleX(${scale})`
+    if (bar) drawBar(bar, current, current + side, Math.min(1, Math.abs(dx) / width))
   }
 
   const clear = () => {
@@ -76,48 +72,34 @@ export function TimelinePager({ children }: { children: ReactNode }) {
     drag.current = null
     settling.current = []
     caught.current = 0
-    for (const property of LIFTED) pager.current?.style.removeProperty(property)
+    putDown(pager.current)
     frame?.style.removeProperty('overflow-x')
-    for (const property of LIFTED) bar?.style.removeProperty(property)
+    putDown(bar?.element)
   }
 
   // The feed on that side of this one, if there is one, to be drawn there.
   const begin = (side: 1 | -1) => {
     const frame = pager.current!.closest<HTMLElement>('.page-frame')!
     const next = paths[current + side]
-    const nav = frame.querySelector('.timeline-tabs')
-    const bar = nav?.querySelector<HTMLElement>('[data-slot="timeline-indicator"]') ?? null
-    // Measured where it rests, not where the last side had taken it.
-    for (const property of LIFTED) bar?.style.removeProperty(property)
-    const label = next === undefined ? null : nav?.querySelectorAll('[data-slot="timeline-label"]')[current + side]
-    const resume = next === undefined ? null : resumeState(next)?.resume ?? null
-    const position = positionOf(resume)
-    const peek = next === undefined ? null : { entry: `peek:${++peeks}`, resume: position > 0 ? resume : null }
+    const beside = next === undefined ? null : peekAt(next)
     drag.current = {
       frame,
       width: frame.clientWidth,
-      bar,
-      from: bar?.getBoundingClientRect() ?? null,
-      to: label?.getBoundingClientRect() ?? null,
+      bar: liftBar(frame),
+      side,
       next,
-      peek,
+      peek: beside?.peek ?? null,
     }
     // Clipped at the column, so a feed beside it does not make the page
     // wider. `clip`, unlike `hidden`, leaves the top bar sticky.
     frame.style.overflowX = 'clip'
-    // Layers of their own, so that following the finger only moves what is
-    // already painted: without them each move paints both feeds again. Only
-    // for the drag, as a layer the length of a feed takes memory.
+    // A layer of its own, as the bar has, so that following the finger only
+    // moves what is already painted: without it each move paints both feeds
+    // again. Only for the drag, as a layer the length of a feed takes memory.
     pager.current!.style.willChange = 'transform'
-    if (bar) {
-      bar.style.willChange = 'transform'
-      bar.style.transformOrigin = 'left'
-    }
     // Drawn as if the page were scrolled to where that timeline was left. A
     // long one takes a moment, which must not hold up the finger.
-    startTransition(() =>
-      setBeside(peek && { path: next!, side, top: Math.max(0, window.scrollY) - position, peek }),
-    )
+    startTransition(() => setBeside(beside && { path: next!, side, ...beside }))
   }
 
   const settle = (dx: number, go: boolean) => {
@@ -134,10 +116,10 @@ export function TimelinePager({ children }: { children: ReactNode }) {
       // Left where it is: the page it goes to is drawn in its place. Once.
       it.arrive = () => {}
       arriveByFinger(it.next!)
-      navigate(it.next!, { replace: true, state: { resume: it.peek!.resume ?? it.peek!.entry } })
+      navigate(it.next!, { replace: true, state: takeOver(it.peek!) })
     }
     const page = pager.current!
-    const { bar } = it
+    const bar = it.bar?.element
     const before = [page.style.transform, bar?.style.transform]
     const end = go ? Math.sign(dx) * it.width : 0
     draw(it, end)
@@ -205,9 +187,7 @@ export function TimelinePager({ children }: { children: ReactNode }) {
           data-side={beside.side > 0 ? 'after' : 'before'}
           style={{ top: beside.top }}
         >
-          <PeekContext value={beside.peek}>
-            <StatusFeed kind={kindOf(beside.path)} token={getToken()} />
-          </PeekContext>
+          <BesideFeed path={beside.path} peek={beside.peek} />
         </div>
       )}
     </div>

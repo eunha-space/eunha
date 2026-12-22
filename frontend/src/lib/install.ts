@@ -44,7 +44,7 @@ export function isStandalone() {
 
 // iPhone and iPad (iPadOS calls itself a Mac with a touch screen). Every
 // browser there installs through the Share menu, as Safari does.
-function isIos() {
+export function isIos() {
   return (
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)

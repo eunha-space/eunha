@@ -15,7 +15,6 @@ import Callback from './pages/Callback.tsx'
 import Share from './pages/Share.tsx'
 import Profile from './pages/Profile.tsx'
 import StatusThread from './pages/StatusThread.tsx'
-import PublicTimeline from './pages/PublicTimeline.tsx'
 import Notifications from './pages/Notifications.tsx'
 import FollowRequests from './pages/FollowRequests.tsx'
 import OnboardingProfile from './pages/OnboardingProfile.tsx'
@@ -133,8 +132,8 @@ const routes = [
   { path: '/authorize_interaction', element: <AuthorizeInteraction /> },
   { path: '/resolve', element: <AuthorizeInteraction lookup /> },
   { path: '/share', element: <Share /> },
-  { path: '/local', element: <PublicTimeline /> },
-  { path: '/public', element: <PublicTimeline /> },
+  { path: '/local', element: <Home /> },
+  { path: '/public', element: <Home /> },
   { path: '/notifications/requests', element: <NotificationRequests /> },
   { path: '/notifications', element: <Notifications /> },
   { path: '/follow-requests', element: <FollowRequests /> },

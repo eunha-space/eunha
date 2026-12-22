@@ -1,8 +1,11 @@
+import { useContext } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowUp } from 'lucide-react'
 
 import { Avatar, AvatarFallback, AvatarGroup, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import type { FreshPosts } from '@/hooks/use-status-streaming.ts'
+import { FeedOverlayContext } from '@/lib/feed-overlay.ts'
 import { t } from '@/i18n.tsx'
 
 const AVATARS = 3
@@ -14,15 +17,16 @@ const AVATARS = 3
  * It comes down from above the window as it appears.
  */
 export function NewPostsButton({ fresh }: { fresh: FreshPosts }) {
-  if (!fresh.posts.length && !fresh.more) return null
+  const overlay = useContext(FeedOverlayContext)
+  if ((!fresh.posts.length && !fresh.more) || overlay === null) return null
   const authors = [
     ...new Map(fresh.posts.filter((s) => !s.reblog).map((s) => [s.account.id, s.account])).values(),
   ].slice(0, AVATARS)
-  return (
+  const button = (
     // No height and no margin, so nothing moves as it comes and goes. Held
     // as far down from the top of the window as it is from the header on a
     // phone (about 20px), so it never sits against the edge.
-    <div className="pointer-events-none sticky top-5 z-20 mb-0! flex h-0 justify-center max-md:top-16">
+    <div className="pointer-events-none sticky top-5 z-20 mb-0! flex h-0 justify-center max-md:top-[calc(var(--mobile-header-height,0px)+1.25rem)]">
       <Button size="sm" className="motion-drop-in pointer-events-auto gap-2 rounded-full shadow-md hover:bg-primary" onClick={fresh.show}>
         <ArrowUp />
         {authors.length > 0 && (
@@ -49,4 +53,5 @@ export function NewPostsButton({ fresh }: { fresh: FreshPosts }) {
       </Button>
     </div>
   )
+  return overlay ? createPortal(button, overlay) : button
 }

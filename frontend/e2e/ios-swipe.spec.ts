@@ -1,0 +1,202 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// On iPhone and iPad the timelines are places in a row the browser scrolls
+// (`TimelineScroller`). The other phones' swipe is in mobile-gestures.spec.ts.
+
+test.use({
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+  userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+})
+
+const bob = { id: '2', username: 'bob', acct: 'bob', display_name: 'Bob', avatar: '', url: 'https://example.com/@bob', emojis: [], fields: [] }
+const post = (id: string, text: string) => ({
+  id, uri: `https://example.com/s/${id}`, url: `https://example.com/@bob/${id}`, created_at: new Date().toISOString(),
+  account: bob, content: `<p>${text}</p>`, visibility: 'public', sensitive: false, spoiler_text: '',
+  media_attachments: [], mentions: [], tags: [], emojis: [], reblogs_count: 0, favourites_count: 0, replies_count: 0,
+  reblog: null, poll: null, card: null, language: 'en', favourited: false, bookmarked: false,
+})
+const names = ['home', 'local', 'other'] as const
+
+async function open(page: Page) {
+  const loads = { home: 0, local: 0, other: 0 }
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: {
+    id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', avatar: '', avatar_static: '', source: { privacy: 'public' },
+  } }))
+  await page.route('**/api/v2/instance', (r) => r.fulfill({ json: {
+    domain: 'community.example', title: 'Community', registrations: { enabled: false },
+    configuration: { translation: { enabled: false }, timelines_access: { live_feeds: { local: 'public', remote: 'public' } } },
+  } }))
+  await page.route('**/api/v1/timelines/**', (r) => {
+    const url = r.request().url()
+    if (url.includes('max_id')) return r.fulfill({ json: [] })
+    const name = url.includes('/home') ? 'home' : url.includes('local=true') ? 'local' : 'other'
+    loads[name]++
+    return r.fulfill({ json: Array.from({ length: 30 }, (_, i) => post(String(1000 - i), `${name} ${i}.`)) })
+  })
+  await page.goto('/')
+  await expect(page.getByText('home 0.')).toBeVisible()
+  return loads
+}
+
+const on = (page: Page, tab: string) =>
+  expect(page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page')
+const row = (page: Page) => page.locator('.timeline-scroller')
+const place = (page: Page) => row(page).evaluate((el) => el.scrollLeft / el.clientWidth)
+// As the browser's own scrolling goes there after a finger lets go.
+const slide = (page: Page, to: number) =>
+  row(page).evaluate((el, to) => el.scrollTo({ left: to * el.clientWidth, behavior: 'smooth' }), to)
+
+test('the row comes to rest at another timeline, and the page goes there', async ({ page }) => {
+  const loads = await open(page)
+  // Nothing beside it is drawn or asked for until it is on its way.
+  await expect(page.locator('.timeline-peek')).toHaveCount(0)
+  expect(loads).toEqual({ home: 1, local: 0, other: 0 })
+  expect(await place(page)).toBe(0)
+
+  await row(page).evaluate((el) => { (el as unknown as { same: boolean }).same = true })
+  await slide(page, 1)
+  await expect(page).toHaveURL(/\/local$/)
+  await on(page, 'This server')
+  await expect(page.getByText('local 0.')).toBeInViewport()
+  expect(await place(page)).toBe(1)
+  await expect(page.locator('.timeline-peek')).toHaveCount(0)
+  await slide(page, 2)
+  await on(page, 'Other servers')
+  await slide(page, 1)
+  await on(page, 'This server')
+  expect(loads.other).toBe(1)
+
+  // It is one row throughout: a new one would miss a finger that comes down
+  // before the browser has it ready to scroll.
+  expect(await row(page).evaluate((el) => (el as unknown as { same?: boolean }).same)).toBe(true)
+
+  // The page itself has no more to scroll sideways or, in the row, down.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  expect(await row(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0)
+})
+
+test('the bar goes with the row, and rests under the name', async ({ page }) => {
+  await open(page)
+  const bar = page.locator('[data-slot="timeline-indicator"]')
+  const rest = (await bar.boundingBox())!
+  await row(page).evaluate((el) => {
+    el.style.scrollSnapType = 'none'
+    el.scrollLeft = el.clientWidth / 2
+  })
+  await expect.poll(async () => (await bar.boundingBox())!.x).toBeGreaterThan(rest.x + 10)
+  await expect(page.getByText('local 0.')).toBeInViewport()
+  // Back where it was, nothing has changed.
+  await row(page).evaluate((el) => { el.scrollLeft = 0 })
+  await expect(page.locator('.timeline-peek')).toHaveCount(0)
+  await on(page, 'Following')
+  expect((await bar.boundingBox())!.x).toBeCloseTo(rest.x, 0)
+  await row(page).evaluate((el) => { el.style.scrollSnapType = '' })
+  await slide(page, 1)
+  await on(page, 'This server')
+  // Its name is bold by now, and wider.
+  const label = (await page.getByRole('navigation', { name: 'Timelines' }).getByText('This server').boundingBox())!
+  const box = (await bar.boundingBox())!
+  expect(box.x).toBeCloseTo(label.x - 8, 0)
+  expect(box.width).toBeCloseTo(label.width + 16, 0)
+})
+
+test('each timeline is taken up where it was left, never without posts', async ({ page }) => {
+  await open(page)
+  const y = () => page.evaluate(() => Math.round(window.scrollY))
+  const down = async (to: number) => {
+    await page.evaluate((to) => window.scrollTo(0, to), to)
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  }
+  await down(900)
+  await slide(page, 1)
+  await on(page, 'This server')
+  expect(await y()).toBe(0)
+  await expect(page.getByText('local 0.')).toBeInViewport()
+  await down(500)
+  await page.evaluate(() => {
+    const w = window as unknown as { missing: number }
+    w.missing = 0
+    const look = () => {
+      // Or the placeholder of one still on its way in, on a slow machine.
+      const seen = [...document.querySelectorAll('[data-post], [data-beside] [data-slot="skeleton"]')].some((el) => {
+        const box = el.getBoundingClientRect()
+        return box.right > 0 && box.left < innerWidth && box.bottom > 0 && box.top < innerHeight
+      })
+      if (!seen) w.missing++
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  await slide(page, 0)
+  await on(page, 'Following')
+  await expect.poll(async () => Math.abs((await y()) - 900)).toBeLessThan(3)
+  await slide(page, 1)
+  await on(page, 'This server')
+  await expect.poll(async () => Math.abs((await y()) - 500)).toBeLessThan(3)
+  expect(await page.evaluate(() => (window as unknown as { missing: number }).missing)).toBe(0)
+})
+
+test('turning the phone keeps the timeline and its place', async ({ page }) => {
+  const loads = await open(page)
+  await slide(page, 1)
+  await on(page, 'This server')
+  await page.setViewportSize({ width: 844, height: 390 })
+  await expect(page.locator('.timeline-place')).toHaveCount(1)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('.timeline-place')).toHaveCount(3)
+  await expect.poll(() => place(page)).toBe(1)
+  await expect(page.getByText('local 0.')).toBeInViewport()
+  await on(page, 'This server')
+  expect(loads.local).toBe(1)
+})
+
+test('new posts are offered over the row, where they stay in sight', async ({ page }) => {
+  await page.routeWebSocket('**/api/v1/streaming**', (socket) => {
+    socket.onMessage((message) => {
+      const { type, stream } = JSON.parse(String(message))
+      if (type !== 'subscribe' || stream !== 'user') return
+      setTimeout(() => socket.send(JSON.stringify({ stream: ['user'], event: 'update', payload: JSON.stringify(post('2000', 'fresh')) })), 1500)
+    })
+  })
+  await open(page)
+  await page.evaluate(() => window.scrollTo(0, 1200))
+  const button = page.getByRole('button', { name: /Show 1 new post/ })
+  await expect(button).toBeInViewport()
+  await button.click()
+  await expect(page.getByText('fresh')).toBeInViewport()
+})
+
+test('a finger scrolls the row, and up and down is the page’s', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'touches are sent through Chromium’s DevTools')
+  await open(page)
+  const cdp = await page.context().newCDPSession(page)
+  const drag = async (from: [number, number], to: [number, number]) => {
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', part: number) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{
+        x: from[0] + (to[0] - from[0]) * part, y: from[1] + (to[1] - from[1]) * part }] })
+    await send('touchStart', 0)
+    for (let i = 1; i <= 20; i++) { await send('touchMove', i / 20); await page.waitForTimeout(8) }
+    await page.waitForTimeout(150)
+    await send('touchEnd', 1)
+  }
+  await drag([200, 700], [205, 300])
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200)
+  expect(await place(page)).toBe(0)
+  // Short of the middle it goes back; past it, on.
+  await drag([300, 500], [200, 503])
+  await expect.poll(() => place(page)).toBe(0)
+  await on(page, 'Following')
+  await drag([350, 500], [60, 503])
+  await on(page, 'This server')
+  await drag([350, 500], [60, 503])
+  await on(page, 'Other servers')
+  await drag([350, 500], [60, 503])
+  await page.waitForTimeout(300)
+  await on(page, 'Other servers')
+})

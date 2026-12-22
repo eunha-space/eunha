@@ -1,8 +1,11 @@
+import { Navigate, useLocation } from 'react-router-dom'
+
 import { getToken } from '../auth.ts'
 import { isAdvancedLayout } from '../lib/panes.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { TopBar } from '@/components/top-bar.tsx'
-import { StatusFeed } from '@/components/status-feed.tsx'
+import { FeedSkeleton } from '@/components/skeletons.tsx'
+import { StatusFeed, type TimelineKind } from '@/components/status-feed.tsx'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { TimelineTabs } from '@/components/timeline-tabs.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
@@ -12,7 +15,8 @@ import {
   AnnouncementsPanel,
   useAnnouncements,
 } from '@/components/announcements.tsx'
-import PublicTimeline from './PublicTimeline.tsx'
+import { useFederatedFeed } from '@/hooks/use-federated-feed.ts'
+import { isIos } from '@/lib/install.ts'
 import { t } from '@/i18n.tsx'
 
 // Signed out there is no home timeline, and what a visitor arrived to look at
@@ -20,9 +24,10 @@ import { t } from '@/i18n.tsx'
 // paragraph about the software running it. What the instance says about itself
 // still has a page of its own at /about.
 //
-// A dispatcher rather than a branch inside the timeline: signing in or out
-// reloads the page, so the two never swap under a mounted component, and each
-// keeps its own hooks. The advanced layout joins it on the same terms.
+// One page for all the timelines, `/local` and `/public` too, so that on
+// iPhone and iPad the row they are swiped along stays the same element as the
+// page goes from one to another: a finger that comes down just then would find
+// a new one not yet ready to scroll (`TimelineScroller`).
 //
 // A narrow screen overrides the preference rather than consulting it. The
 // advanced layout is a row of 24rem panes that scrolls sideways, which on a
@@ -34,54 +39,76 @@ import { t } from '@/i18n.tsx'
 // browser profile syncing its localStorage to a phone.
 export default function Home() {
   const isMobile = useIsMobile()
-  if (!getToken()) return <PublicTimeline local />
-  return isAdvancedLayout() && !isMobile ? <AdvancedLayout /> : <HomeTimeline />
+  const { pathname } = useLocation()
+  const federated = useFederatedFeed()
+  const kind = pathname === '/public' ? 'public' : pathname === '/local' || !getToken() ? 'local' : 'home'
+  if (kind === 'public' && federated === 'away') return <Navigate to="/" replace />
+  if (kind === 'home' && isAdvancedLayout() && !isMobile) return <AdvancedLayout />
+  return (
+    <Timeline
+      key={isIos() ? 'row' : kind === 'home' ? 'home' : 'public'}
+      kind={kind}
+      waiting={kind === 'public' && federated === 'wait'}
+    />
+  )
 }
 
-function HomeTimeline() {
+function Timeline({ kind, waiting }: { kind: TimelineKind; waiting: boolean }) {
   const token = getToken()
+  const { pathname } = useLocation()
   const { openCompose } = useComposeModal()
-  const announcements = useAnnouncements(token)
+  const home = kind === 'home'
+  const announcements = useAnnouncements(home ? token : null)
 
   return (
-    <>
-      <div className="page-frame">
-        {/* The tabs name the feed: "Following", not "Home", since the
-            navigation already says where you are and this names what the
-            feed actually is. */}
-        <TopBar
-          tabs={
-            <TimelineTabs>
-              {announcements.items.length > 0 && (
-                <AnnouncementsButton
-                  unread={announcements.unread}
-                  shown={announcements.shown}
-                  onToggle={announcements.toggle}
-                />
-              )}
-            </TimelineTabs>
-          }
-        />
-        <TimelinePager>
-          {/* In the pager, so that it goes with its timeline. */}
-          {announcements.shown && token && (
-            <AnnouncementsPanel
-              items={announcements.items}
-              token={token}
-              update={announcements.update}
-            />
-          )}
-          <section aria-label={t({ id: 'column.home', defaultMessage: 'Home' })} className="space-y-2">
-            <StatusFeed
-              kind="home"
-              token={token}
-              onReply={(status, prepend) =>
-                openCompose({ replyTo: status, onPosted: prepend })
-              }
-            />
-          </section>
-        </TimelinePager>
-      </div>
-    </>
+    <div className="page-frame">
+      {/* The tabs name the feed: "Following", not "Home", since the
+          navigation already says where you are and this names what the
+          feed actually is. */}
+      <TopBar
+        tabs={
+          <TimelineTabs>
+            {home && announcements.items.length > 0 && (
+              <AnnouncementsButton
+                unread={announcements.unread}
+                shown={announcements.shown}
+                onToggle={announcements.toggle}
+              />
+            )}
+          </TimelineTabs>
+        }
+      />
+      {/* Keyed, so that going from one to the other does not draw the first
+          one's posts for a frame. The row on iPhone and iPad does so itself. */}
+      <TimelinePager key={isIos() ? 'row' : pathname}>
+        {home ? (
+          <>
+            {/* In the pager, so that it goes with its timeline. */}
+            {announcements.shown && token && (
+              <AnnouncementsPanel
+                items={announcements.items}
+                token={token}
+                update={announcements.update}
+              />
+            )}
+            <section aria-label={t({ id: 'column.home', defaultMessage: 'Home' })} className="space-y-2">
+              <StatusFeed
+                kind="home"
+                token={token}
+                onReply={(status, prepend) =>
+                  openCompose({ replyTo: status, onPosted: prepend })
+                }
+              />
+            </section>
+          </>
+        ) : waiting ? (
+          // Until the instance says whether the feed is offered, the
+          // federated feed is not asked for.
+          <FeedSkeleton />
+        ) : (
+          <StatusFeed kind={kind} token={token} />
+        )}
+      </TimelinePager>
+    </div>
   )
 }

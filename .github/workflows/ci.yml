@@ -304,9 +304,9 @@ jobs:
       - name: Message catalogs
         working-directory: frontend
         run: pnpm run i18n:check
-      - name: Install Chromium
+      - name: Install the browsers
         working-directory: frontend
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium webkit
       - name: Browser tests
         working-directory: frontend
         run: pnpm exec playwright test
