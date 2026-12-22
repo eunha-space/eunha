@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigationType, useParams } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
-import { getStatus, getStatusContext } from '../api.ts'
+import { getAsyncRefresh, getStatus, getStatusContextWithRefresh, type AsyncRefreshHeader } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
@@ -55,6 +55,9 @@ function participantNames(
   return [...seen.entries()]
 }
 
+/** How long a thread waits for the posts missing from it. */
+const REFRESH_PATIENCE_MS = 120_000
+
 export default function StatusThread() {
   const { id = '' } = useParams()
   const token = getToken()
@@ -65,6 +68,7 @@ export default function StatusThread() {
   const [status, setStatus] = useState<mastodon.v1.Status | null>(null)
   const [context, setContext] = useState<mastodon.v1.Context | null>(null)
   const [contextDone, setContextDone] = useState(false)
+  const [refresh, setRefresh] = useState<AsyncRefreshHeader | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Bumped whenever the view should land on the newest message: on first load
   // and after the reader sends one.
@@ -76,8 +80,11 @@ export default function StatusThread() {
 
   const load = useCallback(() => {
     getStatus(id, token ?? undefined).then(setStatus).catch((e) => setError(errorMessage(e)))
-    getStatusContext(id, token ?? undefined)
-      .then(setContext)
+    getStatusContextWithRefresh(id, token ?? undefined)
+      .then(({ context, refresh }) => {
+        setContext(context)
+        setRefresh((held) => (held && held.id === refresh?.id ? held : refresh))
+      })
       .catch(() => {})
       .finally(() => setContextDone(true))
   }, [id, token])
@@ -86,9 +93,42 @@ export default function StatusThread() {
     setStatus(null)
     setContext(null)
     setContextDone(false)
+    setRefresh(null)
     setError(null)
     load()
   }, [load])
+
+  // The posts missing from the thread are being fetched from other servers:
+  // show them as they come.
+  useEffect(() => {
+    if (!refresh || !token) return
+    let cancelled = false
+    const follow = async () => {
+      const deadline = Date.now() + REFRESH_PATIENCE_MS
+      let shown = 0
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, refresh.retry * 1000))
+        if (cancelled) return
+        const { status, resultCount } = await getAsyncRefresh(refresh.id, token)
+        if (cancelled) return
+        if ((resultCount ?? 0) > shown) {
+          shown = resultCount ?? 0
+          const { context } = await getStatusContextWithRefresh(id, token)
+          if (cancelled) return
+          setContext(context)
+        }
+        if (status === 'finished') return
+      }
+    }
+    follow()
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setRefresh(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [refresh, id, token])
 
   // A direct message's thread reads as a chat: every message in the order it
   // was sent, oldest at the top, newest at the bottom, rather than the
@@ -253,6 +293,11 @@ export default function StatusThread() {
             </div>
           ))}
         </TimelineStack>
+      )}
+      {refresh && status && (
+        <p role="status" className="text-muted-foreground mt-3 text-sm">
+          {t({ id: 'eunha.status_thread.fetching_posts', defaultMessage: 'Fetching the rest of this thread from other servers' })}
+        </p>
       )}
     </div>
   )

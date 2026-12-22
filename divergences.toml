@@ -3520,6 +3520,27 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "thread-ancestors-on-open"
+kind = "addition"
+summary = "Fetches the posts above a remote reply when its thread is opened"
+mastodon = """
+Fetches a reply's parent only as the reply arrives (`ThreadResolveWorker`). \
+Opening a thread fetches the replies below the post, and a reply that is held \
+without its parent stays apart from it."""
+eunha = """
+Opening a remote thread also queues `Eunha::FetchAncestorsWorker` in the \
+walk's batch, which fetches up to 40 missing posts above the opened one, and \
+the walk joins a held reply to its parent. Both count in the thread's \
+`Mastodon-Async-Refresh`."""
+why = """
+A reply read from its author's outbox (`backfill-on-visit`) is stored without \
+its parent, so that a backfill stays small. The thread is completed for whoever \
+opens it."""
+evidence = "tests/remote_replies.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "local-suggestions-only"
 kind = "addition"
 summary = "Let an administrator keep remote accounts out of follow suggestions"

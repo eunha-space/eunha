@@ -3,7 +3,7 @@ Remote replies
 
 A server only pushes a post to the servers that follow its author or are
 mentioned in it, so a remote thread seen here is usually missing most of its
-replies. eunha fills the gap as Mastodon does, by reading the `replies`
+replies. eunha fills the gap much as Mastodon does, by reading the `replies`
 collection a post links to and fetching what it lists, at two moments.
 
 
@@ -55,6 +55,17 @@ is an `ActivityPub::FetchRepliesWorker`, and each reply is a
 `FetchReplyWorker`, retried three times when it cannot be processed. All three
 wait in the `pull` queue. A reply is therefore fetched twice when the walk
 reaches it, once to read its collection and once to store it, as in Mastodon.
+
+The posts above the opened one are fetched too, which Mastodon does not do. A
+post read from its author's outbox is stored without the post it answers (see
+[remote actors](../mastodon/remote-actors.md)), so an
+`Eunha::FetchAncestorsWorker` in the same batch reads what the topmost post held
+answers, fetches and joins it, and goes on upwards, for up to 40 posts. A reply
+the walk comes by that is held without the post it answers is joined to it. Each
+post joined counts in the walk's `result_count`.
+
+The web client follows the refresh and adds the posts to the open thread as
+they arrive.
 
 
 How a fetched post is stored

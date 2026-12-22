@@ -589,6 +589,24 @@ export function getStatuses(ids: string[], token?: string): Promise<mastodon.v1.
   return restClient(token).v1.statuses.fetch({ id: ids })
 }
 
+/**
+ * A post's thread, with the refresh the server answers with while it fetches
+ * the thread's missing posts from other servers.
+ */
+export async function getStatusContextWithRefresh(
+  id: string,
+  token?: string,
+): Promise<{ context: mastodon.v1.Context; refresh: AsyncRefreshHeader | null }> {
+  const res = await fetch(`${window.location.origin}/api/v1/statuses/${encodeURIComponent(id)}/context`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+  if (!res.ok) throw new ApiError(res.status, res.statusText)
+  return {
+    context: camelize(await res.json()) as mastodon.v1.Context,
+    refresh: token ? parseAsyncRefresh(res.headers.get('Mastodon-Async-Refresh')) : null,
+  }
+}
+
 export function getStatusContext(
   id: string,
   token?: string,

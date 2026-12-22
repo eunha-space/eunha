@@ -78,6 +78,36 @@ test("a post's page draws the focused post the way X does", async ({ page }) => 
   await expect(focused.locator('time')).toHaveText(/2026/)
 })
 
+test("a thread takes in its missing posts as they are fetched", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '9', acct: 'me' } }]))
+    localStorage.setItem('eunha:active-account', '9')
+  })
+  let polls = 0
+  await page.route('**/api/v1/statuses/11', (r) => r.fulfill({ json: post('11', '10', 0) }))
+  await page.route('**/api/v1/statuses/11/context', (r) =>
+    r.fulfill({
+      json: {
+        ancestors: polls > 0 ? [post('10', null, 1)] : [],
+        descendants: polls > 1 ? [post('12', '11', 0)] : [],
+      },
+      headers: polls > 1 ? {} : { 'Mastodon-Async-Refresh': 'id="abc", retry=1, result_count=0' },
+    }),
+  )
+  await page.route('**/api/v1_alpha/async_refreshes/abc', (r) => {
+    polls += 1
+    return r.fulfill({ json: { async_refresh: { id: 'abc', status: polls > 1 ? 'finished' : 'running', result_count: polls } } })
+  })
+  await page.goto('/@alice/11')
+  await expect(page.getByText('post 11')).toBeVisible()
+  const fetching = page.getByText('Fetching the rest of this thread from other servers')
+  await expect(fetching).toBeVisible()
+  await expect(page.getByText('post 10')).toBeVisible()
+  await expect(page.getByText('post 12')).toBeVisible()
+  await expect(page.getByText(/^post 1\d$/)).toHaveText(['post 10', 'post 11', 'post 12'])
+  await expect(fetching).toBeHidden()
+})
+
 test('a long thread shows its first and two newest posts, and the way to the rest', async ({ page }) => {
   await home(page, [post('14', '13', 0), post('13', '12', 0), post('12', '11', 0), post('11', '10', 0), post('10', null, 1)])
   await expect(page.getByText('post 14')).toBeVisible()

@@ -365,6 +365,73 @@ async fn test_context_fetches_remote_replies() {
     assert_eq!(text("r3").await.unwrap(), ("<p>r3</p>".to_owned(), None));
 }
 
+/// Opening a reply that was stored without the posts above it, as a backfill
+/// of its author's posts stores one, fetches them; opening the post above
+/// joins the reply to it.
+#[tokio::test]
+async fn test_context_fetches_the_posts_above() {
+    let (ctx, remote, base, _) = context_ctx("replies-above").await;
+    let replies = Some(json!({
+        "type": "Collection",
+        "first": {"type": "CollectionPage", "items": [format!("{base}/notes/reply")]},
+    }));
+    remote.put("/notes/top", note(&base, "top", None, None));
+    remote.put("/notes/middle", note(&base, "middle", Some("top"), replies));
+    remote.put("/notes/reply", note(&base, "reply", Some("middle"), None));
+    let alone = async || {
+        let uri = format!("{base}/notes/reply");
+        let options = eunha::api::ap::inbox::FetchOptions {
+            backfill: true,
+            ..Default::default()
+        };
+        eunha::api::ap::inbox::fetch_remote_status_with(&ctx.state, &uri, options)
+            .await
+            .unwrap()
+            .unwrap()
+            .0
+    };
+    let contents = |posts: &Value| -> Vec<String> {
+        let posts = posts.as_array().unwrap().iter();
+        posts
+            .map(|p| p["content"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    let reply = alone().await;
+    ctx.state.jobs.settle().await;
+    let (header, body) = context(&ctx, reply, Some(&ctx.alice_token)).await;
+    assert_eq!(body["ancestors"], json!([]));
+    let finished = wait_finished(&ctx, &header.unwrap()).await;
+    assert!(finished["async_refresh"]["result_count"].as_i64().unwrap() >= 1);
+    ctx.state.jobs.settle().await;
+    let (_, body) = context(&ctx, reply, Some(&ctx.alice_token)).await;
+    assert_eq!(
+        contents(&body["ancestors"]),
+        ["<p>top</p>", "<p>middle</p>"]
+    );
+
+    // From the other side: the reply is here, but not joined.
+    sqlx::query(
+        "UPDATE statuses SET fetched_replies_at = NULL,
+           in_reply_to_id = CASE WHEN id = $1 THEN NULL ELSE in_reply_to_id END",
+    )
+    .bind(reply)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let middle: i64 = sqlx::query_scalar("SELECT id FROM statuses WHERE uri = $1")
+        .bind(format!("{base}/notes/middle"))
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    let (header, body) = context(&ctx, middle, Some(&ctx.alice_token)).await;
+    assert_eq!(body["descendants"], json!([]));
+    let finished = wait_finished(&ctx, &header.unwrap()).await;
+    assert_eq!(finished["async_refresh"]["result_count"], 1);
+    let (_, body) = context(&ctx, middle, Some(&ctx.alice_token)).await;
+    assert_eq!(contents(&body["descendants"]), ["<p>reply</p>"]);
+}
+
 /// A status too new, local, or not public is not fetched for; a fetch already
 /// running is reported to anyone, signed in or not.
 #[tokio::test]

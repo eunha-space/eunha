@@ -1215,6 +1215,52 @@ pub struct ThreadResolveWorker {
     pub request_id: Option<String>,
 }
 
+/// Joins the reply `child_status_id` to the post at `parent_url`, fetching it
+/// if it is not here. Says whether it did.
+pub(crate) async fn resolve_parent(
+    state: &AppState,
+    child_status_id: i64,
+    parent_url: &str,
+    request_id: Option<String>,
+) -> anyhow::Result<bool> {
+    // `return if child_status.in_reply_to_id.present?`
+    let Some(child) = sqlx::query!(
+        "SELECT account_id, in_reply_to_id FROM statuses WHERE id = $1",
+        child_status_id
+    )
+    .fetch_optional(&state.db)
+    .await?
+    else {
+        return Ok(false);
+    };
+    if child.in_reply_to_id.is_some() {
+        return Ok(false);
+    }
+    let uri = parent_url;
+    tracing::debug!(uri, "fetching unknown parent status for thread resolution");
+    // `FetchRemoteStatusService.new.call(parent_url, request_id:)`, which
+    // gives nothing for a parent it cannot reach.
+    super::fetch_remote_status_by_url(state, uri, None, request_id)
+        .await
+        .map_err(|e| anyhow::anyhow!("could not fetch parent {uri}: {e:?}"))?;
+    let Some(parent) = sqlx::query!("SELECT id, account_id FROM statuses WHERE uri = $1", uri)
+        .fetch_optional(&state.db)
+        .await?
+    else {
+        return Ok(false);
+    };
+    let updated = sqlx::query!(
+        "UPDATE statuses SET in_reply_to_id = $2, in_reply_to_account_id = $3, updated_at = now()
+             WHERE id = $1 AND in_reply_to_id IS NULL",
+        child_status_id,
+        parent.id,
+        parent.account_id,
+    )
+    .execute(&state.db)
+    .await?;
+    Ok(updated.rows_affected() > 0)
+}
+
 impl crate::jobs::Job for ThreadResolveWorker {
     const KIND: &'static str = "ThreadResolveWorker";
     const OPTIONS: crate::jobs::Options = crate::jobs::Options::DEFAULT
@@ -1226,42 +1272,8 @@ impl crate::jobs::Job for ThreadResolveWorker {
     }
 
     async fn perform(self, state: &AppState) -> anyhow::Result<()> {
-        // `return if child_status.in_reply_to_id.present?`
-        let Some(child) = sqlx::query!(
-            "SELECT account_id, in_reply_to_id FROM statuses WHERE id = $1",
-            self.child_status_id
-        )
-        .fetch_optional(&state.db)
-        .await?
-        else {
-            return Ok(());
-        };
-        if child.in_reply_to_id.is_some() {
-            return Ok(());
-        }
-        let uri = &self.parent_url;
-        tracing::debug!(uri, "fetching unknown parent status for thread resolution");
-        // `FetchRemoteStatusService.new.call(parent_url, request_id:)`, which
-        // gives nothing for a parent it cannot reach.
-        super::fetch_remote_status_by_url(state, uri, None, self.request_id.clone())
-            .await
-            .map_err(|e| anyhow::anyhow!("could not fetch parent {uri}: {e:?}"))?;
-        let Some(parent) = sqlx::query!("SELECT id, account_id FROM statuses WHERE uri = $1", uri)
-            .fetch_optional(&state.db)
-            .await?
-        else {
-            return Ok(());
-        };
-        let updated = sqlx::query!(
-            "UPDATE statuses SET in_reply_to_id = $2, in_reply_to_account_id = $3, updated_at = now()
-             WHERE id = $1 AND in_reply_to_id IS NULL",
-            self.child_status_id,
-            parent.id,
-            parent.account_id,
-        )
-        .execute(&state.db)
-        .await?;
-        if updated.rows_affected() > 0 {
+        let request_id = self.request_id.clone();
+        if resolve_parent(state, self.child_status_id, &self.parent_url, request_id).await? {
             let mut redis = state.redis.clone();
             crate::feed::fanout_new_status(
                 &mut redis,

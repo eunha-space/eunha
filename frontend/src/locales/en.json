@@ -1482,6 +1482,7 @@
   "eunha.status_reactions.interactions": "Interactions",
   "eunha.status_reactions.nobody_has_boosted_this_yet": "Nobody has boosted this yet.",
   "eunha.status_reactions.nobody_has_favourited_this_yet": "Nobody has favourited this yet.",
+  "eunha.status_thread.fetching_posts": "Fetching the rest of this thread from other servers",
   "eunha.status_thread.post": "Post",
   "eunha.statuses_cleanup_settings.changes_saved": "Changes saved",
   "eunha.statuses_cleanup_settings.could_not_save_the_changes": "Could not save the changes",

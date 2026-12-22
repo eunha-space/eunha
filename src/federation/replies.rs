@@ -23,6 +23,10 @@
 //! held, as an `Update`. The walk and the replies it queues are one
 //! [`crate::worker_batch::WorkerBatch`], whose end finishes the refresh.
 //!
+//! eunha also fetches the posts above an opened one that are missing, and
+//! joins a held reply to its post (`thread-ancestors-on-open`): a post stored
+//! from its author's outbox (crate::federation::backfill) knows neither.
+//!
 //! Mastodon: app/services/activitypub/fetch_replies_service.rb
 //! Mastodon: app/services/activitypub/fetch_all_replies_service.rb
 //! Mastodon: app/workers/activitypub/fetch_replies_worker.rb
@@ -56,6 +60,9 @@ pub const COLLECTION_MAX_ITEMS: usize = 5;
 /// `ActivityPub::FetchAllRepliesService::MAX_REPLIES`: replies kept from one
 /// status's collection.
 pub const MAX_REPLIES_PER_STATUS: usize = 500;
+
+/// eunha's: how many posts above an opened one are fetched.
+pub const MAX_ANCESTORS: usize = 40;
 
 /// The async refresh a context view of `status_id` starts.
 pub fn refresh_key(status_id: i64) -> String {
@@ -242,7 +249,17 @@ pub async fn fetch_all_replies(state: &AppState, root_status_id: i64, refresh_ke
     let batch = crate::worker_batch::WorkerBatch::new(None);
     batch.connect(state, &refresh_key, 1.0).await;
     let jid = crate::worker_batch::random_id();
-    batch.add_jobs(state, std::slice::from_ref(&jid)).await;
+    let above = crate::worker_batch::random_id();
+    batch.add_jobs(state, &[jid.clone(), above.clone()]).await;
+    crate::jobs::push(
+        state,
+        FetchAncestorsWorker {
+            status_id: root_status_id,
+            batch_id: batch.id.clone(),
+            jid: above,
+        },
+    )
+    .await;
     crate::jobs::push(
         state,
         FetchAllRepliesWorker {
@@ -300,6 +317,105 @@ impl crate::jobs::Job for FetchAllRepliesWorker {
         }
         walked
     }
+}
+
+/// eunha's (`thread-ancestors-on-open`): the posts above `status_id` that are
+/// not here, or are not known to be what it answers, as a member opens its
+/// thread. In the walk's batch, it counts each post joined in its refresh.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct FetchAncestorsWorker {
+    pub status_id: i64,
+    pub batch_id: String,
+    pub jid: String,
+}
+
+impl crate::jobs::Job for FetchAncestorsWorker {
+    const KIND: &'static str = "Eunha::FetchAncestorsWorker";
+    const OPTIONS: crate::jobs::Options = REPLIES_OPTIONS;
+
+    fn retry_in(count: u32) -> Option<std::time::Duration> {
+        crate::jobs::exponential_backoff(count)
+    }
+
+    async fn perform(self, state: &AppState) -> anyhow::Result<()> {
+        let membership =
+            crate::worker_batch::Membership::new(state, Some(&self.batch_id), Some(&self.jid));
+        let fetched = fetch_ancestors(state, self.status_id).await;
+        if let Some(membership) = membership {
+            membership.leave(false).await;
+        }
+        fetched
+    }
+}
+
+/// Joins the topmost post held above `status_id` to the post it answers,
+/// fetching that one if it is not here, and so on up to [`MAX_ANCESTORS`].
+async fn fetch_ancestors(state: &AppState, status_id: i64) -> anyhow::Result<()> {
+    let mut last: Option<i64> = None;
+    for _ in 0..=MAX_ANCESTORS {
+        // A reply without `in_reply_to_id` answers a post it was not joined
+        // to, which only its own document names.
+        let top: Option<(i64, String)> = sqlx::query_as(
+            "WITH RECURSIVE above(id, in_reply_to_id, path) AS (
+               SELECT id, in_reply_to_id, ARRAY[id] FROM statuses WHERE id = $1
+               UNION ALL
+               SELECT s.id, s.in_reply_to_id, path || s.id
+               FROM above JOIN statuses s ON s.id = above.in_reply_to_id
+               WHERE NOT s.id = ANY(path)
+             )
+             SELECT s.id, s.uri FROM above JOIN statuses s ON s.id = above.id
+             WHERE s.in_reply_to_id IS NULL AND s.reply AND s.deleted_at IS NULL
+               AND s.local = false AND s.uri IS NOT NULL AND s.visibility IN (0, 1)",
+        )
+        .bind(status_id)
+        .fetch_optional(&state.db)
+        .await?;
+        // The last one was joined, here or by the `ThreadResolveWorker` its
+        // parent was stored with; if it was not, there is no going on.
+        let id = top.as_ref().map(|(id, _)| *id);
+        if last.is_some() {
+            if last == id {
+                return Ok(());
+            }
+            let key = refresh_key(status_id);
+            crate::async_refresh::increment_result_count(state, &key, 1).await;
+        }
+        last = id;
+        let Some((id, uri)) = top else {
+            return Ok(());
+        };
+        let Some(json) = fetch_object(state, &uri).await? else {
+            return Ok(());
+        };
+        let Some(parent) = json.get("inReplyTo").and_then(value_or_id) else {
+            return Ok(());
+        };
+        crate::api::ap::inbox::create::resolve_parent(state, id, parent, None).await?;
+    }
+    Ok(())
+}
+
+/// Joins the held reply `uri`, whose document is `json`, to the post it
+/// answers when both are here and it was stored without (as a backfill of its
+/// author's posts stores it). Says whether it did.
+async fn join_to_parent(state: &AppState, uri: &str, json: &Value) -> bool {
+    let Some(parent) = json.get("inReplyTo").and_then(value_or_id) else {
+        return false;
+    };
+    sqlx::query(
+        "UPDATE statuses child
+         SET in_reply_to_id = parent.id, in_reply_to_account_id = parent.account_id,
+             updated_at = now()
+         FROM statuses parent
+         WHERE child.uri = $1 AND parent.uri = $2 AND child.id <> parent.id
+           AND child.in_reply_to_id IS NULL AND child.reply AND child.local = false
+           AND parent.deleted_at IS NULL",
+    )
+    .bind(uri)
+    .bind(parent)
+    .execute(&state.db)
+    .await
+    .is_ok_and(|joined| joined.rows_affected() > 0)
 }
 
 /// `ActivityPub::FetchRepliesWorker`: the first page of a new status's
@@ -446,6 +562,10 @@ async fn walk_replies(
         let Some(json) = fetch_object(state, &next).await.ok().flatten() else {
             continue;
         };
+        if join_to_parent(state, &next, &json).await {
+            let key = refresh_key(root_status_id);
+            crate::async_refresh::increment_result_count(state, &key, 1).await;
+        }
         let Some((replies, pages)) =
             get_replies(state, &next, &json, MAX_PAGES - n_pages, batch_id).await?
         else {
