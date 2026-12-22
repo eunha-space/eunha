@@ -231,7 +231,8 @@ async fn attach_quotes(
 struct ResolvedQuote {
     /// `quotes.id`.
     id: i64,
-    /// `quotes.state`.
+    /// `quotes.state`, or accepted for a quote shown without asking its
+    /// author (`crate::quotes::shown_unasked`).
     state: i32,
     /// `object.quoted_status`, under `Status`'s `default_scope { kept }`:
     /// `None` when the quoted post is gone or was never known.
@@ -323,6 +324,19 @@ async fn resolve_quotes(
     }
     if quote_rows.is_empty() {
         return Ok(HashMap::new());
+    }
+
+    // A followers-only quote its author's policy allows is shown unasked.
+    let pending: Vec<i64> = quote_rows
+        .iter()
+        .filter(|r| r.state == crate::db::models::quote_state::PENDING)
+        .map(|r| r.id)
+        .collect();
+    let unasked = crate::quotes::shown_unasked(&state.db, &pending).await?;
+    for row in &mut quote_rows {
+        if unasked.contains(&row.id) {
+            row.state = crate::db::models::quote_state::ACCEPTED;
+        }
     }
 
     let quote_ids: Vec<i64> = quote_rows

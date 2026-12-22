@@ -413,9 +413,11 @@ test("a remote profile takes in its latest posts as they are fetched", async ({ 
   await expect(fetching).toHaveCSS('justify-content', 'center')
   await expect(fetching.locator('.animate-spin')).toBeVisible()
   await expect(page.getByText('End', { exact: true })).toBeHidden()
-  // Reading on for older posts says the same, with no skeleton beside it.
+  // Reading on for older posts says so too, with no skeleton beside it.
   await expect(page.getByText('The next')).toBeVisible()
-  await expect(fetching).toBeVisible()
+  const fetchingOlder = page.getByRole('status').filter({ hasText: 'Fetching older posts from remote.example' })
+  await expect(fetchingOlder).toBeVisible()
+  await expect(fetching).toBeHidden()
   await expect(page.locator('main [data-slot="skeleton"]')).toHaveCount(0)
   readOn()
   // The stray waits for the posts above it, read on coming to it.
@@ -425,7 +427,8 @@ test("a remote profile takes in its latest posts as they are fetched", async ({ 
     'An older one',
     'A stray',
   ])
-  await expect(page.getByText('Fetching recent posts from remote.example')).toBeHidden()
+  await expect(fetching).toBeHidden()
+  await expect(fetchingOlder).toBeHidden()
   expect(olderPolls).toBeGreaterThan(0)
 })
 

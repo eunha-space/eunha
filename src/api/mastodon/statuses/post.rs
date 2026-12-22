@@ -549,8 +549,12 @@ pub(crate) async fn process_status(
     // `attach_quote!`: `Quote.create(quoted_status:, status:)`, accepted at
     // once when the quoted post is ours (the policy was checked above); a
     // remote author is asked (`QuoteRequestWorker`, below), and the request
-    // is named under the quoter (`Quote#set_activity_uri`).
+    // is named under the quoter (`Quote#set_activity_uri`). A followers-only
+    // quote the author's policy already allows is neither accepted nor asked
+    // for: asking would show them the post. It is shown all the same
+    // (`crate::quotes::shown_unasked`).
     let mut quote_row: Option<crate::quotes::Quote> = None;
+    let mut quote_unasked = false;
     if let Some(quoted_status) = quoted.as_ref() {
         let qid = quoted_status.id;
         let quoted = sqlx::query!(
@@ -560,7 +564,11 @@ pub(crate) async fn process_status(
         .fetch_one(&state.db)
         .await?;
         let quoted_is_remote = quoted.domain.is_some();
-        let activity_uri = quoted_is_remote.then(|| {
+        let policy = quote_policy_for(&state, account, quoted_status).await?;
+        let unasked = visibility_int == crate::db::models::vis::PRIVATE
+            && quoted.account_id != account.id
+            && policy == ForAccount::Automatic;
+        let activity_uri = (quoted_is_remote && !unasked).then(|| {
             format!(
                 "{}/quote_requests/{}",
                 crate::federation::tag::account_uri_of(state.instance.web_domain(), account),
@@ -569,7 +577,7 @@ pub(crate) async fn process_status(
         });
         // `accept! if @quoted_status.local? && StatusPolicy#quote?`.
         let quote_state =
-            if !quoted_is_remote && quote_allowed(&state, account, quoted_status).await? {
+            if !quoted_is_remote && !unasked && policy != ForAccount::Denied {
                 crate::db::models::quote_state::ACCEPTED
             } else {
                 crate::db::models::quote_state::PENDING
@@ -592,6 +600,7 @@ pub(crate) async fn process_status(
         if let Some(quote_id) = quote_id {
             crate::quotes::created(&state.db, Some(qid), quote_state).await;
             quote_row = crate::quotes::find(&state.db, quote_id).await?;
+            quote_unasked = unasked;
         }
     }
 
@@ -599,7 +608,7 @@ pub(crate) async fn process_status(
     store_statuses_tags(&state, status.id, account.id, &hashtags).await?;
     store_status_mentions(&state, status.id, &resolved).await?;
     // `status.quote.ensure_quoted_access`
-    if let Some(quote) = &quote_row {
+    if let Some(quote) = quote_row.as_ref().filter(|_| !quote_unasked) {
         crate::quotes::ensure_quoted_access(&state.db, quote).await;
     }
 
@@ -929,7 +938,7 @@ async fn find_quotable(state: &AppState, account: &Account, id: &str) -> AppResu
     .fetch_optional(&state.db)
     .await?
     .ok_or_else(quoted_not_found)?;
-    if !quote_allowed(state, account, &quoted).await? {
+    if quote_policy_for(state, account, &quoted).await? == ForAccount::Denied {
         return Err(quoted_not_found());
     }
     Ok(quoted)
@@ -937,11 +946,11 @@ async fn find_quotable(state: &AppState, account: &Account, id: &str) -> AppResu
 
 /// `StatusPolicy#quote?`: `show? && !blocking_author? &&
 /// quote_policy_for_account(current_account) != :denied`.
-pub(crate) async fn quote_allowed(
+async fn quote_policy_for(
     state: &AppState,
     account: &Account,
     quoted: &DbStatus,
-) -> AppResult<bool> {
+) -> AppResult<ForAccount> {
     let Some(relation) = sqlx::query!(
         r#"SELECT
              (a.suspended_at IS NOT NULL OR a.requested_deletion_at IS NOT NULL) AS "unavailable!",
@@ -959,7 +968,7 @@ pub(crate) async fn quote_allowed(
     .fetch_optional(&state.db)
     .await?
     else {
-        return Ok(false);
+        return Ok(ForAccount::Denied);
     };
     let own = account.id == quoted.account_id;
     use crate::db::models::vis;
@@ -971,14 +980,15 @@ pub(crate) async fn quote_allowed(
         };
     // `quote_policy_for_account` denies a direct post, not a limited one,
     // which `Quote#validate_visibility` refuses later unless it is one's own.
-    let policy_denies = quoted.visibility == vis::DIRECT
-        || crate::db::models::quote_policy::for_account(
-            quoted.quote_approval_policy,
-            own,
-            relation.follows_author,
-            relation.followed_by_author,
-        ) == crate::db::models::quote_policy::ForAccount::Denied;
-    Ok(shown && !(relation.blocked && !own) && !policy_denies)
+    if !shown || (relation.blocked && !own) || quoted.visibility == vis::DIRECT {
+        return Ok(ForAccount::Denied);
+    }
+    Ok(crate::db::models::quote_policy::for_account(
+        quoted.quote_approval_policy,
+        own,
+        relation.follows_author,
+        relation.followed_by_author,
+    ))
 }
 
 /// `Api::InteractionPoliciesConcern#quote_approval_policy`: the policy asked

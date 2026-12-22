@@ -1277,6 +1277,7 @@
   "eunha.profile.crop_avatar": "Crop avatar",
   "eunha.profile.crop_header": "Crop header",
   "eunha.profile.featured_tag_limit": "You've reached the limit of {count} featured hashtags.",
+  "eunha.profile.fetching_older_posts": "Fetching older posts from {domain}",
   "eunha.profile.fetching_posts": "Fetching recent posts from {domain}",
   "eunha.profile.more_actions_for": "More actions for @{acct}",
   "eunha.profile.muted_their_posts_are_hidden_from": "Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.",

@@ -1287,7 +1287,9 @@ function ActivityPane({
         </div>
         {(backfill || fetchingOlder) && (
           <ListFetching>
-            {t({ id: 'eunha.profile.fetching_posts', defaultMessage: 'Fetching recent posts from {domain}' }, { domain: account.acct.split('@')[1] ?? '' })}
+            {backfill
+              ? t({ id: 'eunha.profile.fetching_posts', defaultMessage: 'Fetching recent posts from {domain}' }, { domain: account.acct.split('@')[1] ?? '' })
+              : t({ id: 'eunha.profile.fetching_older_posts', defaultMessage: 'Fetching older posts from {domain}' }, { domain: account.acct.split('@')[1] ?? '' })}
           </ListFetching>
         )}
         {statuses?.length === 0 && !backfill && (

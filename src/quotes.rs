@@ -218,6 +218,68 @@ pub async fn ensure_quoted_access(db: &PgPool, quote: &Quote) {
     }
 }
 
+/// Which of the quotes `quote_ids` are shown though their author was never
+/// asked: a followers-only post's quote of someone else's public or unlisted
+/// post, still pending, where the quoted author lets the quoter quote without
+/// review (`ForAccount::Automatic`) and neither blocks the other. Asking
+/// would hand the followers-only post to the quoted author, for an answer
+/// their policy already gives.
+///
+/// The row stays `pending`, so that nothing that tells the quoted author of a
+/// quote (the count, the list, the notification, the revocation) knows of it.
+/// See the `followers-only-quotes-unasked` divergence.
+pub async fn shown_unasked(
+    db: &PgPool,
+    quote_ids: &[i64],
+) -> sqlx::Result<std::collections::HashSet<i64>> {
+    use crate::db::models::quote_policy;
+    if quote_ids.is_empty() {
+        return Ok(Default::default());
+    }
+    let rows = sqlx::query!(
+        r#"SELECT q.id, quoted.quote_approval_policy,
+                  EXISTS (SELECT 1 FROM follows
+                          WHERE account_id = quoter.id AND target_account_id = author.id) AS "follows_author!",
+                  EXISTS (SELECT 1 FROM follows
+                          WHERE account_id = author.id AND target_account_id = quoter.id) AS "followed_by_author!"
+           FROM quotes q
+           JOIN statuses s ON s.id = q.status_id AND s.deleted_at IS NULL
+           JOIN statuses quoted ON quoted.id = q.quoted_status_id AND quoted.deleted_at IS NULL
+           JOIN accounts quoter ON quoter.id = s.account_id
+           JOIN accounts author ON author.id = quoted.account_id
+           WHERE q.id = ANY($1::bigint[]) AND q.state = 0 AND NOT q.legacy
+             AND s.visibility = 2 AND quoted.visibility IN (0, 1)
+             AND quoted.reblog_of_id IS NULL AND author.id <> quoter.id
+             AND author.suspended_at IS NULL AND author.requested_deletion_at IS NULL
+             AND NOT EXISTS (SELECT 1 FROM blocks
+                             WHERE (account_id = quoter.id AND target_account_id = author.id)
+                                OR (account_id = author.id AND target_account_id = quoter.id))
+             AND NOT EXISTS (SELECT 1 FROM account_domain_blocks
+                             WHERE account_id = author.id AND domain = quoter.domain)"#,
+        quote_ids,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .filter(|r| {
+            quote_policy::for_account(
+                r.quote_approval_policy,
+                false,
+                r.follows_author,
+                r.followed_by_author,
+            ) == quote_policy::ForAccount::Automatic
+        })
+        .map(|r| r.id)
+        .collect())
+}
+
+/// Whether `quote` is accepted, or shown without having been
+/// ([`shown_unasked`]): whether it has a stamp to name.
+pub async fn stands(db: &PgPool, quote: &Quote) -> sqlx::Result<bool> {
+    Ok(quote.accepted() || shown_unasked(db, &[quote.id]).await?.contains(&quote.id))
+}
+
 /// The URI of a local account's quote authorization `quote_id`:
 /// `account_quote_authorization_url`, or `ap_account_quote_authorization_url`
 /// for an account that uses numeric ids.
@@ -236,7 +298,7 @@ pub fn local_approval_uri(
 
 /// `ActivityPub::TagManager#approval_uri_for`: a remote quoted author's stamp
 /// is what it said it was; a local one's is ours to name, and is named only
-/// once the quote is accepted unless `check_approval` is off.
+/// once the quote stands ([`stands`]) unless `check_approval` is off.
 pub async fn approval_uri_for(
     state: &AppState,
     quote: &Quote,
@@ -256,7 +318,7 @@ pub async fn approval_uri_for(
     let Some(quoted) = quoted.filter(|a| a.domain.is_none()) else {
         return Ok(quote.approval_uri.clone());
     };
-    if check_approval && !quote.accepted() {
+    if check_approval && !stands(&state.db, quote).await? {
         return Ok(None);
     }
     Ok(Some(local_approval_uri(
