@@ -3630,6 +3630,25 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "drawer-without-tabs"
+kind = "behaviour"
+summary = "The phone drawer leaves out what the tab bar and the timeline tabs have"
+mastodon = """
+On a phone the web client's menu lists its places whether or not the bar at \
+the foot of the screen has them too."""
+eunha = """
+Signed in, the phone drawer has no Home, Explore, Notifications, Messages, \
+Profile, This server or Other servers, which are tabs, and it opens the \
+member's accounts in place. Theme and language are in Settings. A visitor, \
+who has no tab bar, has every place in the drawer."""
+why = """
+More than half of the drawer's rows repeated the tabs beside it, which pushed \
+down the ones found nowhere else."""
+evidence = "frontend/e2e/mobile-layout.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "full-handles"
 kind = "behaviour"
 summary = "The web client shows every handle with its domain, a local account's too"
@@ -3640,8 +3659,8 @@ eunha = """
 The web client shows every handle as `@user@domain`, on posts, profiles, \
 account rows, menus, hover cards, notifications and dialogs. The sidebars \
 are an exception and show `@user`: the member's own name at the foot of the \
-desktop sidebar and the top of the phone drawer, whose account menu and \
-account panel head with the full handle, and the right sidebar's Who to \
+desktop sidebar and the top of the phone drawer, which show the full \
+handle while the account menu, or the drawer's accounts, are open, and the right sidebar's Who to \
 follow, whose links lead to profiles that show it. So are the sign-up and \
 report notifications moderators get, which show a local account as `@user` \
 and a remote one as `@user@domain`."""

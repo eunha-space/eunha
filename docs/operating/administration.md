@@ -192,19 +192,19 @@ eunha's) in the middle; signed in, nothing more. **New post** is a round
 pencil button floating over the bottom-right corner of the page, above the
 tab bar, except on the share page and in a private conversation, which have
 composers of their own. Home, Explore, Notifications, Messages and Profile stay
-in the tab bar at the foot of the screen. The drawer opens with the member:
-their avatar and name, which lead to the profile, `@username`, and a button
-that slides the drawer over to an account panel with a back arrow, headed by
-the full handle: Settings, theme and language as switches, the other
-accounts to switch to, Add account, Sign out and, while more than one account
-is signed in, Sign out of all accounts, the account menu's rows as rows of the
-drawer rather than a menu opened over it. Signing out is nowhere else in the
-drawer. It folds nothing into a
-More menu: it lists every place in sections ruled apart, the places a member
-goes (Profile first, then Home and the rest, Search among them), **Feeds** (the
-two live feeds, then each of the member's lists and followed hashtags, up to
-five of each, with a link to the rest), and, at the foot under the server's
-name, About, Invite people and Moderation, then Settings. The browser's back
+in the tab bar at the foot of the screen. The drawer holds what
+they do not. It opens with the member: their avatar and name, which lead to the
+profile, `@username`, and a button that opens the accounts under them, with the
+full handle: the other accounts to switch to, Add account, Sign out and, while
+more than one account is signed in, Sign out of all accounts. Below are Search,
+Saved, Scheduled posts while there are any, and Settings; **Feeds**, each of the
+member's lists and followed hashtags, up to five of each, with a link to the
+rest, and nothing while there are none; and, at the foot under the server's
+name, About, Invite people and Moderation. The two live feeds are tabs over
+the timeline, and theme and language are in Settings, under Appearance. While
+the instance has no trends to show, Search is a tab in Explore's place and not
+in the drawer. A visitor has no tab bar, so their drawer lists every place, with
+theme and language at its foot. The browser's back
 gesture closes the drawer, the new-post window and the image viewer rather than
 leaving the page under them. The tab bar, the floating New post button and the
 drawer's foot keep clear of the home indicator on a phone that has one, as an

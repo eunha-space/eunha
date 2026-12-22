@@ -948,7 +948,6 @@
   "eunha.domain_blocks.block_title": "Block {domain}?",
   "eunha.domain_blocks.no_blocked_domains": "No blocked domains.",
   "eunha.domain_blocks.posts_and_notifications_from_this_domain": "Posts and notifications from this domain will be hidden and followers from it will be removed.",
-  "eunha.drawer.account": "Account",
   "eunha.drawer.sign_out": "Sign out",
   "eunha.email_settings.confirmed": "Your email address has been confirmed.",
   "eunha.email_settings.could_not_change_your_email_address": "Could not change your email address",

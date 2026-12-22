@@ -94,9 +94,8 @@ export function LanguageButton() {
   )
 }
 
-// In the phone drawer's account panel, beside the theme switch and shaped
-// like it: each language a segment, named in itself, so choosing one opens
-// no menu over the drawer. While there are two languages they fit side by
+// In Settings, beside the theme switch and shaped like it: each language a
+// segment, named in itself. While there are two languages they fit side by
 // side; more would want a list instead.
 export function LanguageToggle() {
   const intl = useIntl()

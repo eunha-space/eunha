@@ -820,7 +820,6 @@
   "eunha.domain_blocks.block_title": "{domain}을 차단할까요?",
   "eunha.domain_blocks.no_blocked_domains": "차단한 도메인이 없습니다.",
   "eunha.domain_blocks.posts_and_notifications_from_this_domain": "이 도메인의 게시물과 알림이 숨겨지고, 이 도메인의 팔로워가 제거됩니다.",
-  "eunha.drawer.account": "계정",
   "eunha.drawer.sign_out": "로그아웃",
   "eunha.email_settings.confirmed": "이메일 주소를 확인했습니다.",
   "eunha.email_settings.could_not_change_your_email_address": "이메일 주소를 바꾸지 못했습니다",

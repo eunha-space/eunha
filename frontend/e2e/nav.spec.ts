@@ -229,7 +229,7 @@ test('in limited federation mode, the federated feed is offered nowhere', async 
   await page.goto('/')
   await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
   const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
-  await expect(drawer.getByRole('link', { name: 'This server' })).toBeVisible()
+  await expect(drawer.getByRole('link', { name: 'Search' })).toBeVisible()
   await expect(drawer.getByRole('link', { name: 'Other servers' })).toHaveCount(0)
   // Nor the timeline's tabs.
   await page.keyboard.press('Escape')

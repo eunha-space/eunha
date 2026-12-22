@@ -783,28 +783,20 @@
   }
 }
 
-/* The phone drawer's two panels (`MobileDrawer`): the account panel slides
-   in from the right over the places, and the places slide back in from the
-   left, so the drawer reads as one surface moving, not a window opening. */
-.drawer-account-panel {
-  animation: drawer-from-right 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+/* The accounts opening in the phone's drawer (`DrawerAccounts`), pushing the
+   places down. */
+.drawer-accounts {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: drawer-accounts-open 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.drawer-places[data-came-back] {
-  animation: drawer-from-left 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-@keyframes drawer-from-right {
-  from { transform: translateX(100%); }
-}
-
-@keyframes drawer-from-left {
-  from { transform: translateX(-30%); opacity: 0; }
+@keyframes drawer-accounts-open {
+  from { grid-template-rows: 0fr; opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .drawer-account-panel,
-  .drawer-places[data-came-back] {
+  .drawer-accounts {
     animation: none;
   }
 }

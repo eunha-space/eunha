@@ -12,6 +12,7 @@ import {
 } from '../appearance.ts'
 import { updatePreferences } from '../security-api.ts'
 import { applyPreferences } from '../reading-preferences.ts'
+import { LanguageToggle } from '@/components/language-menu.tsx'
 import { ModeToggle } from '@/components/mode-toggle.tsx'
 import { PALETTES, siteHasCustomPalette, useTheme, type DrawnPalette } from '@/components/theme-provider.tsx'
 import { Label } from '@/components/ui/label.tsx'
@@ -100,6 +101,10 @@ export function AppearanceSettings({ token }: { token: string }) {
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm">{t({ id: 'eunha.theme.label', defaultMessage: 'Theme' })}</span>
         <ModeToggle />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm">{t({ id: 'mastodon.admin.statuses.language', defaultMessage: 'Language' })}</span>
+        <LanguageToggle />
       </div>
       <Choice
         id="appearance-palette"

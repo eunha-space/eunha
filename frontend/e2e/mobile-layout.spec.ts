@@ -176,8 +176,13 @@ test.describe('the phone navigation', () => {
 
     await header.getByRole('button', { name: 'Open menu' }).click()
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
-    await expect(drawer.getByRole('link', { name: 'This server' })).toBeVisible()
-    await expect(drawer.getByRole('link', { name: 'Other servers' })).toBeVisible()
+    // Nothing the tab bar or the timelines' tabs have is in the drawer too.
+    await expect(drawer.getByRole('link', { name: 'Search' })).toBeVisible()
+    const tabs = await page.locator('nav.tab-bar a').allInnerTexts()
+    expect(tabs).toHaveLength(5)
+    for (const name of [...tabs, 'This server', 'Other servers']) {
+      await expect(drawer.getByRole('link', { name, exact: true }), name).toHaveCount(0)
+    }
     await expect(drawer.getByRole('button', { name: 'More places' })).toHaveCount(0)
     await expect(drawer.getByRole('link', { name: 'Lists' })).toHaveCount(0)
     await expect(drawer.getByRole('link', { name: 'Hashtags' })).toHaveCount(0)
@@ -219,8 +224,8 @@ test.describe('the phone navigation', () => {
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
     const top = drawer.locator('[data-slot="sidebar-header"]')
     await expect(top.getByRole('link', { name: /Alice/ })).toHaveAttribute('href', '/@alice')
-    // `@username`, as the rail's card shows it; the account panel has the
-    // full handle.
+    // `@username`, as the rail's card shows it; the full handle is
+    // there while the accounts are open.
     await expect(top).toContainText('@alice')
     await expect(top).not.toContainText('@alice@')
     await expect(top.getByRole('button', { name: 'Account menu' })).toBeVisible()
@@ -228,15 +233,11 @@ test.describe('the phone navigation', () => {
     await expect(foot).toContainText('Community')
     await expect(foot.getByRole('link', { name: 'About' })).toBeVisible()
     await expect(drawer.locator('[data-slot="sidebar-content"]').getByRole('link', { name: 'About' })).toHaveCount(0)
-    // The profile leads the places, ruled off from the member above it.
+    // Search leads the places, ruled off from the member above it.
     const places = drawer.locator('[data-slot="sidebar-content"]')
-    await expect(places.getByRole('link').nth(0)).toHaveText('Profile')
-    await expect(places.getByRole('link').nth(0)).toHaveAttribute('href', '/@alice')
-    await expect(places.getByRole('link').nth(1)).toHaveText('Home')
+    await expect(places.getByRole('link')).toHaveText(['Search', 'Saved', 'Settings'])
     expect((await drawer.getByRole('separator').first().boundingBox())!.height).toBe(1)
-    // Settings follows About, so it does not take the account panel.
-    await expect(foot.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
-    // Signing out is only in the account panel; signed in to one account,
+    // Signing out is only among the accounts; signed in to one account,
     // there is no signing out of all of them.
     await expect(drawer.getByRole('button', { name: /Sign out/ })).toHaveCount(0)
     await top.getByRole('button', { name: 'Account menu' }).click()
@@ -249,56 +250,73 @@ test.describe('the phone navigation', () => {
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
   })
 
-  // The account menu is a panel the drawer slides over to, not a menu over
-  // it: a second window stacked on the drawer read as two modals.
-  test('the account button slides the drawer to the account panel and back', async ({ page }) => {
+  // The accounts open in the drawer itself, not in a menu over it or a panel
+  // in its place, and hold nothing the drawer has elsewhere.
+  test('the account button opens the accounts over the places, and closes them', async ({ page }) => {
     await signedIn(page, [], [])
+    await page.addInitScript(() => {
+      localStorage.setItem('eunha:accounts', JSON.stringify([
+        { token: 'test-token', account: { id: '1', acct: 'alice', displayName: 'Alice', avatar: '' } },
+        { token: 'other-token', account: { id: '2', acct: 'dal', displayName: 'Dal', avatar: '' } },
+      ]))
+    })
     await page.goto('/')
     await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
-    await drawer.getByRole('button', { name: 'Account menu' }).click()
+    const toggle = drawer.getByRole('button', { name: 'Account menu' })
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await toggle.click()
 
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
     await expect(page.getByRole('menu')).toHaveCount(0)
-    await expect(drawer.getByText('Account', { exact: true })).toBeVisible()
     await expect(drawer).toContainText('@alice@community.example')
-    // The profile is a row of the places instead.
-    await expect(drawer.getByRole('link', { name: 'Profile' })).toHaveCount(0)
-    await expect(drawer.getByRole('link', { name: 'Settings' })).toBeVisible()
-    await expect(drawer.getByRole('group', { name: 'Theme' })).toBeVisible()
-    await expect(drawer.getByRole('group', { name: 'Language' })).toBeVisible()
-    await expect(drawer.getByRole('button', { name: 'Add account' })).toBeVisible()
-    await expect(drawer.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
-    await expect(drawer.getByRole('link', { name: 'Home' })).toHaveCount(0)
+    const accounts = drawer.getByRole('group', { name: 'Account menu' })
+    await expect(accounts.getByRole('button')).toHaveText([
+      /@dal/, 'Add account', 'Sign out', 'Sign out of all accounts',
+    ])
+    await expect(accounts.getByRole('link')).toHaveCount(0)
+    // The places are still there, once each.
+    await expect(drawer.getByRole('link', { name: 'Settings' })).toHaveCount(1)
 
-    await drawer.getByRole('button', { name: 'Back' }).click()
-    await expect(drawer.getByRole('link', { name: 'Home' })).toBeVisible()
-    await expect(drawer.getByRole('button', { name: 'Account menu' })).toBeVisible()
+    await toggle.click()
+    await expect(accounts).toHaveCount(0)
 
-    // Following a row closes the drawer, as the places' rows do.
-    await drawer.getByRole('button', { name: 'Account menu' }).click()
+    // Opened afresh, the drawer has them closed.
+    await toggle.click()
+    await page.keyboard.press('Escape')
+    await expect(drawer).toHaveCount(0)
+    await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await drawer.getByRole('link', { name: 'Settings' }).click()
     await expect(page).toHaveURL(/\/settings/)
     await expect(drawer).toHaveCount(0)
   })
 
-  test('changing the language keeps the drawer open on the account panel', async ({ page }) => {
+  test('theme and language are in Settings', async ({ page }) => {
     await signedIn(page, [], [])
-    await page.route('**/api/v1/preferences', (r) => r.fulfill({ json: {} }))
-    await page.route('**/api/v1/accounts/update_credentials', (r) => r.fulfill({ json: {} }))
+    await page.route('**/api/eunha/v1/preferences', (r) => r.fulfill({ json: {} }))
+    await page.goto('/settings/preferences/appearance')
+    await expect(page.getByRole('group', { name: 'Theme' })).toBeVisible()
+    await page.getByRole('group', { name: 'Language' }).getByText('한국어').click()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
+    await expect(page.getByRole('group', { name: '언어' })).toBeVisible()
+  })
+
+  test('a visitor, with no tab bar, has every place in the drawer', async ({ page }) => {
+    await signedIn(page, [], [])
+    await page.addInitScript(() => localStorage.clear())
     await page.goto('/')
-    const before = await page.evaluate(() => history.length)
     await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
-    await drawer.getByRole('button', { name: 'Account menu' }).click()
-    await drawer.getByRole('group', { name: 'Language' }).getByText('한국어').click()
-
+    await expect(drawer.getByRole('link', { name: 'This server' })).toBeVisible()
+    await expect(drawer.getByRole('link', { name: 'Other servers' })).toBeVisible()
+    await expect(drawer.getByRole('link', { name: 'About' })).toBeVisible()
+    await expect(drawer.getByRole('group', { name: 'Theme' })).toBeVisible()
+    // Changing the language there leaves the drawer open.
+    await drawer.getByRole('button', { name: 'Language' }).click()
+    await page.getByRole('menuitemradio', { name: '한국어' }).click()
     await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
-    await expect(drawer.getByText('계정', { exact: true })).toBeVisible()
-    // Still one history entry for the drawer, which going back closes.
-    expect(await page.evaluate(() => history.length)).toBe(before + 1)
-    await page.goBack()
-    await expect(drawer).toHaveCount(0)
-    await expect(page).toHaveURL(/\/$/)
+    await expect(drawer.getByRole('link', { name: '이 서버' })).toBeVisible()
   })
 
   test('the drawer names each list and followed hashtag', async ({ page }) => {
