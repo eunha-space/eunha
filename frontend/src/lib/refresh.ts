@@ -84,7 +84,9 @@ function track(started: number, mine: number) {
 
 export function refreshPage() {
   const mine = ++run
-  window.scrollTo({ top: 0, behavior: 'instant' })
+  // Not when already there: pulled down (`PullToRefresh`), an iPhone's page is
+  // above its top, and a scroll would cut short its spring back.
+  if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' })
   set(feeds > 0
     ? { fetch: state.fetch + 1, phase: 'active', reason: 'refresh' }
     : { key: state.key + 1, phase: 'active', reason: 'refresh' })

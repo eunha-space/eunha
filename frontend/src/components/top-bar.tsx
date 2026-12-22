@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
 import { useSwipe } from '@/hooks/use-swipe.ts'
@@ -1423,7 +1423,8 @@ function TabBar({ token, account }: { token: string; account: MeAccount | null }
  */
 function useMobileHeaderHeight() {
   const ref = useRef<HTMLElement>(null)
-  useEffect(() => {
+  // Before the first paint, as the installed app's page begins that far down.
+  useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
     const root = document.documentElement
@@ -1566,9 +1567,11 @@ function TopBarInner({
       ) : (
         tabs
       )}
+      {/* Straight after the header: in the installed app it holds the
+          header's place in the page. */}
+      {isMobile && <PullToRefresh />}
       {isMobile && token && <TabBar token={token} account={account} />}
       {isMobile && token && compose && <ComposeFab />}
-      {isMobile && <PullToRefresh />}
       {token && <SignOutConfirm account={account} />}
       {token && <InstallSteps />}
       {/* Below `xl` the Sidebar renders as a Sheet drawer; above it the

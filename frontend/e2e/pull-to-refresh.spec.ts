@@ -66,6 +66,26 @@ test('in the installed app, pulling far enough refreshes the feed', async ({ pag
   await expect(page.locator('.pull-to-refresh')).toHaveCount(0)
 })
 
+test('the page keeps its bounce, and a refresh does not cut it short', async ({ page }) => {
+  const fetches = await signedIn(page, true)
+  await page.goto('/')
+  await expect.poll(fetches).toBeGreaterThan(0)
+  await page.waitForLoadState('networkidle')
+  const loaded = fetches()
+  // `none` would stop an iPhone's bounce; `auto` would let Android reload too.
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe('contain')
+  // Mid-bounce, an iPhone's page is above its top.
+  await page.evaluate(() => {
+    const calls: unknown[] = []
+    Object.assign(window, { calls })
+    Object.defineProperty(window, 'scrollY', { get: () => -80 })
+    window.scrollTo = (...args: unknown[]) => { calls.push(args) }
+  })
+  await pull(page, 200)
+  await expect.poll(fetches).toBe(loaded + 1)
+  expect(await page.evaluate(() => (window as unknown as { calls: unknown[] }).calls)).toEqual([])
+})
+
 test('the circle follows the finger, and settles and leaves without a jump', async ({ page }) => {
   await signedIn(page, true)
   await page.goto('/')
@@ -96,11 +116,41 @@ test('the circle follows the finger, and settles and leaves without a jump', asy
   // It comes in from nothing, and has faded by the time it is taken away.
   expect(frames[0].opacity).toBeLessThan(0.3)
   expect(frames.at(-1)!.opacity).toBeLessThan(0.3)
-  // Let go below the threshold, it comes back up to it by degrees.
+  // Let go past the threshold, it comes back up to its place by degrees.
   const furthest = Math.max(...frames.map((frame) => frame.y))
   expect(furthest).toBeGreaterThan(75)
-  expect(frames.some((frame) => frame.y > 65 && frame.y < furthest - 2)).toBe(true)
-  expect(frames.at(-1)!.y).toBeCloseTo(64, 0)
+  expect(frames.some((frame) => frame.y > 51 && frame.y < furthest - 2)).toBe(true)
+  expect(frames.at(-1)!.y).toBeCloseTo(50, 0)
+})
+
+test('the list comes down for the circle, and the header stays put', async ({ page }) => {
+  await signedIn(page, true)
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  const header = page.locator('.mobile-header')
+  const gap = page.locator('.pull-gap')
+  await expect(header).toHaveCSS('position', 'fixed')
+  const box = (await header.boundingBox())!
+  // The page begins where the header ends.
+  await expect.poll(async () => (await gap.boundingBox())!.height).toBe(box.height)
+  await pull(page, 200)
+  await expect.poll(async () => (await gap.boundingBox())!.height).toBe(box.height + 56)
+  expect(await header.boundingBox()).toEqual(box)
+  await expect.poll(async () => (await gap.boundingBox())!.height).toBe(box.height)
+})
+
+test('a finger on the header does not pull the list', async ({ page }) => {
+  await signedIn(page, true)
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await page.evaluate(() => {
+    const target = document.querySelector('.mobile-header')!
+    const touch = (y: number) => new Touch({ identifier: 1, target, clientX: 195, clientY: y })
+    for (const [type, y] of [['touchstart', 20], ['touchmove', 60], ['touchmove', 240]] as const) {
+      target.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: [touch(y)] }))
+    }
+  })
+  await expect(page.locator('.pull-to-refresh')).toHaveCount(0)
 })
 
 test('a sideways swipe does not pull', async ({ page }) => {

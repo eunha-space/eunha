@@ -1055,16 +1055,51 @@ html:has(.page-header-sticky) {
 }
 
 /* The installed app's pull to refresh (pull-to-refresh.tsx) moves a circle
-   down instead of the page bouncing at its top. */
+   down from under the header. `contain` turns off Android's own pull to
+   refresh and leaves an iPhone's pages their bounce, at both ends; `none`
+   would take that away too. */
 html[data-pull-to-refresh] {
-  overscroll-behavior-y: none;
+  overscroll-behavior-y: contain;
+}
+
+/* The list is what is pulled and bounces, not the bars around it. A bounce
+   carries a sticky header down with the page and leaves a fixed one where it
+   is, so there the header is fixed, `.pull-gap` stands in for it in the page,
+   and a finger on either bar scrolls nothing up or down. */
+@media (max-width: 767px) {
+  html[data-pull-to-refresh] .mobile-header {
+    position: fixed;
+    inset-inline: 0;
+    margin: 0;
+  }
+
+  html[data-pull-to-refresh] :is(.mobile-header, .tab-bar) {
+    touch-action: pan-x;
+  }
+}
+
+/* As tall as the header, with its margins, and while a pull's reload is out
+   taller by the room the circle turns in (`GAP` in pull-to-refresh.tsx). */
+.pull-gap {
+  flex: none;
+  height: var(--mobile-header-height, 0px);
+  margin-block: calc(var(--frame-gutter, 0px) * -1) var(--frame-gutter, 0px);
+  transition: height 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.mobile-header:has(.timeline-tabs) + .pull-gap {
+  margin-bottom: 0;
+}
+
+.pull-gap[data-open] {
+  height: calc(var(--mobile-header-height, 0px) + 3.5rem);
 }
 
 /* The component writes how far the pull has come (`--pull`, a length, and
    `--pull-progress` and `--pull-turn`) on every move of the finger. Only
    transforms and opacity follow it, so no move lays the page out again.
-   Under the finger there is no transition; let go, the circle settles at the
-   threshold or fades back up (`LEAVE_MS` in pull-to-refresh.tsx). */
+   Under the finger there is no transition; let go, the circle settles in
+   the gap or fades back up (`LEAVE_MS` in pull-to-refresh.tsx). */
 .pull-to-refresh {
   top: calc(var(--mobile-header-height, 0px) - 2.5rem);
   transform: translate3d(0, var(--pull, 0px), 0);
@@ -1099,7 +1134,8 @@ html[data-pull-to-refresh] {
 
 @media (prefers-reduced-motion: reduce) {
   .pull-to-refresh,
-  .pull-to-refresh > span {
+  .pull-to-refresh > span,
+  .pull-gap {
     transition: none !important;
   }
 }

@@ -17,11 +17,18 @@ export const PULL_THRESHOLD = 64
 // heavier it gets, rather than stopping dead at an end.
 const PULL_LIMIT = 128
 const RESISTANCE = 0.6
+// The gap the list leaves for the circle while it reloads, kept in step with
+// `.pull-gap` in styles.css, and how far down puts the circle in its middle.
+const GAP = 56
+const REST = 50
 // A finger that has moved less than this has not chosen a direction yet.
 const SLOP = 8
 // How long the circle takes to go; kept in step with `.pull-to-refresh` in
 // styles.css.
 const LEAVE_MS = 220
+
+// A finger on one of these is not on the list, which is what is pulled.
+const BARS = '.mobile-header, .tab-bar'
 
 const eased = (distance: number) => PULL_LIMIT * (1 - Math.exp((-distance * RESISTANCE) / PULL_LIMIT))
 
@@ -34,11 +41,18 @@ const messages = defineMessages({
 // `leaving`: on its way out, let go too early or with the reload in.
 type Stage = 'idle' | 'pulling' | 'refreshing' | 'leaving'
 
+/**
+ * The circle, and the space the header leaves in the page. An iPhone's page
+ * bounces as it is pulled and takes a sticky header down with it, so in the
+ * installed app the header is fixed to the screen instead (styles.css): it
+ * stays put, the list alone comes down, and the circle shows in between.
+ */
 export function PullToRefresh() {
   const intl = useIntl()
   const [enabled] = useState(isStandalone)
   const [stage, setStage] = useState<Stage>('idle')
   const [ready, setReady] = useState(false)
+  const [gap, setGap] = useState(false)
   const stageRef = useRef(stage)
   const circle = useRef<HTMLDivElement>(null)
   const pull = useRef(0)
@@ -52,12 +66,25 @@ export function PullToRefresh() {
   // Written to the element rather than rendered, so following the finger
   // costs no React render; styles.css makes a transform and opacity of it.
   const draw = () => {
-    circle.current?.style.setProperty('--pull', `${pull.current}px`)
+    // Where the page bounces, no further than it has come, so the circle
+    // stays in the gap and off the first post.
+    const bounce = stageRef.current === 'pulling' && window.scrollY < 0 ? -window.scrollY : Infinity
+    circle.current?.style.setProperty('--pull', `${Math.min(pull.current, bounce)}px`)
     circle.current?.style.setProperty('--pull-progress', `${Math.min(1, pull.current / PULL_THRESHOLD)}`)
     circle.current?.style.setProperty('--pull-turn', `${(pull.current / PULL_THRESHOLD) * 270}deg`)
   }
   // The circle's first frame, once it is in the page to be drawn.
   useLayoutEffect(draw, [stage])
+
+  // Fixes the header and turns off Android's own pull to refresh, which would
+  // run as well (styles.css).
+  useLayoutEffect(() => {
+    if (!enabled) return
+    document.documentElement.dataset.pullToRefresh = ''
+    return () => {
+      delete document.documentElement.dataset.pullToRefresh
+    }
+  }, [enabled])
 
   useEffect(() => {
     if (!enabled) return
@@ -70,8 +97,9 @@ export function PullToRefresh() {
     }
     const onStart = (event: TouchEvent) => {
       if (event.touches.length !== 1) return leave()
+      const bar = event.target instanceof Element && event.target.closest(BARS)
       start =
-        stageRef.current !== 'refreshing' && window.scrollY <= 0 && !document.querySelector(OVERLAY)
+        !bar && stageRef.current !== 'refreshing' && window.scrollY <= 0 && !document.querySelector(OVERLAY)
           ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
           : null
     }
@@ -97,8 +125,9 @@ export function PullToRefresh() {
     const onEnd = () => {
       if (start && stageRef.current === 'pulling' && pull.current >= PULL_THRESHOLD) {
         start = null
-        pull.current = PULL_THRESHOLD
+        pull.current = REST
         refreshPage()
+        setGap(true)
         go('refreshing')
       } else {
         leave()
@@ -108,14 +137,11 @@ export function PullToRefresh() {
     window.addEventListener('touchmove', onMove, { passive: true })
     window.addEventListener('touchend', onEnd)
     window.addEventListener('touchcancel', leave)
-    // The page no longer bounces at its top, so the circle is what moves.
-    document.documentElement.dataset.pullToRefresh = ''
     return () => {
       window.removeEventListener('touchstart', onStart)
       window.removeEventListener('touchmove', onMove)
       window.removeEventListener('touchend', onEnd)
       window.removeEventListener('touchcancel', leave)
-      delete document.documentElement.dataset.pullToRefresh
     }
   }, [enabled])
 
@@ -123,6 +149,19 @@ export function PullToRefresh() {
   useEffect(() => {
     if (stage === 'refreshing' && phase !== 'active') go('leaving')
   }, [stage, phase])
+
+  // The gap closes with the reload in, unless it has been scrolled away:
+  // closing it above the screen would shift what is being read, so it waits
+  // until it is about to be seen again.
+  useEffect(() => {
+    if (!gap || stage === 'refreshing') return
+    const close = () => {
+      if (window.scrollY < GAP) setGap(false)
+    }
+    close()
+    window.addEventListener('scroll', close, { passive: true })
+    return () => window.removeEventListener('scroll', close)
+  }, [gap, stage])
 
   useEffect(() => {
     if (stage !== 'leaving') return
@@ -134,25 +173,30 @@ export function PullToRefresh() {
     return () => window.clearTimeout(timer)
   }, [stage])
 
-  if (!enabled || stage === 'idle') return null
+  if (!enabled) return null
   const refreshing = stage === 'refreshing'
   return (
-    <div
-      ref={circle}
-      className="pull-to-refresh pointer-events-none fixed inset-x-0 z-40 flex justify-center md:hidden"
-      role={refreshing ? 'status' : undefined}
-      aria-label={refreshing ? intl.formatMessage(messages.refreshing) : undefined}
-      data-stage={stage}
-      data-ready={ready || undefined}
-    >
-      <span className="bg-background flex size-9 items-center justify-center rounded-full border shadow-md">
-        {/* The spin is the wrapper's and the pull's turn the icon's, so the
-            one takes over from wherever the other had got to. It keeps
-            spinning as it goes, rather than snapping back upright. */}
-        <span className={cn('flex', (refreshing || (stage === 'leaving' && ready)) && 'animate-spin')}>
-          <RefreshCw className={cn('text-muted-foreground size-4.5 transition-colors', ready && 'text-primary')} />
-        </span>
-      </span>
-    </div>
+    <>
+      <div className="pull-gap md:hidden" data-open={gap || undefined} aria-hidden />
+      {stage !== 'idle' && (
+        <div
+          ref={circle}
+          className="pull-to-refresh pointer-events-none fixed inset-x-0 z-25 flex justify-center md:hidden"
+          role={refreshing ? 'status' : undefined}
+          aria-label={refreshing ? intl.formatMessage(messages.refreshing) : undefined}
+          data-stage={stage}
+          data-ready={ready || undefined}
+        >
+          <span className="bg-background flex size-9 items-center justify-center rounded-full border shadow-md">
+            {/* The spin is the wrapper's and the pull's turn the icon's, so the
+                one takes over from wherever the other had got to. It keeps
+                spinning as it goes, rather than snapping back upright. */}
+            <span className={cn('flex', (refreshing || (stage === 'leaving' && ready)) && 'animate-spin')}>
+              <RefreshCw className={cn('text-muted-foreground size-4.5 transition-colors', ready && 'text-primary')} />
+            </span>
+          </span>
+        </div>
+      )}
+    </>
   )
 }
