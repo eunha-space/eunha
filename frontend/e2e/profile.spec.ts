@@ -432,6 +432,43 @@ test("a remote profile takes in its latest posts as they are fetched", async ({ 
   expect(olderPolls).toBeGreaterThan(0)
 })
 
+// What another server has not sent is not known to be missing, so the end of
+// each list of a remote account's says it may be, and where the rest is.
+test('the lists of a remote account say more may be on its server', async ({ page }) => {
+  const remote = {
+    ...account, id: '3', acct: 'carol@remote.example', username: 'carol', display_name: 'Carol',
+    url: 'https://social.remote.example/@carol',
+  }
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: remote }))
+  await page.route('**/api/v1/accounts/3/**', (route) => route.fulfill({ json: [] }))
+  for (const [path, missing, more] of [
+    ['', 'Some posts from this profile may be missing.', 'See more posts on social.remote.example'],
+    ['/followers', 'Followers for this profile may be missing.', 'See more followers on social.remote.example'],
+    ['/following', 'Follows for this profile may be missing.', 'See more follows on social.remote.example'],
+  ]) {
+    await page.goto(`/@carol@remote.example${path}`)
+    await expect(page.getByText(missing)).toBeVisible()
+    await expect(page.getByRole('link', { name: more })).toHaveAttribute('href', remote.url)
+  }
+})
+
+test('the server in a handle explains itself', async ({ page }) => {
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: { ...account, id: '3', acct: 'carol@remote.example', username: 'carol' } }))
+  await page.route('**/api/v1/accounts/3/**', (route) => route.fulfill({ json: [] }))
+  await page.goto('/@carol@remote.example')
+  const server = page.getByRole('button', { name: 'remote.example: what is this?' })
+  await expect(server).toHaveText('@remote.example')
+  await server.click()
+  await expect(page.getByText('A handle is like an email address')).toBeVisible()
+  await expect(page.getByText('remote.example is the server that hosts')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByText('A handle is like an email address')).toBeHidden()
+  // By keyboard too, as it is not a native button.
+  await server.press('Enter')
+  await expect(page.getByText('A handle is like an email address')).toBeVisible()
+})
+
 test('a local profile has no original page to link to', async ({ page }) => {
   await page.route('**/api/v1/accounts/lookup**', (route) =>
     route.fulfill({ json: account }),
@@ -446,6 +483,7 @@ test('a local profile has no original page to link to', async ({ page }) => {
   await expect(
     page.getByRole('button', { name: 'More actions for @bob' }),
   ).toBeHidden()
+  await expect(page.getByText('may be missing')).toHaveCount(0)
 })
 
 // A private note takes no room on a profile until there is one: it is added

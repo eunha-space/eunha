@@ -14,6 +14,7 @@ import { useResponsiveImage } from '../hooks/use-responsive-image.ts'
 import { AccountRow } from '@/components/account-row.tsx'
 import { Blurhash } from '@/components/blurhash.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
+import { RemoteHint } from '@/components/remote-hint.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { useSwitchMotion } from '@/components/timeline-tabs.tsx'
@@ -377,6 +378,7 @@ export function MediaGrid({ account, token }: { account: mastodon.v1.Account; to
         done={feed.done}
         hasItems={tiles.length > 0}
       />
+      {feed.items && feed.done && <RemoteHint account={account} list="posts" />}
     </div>
   )
 }

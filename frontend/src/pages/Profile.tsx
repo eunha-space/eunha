@@ -80,6 +80,7 @@ import { ReportDialog } from '@/components/report-dialog.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useInteractionDialog } from '@/components/interaction-dialog.tsx'
 import { InfiniteScroll, ListFetching } from '@/components/infinite-scroll.tsx'
+import { RemoteHint } from '@/components/remote-hint.tsx'
 import { followRefresh } from '@/lib/follow-refresh.ts'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
@@ -106,6 +107,7 @@ import { AnimateEmoji, DisplayName, EmojiHtml, EmojiText } from '@/components/em
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover.tsx'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -225,12 +227,46 @@ function SortableFieldRow({
 // go to read it off. Breakable only before the domain's `@` and, failing
 // that, anywhere: a handle too long for its line splits into the user and
 // the server rather than mid-word.
-function HandleText({ acct }: { acct: string }) {
+//
+// The server's half opens Mastodon's explanation of what a handle is, the part
+// of the page least like anything on X.
+function HandleText({ acct, isSelf }: { acct: string; isSelf: boolean }) {
   const full = fullAcct(acct)
   const at = full.indexOf('@')
+  const username = full.slice(0, at)
+  const domain = full.slice(at + 1)
   return (
     <span className="min-w-0 wrap-anywhere">
-      @{full.slice(0, at)}<wbr />{full.slice(at)}
+      @{full.slice(0, at)}<wbr />
+      <Popover>
+        {/* A span, as a button's text does not break over lines. */}
+        <PopoverTrigger
+          nativeButton={false}
+          render={<span />}
+          aria-label={t({ id: 'eunha.profile.about_handle', defaultMessage: '{domain}: what is this?' }, { domain })}
+          className="decoration-muted-foreground/60 hover:text-foreground cursor-help underline decoration-dotted underline-offset-4"
+        >
+          {full.slice(at)}
+        </PopoverTrigger>
+        <PopoverContent align="start" className="gap-2 p-3">
+          <PopoverTitle className="font-semibold">
+            {t({ id: 'account.name.help.header', defaultMessage: 'A handle is like an email address' })}
+          </PopoverTitle>
+          <p>
+            {isSelf
+              ? t({ id: 'account.name.help.username_self', defaultMessage: '{username} is your username on this server. Someone on another server might have the same username.' }, { username })
+              : t({ id: 'account.name.help.username', defaultMessage: '{username} is this account’s username on their server. Someone on another server might have the same username.' }, { username })}
+          </p>
+          <p>
+            {isSelf
+              ? t({ id: 'account.name.help.domain_self', defaultMessage: '{domain} is your server that hosts your profile and posts.' }, { domain })
+              : t({ id: 'account.name.help.domain', defaultMessage: '{domain} is the server that hosts the user’s profile and posts.' }, { domain })}
+          </p>
+          <p>
+            {t({ id: 'eunha.profile.handle_reach', defaultMessage: 'You can follow and talk with people whichever server they are on, just as email reaches people at any provider.' })}
+          </p>
+        </PopoverContent>
+      </Popover>
     </span>
   )
 }
@@ -1303,6 +1339,7 @@ function ActivityPane({
           done={feed.done && !backfill}
           hasItems={!!statuses?.length}
         />
+        {statuses && feed.done && !backfill && <RemoteHint account={account} list="posts" />}
       </div>
     </div>
   )
@@ -1802,7 +1839,7 @@ export default function Profile() {
               )}
             </div>
             <div className="text-muted-foreground flex items-center gap-0.5 text-sm">
-              <HandleText acct={account.acct} />
+              <HandleText acct={account.acct} isSelf={isSelf} />
               <CopyHandleButton acct={account.acct} />
               {moderates && <ModerateButton account={account} />}
               {/* As Mastodon and X show it, beside the handle. Neither side

@@ -343,9 +343,9 @@ impl EmailSender {
                 "View post",
             ),
             ("reblog", true) => (
-                format!("{name} 님이 내 게시물을 부스트 했습니다"),
-                "새 부스트",
-                format!("당신의 게시물을 {name} 님이 부스트 했습니다:"),
+                format!("{name} 님이 내 게시물을 재게시했습니다"),
+                "새 재게시",
+                format!("당신의 게시물을 {name} 님이 재게시했습니다:"),
                 "게시물 보기",
             ),
             ("follow_request", false) => (

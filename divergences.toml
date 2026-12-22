@@ -3925,3 +3925,18 @@ them would promise what cannot be kept, and the switch says so."""
 evidence = "tests/integration/c2s/accounts.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "korean-boosts-are-reposts"
+kind = "behaviour"
+summary = "In Korean, a boost is called 재게시"
+mastodon = "Calls it 부스트, the English word, in the web client, mail and push."
+eunha = """
+Calls it 재게시, as X does, in the web client, notification mail and web push. \
+The English is Mastodon's boost, and the API's names are unchanged."""
+why = """
+부스트 means nothing to someone who has not used Mastodon, and suggests paying \
+for reach. 재게시 says what it does, beside 인용 and 좋아요, which X has too."""
+evidence = "tests/integration/c2s/notification_emails.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

@@ -11,6 +11,7 @@ import { PageHeader, PageTabs } from '@/components/page-header.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
+import { RemoteHint } from '@/components/remote-hint.tsx'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -121,6 +122,7 @@ export default function AccountList() {
           done={feed.done}
           hasItems={!!accounts?.length}
         />
+        {account && accounts && feed.done && <RemoteHint account={account} list={following ? 'following' : 'followers'} />}
       </div>
     </div>
   )

@@ -661,7 +661,7 @@ impl Locale {
             }
             (Self::En, "notification_mailer.reblog.subject") => "%{name} boosted your post",
             (Self::Ko, "notification_mailer.reblog.subject") => {
-                "%{name} 님이 내 게시물을 부스트 했습니다"
+                "%{name} 님이 내 게시물을 재게시했습니다"
             }
             (Self::En, "notification_mailer.severed_relationships.subject") => {
                 "You have lost connections due to a moderation decision"

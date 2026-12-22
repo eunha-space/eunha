@@ -17,7 +17,7 @@ import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { useContentLinks } from '@/hooks/use-content-links.ts'
 import { localizeLinks } from '@/lib/content.ts'
 import { t } from '@/i18n.tsx'
-import { handle } from '@/lib/handle.ts'
+import { handle, originalPage } from '@/lib/handle.ts'
 
 /** A link to an account's profile that, hovered for a moment, shows a card
  *  of the account with a follow button, as Mastodon's web client does
@@ -62,15 +62,7 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
   // Every link on the card opens a page here; this one says where else it
   // goes, by the host that serves the profile, which may not be the
   // handle's domain.
-  const remote = useMemo(() => {
-    if (!account.acct.includes('@') || !account.url) return null
-    try {
-      const url = new URL(account.url)
-      return /^https?:$/.test(url.protocol) ? { href: url.href, host: url.host } : null
-    } catch {
-      return null
-    }
-  }, [account.acct, account.url])
+  const remote = originalPage(account)
 
   useEffect(() => {
     if (!token || isSelf) return

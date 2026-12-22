@@ -273,10 +273,14 @@ the manifest at `/manifest.json`, whose name and icons are the server's.
 Elsewhere the web client shows every handle in full,
 `@alice@community.example`, a local account's too, where Mastodon's shows a
 local account as `@alice`: a handle is how someone is found from another
-server. It shows Mastodon's grouped notifications the same way the server would
-group them: favourites and boosts of one post, follows, and sign-ups that
-arrive within twelve hours of each other read as one entry, even with other
-notifications between them.
+server. On a profile, the server's half of the handle opens an explanation of
+what a handle is. As in Mastodon's, the posts, media, followers and follows of
+an account on another server end by saying that some may be missing, with a link
+to its own server. In Korean a boost is called 재게시, X's word, rather than
+부스트 (`korean-boosts-are-reposts`). It shows Mastodon's grouped notifications
+the same way the server would group them: favourites and boosts of one post,
+follows, and sign-ups that arrive within twelve hours of each other read as one
+entry, even with other notifications between them.
 
 Explore shows the instance's [trends](./moderation#trends), so, as in
 Mastodon's web client, the sidebar shows it only while the `trends` setting is

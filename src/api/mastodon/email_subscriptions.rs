@@ -452,7 +452,7 @@ async fn user_page(
         ("follow", true) => "팔로우 알림 이메일",
         ("follow_request", true) => "팔로우 요청 이메일",
         ("mention", true) => "멘션 알림 이메일",
-        ("reblog", true) => "부스트 알림 이메일",
+        ("reblog", true) => "재게시 알림 이메일",
         _ => "인용 알림 이메일",
     };
     let domain = crate::email::html_escape(&state.instance.local_domain);
