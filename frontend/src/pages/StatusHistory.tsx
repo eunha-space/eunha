@@ -12,10 +12,11 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { AnimateEmoji, DisplayName, EmojiText } from '@/components/emoji.tsx'
 import { PostContent } from '@/components/post-content.tsx'
+import { koreanBreaks } from '@/lib/korean.ts'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
-import { errorMessage } from '@/lib/utils.ts'
+import { cn, errorMessage } from '@/lib/utils.ts'
 
 function Version({
   edit,
@@ -36,7 +37,7 @@ function Version({
         </span>
       </div>
       {edit.spoilerText && (
-        <AnimateEmoji className="mb-1 text-sm font-medium">
+        <AnimateEmoji className={cn('mb-1 text-sm font-medium', koreanBreaks(edit.spoilerText))}>
           <EmojiText text={edit.spoilerText} emojis={edit.emojis} />
         </AnimateEmoji>
       )}
@@ -56,7 +57,7 @@ function Version({
                   aria-hidden
                   className="border-muted-foreground size-4 shrink-0 rounded-full border"
                 />
-                <span>
+                <span className={koreanBreaks(option.title)}>
                   <EmojiText text={option.title} emojis={edit.emojis} />
                 </span>
               </div>

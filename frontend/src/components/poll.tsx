@@ -5,6 +5,7 @@ import { votePoll } from '../api.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
 import { useTurnedOn } from '@/lib/motion.ts'
+import { koreanBreaks } from '@/lib/korean.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 
 export function Poll({
@@ -77,7 +78,7 @@ export function Poll({
               style={{ '--share': pct / 100 } as CSSProperties}
             />
             <div className="relative flex justify-between gap-2">
-              <AnimateEmoji as="span">
+              <AnimateEmoji as="span" className={koreanBreaks(titles?.[i] ?? opt.title)}>
                 {mine ? '✓ ' : ''}
                 <EmojiText text={titles?.[i] ?? opt.title} emojis={pollEmojis} />
               </AnimateEmoji>
@@ -95,7 +96,7 @@ export function Poll({
               checked={choices.includes(i)}
               onChange={() => toggle(i)}
             />
-            <AnimateEmoji as="span">
+            <AnimateEmoji as="span" className={koreanBreaks(titles?.[i] ?? opt.title)}>
               <EmojiText text={titles?.[i] ?? opt.title} emojis={pollEmojis} />
             </AnimateEmoji>
           </label>

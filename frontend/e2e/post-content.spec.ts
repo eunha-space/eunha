@@ -127,3 +127,30 @@ test("a post's mentions and hashtags open here, not on the server it came from",
   await expect(page).toHaveURL(/\/tags\/birds$/)
   expect(await page.evaluate(() => (window as { stayed?: boolean }).stayed)).toBe(true)
 })
+
+test('a Korean post breaks its lines between words, and long words still wrap', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await signIn(page)
+  const korean = `<p>${'안녕하세요 연합우주에서 만나서 반갑습니다 '.repeat(8)}</p><p>${'ㅋ'.repeat(120)}</p>`
+  const japanese = `<p>${'今日はとても良い天気ですね'.repeat(8)} 안녕</p>`
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [
+    status('11', korean), status('10', japanese),
+  ] }))
+  await page.goto('/')
+  const texts = page.locator('.status-content')
+  await expect(texts).toHaveCount(2)
+  await expect(texts.nth(0)).toHaveCSS('word-break', 'keep-all')
+  await expect(texts.nth(1)).toHaveCSS('word-break', 'normal')
+  // Each word of the first paragraph sits on one line.
+  const split = await texts.nth(0).locator('p').first().evaluate((p) => {
+    const node = p.firstChild as Text
+    return [...node.data.matchAll(/\S+/g)].filter((word) => {
+      const range = document.createRange()
+      range.setStart(node, word.index)
+      range.setEnd(node, word.index + word[0].length)
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1
+    }).length
+  })
+  expect(split).toBe(0)
+  expect(await texts.nth(0).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+})

@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button.tsx'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { stripQuoteFallback, truncateHtml } from '@/lib/content.ts'
+import { koreanBreaks } from '@/lib/korean.ts'
+import { cn } from '@/lib/utils.ts'
 import { PostContent, TEXT_LIMIT } from '@/components/post-content.tsx'
 import { AnimateEmoji, DisplayName, EmojiHtml, EmojiText } from '@/components/emoji.tsx'
 import { MediaAttachments } from '@/components/media-attachments.tsx'
@@ -327,7 +329,7 @@ function CompactBody({
 }) {
   if (status.spoilerText) {
     return (
-      <AnimateEmoji className="text-muted-foreground mt-1 text-sm">
+      <AnimateEmoji className={cn('text-muted-foreground mt-1 text-sm', koreanBreaks(status.spoilerText))}>
         {t({ id: 'compose.quote.spoiler', defaultMessage: 'Content:' })}{'\u00a0'}
         <EmojiText text={status.spoilerText} emojis={status.emojis} />
       </AnimateEmoji>
@@ -351,7 +353,7 @@ function CompactBody({
         ) : (
           <EmojiHtml
             // Cut shorter in the composer, as Mastodon's preview is.
-            className="rich-text text-foreground/90 mt-1 line-clamp-6 text-sm [&_a]:underline"
+            className={cn('rich-text text-foreground/90 mt-1 line-clamp-6 text-sm [&_a]:underline', koreanBreaks(html))}
             html={truncateHtml(html, TEXT_LIMIT).html}
             emojis={status.emojis}
           />
@@ -501,7 +503,7 @@ export function QuotedPost({
       )}
       {variant === 'full' && !filtered && status.spoilerText && (
         <AnimateEmoji className="mt-1 text-sm">
-          <span>
+          <span className={koreanBreaks(status.spoilerText)}>
             <EmojiText text={status.spoilerText} emojis={status.emojis} />
           </span>
           <button

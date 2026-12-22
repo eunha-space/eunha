@@ -20,6 +20,17 @@ A post's text is cut in two ways, and **Read more** lifts both at once:
 previewed in six lines, as in Mastodon.
 
 
+Korean line breaks
+------------------
+
+A post written mainly in Korean breaks its lines between words, where a browser
+would break between any two syllables. That covers its text, content warning and
+poll options. A word longer than the line, such as a URL, still breaks. Which
+posts are Korean is read from the text, not from the post's language, which
+is often wrong; Chinese and Japanese posts break as before, having no spaces to
+break at. The rule is in *frontend/src/lib/korean.ts*.
+
+
 Why a length limit
 ------------------
 

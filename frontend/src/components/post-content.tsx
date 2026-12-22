@@ -24,6 +24,7 @@ import { EmojiHtml, type EmojiList } from '@/components/emoji.tsx'
 import { useContentLinks } from '@/hooks/use-content-links.ts'
 import { t } from '@/i18n.tsx'
 import { localizeLinks, truncateHtml, type LinkedMention, type LinkedTag } from '@/lib/content.ts'
+import { koreanBreaks } from '@/lib/korean.ts'
 import { motionReduced } from '@/lib/motion.ts'
 import { cn } from '@/lib/utils.ts'
 
@@ -64,6 +65,7 @@ export function PostContent({
   const full = whole || open
   const onLinkClick = useContentLinks()
   const linked = useMemo(() => localizeLinks(html, mentions, tags), [html, mentions, tags])
+  const breaks = useMemo(() => koreanBreaks(html), [html])
   const short = useMemo(() => (full ? null : truncateHtml(linked, TEXT_LIMIT)), [full, linked])
   // The height the text is cut to, or `null` while it fits.
   const [limit, setLimit] = useState<number | null>(null)
@@ -123,7 +125,7 @@ export function PostContent({
         style={cut ? { maxHeight: limit } : undefined}
         onClick={onLinkClick}
       >
-        <EmojiHtml className={className} html={short ? short.html : linked} emojis={emojis} />
+        <EmojiHtml className={cn(className, breaks)} html={short ? short.html : linked} emojis={emojis} />
       </div>
       {limit !== null && (
         <button

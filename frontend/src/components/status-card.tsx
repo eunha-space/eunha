@@ -87,6 +87,7 @@ import { PostLanguagePicker } from '@/components/post-language-picker.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { dismissRemoveQuoteHint, RemoveQuoteHint } from '@/components/remove-quote-hint.tsx'
 import { stripQuoteFallback } from '@/lib/content.ts'
+import { koreanBreaks } from '@/lib/korean.ts'
 import { boostItemState, quoteItemState } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AccountLink } from '@/components/account-hover-card.tsx'
@@ -1053,7 +1054,7 @@ export function StatusCard({
               <>
                 {status.spoilerText && (
                   <AnimateEmoji className="text-sm">
-                    <span>
+                    <span className={koreanBreaks(spoilerText)}>
                       <EmojiText text={spoilerText} emojis={status.emojis} />
                     </span>
                     <button

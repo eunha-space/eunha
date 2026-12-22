@@ -27,6 +27,7 @@ import { QuotedStatus } from '@/components/quoted-post.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
 import { stripQuoteFallback } from '@/lib/content.ts'
+import { koreanBreaks } from '@/lib/korean.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { PostContent } from '@/components/post-content.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
@@ -302,7 +303,7 @@ export function MessageBubble({
         {status.spoilerText && (
           <div data-bubble className={bubbleClass}>
             <AnimateEmoji className={cn('text-xs', mine ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
-              <span>
+              <span className={koreanBreaks(status.spoilerText)}>
                 <EmojiText text={status.spoilerText} emojis={status.emojis} />
               </span>
               <button
