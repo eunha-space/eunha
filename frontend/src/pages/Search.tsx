@@ -9,7 +9,7 @@ import {
   getAsyncRefresh,
   getRelationships,
   search,
-  searchAccountsWithRefresh,
+  searchWithRefresh,
   type AsyncRefreshHeader,
 } from '../api.ts'
 import { ApiError } from '../eunha-api.ts'
@@ -74,7 +74,11 @@ function uniqueById<T extends { id: string }>(items: T[]) {
 /** The parts of a search, each its own request, so that what this server has
  *  shows at once and a slow post search or a remote fetch shows as a step
  *  still running rather than holding everything back. */
-function planSearch(q: string, signedIn: boolean, onRefresh: (refresh: AsyncRefreshHeader) => void) {
+function planSearch(
+  q: string,
+  signedIn: boolean,
+  onRefresh: (type: 'accounts' | 'statuses', refresh: AsyncRefreshHeader) => void,
+) {
   type Part = { key: string; label: string; run: (token?: string) => Promise<Found> }
   const parts: Part[] = []
   if (signedIn && /^https?:\/\//.test(q)) {
@@ -93,10 +97,10 @@ function planSearch(q: string, signedIn: boolean, onRefresh: (refresh: AsyncRefr
     // providers, and says how to follow up on what they find.
     run: (token) =>
       token
-        ? searchAccountsWithRefresh(q, token).then(({ result, refresh }) => {
+        ? searchWithRefresh('accounts', q, token).then(({ result, refresh }) => {
             // A search for `@name` finishes a refresh other than the one its
             // header names, so it would never be seen to finish.
-            if (refresh && !q.startsWith('@')) onRefresh(refresh)
+            if (refresh && !q.startsWith('@')) onRefresh('accounts', refresh)
             return pick(result)
           })
         : search(q, token, { type: 'accounts', resolve: false }).then(pick),
@@ -120,7 +124,10 @@ function planSearch(q: string, signedIn: boolean, onRefresh: (refresh: AsyncRefr
       key: 'statuses',
       label: t({ id: 'account.posts', defaultMessage: 'Posts' }),
       run: (token) =>
-        search(q, token, { type: 'statuses', resolve: false, besideAccountSearch: true }).then(pick),
+        searchWithRefresh('statuses', q, token!).then(({ result, refresh }) => {
+          if (refresh) onRefresh('statuses', refresh)
+          return pick(result)
+        }),
     })
   }
   return parts
@@ -158,36 +165,47 @@ export default function Search() {
     const update = (key: string, patch: Partial<Step>) =>
       setSteps((all) => all.map((step) => (step.key === key ? { ...step, ...patch } : step)))
     // The discovery providers answer in the background: ask after them until
-    // they have, then search again for the accounts they found.
-    const followUp = async (refresh: AsyncRefreshHeader) => {
+    // they have, and search again for what they found, posts as they arrive.
+    const followUp = async (type: 'accounts' | 'statuses', refresh: AsyncRefreshHeader) => {
+      const key = type === 'accounts' ? 'elsewhere' : 'postsElsewhere'
       if (!token || cancelled) return
       setSteps((all) => [
-        ...all.filter((step) => step.key !== 'elsewhere'),
+        ...all.filter((step) => step.key !== key),
         {
-          key: 'elsewhere',
-          label: t({ id: 'eunha.search.searching_other_servers', defaultMessage: 'Searching other servers too' }),
+          key,
+          label:
+            type === 'accounts'
+              ? t({ id: 'eunha.search.searching_other_servers', defaultMessage: 'Searching other servers too' })
+              : t({ id: 'eunha.search.searching_other_servers_posts', defaultMessage: 'Searching for posts on other servers' }),
           state: 'running',
         },
       ])
       const deadline = Date.now() + PROVIDER_PATIENCE_MS
+      let shown = 0
       while (Date.now() < deadline) {
         await sleep(refresh.retry * 1000)
         if (cancelled) return
         const { status, resultCount } = await getAsyncRefresh(refresh.id, token)
         if (cancelled) return
-        if (status !== 'finished') continue
-        if (resultCount) {
-          const { result } = await searchAccountsWithRefresh(query, token, refresh.id)
+        const count = resultCount ?? 0
+        if (count > shown && (type === 'statuses' || status === 'finished')) {
+          const { result } = await searchWithRefresh(type, query, token, refresh.id)
           if (cancelled) return
-          setFound((all) => ({ ...all, elsewhere: pick(result) }))
+          shown = count
+          setFound((all) => ({ ...all, [key]: pick(result) }))
         }
-        update('elsewhere', { state: 'done', found: resultCount ?? 0 })
+        if (status !== 'finished') continue
+        update(key, { state: 'done', found: count })
         return
       }
-      update('elsewhere', { state: 'done', found: 0 })
+      update(key, { state: 'done', found: shown })
     }
-    const parts = planSearch(query, !!token, (refresh) => {
-      followUp(refresh).catch((error) => !cancelled && update('elsewhere', { state: 'failed', error }))
+    const parts = planSearch(query, !!token, (type, refresh) => {
+      followUp(type, refresh).catch(
+        (error) =>
+          !cancelled &&
+          update(type === 'accounts' ? 'elsewhere' : 'postsElsewhere', { state: 'failed', error }),
+      )
     })
     setSteps(parts.map(({ key, label }) => ({ key, label, state: 'running' })))
     for (const part of parts) {
@@ -222,7 +240,7 @@ export default function Search() {
         (e instanceof ApiError && e.status === 401),
     )
   // What a remote lookup found comes first: it is the exact match.
-  const ordered = ['remote', 'accounts', 'elsewhere', 'hashtags', 'statuses'].map((k) => found[k] ?? nothing)
+  const ordered = ['remote', 'accounts', 'elsewhere', 'hashtags', 'statuses', 'postsElsewhere'].map((k) => found[k] ?? nothing)
   // Then this server's own people before other servers', each in the order
   // the search ranked them.
   const exact = new Set((found.remote ?? nothing).accounts.map((a) => a.id))
@@ -230,7 +248,8 @@ export default function Search() {
   const results: Found = {
     accounts: uniqueById(ordered.flatMap((r) => r.accounts)).sort((a, b) => rank(a) - rank(b)),
     hashtags: ordered.flatMap((r) => r.hashtags),
-    statuses: uniqueById(ordered.flatMap((r) => r.statuses)),
+    // Newest first, wherever they were found.
+    statuses: uniqueById(ordered.flatMap((r) => r.statuses)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
   }
   const meId = getMeId()
   // Each part of the search finds people at its own pace; ask only about the

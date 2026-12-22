@@ -501,9 +501,67 @@ pub async fn schedule_follow_recommendations(
 
 /// `@query_fasp`: set on a search whose `Mastodon-Async-Refresh` header
 /// `handle_fasp_requests` created, for `AccountSearchService` to start
-/// `Fasp::AccountSearchWorker` if the search reaches it.
-#[derive(Debug, Clone, Copy)]
-pub struct QueryFasp;
+/// `Fasp::AccountSearchWorker` if the search reaches it. A search for posts
+/// alone asks the providers that search posts instead, which is eunha's own.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum QueryFasp {
+    Accounts,
+    Posts,
+}
+
+/// The `Mastodon-Async-Refresh-Id` of a search for posts that is sent beside
+/// the account search for the same query: it may start the refresh of a post
+/// search, and not the account search's, which is the other request's to start.
+const POSTS_ONLY: &str = "posts";
+
+/// For a search for posts alone, when there are providers that search posts:
+/// the header to answer with, and whether to ask them. `None`: the search is
+/// not for this, and is as upstream has it.
+async fn handle_post_search(
+    state: &AppState,
+    params: &std::collections::HashMap<String, String>,
+    headers: &axum::http::HeaderMap,
+) -> Option<Option<String>> {
+    let given = |name: &str| params.get(name).is_some_and(|v| !v.trim().is_empty());
+    let posts_only = headers
+        .get(ASYNC_REFRESH_ID_HEADER)
+        .is_some_and(|id| id == POSTS_ONLY);
+    let query = crate::search::normalize_query(params.get("q")?);
+    if params.get("type").map(String::as_str) != Some("statuses")
+        || query.is_empty()
+        || query.starts_with("http")
+        || (headers.contains_key(ASYNC_REFRESH_ID_HEADER) && !posts_only)
+        || params.get("limit").is_some_and(|l| l == "0")
+        // A later page, or a search of what is here already.
+        || ["offset", "account_id", "min_id", "max_id"].into_iter().any(given)
+    {
+        return None;
+    }
+    match Provider::with_capability(state, "post_search").await {
+        Ok(providers) if !providers.is_empty() => {}
+        _ => return None,
+    }
+    let key = workers::post_search_refresh_key(&query);
+    if crate::async_refresh::AsyncRefresh::new(state, &key)
+        .await
+        .is_running()
+    {
+        return Some(None);
+    }
+    let refresh = crate::async_refresh::AsyncRefresh::create(state, &key, true).await;
+    Some(refresh.header_value(state, 1))
+}
+
+/// Asks the providers that search posts for `query`, as the search reads it.
+pub async fn query_post_search_providers(state: &AppState, query: &str) {
+    crate::jobs::push(
+        state,
+        workers::PostSearchWorker {
+            query: query.to_owned(),
+        },
+    )
+    .await;
+}
 
 /// `Api::V2::SearchController#handle_fasp_requests`: unless the search
 /// follows up an earlier one, or the same `q` is still being searched,
@@ -578,12 +636,20 @@ pub async fn search_hook(
     if negative("limit") || negative("offset") {
         return next.run(request).await;
     }
-    let header = match params.get("q") {
-        Some(q) => handle_fasp_requests(&state, q, request.headers()).await,
-        None => None,
+    let posts = match signed_in {
+        true => handle_post_search(&state, &params, request.headers()).await,
+        false => None,
+    };
+    let (header, asks) = match (posts, params.get("q")) {
+        (Some(header), _) => (header, QueryFasp::Posts),
+        (None, Some(q)) => (
+            handle_fasp_requests(&state, q, request.headers()).await,
+            QueryFasp::Accounts,
+        ),
+        (None, None) => (None, QueryFasp::Accounts),
     };
     if header.is_some() {
-        request.extensions_mut().insert(QueryFasp);
+        request.extensions_mut().insert(asks);
     }
     let mut response = next.run(request).await;
     if let Some(value) =

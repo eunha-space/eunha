@@ -632,6 +632,101 @@ async fn account_search(
     Ok(())
 }
 
+// ── Post search ──────────────────────────────────────────────────────────
+
+/// How many posts a search asks a provider for, and how many of them are
+/// fetched at once.
+const POST_SEARCH_LIMIT: &str = "20";
+const POST_SEARCH_FETCHES: usize = 5;
+
+/// The `AsyncRefresh` key of a post search for `query`, as the search reads it
+/// (`crate::search::normalize_query`).
+pub fn post_search_refresh_key(query: &str) -> String {
+    account_search_refresh_key(query).replacen("account_search", "post_search", 1)
+}
+
+/// eunha's own, for providers with its `post_search` capability: ask each for
+/// posts that say `query`, and fetch those this server does not know, counting
+/// them in the refresh keyed by `query`, for the next search to find.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct PostSearchWorker {
+    pub query: String,
+}
+
+impl crate::jobs::Job for PostSearchWorker {
+    const KIND: &'static str = "Fasp::PostSearchWorker";
+    const OPTIONS: crate::jobs::Options = options(0);
+
+    async fn perform(self, state: &AppState) -> anyhow::Result<()> {
+        if !super::enabled(state) {
+            return Ok(());
+        }
+        let refresh_key = post_search_refresh_key(&self.query);
+        let refresh = crate::async_refresh::FinishOnDrop::new(state, &refresh_key);
+        let result = post_search(state, &self.query, &refresh_key).await;
+        refresh.finish().await;
+        result.map_err(failed)
+    }
+}
+
+async fn post_search(
+    state: &AppState,
+    query: &str,
+    refresh_key: &str,
+) -> Result<(), request::Error> {
+    use futures::StreamExt as _;
+
+    let providers = Provider::with_capability(state, "post_search")
+        .await
+        .map_err(anyhow::Error::from)?;
+    let params = serde_urlencoded::to_string([("limit", POST_SEARCH_LIMIT), ("term", query)])
+        .map_err(anyhow::Error::from)?;
+    for provider in providers {
+        with_provider(state, &provider, async {
+            let uris = request::get(
+                state,
+                &provider,
+                &format!("/post_search/v0/search?{params}"),
+            )
+            .await?;
+            futures::stream::iter(uri_list(uris))
+                .for_each_concurrent(POST_SEARCH_FETCHES, |uri| async move {
+                    if fetch_new_post(state, &uri).await {
+                        crate::async_refresh::increment_result_count(state, refresh_key, 1).await;
+                    }
+                })
+                .await;
+            Ok(())
+        })
+        .await?;
+    }
+    Ok(())
+}
+
+/// Fetches a post a provider named from its own server, which is what vouches
+/// for it, unless this server has it, or had it and deleted it. Whether it
+/// was fetched.
+async fn fetch_new_post(state: &AppState, uri: &str) -> bool {
+    if crate::federation::local_uri::is_local(state, uri) {
+        return false;
+    }
+    let known: sqlx::Result<bool> =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM statuses WHERE uri = $1)")
+            .bind(uri)
+            .fetch_one(&state.db)
+            .await;
+    if !matches!(known, Ok(false)) {
+        return false;
+    }
+    match crate::api::ap::inbox::fetch_remote_status(state, uri).await {
+        Ok(found) => found.is_some(),
+        Err(error) => {
+            tracing::debug!(uri, ?error, "could not fetch a post a FASP named");
+            false
+        }
+    }
+}
+
 /// The URIs a provider answered with.
 fn uri_list(answer: Option<Value>) -> Vec<String> {
     match answer {

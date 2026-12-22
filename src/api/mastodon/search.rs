@@ -19,6 +19,7 @@ use super::{
 use crate::{
     api::mastodon::resolve_url::Resolved,
     error::{AppError, AppResult},
+    fasp::QueryFasp,
     middleware::{AuthenticatedUser, ResolvedInstance},
     search::ruby_to_i,
     state::AppState,
@@ -55,8 +56,9 @@ pub async fn search(
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
     Query(q): Query<SearchQuery>,
     auth: Option<Extension<AuthenticatedUser>>,
-    query_fasp: Option<Extension<crate::fasp::QueryFasp>>,
+    query_fasp: Option<Extension<QueryFasp>>,
 ) -> AppResult<Json<SearchResults>> {
+    let query_fasp = query_fasp.map(|Extension(asks)| asks);
     // `authorize_if_got_token! :read, :'read:search'`.
     if let Some(Extension(ref auth)) = auth {
         auth.require_scope("read:search")?;
@@ -138,7 +140,7 @@ pub async fn search(
         if !wants("accounts") {
             return Ok(vec![]);
         }
-        if query_fasp.is_some() {
+        if query_fasp == Some(QueryFasp::Accounts) {
             crate::fasp::query_account_search_providers(&state, &query).await;
         }
         let found = crate::search::accounts::search(
@@ -162,6 +164,11 @@ pub async fn search(
         let Some(viewer) = viewer_id.filter(|_| wants("statuses")) else {
             return Ok(vec![]);
         };
+        // A search for everything asks too, for the next one to find: its one
+        // refresh header is the account search's.
+        if query_fasp == Some(QueryFasp::Posts) || (query_fasp.is_some() && search_type.is_none()) {
+            crate::fasp::query_post_search_providers(&state, &query).await;
+        }
         let parse_id = |v: Option<&str>| present(v).map(ruby_to_i);
         let options = crate::search::elasticsearch::StatusOptions {
             limit,

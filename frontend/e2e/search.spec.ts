@@ -282,7 +282,9 @@ test('search follows up on what the discovery providers find', async ({ page }) 
     const refreshId = r.request().headers()['mastodon-async-refresh-id'] ?? null
     const empty = { accounts: [], hashtags: [], statuses: [] }
     if (type !== 'accounts') {
-      besides.push(refreshId)
+      // A post search may ask only the providers that search posts.
+      if (type === 'hashtags') besides.push(refreshId)
+      else expect(refreshId).toBe('posts')
       return r.fulfill({ json: empty })
     }
     // The follow-up names the refresh and finds what the providers fetched.
@@ -305,6 +307,39 @@ test('search follows up on what the discovery providers find', async ({ page }) 
   // Only the account search may ask the providers.
   expect(besides.length).toBeGreaterThan(0)
   expect(besides.every((id) => id === 'none')).toBe(true)
+})
+
+test('search adds posts from other servers as they are fetched', async ({ page }) => {
+  await signedIn(page)
+  let refreshes = 0
+  const names: (string | null)[] = []
+  const older = { ...remotePost, id: '19', content: '<p>An older post</p>', created_at: '2025-06-01T00:00:00Z' }
+  const newer = { ...remotePost, id: '21', content: '<p>A newer post</p>', created_at: '2026-02-01T00:00:00Z' }
+  await page.route('**/api/v2/search**', (r) => {
+    const empty = { accounts: [], hashtags: [], statuses: [] }
+    if (new URL(r.request().url()).searchParams.get('type') !== 'statuses') return r.fulfill({ json: empty })
+    const id = r.request().headers()['mastodon-async-refresh-id'] ?? null
+    names.push(id)
+    if (id === 'def') {
+      return r.fulfill({ json: { ...empty, statuses: refreshes < 2 ? [remotePost, older] : [newer, remotePost, older] } })
+    }
+    return r.fulfill({
+      json: { ...empty, statuses: [remotePost] },
+      headers: { 'Mastodon-Async-Refresh': 'id="def", retry=1, result_count=0' },
+    })
+  })
+  await page.route('**/api/v1_alpha/async_refreshes/def', (r) => {
+    refreshes += 1
+    return r.fulfill({ json: { async_refresh: { id: 'def', status: refreshes < 2 ? 'running' : 'finished', result_count: refreshes } } })
+  })
+
+  await page.goto('/search?q=post')
+  const progress = page.getByRole('list', { name: 'Search progress' })
+  await expect(page.getByText('An older post')).toBeVisible()
+  await expect(progress.getByText('Searching for posts on other servers · 2 found')).toBeVisible()
+  const posts = page.getByText(/^(A remote|An older|A newer) post$/)
+  await expect(posts).toHaveText(['A newer post', 'A remote post', 'An older post'])
+  expect(names).toEqual(['posts', 'def', 'def'])
 })
 
 test.describe('in Korean', () => {

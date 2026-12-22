@@ -815,6 +815,28 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "fasp-post-search"
+kind = "addition"
+summary = "Asks FASPs for posts, with a `post_search` capability of its own"
+mastodon = """
+Asks a provider only for accounts and follow recommendations. A search for \
+posts finds what the server has, and with `type=statuses` answers with a \
+`Mastodon-Async-Refresh` header that nothing finishes."""
+eunha = """
+While a provider has the `post_search` capability enabled, a signed-in \
+search for posts also asks its `/post_search/v0/search` for up to 20 posts, \
+and fetches those the server does not know in the background \
+(`Fasp::PostSearchWorker`). `type=statuses` then answers with a header for \
+that refresh, which counts them. A `Mastodon-Async-Refresh-Id` of `posts` \
+starts only that one. Without such a provider nothing changes."""
+why = """
+A new or small server has received few posts, so its members find next to \
+nothing, and the specifications have no post search."""
+evidence = "tests/fasp.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "remote-account-images-not-downloaded"
 kind = "omission"
 summary = "Caches no remote media: avatars, headers, emojis and post media load from their servers"

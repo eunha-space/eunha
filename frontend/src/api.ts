@@ -845,19 +845,23 @@ function parseAsyncRefresh(header: string | null): AsyncRefreshHeader | null {
 }
 
 /**
- * `GET /api/v2/search` for accounts on this server, with the refresh it
- * answers with when the instance's discovery providers are asked too. The
- * accounts they name that this server did not know are fetched meanwhile; a
- * search naming the refresh (`refreshId`) finds them without asking again.
+ * `GET /api/v2/search` for accounts or posts on this server, with the refresh it
+ * answers with when the instance's discovery providers are asked too. What
+ * they name that this server did not know is fetched meanwhile; a search
+ * naming the refresh (`refreshId`) finds it without asking again.
  */
-export async function searchAccountsWithRefresh(
+export async function searchWithRefresh(
+  type: 'accounts' | 'statuses',
   q: string,
   token: string,
   refreshId?: string,
 ): Promise<{ result: mastodon.v2.Search; refresh: AsyncRefreshHeader | null }> {
-  const params = new URLSearchParams({ q, type: 'accounts', resolve: 'false', limit: '20' })
+  const params = new URLSearchParams({ q, type, resolve: 'false', limit: '20' })
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
-  if (refreshId) headers['Mastodon-Async-Refresh-Id'] = refreshId
+  // Sent beside the account search, a search for posts may ask only the
+  // providers that search posts, which eunha takes `posts` to mean.
+  const id = refreshId ?? (type === 'statuses' ? 'posts' : undefined)
+  if (id) headers['Mastodon-Async-Refresh-Id'] = id
   const res = await fetch(`${window.location.origin}/api/v2/search?${params}`, { headers })
   if (!res.ok) throw new ApiError(res.status, res.statusText)
   return {

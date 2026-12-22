@@ -77,7 +77,7 @@ experimental_features = ["fasp"]
 [[instance.fasp.providers]]
 base_url = "https://discovery.example"
 name = "Example discovery"
-capabilities = ["account_search", "follow_recommendation", "data_sharing"]
+capabilities = ["account_search", "post_search", "follow_recommendation", "data_sharing"]
 ~~~~
 
 `name` is what the admin pages show; without it, the host of `base_url` is
@@ -200,7 +200,8 @@ trimmed and stripped of a leading `@`. The accounts it names that the instance
 does not know are fetched in the background, for the next search to find, and
 counted in the refresh keyed by that stripped query, which is finished at the
 end. As upstream, a search for posts or hashtags, or for `@name`, leaves the
-refresh its header names running until it expires a day later.
+refresh its header names running until it expires a day later, unless a
+provider searches posts, as below.
 
 The web client's search page sends its people, hashtag and post searches side
 by side. Only the people search may start the refresh: the others carry
@@ -211,6 +212,24 @@ header says, for up to 30 seconds. When it finishes having fetched accounts, the
 page searches for people again, naming the refresh so the providers are not
 asked twice, and adds the accounts it finds. A search for `@name` is not
 followed up, as its refresh never finishes.
+
+With `post_search` enabled, which is a capability of eunha's own and not in the
+specifications, a signed-in member's search for posts asks each such provider's
+`/post_search/v0/search` for up to twenty posts that say the query. Those it
+names that the instance neither has nor had and deleted are fetched from their
+own servers in the background, five at a time, and kept as any fetched post is.
+The search itself still finds only what the instance has, with the member's
+blocks and mutes applied, so the next one finds them. A post whose author is
+not `indexable` is never found this way.
+
+A first page of `type=statuses`, without `account_id`, `min_id` or `max_id`,
+answers with a `Mastodon-Async-Refresh` header for the post search, which counts
+the posts as they arrive. A search without a `type` asks too, but its one header
+is the account search's. The web client sends its post search with
+`Mastodon-Async-Refresh-Id: posts`, which may start the post search's refresh
+and never the account search's. The page then shows *Searching for posts on
+other servers* and adds the posts as they come. With Elasticsearch, a fetched
+post is found only once it is indexed, which takes a minute or so.
 
 With `follow_recommendation` enabled, `GET /api/v2/suggestions` asks each such
 provider's `/follow_recommendation/v0/accounts` whom the account might follow,

@@ -50,6 +50,7 @@ struct FakeState {
     received: Vec<Received>,
     documents: HashMap<String, Value>,
     search_results: Vec<String>,
+    post_results: Vec<String>,
     recommendations: Vec<String>,
 }
 
@@ -229,6 +230,7 @@ async fn serve(
                     {"id": "follow_recommendation", "version": "0.1"},
                     {"id": "data_sharing", "version": "0.1"},
                     {"id": "callback", "version": "0.1"},
+                    {"id": "post_search", "version": "0.1"},
                 ],
                 "signInUrl": "https://fasp.example/sign_in",
                 "contactEmail": "admin@fasp.example",
@@ -237,6 +239,10 @@ async fn serve(
         ),
         ("GET", "/account_search/v0/search") => {
             let results = fake.state.lock().unwrap().search_results.clone();
+            signed(&fake, StatusCode::OK, Some(json!(results)))
+        }
+        ("GET", "/post_search/v0/search") => {
+            let results = fake.state.lock().unwrap().post_results.clone();
             signed(&fake, StatusCode::OK, Some(json!(results)))
         }
         ("GET", "/follow_recommendation/v0/accounts") => {
@@ -428,7 +434,7 @@ async fn register_and_confirm(ctx: &TestContext, fake: &Fake) -> String {
     assert_eq!(confirmed["confirmed"], true);
     assert_eq!(confirmed["sign_in_url"], "https://fasp.example/sign_in");
     assert_eq!(confirmed["contact_email"], "admin@fasp.example");
-    assert_eq!(confirmed["capabilities"].as_array().unwrap().len(), 4);
+    assert_eq!(confirmed["capabilities"].as_array().unwrap().len(), 5);
     let info = fake
         .wait_for("the provider info request", |r| r.path == "/provider_info")
         .await;
@@ -1147,6 +1153,105 @@ async fn test_fasp_account_search_refresh_keys() {
         )
         .await;
     assert!(async_refresh_header(&response).is_none());
+}
+
+/// eunha's own: a search for posts asks the providers that search posts, and
+/// fetches those they name for the next search to find.
+#[tokio::test]
+async fn test_fasp_post_search() {
+    let ctx = fasp_ctx("fasp-post-search").await;
+    let fake = spawn_fake().await;
+    let fasp_id = register_and_confirm(&ctx, &fake).await;
+    let eve = format!("{}/users/eve", fake.base);
+    let post = |id: &str, to: &str| {
+        let uri = format!("{eve}/statuses/{id}");
+        fake.state.lock().unwrap().documents.insert(
+            format!("/users/eve/statuses/{id}"),
+            json!({
+                "@context": "https://www.w3.org/ns/activitystreams",
+                "id": uri, "type": "Note", "attributedTo": eve,
+                "to": [to], "cc": [],
+                "published": "2026-12-01T00:00:00Z",
+                "content": "<p>오늘의 은하수</p>",
+            }),
+        );
+        uri
+    };
+    let public = "https://www.w3.org/ns/activitystreams#Public";
+    let first = post("1", public);
+    let missing = format!("{eve}/statuses/404");
+    {
+        let mut state = fake.state.lock().unwrap();
+        state.documents.get_mut("/users/eve").unwrap()["indexable"] = json!(true);
+        state.post_results = vec![first.clone(), missing];
+    }
+    let search = async |more: &str, id: Option<&str>| {
+        let mut request = reqwest::Client::new()
+            .get(ctx.api.url(&format!(
+                "/api/v2/search?q=%EC%9D%80%ED%95%98%EC%88%98{more}"
+            )))
+            .header("host", &ctx.domain)
+            .bearer_auth(&ctx.alice_token);
+        if let Some(id) = id {
+            request = request.header("Mastodon-Async-Refresh-Id", id);
+        }
+        let response = request.send().await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let header = async_refresh_header(&response);
+        (header, response.json::<Value>().await.unwrap())
+    };
+    let asked = || {
+        fake.received()
+            .iter()
+            .filter(|r| r.path == "/post_search/v0/search")
+            .count()
+    };
+
+    // Beside an account search, with nobody to ask for posts: no refresh.
+    let (header, _) = search("&type=statuses", Some("posts")).await;
+    assert_eq!(header, None);
+
+    ctx.api
+        .put_json(
+            &format!("/api/v1/admin/fasp/providers/{fasp_id}"),
+            Some(&ctx.alice_token),
+            &json!({"capabilities": [{"name": "post_search", "enabled": true}]}),
+        )
+        .await;
+    // A later page, or a search that names a refresh, asks nobody.
+    search("&type=statuses&min_id=1", Some("posts")).await;
+    search("&type=statuses", Some("none")).await;
+    let (header, found) = search("&type=statuses", Some("posts")).await;
+    let header = header.expect("the provider search is announced");
+    assert_eq!(found["statuses"], json!([]));
+    let finished = wait_finished(&ctx, &header).await;
+    assert_eq!(finished["async_refresh"]["result_count"], 1);
+    let request = fake
+        .wait_for("the search request", |r| r.path == "/post_search/v0/search")
+        .await;
+    assert!(request.verified);
+    assert_eq!(request.query, "limit=20&term=%EC%9D%80%ED%95%98%EC%88%98");
+    assert_eq!(asked(), 1);
+
+    let (header, found) = search("&type=statuses", Some("the refresh")).await;
+    assert_eq!(header, None);
+    assert_eq!(found["statuses"][0]["uri"], json!(first));
+    assert_eq!(asked(), 1);
+
+    // Asked again, it counts only what is new.
+    let (header, _) = search("&type=statuses", None).await;
+    let finished = wait_finished(&ctx, &header.unwrap()).await;
+    assert_eq!(finished["async_refresh"]["result_count"], 0);
+    // A search for everything asks as well.
+    let before = asked();
+    search("", None).await;
+    for _ in 0..200 {
+        if asked() > before {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(asked(), before + 1);
 }
 
 /// `Fasp::Subscription.active`: a provider has data sharing on to be told.
