@@ -1,5 +1,6 @@
 //! Backfilling a remote account's latest posts from its outbox when someone
-//! here follows it first (`backfill-on-first-follow`), against a fake remote
+//! here follows it first (`backfill-on-first-follow`) or a member opens its
+//! profile (`backfill-on-visit`), against a fake remote
 //! server that records every request eunha makes to it.
 //!
 //! A test binary of its own because it has to let eunha fetch from 127.0.0.1.
@@ -132,7 +133,8 @@ async fn give_key(ctx: &TestContext, account_id: i64) {
         .unwrap();
 }
 
-/// A public note by `actor`, written ten days ago.
+/// A public note by `actor`, written ten days ago, each a minute after the
+/// one before.
 fn note(actor: &str, n: usize) -> Value {
     json!({
         "id": format!("{actor}/statuses/{n}"),
@@ -142,7 +144,8 @@ fn note(actor: &str, n: usize) -> Value {
         "cc": [format!("{actor}/followers")],
         // About as long as a post's HTML usually is.
         "content": format!("<p>Post number {n}. {}</p>", "Lorem ipsum dolor sit amet. ".repeat(12)),
-        "published": (chrono::Utc::now() - chrono::Duration::days(10))
+        "published": (chrono::Utc::now() - chrono::Duration::days(10)
+            + chrono::Duration::minutes(n as i64))
             .format("%Y-%m-%dT%H:%M:%SZ")
             .to_string(),
         "url": format!("{actor}/statuses/{n}"),
@@ -414,12 +417,129 @@ async fn nought_turns_it_off() {
     serve_outbox(&remote, &rob, "/users/rob", 5, 10);
 
     follow_and_accept(&ctx, rob_id, &rob, &rob_pem).await;
+    let statuses = format!("/api/v1/accounts/{rob_id}/statuses");
+    let response = ctx.api.get(&statuses, Some(&ctx.alice_token)).await;
+    assert!(!response.headers().contains_key("mastodon-async-refresh"));
+    ctx.state.jobs.settle().await;
 
     assert!(statuses_of(&ctx, rob_id).await.is_empty());
     assert!(!remote
         .requests()
         .iter()
         .any(|path| path.contains("/outbox")));
+}
+
+#[tokio::test]
+async fn a_member_opening_a_profile_reads_its_latest_posts_once_an_hour() {
+    let ctx = context(20).await;
+    let remote = Remote::default();
+    let base = spawn_remote(&remote).await;
+    let (rob_id, rob, _) = account(&ctx, &remote, &base, "rob").await;
+    serve_outbox(&remote, &rob, "/users/rob", 5, 10);
+    let statuses = format!("/api/v1/accounts/{rob_id}/statuses");
+    let alice = Some(ctx.alice_token.as_str());
+    let get = async |more: &str, token: Option<&str>| {
+        let response = ctx.api.get(&format!("{statuses}{more}"), token).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let header = response
+            .headers()
+            .get("mastodon-async-refresh")
+            .map(|value| value.to_str().unwrap().to_owned());
+        ctx.state.jobs.settle().await;
+        (header, response.json::<Value>().await.unwrap())
+    };
+
+    // Not for a visitor, the pinned posts or an older page.
+    assert_eq!(get("", None).await.0, None);
+    assert_eq!(get("?pinned=true", alice).await.0, None);
+    assert_eq!(get("?max_id=5", alice).await.0, None);
+    assert!(remote.requests().is_empty());
+
+    let (header, _) = get("", alice).await;
+    let header = header.expect("the backfill is announced");
+    assert!(header.ends_with("retry=2, result_count=0"), "{header}");
+    let id = header.split('"').nth(1).unwrap();
+    let refresh: Value = ctx
+        .api
+        .get(&format!("/api/v1_alpha/async_refreshes/{id}"), alice)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(refresh["async_refresh"]["status"], "finished");
+    assert_eq!(refresh["async_refresh"]["result_count"], 5);
+    let outbox_reads = || {
+        let requests = remote.requests();
+        requests.iter().filter(|p| p.ends_with("/outbox")).count()
+    };
+    assert_eq!(outbox_reads(), 1);
+
+    // The next visit within the hour finds them and asks for nothing.
+    let (header, posts) = get("", alice).await;
+    assert_eq!(header, None);
+    assert_eq!(posts.as_array().unwrap().len(), 5);
+    assert_eq!(posts[0]["uri"], json!(format!("{rob}/statuses/5")));
+    assert_eq!(outbox_reads(), 1);
+}
+
+#[tokio::test]
+async fn scrolling_past_what_was_read_reads_on() {
+    let ctx = context(5).await;
+    let remote = Remote::default();
+    let base = spawn_remote(&remote).await;
+    let (rob_id, rob, _) = account(&ctx, &remote, &base, "rob").await;
+    serve_outbox(&remote, &rob, "/users/rob", 25, 10);
+    let get = async |max_id: Option<&str>| {
+        let more = max_id.map(|id| format!("&max_id={id}")).unwrap_or_default();
+        let path = format!("/api/v1/accounts/{rob_id}/statuses?limit=40{more}");
+        let response = ctx.api.get(&path, Some(&ctx.alice_token)).await;
+        let header = |name: &str| {
+            let value = response.headers().get(name)?;
+            Some(value.to_str().unwrap().to_owned())
+        };
+        let refresh = header("mastodon-async-refresh");
+        let complete_to = header("eunha-posts-complete-to");
+        ctx.state.jobs.settle().await;
+        let posts: Vec<Value> = response.json().await.unwrap();
+        (refresh, complete_to, posts)
+    };
+    let id = |post: &Value| post["id"].as_str().unwrap().to_owned();
+
+    // The latest five, half a page; opening it again reads no further.
+    get(None).await;
+    let (refresh, complete_to, posts) = get(None).await;
+    assert_eq!((refresh, posts.len()), (None, 5));
+    let last = id(&posts[4]);
+    assert_eq!(complete_to.as_ref(), Some(&last));
+
+    // Past them, the page they were on is read to its end, then the others.
+    let mut last = last;
+    for expected in [5, 10, 5] {
+        let (refresh, _, posts) = get(Some(&last)).await;
+        assert!(refresh.is_some());
+        assert!(posts.is_empty());
+        let (_, _, posts) = get(Some(&last)).await;
+        assert_eq!(posts.len(), expected);
+        last = id(posts.last().unwrap());
+    }
+    // The outbox has ended, and all of it is here.
+    let (refresh, complete_to, posts) = get(Some(&last)).await;
+    assert_eq!((refresh, complete_to, posts.len()), (None, None, 0));
+    assert_eq!(statuses_of(&ctx, rob_id).await.len(), 25);
+    let reads = remote
+        .requests()
+        .iter()
+        .filter(|p| p.contains("/outbox/"))
+        .count();
+    assert_eq!(reads, 4);
+
+    // A later visit meets what was read before, and keeps its place.
+    let (_, before, _) = get(None).await;
+    eunha::federation::backfill::backfill(&ctx.state, rob_id)
+        .await
+        .unwrap();
+    let (_, after, _) = get(None).await;
+    assert_eq!((before, after), (None, None));
 }
 
 /// What a backfill costs: run with

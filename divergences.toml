@@ -3495,6 +3495,31 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "backfill-on-visit"
+kind = "addition"
+summary = "Reads a remote account's latest posts from its outbox when a member opens its profile"
+mastodon = """
+Shows of a remote account the posts that happened to reach the server, and \
+fetches none when its profile is opened."""
+eunha = """
+The first page of `GET /api/v1/accounts/:id/statuses` for a remote account, \
+asked for by a signed-in member and not with `pinned`, queues the same \
+`Eunha::BackfillOutboxWorker` a first follow does, unless one for the account \
+ended within the hour. While it runs the answer carries a \
+`Mastodon-Async-Refresh` header that counts the posts stored, and the web \
+client adds them to the profile as they come. A page with nothing from as far \
+down as the outbox was read has it read on, at most 30 times an hour for an \
+account, and `Eunha-Posts-Complete-To` names the id below which posts may be \
+missing. `backfill_posts = 0` turns it off."""
+why = """
+People look at a profile before they follow it, and one that shows a few \
+stray posts, or none, looks abandoned. An hour between reads and a member's \
+token keep it to a few requests that a crawler cannot set off."""
+evidence = "tests/backfill.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "local-suggestions-only"
 kind = "addition"
 summary = "Let an administrator keep remote accounts out of follow suggestions"

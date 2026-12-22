@@ -274,7 +274,8 @@ force_default_locale = false
 # minutes (see staff alert digests in moderation). An hour unless set.
 staff_alert_digest_minutes = 60
 # eunha's: how many of a remote account's latest posts are read from its
-# outbox when someone here follows it first (see backfill in remote actors).
+# outbox when someone here follows it first or a member opens its profile (see
+# backfill in remote actors).
 # 20 unless set; 0 turns it off.
 backfill_posts = 20
 # eunha's: whether administrators may add and enable relays (see relays in

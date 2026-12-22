@@ -334,6 +334,78 @@ test('a remote profile links to its original page', async ({ page }) => {
   await expect(page.getByRole('menuitem', { name: 'Mute', exact: true })).toBeHidden()
 })
 
+test("a remote profile takes in its latest posts as they are fetched", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  const remote = { ...account, id: '3', acct: 'carol@remote.example', username: 'carol', display_name: 'Carol' }
+  const post = (id: string, text: string) => ({
+    id,
+    uri: `https://remote.example/${id}`,
+    url: `https://remote.example/${id}`,
+    created_at: '2026-08-12T00:00:00.000Z',
+    account: remote,
+    content: `<p>${text}</p>`,
+    visibility: 'public',
+    sensitive: false,
+    spoiler_text: '',
+    media_attachments: [],
+    mentions: [],
+    tags: [],
+    emojis: [],
+    replies_count: 0,
+    reblogs_count: 0,
+    favourites_count: 0,
+  })
+  let polls = 0
+  let olderPolls = 0
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: remote }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+    route.fulfill({ json: { ...account, id: '1', username: 'alice', acct: 'alice' } }),
+  )
+  await page.route('**/api/v1/accounts/relationships**', (route) =>
+    route.fulfill({ json: [{ ...relationship(false), id: '3' }] }),
+  )
+  await page.route('**/api/v1/accounts/3/statuses**', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    if (params.has('pinned')) return route.fulfill({ json: [] })
+    const read = [
+      ...(polls > 0 ? [post('30', 'The newest'), post('29', 'The next')] : []),
+      ...(olderPolls > 0 ? [post('25', 'An older one')] : []),
+      post('9', 'A stray'),
+    ].filter((s) => Number(s.id) < Number(params.get('max_id') ?? 100))
+    const headers: Record<string, string> = {}
+    if (polls === 0) headers['Mastodon-Async-Refresh'] = 'id="abc", retry=1, result_count=0'
+    else if (olderPolls === 0) {
+      headers['Eunha-Posts-Complete-To'] = '29'
+      if (!(Number(read[0]?.id) >= 29)) headers['Mastodon-Async-Refresh'] = 'id="def", retry=1, result_count=0'
+    }
+    return route.fulfill({ json: read, headers })
+  })
+  await page.route('**/api/v1_alpha/async_refreshes/def', (route) => {
+    olderPolls += 1
+    return route.fulfill({ json: { async_refresh: { id: 'def', status: 'finished', result_count: 1 } } })
+  })
+  await page.route('**/api/v1_alpha/async_refreshes/abc', (route) => {
+    polls += 1
+    return route.fulfill({ json: { async_refresh: { id: 'abc', status: 'finished', result_count: 2 } } })
+  })
+
+  await page.goto('/@carol@remote.example')
+  await expect(page.getByText('A stray')).toBeVisible()
+  await expect(page.getByText('Fetching recent posts from remote.example')).toBeVisible()
+  // The stray waits for the posts above it, read on coming to it.
+  await expect(page.getByText(/^(The newest|The next|An older one|A stray)$/)).toHaveText([
+    'The newest',
+    'The next',
+    'An older one',
+    'A stray',
+  ])
+  await expect(page.getByText('Fetching recent posts from remote.example')).toBeHidden()
+  expect(olderPolls).toBeGreaterThan(0)
+})
+
 test('a local profile has no original page to link to', async ({ page }) => {
   await page.route('**/api/v1/accounts/lookup**', (route) =>
     route.fulfill({ json: account }),

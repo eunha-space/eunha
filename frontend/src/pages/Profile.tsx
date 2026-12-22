@@ -36,6 +36,7 @@ import {
   deleteProfileHeader,
   getAccountFeaturedTags,
   getAccountStatuses,
+  getAsyncRefresh,
   getCurrentAccount,
   getFeaturedTags,
   getFeaturedTagSuggestions,
@@ -48,6 +49,7 @@ import {
   setMute,
   updateAccountImages,
   updateAccountProfile,
+  type AsyncRefreshHeader,
 } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { loadMe } from '../me.ts'
@@ -1078,6 +1080,24 @@ function PrivateNote({ accountId, token, note, draft, onDraft, onSaved }: {
   )
 }
 
+/** How long a profile waits for the latest posts to come from its server. */
+const BACKFILL_PATIENCE_MS = 60_000
+
+/** How many times a page of older posts has the account's server asked. */
+const OLDER_ROUNDS = 5
+
+async function refreshFinished(refresh: AsyncRefreshHeader, token: string) {
+  const deadline = Date.now() + BACKFILL_PATIENCE_MS
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, refresh.retry * 1000))
+    if ((await getAsyncRefresh(refresh.id, token)).status === 'finished') return
+  }
+}
+
+/** Ids go by when a post was written, and are too long for a number. */
+const newestFirst = (a: { id: string }, b: { id: string }) =>
+  b.id.length - a.id.length || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
+
 export default function Profile() {
   const { acct = '', tagged } = useParams()
   const handle = acct.replace(/^@/, '')
@@ -1129,19 +1149,72 @@ export default function Profile() {
   // Upstream's activity tab: `exclude_replies` and `exclude_reblogs` from the
   // switches, and `tagged` from a featured hashtag. The other tabs page their
   // own statuses.
+  const [backfill, setBackfill] = useState<AsyncRefreshHeader | null>(null)
   const feed = useInfiniteFeed<mastodon.v1.Status>(
-    (maxId) =>
-      account && view === 'activity'
-        ? getAccountStatuses(account.id, token ?? undefined, maxId, {
-            excludeReplies: !replies,
-            excludeReblogs: !filters.boosts,
-            tagged,
-          })
-        : Promise.resolve([]),
+    async (maxId) => {
+      if (!account || view !== 'activity') return []
+      const filter = { excludeReplies: !replies, excludeReblogs: !filters.boosts, tagged }
+      for (let round = 1; ; round++) {
+        const page = await getAccountStatuses(account.id, token ?? undefined, maxId, filter)
+        const { statuses, refresh, completeTo } = page
+        if (!token) return statuses
+        if (completeTo) {
+          // Below `completeTo` some posts may be missing: they are shown once
+          // the ones between them have been read, which starts on reaching them.
+          const complete = statuses.filter((s) => newestFirst(s, { id: completeTo }) <= 0)
+          if (complete.length > 0) return complete
+          if (!refresh || round >= OLDER_ROUNDS) return statuses
+        } else {
+          if (!refresh) return statuses
+          if (!maxId) {
+            setBackfill((held) => (held?.id === refresh.id ? held : refresh))
+            return statuses
+          }
+        }
+        await refreshFinished(refresh, token)
+      }
+    },
     [account?.id, token, view, replies, filters.boosts, tagged],
     `profile:${handle}`,
   )
   const statuses = withoutMessages(feed.items)
+  const { mutate: mutateFeed, peek: latestPosts, reload: reloadFeed } = feed
+
+  // The account's latest posts are being read from its own server: take them
+  // in as they come, beside those the feed already holds.
+  useEffect(() => {
+    if (!backfill || !token || view !== 'activity') return
+    let cancelled = false
+    const follow = async () => {
+      const deadline = Date.now() + BACKFILL_PATIENCE_MS
+      let shown = 0
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, backfill.retry * 1000))
+        if (cancelled) return
+        const { status, resultCount } = await getAsyncRefresh(backfill.id, token)
+        if (cancelled) return
+        // Read to the end, the feed starts over from what is complete.
+        if (status === 'finished') return reloadFeed()
+        if ((resultCount ?? 0) > shown) {
+          shown = resultCount ?? 0
+          const latest = await latestPosts()
+          if (cancelled) return
+          mutateFeed((held) => {
+            const ids = new Set(held.map((s) => s.id))
+            return [...held, ...latest.filter((s) => !ids.has(s.id))].sort(newestFirst)
+          })
+        }
+      }
+    }
+    follow()
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setBackfill(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [backfill, token, view, replies, filters.boosts, tagged, account?.id, latestPosts, mutateFeed, reloadFeed])
 
   // Pins come back in one response (five at most for a local account, however
   // many a remote one features) and are ordered by when they were pinned, so
@@ -1199,6 +1272,7 @@ export default function Profile() {
 
   useEffect(() => {
     setAccount(null)
+    setBackfill(null)
     setRel(null)
     setNoteDraft(undefined)
     setError(null)
@@ -1739,7 +1813,12 @@ export default function Profile() {
                 </TimelineStack>
               )}
             </div>
-            {statuses?.length === 0 && (
+            {backfill && (
+              <p role="status" className="text-muted-foreground text-sm">
+                {t({ id: 'eunha.profile.fetching_posts', defaultMessage: 'Fetching recent posts from {domain}' }, { domain: account?.acct.split('@')[1] ?? '' })}
+              </p>
+            )}
+            {statuses?.length === 0 && !backfill && (
               <p className="text-muted-foreground text-sm">{t({ id: 'eunha.profile.no_posts_yet', defaultMessage: 'No posts yet.' })}</p>
             )}
             <InfiniteScroll

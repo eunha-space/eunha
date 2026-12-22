@@ -333,13 +333,32 @@ export interface AccountStatusesFilter {
   tagged?: string
 }
 
+/**
+ * A page of an account's posts. For a remote account, eunha also says when it
+ * is reading posts from the account's own server (`refresh`), and the id below
+ * which posts may still be missing here (`completeTo`).
+ */
 export async function getAccountStatuses(
   id: string,
   token?: string,
   maxId?: string,
   filter: AccountStatusesFilter = {},
-): Promise<mastodon.v1.Status[]> {
-  return restClient(token).v1.accounts.$select(id).statuses.list({ limit: 40, maxId, ...filter })
+): Promise<{ statuses: mastodon.v1.Status[]; refresh: AsyncRefreshHeader | null; completeTo: string | null }> {
+  const params = new URLSearchParams({ limit: '40' })
+  if (maxId) params.set('max_id', maxId)
+  if (filter.excludeReplies !== undefined) params.set('exclude_replies', String(filter.excludeReplies))
+  if (filter.excludeReblogs !== undefined) params.set('exclude_reblogs', String(filter.excludeReblogs))
+  if (filter.onlyMedia !== undefined) params.set('only_media', String(filter.onlyMedia))
+  if (filter.tagged) params.set('tagged', filter.tagged)
+  const res = await fetch(`${window.location.origin}/api/v1/accounts/${encodeURIComponent(id)}/statuses?${params}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+  if (!res.ok) throw new ApiError(res.status, res.statusText)
+  return {
+    statuses: camelize(await res.json()) as mastodon.v1.Status[],
+    refresh: token ? parseAsyncRefresh(res.headers.get('Mastodon-Async-Refresh')) : null,
+    completeTo: res.headers.get('Eunha-Posts-Complete-To'),
+  }
 }
 
 // The hashtags an account features, which its activity tab offers as filters.

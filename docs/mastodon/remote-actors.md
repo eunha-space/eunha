@@ -184,8 +184,28 @@ every account and thread its posts touch:
 Quotes are processed as they are for any fetched post. A post already here is
 passed over, so a second backfill fetches the pages and nothing else. A post
 older than six hours reaches no feed and notifies no one, as any post fetched
-late; one newer reaches the new follower's home feed. Only a follow sets a
-backfill off, never a post one stores, so one cannot lead to another.
+late; one newer reaches the new follower's home feed. Only a follow or a visit
+sets a backfill off, never a post one stores, so one cannot lead to another.
+
+A member opening a remote account's profile sets off the same job
+(`backfill-on-visit`), whether or not anyone here follows the account. It is the
+first page of `GET /api/v1/accounts/:id/statuses` that does, for a signed-in
+member, but not for `pinned` or an older page, and not within an hour of the
+account's last backfill. While the job runs, the answer carries a
+`Mastodon-Async-Refresh` header with the number of posts stored so far, and the
+web client adds the posts to the profile as they come.
+
+Older posts are read when a member scrolls down to them. Redis remembers for a
+week how far down an account's outbox was read: the ids between which all its
+posts are here, and the page to read on from. A listing says the lower one in an
+`Eunha-Posts-Complete-To` header, as long as there is more to read: the instance
+may have posts from below it, but not all of them. A page with no post from
+above it queues the job again, to read on by another `backfill_posts` items or
+three pages, whole pages this time, and carries the `Mastodon-Async-Refresh`
+header of that read. The web client shows posts from below that id only once
+the ones between have been read, or could not be. One account's outbox is read
+on at most thirty times an hour. A later visit that meets what was read before
+keeps its place.
 
 Measured with `cargo test --test backfill -- --ignored --nocapture measure`
 against a fake server serving Mastodon-shaped outboxes of twenty posts a page,
@@ -216,4 +236,5 @@ Differences
  -  Hashtags are compared in lower case without the Unicode compatibility
     folding `HashtagNormalizer` applies.
  -  A remote account's latest posts are read from its outbox when someone here
-    follows it first (`backfill-on-first-follow`); Mastodon reads none.
+    follows it first (`backfill-on-first-follow`) or a member opens its profile
+    (`backfill-on-visit`); Mastodon reads none.

@@ -91,6 +91,7 @@ export function ReportDialog({
     setForwardTo([])
     getInstanceRules().then(setRules).catch(() => setRules([]))
     getAccountStatuses(account.id, token)
+      .then((page) => page.statuses)
       .then((list) => {
         const own = list.filter((s) => !s.reblog).slice(0, RECENT_POSTS)
         // The post the report started from stays on the list even when it is

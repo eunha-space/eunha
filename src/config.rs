@@ -545,8 +545,8 @@ pub struct InstanceConfig {
     #[serde(default = "default_staff_alert_digest_minutes")]
     pub staff_alert_digest_minutes: u64,
     /// eunha's: how many of a remote account's latest posts are read from
-    /// its outbox when someone here follows it and no one here did before
-    /// (docs/mastodon/remote-actors.md). Twenty unless set; `0` turns it
+    /// its outbox when someone here follows it and no one here did before, or
+    /// a member opens its profile (docs/mastodon/remote-actors.md). Twenty unless set; `0` turns it
     /// off, as Mastodon has it.
     #[serde(default = "default_backfill_posts")]
     pub backfill_posts: usize,

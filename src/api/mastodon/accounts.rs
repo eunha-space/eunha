@@ -404,6 +404,14 @@ pub async fn get_account_statuses(
         .as_deref()
         .filter(|t| !t.trim().is_empty())
         .map(crate::search::tags::normalize);
+    // A member opening a remote profile has its latest posts read from its
+    // outbox (`backfill-on-visit`).
+    let reads_outbox =
+        viewer_id.is_some() && account.domain.is_some() && !pinned && since_id.or(min_id).is_none();
+    let backfill = match reads_outbox && max_id.is_none() {
+        true => crate::federation::backfill::visited(&state, account.id).await,
+        false => None,
+    };
     // `reblogs_may_occur?`, which only `filtered_scope` asks.
     let filter_reblogs =
         viewer_id.is_some() && !is_self && !exclude_reblogs && !only_media && tagged.is_none();
@@ -624,7 +632,19 @@ pub async fn get_account_statuses(
         .zip(result.last())
         .map(|(n, o)| (n.id.as_str(), o.id.as_str()));
     let records_continue = result.len() as i64 == limit;
-    let resp_headers = super::link_headers_continuing(&req_headers, &uri, bounds, records_continue);
+    let mut resp_headers =
+        super::link_headers_continuing(&req_headers, &uri, bounds, records_continue);
+    if reads_outbox {
+        use crate::federation::backfill;
+        let newest = statuses.first().map(|status| status.id);
+        let reading = backfill::listed(&state, account.id, newest, backfill).await;
+        if let Some(value) = reading.refresh.and_then(|value| value.parse().ok()) {
+            resp_headers.insert(crate::async_refresh::HEADER, value);
+        }
+        if let Some(id) = reading.complete_to {
+            resp_headers.insert(backfill::COMPLETE_TO_HEADER, id.into());
+        }
+    }
     Ok((resp_headers, Json(result)))
 }
 

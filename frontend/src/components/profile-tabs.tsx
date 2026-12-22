@@ -287,7 +287,7 @@ export function MediaGrid({ account, token }: { account: mastodon.v1.Account; to
       getAccountStatuses(account.id, token, maxId, {
         onlyMedia: true,
         excludeReplies: !showMediaReplies,
-      }),
+      }).then((page) => page.statuses),
     [account.id, token, showMediaReplies],
     `profile-media:${account.acct}`,
   )
