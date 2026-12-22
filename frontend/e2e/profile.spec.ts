@@ -452,6 +452,20 @@ test('the lists of a remote account say more may be on its server', async ({ pag
   }
 })
 
+test('one’s own featured tab leads to their collections', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  const alice = { ...account, id: '1', username: 'alice', acct: 'alice' }
+  await page.route('**/api/v1/accounts/1/**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: alice }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) => route.fulfill({ json: alice }))
+  await page.goto('/@alice/featured')
+  await expect(page.getByText('You have not featured any profiles or collections yet.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Manage collections' })).toHaveAttribute('href', '/collections')
+})
+
 test('follow lists someone hides say so, rather than that there are none', async ({ page }) => {
   await page.route('**/api/v1/accounts/lookup**', (route) =>
     route.fulfill({ json: { ...account, id: '3', acct: 'carol', username: 'carol', hide_collections: true } }))

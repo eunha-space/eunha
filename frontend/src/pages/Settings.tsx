@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Ban, Filter, KeyRound, Layers } from 'lucide-react'
+import { Ban, Filter, KeyRound } from 'lucide-react'
 import { toast } from 'sonner'
 
 import {
@@ -10,28 +10,17 @@ import {
   setOwnEmailSubscriptions,
   type OwnEmailSubscriptions,
 } from '../eunha-api.ts'
-import {
-  getCurrentAccount,
-  setDefaultPostLanguage,
-  setDefaultAudience,
-  setDefaultQuotePolicy,
-  type QuotePolicy,
-} from '../api.ts'
 import { BrowserPushSettings } from '@/components/browser-push-settings.tsx'
-import { PostLanguagePicker } from '@/components/post-language-picker.tsx'
 import { logout } from '../auth.ts'
 import { isAdvancedLayout, setAdvancedLayout } from '../lib/panes.ts'
-import { clearMe, getMeAccount, isProtected, loadMe } from '../me.ts'
+import { clearMe, getMeAccount } from '../me.ts'
 import { SettingsLayout } from '@/components/settings-layout.tsx'
 import { EmailSettings } from '@/components/email-settings.tsx'
 import { MailPreferences } from '@/components/mail-preferences.tsx'
-import { PrivacyPage, ShowApplicationSettings } from '@/components/privacy-settings.tsx'
+import { PrivacyPage } from '@/components/privacy-settings.tsx'
 import { StatusesCleanupSettings } from '@/components/statuses-cleanup-settings.tsx'
 import { SessionsSettings } from '@/components/sessions-settings.tsx'
 import { AppearanceSettings } from '@/components/appearance-settings.tsx'
-import {
-  Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select.tsx'
 import { TimelinePreferences } from '@/components/timeline-preferences.tsx'
 import { TwoFactorSettings } from '@/components/two-factor-settings.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -48,7 +37,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog.tsx'
-import { SectionSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage, defineMessage } from 'react-intl'
 import type { MessageDescriptor } from 'react-intl'
@@ -224,213 +212,6 @@ function EmailSubscriptions({ token }: { token: string }) {
   )
 }
 
-function PostingLanguageSettings({ token }: { token: string }) {
-  const [language, setLanguage] = useState<string>()
-  const [failed, setFailed] = useState(false)
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    let active = true
-    getCurrentAccount(token).then((account) => {
-      if (active) setLanguage(account.source.language ?? '')
-    }).catch(() => setFailed(true))
-    return () => { active = false }
-  }, [token])
-
-  if (language === undefined) return failed ? null : <SectionSkeleton rows={1} />
-
-  return (
-    <section className="space-y-2 rounded-lg border p-4">
-      <h2 className="font-semibold">{t({ id: 'eunha.settings.default_post_language', defaultMessage: 'Default post language' })}</h2>
-      <PostLanguagePicker label={t({ id: 'eunha.settings.default_post_language', defaultMessage: 'Default post language' })} allowDefault value={language} disabled={saving}
-        onChange={async (value) => {
-          setSaving(true)
-          try {
-            const account = await setDefaultPostLanguage(token, value)
-            setLanguage(account.source.language ?? '')
-          } catch {
-            toast.error(t({ id: 'eunha.settings.could_not_save_the_default_post', defaultMessage: 'Could not save the default post language' }))
-          } finally {
-            setSaving(false)
-          }
-        }} />
-    </section>
-  )
-}
-
-type DefaultAudience = 'public' | 'unlisted' | 'private'
-
-const DEFAULT_AUDIENCES: [DefaultAudience, MessageDescriptor][] = [
-  ['public', defineMessage({ id: 'privacy.public.short', defaultMessage: 'Public' })],
-  ['unlisted', defineMessage({ id: 'privacy.unlisted.short', defaultMessage: 'Quiet public' })],
-  ['private', defineMessage({ id: 'account.followers', defaultMessage: 'Followers' })],
-]
-
-function defaultAudienceOf(me: { source: { privacy?: string | null } }): DefaultAudience {
-  const { privacy } = me.source
-  return privacy === 'private' || privacy === 'unlisted' ? privacy : 'public'
-}
-
-/**
- * Mastodon's posting privacy, on its posting defaults page. Quiet public is
- * offered only to an account that already posts so, as the composer does.
- */
-function DefaultAudienceSettings({ token, onSaved }: { token: string; onSaved: () => void }) {
-  const [audience, setAudience] = useState<DefaultAudience>()
-  // Whether it was quiet public when the page opened, so that a change can be
-  // taken back.
-  const [offersQuiet, setOffersQuiet] = useState(false)
-  const [held, setHeld] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    let active = true
-    getCurrentAccount(token).then((me) => {
-      if (!active) return
-      setAudience(defaultAudienceOf(me))
-      setOffersQuiet(defaultAudienceOf(me) === 'unlisted')
-      setHeld(isProtected(me))
-    }).catch(() => setFailed(true))
-    return () => { active = false }
-  }, [token])
-
-  if (!audience) return failed ? null : <SectionSkeleton rows={1} />
-
-  const choices = DEFAULT_AUDIENCES.filter(([value]) => value !== 'unlisted' || offersQuiet)
-  const title = t({ id: 'eunha.settings.who_can_see_your_posts', defaultMessage: 'Who can see new posts' })
-  return (
-    <section className="space-y-2 rounded-lg border p-4">
-      <h2 className="font-semibold">{title}</h2>
-      <Select
-        items={choices.map(([value, label]) => ({ value, label: t(label) }))}
-        value={audience}
-        disabled={saving || held}
-        onValueChange={async (value) => {
-          if (typeof value !== 'string') return
-          setSaving(true)
-          try {
-            const me = await setDefaultAudience(token, value as DefaultAudience)
-            setAudience(defaultAudienceOf(me))
-            // The composer reads the default from the cached account.
-            await loadMe(token, true)
-            onSaved()
-          } catch {
-            toast.error(t({ id: 'eunha.settings.could_not_save_the_setting', defaultMessage: 'Could not save the setting' }))
-          } finally {
-            setSaving(false)
-          }
-        }}
-      >
-        <SelectTrigger className="w-full" aria-label={title}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {choices.map(([value, label]) => (
-              <SelectItem key={value} value={value}>{t(label)}</SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      <p className="text-muted-foreground text-xs">
-        {held
-          ? t({ id: 'eunha.protected.only_followers', defaultMessage: 'Your posts are protected, so only your followers can see them.' })
-          : t({ id: 'eunha.settings.default_audience_hint', defaultMessage: 'You can choose again for each post.' })}
-      </p>
-    </section>
-  )
-}
-
-/** The two audience defaults: "Who can quote" depends on the first. */
-function AudienceDefaults({ token }: { token: string }) {
-  const [saves, setSaves] = useState(0)
-  return (
-    <>
-      <DefaultAudienceSettings token={token} onSaved={() => setSaves((n) => n + 1)} />
-      <QuotePolicySettings key={saves} token={token} />
-    </>
-  )
-}
-
-// `statuses.quote_policies.*`, in the order Mastodon's `UserSettings` lists
-// `default_quote_policy`'s values.
-const QUOTE_POLICIES: [QuotePolicy, MessageDescriptor][] = [
-  ['public', defineMessage({ id: 'mastodon.statuses.quote_policies.public', defaultMessage: 'Anyone' })],
-  ['followers', defineMessage({ id: 'mastodon.statuses.quote_policies.followers', defaultMessage: 'Followers only' })],
-  ['nobody', defineMessage({ id: 'mastodon.statuses.quote_policies.nobody', defaultMessage: 'Just me' })],
-]
-
-/**
- * Mastodon's "Who can quote" on its posting defaults page. As there, it is
- * disabled while posts default to followers-only, which no one else may
- * quote, and a quiet public default carries its hint
- * (`simple_form.hints.defaults.setting_default_quote_policy_*`).
- */
-function QuotePolicySettings({ token }: { token: string }) {
-  const [account, setAccount] = useState<{ policy: QuotePolicy; privacy: string }>()
-  const [failed, setFailed] = useState(false)
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    let active = true
-    getCurrentAccount(token).then((me) => {
-      if (active) setAccount({ policy: quotePolicyOf(me), privacy: me.source.privacy ?? 'public' })
-    }).catch(() => setFailed(true))
-    return () => { active = false }
-  }, [token])
-
-  if (!account) return failed ? null : <SectionSkeleton rows={1} />
-
-  const hint = account.privacy === 'private'
-    ? t({ id: 'mastodon.simple_form.hints.defaults.setting_default_quote_policy_private', defaultMessage: 'Followers-only posts authored on Mastodon can\'\'t be quoted by others.' })
-    : account.privacy === 'unlisted'
-      ? t({ id: 'mastodon.simple_form.hints.defaults.setting_default_quote_policy_unlisted', defaultMessage: 'When people quote you, their post will also be hidden from trending timelines.' })
-      : null
-
-  return (
-    <section className="space-y-2 rounded-lg border p-4">
-      <h2 className="font-semibold">{t({ id: 'compose.visibility.quote_policy', defaultMessage: 'Who can quote' })}</h2>
-      <Select
-        items={QUOTE_POLICIES.map(([value, label]) => ({ value, label: t(label) }))}
-        value={account.policy}
-        disabled={saving || account.privacy === 'private'}
-        onValueChange={async (value) => {
-          if (typeof value !== 'string') return
-          setSaving(true)
-          try {
-            const me = await setDefaultQuotePolicy(token, value as QuotePolicy)
-            setAccount({ policy: quotePolicyOf(me), privacy: me.source.privacy ?? 'public' })
-            // The composer reads the default from the cached account.
-            await loadMe(token, true)
-          } catch {
-            toast.error(t({ id: 'eunha.settings.could_not_save_who_can_quote', defaultMessage: 'Could not save who can quote' }))
-          } finally {
-            setSaving(false)
-          }
-        }}
-      >
-        <SelectTrigger className="w-full" aria-label={t({ id: 'compose.visibility.quote_policy', defaultMessage: 'Who can quote' })}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {QUOTE_POLICIES.map(([value, label]) => (
-              <SelectItem key={value} value={value}>{t(label)}</SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
-    </section>
-  )
-}
-
-function quotePolicyOf(me: { source: object }): QuotePolicy {
-  const policy = (me.source as { quotePolicy?: unknown }).quotePolicy
-  return policy === 'followers' || policy === 'nobody' ? policy : 'public'
-}
-
 function PasswordSettings() {
   // Password changes still live on the server-rendered account pages.
   return (
@@ -491,7 +272,6 @@ export type SettingsPage =
   | 'account'
   | 'privacy'
   | 'appearance'
-  | 'posting_defaults'
   | 'notifications'
   | 'statuses_cleanup'
 
@@ -504,7 +284,6 @@ const PATHS: Record<SettingsPage, string> = {
   account: '/settings/account',
   privacy: '/settings/privacy',
   appearance: '/settings/preferences/appearance',
-  posting_defaults: '/settings/preferences/posting_defaults',
   notifications: '/settings/preferences/notifications',
   statuses_cleanup: '/settings/statuses_cleanup',
 }
@@ -551,21 +330,6 @@ export default function Settings({ page }: { page: SettingsPage }) {
                 <AppearanceSettings token={token} />
                 <LayoutSettings />
                 <TimelinePreferences token={token} />
-              </>
-            )
-          case 'posting_defaults':
-            return (
-              <>
-                <PostingLanguageSettings token={token} />
-                <AudienceDefaults token={token} />
-                <ShowApplicationSettings token={token} />
-                <LinkSection
-                  title={t({ id: 'navigation_bar.collections', defaultMessage: 'Collections' })}
-                  description={t({ id: 'eunha.settings.feature_accounts_you_recommend_on_your', defaultMessage: 'Feature groups of accounts you recommend on your profile.' })}
-                  to="/collections"
-                  icon={<Layers />}
-                  action={t({ id: 'eunha.settings.manage_collections', defaultMessage: 'Manage collections' })}
-                />
               </>
             )
           case 'notifications':

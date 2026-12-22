@@ -3893,7 +3893,7 @@ page lists quiet public among the defaults."""
 eunha = """
 The composer offers Public and Followers. Quiet public is a third choice only \
 in a reply to a quiet public post, which starts at it, and for an account whose \
-default it already is; the posting defaults page lists it only for such an \
+default it already is; the privacy page lists it only for such an \
 account. The API takes and gives `unlisted` as Mastodon does."""
 why = """
 Someone coming from X has no idea of a public post that is kept out of public \
@@ -3960,5 +3960,24 @@ why = """
 Each has a default that suits nearly everyone, and a page of switches hides \
 the ones that matter. People do differ on sensitive media and on motion."""
 evidence = "frontend/src/components/timeline-preferences.tsx"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "no-posting-defaults-page"
+kind = "behaviour"
+summary = "The composer keeps its last language and quote policy, in place of a page of defaults"
+mastodon = """
+A preferences page sets the default audience, quote policy, language and \
+sensitivity, and the composer starts each post at them."""
+eunha = """
+The web composer makes the language and quote policy of a post the defaults \
+for the next (`default_language`, `default_quote_policy`), and the default \
+audience is on the privacy page. The settings and their API are Mastodon's."""
+why = """
+Each of these is already in the composer, so a page for them asked the same \
+thing twice. The audience is not taken from the last post, which would make a \
+post public because the one before it was."""
+evidence = "frontend/e2e/composer.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"

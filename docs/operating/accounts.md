@@ -740,8 +740,7 @@ privacy section uses both.
     `<meta name="robots" content="noindex, noarchive">`. A member who never
     chose follows `Setting.noindex`.
  -  `show_application` off hides the app a post was sent from from everyone
-    but its author, as `show_application?` does. The web client has it with the
-    posting defaults rather than on the privacy page.
+    but its author, as `show_application?` does.
  -  `chosen_languages` limits public timelines to those languages; an empty
     list clears it. `locale` is the language eunha writes mail in; one that is
     not among Mastodon's interface locales is cleared.
@@ -753,11 +752,14 @@ privacy section uses both.
    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 The web composer starts with the account's effective posting language.
-The language picker changes the current draft, and a separate setting
-changes the account default. The post editor starts with the original post's
-language. The picker ranks languages selected frequently in this browser.
-Language detection runs locally and offers a suggestion without changing
-the draft. The composer also shows the character count and can create polls.
+The language picker changes the current draft and, once it is posted, the
+account default, so the next post starts at the same language. **Who can
+quote** is kept the same way; the audience is not, as one public post would
+make the next one public unasked. The post editor starts with the original
+post's language. The picker ranks languages selected frequently in this
+browser. Language detection runs locally and offers a suggestion without
+changing the draft. The composer also shows the character count and can create
+polls.
 
 The signed-in web client can manage lists, collections, keyword filters,
 personal domain blocks, notification requests and notification policy.
@@ -829,17 +831,20 @@ Boosts in timelines](#boosts-in-timelines)).
 `users.settings`; eunha used to write `web.default_sensitive`, and before
 that `sensitive`, `privacy`, `language` and `quote_policy` for the other
 posting defaults, which it still reads when Mastodon's key is missing.
-The settings page sets “Who can see new posts” (`source[privacy]`), the posting
-language and “Who can quote” (`source[quote_policy]`), which the composer
-starts each post's quote policy at. Quiet public (`unlisted`) is offered there
-only to an account whose default it already is, and in the composer only to
-such an account or in a reply to a quiet public post
-(`quiet-public-not-offered`); other apps can still post it. As on Mastodon's
-posting defaults page, “Who can quote” is disabled while posts default to
-followers-only, and a quiet public default carries Mastodon's hint that quotes
-of it stay out of trends. `GET /api/v1/preferences` gives as the posting
-language the one chosen, else the member's interface language, else the
-request's (`preferred_posting_language`).
+There is no page of posting defaults (`no-posting-defaults-page`), and
+Mastodon's address for it leads to the privacy page, which sets “Who can see new
+posts” (`source[privacy]`) while posts are not protected. The composer keeps
+the posting language and “Who can quote” as they were last chosen, through
+`default_language` and `default_quote_policy` at
+`PATCH /api/eunha/v1/preferences`: `update_credentials` sets the same, but
+sends the profile to every follower's server. A member's collections are
+managed from the Featured tab of their profile. Quiet public (`unlisted`) is
+offered there only to an account whose default it already is, and in the
+composer only to such an account or in a reply to a quiet public post
+(`quiet-public-not-offered`); other apps can still post it.
+`GET /api/v1/preferences` gives as the posting language the one chosen, else
+the member's interface language, else the request's
+(`preferred_posting_language`).
 
 
 Protected accounts

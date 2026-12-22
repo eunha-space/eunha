@@ -23,6 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
+import { updatePreferences } from '../security-api.ts'
 import { getDefaultQuotePolicy, getDefaultVisibility, getMeAccount, getMeId, loadMe } from '../me.ts'
 import { useMentionAutocomplete } from '../hooks/use-mention-autocomplete.ts'
 import { useEmojiAutocomplete } from '../hooks/use-emoji-autocomplete.ts'
@@ -400,6 +401,23 @@ export function Compose({
     ((warningOpen ? warning : '') + text).trim().length > 0 || attachments.length > 0
   const submittable = canPost && !uploading
 
+  // The next post starts at the language and the quote policy this one was
+  // given, and so does another device's or app's. The audience is not kept: a
+  // post made public once would make the next one public unasked.
+  const rememberChoices = () => {
+    const changes: Parameters<typeof updatePreferences>[1] = {}
+    if (languageOverride && languageOverride !== defaultLanguage) {
+      changes.default_language = languageOverride
+      setDefaultLanguage(languageOverride)
+    }
+    if (visibility !== 'private' && visibility !== 'direct' && quotePolicy !== getDefaultQuotePolicy()) {
+      changes.default_quote_policy = quotePolicy
+    }
+    if (Object.keys(changes).length === 0) return
+    // The post is out whether or not this is kept.
+    updatePreferences(token, changes).then(() => loadMe(token, true)).catch(() => {})
+  }
+
   const submit = async () => {
     if (!submittable || busy) return
     setBusy(true)
@@ -443,9 +461,9 @@ export function Compose({
       setWarningOpen(false)
       setSensitive(undefined)
       setPoll(undefined)
+      rememberChoices()
       setLanguageOverride(undefined)
       setAttachments([])
-      setQuotePolicy(getDefaultQuotePolicy())
       setScheduledAt('')
       if (scheduled) {
         toast.success(

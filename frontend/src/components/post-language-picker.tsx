@@ -22,14 +22,12 @@ export function PostLanguagePicker({
   onChange,
   label = t({ id: 'eunha.post_language_picker.post_language', defaultMessage: 'Post language' }),
   disabled,
-  allowDefault,
   compact,
 }: {
   value: string
   onChange: (code: string) => void
   label?: string
   disabled?: boolean
-  allowDefault?: boolean
   // A phone's composer: the language's code beside the icon, as Mastodon's
   // composer shows it, so the toolbar keeps to one row.
   compact?: boolean
@@ -58,7 +56,7 @@ export function PostLanguagePicker({
   }, [open, frequencyKey, value])
 
   const choose = (code: string) => {
-    if (!allowDefault && code) {
+    if (code) {
       try {
         const frequent = readFrequency(frequencyKey)
         frequent[code] = (frequent[code] ?? 0) + 1
@@ -86,16 +84,11 @@ export function PostLanguagePicker({
         <Languages />{' '}
         {compact
           ? value && <span className="uppercase">{value}</span>
-          : value ? postLanguageName(value) : allowDefault ? t({ id: 'eunha.post_language_picker.use_interface_language', defaultMessage: 'Use interface language' }) : label}
+          : value ? postLanguageName(value) : label}
       </PopoverTrigger>
       <PopoverContent aria-label={label} align="start">
         <Input aria-label={t({ id: 'eunha.post_language_picker.search_languages', defaultMessage: 'Search languages' })} placeholder={t({ id: 'compose.language.search', defaultMessage: 'Search languages…' })} value={query}
           onChange={(event) => setQuery(event.target.value)} />
-        {allowDefault && !query && (
-          <Button type="button" variant="ghost" aria-pressed={!value} onClick={() => choose('')}>
-            {t({ id: 'eunha.post_language_picker.use_interface_language', defaultMessage: 'Use interface language' })}
-          </Button>
-        )}
         {error && <p role="alert">{t({ id: 'eunha.post_language_picker.could_not_load_languages_reopen_the', defaultMessage: 'Could not load languages. Reopen the picker to retry.' })}</p>}
         {!matches && !error && <LinesSkeleton count={5} />}
         {matches?.length === 0 && <p className="text-muted-foreground">{t({ id: 'eunha.post_language_picker.no_languages_found', defaultMessage: 'No languages found.' })}</p>}

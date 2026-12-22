@@ -216,10 +216,6 @@ export async function getDefaultPostLanguage(token: string) {
   return preferences['posting:default:language']
 }
 
-export function setDefaultPostLanguage(token: string, language: string) {
-  return restClient(token).v1.accounts.updateCredentials({ source: { language } })
-}
-
 /**
  * Mastodon's posting privacy (`default_privacy`), which the composer starts
  * each post at.
@@ -233,17 +229,6 @@ export function setProtected(token: string, on: boolean) {
   return restClient(token).v1.accounts.updateCredentials({
     // masto.js does not model it.
     source: { protected: on } as { language?: string },
-  })
-}
-
-/**
- * Mastodon's "Who can quote" posting default (`default_quote_policy`), which
- * the composer starts each post's quote policy at.
- */
-export function setDefaultQuotePolicy(token: string, policy: QuotePolicy) {
-  return restClient(token).v1.accounts.updateCredentials({
-    // masto.js does not model `source[quote_policy]`.
-    source: { quotePolicy: policy } as { language?: string },
   })
 }
 

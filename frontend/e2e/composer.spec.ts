@@ -498,6 +498,60 @@ test('the composer suggests a language and publishes a poll with the selected la
   })
 })
 
+// There is no page of posting defaults: the composer keeps the language and
+// the quote policy it was last given, but never the audience.
+test('the composer keeps the language and quote policy last used', async ({ page }) => {
+  await signedIn(page)
+  let account: Record<string, unknown> = { ...me }
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: account }))
+  await page.route('**/api/v1/preferences', (route) =>
+    route.fulfill({ json: { 'posting:default:language': 'en' } }),
+  )
+  await page.route('**/api/eunha/v1/preferences/languages', (route) =>
+    route.fulfill({ json: [['en', 'English', 'English'], ['ko', 'Korean', '한국어']] }),
+  )
+  const kept: unknown[] = []
+  await page.route('**/api/eunha/v1/preferences', (route) => {
+    if (route.request().method() === 'PATCH') {
+      kept.push(route.request().postDataJSON())
+      account = { ...me, source: { ...me.source, quote_policy: 'nobody' } }
+    }
+    return route.fulfill({ json: { show_application: true, notification_emails: {} } })
+  })
+  await page.route('**/api/v1/statuses', (route) =>
+    route.fulfill({ json: { ...privateStatus, id: '9' } }))
+
+  await page.goto('/')
+  const publish = async (text: string) => {
+    const posted = page.waitForRequest((r) => r.url().endsWith('/api/v1/statuses') && r.method() === 'POST')
+    await page.getByPlaceholder('What would you like to say?').fill(text)
+    await page.getByRole('button', { name: 'Publish' }).click()
+    return (await posted).postDataJSON()
+  }
+  const newPost = () => page.getByRole('button', { name: 'New post', exact: true }).click()
+
+  await newPost()
+  await page.getByRole('button', { name: 'Post language', exact: true }).click()
+  await page.getByRole('button', { name: 'Korean · 한국어' }).click()
+  await page.getByRole('button', { name: 'Post settings' }).click()
+  await page.getByLabel('Who can quote').getByRole('menuitemradio', { name: /Just me/ }).click()
+  await page.keyboard.press('Escape')
+  await publish('one')
+  await expect.poll(() => kept).toEqual([{ default_language: 'ko', default_quote_policy: 'nobody' }])
+
+  // Followers for one post is for that one alone.
+  await expect.poll(() => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('eunha:me-account') ?? '{}').defaultQuotePolicy)).toBe('nobody')
+  await newPost()
+  await audience(page).click()
+  await page.getByLabel('Visibility').getByRole('menuitemradio', { name: 'Followers' }).click()
+  await page.keyboard.press('Escape')
+  await publish('two')
+  await newPost()
+  expect(await publish('three')).toMatchObject({ visibility: 'public', quote_approval_policy: 'nobody' })
+  expect(kept).toHaveLength(1)
+})
+
 test('the character counter uses graphemes, the URL budget and the content warning', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')

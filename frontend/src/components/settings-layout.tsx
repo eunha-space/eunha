@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ArrowLeftRight, Bell, ChevronLeft, ChevronRight, EyeOff, History, KeyRound, Palette, PenLine,
+  ArrowLeftRight, Bell, ChevronLeft, ChevronRight, EyeOff, History, KeyRound, Palette,
 } from 'lucide-react'
 
 import { beginLogin, getToken } from '../auth.ts'
@@ -43,12 +43,6 @@ export const SETTINGS_PAGES: {
     icon: Palette,
     label: () => t({ id: 'mastodon.settings.appearance', defaultMessage: 'Appearance' }),
     summary: () => t({ id: 'eunha.settings_layout.appearance_summary', defaultMessage: 'Palette, layout, timelines' }),
-  },
-  {
-    to: '/settings/preferences/posting_defaults',
-    icon: PenLine,
-    label: () => t({ id: 'mastodon.preferences.posting_defaults', defaultMessage: 'Posting defaults' }),
-    summary: () => t({ id: 'eunha.settings_layout.posting_summary', defaultMessage: 'Language, quoting, collections' }),
   },
   {
     to: '/settings/preferences/notifications',

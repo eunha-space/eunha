@@ -163,7 +163,8 @@ const routes = [
   { path: '/settings/privacy', element: <Settings page="privacy" /> },
   { path: '/settings/preferences', element: <Navigate to="/settings" replace /> },
   { path: '/settings/preferences/appearance', element: <Settings page="appearance" /> },
-  { path: '/settings/preferences/posting_defaults', element: <Settings page="posting_defaults" /> },
+  // eunha has no such page: what is left of it is with privacy.
+  { path: '/settings/preferences/posting_defaults', element: <Navigate to="/settings/privacy" replace /> },
   { path: '/settings/preferences/notifications', element: <Settings page="notifications" /> },
   { path: '/settings/statuses_cleanup', element: <Settings page="statuses_cleanup" /> },
   // Mastodon's own address for it.

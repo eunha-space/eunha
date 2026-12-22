@@ -9,7 +9,7 @@
 //!
 //! What Mastodon offers through the REST API already — the posting defaults
 //! (`source[privacy]`, `source[sensitive]`, `source[language]`,
-//! `source[quote_policy]`), `discoverable`, `indexable`, `locked`, `bot` and
+//! `source[quote_policy]`; the last two can be changed here too), `discoverable`, `indexable`, `locked`, `bot` and
 //! `hide_collections` — stays with `PATCH /api/v1/accounts/update_credentials`.
 //!
 //! Mastodon: app/controllers/settings/privacy_controller.rb
@@ -215,6 +215,11 @@ pub struct Update {
     /// What Mastodon's privacy form posts: `noindex`, inverted.
     pub indexable: Option<bool>,
     pub show_application: Option<bool>,
+    /// `source[language]` and `source[quote_policy]`, for the web composer,
+    /// which keeps the ones last chosen. `update_credentials` would send the
+    /// profile to every follower's server each time.
+    pub default_language: Option<String>,
+    pub default_quote_policy: Option<String>,
     pub always_send_emails: Option<bool>,
     pub aggregate_reblogs: Option<bool>,
     pub display_own_posts: Option<bool>,
@@ -280,6 +285,23 @@ pub async fn update(
     }
     if let Some(show) = form.show_application {
         set("show_application", show.into());
+    }
+    if let Some(language) = &form.default_language {
+        if !crate::languages::valid_locale(Some(language)) {
+            return Err(AppError::Unprocessable(
+                "Validation failed: Default language is not included in the list".into(),
+            ));
+        }
+        set("default_language", language.clone().into());
+    }
+    if let Some(policy) = &form.default_quote_policy {
+        // `in: %w(public followers nobody)`.
+        if !matches!(policy.as_str(), "public" | "followers" | "nobody") {
+            return Err(AppError::Unprocessable(
+                "Validation failed: Default quote policy is not included in the list".into(),
+            ));
+        }
+        set("default_quote_policy", policy.clone().into());
     }
     if let Some(always) = form.always_send_emails {
         set("always_send_emails", always.into());

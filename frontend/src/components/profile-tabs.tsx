@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { EyeOff, Film, Images } from 'lucide-react'
+import { EyeOff, Film, Images, Layers } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import {
@@ -15,6 +15,7 @@ import { AccountRow } from '@/components/account-row.tsx'
 import { Blurhash } from '@/components/blurhash.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { RemoteHint } from '@/components/remote-hint.tsx'
+import { Button } from '@/components/ui/button.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { useSwitchMotion } from '@/components/timeline-tabs.tsx'
@@ -484,18 +485,29 @@ export function FeaturedPane({
   const listed = collections.filter((c) => c.discoverable)
   const unlisted = isSelf ? collections.filter((c) => !c.discoverable) : []
 
+  // The only way to one's collections, so there with none yet.
+  const manage = isSelf && (
+    <Button variant="secondary" size="sm" render={<Link to="/collections" />}>
+      <Layers /> {t({ id: 'eunha.settings.manage_collections', defaultMessage: 'Manage collections' })}
+    </Button>
+  )
+
   if (profiles.length === 0 && listed.length === 0 && unlisted.length === 0) {
     return (
-      <p className="text-muted-foreground text-sm">
-        {isSelf
-          ? t({ id: 'eunha.profile_tabs.you_have_not_featured_any_profiles', defaultMessage: 'You have not featured any profiles or collections yet.' })
-          : t({ id: 'eunha.profile_tabs.this_account_has_not_featured_any', defaultMessage: 'This account has not featured any profiles or collections yet.' })}
-      </p>
+      <div className="space-y-3">
+        <p className="text-muted-foreground text-sm">
+          {isSelf
+            ? t({ id: 'eunha.profile_tabs.you_have_not_featured_any_profiles', defaultMessage: 'You have not featured any profiles or collections yet.' })
+            : t({ id: 'eunha.profile_tabs.this_account_has_not_featured_any', defaultMessage: 'This account has not featured any profiles or collections yet.' })}
+        </p>
+        {manage}
+      </div>
     )
   }
 
   return (
     <div className="space-y-4">
+      {manage}
       {profiles.length > 0 && (
         <section className="space-y-1">
           <h2 className="text-muted-foreground text-sm font-semibold">{t({ id: 'search_results.accounts', defaultMessage: 'Profiles' })}</h2>

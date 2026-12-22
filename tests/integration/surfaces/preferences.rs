@@ -389,3 +389,37 @@ async fn test_mastodon_preferences_read_the_web_settings() {
         .await;
     assert_eq!(mastodon("", None).await["posting:default:language"], "fr");
 }
+
+/// The language and quote policy the web composer last used become the
+/// posting defaults every client is given.
+#[tokio::test]
+async fn test_the_composer_keeps_its_last_choices() {
+    let ctx = TestContext::new("preferences_composer").await;
+    let resp = patch(
+        &ctx,
+        json!({"default_language": "ko", "default_quote_policy": "followers"}),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let me: Value = ctx
+        .api
+        .get(
+            "/api/v1/accounts/verify_credentials",
+            Some(&ctx.alice_token),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(me["source"]["language"], "ko");
+    assert_eq!(me["source"]["quote_policy"], "followers");
+    for body in [
+        json!({"default_language": "xx"}),
+        json!({"default_quote_policy": "friends"}),
+    ] {
+        assert_eq!(
+            patch(&ctx, body).await.status(),
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+}

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import type { MessageDescriptor } from 'react-intl'
+import { defineMessage } from 'react-intl'
 
-import { getCurrentAccount } from '../api.ts'
+import { getCurrentAccount, setDefaultAudience } from '../api.ts'
 import { restClient } from '../masto.ts'
 import { loadMe } from '../me.ts'
 import {
@@ -15,6 +17,14 @@ import {
 import { EmojiHtml } from '@/components/emoji.tsx'
 import { ProtectedSettings } from '@/components/protected-settings.tsx'
 import { Label } from '@/components/ui/label.tsx'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { SectionSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -27,15 +37,20 @@ interface AccountPrivacy {
 }
 
 /**
- * `PrivacySettings` under "Protect your posts", which decides them all: while
- * it is on there is nothing left to choose.
+ * "Who can see new posts" and `PrivacySettings`, under "Protect your posts",
+ * which decides them: while it is on there is nothing left to choose.
  */
 export function PrivacyPage({ token }: { token: string }) {
   const [protects, setProtects] = useState<boolean>()
   return (
     <>
       <ProtectedSettings token={token} onKnown={setProtects} />
-      {protects === false && <PrivacySettings token={token} />}
+      {protects === false && (
+        <>
+          <DefaultAudienceSettings token={token} />
+          <PrivacySettings token={token} />
+        </>
+      )}
     </>
   )
 }
@@ -64,11 +79,10 @@ function Toggle({
 
 /**
  * Mastodon's privacy settings page (`Settings::PrivacyController`): reach and
- * search on the account, through `update_credentials`, the user setting it has
- * no API for, through eunha's preferences, and the relays that need
+ * search on the account, through `update_credentials`, the two user settings
+ * it has no API for, through eunha's preferences, and the relays that need
  * members to opt in (`Settings::RelayPreferencesController`), when there are
- * any. Its "Display from which app you sent a post" is on the posting defaults
- * page (`ShowApplicationSettings`).
+ * any.
  */
 function PrivacySettings({ token }: { token: string }) {
   const [account, setAccount] = useState<AccountPrivacy | null>(null)
@@ -184,43 +198,94 @@ function PrivacySettings({ token }: { token: string }) {
           onChange={(on) => void savePrefs({ noindex: !on })}
         />
       </div>
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold">{t({ id: 'footer.privacy_policy_short', defaultMessage: 'Privacy' })}</h3>
+        <Toggle
+          label={t({ id: 'mastodon.simple_form.labels.settings.show_application', defaultMessage: 'Display from which app you sent a post' })}
+          checked={prefs.show_application}
+          onChange={(on) => void savePrefs({ show_application: on })}
+        />
+      </div>
     </section>
   )
 }
 
-/** Whether posts say which app they were sent from (`show_application`). */
-export function ShowApplicationSettings({ token }: { token: string }) {
-  const [on, setOn] = useState<boolean>()
+type DefaultAudience = 'public' | 'unlisted' | 'private'
+
+const DEFAULT_AUDIENCES: [DefaultAudience, MessageDescriptor][] = [
+  ['public', defineMessage({ id: 'privacy.public.short', defaultMessage: 'Public' })],
+  ['unlisted', defineMessage({ id: 'privacy.unlisted.short', defaultMessage: 'Quiet public' })],
+  ['private', defineMessage({ id: 'account.followers', defaultMessage: 'Followers' })],
+]
+
+function defaultAudienceOf(me: { source: { privacy?: string | null } }): DefaultAudience {
+  const { privacy } = me.source
+  return privacy === 'private' || privacy === 'unlisted' ? privacy : 'public'
+}
+
+/**
+ * Mastodon's posting privacy, which is on its posting defaults page. Quiet
+ * public is offered only to an account that already posts so, as the composer
+ * does.
+ */
+function DefaultAudienceSettings({ token }: { token: string }) {
+  const [audience, setAudience] = useState<DefaultAudience>()
+  // Whether it was quiet public when the page opened, so that a change can be
+  // taken back.
+  const [offersQuiet, setOffersQuiet] = useState(false)
   const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    getPreferences(token)
-      .then((prefs) => setOn(prefs.show_application))
-      .catch(() => setFailed(true))
+    let active = true
+    getCurrentAccount(token).then((me) => {
+      if (!active) return
+      setAudience(defaultAudienceOf(me))
+      setOffersQuiet(defaultAudienceOf(me) === 'unlisted')
+    }).catch(() => setFailed(true))
+    return () => { active = false }
   }, [token])
 
-  if (on === undefined) return failed ? null : <SectionSkeleton rows={1} />
+  if (!audience) return failed ? null : <SectionSkeleton rows={1} />
 
+  const choices = DEFAULT_AUDIENCES.filter(([value]) => value !== 'unlisted' || offersQuiet)
+  const title = t({ id: 'eunha.settings.who_can_see_your_posts', defaultMessage: 'Who can see new posts' })
   return (
-    <section className="rounded-lg border p-4">
-      <Label className="text-sm font-normal">
-        <Switch
-          checked={on}
-          disabled={saving}
-          onCheckedChange={async (show) => {
-            setSaving(true)
-            try {
-              setOn((await updatePreferences(token, { show_application: show })).show_application)
-            } catch {
-              toast.error(t({ id: 'eunha.privacy_settings.could_not_save_the_setting', defaultMessage: 'Could not save the setting' }))
-            } finally {
-              setSaving(false)
-            }
-          }}
-        />
-        {t({ id: 'mastodon.simple_form.labels.settings.show_application', defaultMessage: 'Display from which app you sent a post' })}
-      </Label>
+    <section className="space-y-2 rounded-lg border p-4">
+      <h2 className="font-semibold">{title}</h2>
+      <Select
+        items={choices.map(([value, label]) => ({ value, label: t(label) }))}
+        value={audience}
+        disabled={saving}
+        onValueChange={async (value) => {
+          if (typeof value !== 'string') return
+          setSaving(true)
+          try {
+            const me = await setDefaultAudience(token, value as DefaultAudience)
+            setAudience(defaultAudienceOf(me))
+            // The composer reads the default from the cached account.
+            await loadMe(token, true)
+          } catch {
+            toast.error(t({ id: 'eunha.privacy_settings.could_not_save_the_setting', defaultMessage: 'Could not save the setting' }))
+          } finally {
+            setSaving(false)
+          }
+        }}
+      >
+        <SelectTrigger className="w-full" aria-label={title}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {choices.map(([value, label]) => (
+              <SelectItem key={value} value={value}>{t(label)}</SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+      <p className="text-muted-foreground text-xs">
+        {t({ id: 'eunha.settings.default_audience_hint', defaultMessage: 'You can choose again for each post.' })}
+      </p>
     </section>
   )
 }
