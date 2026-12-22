@@ -107,6 +107,14 @@ const PAGES: Record<string, { title: string; preamble: string; fields: Field[] }
       { key: 'thumbnail_description', kind: 'text', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.thumbnail_description', defaultMessage: 'Thumbnail alt text' }) }, get hint() { return t({ id: 'mastodon.simple_form.hints.form_admin_settings.thumbnail_description', defaultMessage: 'A description of the image to help people with visual impairments understand its content.' }) } },
       { key: 'favicon', kind: 'upload', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.favicon', defaultMessage: 'Favicon' }) }, get hint() { return t({ id: 'eunha.admin.settings.webp_png_gif_or_jpg_overrides', defaultMessage: 'WEBP, PNG, GIF or JPG. Overrides the default favicon with a custom icon.' }) } },
       { key: 'app_icon', kind: 'upload', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.app_icon', defaultMessage: 'App icon' }) }, get hint() { return t({ id: 'mastodon.simple_form.hints.form_admin_settings.app_icon', defaultMessage: 'WEBP, PNG, GIF or JPG. Overrides the default app icon on mobile devices with a custom icon.' }) } },
+    ],
+  },
+  // eunha's own page: what someone who is not signed in finds, gathered from
+  // Mastodon's Branding and Discovery pages.
+  visitors: {
+    get title() { return t({ id: 'eunha.admin.settings.visitors', defaultMessage: 'Visitors' }) },
+    get preamble() { return t({ id: 'eunha.admin.settings.visitors_preamble', defaultMessage: 'Choose what people see before they sign in: the page they arrive at, and the feeds they can read. Public profiles and posts can still be opened by their links.' }) },
+    fields: [
       {
         key: 'landing_page',
         kind: 'select',
@@ -114,6 +122,17 @@ const PAGES: Record<string, { title: string; preamble: string; fields: Field[] }
         get hint() { return t({ id: 'eunha.admin.settings.landing_page_hint', defaultMessage: 'What people who are not signed in see at the server’s address. If nothing is trending, Trending shows the local live feed instead. If visitors may not read the local live feed, they see the About page. Overview is a cover page with the server’s thumbnail, name and description, and shows no posts.' }) },
         items: { get trends() { return t({ id: 'explore.title', defaultMessage: 'Trending' }) }, get overview() { return t({ id: 'mastodon.admin.settings.landing_page.values.overview', defaultMessage: 'Overview' }) }, get local_feed() { return t({ id: 'mastodon.admin.settings.landing_page.values.local_feed', defaultMessage: 'Local live feed' }) }, get about() { return t({ id: 'mastodon.admin.settings.landing_page.values.about', defaultMessage: 'About page' }) } },
       },
+      { key: 'local_live_feed_access', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.local_live_feed_access', defaultMessage: 'Access to live feeds featuring local posts' }) }, items: FEED_ACCESS, limited: VISITORS_SIGN_IN },
+      {
+        key: 'local_topic_feed_access',
+        kind: 'select',
+        get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.local_topic_feed_access', defaultMessage: 'Access to hashtag and link feeds featuring local posts' }) },
+        // Getters, as FEED_ACCESS's are, so the labels follow the language.
+        items: { get public() { return FEED_ACCESS.public }, get authenticated() { return FEED_ACCESS.authenticated } },
+        limited: VISITORS_SIGN_IN,
+      },
+      { key: 'remote_live_feed_access', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.remote_live_feed_access', defaultMessage: 'Access to live feeds featuring remote posts' }) }, items: FEED_ACCESS, limited: VISITORS_SIGN_IN },
+      { key: 'remote_topic_feed_access', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.remote_topic_feed_access', defaultMessage: 'Access to hashtag and link feeds featuring remote posts' }) }, items: FEED_ACCESS, limited: VISITORS_SIGN_IN },
     ],
   },
   about: {
@@ -149,15 +168,6 @@ const PAGES: Record<string, { title: string; preamble: string; fields: Field[] }
     fields: [
       { key: 'trends', kind: 'switch', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.trends', defaultMessage: 'Enable trends' }) }, get hint() { return t({ id: 'mastodon.simple_form.hints.form_admin_settings.trends', defaultMessage: 'Trends show which posts, hashtags and news stories are gaining traction on your server.' }) } },
       { key: 'trendable_by_default', kind: 'switch', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.trendable_by_default', defaultMessage: 'Allow trends without prior review' }) }, get hint() { return t({ id: 'mastodon.simple_form.hints.form_admin_settings.trendable_by_default', defaultMessage: 'Skip manual review of trending content. Individual items can still be removed from trends after the fact.' }) } },
-      { key: 'local_live_feed_access', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.local_live_feed_access', defaultMessage: 'Access to live feeds featuring local posts' }) }, items: FEED_ACCESS, limited: VISITORS_SIGN_IN },
-      {
-        key: 'local_topic_feed_access',
-        kind: 'select',
-        get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.local_topic_feed_access', defaultMessage: 'Access to hashtag and link feeds featuring local posts' }) },
-        // Getters, as FEED_ACCESS's are, so the labels follow the language.
-        items: { get public() { return FEED_ACCESS.public }, get authenticated() { return FEED_ACCESS.authenticated } },
-        limited: VISITORS_SIGN_IN,
-      },
       { key: 'allow_referrer_origin', kind: 'switch', get label() { return t({ id: 'eunha.admin.settings.allow_external_websites_to_see_your', defaultMessage: 'Allow external websites to see your server as the source of traffic' }) } },
       { key: 'activity_api_enabled', kind: 'switch', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.activity_api_enabled', defaultMessage: 'Publish aggregate statistics about user activity in the API' }) }, get hint() { return t({ id: 'eunha.admin.settings.counts_of_locally_published_posts_active', defaultMessage: 'Counts of locally published posts, active users, and new registrations in weekly buckets.' }) }, limited: NOT_PUBLISHED },
       { key: 'bootstrap_timeline_accounts', kind: 'text', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.bootstrap_timeline_accounts', defaultMessage: 'Always recommend these accounts to new users' }) }, get hint() { return t({ id: 'mastodon.simple_form.hints.form_admin_settings.bootstrap_timeline_accounts', defaultMessage: 'These accounts will be pinned to the top of new users\'\' follow recommendations. Provide a comma-separated list of accounts.' }) } },
@@ -177,13 +187,12 @@ const PAGES: Record<string, { title: string; preamble: string; fields: Field[] }
     ],
   },
   // eunha's own page: the settings about other servers, gathered from
-  // Mastodon's About and Discovery pages.
+  // Mastodon's About and Discovery pages. Who may read their feeds is under
+  // `visitors`.
   federation: {
     get title() { return t({ id: 'mastodon.admin.instances.title', defaultMessage: 'Federation' }) },
     get preamble() { return t({ id: 'eunha.admin.settings.federation_preamble', defaultMessage: 'Control what people here see of other servers, and what other servers can learn about this one.' }) },
     fields: [
-      { key: 'remote_live_feed_access', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.remote_live_feed_access', defaultMessage: 'Access to live feeds featuring remote posts' }) }, items: FEED_ACCESS, limited: VISITORS_SIGN_IN },
-      { key: 'remote_topic_feed_access', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.remote_topic_feed_access', defaultMessage: 'Access to hashtag and link feeds featuring remote posts' }) }, items: FEED_ACCESS, limited: VISITORS_SIGN_IN },
       { key: 'show_domain_blocks', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.show_domain_blocks', defaultMessage: 'Show domain blocks' }) }, items: AUDIENCES, limited: VISITORS_SIGN_IN },
       { key: 'show_domain_blocks_rationale', kind: 'select', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.show_domain_blocks_rationale', defaultMessage: 'Show why domains were blocked' }) }, items: AUDIENCES, limited: VISITORS_SIGN_IN },
       { key: 'peers_api_enabled', kind: 'switch', get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.peers_api_enabled', defaultMessage: 'Publish list of discovered servers in the API' }) }, get hint() { return t({ id: 'eunha.admin.settings.a_list_of_domain_names_this', defaultMessage: 'A list of domain names this server has encountered in the fediverse.' }) }, limited: NOT_PUBLISHED },

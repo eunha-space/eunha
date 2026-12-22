@@ -563,7 +563,7 @@ test('the administration opens on the dashboard, with every section beside it', 
 
   // What the server is to its visitors comes first, right under the dashboard.
   await expect(sections.getByRole('link').first()).toHaveText('Dashboard')
-  for (const [at, name] of ['Branding', 'Appearance', 'About'].entries()) {
+  for (const [at, name] of ['Branding', 'Visitors', 'Appearance', 'About'].entries()) {
     await expect(sections.getByRole('link').nth(at + 1)).toHaveText(name)
   }
 

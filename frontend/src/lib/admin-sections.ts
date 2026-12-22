@@ -1,6 +1,6 @@
 import { can, type Permission } from '../admin-api.ts'
 import {
-  Archive, AtSign, Ban, Bot, Compass, Download, FileClock, Flag, Gavel, Globe, Hash, HeartPulse, History,
+  Archive, AtSign, Ban, Bot, Compass, DoorOpen, Download, FileClock, Flag, Gavel, Globe, Hash, HeartPulse, History,
   Info, LayoutDashboard, Lightbulb, Link2, ListChecks, Mail, Megaphone, MessageSquareWarning, Newspaper,
   Paintbrush, Palette, Plug, RadioTower, Rss, ScrollText, Server, ShieldCheck, SlidersHorizontal, Smile, Ticket, TrendingUp,
   UserCog, UserPlus, UserX, Users, Webhook, type LucideIcon,
@@ -12,7 +12,8 @@ export type AdminGroup = 'overview' | 'moderation' | 'blocks' | 'members' | 'com
 
 export const ADMIN_GROUPS: { id: AdminGroup; readonly label: string | null; /** Folded until someone opens it. */ folded?: true }[] = [
   // Where everything starts, with no heading: the dashboard, then what the
-  // server is to everyone who visits, its name, its look and its About page.
+  // server is to everyone who visits, its name, what
+  // they may see, its look and its About page.
   { id: 'overview', label: null },
   { id: 'moderation', get label() { return t({ id: 'navigation_bar.moderation', defaultMessage: 'Moderation' }) } },
   { id: 'blocks', get label() { return t({ id: 'mastodon.doorkeeper.grouped_scopes.title.blocks', defaultMessage: 'Blocks' }) } },
@@ -51,6 +52,7 @@ export interface AdminSection {
 export const ADMIN_SECTIONS: AdminSection[] = [
   { to: '/admin/dashboard', icon: LayoutDashboard, group: 'overview', get label() { return t({ id: 'mastodon.admin.dashboard.title', defaultMessage: 'Dashboard' }) }, permission: 'view_dashboard' },
   { to: '/admin/settings/branding', icon: Paintbrush, group: 'overview', get label() { return t({ id: 'mastodon.admin.settings.branding.title', defaultMessage: 'Branding' }) }, permission: 'manage_settings' },
+  { to: '/admin/settings/visitors', icon: DoorOpen, group: 'overview', get label() { return t({ id: 'eunha.admin.settings.visitors', defaultMessage: 'Visitors' }) }, permission: 'manage_settings' },
   { to: '/admin/settings/appearance', icon: Palette, group: 'overview', get label() { return t({ id: 'mastodon.admin.settings.appearance.title', defaultMessage: 'Appearance' }) }, permission: 'manage_settings' },
   { to: '/admin/settings/about', icon: Info, group: 'overview', get label() { return t({ id: 'column.about', defaultMessage: 'About' }) }, permission: 'manage_settings' },
 

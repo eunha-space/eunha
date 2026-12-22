@@ -19,8 +19,8 @@ calls them. For the moderation half, see [moderation](./moderation).
 The side lists each page as a row of its own, grouped by what it is for
 rather than by Mastodon's menu:
 
- -  Dashboard, Branding, Appearance and About, under no heading: what the
-    server is to everyone who visits, and what a new one sets up first
+ -  Dashboard, Branding, Visitors, Appearance and About, under no heading: what
+    the server is to everyone who visits, and what a new one sets up first
  -  *Moderation*: Reports, Accounts, Appeals, Warning presets, Audit log
  -  *Blocks*: IP rules, email domains, email addresses, usernames
  -  *Members*: Registrations, Invites, Roles
@@ -65,11 +65,13 @@ as each of Mastodon's settings pages posts only its own. Both need
 YAML-encoded the same way, so a database edited here reads the same in
 Mastodon. The web client splits them across Mastodon's seven pages, branding,
 about, registrations, discovery, crawler controls, content retention and
-appearance, and a federation page of its own. Crawler controls holds `noindex`
-with the robots.txt settings, as Mastodon 5.0's does. Federation, listed with
-the other federation pages, gathers the settings about other servers from
-About and Discovery: access to the live and hashtag feeds of remote posts, who
-is shown the domain blocks and why, and publishing the discovered servers.
+appearance, and two pages of its own, visitors and federation. Visitors gathers
+what someone who is not signed in finds: the landing page from Branding, and
+access to the live and hashtag feeds, of local and remote posts, from
+Discovery. Crawler controls holds `noindex` with the robots.txt settings, as
+Mastodon 5.0's does. Federation, listed with the other federation pages,
+gathers the settings about other servers from About and Discovery: who is shown
+the domain blocks and why, and publishing the discovered servers.
 
 A save is validated as Mastodon validates it, and refused whole with a 422 and
 Mastodon's messages, such as
@@ -169,8 +171,8 @@ the advanced layout's columns, and `/public` sends everyone to `/`. The API
 still serves the feed to whoever the setting lets read it.
 
 What a visitor finds at `/` is **Landing page for new visitors**
-(`landing_page`), which unlike in Mastodon is `local_feed` until an
-administrator saves another:
+(`landing_page`), on the Visitors page beside the feed access settings, which
+unlike in Mastodon is `local_feed` until an administrator saves another:
 
  -  `local_feed`: the local timeline. While it has no posts, the server's
     introduction is in their place: its banner, title and description, who

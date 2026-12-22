@@ -564,6 +564,8 @@
   "eunha.admin.settings.uploaded_on_save": "저장하면 {name}이 업로드됩니다.",
   "eunha.admin.settings.url_of_a_page_where_people": "장애가 났을 때 사람들이 이 서버의 상태를 볼 수 있는 페이지의 URL입니다.",
   "eunha.admin.settings.users_will_be_asked_to_confirm": "가입할 때 생년월일을 확인하도록 요청합니다.",
+  "eunha.admin.settings.visitors": "방문자",
+  "eunha.admin.settings.visitors_preamble": "로그인하지 않은 사람에게 보이는 것을 정합니다. 처음 도착하는 페이지와 읽을 수 있는 피드입니다. 공개 프로필과 공개 게시물은 링크로 계속 열 수 있습니다.",
   "eunha.admin.settings.webp_png_gif_or_jpg_overrides": "WEBP, PNG, GIF, JPG. 기본 파비콘을 커스텀 아이콘으로 바꿉니다.",
   "eunha.admin.settings.when_sign_ups_require_manual_approval": "가입에 수동 승인이 필요할 때, “가입하려는 이유” 입력란을 선택이 아닌 필수로 만듭니다.",
   "eunha.admin.settings.you_can_apply_custom_styles_on": "이 서버의 웹 버전에 커스텀 스타일을 적용할 수 있습니다.",

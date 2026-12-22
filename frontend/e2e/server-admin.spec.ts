@@ -129,7 +129,7 @@ test('the federation settings say what limited federation mode does', async ({ p
       saved = r.request().postData()
       await r.fulfill({ json: settings })
     } else {
-      await r.fulfill({ json: { ...settings, peers_api_enabled: true, show_domain_blocks: 'all', remote_live_feed_access: 'public' } })
+      await r.fulfill({ json: { ...settings, peers_api_enabled: true, show_domain_blocks: 'all' } })
     }
   })
 
@@ -141,13 +141,30 @@ test('the federation settings say what limited federation mode does', async ({ p
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect.poll(() => saved).toContain('name="peers_api_enabled"')
   expect(saved).toContain('name="show_domain_blocks"')
-  expect(saved).toContain('name="remote_live_feed_access"')
+  // The feeds are under Visitors.
+  expect(saved).not.toContain('name="remote_live_feed_access"')
   expect(saved).not.toContain('name="trends"')
 
   // The About page no longer has them.
   await page.goto('/admin/settings/about')
   await expect(page.getByRole('heading', { name: /About/ })).toBeVisible()
   await expect(page.getByText('Show domain blocks')).toHaveCount(0)
+})
+
+test('the landing page and who may read the feeds are saved together', async ({ page }) => {
+  await signIn(page, MANAGE_SETTINGS)
+  let saved: string | null = null
+  await page.route('**/api/v1/admin/settings', async (r) => {
+    if (r.request().method() === 'PATCH') saved = r.request().postData()
+    await r.fulfill({ json: { ...settings, landing_page: 'overview', local_live_feed_access: 'public' } })
+  })
+  await page.goto('/admin/settings/visitors')
+  await page.getByRole('combobox', { name: 'Access to live feeds featuring local posts' }).click()
+  await page.getByRole('option', { name: 'Authenticated users only' }).click()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect.poll(() => saved).toMatch(/name="local_live_feed_access"\r\n\r\nauthenticated/)
+  expect(saved).toMatch(/name="landing_page"\r\n\r\noverview/)
+  expect(saved).not.toContain('name="site_title"')
 })
 
 test('a rule is added and moved', async ({ page }) => {
@@ -312,15 +329,17 @@ test('the appearance page saves an accent, page colours, a font and links', asyn
 test.describe('in Korean', () => {
   test.use({ locale: 'ko-KR' })
 
-  test('the discovery page names feed access in Korean', async ({ page }) => {
+  test('the visitors page names feed access in Korean', async ({ page }) => {
     await signIn(page, MANAGE_SETTINGS)
     await page.route('**/api/v1/admin/settings', (r) =>
-      r.fulfill({ json: { ...settings, local_live_feed_access: 'public', local_topic_feed_access: 'public' } }),
+      r.fulfill({ json: { ...settings, landing_page: 'overview', local_live_feed_access: 'public', local_topic_feed_access: 'public', remote_live_feed_access: 'public', remote_topic_feed_access: 'public' } }),
     )
-    await page.goto('/admin/settings/discovery')
-    await expect(page.getByRole('heading', { name: '서버 설정 · 발견하기' })).toBeVisible()
-    await expect(page.getByRole('combobox')).toHaveCount(2)
-    for (const select of await page.getByRole('combobox').all()) {
+    await page.goto('/admin/settings/visitors')
+    await expect(page.getByRole('heading', { name: '서버 설정 · 방문자' })).toBeVisible()
+    await expect(page.getByRole('combobox')).toHaveCount(5)
+    const [landing, ...feeds] = await page.getByRole('combobox').all()
+    await expect(landing).toContainText('개요')
+    for (const select of feeds) {
       await expect(select).toContainText('모두')
     }
     await expect(page.getByText('Everyone')).toHaveCount(0)
