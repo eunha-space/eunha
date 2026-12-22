@@ -66,9 +66,27 @@ function host(url: string) {
   }
 }
 
-function uniqueById<T extends { id: string }>(items: T[]) {
-  const seen = new Set<string>()
-  return items.filter((item) => !seen.has(item.id) && !!seen.add(item.id))
+// This server's own people come before other servers'.
+const rank = (a: mastodon.v1.Account) => (a.acct.includes('@') ? 1 : 0)
+
+function append<T>(shown: T[], arrived: T[], key: (item: T) => string) {
+  const seen = new Set(shown.map(key))
+  return [...shown, ...arrived.filter((item) => !seen.has(key(item)) && !!seen.add(key(item)))]
+}
+
+/** Adds what one part of the search found below what is already listed, so
+ *  that nothing moves under the reader as slower parts answer. Only the
+ *  arrivals are put in order: people here first, and posts newest first. */
+function addFound(all: Found, arrived: Found): Found {
+  return {
+    accounts: append(all.accounts, [...arrived.accounts].sort((a, b) => rank(a) - rank(b)), (a) => a.id),
+    hashtags: append(all.hashtags, arrived.hashtags, (tag) => tag.name),
+    statuses: append(
+      all.statuses,
+      [...arrived.statuses].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
+      (s) => s.id,
+    ),
+  }
 }
 
 /** The parts of a search, each its own request, so that what this server has
@@ -147,7 +165,7 @@ export default function Search() {
 
   const [input, setInput] = useState(q)
   const [steps, setSteps] = useState<Step[]>([])
-  const [found, setFound] = useState<Record<string, Found>>({})
+  const [found, setFound] = useState<Found>(nothing)
   // Relationships to the people found, by account id, so each can be followed
   // from here; an account without one yet shows no button.
   const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>({})
@@ -155,7 +173,7 @@ export default function Search() {
   useEffect(() => setInput(q), [q])
 
   useEffect(() => {
-    setFound({})
+    setFound(nothing)
     const query = q.trim()
     if (!query) {
       setSteps([])
@@ -192,7 +210,7 @@ export default function Search() {
           const { result } = await searchWithRefresh(type, query, token, refresh.id)
           if (cancelled) return
           shown = count
-          setFound((all) => ({ ...all, [key]: pick(result) }))
+          setFound((all) => addFound(all, pick(result)))
         }
         if (status !== 'finished') continue
         update(key, { state: 'done', found: count })
@@ -213,7 +231,7 @@ export default function Search() {
         .run(token ?? undefined)
         .then((r) => {
           if (cancelled) return
-          setFound((all) => ({ ...all, [part.key]: r }))
+          setFound((all) => addFound(all, r))
           update(part.key, {
             state: 'done',
             found: r.accounts.length + r.hashtags.length + r.statuses.length,
@@ -239,17 +257,15 @@ export default function Search() {
         (e instanceof MastoHttpError && e.statusCode === 401) ||
         (e instanceof ApiError && e.status === 401),
     )
-  // What a remote lookup found comes first: it is the exact match.
-  const ordered = ['remote', 'accounts', 'elsewhere', 'hashtags', 'statuses', 'postsElsewhere'].map((k) => found[k] ?? nothing)
-  // Then this server's own people before other servers', each in the order
-  // the search ranked them.
-  const exact = new Set((found.remote ?? nothing).accounts.map((a) => a.id))
-  const rank = (a: mastodon.v1.Account) => (exact.has(a.id) ? 0 : a.acct.includes('@') ? 2 : 1)
+  // A section waits for this server's answer to the ones above it, so that
+  // none appears above another already on the page.
+  const answered = (key: string) => !steps.some((step) => step.key === key && step.state === 'running')
+  const hashtagsReady = answered('accounts')
+  const statusesReady = hashtagsReady && answered('hashtags')
   const results: Found = {
-    accounts: uniqueById(ordered.flatMap((r) => r.accounts)).sort((a, b) => rank(a) - rank(b)),
-    hashtags: ordered.flatMap((r) => r.hashtags),
-    // Newest first, wherever they were found.
-    statuses: uniqueById(ordered.flatMap((r) => r.statuses)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
+    accounts: found.accounts,
+    hashtags: hashtagsReady ? found.hashtags : [],
+    statuses: statusesReady ? found.statuses : [],
   }
   const meId = getMeId()
   // Each part of the search finds people at its own pace; ask only about the

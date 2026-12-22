@@ -109,6 +109,13 @@ looked up, not searched for as text. Mastodon's web client sends one request
 and shows one loading indicator; the difference is in
 [the divergence list](../mastodon/divergences).
 
+Results already listed keep their order. What a slower part finds, such as a
+remote lookup or the discovery providers, is added below the people or posts
+already shown rather than sorted in among them, so posts are newest first only
+within each part's answer. Hashtags wait for this server's people, and posts
+for both, so no section appears above one already on the page. The Cmd K
+palette's sections wait in the same way.
+
 For a signed-in user, each person found has a follow button, as in Mastodon's
 web client. The page asks `GET /api/v1/accounts/relationships` about the people
 each step finds, in one request for those not asked about yet, and leaves the

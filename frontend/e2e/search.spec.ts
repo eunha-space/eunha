@@ -338,8 +338,48 @@ test('search adds posts from other servers as they are fetched', async ({ page }
   await expect(page.getByText('An older post')).toBeVisible()
   await expect(progress.getByText('Searching for posts on other servers · 2 found')).toBeVisible()
   const posts = page.getByText(/^(A remote|An older|A newer) post$/)
-  await expect(posts).toHaveText(['A newer post', 'A remote post', 'An older post'])
+  // Added below what was already listed, which stays where it was.
+  await expect(posts).toHaveText(['A remote post', 'An older post', 'A newer post'])
   expect(names).toEqual(['posts', 'def', 'def'])
+})
+
+test('results already listed stay in place as slower parts answer', async ({ page }) => {
+  await signedIn(page)
+  const release: Record<string, () => void> = {}
+  const held = Object.fromEntries(
+    ['accounts', 'remote'].map((key) => [key, new Promise<void>((resolve) => (release[key] = resolve))]),
+  )
+  await page.route('**/api/v2/search**', async (r) => {
+    const url = new URL(r.request().url())
+    const type = url.searchParams.get('type')
+    const empty = { accounts: [], hashtags: [], statuses: [] }
+    if (type === 'hashtags') return r.fulfill({ json: { ...empty, hashtags: [{ name: 'bob', url: '', history: [] }] } })
+    if (type === 'statuses') return r.fulfill({ json: { ...empty, statuses: [remotePost] } })
+    if (url.searchParams.get('resolve') === 'true') {
+      await held.remote
+      return r.fulfill({ json: { ...empty, accounts: [bob] } })
+    }
+    await held.accounts
+    return r.fulfill({ json: { ...empty, accounts: [account('9', 'bobcat@far.example')] } })
+  })
+
+  await page.goto('/search?q=bob@remote.example')
+  const progress = page.getByRole('list', { name: 'Search progress' })
+  await expect(progress.getByText('Posts · 1 found')).toBeVisible()
+  await expect(progress.getByText('Hashtags · 1 found')).toBeVisible()
+  // People go above both, so neither shows until this server has answered.
+  await expect(page.getByRole('link', { name: '#bob' })).toHaveCount(0)
+  await expect(page.getByText('A remote post')).toHaveCount(0)
+
+  release.accounts()
+  await expect(page.getByRole('link', { name: '#bob' })).toBeVisible()
+  await expect(page.getByText('A remote post')).toBeVisible()
+  const people = page.getByRole('heading', { name: 'People' }).locator('..')
+  const handles = people.locator('a[href^="/@"] .text-muted-foreground').filter({ hasText: /^@/ })
+  await expect(handles).toHaveText(['@bobcat@far.example'])
+
+  release.remote()
+  await expect(handles).toHaveText(['@bobcat@far.example', '@bob@remote.example'])
 })
 
 test.describe('in Korean', () => {

@@ -101,7 +101,7 @@ function useSearch(query: string, token: string | null) {
           .then((r) => {
             if (!cancelled) setFound((all) => ({ ...all, [type]: r[type].slice(0, SHOWN) }))
           })
-          .catch(() => {})
+          .catch(() => !cancelled && setFound((all) => ({ ...all, [type]: [] })))
           .finally(() => !cancelled && setRunning((n) => n - 1))
       }
     }, DEBOUNCE_MS)
@@ -157,8 +157,10 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const q = query.trim()
   const shownPages = q ? pages.filter((page) => fold(page.label).includes(fold(q))) : pages
   const accounts = found.accounts ?? []
-  const hashtags = found.hashtags ?? []
-  const statuses = found.statuses ?? []
+  // Each kind waits for the ones listed above it, so that no rows appear
+  // above others already on show.
+  const hashtags = (found.accounts && found.hashtags) ?? []
+  const statuses = (found.accounts && found.hashtags && found.statuses) ?? []
 
   // The first row stays selected as results come in, so Enter opens the
   // best match rather than whichever row was first a moment earlier — until
