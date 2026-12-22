@@ -491,6 +491,12 @@ test('the administration opens on the dashboard, with every section beside it', 
   await expect(sections.getByRole('listitem').filter({ hasText: 'Reports' }).first()).toContainText('3')
   await expect(page.getByRole('complementary', { name: 'Waiting for review' })).toContainText('Pending users')
 
+  // What the server is to its visitors comes first, right under the dashboard.
+  await expect(sections.getByRole('link').first()).toHaveText('Dashboard')
+  for (const [at, name] of ['Branding', 'Appearance', 'About'].entries()) {
+    await expect(sections.getByRole('link').nth(at + 1)).toHaveText(name)
+  }
+
   // Every page is a row of its own, under a heading that folds, and stays
   // folded from one page to the next.
   await expect(sections.getByRole('link', { name: 'Usernames' })).toBeVisible()

@@ -19,23 +19,24 @@ calls them. For the moderation half, see [moderation](./moderation).
 The side lists each page as a row of its own, grouped by what it is for
 rather than by Mastodon's menu:
 
- -  Dashboard and Audit log, under no heading
- -  *Moderation*: Reports, Accounts, Appeals, Warning presets
+ -  Dashboard, Branding, Appearance and About, under no heading: what the
+    server is to everyone who visits, and what a new one sets up first
+ -  *Moderation*: Reports, Accounts, Appeals, Warning presets, Audit log
  -  *Blocks*: IP rules, email domains, email addresses, usernames
+ -  *Members*: Registrations, Invites, Roles
+ -  *Community*: Server rules, Terms of service, Announcements, Email
+    newsletters, Custom emoji
+ -  *Discovery*: Discovery, Follow recommendations, Trending links, Trending
+    posts, Trending hashtags, Publishers, All hashtags, Crawler controls
  -  *Federation*: Federation settings, Instances, Domain blocks, Domain
-    allows, Relays, Follow recommendations, and moderation subscriptions and
-    FASP while they are turned on
- -  *Trends*: Links, Posts, Hashtags, Publishers
- -  *Community*: Registrations, Invites, Roles, Server rules, Terms of
-    service, Announcements, Email newsletters, All hashtags
- -  *Look and feel*: Branding, Appearance, Custom emoji
- -  *Server*: About, Discovery, Crawler controls, Content retention,
-    Webhooks, Software updates, Server health
+    allows, Relays, and moderation subscriptions and FASP while they are
+    turned on
+ -  *System*: Content retention, Webhooks, Software updates, Server health
 
 A group's heading folds it, and the browser remembers which are folded; a
 folded group still shows the page that is open. A filter at the top finds a
 page by its name or its group's, folded or not, and the theme switch and the
-language sit at the foot. Reports, Accounts, Trends › Hashtags, Appeals and
+language sit at the foot. Reports, Accounts, Trending hashtags, Appeals and
 Server health show what waits in them.
 
 In [limited federation

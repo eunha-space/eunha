@@ -8,20 +8,22 @@ import {
 import { t } from '@/i18n.tsx'
 
 /** The groups the administration's pages fall into, in the side's order. */
-export type AdminGroup = 'overview' | 'moderation' | 'blocks' | 'federation' | 'trends' | 'community' | 'appearance' | 'server'
+export type AdminGroup = 'overview' | 'moderation' | 'blocks' | 'members' | 'community' | 'discovery' | 'federation' | 'system'
 
 export const ADMIN_GROUPS: { id: AdminGroup; readonly label: string | null }[] = [
-  // Where everything starts, with no heading.
+  // Where everything starts, with no heading: the dashboard, then what the
+  // server is to everyone who visits, its name, its look and its About page.
   { id: 'overview', label: null },
   { id: 'moderation', get label() { return t({ id: 'navigation_bar.moderation', defaultMessage: 'Moderation' }) } },
   { id: 'blocks', get label() { return t({ id: 'mastodon.doorkeeper.grouped_scopes.title.blocks', defaultMessage: 'Blocks' }) } },
-  { id: 'federation', get label() { return t({ id: 'mastodon.admin.instances.title', defaultMessage: 'Federation' }) } },
-  { id: 'trends', get label() { return t({ id: 'mastodon.admin.settings.discovery.trends', defaultMessage: 'Trends' }) } },
+  // Who gets in and what they may do; then what is shared with them.
+  { id: 'members', get label() { return t({ id: 'eunha.admin_sections.members', defaultMessage: 'Members' }) } },
   { id: 'community', get label() { return t({ id: 'eunha.admin_sections.community', defaultMessage: 'Community' }) } },
-  // How the web client looks to everyone: the server's name and pictures,
-  // its colours and styles, and its emoji.
-  { id: 'appearance', get label() { return t({ id: 'eunha.admin_sections.look_and_feel', defaultMessage: 'Look and feel' }) } },
-  { id: 'server', get label() { return t({ id: 'eunha.admin_sections.server', defaultMessage: 'Server' }) } },
+  // What people find: suggestions, trends, hashtags and search engines.
+  { id: 'discovery', get label() { return t({ id: 'eunha.admin_sections.discovery', defaultMessage: 'Discovery' }) } },
+  { id: 'federation', get label() { return t({ id: 'mastodon.admin.instances.title', defaultMessage: 'Federation' }) } },
+  // The upkeep.
+  { id: 'system', get label() { return t({ id: 'eunha.admin_sections.system', defaultMessage: 'System' }) } },
 ]
 
 export interface AdminSection {
@@ -48,54 +50,55 @@ export interface AdminSection {
  */
 export const ADMIN_SECTIONS: AdminSection[] = [
   { to: '/admin/dashboard', icon: LayoutDashboard, group: 'overview', get label() { return t({ id: 'mastodon.admin.dashboard.title', defaultMessage: 'Dashboard' }) }, permission: 'view_dashboard' },
-  { to: '/admin/action_logs', icon: FileClock, group: 'overview', get label() { return t({ id: 'mastodon.admin.action_logs.title', defaultMessage: 'Audit log' }) }, permission: 'view_audit_log' },
+  { to: '/admin/settings/branding', icon: Paintbrush, group: 'overview', get label() { return t({ id: 'mastodon.admin.settings.branding.title', defaultMessage: 'Branding' }) }, permission: 'manage_settings' },
+  { to: '/admin/settings/appearance', icon: Palette, group: 'overview', get label() { return t({ id: 'mastodon.admin.settings.appearance.title', defaultMessage: 'Appearance' }) }, permission: 'manage_settings' },
+  { to: '/admin/settings/about', icon: Info, group: 'overview', get label() { return t({ id: 'column.about', defaultMessage: 'About' }) }, permission: 'manage_settings' },
 
   { to: '/admin/reports', icon: Flag, group: 'moderation', get label() { return t({ id: 'mastodon.admin.reports.title', defaultMessage: 'Reports' }) }, permission: 'manage_reports' },
   { to: '/admin/accounts', icon: Users, group: 'moderation', get label() { return t({ id: 'mastodon.admin.accounts.title', defaultMessage: 'Accounts' }) }, permission: 'manage_users' },
   { to: '/admin/disputes/appeals', icon: Gavel, group: 'moderation', get label() { return t({ id: 'mastodon.admin.disputes.appeals.title', defaultMessage: 'Appeals' }) }, permission: 'manage_appeals' },
   { to: '/admin/warning_presets', icon: MessageSquareWarning, group: 'moderation', get label() { return t({ id: 'eunha.admin_sections.warning_presets', defaultMessage: 'Warning presets' }) }, permission: 'manage_settings' },
+  { to: '/admin/action_logs', icon: FileClock, group: 'moderation', get label() { return t({ id: 'mastodon.admin.action_logs.title', defaultMessage: 'Audit log' }) }, permission: 'view_audit_log' },
 
   { to: '/admin/ip_blocks', icon: Ban, group: 'blocks', get label() { return t({ id: 'mastodon.admin.ip_blocks.title', defaultMessage: 'IP rules' }) }, permission: 'manage_blocks' },
   { to: '/admin/email_domain_blocks', icon: AtSign, group: 'blocks', get label() { return t({ id: 'eunha.admin.ip_blocks.email_domains', defaultMessage: 'Email domains' }) }, permission: 'manage_blocks' },
   { to: '/admin/canonical_email_blocks', icon: Mail, group: 'blocks', get label() { return t({ id: 'eunha.admin.ip_blocks.email_addresses', defaultMessage: 'Email addresses' }) }, permission: 'manage_blocks' },
   { to: '/admin/username_blocks', icon: UserX, group: 'blocks', get label() { return t({ id: 'eunha.admin.ip_blocks.usernames', defaultMessage: 'Usernames' }) }, permission: 'manage_blocks' },
 
+  { to: '/admin/settings/registrations', icon: UserPlus, group: 'members', get label() { return t({ id: 'mastodon.admin.settings.registrations.title', defaultMessage: 'Registrations' }) }, permission: 'manage_settings' },
+  { to: '/admin/invites', icon: Ticket, group: 'members', get label() { return t({ id: 'mastodon.admin.invites.title', defaultMessage: 'Invites' }) }, permission: 'manage_invites' },
+  { to: '/admin/roles', icon: UserCog, group: 'members', get label() { return t({ id: 'mastodon.admin.roles.title', defaultMessage: 'Roles' }) }, permission: 'manage_roles' },
+
+  { to: '/admin/rules', icon: ListChecks, group: 'community', get label() { return t({ id: 'about.rules', defaultMessage: 'Server rules' }) }, permission: 'manage_rules' },
+  { to: '/admin/terms_of_service', icon: ScrollText, group: 'community', get label() { return t({ id: 'footer.terms_of_service', defaultMessage: 'Terms of service' }) }, permission: 'manage_settings' },
+  { to: '/admin/announcements', icon: Megaphone, group: 'community', get label() { return t({ id: 'mastodon.admin.announcements.title', defaultMessage: 'Announcements' }) }, permission: 'manage_announcements' },
+  { to: '/admin/email_subscriptions', icon: Mail, group: 'community', get label() { return t({ id: 'mastodon.admin.email_subscriptions.index.title', defaultMessage: 'Email newsletters' }) }, permission: 'manage_settings' },
+  { to: '/admin/custom_emojis', icon: Smile, group: 'community', get label() { return t({ id: 'eunha.admin_sections.custom_emoji', defaultMessage: 'Custom emoji' }) }, permission: 'manage_custom_emojis' },
+
+  { to: '/admin/settings/discovery', icon: Compass, group: 'discovery', get label() { return t({ id: 'mastodon.admin.settings.discovery.title', defaultMessage: 'Discovery' }) }, permission: 'manage_settings' },
+  { to: '/admin/follow_recommendations', icon: UserPlus, group: 'discovery', get label() { return t({ id: 'mastodon.admin.follow_recommendations.title', defaultMessage: 'Follow recommendations' }) }, permission: 'manage_taxonomies' },
+  { to: '/admin/trends/links', icon: Link2, group: 'discovery', get label() { return t({ id: 'eunha.admin_sections.trending_links', defaultMessage: 'Trending links' }) }, permission: 'manage_taxonomies' },
+  { to: '/admin/trends/statuses', icon: TrendingUp, group: 'discovery', get label() { return t({ id: 'eunha.admin_sections.trending_posts', defaultMessage: 'Trending posts' }) }, permission: 'manage_taxonomies' },
+  { to: '/admin/trends/tags', icon: Hash, group: 'discovery', get label() { return t({ id: 'eunha.admin_sections.trending_hashtags', defaultMessage: 'Trending hashtags' }) }, permission: 'manage_taxonomies' },
+  { to: '/admin/trends/links/preview_card_providers', icon: Newspaper, group: 'discovery', get label() { return t({ id: 'mastodon.admin.trends.preview_card_providers.title', defaultMessage: 'Publishers' }) }, permission: 'manage_taxonomies' },
+  { to: '/admin/tags', icon: Hash, group: 'discovery', get label() { return t({ id: 'eunha.admin_sections.all_hashtags', defaultMessage: 'All hashtags' }) }, permission: 'manage_taxonomies' },
+  { to: '/admin/settings/crawlers', icon: Bot, group: 'discovery', get label() { return t({ id: 'mastodon.admin.settings.crawlers.title', defaultMessage: 'Crawler controls' }) }, permission: 'manage_settings' },
+
   { to: '/admin/settings/federation', icon: SlidersHorizontal, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.federation_settings', defaultMessage: 'Federation settings' }) }, permission: 'manage_settings' },
   { to: '/admin/instances', icon: Server, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.instances', defaultMessage: 'Instances' }) }, permission: 'manage_federation' },
   { to: '/admin/domain_blocks', icon: Globe, group: 'federation', get label() { return t({ id: 'mastodon.exports.domain_blocks', defaultMessage: 'Domain blocks' }) }, permission: 'manage_federation' },
   { to: '/admin/domain_allows', icon: ShieldCheck, group: 'federation', get label() { return t({ id: 'eunha.admin.domain_blocks.domain_allows', defaultMessage: 'Domain allows' }) }, permission: 'manage_federation' },
   { to: '/admin/relays', icon: RadioTower, group: 'federation', get label() { return t({ id: 'mastodon.admin.relays.title', defaultMessage: 'Relays' }) }, permission: 'manage_federation', skippedWhenLimited: true },
-  { to: '/admin/follow_recommendations', icon: UserPlus, group: 'federation', get label() { return t({ id: 'mastodon.admin.follow_recommendations.title', defaultMessage: 'Follow recommendations' }) }, permission: 'manage_taxonomies' },
   { to: '/admin/moderation_subscriptions', icon: Rss, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.moderation_subscriptions', defaultMessage: 'Moderation subscriptions' }) }, permission: 'manage_federation', feature: 'moderation_subscriptions' },
   { to: '/admin/moderation_suggestions', icon: Lightbulb, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.moderation_suggestions', defaultMessage: 'Moderation suggestions' }) }, permission: 'manage_federation', feature: 'moderation_subscriptions' },
   { to: '/admin/moderation_subscriptions/logs', icon: History, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.moderation_subscription_logs', defaultMessage: 'Subscription logs' }) }, permission: 'manage_federation', feature: 'moderation_subscriptions' },
   { to: '/admin/fasp/providers', icon: Plug, group: 'federation', label: 'FASP', permission: 'manage_federation', feature: 'fasp' },
   { to: '/admin/fasp/debug/callbacks', icon: Plug, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.fasp_callbacks', defaultMessage: 'FASP callbacks' }) }, permission: 'manage_federation', feature: 'fasp' },
 
-  { to: '/admin/trends/links', icon: Link2, group: 'trends', get label() { return t({ id: 'eunha.admin.trends.links', defaultMessage: 'Links' }) }, permission: 'manage_taxonomies' },
-  { to: '/admin/trends/statuses', icon: TrendingUp, group: 'trends', get label() { return t({ id: 'account.posts', defaultMessage: 'Posts' }) }, permission: 'manage_taxonomies' },
-  { to: '/admin/trends/tags', icon: Hash, group: 'trends', get label() { return t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' }) }, permission: 'manage_taxonomies' },
-  { to: '/admin/trends/links/preview_card_providers', icon: Newspaper, group: 'trends', get label() { return t({ id: 'mastodon.admin.trends.preview_card_providers.title', defaultMessage: 'Publishers' }) }, permission: 'manage_taxonomies' },
-
-  { to: '/admin/settings/registrations', icon: UserPlus, group: 'community', get label() { return t({ id: 'mastodon.admin.settings.registrations.title', defaultMessage: 'Registrations' }) }, permission: 'manage_settings' },
-  { to: '/admin/invites', icon: Ticket, group: 'community', get label() { return t({ id: 'mastodon.admin.invites.title', defaultMessage: 'Invites' }) }, permission: 'manage_invites' },
-  { to: '/admin/roles', icon: UserCog, group: 'community', get label() { return t({ id: 'mastodon.admin.roles.title', defaultMessage: 'Roles' }) }, permission: 'manage_roles' },
-  { to: '/admin/rules', icon: ListChecks, group: 'community', get label() { return t({ id: 'about.rules', defaultMessage: 'Server rules' }) }, permission: 'manage_rules' },
-  { to: '/admin/terms_of_service', icon: ScrollText, group: 'community', get label() { return t({ id: 'footer.terms_of_service', defaultMessage: 'Terms of service' }) }, permission: 'manage_settings' },
-  { to: '/admin/announcements', icon: Megaphone, group: 'community', get label() { return t({ id: 'mastodon.admin.announcements.title', defaultMessage: 'Announcements' }) }, permission: 'manage_announcements' },
-  { to: '/admin/email_subscriptions', icon: Mail, group: 'community', get label() { return t({ id: 'mastodon.admin.email_subscriptions.index.title', defaultMessage: 'Email newsletters' }) }, permission: 'manage_settings' },
-  { to: '/admin/tags', icon: Hash, group: 'community', get label() { return t({ id: 'eunha.admin_sections.all_hashtags', defaultMessage: 'All hashtags' }) }, permission: 'manage_taxonomies' },
-
-  { to: '/admin/settings/branding', icon: Paintbrush, group: 'appearance', get label() { return t({ id: 'mastodon.admin.settings.branding.title', defaultMessage: 'Branding' }) }, permission: 'manage_settings' },
-  { to: '/admin/settings/appearance', icon: Palette, group: 'appearance', get label() { return t({ id: 'mastodon.admin.settings.appearance.title', defaultMessage: 'Appearance' }) }, permission: 'manage_settings' },
-  { to: '/admin/custom_emojis', icon: Smile, group: 'appearance', get label() { return t({ id: 'eunha.admin_sections.custom_emoji', defaultMessage: 'Custom emoji' }) }, permission: 'manage_custom_emojis' },
-  { to: '/admin/settings/about', icon: Info, group: 'server', get label() { return t({ id: 'column.about', defaultMessage: 'About' }) }, permission: 'manage_settings' },
-  { to: '/admin/settings/discovery', icon: Compass, group: 'server', get label() { return t({ id: 'mastodon.admin.settings.discovery.title', defaultMessage: 'Discovery' }) }, permission: 'manage_settings' },
-  { to: '/admin/settings/crawlers', icon: Bot, group: 'server', get label() { return t({ id: 'mastodon.admin.settings.crawlers.title', defaultMessage: 'Crawler controls' }) }, permission: 'manage_settings' },
-  { to: '/admin/settings/content_retention', icon: Archive, group: 'server', get label() { return t({ id: 'mastodon.admin.settings.content_retention.title', defaultMessage: 'Content retention' }) }, permission: 'manage_settings' },
-  { to: '/admin/webhooks', icon: Webhook, group: 'server', get label() { return t({ id: 'mastodon.admin.webhooks.title', defaultMessage: 'Webhooks' }) }, permission: 'manage_webhooks' },
-  { to: '/admin/software_updates', icon: Download, group: 'server', get label() { return t({ id: 'eunha.admin_sections.software_updates', defaultMessage: 'Software updates' }) }, permission: 'view_devops', server: true },
-  { to: '/admin/server_checks', icon: HeartPulse, group: 'server', get label() { return t({ id: 'eunha.admin_sections.server_health', defaultMessage: 'Server health' }) }, permission: 'view_dashboard', server: true },
+  { to: '/admin/settings/content_retention', icon: Archive, group: 'system', get label() { return t({ id: 'mastodon.admin.settings.content_retention.title', defaultMessage: 'Content retention' }) }, permission: 'manage_settings' },
+  { to: '/admin/webhooks', icon: Webhook, group: 'system', get label() { return t({ id: 'mastodon.admin.webhooks.title', defaultMessage: 'Webhooks' }) }, permission: 'manage_webhooks' },
+  { to: '/admin/software_updates', icon: Download, group: 'system', get label() { return t({ id: 'eunha.admin_sections.software_updates', defaultMessage: 'Software updates' }) }, permission: 'view_devops', server: true },
+  { to: '/admin/server_checks', icon: HeartPulse, group: 'system', get label() { return t({ id: 'eunha.admin_sections.server_health', defaultMessage: 'Server health' }) }, permission: 'view_dashboard', server: true },
 ]
 
 /** The first section this role may open: whether the rail offers `/admin` at all. */

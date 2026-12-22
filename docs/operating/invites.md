@@ -48,7 +48,7 @@ That leaves an instance where only staff may invite, which on its own would
 flatten the invite tree: every arrival would be a child of the admin rather than
 of whoever actually brought them. So an admin can mint codes **into a member's
 own account** instead — `POST /api/eunha/v1/invite_grants`, and the “Hand out
-invites” form under **Moderation → Invites**, for one member or all eligible
+invites” form under **Members → Invites**, for one member or all eligible
 local users at once. Granting to everyone has to be asked for with `all=true`;
 a request that names nobody is refused rather than read as everybody. They
 appear on that member's page to copy and pass on, and a signup through one
