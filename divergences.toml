@@ -3598,7 +3598,7 @@ a feed does nothing."""
 eunha = """
 On a narrow screen, a swipe left or right across a timeline goes to the next \
 or previous of its tabs: Following, This server and Other servers, those the \
-reader may read. A swipe that starts at the screen's side, inside a dialog, \
+reader may read. It takes the last one's place in the history. A swipe that starts at the screen's side, inside a dialog, \
 menu or field, or over something that scrolls sideways is left alone."""
 why = """
 X's app switches its timelines with a swipe, and on a phone the tabs at the \

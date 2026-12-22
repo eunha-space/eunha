@@ -159,7 +159,8 @@ function useSwitchMotion(paths: string[], pathname: string) {
 
 /**
  * On a phone, a swipe left goes to the next of `paths` and a swipe right to
- * the one before.
+ * the one before. It takes the place of the timeline it leaves in the history:
+ * going back leaves the timelines, rather than going over each one swiped past.
  */
 function useSwipeBetween(paths: string[], pathname: string) {
   const isMobile = useIsMobile()
@@ -167,6 +168,6 @@ function useSwipeBetween(paths: string[], pathname: string) {
   const current = paths.indexOf(pathname)
   useSwipe(isMobile && current >= 0 && paths.length > 1, (direction) => {
     const next = paths[current + (direction === 'left' ? 1 : -1)]
-    if (next !== undefined) navigate(next)
+    if (next !== undefined) navigate(next, { replace: true })
   })
 }

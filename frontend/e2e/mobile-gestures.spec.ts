@@ -82,6 +82,21 @@ test('a swipe sideways goes to the timeline beside this one', async ({ page }) =
   await on(page, 'This server')
 })
 
+test('going back leaves the timelines, not one swipe at a time', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/notifications')
+  await page.getByRole('link', { name: 'Home', exact: true }).click()
+  await expect(page.getByText('home post')).toBeVisible()
+  const entries = await page.evaluate(() => history.length)
+  await swipe(page, [300, 500], [100, 510])
+  await on(page, 'This server')
+  await swipe(page, [300, 500], [100, 510])
+  await on(page, 'Other servers')
+  expect(await page.evaluate(() => history.length)).toBe(entries)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/notifications$/)
+})
+
 test('the bar is as wide as the timeline’s name, and switching glides', async ({ page }) => {
   await signIn(page)
   await page.addInitScript(() => {
