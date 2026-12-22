@@ -74,6 +74,13 @@ async function signedIn(page: import('@playwright/test').Page, timeline: unknown
 const audience = (page: import('@playwright/test').Page) =>
   page.getByRole('button', { name: 'Who can see this' })
 
+// The M shortcut opens the composer as a message.
+const newMessage = async (page: import('@playwright/test').Page) => {
+  await expect(page.getByRole('button', { name: 'New post', exact: true })).toBeVisible()
+  await page.keyboard.press('m')
+  await expect(page.getByRole('heading', { name: 'New message' })).toBeVisible()
+}
+
 // "Quiet public" is not a visibility any more: it is a public post with
 // discoverability switched off. Assert the value sent to the API.
 test('turning off discoverability posts as unlisted', async ({ page }) => {
@@ -128,23 +135,18 @@ test('choosing Followers disables discoverability and quoting', async ({ page })
 test('a message has no quote policy to choose', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')
-  await page.getByRole('button', { name: 'New post', exact: true }).click()
-  await audience(page).click()
-  await page.getByRole('menuitem', { name: 'Compose a message instead' }).click()
+  await newMessage(page)
   await page.getByRole('button', { name: 'Post settings' }).click()
   await expect(page.getByRole('menuitemcheckbox', { name: 'Content warning' })).toBeVisible()
   await expect(page.getByText('Who can quote')).toHaveCount(0)
 })
 
-// Post → message is immediate; message → post asks first, because that is the
-// direction that can publish something written in private.
+// The menu offers no message, which has a page of its own; a message turned
+// into a post asks first, as that can publish something written in private.
 test('switching a message back to a post asks first', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')
-  await page.getByRole('button', { name: 'New post', exact: true }).click()
-
-  await audience(page).click()
-  await page.getByRole('menuitem', { name: 'Compose a message instead' }).click()
+  await newMessage(page)
   await expect(page.getByRole('heading', { name: 'New message' })).toBeVisible()
   await expect(page.getByText(/not end-to-end encrypted/)).toBeVisible()
 
@@ -285,8 +287,8 @@ test('the placeholder tells a message writer where the recipients go', async ({
     'What would you like to say?',
   )
 
-  await audience(page).click()
-  await page.getByRole('menuitem', { name: 'Compose a message instead' }).click()
+  await page.goto('/')
+  await newMessage(page)
   await expect(page.getByRole('textbox')).toHaveAttribute(
     'placeholder',
     'Add your recipients and your message.',

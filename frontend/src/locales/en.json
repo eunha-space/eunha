@@ -913,7 +913,6 @@
   "eunha.compose.view_scheduled": "View",
   "eunha.compose.will_be_posted": "Will be posted {time}",
   "eunha.compose_audience.and_others": "{count, plural, one { + # other} other { + # others}}",
-  "eunha.compose_audience.compose_a_message_instead": "Compose a message instead",
   "eunha.compose_audience.compose_a_post_instead": "Compose a post instead",
   "eunha.compose_audience.discoverable_in_public_feeds_search_results": "Discoverable in public feeds & search results",
   "eunha.compose_audience.everyone_mentioned": "Everyone mentioned",

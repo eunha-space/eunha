@@ -793,7 +793,6 @@
   "eunha.compose.view_scheduled": "보기",
   "eunha.compose.will_be_posted": "{time}에 게시됩니다",
   "eunha.compose_audience.and_others": "{count, plural, other { 외 #명}}",
-  "eunha.compose_audience.compose_a_message_instead": "대신 메시지 작성하기",
   "eunha.compose_audience.compose_a_post_instead": "대신 게시물 작성하기",
   "eunha.compose_audience.discoverable_in_public_feeds_search_results": "공개 피드와 검색 결과에서 발견 가능",
   "eunha.compose_audience.everyone_mentioned": "멘션된 모든 사람",

@@ -212,8 +212,8 @@ export function Compose({
   const serverOnly = visibility === 'private' && (serverOnlyChoice || quotesServerOnly)
   // Mastodon's `quote_policy`, which starts at the account's default.
   const [quotePolicy, setQuotePolicy] = useState<QuotePolicy>(getDefaultQuotePolicy)
-  // Derived, not stored — picking Direct in the audience menu *is* switching to
-  // a message, and a reply stays a reply either way.
+  // Derived, not stored — turning a message into a post is only a change of
+  // visibility, and a reply stays a reply either way.
   const isMessage = !replyTo && visibility === 'direct'
   const [attachments, setAttachments] = useState<mastodon.v1.MediaAttachment[]>([])
   const [busy, setBusy] = useState(false)

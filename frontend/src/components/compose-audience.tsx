@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MessageCircle, Newspaper, Search } from 'lucide-react'
+import { Newspaper, Search } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import {
@@ -238,17 +238,14 @@ export function ComposeAudience({
                 disabled={isFollowers}
                 onChange={setDiscoverable}
               />
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => onVisibilityChange('direct')}>
-                <MessageCircle /> {t({ id: 'eunha.compose_audience.compose_a_message_instead', defaultMessage: 'Compose a message instead' })}
-              </DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
 
       {/* Message → post is the direction that can publish something written in
-          private, so it asks. Post → message does not need to. */}
+          private, so it asks. There is no way back in this menu: Messages is
+          where a message is written. */}
       <AlertDialog open={confirmingPost} onOpenChange={setConfirmingPost}>
         <AlertDialogContent>
           <AlertDialogHeader>
