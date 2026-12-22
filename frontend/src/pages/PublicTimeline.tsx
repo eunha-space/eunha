@@ -70,7 +70,9 @@ export default function PublicTimeline({ local }: { local?: boolean } = {}) {
           {!isLocal && remoteAccess === undefined ? (
             <FeedSkeleton />
           ) : (
-            <StatusFeed kind={isLocal ? 'local' : 'public'} token={token} />
+            // Keyed, so that going from one to the other does not draw the
+            // first one's posts for a frame.
+            <StatusFeed key={String(isLocal)} kind={isLocal ? 'local' : 'public'} token={token} />
           )}
         </div>
       </div>

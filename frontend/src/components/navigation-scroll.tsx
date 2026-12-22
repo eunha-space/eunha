@@ -3,8 +3,7 @@ import { loadPage, useRefreshKey } from '@/lib/refresh.ts'
 import { useEffect, useLayoutEffect } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { getToken } from '../auth.ts'
-
-const positions = new Map<string, number>()
+import { positionOf, resumedEntry, savePosition } from '@/lib/resume.ts'
 
 export function NavigationScroll() {
   const location = useLocation()
@@ -19,7 +18,7 @@ export function NavigationScroll() {
   }, [])
 
   useLayoutEffect(() => {
-    const target = navigationType === 'POP' ? positions.get(key) ?? 0 : 0
+    const target = positionOf(resumedEntry(location, navigationType))
     let restoring = target > 0
     let lastPosition = target
     // Profile headers and feed pages arrive asynchronously. Retry as their
@@ -43,14 +42,14 @@ export function NavigationScroll() {
     const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
     for (const event of events) window.addEventListener(event, stop, { passive: true })
     return () => {
-      positions.delete(key)
-      positions.set(key, lastPosition)
-      if (positions.size > 30) positions.delete(positions.keys().next().value!)
+      savePosition(location.key, lastPosition)
       window.clearTimeout(timer)
       observer.disconnect()
       window.removeEventListener('scroll', record)
       for (const event of events) window.removeEventListener(event, stop)
     }
+    // `key` stands for the location: its entry, and whose page it is.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, navigationType])
 
   // The first page of the visit shows the bar while it loads. The page's own

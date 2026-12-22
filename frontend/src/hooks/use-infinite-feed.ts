@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState, type DependencyList } from 'r
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { getToken } from '../auth.ts'
 import { useRefreshFetch } from '@/lib/refresh.ts'
+import { resumedEntry } from '@/lib/resume.ts'
 import { errorMessage } from '@/lib/utils.ts'
 
 const savedFeeds = new Map<string, { items: { id: string }[]; done: boolean }>()
 
 /**
  * The newest page each feed showed last, whatever history entry showed it.
- * `savedFeeds` brings a feed back exactly on Back and Forward; this lets a
+ * `savedFeeds` brings a feed back exactly on Back and Forward, and on going
+ * from one timeline to another and back; this lets a
  * fresh visit — clicking Home in the sidebar — show what was there a moment ago
  * at once and swap in the server's answer when it arrives, instead of
  * blanking the column to "Loading…" for the length of a request.
@@ -28,11 +30,14 @@ export function useInfiniteFeed<T extends { id: string }>(
 ) {
   const location = useLocation()
   const navigationType = useNavigationType()
-  const cacheKey = restorationId
-    ? JSON.stringify([location.key, getToken(), restorationId, deps])
-    : null
+  const keyFor = (entry: string | null) =>
+    restorationId && entry !== null ? JSON.stringify([entry, getToken(), restorationId, deps]) : null
+  const cacheKey = keyFor(location.key)
+  // What this visit starts from: its own entry on Back and Forward, or the
+  // timeline's last one on going to it from another.
+  const resumeKey = keyFor(resumedEntry(location, navigationType))
   const recentKey = restorationId ? JSON.stringify([getToken(), restorationId, deps]) : null
-  const restored = navigationType === 'POP' && cacheKey ? savedFeeds.get(cacheKey) : undefined
+  const restored = resumeKey ? savedFeeds.get(resumeKey) : undefined
   const recent = recentKey ? recentFeeds.get(recentKey) : undefined
   const refresh = useRefreshFetch()
   // `reload` fetches the first page again, as reloading the page does.
@@ -76,8 +81,7 @@ export function useInfiniteFeed<T extends { id: string }>(
     setLoadingMore(false)
     const reloading = lastRefresh.current !== refreshes
     lastRefresh.current = refreshes
-    const saved =
-      !reloading && navigationType === 'POP' && cacheKey ? savedFeeds.get(cacheKey) : undefined
+    const saved = !reloading && resumeKey ? savedFeeds.get(resumeKey) : undefined
     if (saved) {
       setItems(saved.items as T[])
       setError(null)
@@ -168,7 +172,6 @@ export function useInfiniteFeed<T extends { id: string }>(
   /** A page by itself, which the feed does not take in. */
   const peek = useCallback((maxId?: string) => fetchRef.current(maxId), [])
 
-  // `restored`: brought back by Back or Forward as it was left, so it lacks
-  // whatever came since.
+  // `restored`: brought back as it was left, so it lacks whatever came since.
   return { items, error, loadingMore, done, loadMore, prepend, mutate, reload, peek, restored: !!restored }
 }

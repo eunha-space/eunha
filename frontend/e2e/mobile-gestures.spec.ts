@@ -82,7 +82,7 @@ test('a swipe sideways goes to the timeline beside this one', async ({ page }) =
   await on(page, 'This server')
 })
 
-test('going back leaves the timelines, not one swipe at a time', async ({ page }) => {
+test('going back leaves the timelines, not one at a time', async ({ page }) => {
   await signIn(page)
   await page.goto('/notifications')
   await page.getByRole('link', { name: 'Home', exact: true }).click()
@@ -92,9 +92,72 @@ test('going back leaves the timelines, not one swipe at a time', async ({ page }
   await on(page, 'This server')
   await swipe(page, [300, 500], [100, 510])
   await on(page, 'Other servers')
+  await page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'Following' }).click()
+  await on(page, 'Following')
+  await page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'This server' }).click()
+  await on(page, 'This server')
   expect(await page.evaluate(() => history.length)).toBe(entries)
   await page.goBack()
   await expect(page).toHaveURL(/\/notifications$/)
+})
+
+test('each timeline is taken up where it was left', async ({ page }) => {
+  await signIn(page)
+  const feed = (name: string) => Array.from({ length: 40 }, (_, i) => post(String(1000 - i), `${name} ${i}`))
+  // Two pages each, so that coming back has to bring back the second as well.
+  const pages = (name: string) => (url: string) => {
+    const max = new URL(url).searchParams.get('max_id')
+    const all = feed(name)
+    if (!max) return all.slice(0, 20)
+    return max === '981' ? all.slice(20) : []
+  }
+  let homeLoads = 0
+  await page.route('**/api/v1/timelines/home**', (r) => {
+    if (!r.request().url().includes('max_id')) homeLoads++
+    return r.fulfill({ json: pages('home')(r.request().url()) })
+  })
+  await page.route('**/api/v1/timelines/public**', (r) =>
+    r.fulfill({ json: pages(r.request().url().includes('local=true') ? 'local' : 'other')(r.request().url()) }))
+  const y = () => page.evaluate(() => Math.round(window.scrollY))
+  const scrollTo = async (text: string) => {
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await expect(page.getByText(text, { exact: false }).first()).toBeAttached()
+    await page.getByText(text, { exact: false }).first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    // The page notes where it is as it scrolls.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    return y()
+  }
+  await page.goto('/')
+  await expect(page.getByText('home 0')).toBeVisible()
+  const home = await scrollTo('home 30')
+  expect(home).toBeGreaterThan(1500)
+  const loads = homeLoads
+
+  // A timeline not read yet starts at its top.
+  await swipe(page, [300, 500], [100, 510])
+  await expect(page.getByText('local 0')).toBeInViewport()
+  expect(await y()).toBe(0)
+  const local = await scrollTo('local 25')
+  await swipe(page, [300, 500], [100, 510])
+  await expect(page.getByText('other 0')).toBeInViewport()
+
+  // Back by swipe, and by its tab.
+  await swipe(page, [100, 500], [300, 510])
+  await expect(page.getByText('local 25')).toBeInViewport()
+  await expect.poll(async () => Math.abs((await y()) - local)).toBeLessThan(3)
+  await page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'Following' }).click()
+  await expect(page.getByText('home 30')).toBeInViewport()
+  await expect.poll(async () => Math.abs((await y()) - home)).toBeLessThan(3)
+  expect(homeLoads).toBe(loads)
+
+  // Left at its top, it loads again.
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.waitForTimeout(100)
+  await swipe(page, [300, 500], [100, 510])
+  await expect(page.getByText('local 25')).toBeInViewport()
+  await swipe(page, [100, 500], [300, 510])
+  await expect(page.getByText('home 0')).toBeInViewport()
+  await expect.poll(() => homeLoads).toBe(loads + 1)
 })
 
 test('the bar is as wide as the timeline’s name, and switching glides', async ({ page }) => {

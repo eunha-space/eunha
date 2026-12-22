@@ -12,6 +12,7 @@ import { liveFeedsFor } from '@/components/top-bar.tsx'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
 import { motionReduced } from '@/lib/motion.ts'
 import { useRefreshEdge } from '@/lib/refresh.ts'
+import { noteVisit, resumeState } from '@/lib/resume.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
@@ -22,7 +23,10 @@ import { t } from '@/i18n.tsx'
  * the local timeline, so its tab owns that path; a feed the reader may not
  * read has no tab. On a phone it rides in the sticky top bar (`TopBar`'s
  * `tabs`), so switching is always a thumb away, and a swipe sideways across
- * the feed goes to the tab beside this one, as X's app does.
+ * the feed goes to the tab beside this one, as X's app does. Each timeline is
+ * taken up where it was left (`resumeState`), and takes the place of the one
+ * before it in the history: going back leaves the timelines, rather than going
+ * over each one looked at.
  *
  * `children`, what the timeline can do (Home's announcements), go at the end.
  */
@@ -43,7 +47,8 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
   }, [])
   // The feed being read has its tab whatever the instance has said, so a
   // page never lacks the tab that names it; the server decides what it shows.
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
+  useLayoutEffect(() => noteVisit(pathname, key), [pathname, key])
   const access = liveFeedsFor(token, getMeAccount())
   const local = access.local || pathname === '/local'
   const federated = access.federated || pathname === '/public'
@@ -65,6 +70,9 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
         <NavLink
           key={tab.to}
           to={tab.to}
+          // The tab already open starts its timeline over instead.
+          state={tab.to === pathname ? undefined : resumeState(tab.to)}
+          replace
           end
           className={({ isActive }) =>
             cn(
@@ -159,8 +167,7 @@ function useSwitchMotion(paths: string[], pathname: string) {
 
 /**
  * On a phone, a swipe left goes to the next of `paths` and a swipe right to
- * the one before. It takes the place of the timeline it leaves in the history:
- * going back leaves the timelines, rather than going over each one swiped past.
+ * the one before, just as their tabs do.
  */
 function useSwipeBetween(paths: string[], pathname: string) {
   const isMobile = useIsMobile()
@@ -168,6 +175,6 @@ function useSwipeBetween(paths: string[], pathname: string) {
   const current = paths.indexOf(pathname)
   useSwipe(isMobile && current >= 0 && paths.length > 1, (direction) => {
     const next = paths[current + (direction === 'left' ? 1 : -1)]
-    if (next !== undefined) navigate(next, { replace: true })
+    if (next !== undefined) navigate(next, { replace: true, state: resumeState(next) })
   })
 }
