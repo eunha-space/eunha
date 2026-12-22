@@ -27,17 +27,19 @@ rather than by Mastodon's menu:
  -  *Community*: Server rules, Terms of service, Announcements, Email
     newsletters, Custom emoji
  -  *Discovery*: Discovery, Follow recommendations, Trending links, Trending
-    posts, Trending hashtags, Publishers, All hashtags, Crawler controls
+    posts, Trending hashtags, Publishers, All hashtags
  -  *Federation*: Federation settings, Instances, Domain blocks, Domain
-    allows, Relays, and moderation subscriptions and FASP while they are
-    turned on
- -  *System*: Content retention, Webhooks, Software updates, Server health
+    allows, and moderation subscriptions while they are turned on
+ -  *Advanced*: Content retention, Software updates, Server health, Crawler
+    controls, Relays, Webhooks, and FASP while it is turned on: the technical
+    pages most administrators never need to open
 
-A group's heading folds it, and the browser remembers which are folded; a
-folded group still shows the page that is open. A filter at the top finds a
-page by its name or its group's, folded or not, and the theme switch and the
-language sit at the foot. Reports, Accounts, Trending hashtags, Appeals and
-Server health show what waits in them.
+A group's heading folds it, and the browser remembers which are folded.
+*Advanced* starts folded; the others start open. A folded group still shows
+the page that is open, and its heading counts what waits in the pages it
+hides. A filter at the top finds a page by its name or its group's, folded or
+not, and the theme switch and the language sit at the foot. Reports, Accounts,
+Trending hashtags, Appeals and Server health show what waits in them.
 
 In [limited federation
 mode](./instances#signed-fetches-and-limited-federation), the pages and

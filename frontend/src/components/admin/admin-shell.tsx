@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/sidebar.tsx'
 import { LanguageButton } from '@/components/language-menu.tsx'
 import { ModeToggle } from '@/components/mode-toggle.tsx'
+import { Badge } from '@/components/ui/badge.tsx'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
@@ -50,25 +51,32 @@ function currentSection(sections: AdminSection[], path: string): AdminSection | 
   return best
 }
 
-// The groups folded away, kept in this browser.
+// The groups someone has folded or opened, kept in this browser. The rest are
+// as ADMIN_GROUPS has them.
 const FOLDED_KEY = 'eunha:admin-folded'
-function useFolded(): [Set<AdminGroup>, (group: AdminGroup) => void] {
-  const [folded, setFolded] = useState<Set<AdminGroup>>(() => {
-    try {
-      return new Set(JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]') as AdminGroup[])
-    } catch {
-      return new Set()
-    }
-  })
-  const toggle = (group: AdminGroup) =>
-    setFolded((previous) => {
-      const next = new Set(previous)
-      if (next.has(group)) next.delete(group)
-      else next.add(group)
-      localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]))
-      return next
-    })
-  return [folded, toggle]
+type Folds = Partial<Record<AdminGroup, boolean>>
+
+function storedFolds(): Folds {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '{}')
+    // It used to be a list of the folded groups.
+    if (Array.isArray(stored)) return Object.fromEntries(stored.map((group) => [group, true]))
+    return stored && typeof stored === 'object' ? stored : {}
+  } catch {
+    return {}
+  }
+}
+
+function useFolded(): [(group: AdminGroup) => boolean, (group: AdminGroup) => void] {
+  const [folds, setFolds] = useState(storedFolds)
+  const isFolded = (group: AdminGroup) =>
+    folds[group] ?? ADMIN_GROUPS.some((g) => g.id === group && g.folded)
+  const toggle = (group: AdminGroup) => {
+    const next = { ...folds, [group]: !isFolded(group) }
+    localStorage.setItem(FOLDED_KEY, JSON.stringify(next))
+    setFolds(next)
+  }
+  return [isFolded, toggle]
 }
 
 // What waits for a moderator, as the nav's counts, kept between pages so a
@@ -112,7 +120,7 @@ function AdminNav() {
   const pathname = location === '/admin' ? '/admin/dashboard' : location
   const { setOpenMobile } = useSidebar()
   const [filter, setFilter] = useState('')
-  const [folded, toggle] = useFolded()
+  const [isFolded, toggle] = useFolded()
   const close = () => setOpenMobile(false)
 
   const current = sections ? currentSection(sections, pathname) : null
@@ -125,10 +133,12 @@ function AdminNav() {
     // names. A folded group shows the page that is open, and nothing else.
     const rows = query
       ? all.filter((s) => matches(s.label) || matches(group.label))
-      : folded.has(group.id)
+      : isFolded(group.id)
         ? all.filter((s) => s === current)
         : all
-    return { ...group, all, rows, open: !!query || !folded.has(group.id) }
+    // What waits in the rows a folded group hides, so folding never loses it.
+    const hidden = all.filter((s) => !rows.includes(s)).reduce((sum, s) => sum + (counts[s.to] ?? 0), 0)
+    return { ...group, all, rows, hidden, open: !!query || !isFolded(group.id) }
   }).filter((g) => (query ? g.rows.length > 0 : g.all.length > 0))
 
   return (
@@ -160,6 +170,17 @@ function AdminNav() {
                         { count: group.all.length },
                       )}
                     </span>
+                  )}
+                  {!group.open && group.hidden > 0 && (
+                    <Badge
+                      variant="secondary"
+                      aria-label={t(
+                        { id: 'eunha.admin.shell.waiting', defaultMessage: '{count, plural, one {# waiting} other {# waiting}}' },
+                        { count: group.hidden },
+                      )}
+                    >
+                      {group.hidden}
+                    </Badge>
                   )}
                   <ChevronDown className={cn('transition-transform', !group.open && '-rotate-90')} aria-hidden />
                 </SidebarGroupLabel>

@@ -498,11 +498,27 @@ test('on a phone the sections drawer scrolls to its last page', async ({ page })
   await expect(page).toHaveURL(new RegExp(`${href}$`))
 })
 
+// The folded groups used to be kept as a list; a browser that has one keeps
+// its folds, and still starts with the technical pages folded.
+test('folds kept by an older version still hold', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await signIn(page, ADMINISTRATOR)
+  await page.addInitScript(() => localStorage.setItem('eunha:admin-folded', '["blocks","system"]'))
+  await page.route('**/api/v1/admin/webhooks**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/admin/webhooks')
+  const sections = page.getByRole('navigation', { name: 'Administration sections' })
+  await expect(sections.getByRole('button', { name: /^Blocks/ })).toHaveAttribute('aria-expanded', 'false')
+  await expect(sections.getByRole('button', { name: /^Moderation/ })).toHaveAttribute('aria-expanded', 'true')
+  await expect(sections.getByRole('button', { name: /^Advanced/ })).toHaveAttribute('aria-expanded', 'false')
+  await expect(sections.getByRole('link', { name: 'Webhooks' })).toBeVisible()
+  await expect(sections.getByRole('link', { name: 'Relays' })).toHaveCount(0)
+})
+
 test('the administration opens on the dashboard, with every section beside it', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 })
   await signIn(page, ADMINISTRATOR)
   await page.route('**/api/v1/admin/dashboard', (r) => r.fulfill({ json: {
-    pending_appeals_count: 1, pending_reports_count: 3, pending_tags_count: 0, pending_users_count: 2, pending_server_checks: 0,
+    pending_appeals_count: 1, pending_reports_count: 3, pending_tags_count: 0, pending_users_count: 2, pending_server_checks: 4,
   } }))
   await page.route('**/api/v1/admin/measures', (r) => r.fulfill({ json: [] }))
   await page.route('**/api/v1/admin/dimensions', (r) => r.fulfill({ json: [] }))
@@ -542,6 +558,20 @@ test('the administration opens on the dashboard, with every section beside it', 
   await page.goto('/admin/ip_blocks')
   await expect(sections.getByRole('link', { name: 'IP rules' })).toBeVisible()
   await expect(sections.getByRole('link', { name: 'Usernames' })).toHaveCount(0)
+
+  // The technical pages start folded, and their heading says what waits in
+  // them; once opened they stay open, whatever else is folded.
+  const advanced = sections.getByRole('button', { name: /^Advanced/ })
+  await expect(advanced).toHaveAttribute('aria-expanded', 'false')
+  await expect(advanced.getByLabel('4 waiting')).toBeVisible()
+  await expect(sections.getByRole('link', { name: 'Webhooks' })).toHaveCount(0)
+  await advanced.click()
+  await expect(sections.getByRole('link', { name: 'Webhooks' })).toBeVisible()
+  await expect(sections.getByRole('listitem').filter({ hasText: 'Server health' })).toContainText('4')
+  await expect(advanced.getByLabel('4 waiting')).toHaveCount(0)
+  await page.reload()
+  await expect(advanced).toHaveAttribute('aria-expanded', 'true')
+  await expect(sections.getByRole('button', { name: /^Blocks/ })).toHaveAttribute('aria-expanded', 'false')
 
   // Finding a page looks in folded groups too.
   await page.getByRole('searchbox', { name: 'Find a page' }).fill('usernames')

@@ -8,9 +8,9 @@ import {
 import { t } from '@/i18n.tsx'
 
 /** The groups the administration's pages fall into, in the side's order. */
-export type AdminGroup = 'overview' | 'moderation' | 'blocks' | 'members' | 'community' | 'discovery' | 'federation' | 'system'
+export type AdminGroup = 'overview' | 'moderation' | 'blocks' | 'members' | 'community' | 'discovery' | 'federation' | 'advanced'
 
-export const ADMIN_GROUPS: { id: AdminGroup; readonly label: string | null }[] = [
+export const ADMIN_GROUPS: { id: AdminGroup; readonly label: string | null; /** Folded until someone opens it. */ folded?: true }[] = [
   // Where everything starts, with no heading: the dashboard, then what the
   // server is to everyone who visits, its name, its look and its About page.
   { id: 'overview', label: null },
@@ -19,11 +19,11 @@ export const ADMIN_GROUPS: { id: AdminGroup; readonly label: string | null }[] =
   // Who gets in and what they may do; then what is shared with them.
   { id: 'members', get label() { return t({ id: 'eunha.admin_sections.members', defaultMessage: 'Members' }) } },
   { id: 'community', get label() { return t({ id: 'eunha.admin_sections.community', defaultMessage: 'Community' }) } },
-  // What people find: suggestions, trends, hashtags and search engines.
+  // What people find: suggestions, trends and hashtags.
   { id: 'discovery', get label() { return t({ id: 'eunha.admin_sections.discovery', defaultMessage: 'Discovery' }) } },
   { id: 'federation', get label() { return t({ id: 'mastodon.admin.instances.title', defaultMessage: 'Federation' }) } },
-  // The upkeep.
-  { id: 'system', get label() { return t({ id: 'eunha.admin_sections.system', defaultMessage: 'System' }) } },
+  // The technical pages, which most administrators never need to open.
+  { id: 'advanced', folded: true, get label() { return t({ id: 'eunha.admin_sections.advanced', defaultMessage: 'Advanced' }) } },
 ]
 
 export interface AdminSection {
@@ -82,23 +82,23 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   { to: '/admin/trends/tags', icon: Hash, group: 'discovery', get label() { return t({ id: 'eunha.admin_sections.trending_hashtags', defaultMessage: 'Trending hashtags' }) }, permission: 'manage_taxonomies' },
   { to: '/admin/trends/links/preview_card_providers', icon: Newspaper, group: 'discovery', get label() { return t({ id: 'mastodon.admin.trends.preview_card_providers.title', defaultMessage: 'Publishers' }) }, permission: 'manage_taxonomies' },
   { to: '/admin/tags', icon: Hash, group: 'discovery', get label() { return t({ id: 'eunha.admin_sections.all_hashtags', defaultMessage: 'All hashtags' }) }, permission: 'manage_taxonomies' },
-  { to: '/admin/settings/crawlers', icon: Bot, group: 'discovery', get label() { return t({ id: 'mastodon.admin.settings.crawlers.title', defaultMessage: 'Crawler controls' }) }, permission: 'manage_settings' },
 
   { to: '/admin/settings/federation', icon: SlidersHorizontal, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.federation_settings', defaultMessage: 'Federation settings' }) }, permission: 'manage_settings' },
   { to: '/admin/instances', icon: Server, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.instances', defaultMessage: 'Instances' }) }, permission: 'manage_federation' },
   { to: '/admin/domain_blocks', icon: Globe, group: 'federation', get label() { return t({ id: 'mastodon.exports.domain_blocks', defaultMessage: 'Domain blocks' }) }, permission: 'manage_federation' },
   { to: '/admin/domain_allows', icon: ShieldCheck, group: 'federation', get label() { return t({ id: 'eunha.admin.domain_blocks.domain_allows', defaultMessage: 'Domain allows' }) }, permission: 'manage_federation' },
-  { to: '/admin/relays', icon: RadioTower, group: 'federation', get label() { return t({ id: 'mastodon.admin.relays.title', defaultMessage: 'Relays' }) }, permission: 'manage_federation', skippedWhenLimited: true },
   { to: '/admin/moderation_subscriptions', icon: Rss, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.moderation_subscriptions', defaultMessage: 'Moderation subscriptions' }) }, permission: 'manage_federation', feature: 'moderation_subscriptions' },
   { to: '/admin/moderation_suggestions', icon: Lightbulb, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.moderation_suggestions', defaultMessage: 'Moderation suggestions' }) }, permission: 'manage_federation', feature: 'moderation_subscriptions' },
   { to: '/admin/moderation_subscriptions/logs', icon: History, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.moderation_subscription_logs', defaultMessage: 'Subscription logs' }) }, permission: 'manage_federation', feature: 'moderation_subscriptions' },
-  { to: '/admin/fasp/providers', icon: Plug, group: 'federation', label: 'FASP', permission: 'manage_federation', feature: 'fasp' },
-  { to: '/admin/fasp/debug/callbacks', icon: Plug, group: 'federation', get label() { return t({ id: 'eunha.admin_sections.fasp_callbacks', defaultMessage: 'FASP callbacks' }) }, permission: 'manage_federation', feature: 'fasp' },
 
-  { to: '/admin/settings/content_retention', icon: Archive, group: 'system', get label() { return t({ id: 'mastodon.admin.settings.content_retention.title', defaultMessage: 'Content retention' }) }, permission: 'manage_settings' },
-  { to: '/admin/webhooks', icon: Webhook, group: 'system', get label() { return t({ id: 'mastodon.admin.webhooks.title', defaultMessage: 'Webhooks' }) }, permission: 'manage_webhooks' },
-  { to: '/admin/software_updates', icon: Download, group: 'system', get label() { return t({ id: 'eunha.admin_sections.software_updates', defaultMessage: 'Software updates' }) }, permission: 'view_devops', server: true },
-  { to: '/admin/server_checks', icon: HeartPulse, group: 'system', get label() { return t({ id: 'eunha.admin_sections.server_health', defaultMessage: 'Server health' }) }, permission: 'view_dashboard', server: true },
+  { to: '/admin/settings/content_retention', icon: Archive, group: 'advanced', get label() { return t({ id: 'mastodon.admin.settings.content_retention.title', defaultMessage: 'Content retention' }) }, permission: 'manage_settings' },
+  { to: '/admin/software_updates', icon: Download, group: 'advanced', get label() { return t({ id: 'eunha.admin_sections.software_updates', defaultMessage: 'Software updates' }) }, permission: 'view_devops', server: true },
+  { to: '/admin/server_checks', icon: HeartPulse, group: 'advanced', get label() { return t({ id: 'eunha.admin_sections.server_health', defaultMessage: 'Server health' }) }, permission: 'view_dashboard', server: true },
+  { to: '/admin/settings/crawlers', icon: Bot, group: 'advanced', get label() { return t({ id: 'mastodon.admin.settings.crawlers.title', defaultMessage: 'Crawler controls' }) }, permission: 'manage_settings' },
+  { to: '/admin/relays', icon: RadioTower, group: 'advanced', get label() { return t({ id: 'mastodon.admin.relays.title', defaultMessage: 'Relays' }) }, permission: 'manage_federation', skippedWhenLimited: true },
+  { to: '/admin/webhooks', icon: Webhook, group: 'advanced', get label() { return t({ id: 'mastodon.admin.webhooks.title', defaultMessage: 'Webhooks' }) }, permission: 'manage_webhooks' },
+  { to: '/admin/fasp/providers', icon: Plug, group: 'advanced', label: 'FASP', permission: 'manage_federation', feature: 'fasp' },
+  { to: '/admin/fasp/debug/callbacks', icon: Plug, group: 'advanced', get label() { return t({ id: 'eunha.admin_sections.fasp_callbacks', defaultMessage: 'FASP callbacks' }) }, permission: 'manage_federation', feature: 'fasp' },
 ]
 
 /** The first section this role may open: whether the rail offers `/admin` at all. */
