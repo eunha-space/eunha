@@ -94,6 +94,33 @@ test('the rail offers moderation only to a role that has it', async ({ page }) =
   await expect(rail.getByRole('link', { name: 'Administration' })).toHaveCount(0)
 })
 
+// A profile leads straight to the account's page here, for a role that may
+// open it.
+for (const [who, permissions, suspended, offered] of [
+  ['one who manages users', ADMINISTRATOR, false, true],
+  ['one who manages users, once it is suspended', ADMINISTRATOR, true, true],
+  ['no one else', MANAGE_REPORTS, false, false],
+] as const) {
+  test(`a profile leads to its moderation page for ${who}`, async ({ page }) => {
+    await signIn(page, permissions)
+    await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: { ...account('3', 'spammer'), suspended } }))
+    await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v1/accounts/3/**', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v1/admin/accounts/3', (r) => r.fulfill({ json: adminAccount('3', 'spammer', { suspended }) }))
+    await page.goto('/@spammer')
+    if (suspended) await expect(page.getByRole('heading', { name: 'Account suspended' })).toBeVisible()
+    else await expect(page.getByRole('button', { name: 'Copy handle' })).toBeVisible()
+    const moderate = page.getByRole('link', { name: /^Open moderation interface for @spammer/ })
+    if (!offered) {
+      await expect(moderate).toHaveCount(0)
+      return
+    }
+    await moderate.click()
+    await expect(page).toHaveURL(/\/admin\/accounts\/3$/)
+    await expect(page.getByRole('link', { name: 'View profile' })).toHaveAttribute('href', '/@spammer')
+  })
+}
+
 test('a moderator opens the report queue from the sections and works a report', async ({ page }) => {
   await signIn(page, MANAGE_REPORTS)
   await page.route(/\/api\/v1\/admin\/reports(\?.*)?$/, (r) => r.fulfill({ json: [report] }))

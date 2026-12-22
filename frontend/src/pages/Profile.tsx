@@ -21,6 +21,7 @@ import {
   NotebookPen,
   Pencil,
   Repeat2,
+  ShieldUser,
   Trash2,
   UserPlus,
   VolumeX,
@@ -55,6 +56,8 @@ import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
 import { FollowButtonIcon, FollowButtonSpinner, FollowLabel } from '@/components/follow-button.tsx'
 import { useWidthGlide } from '@/lib/motion.ts'
+import { can } from '../admin-api.ts'
+import { useRolePermissions } from '@/components/admin/admin-layout.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import {
@@ -94,7 +97,7 @@ import { cn, errorMessage } from '@/lib/utils.ts'
 import { AnimateEmoji, DisplayName, EmojiHtml, EmojiText } from '@/components/emoji.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
-import { Button } from '@/components/ui/button.tsx'
+import { Button, buttonVariants } from '@/components/ui/button.tsx'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -257,6 +260,29 @@ function CopyHandleButton({ acct }: { acct: string }) {
         {copied ? <Check /> : <Copy />}
       </TooltipTrigger>
       <TooltipContent className="break-all">{handle}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+// The way to the account's page in the administration, for a role that may open
+// it. It sits by the handle, on every profile, so that it neither hides in the
+// menu nor takes room from the buttons beside the avatar on a phone.
+function ModerateButton({ account }: { account: mastodon.v1.Account }) {
+  const label = t({ id: 'status.admin_account', defaultMessage: 'Open moderation interface for @{name}' }, { name: fullAcct(account.acct) })
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Link
+            to={`/admin/accounts/${account.id}`}
+            className={buttonVariants({ size: 'icon-xs', variant: 'ghost' })}
+            aria-label={label}
+          />
+        }
+      >
+        <ShieldUser />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   )
 }
@@ -1055,6 +1081,7 @@ export default function Profile() {
   const { acct = '', tagged } = useParams()
   const handle = acct.replace(/^@/, '')
   const token = getToken()
+  const permissions = useRolePermissions() ?? 0
   const { pathname } = useLocation()
   const onLinkClick = useContentLinks()
   const view = profileView(pathname)
@@ -1275,6 +1302,7 @@ export default function Profile() {
   }
 
   const isSelf = account != null && account.id === selfId
+  const moderates = !!token && can(permissions, 'manage_users')
   // A remote account's own server has the full profile; eunha shows only
   // what has federated here.
   const remoteUrl = account?.acct.includes('@') ? account.url : null
@@ -1402,6 +1430,14 @@ export default function Profile() {
           <p className="text-muted-foreground mt-1 text-sm">
             {t({ id: 'eunha.profile.no_longer_available', defaultMessage: 'The profile of @{acct} is no longer available.' }, { acct: fullAcct(account.acct) })}
           </p>
+          {moderates && (
+            <Link
+              to={`/admin/accounts/${account.id}`}
+              className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'mt-4 no-underline')}
+            >
+              <ShieldUser /> {t({ id: 'status.admin_account', defaultMessage: 'Open moderation interface for @{name}' }, { name: fullAcct(account.acct) })}
+            </Link>
+          )}
         </div>
       )}
       {account && !account.suspended && (
@@ -1519,6 +1555,7 @@ export default function Profile() {
             <div className="text-muted-foreground flex items-center gap-0.5 text-sm">
               <HandleText acct={account.acct} />
               <CopyHandleButton acct={account.acct} />
+              {moderates && <ModerateButton account={account} />}
               {/* As Mastodon and X show it, beside the handle. Neither side
                   follows across a block, so a block hides it. */}
               {signedInOther && rel?.followedBy && !rel.blocking && !rel.blockedBy && (

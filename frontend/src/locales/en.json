@@ -2237,6 +2237,7 @@
   "server_banner.active_users_title": "Active users",
   "sign_in_banner.create_account": "Create account",
   "sign_in_banner.sign_in": "Sign in",
+  "status.admin_account": "Open moderation interface for @{name}",
   "status.all_disabled": "Boosts and quotes are disabled",
   "status.cancel_reblog_private": "Unboost",
   "status.cannot_quote": "You are not allowed to quote this post",

@@ -9,6 +9,10 @@ built on that API. What Mastodon offers only in its own server-rendered admin
 pages, eunha serves over REST endpoints of its own, at the paths Mastodon's
 admin API would use; see [the moderation tools](#the-moderation-tools) below.
 
+In the web client, a profile has a shield button beside its handle that opens
+the account's moderation page, for a role with `manage_users`. A suspended
+account's profile, which shows nothing else, has the button too.
+
 
 Who may do what
 ---------------
