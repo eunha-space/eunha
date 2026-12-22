@@ -425,10 +425,17 @@ export async function getSiteBackground(): Promise<{ url: string; options: Backg
   return found?.background ? { url: found.background, options: found.background_options ?? null } : null
 }
 
+// Whether administrators may add and enable relays, which the instance's
+// configuration can turn off: eunha's own.
+export async function relaysAllowed(): Promise<boolean> {
+  return (await getInstanceExtras())?.relays !== false
+}
+
 let extras: Promise<{
   hosting_provider?: HostingProvider | null
   background?: string | null
   background_options?: BackgroundOptions
+  relays?: boolean
 } | null> | null = null
 
 // `/api/eunha/v1/instance`, asked once a page load.

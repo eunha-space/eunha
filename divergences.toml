@@ -3761,3 +3761,22 @@ thresholds, so Mastodon's default would open on an empty page."""
 evidence = "tests/integration/surfaces/public_pages.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "relays-setting"
+kind = "addition"
+summary = "The configuration can keep administrators from adding relays"
+mastodon = """
+Lets any role with `manage_federation` add and enable relays, with no setting \
+to prevent it."""
+eunha = """
+With `relays = false` in `[instance]`, adding or enabling a relay answers 403. \
+Relays already enabled go on working, and can be disabled and deleted. On by \
+default, so an instance that does not set it behaves as Mastodon does."""
+why = """
+A busy relay fills an instance's queues and database with posts nobody there \
+asked for. Where a hosting service runs the instance, the administrator who \
+adds the relay is not who pays for that."""
+evidence = "tests/integration/c2s/server_admin/relays.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

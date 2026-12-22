@@ -241,6 +241,10 @@ pub fn default_sign_integrity_proofs() -> bool {
     false
 }
 
+fn default_relays() -> bool {
+    true
+}
+
 fn default_staff_alert_digest_minutes() -> u64 {
     60
 }
@@ -528,6 +532,11 @@ pub struct InstanceConfig {
     /// (docs/operating/hosted.md).
     #[serde(default)]
     pub hosted: bool,
+    /// eunha's: whether administrators may add and enable relays. Off, they
+    /// may still disable and delete the ones there are, which go on working
+    /// until then (docs/operating/administration.md). On unless set.
+    #[serde(default = "default_relays")]
+    pub relays: bool,
     /// eunha's: how long, in minutes, a staff member's alert digest window
     /// stays open. The first staff alert of a quiet window is mailed at once,
     /// and what follows within it goes out as one summary when it closes

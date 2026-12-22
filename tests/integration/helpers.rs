@@ -965,6 +965,7 @@ impl TestContext {
                 disable_automatic_switching_to_approved_registrations: false,
                 disable_followers_synchronization: false,
                 hosted: false,
+                relays: true,
                 staff_alert_digest_minutes: 60,
                 backfill_posts: 0,
                 hosting_provider: None,

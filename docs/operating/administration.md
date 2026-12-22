@@ -860,6 +860,24 @@ taken on its author's Linked Data signature, from an account nobody here
 follows too, as long as the relay is enabled. A broadcast relay's actor is
 treated as any other account.
 
+### Turning relays off
+
+A busy relay sends an instance a constant stream of posts, which whoever runs
+the server pays for. They can keep administrators from adding one:
+
+~~~~ toml
+[instance]
+relays = false
+~~~~
+
+Adding and enabling a relay then answer 403, and the Relays page says so in
+place of its form. Relays already enabled go on working, and one waiting for
+its answer can still be accepted; each can be disabled and deleted, but not
+enabled again. The web client learns of it from `GET /api/eunha/v1/instance`,
+which has `"relays": false` while they are off and leaves `relays` out
+otherwise. The setting is on by default, as Mastodon has no such switch, and
+is independent of [`hosted`](./hosted.md).
+
 ### Opting in to relays
 
 When there is an enabled relay that requires opt-in, a member's privacy

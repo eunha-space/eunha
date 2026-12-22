@@ -277,6 +277,9 @@ staff_alert_digest_minutes = 60
 # outbox when someone here follows it first (see backfill in remote actors).
 # 20 unless set; 0 turns it off.
 backfill_posts = 20
+# eunha's: whether administrators may add and enable relays (see relays in
+# administration). On unless set.
+relays = true
 ~~~~
 
 `default_locale` is Mastodon's `I18n.default_locale`, and a lone instance

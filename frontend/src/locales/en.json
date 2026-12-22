@@ -577,6 +577,7 @@
   "eunha.admin.relays.rejected_by_relay": "Rejected by relay",
   "eunha.admin.relays.relay_added_it_is_enabled_once": "Relay added. It is enabled once the relay approves.",
   "eunha.admin.relays.relay_deleted": "Relay deleted.",
+  "eunha.admin.relays.turned_off": "Whoever runs this server has turned relays off, so none can be added or enabled. A relay that is already enabled keeps working until you disable or delete it. To use relays, ask them to turn relays on.",
   "eunha.admin.relays.waiting_for_relay_s_approval": "Waiting for relay’s approval",
   "eunha.admin.report_detail.account_details": "Account details",
   "eunha.admin.report_detail.add_note_and_reopen": "Add note and reopen",

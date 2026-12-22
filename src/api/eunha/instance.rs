@@ -1,6 +1,6 @@
 //! What eunha says about the instance beyond Mastodon's `/api/v2/instance`,
-//! for its own web client: who hosts it, and the background every page is
-//! drawn over, with how to draw it.
+//! for its own web client: who hosts it, the background every page is drawn
+//! over, with how to draw it, and whether relays are turned off.
 //!
 //! Mastodon: none
 
@@ -25,6 +25,10 @@ pub struct InstanceExtras {
     /// Absent while there is no background.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub background_options: Option<BackgroundOptions>,
+    /// `false` while the configuration keeps administrators from adding
+    /// relays, and absent otherwise.
+    #[serde(skip_serializing_if = "Clone::clone")]
+    pub relays: bool,
 }
 
 /// The `background_*` settings, read for the web client.
@@ -133,5 +137,6 @@ pub async fn show(state: AppState) -> Json<InstanceExtras> {
         hosting_provider,
         background,
         background_options,
+        relays: state.instance.relays,
     })
 }

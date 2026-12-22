@@ -267,3 +267,72 @@ async fn test_opt_in_broadcast_relay() {
     assert_eq!(shown[0]["enabled"], false);
     assert!(!reach().await.unwrap().contains(&inbox));
 }
+
+/// `[instance] relays = false`: no relay can be added or enabled, while one
+/// already enabled keeps working and can be disabled and deleted.
+#[tokio::test]
+async fn test_relays_turned_off() {
+    let ctx = TestContext::with_config("srv-relays-off", |config| {
+        config.instance.relays = false;
+    })
+    .await;
+    give_role(&ctx, &ctx.bob_id, 10, MANAGE_FEDERATION).await;
+    let extras = json_ok(ctx.api.get("/api/eunha/v1/instance", None).await).await;
+    assert_eq!(extras["relays"], false);
+
+    let actor = remote_actor(&ctx, "relay", "Application").await;
+    let post = |path: String, body: Value| {
+        let api = &ctx.api;
+        let token = ctx.bob_token.clone();
+        async move { api.post_json(&path, Some(&token), &body).await }
+    };
+    let refusal = "Relays are turned off on this server";
+    assert_eq!(
+        error_of(
+            post(
+                "/api/v1/admin/relays".into(),
+                json!({"acct": "relay@relay.invalid"}),
+            )
+            .await,
+            StatusCode::FORBIDDEN,
+        )
+        .await,
+        refusal
+    );
+    let relays: i64 = sqlx::query_scalar("SELECT count(*) FROM relays")
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(relays, 0);
+
+    // One enabled before the setting was turned off.
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO relays (uri, inbox_url, account_id, state, follow_activity_id,
+                             created_at, updated_at)
+         VALUES ('https://relay.invalid/relay', 'https://relay.invalid/relay/inbox', $1, 2,
+                 'https://here.invalid/follow', now(), now()) RETURNING id",
+    )
+    .bind(actor)
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    assert!(eunha::relays::forwards_to_us(&ctx.state, actor).await);
+    let disabled =
+        json_ok(post(format!("/api/v1/admin/relays/{id}/disable"), json!({})).await).await;
+    assert_eq!(disabled["state"], "idle");
+    assert_eq!(
+        error_of(
+            post(format!("/api/v1/admin/relays/{id}/enable"), json!({})).await,
+            StatusCode::FORBIDDEN,
+        )
+        .await,
+        refusal
+    );
+    assert!(queued(&ctx, "Follow").await.is_empty());
+    json_ok(
+        ctx.api
+            .delete(&format!("/api/v1/admin/relays/{id}"), &ctx.bob_token)
+            .await,
+    )
+    .await;
+}

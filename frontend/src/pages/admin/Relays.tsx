@@ -8,6 +8,7 @@ import {
   setRelayEnabled,
   type AdminRelay,
 } from '../../admin-server-api.ts'
+import { relaysAllowed } from '../../api.ts'
 import { getToken } from '../../auth.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { AdminError, AdminLayout, useLimitedFederation } from '@/components/admin/admin-layout.tsx'
@@ -46,7 +47,8 @@ const DIRECTIONS: { value: AdminRelay['direction']; label: () => string; hint: (
  * Relays: Mastodon's `Admin::RelaysController`. A relay passes public posts
  * between the servers that subscribe to it; a broadcast-only one only takes
  * this server's, and one that requires opt-in only those of members who opt
- * in.
+ * in. Where the instance's configuration turns relays off, the ones there are
+ * can only be disabled and deleted.
  */
 export default function Relays() {
   const token = getToken()
@@ -57,6 +59,17 @@ export default function Relays() {
   const [direction, setDirection] = useState<AdminRelay['direction']>('bidirectional')
   const [requiresOptIn, setRequiresOptIn] = useState(false)
   const [saving, setSaving] = useState(false)
+  // `null` until the server has said, so the form does not flash.
+  const [allowed, setAllowed] = useState<boolean | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    void relaysAllowed().then((a) => {
+      if (!cancelled) setAllowed(a)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const load = () => {
     if (!token) return
@@ -103,10 +116,15 @@ export default function Relays() {
           {t({ id: 'eunha.admin.relays.limited_federation_mode', defaultMessage: 'This server is in limited federation mode, which requires signed fetches, so relays do not work here. They are kept for when the mode is turned off.' })}
         </LimitedFederationNote>
       )}
+      {allowed === false && (
+        <LimitedFederationNote className="mb-3">
+          {t({ id: 'eunha.admin.relays.turned_off', defaultMessage: 'Whoever runs this server has turned relays off, so none can be added or enabled. A relay that is already enabled keeps working until you disable or delete it. To use relays, ask them to turn relays on.' })}
+        </LimitedFederationNote>
+      )}
       <p className="text-muted-foreground mb-3 text-sm">
         {t({ id: 'eunha.admin.relays.a_federation_relay_is_an_intermediary', defaultMessage: 'A federation relay is an intermediary server that exchanges large volumes of public posts between servers that subscribe and publish to it. It can help small and medium servers discover content from the fediverse. Relays do not work while the server requires signed fetches.' })}
       </p>
-      <form onSubmit={add} className="mb-4 space-y-3">
+      {allowed && <form onSubmit={add} className="mb-4 space-y-3">
         <div className="space-y-1">
           <Label htmlFor="relay-acct">{t({ id: 'mastodon.simple_form.labels.relay.acct', defaultMessage: 'Handle of the relay' })}</Label>
           <Input
@@ -148,7 +166,7 @@ export default function Relays() {
         <Button type="submit" disabled={saving || !acct.trim()}>
           {t({ id: 'mastodon.admin.relays.save_and_enable', defaultMessage: 'Save and enable' })}
         </Button>
-      </form>
+      </form>}
       <AdminError error={error} />
       {relays === null && !error && <RowsSkeleton action />}
       {relays?.length === 0 && (
@@ -172,9 +190,11 @@ export default function Relays() {
               </p>
             </div>
             <Badge variant={relay.enabled ? 'default' : 'outline'}>{STATES[relay.state]}</Badge>
-            <Button size="xs" variant="outline" onClick={() => void toggle(relay)}>
-              {relay.state === 'idle' || relay.state === 'rejected' ? t({ id: 'mastodon.admin.relays.enable', defaultMessage: 'Enable' }) : t({ id: 'mastodon.admin.relays.disable', defaultMessage: 'Disable' })}
-            </Button>
+            {(allowed || relay.state === 'pending' || relay.state === 'accepted') && (
+              <Button size="xs" variant="outline" onClick={() => void toggle(relay)}>
+                {relay.state === 'idle' || relay.state === 'rejected' ? t({ id: 'mastodon.admin.relays.enable', defaultMessage: 'Enable' }) : t({ id: 'mastodon.admin.relays.disable', defaultMessage: 'Disable' })}
+              </Button>
+            )}
             <ConfirmButton
               size="xs"
               title={t({ id: 'eunha.admin.relays.delete_this_relay', defaultMessage: 'Delete this relay?' })}

@@ -326,3 +326,42 @@ test.describe('in Korean', () => {
     await expect(page.getByText('Everyone')).toHaveCount(0)
   })
 })
+
+const MANAGE_FEDERATION = 1 << 5
+
+const relay = {
+  id: '1',
+  uri: 'https://relay.invalid/actor',
+  inbox_url: 'https://relay.invalid/inbox',
+  account_id: '9',
+  display_name: 'On relay',
+  direction: 'bidirectional',
+  requires_opt_in: false,
+  state: 'accepted',
+  enabled: true,
+  follow_activity_id: null,
+  created_at: '2026-01-01T00:00:00.000Z',
+  updated_at: '2026-01-01T00:00:00.000Z',
+}
+
+// `[instance] relays = false`, which the server says as `relays: false`.
+for (const off of [false, true]) {
+  test(`relays turned ${off ? 'off can only be disabled and deleted' : 'on can be added and enabled'}`, async ({ page }) => {
+    await signIn(page, MANAGE_FEDERATION)
+    await page.route('**/api/eunha/v1/instance', (r) =>
+      r.fulfill({ json: { hosting_provider: null, background: null, ...(off ? { relays: false } : {}) } }),
+    )
+    await page.route('**/api/v1/admin/relays', (r) =>
+      r.fulfill({
+        json: [relay, { ...relay, id: '2', uri: 'https://idle.invalid/actor', display_name: 'Idle relay', state: 'idle', enabled: false }],
+      }),
+    )
+    await page.goto('/admin/relays')
+    await expect(page.getByText('On relay', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Disable', exact: true })).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(2)
+    await expect(page.getByText('has turned relays off')).toHaveCount(off ? 1 : 0)
+    await expect(page.getByLabel('Handle of the relay')).toHaveCount(off ? 0 : 1)
+    await expect(page.getByRole('button', { name: 'Enable', exact: true })).toHaveCount(off ? 0 : 1)
+  })
+}

@@ -449,6 +449,7 @@
   "eunha.admin.relays.rejected_by_relay": "릴레이가 거부함",
   "eunha.admin.relays.relay_added_it_is_enabled_once": "릴레이를 추가했습니다. 릴레이가 승인하면 활성화됩니다.",
   "eunha.admin.relays.relay_deleted": "릴레이를 삭제했습니다.",
+  "eunha.admin.relays.turned_off": "이 서버를 운영하는 쪽에서 릴레이를 꺼 두어 릴레이를 추가하거나 활성화할 수 없습니다. 이미 활성화된 릴레이는 비활성화하거나 삭제할 때까지 계속 작동합니다. 릴레이를 사용하려면 운영하는 쪽에 요청하세요.",
   "eunha.admin.relays.waiting_for_relay_s_approval": "릴레이의 승인을 기다리는 중",
   "eunha.admin.report_detail.account_details": "계정 정보",
   "eunha.admin.report_detail.add_note_and_reopen": "메모를 남기고 다시 열기",

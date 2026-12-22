@@ -83,6 +83,19 @@ async fn authorize(state: &AppState, auth: &AuthenticatedUser, write: bool) -> A
     super::require_permission(state, auth.account_id, flag::MANAGE_FEDERATION).await
 }
 
+/// Refused while the instance's configuration turns relays off
+/// (`[instance] relays = false`), eunha's own setting. What is already
+/// enabled can still be disabled and deleted.
+fn require_relays(state: &AppState) -> AppResult<()> {
+    if state.instance.relays {
+        Ok(())
+    } else {
+        Err(AppError::ForbiddenMsg(
+            "Relays are turned off on this server".into(),
+        ))
+    }
+}
+
 async fn find(state: &AppState, id: i64) -> AppResult<Row> {
     sqlx::query_as!(
         Row,
@@ -143,6 +156,7 @@ pub async fn create_admin_relay(
     Params(form): Params<RelayForm>,
 ) -> AppResult<Json<AdminRelay>> {
     authorize(&state, &auth, true).await?;
+    require_relays(&state)?;
     // `normalizes :acct, with: ->(str) { str.strip.gsub(/\A@/, '') }`.
     let acct = form.acct.unwrap_or_default();
     let acct = acct.trim();
@@ -248,6 +262,7 @@ pub async fn enable_admin_relay(
 ) -> AppResult<Json<AdminRelay>> {
     let row = find(&state, id).await?;
     authorize(&state, &auth, true).await?;
+    require_relays(&state)?;
     relays::enable(&state, id).await?;
     action_log::log(
         &state.db,
