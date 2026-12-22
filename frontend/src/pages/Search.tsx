@@ -165,7 +165,7 @@ export default function Search() {
         ...all.filter((step) => step.key !== 'elsewhere'),
         {
           key: 'elsewhere',
-          label: t({ id: 'eunha.search.searching_the_fediverse', defaultMessage: 'Searching across the fediverse' }),
+          label: t({ id: 'eunha.search.searching_other_servers', defaultMessage: 'Searching other servers too' }),
           state: 'running',
         },
       ])

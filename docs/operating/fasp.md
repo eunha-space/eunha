@@ -206,7 +206,7 @@ The web client's search page sends its people, hashtag and post searches side
 by side. Only the people search may start the refresh: the others carry
 `Mastodon-Async-Refresh-Id`, so that whichever arrives first, it is the account
 search that asks the providers. While signed in, the page then shows
-*Searching across the fediverse* and asks after the refresh as often as its
+*Searching other servers too* and asks after the refresh as often as its
 header says, for up to 30 seconds. When it finishes having fetched accounts, the
 page searches for people again, naming the refresh so the providers are not
 asked twice, and adds the accounts it finds. A search for `@name` is not

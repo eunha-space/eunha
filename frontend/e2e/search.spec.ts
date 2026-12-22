@@ -300,7 +300,7 @@ test('search follows up on what the discovery providers find', async ({ page }) 
 
   await page.goto('/search?q=carol')
   const progress = page.getByRole('list', { name: 'Search progress' })
-  await expect(progress.getByText('Searching across the fediverse · 1 found')).toBeVisible()
+  await expect(progress.getByText('Searching other servers too · 1 found')).toBeVisible()
   await expect(page.getByText('carol@far.example').first()).toBeVisible()
   // Only the account search may ask the providers.
   expect(besides.length).toBeGreaterThan(0)
