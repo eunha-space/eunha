@@ -138,9 +138,6 @@ pub async fn recount_follows(db: &PgPool, account_id: i64) -> sqlx::Result<()> {
 ///   distributable?` — a followers-only or direct reply leaves it alone, or the
 ///   number visible to everyone would announce that someone replied privately.
 ///
-/// A server-only post (`crate::server_only`) is as a direct message here:
-/// other servers read the count, and are not to know of it.
-///
 /// `created_at` advances `last_status_at`, which only ever moves forward.
 ///
 /// Call once, after the status row is committed, and only when the row was
@@ -151,9 +148,8 @@ pub async fn on_status_created(
     visibility: i32,
     in_reply_to_id: Option<i64>,
     created_at: chrono::NaiveDateTime,
-    server_only: bool,
 ) -> sqlx::Result<()> {
-    if server_only || !vis::counted(visibility) {
+    if !vis::counted(visibility) {
         return Ok(());
     }
 
@@ -206,9 +202,8 @@ pub async fn on_status_destroyed(
     visibility: i32,
     reblog_of_id: Option<i64>,
     in_reply_to_id: Option<i64>,
-    server_only: bool,
 ) -> sqlx::Result<()> {
-    if server_only || !vis::counted(visibility) {
+    if !vis::counted(visibility) {
         return Ok(());
     }
 

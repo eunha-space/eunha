@@ -552,7 +552,6 @@ async fn create_locked(
         visibility,
         in_reply_to_id,
         created_at,
-        false,
     )
     .await
     {

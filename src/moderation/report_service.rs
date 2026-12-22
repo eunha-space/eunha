@@ -374,14 +374,6 @@ async fn forward_report(
         .fetch_one(&state.db)
         .await?;
     let domain = &state.instance.web_domain();
-    // A server-only post (`crate::server_only`) is not named to another server.
-    let server_only = crate::server_only::among(&state.db, status_ids).await?;
-    let status_ids: Vec<i64> = status_ids
-        .iter()
-        .copied()
-        .filter(|id| !server_only.contains(id))
-        .collect();
-    let status_ids = status_ids.as_slice();
     let mut object = vec![json!(target.stored_uri().unwrap_or_default())];
     let statuses = sqlx::query!(
         r#"SELECT s.id, s.uri, a.domain, a.id AS account_id, a.id_scheme, a.username

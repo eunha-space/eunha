@@ -130,9 +130,7 @@ pub async fn recount_account(db: &sqlx::PgPool, account_id: i64) -> sqlx::Result
              SELECT (SELECT count(*) FROM follows WHERE account_id = $1) AS following,
                     (SELECT count(*) FROM follows WHERE target_account_id = $1) AS followers,
                     (SELECT count(*) FROM statuses
-                     WHERE account_id = $1 AND deleted_at IS NULL AND visibility <> 3
-                       AND NOT EXISTS (SELECT 1 FROM eunha.server_only_statuses o
-                                       WHERE o.status_id = statuses.id))
+                     WHERE account_id = $1 AND deleted_at IS NULL AND visibility <> 3)
                       AS statuses
            ), updated AS (
              UPDATE account_stats s

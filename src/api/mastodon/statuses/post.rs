@@ -125,11 +125,6 @@ pub async fn post_status(
         if !errors.is_empty() {
             return Err(AppError::Unprocessable("Record invalid".into()));
         }
-        // Settled now rather than when it is published, when what it answers
-        // may be gone or the default changed; one so settled is
-        // followers-only then too, whatever the default is by then.
-        let defaults = crate::api::mastodon::accounts::user_defaults(&state, account.id).await;
-        let audience = audience(&state, &account, &form, &defaults, quoted.as_ref()).await?;
         let now = chrono::Utc::now().naive_utc();
         if scheduled_at <= now + chrono::Duration::minutes(5) {
             return Err(AppError::Unprocessable(
@@ -170,13 +165,9 @@ pub async fn post_status(
         // `scheduled_options`: the options as the controller passed them —
         // so a spoiler never given stays `null` — and the publishing worker
         // promotes a lone spoiler to the text as posting now would.
-        let mut params = serde_json::json!({
+        let params = serde_json::json!({
             "text": form.status,
-            "visibility": if audience.server_only {
-                Some(audience.visibility.as_str())
-            } else {
-                form.visibility.as_deref()
-            },
+            "visibility": form.visibility,
             "spoiler_text": form.spoiler_text,
             "sensitive": form.sensitive,
             "language": form.language,
@@ -200,12 +191,6 @@ pub async fn post_status(
             "idempotency": null,
             "with_rate_limit": false,
         });
-        // eunha's (`crate::server_only`), and shown only on such a post, as
-        // on one already published; `publish_due_statuses` reads its absence
-        // as settled too.
-        if audience.server_only {
-            params["local_only"] = true.into();
-        }
         // `scheduled_statuses.create!(media_attachments: @media, …)` in one
         // transaction: the uploads are the scheduled status's until it is
         // published, and `REST::ScheduledStatusSerializer` shows them.
@@ -367,12 +352,30 @@ pub(crate) async fn process_status(
         .as_ref()
         .map(|p| (prepare_poll_options(&p.options), p.expires_in));
 
+    // Reject an unrecognized visibility rather than silently coercing it (the
+    // fallback maps unknown strings to `direct`, which would turn a typo into a
+    // DM). Mastodon only accepts these client-settable visibilities.
+    if let Some(v) = form.visibility.as_deref() {
+        if !matches!(v, "public" | "unlisted" | "private" | "direct") {
+            return Err(AppError::Unprocessable(format!(
+                "Validation failed: Visibility is not included in the list: {v}"
+            ))
+            .into());
+        }
+    }
+
     // Fall back to the user's stored posting defaults when the form omits them.
     let defaults = crate::api::mastodon::accounts::user_defaults(&state, account.id).await;
-    let Audience {
-        visibility,
-        server_only,
-    } = audience(&state, account, form, &defaults, quoted.as_ref()).await?;
+    let mut visibility = form
+        .visibility
+        .as_deref()
+        .map(str::to_owned)
+        .unwrap_or(defaults.privacy);
+    // A silenced account cannot post publicly: Mastodon downgrades public to
+    // unlisted so the post stays out of public and federated timelines.
+    if visibility == "public" && account.silenced_at.is_some() {
+        visibility = "unlisted".to_string();
+    }
     // Mastodon forces sensitive when a content warning is present
     // (PostStatusService: `sensitive || spoiler_text.present?`).
     let sensitive = form.sensitive.unwrap_or(defaults.sensitive) || spoiler_was_present;
@@ -401,8 +404,18 @@ pub(crate) async fn process_status(
         (None, None)
     };
 
+    // Quoting a followers-only post forces the quote down to followers-only,
+    // so the quoted content is never exposed to a wider audience than the
+    // original (Mastodon PostStatusService#preprocess_attributes).
     let quoted_author_id = quoted.as_ref().map(|q| q.account_id);
     let quote_of_id = quoted.as_ref().map(|q| q.id);
+    if quoted
+        .as_ref()
+        .is_some_and(|q| q.visibility == crate::db::models::vis::PRIVATE)
+        && matches!(visibility.as_str(), "public" | "unlisted")
+    {
+        visibility = "private".to_string();
+    }
 
     let hashtags = extract_hashtags(&text);
     let mention_handles = extract_mention_handles(&text);
@@ -502,9 +515,6 @@ pub(crate) async fn process_status(
         0
     };
     crate::rate_limit::record(&state, account.id, crate::rate_limit::STATUSES).await?;
-    // Marked server-only in the same transaction, so that no other server can
-    // read it in between.
-    let mut tx = state.db.begin().await?;
     let status = sqlx::query_as!(
         DbStatus,
         r#"INSERT INTO statuses
@@ -534,12 +544,8 @@ pub(crate) async fn process_status(
         human_url,
         &parsed_media_ids,
     )
-    .fetch_one(&mut *tx)
+    .fetch_one(&state.db)
     .await?;
-    if server_only {
-        crate::server_only::mark(&mut tx, &status).await?;
-    }
-    tx.commit().await?;
 
     // `attach_quote!`: `Quote.create(quoted_status:, status:)`, accepted at
     // once when the quoted post is ours (the policy was checked above); a
@@ -565,7 +571,7 @@ pub(crate) async fn process_status(
         let allowed = policy.is_some_and(|p| p != ForAccount::Denied)
             && (visibility_int != crate::db::models::vis::PRIVATE
                 || quoted.account_id == account.id);
-        let activity_uri = (quoted_is_remote && allowed && !server_only).then(|| {
+        let activity_uri = (quoted_is_remote && allowed).then(|| {
             format!(
                 "{}/quote_requests/{}",
                 crate::federation::tag::account_uri_of(state.instance.web_domain(), account),
@@ -619,7 +625,6 @@ pub(crate) async fn process_status(
         visibility_int,
         in_reply_to_id,
         status.created_at,
-        server_only,
     )
     .await
     {
@@ -731,15 +736,13 @@ pub(crate) async fn process_status(
     // Fan-out to follower feeds and list feeds in background (non-blocking)
     crate::feed::distribute_later(&state, status.id).await;
 
-    // Federate outgoing statuses to remote inboxes, but never a server-only one
-    if !server_only
-        && matches!(
-            visibility.as_str(),
-            "public" | "unlisted" | "private" | "direct"
-        )
-        && crate::federation::keypair::has_signing_key(&state, account.id)
-            .await
-            .unwrap_or(false)
+    // Federate outgoing statuses to remote inboxes
+    if matches!(
+        visibility.as_str(),
+        "public" | "unlisted" | "private" | "direct"
+    ) && crate::federation::keypair::has_signing_key(&state, account.id)
+        .await
+        .unwrap_or(false)
     {
         let domain = &state.instance.web_domain();
         let actor_url = crate::federation::tag::account_uri_of(domain, account);
@@ -866,79 +869,6 @@ pub(crate) async fn process_status(
     .await;
     crate::fasp::events::status_created(&state, status.id).await;
     Ok(status)
-}
-
-/// Who a post is for.
-struct Audience {
-    visibility: String,
-    /// For the author's local followers alone (`crate::server_only`), which
-    /// only a followers-only post is.
-    server_only: bool,
-}
-
-/// `preprocess_attributes!`'s visibility, and whether the post is
-/// server-only: a followers-only one is when `local_only` says so and, when it
-/// says nothing, if the author's default does or the post answers a
-/// server-only one. One that quotes a server-only post always is.
-async fn audience(
-    state: &AppState,
-    account: &Account,
-    form: &PostStatusForm,
-    defaults: &crate::api::mastodon::accounts::UserDefaults,
-    quoted: Option<&DbStatus>,
-) -> AppResult<Audience> {
-    // Reject an unrecognized visibility rather than silently coercing it (the
-    // fallback maps unknown strings to `direct`, which would turn a typo into a
-    // DM). Mastodon only accepts these client-settable visibilities.
-    if let Some(v) = form.visibility.as_deref() {
-        if !matches!(v, "public" | "unlisted" | "private" | "direct") {
-            return Err(AppError::Unprocessable(format!(
-                "Validation failed: Visibility is not included in the list: {v}"
-            )));
-        }
-    }
-    let mut visibility = match (form.visibility.as_deref(), form.local_only) {
-        // Refused rather than narrowed: whoever asked for both meant one.
-        (Some(v), Some(true)) if v != "private" => {
-            return Err(AppError::Unprocessable(
-                "Validation failed: Only a followers-only post can stay on this server".into(),
-            ));
-        }
-        (_, Some(true)) => "private".to_owned(),
-        (Some(v), _) => v.to_owned(),
-        (None, _) => defaults.privacy.clone(),
-    };
-    // A silenced account cannot post publicly: Mastodon downgrades public to
-    // unlisted so the post stays out of public and federated timelines.
-    if visibility == "public" && account.silenced_at.is_some() {
-        visibility = "unlisted".to_string();
-    }
-    // Quoting a followers-only post forces the quote down to followers-only,
-    // so the quoted content is never exposed to a wider audience than the
-    // original (Mastodon PostStatusService#preprocess_attributes).
-    if quoted.is_some_and(|q| q.visibility == crate::db::models::vis::PRIVATE)
-        && matches!(visibility.as_str(), "public" | "unlisted")
-    {
-        visibility = "private".to_string();
-    }
-    if visibility != "private" {
-        return Ok(Audience {
-            visibility,
-            server_only: false,
-        });
-    }
-    let parent = form
-        .in_reply_to_id
-        .as_deref()
-        .and_then(|id| id.trim().parse::<i64>().ok());
-    let quoted = quoted.map(|q| q.id);
-    let named: Vec<i64> = parent.into_iter().chain(quoted).collect();
-    let named = crate::server_only::among(&state.db, &named).await?;
-    let is = |id: Option<i64>| id.is_some_and(|id| named.contains(&id));
-    Ok(Audience {
-        visibility,
-        server_only: is(quoted) || form.local_only.unwrap_or(defaults.local_only || is(parent)),
-    })
 }
 
 /// `set_quoted_status`: `Status.find(quoted_status_id)&.proper`, then

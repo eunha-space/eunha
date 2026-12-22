@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Newspaper, Search } from 'lucide-react'
+import { Newspaper } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import {
@@ -12,7 +12,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog.tsx'
-import { Switch } from '@/components/ui/switch.tsx'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -63,53 +62,17 @@ export function audience(
   return out
 }
 
-// A menu row carrying a switch rather than a checkmark — the shape 5.0 gives
-// the two settings that qualify a public post. The menu stays open, because
-// these are adjustments to a choice already made rather than the choice.
-function SwitchItem({
-  icon,
-  label,
-  checked,
-  disabled,
-  onChange,
-}: {
-  icon: React.ReactNode
-  label: string
-  checked: boolean
-  disabled?: boolean
-  onChange: (on: boolean) => void
-}) {
-  return (
-    <DropdownMenuItem
-      closeOnClick={false}
-      disabled={disabled}
-      onClick={() => !disabled && onChange(!checked)}
-      className="gap-2 py-2"
-    >
-      {icon}
-      <span className="flex-1 pr-2 text-xs leading-snug">{label}</span>
-      <Switch size="sm" checked={checked} disabled={disabled} tabIndex={-1} />
-    </DropdownMenuItem>
-  )
-}
-
 function Trigger({
   visibility,
-  serverOnly,
   people,
   replyTo,
 }: {
   visibility: Visibility
-  serverOnly: boolean
   people: string[]
   replyTo: mastodon.v1.Status | null | undefined
 }) {
   if (visibility === 'public') return <>{t({ id: 'privacy.public.short', defaultMessage: 'Public' })}</>
   if (visibility === 'unlisted') return <>{t({ id: 'privacy.unlisted.short', defaultMessage: 'Quiet public' })}</>
-
-  if (visibility === 'private' && serverOnly) {
-    return <>{t({ id: 'eunha.visibility.followers_here', defaultMessage: 'Followers on this server only' })}</>
-  }
 
   // A reply names the account replied to by display name, because that account
   // is in hand; a handle typed into the box is only ever a handle.
@@ -146,38 +109,28 @@ function Trigger({
 
 export function ComposeAudience({
   visibility,
-  serverOnly,
-  serverOnlyRequired,
   onVisibilityChange,
   text,
   replyTo,
   meAcct,
   defaultVisibility,
-  defaultServerOnly,
   disabled,
 }: {
   visibility: Visibility
-  // Of a followers-only post: whether it stays on this server.
-  serverOnly: boolean
-  // It quotes a post that does, so it can be nothing else.
-  serverOnlyRequired?: boolean
-  onVisibilityChange: (v: Visibility, serverOnly?: boolean) => void
+  onVisibilityChange: (v: Visibility) => void
   text: string
   replyTo?: mastodon.v1.Status | null
   meAcct: string | null
   defaultVisibility: Visibility
-  defaultServerOnly: boolean
   disabled?: boolean
 }) {
   const [confirmingPost, setConfirmingPost] = useState(false)
   const people = audience(text, replyTo, meAcct)
   const isMessage = visibility === 'direct'
-  const isFollowers = visibility === 'private'
-
-  // "Public" and "quiet public" are one choice plus a switch. Unchecking
-  // discoverability is the only way to reach `unlisted`, which is what upstream
-  // means by taking quiet public out of the visibility list.
-  const setDiscoverable = (on: boolean) => onVisibilityChange(on ? 'public' : 'unlisted')
+  // Quiet public is not offered for a new post, only where it already applies:
+  // answering a quiet public post, or by the account's own default.
+  const offersQuiet =
+    visibility === 'unlisted' || replyTo?.visibility === 'unlisted' || defaultVisibility === 'unlisted'
 
   return (
     <>
@@ -189,7 +142,7 @@ export function ComposeAudience({
           className="bg-muted hover:bg-muted/70 data-[popup-open]:bg-foreground data-[popup-open]:text-background flex max-w-[16rem] items-center gap-1 rounded-full px-3 py-1 text-xs font-medium disabled:opacity-50"
         >
           <span className="truncate">
-            <Trigger visibility={visibility} serverOnly={serverOnly} people={people} replyTo={replyTo} />
+            <Trigger visibility={visibility} people={people} replyTo={replyTo} />
           </span>
         </DropdownMenuTrigger>
 
@@ -208,37 +161,24 @@ export function ComposeAudience({
               </DropdownMenuItem>
             </>
           ) : (
-            <>
-              <DropdownMenuRadioGroup
-                value={!isFollowers ? 'public' : serverOnly ? 'server' : 'private'}
-                onValueChange={(v) =>
-                  onVisibilityChange(v === 'public' ? 'public' : 'private', v === 'server')
-                }
-              >
-                <DropdownMenuLabel>{t({ id: 'compose.visibility.title', defaultMessage: 'Visibility' })}</DropdownMenuLabel>
-                <DropdownMenuRadioItem value="public" disabled={serverOnlyRequired} className={leadingCheck}>{t({ id: 'privacy.public.short', defaultMessage: 'Public' })}</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="private" disabled={serverOnlyRequired} className={leadingCheck}>{t({ id: 'account.followers', defaultMessage: 'Followers' })}</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="server" className={leadingCheck}>
+            <DropdownMenuRadioGroup
+              value={visibility}
+              onValueChange={(v) => onVisibilityChange(v as Visibility)}
+            >
+              <DropdownMenuLabel>{t({ id: 'compose.visibility.title', defaultMessage: 'Visibility' })}</DropdownMenuLabel>
+              <DropdownMenuRadioItem value="public" className={leadingCheck}>{t({ id: 'privacy.public.short', defaultMessage: 'Public' })}</DropdownMenuRadioItem>
+              {offersQuiet && (
+                <DropdownMenuRadioItem value="unlisted" className={leadingCheck}>
                   <span className="flex flex-col">
-                    {t({ id: 'eunha.visibility.followers_here', defaultMessage: 'Followers on this server only' })}
+                    {t({ id: 'privacy.unlisted.short', defaultMessage: 'Quiet public' })}
                     <span className="text-muted-foreground text-xs">
-                      {t({ id: 'eunha.compose_audience.never_sent', defaultMessage: 'Never sent to another server. Followers elsewhere will not see it.' })}
+                      {t({ id: 'eunha.compose_audience.quiet_public_hint', defaultMessage: 'Anyone can see it, but it stays out of public feeds and search.' })}
                     </span>
                   </span>
                 </DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-
-              <DropdownMenuSeparator />
-
-              {/* Discoverability is fixed off for followers-only posts. */}
-              <SwitchItem
-                icon={<Search />}
-                label={t({ id: 'eunha.compose_audience.discoverable_in_public_feeds_search_results', defaultMessage: 'Discoverable in public feeds & search results' })}
-                checked={visibility === 'public'}
-                disabled={isFollowers}
-                onChange={setDiscoverable}
-              />
-            </>
+              )}
+              <DropdownMenuRadioItem value="private" className={leadingCheck}>{t({ id: 'account.followers', defaultMessage: 'Followers' })}</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -262,7 +202,6 @@ export function ComposeAudience({
                 // to public, which the dialog's own wording promises.
                 onVisibilityChange(
                   defaultVisibility === 'direct' ? 'public' : defaultVisibility,
-                  defaultServerOnly,
                 )
                 setConfirmingPost(false)
               }}

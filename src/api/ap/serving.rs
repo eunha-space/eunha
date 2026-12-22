@@ -1514,8 +1514,6 @@ async fn outbox_page(ctx: &Ctx, account_id: i64, cursor: Option<&str>) -> AppRes
         r#"SELECT s.id, s.reblog_of_id, s.visibility, s.created_at
            FROM statuses s
            WHERE s.account_id = $1 AND s.deleted_at IS NULL
-             AND NOT EXISTS (SELECT 1 FROM eunha.server_only_statuses o
-                             WHERE o.status_id IN (s.id, s.reblog_of_id))
              AND (s.visibility IN (0, 1) /* distributable_visibility */
                   OR ($2::bigint IS NOT NULL
                       AND ((s.visibility = 2 AND EXISTS (SELECT 1 FROM follows
@@ -1834,8 +1832,7 @@ async fn relation_guard(ctx: &Ctx, scheme: Scheme, values: &Values) -> AppResult
 
 /// An account's pinned statuses, newest pin first, in one document
 /// (`ActivityPub::CollectionsController` on `featured`): a public or
-/// unlisted one embedded as its Note, any other named by its URI, and a
-/// server-only one (`crate::server_only`) not at all.
+/// unlisted one embedded as its Note, any other named by its URI.
 fn featured(scheme: Scheme) -> Collection<AppState> {
     Collection::new(
         move |ctx: Ctx, identifier: String, _: Option<String>| async move {
@@ -1857,8 +1854,6 @@ fn featured(scheme: Scheme) -> Collection<AppState> {
                 r#"SELECT s.id, s.visibility
                    FROM status_pins p JOIN statuses s ON s.id = p.status_id
                    WHERE p.account_id = $1 AND s.deleted_at IS NULL
-                     AND NOT EXISTS (SELECT 1 FROM eunha.server_only_statuses o
-                                     WHERE o.status_id = s.id)
                    ORDER BY p.id DESC"#,
                 account.id,
             )

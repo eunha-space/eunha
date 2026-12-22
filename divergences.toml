@@ -2589,31 +2589,6 @@ since = "5.0.0-beta.1"
 reviewed_for = "5.0.4"
 
 [[divergence]]
-id = "server-only-posts"
-kind = "addition"
-summary = "A followers-only post can be kept on this server, for the author's local followers alone"
-mastodon = """
-Every post is delivered to the servers of whoever may see it, and given to \
-them when they ask."""
-eunha = """
-`local_only`, on a followers-only post or as the member's default \
-(`source[local_only]`), keeps the post, its edits, boosts, pins, poll tallies \
-and deletion from every other server, and out of the outbox, the featured \
-collection, the public counts, webhooks and forwarded reports. A post that \
-answers one does not say what it answers. The API shows it as `private`, with \
-`local_only: true`."""
-why = """
-What a server does with a followers-only post it was sent is up to whoever \
-runs it, whom the author has not chosen and may not know. An author who \
-trusts only their own server can now say so. Misskey, GoToSocial, glitch-soc \
-and Hometown have the same as a flag that goes with any visibility, and \
-`local_only` is the name the last three give it; here it goes with \
-followers-only alone."""
-evidence = "tests/integration/federation/server_only.rs"
-since = "5.0.0-rc.3"
-reviewed_for = "5.0.4"
-
-[[divergence]]
 id = "public-posts-quoted-without-approval"
 kind = "behaviour"
 summary = "Anyone may quote a public or unlisted post, and the quote is shown without its author's approval"
@@ -3904,5 +3879,26 @@ A busy relay fills an instance's queues and database with posts nobody there \
 asked for. Where a hosting service runs the instance, the administrator who \
 adds the relay is not who pays for that."""
 evidence = "tests/integration/c2s/server_admin/relays.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "quiet-public-not-offered"
+kind = "behaviour"
+summary = "The web client does not offer quiet public for a new post"
+mastodon = """
+The composer has a switch, \"Discoverable in public feeds & search results\", \
+that makes a public post quiet public (`unlisted`), and the posting defaults \
+page lists quiet public among the defaults."""
+eunha = """
+The composer offers Public and Followers. Quiet public is a third choice only \
+in a reply to a quiet public post, which starts at it, and for an account whose \
+default it already is; the posting defaults page lists it only for such an \
+account. The API takes and gives `unlisted` as Mastodon does."""
+why = """
+Someone coming from X has no idea of a public post that is kept out of public \
+feeds, and would have to learn one to write their first post. Whoever already \
+chose it, or answers someone who did, keeps it, and so do other apps."""
+evidence = "frontend/e2e/composer.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"

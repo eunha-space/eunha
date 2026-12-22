@@ -592,8 +592,6 @@ async fn try_remove_from_remote_reach(
 /// key, once its own removal has destroyed it or kept it.
 async fn destroy(state: &AppState, status: &Status, account: &Account) -> Result<()> {
     let id = status.id;
-    // Asked while there is a row to ask about.
-    let server_only = crate::server_only::is(&state.db, id).await?;
     if status.visibility == vis::DIRECT {
         unlink_from_conversations(state, status, account).await?;
     }
@@ -735,7 +733,6 @@ async fn destroy(state: &AppState, status: &Status, account: &Account) -> Result
         status.visibility,
         status.reblog_of_id,
         status.in_reply_to_id,
-        server_only,
     )
     .await
     {

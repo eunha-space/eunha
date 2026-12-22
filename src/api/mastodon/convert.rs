@@ -1118,7 +1118,6 @@ pub fn status_from_db_with_app(
         filtered,
         text: None,
         pleroma: None,
-        local_only: None,
     }
 }
 

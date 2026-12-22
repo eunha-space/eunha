@@ -346,9 +346,7 @@ Webhooks
 --------
 
 Rows in Mastodon's `webhooks` table are called as Mastodon calls them, when
-the webhook is enabled and subscribed to the event. None is told of a post
-[for followers on this server only](../mastodon/statuses#posts-for-followers-on-this-server-only).
-The events:
+the webhook is enabled and subscribed to the event:
 
 | Event              | When                                               |
 | ------------------ | -------------------------------------------------- |

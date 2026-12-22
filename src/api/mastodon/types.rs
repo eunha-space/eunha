@@ -115,10 +115,6 @@ pub struct AccountSource {
     pub hide_collections: Option<bool>,
     pub attribution_domains: Vec<String>,
     pub quote_policy: String,
-    /// eunha's: followers-only posts stay on this server by default
-    /// (`crate::server_only`); absent while they do not.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub local_only: bool,
 }
 
 /// `REST::CredentialAccountSerializer#state`: whether the user can use the
@@ -239,11 +235,6 @@ pub struct Status {
     /// (`crate::reactions`); absent while the post has none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pleroma: Option<crate::reactions::StatusPleroma>,
-    /// `true` for a post that stays on this server (`crate::server_only`),
-    /// under glitch-soc's name for it; absent for any other. Its
-    /// `visibility` is `private`, which every client knows.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub local_only: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]

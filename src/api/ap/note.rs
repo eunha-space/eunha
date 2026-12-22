@@ -139,43 +139,12 @@ impl NoteBundle {
     }
 }
 
-/// Whom a `Note` is written for.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Purpose {
-    /// Another server, which is never told of a server-only post
-    /// (`crate::server_only`).
-    Federation,
-    /// The author's own archive (`crate::portability::backup`).
-    Archive,
-}
-
 /// Build the AP `Note` for a local, non-reblog status. Returns `Ok(None)` if the
-/// status doesn't exist, is deleted, is remote, is a boost, or is server-only.
+/// status doesn't exist, is deleted, is remote, or is a boost.
 pub async fn build_note(
     state: &AppState,
     domain: &str,
     status_id: i64,
-) -> AppResult<Option<NoteBundle>> {
-    if crate::server_only::is(&state.db, status_id).await? {
-        return Ok(None);
-    }
-    build_note_for(state, domain, status_id, Purpose::Federation).await
-}
-
-/// Whether a `Note` for `purpose` must not name the post `named`.
-async fn unnamed(state: &AppState, purpose: Purpose, named: Option<i64>) -> AppResult<bool> {
-    Ok(match named {
-        Some(id) if purpose == Purpose::Federation => crate::server_only::is(&state.db, id).await?,
-        _ => false,
-    })
-}
-
-/// [`build_note`] for `purpose`; an archive's has server-only posts too.
-pub(crate) async fn build_note_for(
-    state: &AppState,
-    domain: &str,
-    status_id: i64,
-    purpose: Purpose,
 ) -> AppResult<Option<NoteBundle>> {
     let s = sqlx::query!(
         r#"SELECT s.id, s.account_id, s.text, s.spoiler_text, s.visibility,
@@ -228,12 +197,7 @@ pub(crate) async fn build_note_for(
     // that is not HTTP gives way to the post's `url`; otherwise
     // `TagManager#uri_for`, which names a local post by its account's
     // scheme, whatever its `uri` holds.
-    // A server-only one is not named.
-    let in_reply_to_id = match s.in_reply_to_id {
-        parent if unnamed(state, purpose, parent).await? => None,
-        parent => parent,
-    };
-    let in_reply_to: Option<String> = match in_reply_to_id {
+    let in_reply_to: Option<String> = match s.in_reply_to_id {
         None => None,
         Some(parent) => sqlx::query!(
             r#"SELECT t.id, t.uri, t.url, t.reblog_of_id,
@@ -455,14 +419,9 @@ pub(crate) async fn build_note_for(
 
     // ── Content + addressing ────────────────────────────────────────────────
     // `status_content_format`, with the quote fallback for the quoted post.
-    let quote_unnamed = unnamed(state, purpose, s.quoted_id).await?;
-    let quote_url = if quote_unnamed {
-        None
-    } else {
-        crate::api::mastodon::formatting::quote_fallback_urls(state, &[s.id])
-            .await
-            .remove(&s.id)
-    };
+    let quote_url = crate::api::mastodon::formatting::quote_fallback_urls(state, &[s.id])
+        .await
+        .remove(&s.id);
     let content = formatter::html_aware(
         &s.text,
         true,
@@ -556,7 +515,7 @@ pub(crate) async fn build_note_for(
     // `quote` whatever the quote's state (a Tombstone for a quoted post that
     // is gone), `_misskey_quote` and `quoteUri` for one that is there, and
     // `quoteAuthorization` once there is a stamp to name.
-    if let Some(quote_id) = s.quote_id.filter(|_| !quote_unnamed) {
+    if let Some(quote_id) = s.quote_id {
         // `TagManager#uri_for(object.quote.quoted_status)`: a local post's
         // computed under its author's id scheme, never its stored column; a
         // remote one's as it is stored.
@@ -605,7 +564,7 @@ pub(crate) async fn build_note_for(
 
     // `atomUri`, `inReplyToAtomUri`, `conversation`, `context`, and the
     // post's `replies`, `likes` and `shares`, which eunha serves.
-    for (key, value) in serializer_extras(state, domain, status_id, purpose).await? {
+    for (key, value) in serializer_extras(state, domain, status_id).await? {
         note[key] = value;
     }
 
@@ -636,7 +595,6 @@ pub async fn serializer_extras(
     state: &AppState,
     domain: &str,
     status_id: i64,
-    purpose: Purpose,
 ) -> AppResult<serde_json::Map<String, Value>> {
     let mut extras = serde_json::Map::new();
     let Some(s) = sqlx::query!(
@@ -668,11 +626,7 @@ pub async fn serializer_extras(
         .unwrap_or_else(|| unique_tag(domain, s.created_at, s.id, "Status"));
     extras.insert("atomUri".into(), json!(atom_uri));
     // A post without a `uri` is a local one, named by its tag.
-    let thread_id = match s.thread_id {
-        thread if unnamed(state, purpose, thread).await? => None,
-        thread => thread,
-    };
-    let in_reply_to_atom_uri = thread_id.map(|thread_id| {
+    let in_reply_to_atom_uri = s.thread_id.map(|thread_id| {
         s.thread_uri.clone().unwrap_or_else(|| {
             unique_tag(
                 domain,
@@ -693,12 +647,7 @@ pub async fn serializer_extras(
         _ => None,
     };
     let conversation_uri = s.conversation_uri.clone().filter(|u| !u.trim().is_empty());
-    // The context URL of a thread that a server-only post began names it.
-    let conversation_id = match s.conversation_id {
-        Some(_) if unnamed(state, purpose, s.parent_status_id).await? => None,
-        id => id,
-    };
-    let (conversation, context) = match conversation_id {
+    let (conversation, context) = match s.conversation_id {
         None => (None, None),
         Some(id) => {
             let conversation = conversation_uri

@@ -258,57 +258,57 @@ function PostingLanguageSettings({ token }: { token: string }) {
   )
 }
 
-type DefaultAudience = 'public' | 'unlisted' | 'private' | 'server'
+type DefaultAudience = 'public' | 'unlisted' | 'private'
 
 const DEFAULT_AUDIENCES: [DefaultAudience, MessageDescriptor][] = [
   ['public', defineMessage({ id: 'privacy.public.short', defaultMessage: 'Public' })],
   ['unlisted', defineMessage({ id: 'privacy.unlisted.short', defaultMessage: 'Quiet public' })],
   ['private', defineMessage({ id: 'account.followers', defaultMessage: 'Followers' })],
-  ['server', defineMessage({ id: 'eunha.visibility.followers_here', defaultMessage: 'Followers on this server only' })],
 ]
 
-function defaultAudienceOf(me: { source: object }): DefaultAudience {
-  const { privacy, localOnly } = me.source as { privacy?: string; localOnly?: unknown }
-  if (privacy === 'private') return localOnly === true ? 'server' : 'private'
-  return privacy === 'unlisted' ? 'unlisted' : 'public'
+function defaultAudienceOf(me: { source: { privacy?: string | null } }): DefaultAudience {
+  const { privacy } = me.source
+  return privacy === 'private' || privacy === 'unlisted' ? privacy : 'public'
 }
 
 /**
- * Mastodon's posting privacy, on its posting defaults page, with eunha's
- * choice of keeping followers-only posts on this server.
+ * Mastodon's posting privacy, on its posting defaults page. Quiet public is
+ * offered only to an account that already posts so, as the composer does.
  */
 function DefaultAudienceSettings({ token, onSaved }: { token: string; onSaved: () => void }) {
   const [audience, setAudience] = useState<DefaultAudience>()
+  // Whether it was quiet public when the page opened, so that a change can be
+  // taken back.
+  const [offersQuiet, setOffersQuiet] = useState(false)
   const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     let active = true
     getCurrentAccount(token).then((me) => {
-      if (active) setAudience(defaultAudienceOf(me))
+      if (!active) return
+      setAudience(defaultAudienceOf(me))
+      setOffersQuiet(defaultAudienceOf(me) === 'unlisted')
     }).catch(() => setFailed(true))
     return () => { active = false }
   }, [token])
 
   if (!audience) return failed ? null : <SectionSkeleton rows={1} />
 
+  const choices = DEFAULT_AUDIENCES.filter(([value]) => value !== 'unlisted' || offersQuiet)
   const title = t({ id: 'eunha.settings.who_can_see_your_posts', defaultMessage: 'Who can see new posts' })
   return (
     <section className="space-y-2 rounded-lg border p-4">
       <h2 className="font-semibold">{title}</h2>
       <Select
-        items={DEFAULT_AUDIENCES.map(([value, label]) => ({ value, label: t(label) }))}
+        items={choices.map(([value, label]) => ({ value, label: t(label) }))}
         value={audience}
         disabled={saving}
         onValueChange={async (value) => {
           if (typeof value !== 'string') return
           setSaving(true)
           try {
-            const me = await setDefaultAudience(
-              token,
-              value === 'server' ? 'private' : (value as Exclude<DefaultAudience, 'server'>),
-              value === 'server',
-            )
+            const me = await setDefaultAudience(token, value as DefaultAudience)
             setAudience(defaultAudienceOf(me))
             // The composer reads the default from the cached account.
             await loadMe(token, true)
@@ -325,16 +325,14 @@ function DefaultAudienceSettings({ token, onSaved }: { token: string; onSaved: (
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
-            {DEFAULT_AUDIENCES.map(([value, label]) => (
+            {choices.map(([value, label]) => (
               <SelectItem key={value} value={value}>{t(label)}</SelectItem>
             ))}
           </SelectGroup>
         </SelectContent>
       </Select>
       <p className="text-muted-foreground text-xs">
-        {audience === 'server'
-          ? t({ id: 'eunha.settings.server_only_hint', defaultMessage: 'Posts for followers on this server are never sent to another server. Followers elsewhere will not see them, and whoever runs this server still can.' })
-          : t({ id: 'eunha.settings.default_audience_hint', defaultMessage: 'You can choose again for each post.' })}
+        {t({ id: 'eunha.settings.default_audience_hint', defaultMessage: 'You can choose again for each post.' })}
       </p>
     </section>
   )

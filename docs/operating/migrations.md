@@ -326,3 +326,12 @@ WHERE replies_policy IN (0, 1);
 
 On a database that Mastodon ran before eunha, run it only for lists created
 after the switch to eunha (filter on `created_at`).
+
+
+The table migration 049 made
+----------------------------
+
+Migration 049 creates `eunha.server_only_statuses`, for followers-only posts
+kept on their own server, a feature withdrawn before it was released. Nothing
+reads or writes the table now. The migration stays because databases have
+applied it.

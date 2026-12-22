@@ -361,7 +361,7 @@ test('a followers-only quote is posted without asking', async ({ page }) => {
   await openPost(page, status('10', bob, { quote_approval: approval('automatic') }))
   await page.getByRole('menuitem', { name: 'Quote' }).click()
   await page.getByRole('button', { name: 'Who can see this' }).click()
-  await page.getByLabel('Visibility').getByRole('menuitemradio', { name: 'Followers', exact: true }).click()
+  await page.getByLabel('Visibility').getByRole('menuitemradio', { name: 'Followers' }).click()
   await page.keyboard.press('Escape')
   await page.getByPlaceholder('What would you like to say?').fill('for my followers')
   await page.getByRole('button', { name: 'Quote', exact: true }).click()

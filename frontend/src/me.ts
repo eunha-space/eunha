@@ -15,9 +15,6 @@ export interface MeAccount {
   acct: string
   defaultVisibility: mastodon.v1.StatusVisibility
   defaultSensitive?: boolean
-  // Whether a followers-only post stays on this server unless the composer
-  // says otherwise: eunha's `source[local_only]`.
-  defaultServerOnly?: boolean
   // Who may quote a new post unless the composer says otherwise: the
   // account's `source[quote_policy]`, Mastodon's `default_quote_policy`.
   defaultQuotePolicy?: QuotePolicy
@@ -56,7 +53,6 @@ function readCachedAccount(): MeAccount | null {
             ? parsed.defaultVisibility
             : 'public',
           defaultSensitive: parsed.defaultSensitive === true,
-          defaultServerOnly: parsed.defaultServerOnly === true,
           defaultQuotePolicy: isQuotePolicy(parsed.defaultQuotePolicy)
             ? parsed.defaultQuotePolicy
             : undefined,
@@ -101,10 +97,6 @@ export function getDefaultVisibility(): mastodon.v1.StatusVisibility {
   return cachedAccount?.defaultVisibility ?? 'public'
 }
 
-export function getDefaultServerOnly(): boolean {
-  return cachedAccount?.defaultServerOnly ?? false
-}
-
 export function getDefaultQuotePolicy(): QuotePolicy {
   return cachedAccount?.defaultQuotePolicy ?? 'public'
 }
@@ -125,7 +117,6 @@ export async function loadMe(token: string, fresh = false): Promise<MeAccount | 
       acct: me.acct,
       defaultVisibility: me.source.privacy ?? 'public',
       defaultSensitive: me.source.sensitive ?? false,
-      defaultServerOnly: (me.source as { localOnly?: unknown }).localOnly === true,
       // masto files `quote_policy` under the account rather than its source.
       defaultQuotePolicy: (() => {
         const policy = (me.source as unknown as { quotePolicy?: unknown }).quotePolicy

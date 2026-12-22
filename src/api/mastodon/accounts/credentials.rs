@@ -34,6 +34,8 @@ pub async fn verify_credentials(
     apply_account_stats(&state, &mut api_account, account.id).await;
 
     let d = user_defaults(&state, account.id).await;
+    let (default_privacy, default_sensitive, default_language, default_quote_policy) =
+        (d.privacy, d.sensitive, d.language, d.quote_policy);
 
     let follow_requests: i64 = sqlx::query_scalar!(
         r#"SELECT COUNT(*) FROM (
@@ -50,9 +52,9 @@ pub async fn verify_credentials(
     .unwrap_or(0);
 
     api_account.source = Some(crate::api::mastodon::types::AccountSource {
-        privacy: d.privacy,
-        sensitive: d.sensitive,
-        language: d.language,
+        privacy: default_privacy,
+        sensitive: default_sensitive,
+        language: default_language,
         note: account.note.clone(),
         fields: crate::api::mastodon::convert::fields_from_db(
             account.fields.as_ref().unwrap_or(&serde_json::json!([])),
@@ -63,8 +65,7 @@ pub async fn verify_credentials(
         indexable: account.indexable,
         hide_collections: account.hide_collections,
         attribution_domains: account.attribution_domains.clone().unwrap_or_default(),
-        quote_policy: d.quote_policy,
-        local_only: d.local_only,
+        quote_policy: default_quote_policy,
     });
 
     api_account.set_roles(fetch_account_roles(&state, account.id).await);
@@ -163,7 +164,6 @@ async fn do_update_credentials(
     let mut source_language: Option<Option<String>> = None;
     let mut source_hide_collections: Option<Option<bool>> = None;
     let mut source_quote_policy: Option<String> = None;
-    let mut source_local_only: Option<bool> = None;
     let mut indexable: Option<Option<bool>> = None;
     // A `source[privacy]` or `source[quote_policy]` that `UserSettings#[]=`
     // refuses, with its message.
@@ -245,10 +245,6 @@ async fn do_update_credentials(
                         "Invalid value for setting default_quote_policy: {v}"
                     ));
                 }
-            }
-            // eunha's (`crate::server_only`).
-            "source[local_only]" => {
-                source_local_only = Some(cast_bool(&part.text()).unwrap_or(false));
             }
             "indexable" | "source[indexable]" => {
                 indexable = Some(cast_bool(&part.text()));
@@ -414,8 +410,7 @@ async fn do_update_credentials(
         && (source_privacy.is_some()
             || source_sensitive.is_some()
             || source_language.is_some()
-            || source_quote_policy.is_some()
-            || source_local_only.is_some())
+            || source_quote_policy.is_some())
     {
         let mut settings = user_settings_json(state, auth.account_id).await;
         let obj = settings.as_object_mut().expect("settings json object");
@@ -439,9 +434,6 @@ async fn do_update_credentials(
         }
         if let Some(q) = &source_quote_policy {
             obj.insert("default_quote_policy".into(), serde_json::json!(q));
-        }
-        if let Some(on) = source_local_only {
-            obj.insert("default_local_only".into(), serde_json::json!(on));
         }
         let s = settings.to_string();
         sqlx::query!(
@@ -833,7 +825,6 @@ async fn build_credential_account_response(
         hide_collections: account.hide_collections,
         attribution_domains: account.attribution_domains.clone().unwrap_or_default(),
         quote_policy: defaults.quote_policy,
-        local_only: defaults.local_only,
     });
     api_account.state = crate::user_standing::UserStanding::of_account(&state.db, auth.account_id)
         .await?

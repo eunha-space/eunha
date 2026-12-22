@@ -511,10 +511,9 @@ async fn store_boost(state: &AppState, activity: &Value, announce: Announce<'_>)
     if let Some(boost_id) = inserted {
         // `set_conversation`: a boost starts a conversation of its own.
         crate::conversation::assign(&state.db, boost_id).await?;
-        if let Err(e) = crate::counters::on_status_created(
-            &state.db, booster_id, visibility, None, published, false,
-        )
-        .await
+        if let Err(e) =
+            crate::counters::on_status_created(&state.db, booster_id, visibility, None, published)
+                .await
         {
             tracing::error!(booster_id, error = %e, "failed to count a federated boost");
         }

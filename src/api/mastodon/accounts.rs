@@ -1715,9 +1715,6 @@ pub struct UserDefaults {
     pub sensitive: bool,
     pub language: Option<String>,
     pub quote_policy: String,
-    /// eunha's `default_local_only`: a followers-only post stays on this
-    /// server unless it says otherwise (`crate::server_only`).
-    pub local_only: bool,
 }
 
 /// `setting_default_privacy`, `setting_default_sensitive`,
@@ -1759,10 +1756,6 @@ pub async fn user_defaults(state: &AppState, account_id: i64) -> UserDefaults {
             .and_then(|v| v.as_str())
             .unwrap_or("public")
             .to_string(),
-        local_only: s
-            .get("default_local_only")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false),
     }
 }
 

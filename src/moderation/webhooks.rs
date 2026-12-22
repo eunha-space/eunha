@@ -187,36 +187,14 @@ async fn serialize(state: &AppState, object: Object) -> anyhow::Result<Option<Va
                 .map_err(|e| anyhow::anyhow!("{e:?}"))?;
             Some(serde_json::to_value(entity)?)
         }
-        // Without the server-only posts it may be about, as below.
-        Object::Report(id) => {
-            let Some(mut report) = admin::admin_report_entity(state, id)
-                .await
-                .map_err(|e| anyhow::anyhow!("{e:?}"))?
-            else {
-                return Ok(None);
-            };
-            let ids: Vec<i64> = report
-                .statuses
-                .iter()
-                .filter_map(|status| status.id.parse().ok())
-                .collect();
-            let server_only = crate::server_only::among(&state.db, &ids).await?;
-            report.statuses.retain(|status| {
-                status
-                    .id
-                    .parse()
-                    .is_ok_and(|id: i64| !server_only.contains(&id))
-            });
-            Some(serde_json::to_value(report)?)
-        }
+        Object::Report(id) => admin::admin_report_entity(state, id)
+            .await
+            .map_err(|e| anyhow::anyhow!("{e:?}"))?
+            .map(serde_json::to_value)
+            .transpose()?,
         // `Status.find(id)`, under the default scope: a discarded status is
-        // not found, and its event goes nowhere. A server-only one
-        // (`crate::server_only`) stays on this server, and a webhook's
-        // address is on another.
+        // not found, and its event goes nowhere.
         Object::Status(id) => {
-            if crate::server_only::is(&state.db, id).await? {
-                return Ok(None);
-            }
             let Some(status) = sqlx::query_as!(
                 crate::db::models::Status,
                 "SELECT
