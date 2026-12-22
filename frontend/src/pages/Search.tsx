@@ -295,10 +295,14 @@ export default function Search() {
                 {step.label}
                 {step.state === 'running' && '…'}
                 {step.state === 'done' &&
-                  (step.found ? t({ id: 'eunha.search.found', defaultMessage: ' · {found} found' }, { found: step.found }) : ' · nothing found')}
+                  ` · ${
+                    step.found
+                      ? t({ id: 'eunha.search.found', defaultMessage: '{found} found' }, { found: step.found })
+                      : t({ id: 'eunha.search.nothing_found', defaultMessage: 'nothing found' })
+                  }`}
                 {step.state === 'failed' &&
                   !(step.error instanceof MastoHttpError && step.error.statusCode === 401) &&
-                  ` · ${step.error instanceof Error ? step.error.message : 'failed'}`}
+                  ` · ${step.error instanceof Error ? step.error.message : t({ id: 'eunha.search.failed', defaultMessage: 'failed' })}`}
               </span>
             </li>
           ))}

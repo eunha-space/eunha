@@ -306,3 +306,19 @@ test('search follows up on what the discovery providers find', async ({ page }) 
   expect(besides.length).toBeGreaterThan(0)
   expect(besides.every((id) => id === 'none')).toBe(true)
 })
+
+test.describe('in Korean', () => {
+  test.use({ locale: 'ko-KR' })
+
+  test('search progress is translated, with nothing found and with something', async ({ page }) => {
+    await signedIn(page)
+    await page.route('**/api/v2/search**', (r) => {
+      const type = new URL(r.request().url()).searchParams.get('type')
+      return r.fulfill({ json: { accounts: [], hashtags: [], statuses: type === 'statuses' ? [remotePost] : [] } })
+    })
+    await page.goto('/search?q=bob')
+    const progress = page.getByRole('list', { name: '검색 진행 상황' })
+    await expect(progress.getByText('이 서버의 사람들 · 결과 없음')).toBeVisible()
+    await expect(progress.getByText(' · 1개 찾음')).toBeVisible()
+  })
+})
