@@ -49,6 +49,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog.tsx'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible.tsx'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -828,8 +829,8 @@ function DrawerAccounts({
   useEffect(() => ref.current?.scrollIntoView({ block: 'nearest' }), [])
   const others = getSavedAccounts().filter((saved) => saved.account.id !== account.id)
   return (
-    <div ref={ref} role="group" aria-label={t(messages.accountMenu)} className="drawer-accounts bg-muted/50 shrink-0 border-b">
-      <SidebarGroup className="min-h-0 overflow-hidden py-1">
+    <div ref={ref} role="group" aria-label={t(messages.accountMenu)} className="bg-muted/50 border-b">
+      <SidebarGroup className="py-1">
         {others.length > 0 && <SidebarGroupLabel>{t(messages.switchAccount)}</SidebarGroupLabel>}
         <SidebarMenu>
           {others.map(({ account: other }) => (
@@ -1192,7 +1193,13 @@ function MobileDrawer({
       </SidebarHeader>
       {token && <SidebarSeparator className={cn('bg-border shrink-0', accountsOpen ? 'mx-0' : 'mx-3 my-1')} />}
       <SidebarContent className="gap-0">
-        {token && account && accountsOpen && <DrawerAccounts account={account} onSignOut={signOutFromDrawer} />}
+        {token && account && (
+          <Collapsible open={accountsOpen} className="shrink-0">
+            <CollapsibleContent className="drawer-accounts">
+              <DrawerAccounts account={account} onSignOut={signOutFromDrawer} />
+            </CollapsibleContent>
+          </Collapsible>
+        )}
         {sections.map((part, index) => (
           <div key={index}>
             {index > 0 && <SidebarSeparator className="bg-border mx-3 my-1" />}

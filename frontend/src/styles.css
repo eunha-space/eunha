@@ -195,7 +195,9 @@
 /* `web.contrast: high`: secondary text darkened (or, on navy, lightened)
    until it is nearly the body's, and borders and fields drawn firmly enough
    to clear 3:1 against the page. */
-:root[data-contrast="high"] {
+/* `:not(.dark)` also puts this above the page colours an administrator chose,
+   whose `:root:not(.dark)` comes later in the head (src/site_look.rs). */
+:root[data-contrast="high"]:not(.dark) {
   --muted-foreground: oklch(0.30 0.045 263.2);
   --border: oklch(0.62 0.03 86.7);
   --input: oklch(0.50 0.03 86.7);
@@ -206,6 +208,7 @@
   --muted-foreground: oklch(0.90 0.02 260.3);
   --border: oklch(0.58 0.045 257.1);
   --input: oklch(0.68 0.045 257.1);
+  --sidebar-border: var(--border);
 }
 
 /* `web.reduce_motion`, and the system's own request for the same: nothing
@@ -301,6 +304,13 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* The interface in Korean breaks its lines between words, not between any
+     two syllables. What people wrote is broken by its own language instead
+     (`koreanBreaks` in lib/korean.ts). */
+  html:lang(ko) {
+    word-break: keep-all;
+    overflow-wrap: break-word;
   }
 }
 
@@ -784,21 +794,16 @@
 }
 
 /* The accounts opening in the phone's drawer (`DrawerAccounts`), pushing the
-   places down. */
+   places down, and closing the way they opened. */
 .drawer-accounts {
-  display: grid;
-  grid-template-rows: 1fr;
-  animation: drawer-accounts-open 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  height: var(--collapsible-panel-height);
+  overflow: hidden;
+  transition: height 180ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 180ms ease-out;
 }
 
-@keyframes drawer-accounts-open {
-  from { grid-template-rows: 0fr; opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .drawer-accounts {
-    animation: none;
-  }
+.drawer-accounts:is([data-starting-style], [data-ending-style]) {
+  height: 0;
+  opacity: 0;
 }
 
 /* `RefreshBar`: a 2px mint bar while the page reloads after its rail row is

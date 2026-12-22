@@ -279,7 +279,18 @@ test.describe('the phone navigation', () => {
     // The places are still there, once each.
     await expect(drawer.getByRole('link', { name: 'Settings' })).toHaveCount(1)
 
-    await toggle.click()
+    // They close as they opened, rather than vanishing.
+    const heights = await toggle.evaluate(async (button) => {
+      const panel = document.querySelector('.drawer-accounts')!
+      const seen = [panel.getBoundingClientRect().height]
+      ;(button as HTMLElement).click()
+      while (panel.isConnected && seen.length < 200) {
+        await new Promise(requestAnimationFrame)
+        if (panel.isConnected) seen.push(panel.getBoundingClientRect().height)
+      }
+      return seen
+    })
+    expect(heights.some((h) => h > 0 && h < heights[0])).toBe(true)
     await expect(accounts).toHaveCount(0)
 
     // Opened afresh, the drawer has them closed.

@@ -141,6 +141,10 @@ test('a Korean post breaks its lines between words, and long words still wrap', 
   await expect(texts).toHaveCount(2)
   await expect(texts.nth(0)).toHaveCSS('word-break', 'keep-all')
   await expect(texts.nth(1)).toHaveCSS('word-break', 'normal')
+  // The interface being in Korean does not keep Japanese whole.
+  await page.evaluate(() => { document.documentElement.lang = 'ko' })
+  await expect(page.locator('body')).toHaveCSS('word-break', 'keep-all')
+  await expect(texts.nth(1)).toHaveCSS('word-break', 'normal')
   // Each word of the first paragraph sits on one line.
   const split = await texts.nth(0).locator('p').first().evaluate((p) => {
     const node = p.firstChild as Text

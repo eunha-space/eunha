@@ -48,6 +48,8 @@ test('the account menu switches the interface language and saves it to the accou
   await expect(rail.getByRole('link', { name: '북마크' })).toBeVisible()
   await expect(rail.getByRole('button', { name: '새 게시물' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
+  // Its sentences break between words.
+  await expect(page.locator('body')).toHaveCSS('word-break', 'keep-all')
   expect(saved).toEqual([{ locale: 'ko' }])
 
   // A reload paints in it straight away, before the preferences answer.

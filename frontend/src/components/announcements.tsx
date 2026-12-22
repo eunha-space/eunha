@@ -22,6 +22,7 @@ import {
   type CarouselApi,
 } from '@/components/ui/carousel.tsx'
 import { localizeLinks } from '@/lib/content.ts'
+import { koreanBreaks } from '@/lib/korean.ts'
 import { cn } from '@/lib/utils.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
@@ -327,7 +328,7 @@ function AnnouncementItem({
         )}
       </p>
       <EmojiHtml
-        className="announcement-content rich-text mt-1 text-sm [&_a]:font-medium [&_a]:text-primary [&_a]:underline"
+        className={cn('announcement-content rich-text mt-1 text-sm [&_a]:font-medium [&_a]:text-primary [&_a]:underline', koreanBreaks(content))}
         html={content}
         emojis={announcement.emojis}
         onClick={onLinkClick}

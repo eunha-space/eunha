@@ -1,3 +1,5 @@
+import { koreanBreaks } from '@/lib/korean.ts'
+import { cn } from '@/lib/utils.ts'
 import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { FormattedMessage } from 'react-intl'
@@ -115,7 +117,7 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
           html={note}
           emojis={account.emojis}
           onClick={onLinkClick}
-          className="prose-sm line-clamp-4 break-words [&_p]:m-0"
+          className={cn('prose-sm line-clamp-4 break-words [&_p]:m-0', koreanBreaks(note))}
         />
       )}
       <div className="text-muted-foreground flex gap-3">

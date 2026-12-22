@@ -934,6 +934,15 @@ async fn test_site_look_reaches_the_page() {
             "{html}"
         );
         assert!(html.contains(":root.dark{--background:#002b36;"), "{html}");
+        // The surfaces drawn from it too: the message composer's ground.
+        assert!(
+            html.contains("--secondary:color-mix(in oklab, #fdf6e3 95%, black)"),
+            "{html}"
+        );
+        assert!(
+            html.contains("--secondary:color-mix(in oklab, #002b36 92%, white)"),
+            "{html}"
+        );
         assert!(html.contains("--font-sans:ui-serif"), "{html}");
         assert!(
             html.contains(

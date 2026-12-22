@@ -93,6 +93,7 @@ import {
   DialogContent,
   DialogTitle,
 } from '@/components/ui/dialog.tsx'
+import { koreanBreaks } from '@/lib/korean.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AnimateEmoji, DisplayName, EmojiHtml, EmojiText } from '@/components/emoji.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
@@ -1586,7 +1587,7 @@ export default function Profile() {
           )}
           {account.note && (
             <EmojiHtml
-              className="rich-text mt-4 text-[15px] leading-relaxed [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:decoration-primary [&_a]:decoration-2 [&_a]:underline-offset-2"
+              className={cn('rich-text mt-4 text-[15px] leading-relaxed [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:decoration-primary [&_a]:decoration-2 [&_a]:underline-offset-2', koreanBreaks(note))}
               html={note}
               emojis={account.emojis}
               onClick={onLinkClick}

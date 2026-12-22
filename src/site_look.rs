@@ -130,16 +130,23 @@ pub fn style(settings: &Snapshot) -> String {
         ));
     }
     // The page's ground, and the surfaces drawn from it: cards a little
-    // lighter, the muted panels and the sidebar a little darker in the light
-    // theme and lighter in the dark one, as eunha's own cream and navy are.
+    // lighter, the muted panels, the sidebar, borders and fields a little
+    // darker in the light theme and lighter in the dark one, as eunha's own
+    // cream and navy are. A token left out here stays cream or navy: the
+    // composer writing a message is drawn on `--secondary`.
     if let Some(ground) = colour(settings, "background_color") {
         css.push_str(&format!(
             ":root:not(.dark){{--background:{ground};\
              --card:color-mix(in oklab, {ground} 70%, white);\
              --popover:color-mix(in oklab, {ground} 70%, white);\
+             --secondary:color-mix(in oklab, {ground} 95%, black);\
              --muted:color-mix(in oklab, {ground} 95%, black);\
              --accent:color-mix(in oklab, {ground} 92%, black);\
-             --sidebar:color-mix(in oklab, {ground} 95%, black)}}"
+             --border:color-mix(in oklab, {ground} 90%, black);\
+             --input:color-mix(in oklab, {ground} 84%, black);\
+             --sidebar:color-mix(in oklab, {ground} 95%, black);\
+             --sidebar-accent:color-mix(in oklab, {ground} 92%, black);\
+             --sidebar-border:color-mix(in oklab, {ground} 90%, black)}}"
         ));
     }
     if let Some(ground) = colour(settings, "background_color_dark") {
@@ -147,9 +154,14 @@ pub fn style(settings: &Snapshot) -> String {
             ":root.dark{{--background:{ground};\
              --card:color-mix(in oklab, {ground} 94%, white);\
              --popover:color-mix(in oklab, {ground} 94%, white);\
+             --secondary:color-mix(in oklab, {ground} 92%, white);\
              --muted:color-mix(in oklab, {ground} 92%, white);\
              --accent:color-mix(in oklab, {ground} 88%, white);\
-             --sidebar:color-mix(in oklab, {ground} 94%, white)}}"
+             --border:color-mix(in oklab, {ground} 88%, white);\
+             --input:color-mix(in oklab, {ground} 81%, white);\
+             --sidebar:color-mix(in oklab, {ground} 94%, white);\
+             --sidebar-accent:color-mix(in oklab, {ground} 88%, white);\
+             --sidebar-border:color-mix(in oklab, {ground} 88%, white)}}"
         ));
     }
     let font = settings.string("font_family");

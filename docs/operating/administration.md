@@ -194,8 +194,8 @@ tab bar, except on the share page and in a private conversation, which have
 composers of their own. Home, Explore, Notifications, Messages and Profile stay
 in the tab bar at the foot of the screen. The drawer holds what
 they do not. It opens with the member: their avatar and name, which lead to the
-profile, `@username`, and a button that opens the accounts under them, with the
-full handle: the other accounts to switch to, Add account, Sign out and, while
+profile, `@username`, and a button that opens the accounts under them, each as
+`@username`: the other accounts to switch to, Add account, Sign out and, while
 more than one account is signed in, Sign out of all accounts. Below are Search,
 Saved, Scheduled posts while there are any, and Settings; **Feeds**, each of the
 member's lists and followed hashtags, up to five of each, with a link to the
@@ -364,8 +364,9 @@ wants to look like itself rather than like every other eunha
     `web.theme_color`.
  -  `background_color` and `background_color_dark`, each `#rrggbb` or blank
     for eunha's cream and navy, are the page's colour in the light and dark
-    theme. Cards, panels and the sidebar are shaded from it; the text keeps
-    its colour, so the light theme wants a light one and the dark a dark one.
+    theme. Cards, panels, borders, fields and the sidebar are shaded from it;
+    the text keeps its colour, so the light theme wants a light one and the
+    dark a dark one.
  -  `font_family` is `default` (the system's sans-serif), `serif`, `rounded`
     or `mono`. Each names fonts already on the reader's device, so no font
     file is fetched from anyone. A font of your own goes in `custom_css`,

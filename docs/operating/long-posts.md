@@ -28,7 +28,11 @@ would break between any two syllables. That covers its text, content warning and
 poll options. A word longer than the line, such as a URL, still breaks. Which
 posts are Korean is read from the text, not from the post's language, which
 is often wrong; Chinese and Japanese posts break as before, having no spaces to
-break at. The rule is in *frontend/src/lib/korean.ts*.
+break at. The rule is in *frontend/src/lib/korean.ts*, and bios and
+announcements follow it too.
+
+The interface itself, and the sign-in and account pages, break between words
+whenever they are shown in Korean.
 
 
 Why a length limit
