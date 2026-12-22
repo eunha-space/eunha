@@ -95,15 +95,21 @@ function SwitchItem({
 
 function Trigger({
   visibility,
+  serverOnly,
   people,
   replyTo,
 }: {
   visibility: Visibility
+  serverOnly: boolean
   people: string[]
   replyTo: mastodon.v1.Status | null | undefined
 }) {
   if (visibility === 'public') return <>{t({ id: 'privacy.public.short', defaultMessage: 'Public' })}</>
   if (visibility === 'unlisted') return <>{t({ id: 'privacy.unlisted.short', defaultMessage: 'Quiet public' })}</>
+
+  if (visibility === 'private' && serverOnly) {
+    return <>{t({ id: 'eunha.visibility.followers_here', defaultMessage: 'Followers on this server only' })}</>
+  }
 
   // A reply names the account replied to by display name, because that account
   // is in hand; a handle typed into the box is only ever a handle.
@@ -140,19 +146,27 @@ function Trigger({
 
 export function ComposeAudience({
   visibility,
+  serverOnly,
+  serverOnlyRequired,
   onVisibilityChange,
   text,
   replyTo,
   meAcct,
   defaultVisibility,
+  defaultServerOnly,
   disabled,
 }: {
   visibility: Visibility
-  onVisibilityChange: (v: Visibility) => void
+  // Of a followers-only post: whether it stays on this server.
+  serverOnly: boolean
+  // It quotes a post that does, so it can be nothing else.
+  serverOnlyRequired?: boolean
+  onVisibilityChange: (v: Visibility, serverOnly?: boolean) => void
   text: string
   replyTo?: mastodon.v1.Status | null
   meAcct: string | null
   defaultVisibility: Visibility
+  defaultServerOnly: boolean
   disabled?: boolean
 }) {
   const [confirmingPost, setConfirmingPost] = useState(false)
@@ -175,7 +189,7 @@ export function ComposeAudience({
           className="bg-muted hover:bg-muted/70 data-[popup-open]:bg-foreground data-[popup-open]:text-background flex max-w-[16rem] items-center gap-1 rounded-full px-3 py-1 text-xs font-medium disabled:opacity-50"
         >
           <span className="truncate">
-            <Trigger visibility={visibility} people={people} replyTo={replyTo} />
+            <Trigger visibility={visibility} serverOnly={serverOnly} people={people} replyTo={replyTo} />
           </span>
         </DropdownMenuTrigger>
 
@@ -196,14 +210,22 @@ export function ComposeAudience({
           ) : (
             <>
               <DropdownMenuRadioGroup
-                value={isFollowers ? 'private' : 'public'}
+                value={!isFollowers ? 'public' : serverOnly ? 'server' : 'private'}
                 onValueChange={(v) =>
-                  onVisibilityChange(v === 'private' ? 'private' : 'public')
+                  onVisibilityChange(v === 'public' ? 'public' : 'private', v === 'server')
                 }
               >
                 <DropdownMenuLabel>{t({ id: 'compose.visibility.title', defaultMessage: 'Visibility' })}</DropdownMenuLabel>
-                <DropdownMenuRadioItem value="public" className={leadingCheck}>{t({ id: 'privacy.public.short', defaultMessage: 'Public' })}</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="private" className={leadingCheck}>{t({ id: 'account.followers', defaultMessage: 'Followers' })}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="public" disabled={serverOnlyRequired} className={leadingCheck}>{t({ id: 'privacy.public.short', defaultMessage: 'Public' })}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="private" disabled={serverOnlyRequired} className={leadingCheck}>{t({ id: 'account.followers', defaultMessage: 'Followers' })}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="server" className={leadingCheck}>
+                  <span className="flex flex-col">
+                    {t({ id: 'eunha.visibility.followers_here', defaultMessage: 'Followers on this server only' })}
+                    <span className="text-muted-foreground text-xs">
+                      {t({ id: 'eunha.compose_audience.never_sent', defaultMessage: 'Never sent to another server. Followers elsewhere will not see it.' })}
+                    </span>
+                  </span>
+                </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
 
               <DropdownMenuSeparator />
@@ -243,6 +265,7 @@ export function ComposeAudience({
                 // to public, which the dialog's own wording promises.
                 onVisibilityChange(
                   defaultVisibility === 'direct' ? 'public' : defaultVisibility,
+                  defaultServerOnly,
                 )
                 setConfirmingPost(false)
               }}

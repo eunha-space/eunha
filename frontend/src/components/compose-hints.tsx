@@ -20,10 +20,13 @@ import { fullAcct } from '@/lib/handle.ts'
 export function ComposeHints({
   replyTo,
   visibility,
+  unreached = [],
   attachments,
 }: {
   replyTo?: mastodon.v1.Status | null
   visibility: mastodon.v1.StatusVisibility
+  // Whom the post names on other servers, when it stays on this one.
+  unreached?: string[]
   attachments: mastodon.v1.MediaAttachment[]
 }) {
   const hints: { key: string; body: React.ReactNode }[] = []
@@ -45,6 +48,19 @@ export function ComposeHints({
             b: (chunks) => <b className="font-medium">{chunks}</b>,
           }}
         />
+      ),
+    })
+  }
+
+  if (unreached.length > 0) {
+    notes.push({
+      key: 'unreached',
+      body: t(
+        {
+          id: 'eunha.compose_hints.unreached',
+          defaultMessage: 'This post stays on this server, so {accounts} will not see it.',
+        },
+        { accounts: unreached.map((acct) => `@${acct}`).join(', ') },
       ),
     })
   }

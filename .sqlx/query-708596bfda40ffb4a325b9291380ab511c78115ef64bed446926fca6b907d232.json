@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id, GREATEST(st.last_status_at, (\n                        SELECT max(o.created_at) FROM eunha.server_only_statuses o\n                        WHERE o.account_id = a.id)) AS \"last_status_at?\" FROM follows f\n               JOIN accounts a ON a.id = f.target_account_id\n               LEFT JOIN account_stats st ON st.account_id = a.id\n               WHERE f.account_id = $1\n               ORDER BY a.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "accounts",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "last_status_at?",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "708596bfda40ffb4a325b9291380ab511c78115ef64bed446926fca6b907d232"
+}

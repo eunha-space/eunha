@@ -73,6 +73,31 @@ test('who can quote is disabled while posts default to followers-only', async ({
   await expect(page.getByText("Followers-only posts authored on Mastodon can't be quoted by others.")).toBeVisible()
 })
 
+test('followers on this server can be the default audience', async ({ page }) => {
+  let source: Record<string, unknown> = { privacy: 'public', language: 'en', quote_policy: 'public' }
+  let saved: unknown = null
+  const me = () => ({ id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', emojis: [], source })
+  await page.route('**/api/v1/accounts/verify_credentials', (route) => route.fulfill({ json: me() }))
+  await page.route('**/api/v1/accounts/update_credentials', (route) => {
+    saved = route.request().postData()
+    source = { ...source, privacy: 'private', local_only: true }
+    return route.fulfill({ json: me() })
+  })
+  await page.goto('/settings/preferences/posting_defaults')
+  const picker = page.getByRole('combobox', { name: 'Who can see new posts' })
+  await expect(picker).toContainText('Public')
+  await picker.click()
+  await page.getByRole('option', { name: 'Followers on this server only' }).click()
+  await expect(picker).toContainText('Followers on this server only')
+  await expect(page.getByText('whoever runs this server still can')).toBeVisible()
+  expect(String(saved)).toContain('local_only')
+  // Who can quote follows from it, and the composer starts from it.
+  await expect(page.getByRole('combobox', { name: 'Who can quote' })).toBeDisabled()
+  await expect.poll(() => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('eunha:me-account') ?? '{}').defaultServerOnly,
+  )).toBe(true)
+})
+
 test('a keyword filter is created with the selected contexts and action', async ({ page }) => {
   let saved: Record<string, unknown> | null = null
   await page.route('**/api/v2/filters', (route) => {

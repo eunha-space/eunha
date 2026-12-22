@@ -121,6 +121,54 @@ the files attached to a post can be opened by anyone given their address, as on
 Mastodon.
 
 
+Posts for followers on this server only
+---------------------------------------
+
+A followers-only post can be kept on this server, the composer's “Followers on
+this server only” and the API's `local_only: true`. Mastodon has nothing like
+it; this is the `server-only-posts` divergence. The author's followers here see
+it as any other followers-only post. Another server is never sent it, never
+given it, and never told that it exists, whoever follows the author there:
+
+ -  Nothing about it is delivered: not the post, an edit, a boost, a pin, a
+    poll's tally or its deletion, which would tell of it.
+ -  A signed request from a follower's server for it, its activity, or its
+    replies, likes, shares and thread is answered as for a post that is not
+    there. The outbox, the featured collection and the account's post count and
+    last posting date leave it out.
+ -  A post that answers one and does leave says neither what it answers nor what
+    thread it is in; a direct message that quotes one does not say so.
+ -  Webhooks are not told of it, and a report leaves it out when it is
+    forwarded or given to a webhook.
+
+`local_only` goes with followers-only visibility: any other is refused with a
+422, and without a visibility the post is followers-only. A followers-only reply
+to such a post is one too unless it says `local_only: false`, and a
+followers-only quote of one always is, as is its author's boost of it. It is
+settled when the post is made, or scheduled, and an edit does not change it.
+
+`source[local_only]` in `update_credentials`, “Who can see new posts” on the
+posting defaults page, makes it the default for followers-only posts that do not
+say. That holds for posts from any app, since `visibility` stays `private` and
+an app need not know of `local_only`. The API gives `local_only: true` on such a
+post and in `source`, and leaves it out otherwise.
+
+What it does not do:
+
+ -  Hide a post from whoever runs this server, or from a local follower who
+    copies it.
+ -  Reach anyone it mentions on another server; the composer says so.
+ -  Keep a link in it to itself: its preview card is fetched from the linked
+    site, as for any post. A mentioned account not known here is looked up on
+    its server.
+ -  Hide its id here: a public reply shows `in_reply_to_id` in the REST API,
+    though what it names is not found.
+
+The mark is a row of `eunha.server_only_statuses`. Mastodon, or an eunha from
+before migration 049, reads such a post as an ordinary followers-only one, and
+would give it to a follower's server that asked for it.
+
+
 Mentions
 --------
 

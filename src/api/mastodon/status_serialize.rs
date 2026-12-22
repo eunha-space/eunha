@@ -1053,6 +1053,12 @@ pub(crate) async fn hydrate_without_quotes(
         .unwrap_or_default();
     // `pleroma.emoji_reactions` (`crate::reactions`).
     let reactions = crate::reactions::for_statuses(state, &status_ids, viewer).await;
+    let server_only = crate::server_only::among(&state.db, &status_ids)
+        .await
+        .unwrap_or_else(|error| {
+            tracing::warn!(%error, "could not read which statuses are server-only");
+            Default::default()
+        });
     // `AccountSerializer#email_subscriptions`, while the feature is enabled.
     let offering = if crate::email_subscriptions::enabled(state).await {
         Some(crate::email_subscriptions::offering(state, &account_ids).await)
@@ -1090,6 +1096,9 @@ pub(crate) async fn hydrate_without_quotes(
             s.pleroma = Some(crate::reactions::StatusPleroma {
                 emoji_reactions: found.clone(),
             });
+        }
+        if s.id.parse().is_ok_and(|id: i64| server_only.contains(&id)) {
+            s.local_only = Some(true);
         }
     };
     for s in refs.iter_mut() {

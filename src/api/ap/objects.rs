@@ -218,7 +218,8 @@ impl Servable {
 
 /// `StatusPolicy#show?` for `reader`, who may be no one: a direct or limited
 /// post to whoever it mentions, a followers-only one to its author's
-/// followers alone, whoever it mentions, and any other to everyone but whom
+/// followers alone, whoever it mentions, or to no one when it is server-only
+/// (`crate::server_only`), and any other to everyone but whom
 /// its author blocks or whose domain it blocks. Nothing of an unavailable
 /// author's.
 pub(crate) async fn may_show(
@@ -229,6 +230,10 @@ pub(crate) async fn may_show(
     reader: Option<&Reader>,
 ) -> AppResult<bool> {
     use crate::db::models::vis;
+    // A reader here is another server's.
+    if crate::server_only::is(&state.db, status_id).await? {
+        return Ok(false);
+    }
     let mentioned = |reader: &Reader| {
         sqlx::query_scalar!(
             r#"SELECT EXISTS (SELECT 1 FROM mentions WHERE status_id = $1 AND account_id = $2) AS "e!""#,

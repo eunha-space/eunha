@@ -312,12 +312,15 @@ pub enum Interactions {
 /// (no `uri`) started by that post. When there is none,
 /// `ActivityPub::ContextsController` fails on the `nil` it found
 /// (`@conversation.statuses`), a 500, and so does this; an id that is not
-/// two numbers is not routed there, a 404.
+/// two numbers is not routed there, a 404. One a server-only post
+/// (`crate::server_only`) started is answered as none is, or the answer would
+/// tell of the post.
 async fn local_conversation(state: &AppState, id: &str) -> AppResult<(i64, i64, i64)> {
     let (account_id, status_id) = id
         .split_once('-')
         .and_then(|(a, s)| Some((a.parse::<i64>().ok()?, s.parse::<i64>().ok()?)))
         .ok_or(AppError::NotFound)?;
+    let server_only = crate::server_only::is(&state.db, status_id).await?;
     let conversation = sqlx::query_scalar!(
         r#"SELECT id FROM conversations
            WHERE uri IS NULL AND parent_account_id = $1 AND parent_status_id = $2
@@ -327,6 +330,7 @@ async fn local_conversation(state: &AppState, id: &str) -> AppResult<(i64, i64, 
     )
     .fetch_optional(&state.db)
     .await?
+    .filter(|_| !server_only)
     .ok_or_else(|| {
         AppError::Internal(anyhow::anyhow!(
             "no local conversation {account_id}-{status_id}, as Mastodon fails on it"

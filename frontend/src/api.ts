@@ -129,6 +129,8 @@ export function postStatus(
     language?: string
     poll?: { options: string[]; expiresIn: number; multiple: boolean }
     quoteApprovalPolicy?: QuotePolicy
+    // eunha's: a followers-only post that never leaves this server.
+    localOnly?: boolean
   },
 ): Promise<mastodon.v1.Status> {
   const { mediaIds, poll, ...post } = params
@@ -218,6 +220,21 @@ export async function getDefaultPostLanguage(token: string) {
 
 export function setDefaultPostLanguage(token: string, language: string) {
   return restClient(token).v1.accounts.updateCredentials({ source: { language } })
+}
+
+/**
+ * Mastodon's posting privacy (`default_privacy`), which the composer starts
+ * each post at, and whether a followers-only one stays on this server.
+ */
+export function setDefaultAudience(
+  token: string,
+  privacy: mastodon.v1.StatusVisibility,
+  localOnly: boolean,
+) {
+  return restClient(token).v1.accounts.updateCredentials({
+    // masto.js does not model eunha's `source[local_only]`.
+    source: { privacy, localOnly } as { privacy: mastodon.v1.StatusVisibility },
+  })
 }
 
 /**

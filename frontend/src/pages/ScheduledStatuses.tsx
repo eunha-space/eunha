@@ -2,7 +2,7 @@
 // move to another time or cancel. Mastodon's web client has no such page;
 // its API is what apps use for it.
 import { useState } from 'react'
-import { Image } from 'lucide-react'
+import { House, Image } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { beginLogin, getToken } from '../auth.ts'
@@ -84,6 +84,12 @@ function ScheduledPost({
       </p>
       {params.spoilerText && <p className="text-sm font-medium">{params.spoilerText}</p>}
       <p className="text-sm break-words whitespace-pre-wrap">{params.text}</p>
+      {(params as { localOnly?: unknown }).localOnly === true && (
+        <p className="text-muted-foreground flex items-center gap-1 text-xs">
+          <House className="size-3.5" aria-hidden />
+          {t({ id: 'eunha.visibility.followers_here', defaultMessage: 'Followers on this server only' })}
+        </p>
+      )}
       {media > 0 && (
         <p className="text-muted-foreground flex items-center gap-1 text-xs">
           <Image className="size-3.5" aria-hidden />

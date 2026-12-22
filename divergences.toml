@@ -2589,6 +2589,31 @@ since = "5.0.0-beta.1"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "server-only-posts"
+kind = "addition"
+summary = "A followers-only post can be kept on this server, for the author's local followers alone"
+mastodon = """
+Every post is delivered to the servers of whoever may see it, and given to \
+them when they ask."""
+eunha = """
+`local_only`, on a followers-only post or as the member's default \
+(`source[local_only]`), keeps the post, its edits, boosts, pins, poll tallies \
+and deletion from every other server, and out of the outbox, the featured \
+collection, the public counts, webhooks and forwarded reports. A post that \
+answers one does not say what it answers. The API shows it as `private`, with \
+`local_only: true`."""
+why = """
+What a server does with a followers-only post it was sent is up to whoever \
+runs it, whom the author has not chosen and may not know. An author who \
+trusts only their own server can now say so. Misskey, GoToSocial, glitch-soc \
+and Hometown have the same as a flag that goes with any visibility, and \
+`local_only` is the name the last three give it; here it goes with \
+followers-only alone."""
+evidence = "tests/integration/federation/server_only.rs"
+since = "5.0.0-rc.3"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "public-posts-quoted-without-approval"
 kind = "behaviour"
 summary = "Anyone may quote a public or unlisted post, and the quote is shown without its author's approval"

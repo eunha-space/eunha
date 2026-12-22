@@ -26,6 +26,7 @@ mod private_addresses;
 mod quote;
 mod reactions;
 mod served_to_signers;
+mod server_only;
 mod serving;
 mod signature;
 mod signature_rfc9421;

@@ -25,6 +25,14 @@ export function withoutMessages(
   return statuses.filter((s) => (s.reblog ?? s).visibility !== 'direct')
 }
 
+/**
+ * Whether a post is for its author's followers on this server alone. eunha's
+ * `local_only`, which masto.js does not model; the visibility is `private`.
+ */
+export function isServerOnly(status: mastodon.v1.Status | null | undefined): boolean {
+  return (status as { localOnly?: unknown } | null | undefined)?.localOnly === true
+}
+
 /** What the Quote item of a post's menu says, and whether it can be chosen. */
 export interface QuoteItemState {
   title: string

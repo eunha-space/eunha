@@ -2180,7 +2180,9 @@ pub async fn populate_home(
         }
         // `account.following.includes(:account_stat).reorder(nil).find_each`
         let targets = sqlx::query!(
-            r#"SELECT a.id, st.last_status_at AS "last_status_at?" FROM follows f
+            r#"SELECT a.id, GREATEST(st.last_status_at, (
+                        SELECT max(o.created_at) FROM eunha.server_only_statuses o
+                        WHERE o.account_id = a.id)) AS "last_status_at?" FROM follows f
                JOIN accounts a ON a.id = f.target_account_id
                LEFT JOIN account_stats st ON st.account_id = a.id
                WHERE f.account_id = $1
@@ -2225,7 +2227,9 @@ pub async fn populate_list(
     let timeline = Timeline::list(keys, list_id);
     // `list.active_accounts.includes(:account_stat).reorder(nil).find_each`
     let targets = sqlx::query!(
-        r#"SELECT a.id, st.last_status_at AS "last_status_at?" FROM list_accounts la
+        r#"SELECT a.id, GREATEST(st.last_status_at, (
+                        SELECT max(o.created_at) FROM eunha.server_only_statuses o
+                        WHERE o.account_id = a.id)) AS "last_status_at?" FROM list_accounts la
            JOIN accounts a ON a.id = la.account_id
            LEFT JOIN account_stats st ON st.account_id = a.id
            WHERE la.list_id = $1 AND la.follow_id IS NOT NULL

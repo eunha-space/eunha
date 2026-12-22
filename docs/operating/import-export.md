@@ -176,7 +176,8 @@ none. Each note has the members of `ActivityPub::NoteSerializer`, including
 the ones eunha leaves out of the notes it federates because it does not
 serve what they point at: `atomUri`, `inReplyToAtomUri`, `conversation`,
 `context`, and the `replies`, `likes` and `shares` collections. A boost of
-one's own followers-only post carries the post inline. An attachment's
+one's own followers-only post carries the post inline. Posts for followers on
+this server only are in it as any other. An attachment's
 `url` is rewritten to the path of its URL without a leading `/system/`, as
 upstream does, so with media served from their own host (no `/system/`) it
 keeps a leading slash and does not name the file in the zip. `actor.json`

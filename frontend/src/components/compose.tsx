@@ -23,7 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
-import { getDefaultQuotePolicy, getDefaultVisibility, getMeAccount, getMeId, loadMe } from '../me.ts'
+import { getDefaultQuotePolicy, getDefaultServerOnly, getDefaultVisibility, getMeAccount, getMeId, loadMe } from '../me.ts'
 import { useMentionAutocomplete } from '../hooks/use-mention-autocomplete.ts'
 import { useEmojiAutocomplete } from '../hooks/use-emoji-autocomplete.ts'
 import { insertShortcode, insertUnicodeEmoji } from '../hooks/use-custom-emojis.ts'
@@ -41,8 +41,9 @@ import type { QuotePolicy } from '../api.ts'
 import { QuotedPost } from '@/components/quoted-post.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
 import { useLinkCard } from '@/hooks/use-link-card.ts'
-import { ComposeAudience } from '@/components/compose-audience.tsx'
+import { ComposeAudience, audience } from '@/components/compose-audience.tsx'
 import { ComposeHints } from '@/components/compose-hints.tsx'
+import { isServerOnly } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 
 import { PostLanguagePicker } from '@/components/post-language-picker.tsx'
@@ -199,6 +200,16 @@ export function Compose({
       ? 'direct'
       : morePrivate(quoteFloor, morePrivate(replyTo?.visibility, getDefaultVisibility())),
   )
+  // A followers-only post's: whether it stays on this server. A reply to a
+  // post that does starts so, and a quote of one can be nothing else.
+  const quotesServerOnly = isServerOnly(quoteOf)
+  const [serverOnlyChoice, setServerOnly] = useState(
+    () => isServerOnly(replyTo) || getDefaultServerOnly(),
+  )
+  // Set once the writer has chosen, which the defaults arriving late must not
+  // undo: a post meant to stay here would leave.
+  const audienceChosen = useRef(false)
+  const serverOnly = visibility === 'private' && (serverOnlyChoice || quotesServerOnly)
   // Mastodon's `quote_policy`, which starts at the account's default.
   const [quotePolicy, setQuotePolicy] = useState<QuotePolicy>(getDefaultQuotePolicy)
   // Derived, not stored — picking Direct in the audience menu *is* switching to
@@ -265,8 +276,9 @@ export function Compose({
         if (!cancelled && me) {
           setDefaultSensitive(me.defaultSensitive ?? false)
           setQuotePolicy(me.defaultQuotePolicy ?? 'public')
-          if (messageTo === undefined) {
+          if (messageTo === undefined && !audienceChosen.current) {
             setVisibility(morePrivate(quoteFloor, morePrivate(replyTo?.visibility, me.defaultVisibility)))
+            setServerOnly(isServerOnly(replyTo) || (me.defaultServerOnly ?? false))
           }
         }
       })
@@ -414,6 +426,8 @@ export function Compose({
       const params = {
         status: text,
         visibility,
+        // Said either way, so that the server's default does not decide.
+        localOnly: visibility === 'private' ? serverOnly : undefined,
         inReplyToId: replyTo?.id,
         quotedStatusId: quoteOf?.id,
         // A post only its followers can see is one only its author can quote,
@@ -552,11 +566,18 @@ export function Compose({
         <div className="flex flex-wrap items-center gap-2">
           <ComposeAudience
             visibility={visibility}
-            onVisibilityChange={setVisibility}
+            serverOnly={serverOnly}
+            serverOnlyRequired={quotesServerOnly}
+            onVisibilityChange={(next, stays = false) => {
+              audienceChosen.current = true
+              setVisibility(next)
+              setServerOnly(stays)
+            }}
             text={text}
             replyTo={replyTo}
             meAcct={getMeAccount()?.acct ?? null}
             defaultVisibility={getDefaultVisibility()}
+            defaultServerOnly={getDefaultServerOnly()}
             disabled={busy}
           />
         </div>
@@ -739,7 +760,12 @@ export function Compose({
         />
 
         {poll && <ComposePoll poll={poll} onChange={setPoll} onRemove={() => setPoll(undefined)} />}
-        <ComposeHints replyTo={replyTo} visibility={visibility} attachments={attachments} />
+        <ComposeHints
+          replyTo={replyTo}
+          visibility={visibility}
+          unreached={serverOnly ? audience(text, replyTo, getMeAccount()?.acct ?? null).filter((acct) => acct.includes('@')) : []}
+          attachments={attachments}
+        />
         {languageGuess && language && languageGuess !== language && (
           <Button type="button" size="sm" variant="ghost" className="self-start"
             onClick={() => setLanguageOverride(languageGuess)}>

@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Hash,
   Globe,
+  House,
   Lock,
   LockOpen,
   MoreHorizontal,
@@ -85,7 +86,7 @@ import { PostLanguagePicker } from '@/components/post-language-picker.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { stripQuoteFallback } from '@/lib/content.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
-import { boostItemState, quoteItemState } from '@/lib/statuses.ts'
+import { boostItemState, isServerOnly, quoteItemState } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AccountLink } from '@/components/account-hover-card.tsx'
 import { PostContent } from '@/components/post-content.tsx'
@@ -256,6 +257,7 @@ const VISIBILITY: Record<
   public: { Icon: Globe, get label() { return t({ id: 'privacy.public.short', defaultMessage: 'Public' }) } },
   unlisted: { Icon: LockOpen, get label() { return t({ id: 'collections.visibility_unlisted', defaultMessage: 'Unlisted' }) } },
   private: { Icon: Lock, get label() { return t({ id: 'mastodon.statuses.quote_policies.followers', defaultMessage: 'Followers only' }) } },
+  server: { Icon: House, get label() { return t({ id: 'eunha.visibility.followers_here', defaultMessage: 'Followers on this server only' }) } },
   direct: { Icon: AtSign, get label() { return t({ id: 'eunha.status_card.direct_message', defaultMessage: 'Direct message' }) } },
 }
 
@@ -267,8 +269,8 @@ function postedAt(iso: string): string {
   return `${new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(date)} · ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date)}`
 }
 
-function VisibilityIcon({ v }: { v: mastodon.v1.StatusVisibility }) {
-  const { Icon, label } = VISIBILITY[v] ?? VISIBILITY.public
+function VisibilityIcon({ status }: { status: mastodon.v1.Status }) {
+  const { Icon, label } = VISIBILITY[isServerOnly(status) ? 'server' : status.visibility] ?? VISIBILITY.public
   return (
     <span title={label} className="inline-flex" aria-label={label}>
       <Icon className="size-3.5" />
@@ -888,7 +890,7 @@ export function StatusCard({
                   {!detailed && (
                     <span data-post-time="" className="flex shrink-0 items-center gap-1 text-xs">
                       <span aria-hidden>·</span>
-                      <VisibilityIcon v={status.visibility} />
+                      <VisibilityIcon status={status} />
                       <Link to={threadPath} className="text-muted-foreground no-underline hover:underline">
                         <RelativeTime value={status.createdAt} />
                       </Link>
@@ -1127,7 +1129,7 @@ export function StatusCard({
                   {postedAt(status.createdAt)}
                 </time>
                 <span aria-hidden>·</span>
-                <VisibilityIcon v={status.visibility} />
+                <VisibilityIcon status={status} />
                 {status.editedAt && (
                   <>
                     <span aria-hidden>·</span>

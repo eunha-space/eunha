@@ -25,13 +25,14 @@ ask about, in either mode. A post, its activity,
 and its replies, likes and shares are served as `StatusPolicy#show?` allows
 that reader, by an account that is still there: a public or unlisted one to
 anyone its author does not block, by account or by domain; a followers-only
-one to a follower; a direct one to an account it
-mentions. A quote's stamp is served as its quoted post is. A boost's
-activity is its `Announce`, and the boost itself is a `302` to the post it
-boosted (`redirect_to_original`). An account's collections
-are not there for a signer the account blocks; its featured posts and
-hashtags are shown empty to one, as `ActivityPub::CollectionsController` shows
-them in authorized fetch mode, and eunha in any mode.
+one to a follower, unless it is
+[for followers on this server only](./statuses.md#posts-for-followers-on-this-server-only);
+a direct one to an account it mentions. A quote's stamp is served as its quoted
+post is. A boost's activity is its `Announce`, and the boost itself is a `302`
+to the post it boosted (`redirect_to_original`). An account's collections are
+not there for a signer the account blocks; its featured posts and hashtags are
+shown empty to one, as `ActivityPub::CollectionsController` shows them in
+authorized fetch mode, and eunha in any mode.
 
 
 Account deletion reach

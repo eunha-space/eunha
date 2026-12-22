@@ -268,6 +268,10 @@ pub struct PostStatusForm {
     pub scheduled_at: Option<String>,
     #[serde(default, deserialize_with = "rails::opt_strings")]
     pub allowed_mentions: Option<Vec<String>>,
+    /// eunha's: for local followers alone (`crate::server_only`), under
+    /// glitch-soc's name.
+    #[serde(default, deserialize_with = "rails::opt_bool")]
+    pub local_only: Option<bool>,
 }
 
 /// `poll`: a hash of its parameters; anything else (a form's lone `poll=`)
@@ -1009,6 +1013,10 @@ pub async fn reblog_status(
         &boost_account.username,
         boost_id,
     );
+    // The author's boost of their own server-only post, which no one else may
+    // boost, is server-only too.
+    let server_only = crate::server_only::is(&state.db, original_id).await?;
+    let mut tx = state.db.begin().await?;
     let boost = sqlx::query_as!(
         DbStatus,
         r#"INSERT INTO statuses (id, account_id, text, visibility, reblog_of_id, local, uri, created_at, updated_at)
@@ -1025,8 +1033,12 @@ pub async fn reblog_status(
         original_id,
         boost_uri,
     )
-    .fetch_one(&state.db)
+    .fetch_one(&mut *tx)
     .await?;
+    if server_only {
+        crate::server_only::mark(&mut tx, &boost).await?;
+    }
+    tx.commit().await?;
     // `set_conversation`: a boost starts a conversation of its own.
     crate::conversation::assign(&state.db, boost.id).await?;
 
@@ -1053,6 +1065,7 @@ pub async fn reblog_status(
         boost.visibility,
         None,
         boost.created_at,
+        server_only,
     )
     .await
     {
@@ -1097,9 +1110,10 @@ pub async fn reblog_status(
     crate::feed::distribute_later(&state, boost.id).await;
 
     // Send Announce activity to followers and original status author (if remote)
-    if crate::federation::keypair::has_signing_key(&state, boost_account.id)
-        .await
-        .unwrap_or(false)
+    if !server_only
+        && crate::federation::keypair::has_signing_key(&state, boost_account.id)
+            .await
+            .unwrap_or(false)
     {
         let actor_url =
             crate::federation::tag::account_uri_of(state.instance.web_domain(), &boost_account);
@@ -1278,12 +1292,16 @@ pub async fn unbookmark_status(
 
 /// Federate an `Add`/`Remove` of a status to/from the actor's featured (pinned)
 /// collection, delivered to followers (Mastodon PinsController). No-op for
-/// remote authors or accounts without a signing key.
+/// remote authors or accounts without a signing key, and for a server-only
+/// post (`crate::server_only`), which the activity would name.
 async fn federate_pin_change(state: &AppState, account: &Account, status: &DbStatus, is_add: bool) {
     if account.domain.is_some()
         || !crate::federation::keypair::has_signing_key(state, account.id)
             .await
             .unwrap_or(false)
+        || crate::server_only::is(&state.db, status.id)
+            .await
+            .unwrap_or(true)
     {
         return;
     }

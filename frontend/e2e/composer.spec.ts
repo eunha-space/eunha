@@ -104,7 +104,7 @@ test('choosing Followers disables discoverability and quoting', async ({ page })
   await audience(page).click()
   await page
     .getByLabel('Visibility')
-    .getByRole('menuitemradio', { name: 'Followers' })
+    .getByRole('menuitemradio', { name: 'Followers', exact: true })
     .click()
 
   // The menu stays open after a choice, for the next one, and Escape closes
@@ -481,7 +481,7 @@ test('a new post starts with the account’s default quote policy', async ({ pag
   await page.getByRole('button', { name: 'New post', exact: true }).click()
   await page.getByRole('button', { name: 'Post settings' }).click()
   await expect(
-    page.getByLabel('Who can quote').getByRole('menuitemradio', { name: 'Followers' }),
+    page.getByLabel('Who can quote').getByRole('menuitemradio', { name: 'Followers', exact: true }),
   ).toHaveAttribute('aria-checked', 'true')
   await page.keyboard.press('Escape')
   await page.getByPlaceholder('What would you like to say?').fill('for followers to quote')
@@ -565,4 +565,75 @@ test.describe('on a phone', () => {
     expect(Math.abs(box.y + box.height / 2 - (media.y + media.height / 2))).toBeLessThan(4)
     expect(Math.abs(publish.y + publish.height / 2 - (media.y + media.height / 2))).toBeLessThan(4)
   })
+})
+
+// eunha's followers-only post that never leaves this server.
+test('choosing followers on this server posts it as local only', async ({ page }) => {
+  await signedIn(page)
+  let posted: Record<string, unknown> | null = null
+  await page.route('**/api/v1/statuses', async (route) => {
+    posted = route.request().postDataJSON()
+    await route.fulfill({ json: { ...privateStatus, id: '9', local_only: true } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await audience(page).click()
+  await page.getByRole('menuitemradio', { name: /Followers on this server only/ }).click()
+  await page.keyboard.press('Escape')
+  await expect(audience(page)).toContainText('Followers on this server only')
+  await page.getByRole('textbox').fill('hello @sage@elsewhere.invalid')
+  await expect(page.getByText('so @sage@elsewhere.invalid will not see it')).toBeVisible()
+  await page.getByRole('button', { name: 'Publish' }).click()
+  await expect.poll(() => posted).toMatchObject({ visibility: 'private', local_only: true })
+})
+
+test('plain Followers says it may leave, whatever the default', async ({ page }) => {
+  await signedIn(page)
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({ json: { ...me, source: { privacy: 'private', local_only: true } } }),
+  )
+  let posted: Record<string, unknown> | null = null
+  await page.route('**/api/v1/statuses', async (route) => {
+    posted = route.request().postDataJSON()
+    await route.fulfill({ json: { ...privateStatus, id: '9' } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await expect(audience(page)).toContainText('Followers on this server only')
+  await audience(page).click()
+  await page.getByRole('menuitemradio', { name: 'Followers', exact: true }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('textbox').fill('hello')
+  await page.getByRole('button', { name: 'Publish' }).click()
+  await expect.poll(() => posted).toMatchObject({ visibility: 'private', local_only: false })
+})
+
+// The account's defaults may arrive after the choice, and must not undo it.
+test('a choice made before the defaults arrive is kept', async ({ page }) => {
+  await signedIn(page)
+  let answer = () => {}
+  const answered = new Promise<void>((resolve) => { answer = resolve })
+  await page.route('**/api/v1/accounts/verify_credentials**', async (r) => {
+    await answered
+    await r.fulfill({ json: { ...me, source: { privacy: 'public', language: 'en' } } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await audience(page).click()
+  await page.getByRole('menuitemradio', { name: /Followers on this server only/ }).click()
+  await page.keyboard.press('Escape')
+  const arrived = page.waitForResponse('**/api/v1/accounts/verify_credentials**')
+  answer()
+  await arrived
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('eunha:me-account'))).toBeTruthy()
+  await expect(audience(page)).toContainText('Followers on this server only')
+})
+
+test('a reply to a post that stays here starts so, and the post says so', async ({ page }) => {
+  await signedIn(page, [{ ...privateStatus, local_only: true }])
+  await page.goto('/')
+  await expect(page.getByText('a followers-only thought')).toBeVisible()
+  await expect(page.getByLabel('Followers on this server only')).toBeVisible()
+  await page.getByRole('button', { name: 'Reply' }).first().click()
+  await expect(audience(page)).toContainText('Followers on this server only')
 })

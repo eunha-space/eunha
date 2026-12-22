@@ -630,6 +630,8 @@ pub async fn account_reach_inboxes(
 /// whose deletion was requested, are left out unless `unsafe_reach`
 /// (`inboxes_without_suspended_for`); relays are not accounts.
 ///
+/// A server-only status (`crate::server_only`) reaches nobody, whatever is asked.
+///
 /// - `distributable`: status is public or unlisted (gates the replied-to author,
 ///   the thread-followers union, and — together with `unsafe_reach` — interactors).
 /// - `unsafe_reach`: include interactors regardless of visibility, and
@@ -657,6 +659,10 @@ pub async fn status_reach_inboxes(
     reblog_of_account_id: Option<i64>,
     extra_account_ids: &[i64],
 ) -> anyhow::Result<Vec<String>> {
+    // Not even its deletion, which would tell of it.
+    if crate::server_only::is(&state.db, status_id).await? {
+        return Ok(Vec::new());
+    }
     let rows: Vec<String> = sqlx::query_scalar!(
         r#"
         SELECT DISTINCT inbox AS "inbox!" FROM (

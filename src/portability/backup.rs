@@ -591,16 +591,21 @@ async fn dump_media_attachments(
 }
 
 /// `ActivityPub::NoteSerializer` on a local post: the note eunha federates,
-/// with the members upstream's serializer adds besides.
+/// with the members upstream's serializer adds besides. Server-only posts
+/// (`crate::server_only`) are in the archive as any other; the `Announce`
+/// another server gets is never of one, which its callers see to.
 async fn archived_note(
     state: &AppState,
     domain: &str,
     status_id: i64,
 ) -> AppResult<Option<crate::api::ap::note::NoteBundle>> {
-    let Some(mut bundle) = crate::api::ap::note::build_note(state, domain, status_id).await? else {
+    const ARCHIVE: crate::api::ap::note::Purpose = crate::api::ap::note::Purpose::Archive;
+    let Some(mut bundle) =
+        crate::api::ap::note::build_note_for(state, domain, status_id, ARCHIVE).await?
+    else {
         return Ok(None);
     };
-    let extras = crate::api::ap::note::serializer_extras(state, domain, status_id).await?;
+    let extras = crate::api::ap::note::serializer_extras(state, domain, status_id, ARCHIVE).await?;
     if let Some(note) = bundle.note.as_object_mut() {
         note.extend(extras);
     }
