@@ -765,12 +765,13 @@ wrote it. It is added from the profile's menu, and the profile shows it,
 with a button to edit it, only once there is one. Browser notifications are
 available in supported browsers over HTTPS when the instance has a Web Push
 key. They are turned on in **Settings**, under **Notifications**, or with
-**Turn on notifications**, which the Notifications page offers until this
-browser has them for the account, or the member dismisses the offer or turns
-them off in Settings. The browser asks for its permission only once the button
-is pressed, and one that has refused is not offered it. In a browser's tab on
-an iPhone or iPad, where only an installed app may have web push, the offer
-explains Add to Home Screen instead, and is made again in the installed app.
+**Turn on notifications**, which a row over the Notifications page offers until
+this browser has them for the account, or the member dismisses the offer or
+turns them off in Settings. The browser asks for its permission only once the
+button is pressed, and one that has refused is not offered it. In a browser's
+tab on an iPhone or iPad, where only an installed app may have web push, the
+offer explains Add to Home Screen instead, and is made again in the installed
+app.
 
 Followed hashtags
 

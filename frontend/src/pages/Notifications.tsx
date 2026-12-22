@@ -448,7 +448,7 @@ export function NotificationsFeed() {
             </TimelineStack>
           )}
           {items?.length === 0 && (
-            <p className="text-muted-foreground text-sm">{t({ id: 'eunha.notifications.no_notifications_yet', defaultMessage: 'No notifications yet.' })}</p>
+            <p className="text-muted-foreground py-4 text-center text-sm">{t({ id: 'eunha.notifications.no_notifications_yet', defaultMessage: 'No notifications yet.' })}</p>
           )}
           <InfiniteScroll
             onLoadMore={feed.loadMore}
@@ -479,7 +479,7 @@ export default function Notifications() {
         <PageHeader title={t({ id: 'column.notifications', defaultMessage: 'Notifications' })}>
           <NotificationRequestsButton />
         </PageHeader>
-        <div className="space-y-2">
+        <div>
           {token && <PushPrompt key={token} token={token} />}
           <NotificationsFeed />
         </div>
