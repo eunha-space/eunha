@@ -314,10 +314,30 @@ async fn filtered_accounts(
             .push_bind(domain.trim().to_owned());
     }
     if let Some(username) = filter.username {
-        let username = username.trim().trim_start_matches('@').to_owned();
-        q.push(" AND lower(a.username) LIKE lower(")
-            .push_bind(like_prefix(&username))
-            .push(")");
+        let username = username.trim().trim_start_matches('@');
+        match username.split_once('@') {
+            // A whole handle names one account, where Mastodon would look for
+            // a username with an `@` in it, which there is none of.
+            Some((username, domain)) if !domain.is_empty() => {
+                q.push(" AND lower(a.username) = lower(")
+                    .push_bind(username.to_owned())
+                    .push(")");
+                if state.instance.is_local_domain(domain) || state.instance.is_web_domain(domain) {
+                    q.push(" AND a.domain IS NULL");
+                } else {
+                    let Ok(domain) = crate::federation::tag_manager::normalize_domain(domain)
+                    else {
+                        return Ok(vec![]);
+                    };
+                    q.push(" AND a.domain = ").push_bind(domain);
+                }
+            }
+            _ => {
+                q.push(" AND lower(a.username) LIKE lower(")
+                    .push_bind(like_prefix(username.trim_end_matches('@')))
+                    .push(")");
+            }
+        }
     }
     if let Some(display_name) = filter.display_name {
         q.push(" AND a.display_name ILIKE ")

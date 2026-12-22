@@ -3693,3 +3693,22 @@ people change first, each kept legible by construction."""
 evidence = "tests/integration/c2s/server_admin/mod.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "admin-accounts-by-handle"
+kind = "behaviour"
+summary = "The admin account list finds an account by its whole handle"
+mastodon = """
+`AccountFilter` matches `username` against the start of usernames alone, so \
+`@alice@example.com` finds nobody."""
+eunha = """
+A `username` of the admin account lists with a domain in it finds the account \
+that handle names, on this server or another. One without a domain matches as \
+Mastodon's does."""
+why = """
+The web client shows handles with their domain, and a moderator pastes what \
+they copied. No username has an `@` in it, so nothing Mastodon would find is \
+lost."""
+evidence = "tests/integration/c2s/admin.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

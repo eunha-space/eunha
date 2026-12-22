@@ -135,6 +135,49 @@ async fn test_admin_list_accounts_filter_by_username() {
     }
 }
 
+/// A whole handle in `username` finds the account it names and no other, on
+/// this server or another.
+#[tokio::test]
+async fn test_admin_list_accounts_filter_by_handle() {
+    let ctx = TestContext::new("admin-list-handle").await;
+    make_admin(&ctx).await;
+    let remote = format!("remote-{}", ctx.domain);
+    sqlx::query(
+        "INSERT INTO accounts (id, username, domain, uri, protocol, created_at, updated_at)
+         VALUES ($1, 'alice', $2, $3, 1, now(), now())",
+    )
+    .bind(ctx.alice_id.parse::<i64>().unwrap() + 1_000_000)
+    .bind(&remote)
+    .bind(format!("https://{remote}/users/alice"))
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+
+    for (handle, expected) in [
+        (format!("%40alice%40{}", ctx.domain), Some(None)),
+        (format!("ALICE%40{}", ctx.domain.to_uppercase()), Some(None)),
+        (format!("%40alice%40{remote}"), Some(Some(remote.as_str()))),
+        (format!("%40alic%40{}", ctx.domain), None),
+        ("%40alice%40elsewhere.invalid".to_owned(), None),
+    ] {
+        let resp = ctx
+            .api
+            .get(
+                &format!("/api/v2/admin/accounts?username={handle}"),
+                Some(&ctx.alice_token),
+            )
+            .await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        let list: Vec<Value> = resp.json().await.unwrap();
+        let found: Vec<_> = list
+            .iter()
+            .map(|a| (a["username"].as_str().unwrap(), a["domain"].as_str()))
+            .collect();
+        let expected: Vec<_> = expected.into_iter().map(|d| ("alice", d)).collect();
+        assert_eq!(found, expected, "{handle}");
+    }
+}
+
 /// GET /api/v1/admin/accounts?limit=1 returns at most 1 account.
 #[tokio::test]
 async fn test_admin_list_accounts_limit() {

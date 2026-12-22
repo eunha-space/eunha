@@ -11,7 +11,9 @@ admin API would use; see [the moderation tools](#the-moderation-tools) below.
 
 In the web client, a profile has a shield button beside its handle that opens
 the account's moderation page, for a role with `manage_users`. A suspended
-account's profile, which shows nothing else, has the button too.
+account's profile, which shows nothing else, has the button too. The Accounts
+page's username filter takes the start of a username, or a whole handle such as
+`@alice@community.example`, which finds that account alone.
 
 
 Who may do what
