@@ -3635,10 +3635,13 @@ The web client shows a local account's handle as `@user`, without the \
 instance's domain, outside the profile's copy button."""
 eunha = """
 The web client shows every handle as `@user@domain`, on posts, profiles, \
-account rows, menus, hover cards, notifications and dialogs. The one \
-exception is the member's own name at the foot of the desktop sidebar and \
-the top of the phone drawer, which show `@user`; the account menu and the \
-account panel they open head with the full handle."""
+account rows, menus, hover cards, notifications and dialogs. The sidebars \
+are an exception and show `@user`: the member's own name at the foot of the \
+desktop sidebar and the top of the phone drawer, whose account menu and \
+account panel head with the full handle, and the right sidebar's Who to \
+follow, whose links lead to profiles that show it. So are the sign-up and \
+report notifications moderators get, which show a local account as `@user` \
+and a remote one as `@user@domain`."""
 why = """
 A handle is how someone is found from another server, and user testing \
 found the short form hid which server that was."""

@@ -35,7 +35,6 @@ import { DisplayName } from '@/components/emoji.tsx'
 import { NotificationsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
-import { fullAcct, handle } from '@/lib/handle.ts'
 
 function iconFor(type: string): ReactNode {
   switch (type) {
@@ -285,11 +284,13 @@ function NotificationItem({
     <Card className="rounded-none border-0 py-3 shadow-none ring-0">
       <CardContent className="space-y-2 px-3 sm:px-4">
         <Header type={n.type} accounts={accounts} />
+        {/* Moderation notifications name a local account by its username
+            alone (`full-handles`); a remote `acct` has its domain. */}
         {n.type === 'admin.sign_up' && (
           <div className="flex flex-wrap gap-x-3 gap-y-1">
             {accounts.map((account) => (
               <Link key={account.id} to={`/admin/accounts/${account.id}`} className="text-sm">
-                {t({ id: 'eunha.notifications.review_account', defaultMessage: 'Review @{acct}' }, { acct: fullAcct(account.acct) })}
+                {t({ id: 'eunha.notifications.review_account', defaultMessage: 'Review @{acct}' }, { acct: account.acct })}
               </Link>
             ))}
           </div>
@@ -303,7 +304,7 @@ function NotificationItem({
               <FormattedMessage
                 id='eunha.notifications.report_on'
                 defaultMessage='Report on {target}'
-                values={{ target: <span className="font-medium">{handle(n.report.targetAccount.acct)}</span> }}
+                values={{ target: <span className="font-medium">@{n.report.targetAccount.acct}</span> }}
               />
               {' · '}
               {CATEGORY_LABELS[n.report.category] ?? n.report.category}

@@ -58,6 +58,20 @@ test('a narrower window keeps More and asks for no sidebar', async ({ page }) =>
   expect(asked).toBe(false)
 })
 
+// Beside a name and a follow button there is no room for a domain
+// (`full-handles` in divergences.toml).
+test('who to follow shows usernames without their domains', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signedIn(page)
+  await page.goto('/')
+  const suggestions = page
+    .getByRole('complementary', { name: 'Sidebar' })
+    .getByRole('region', { name: 'Who to follow' })
+  await expect(suggestions.getByText('@sohu', { exact: true })).toBeVisible()
+  await expect(suggestions.getByText('seoul.earth')).toHaveCount(0)
+  await expect(suggestions.getByRole('link', { name: /Sohu/ })).toHaveAttribute('href', '/@sohu@seoul.earth')
+})
+
 // The rest of the suggestions are on Explore's People tab, which the rail
 // does not offer while nothing trends.
 test('who to follow leads to all the suggestions', async ({ page }) => {

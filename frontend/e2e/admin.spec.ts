@@ -278,8 +278,35 @@ test('a report notification links to the report', async ({ page }) => {
   )
   await page.route('**/api/v1/markers**', (r) => r.fulfill({ json: {} }))
   await page.goto('/notifications')
-  const link = page.getByRole('link', { name: /Report on @spammer/ })
+  const link = page.getByRole('link', { name: /Report on @spammer ·/ })
   await expect(link).toHaveAttribute('href', '/admin/reports/7')
+})
+
+test('moderation notifications shorten only local handles', async ({ page }) => {
+  await signIn(page, MANAGE_REPORTS)
+  const report = (id: string, target: string) => ({
+    id: `10${id}`,
+    type: 'admin.report',
+    created_at: '2026-09-30T00:00:00.000Z',
+    account: account('2', 'carol'),
+    report: {
+      id, action_taken: false, category: 'spam', comment: '', forwarded: false,
+      created_at: '2026-09-30T00:00:00.000Z', status_ids: [], rule_ids: [],
+      target_account: { ...account(id, target.split('@')[0]), acct: target },
+    },
+  })
+  await page.route('**/api/v1/notifications?**', (r) =>
+    r.fulfill({
+      json: [
+        { id: '200', type: 'admin.sign_up', created_at: '2026-09-30T00:00:00.000Z', account: account('4', 'dave') },
+        report('8', 'erin@remote.example'),
+      ],
+    }),
+  )
+  await page.route('**/api/v1/markers**', (r) => r.fulfill({ json: {} }))
+  await page.goto('/notifications')
+  await expect(page.getByRole('link', { name: 'Review @dave', exact: true })).toHaveAttribute('href', '/admin/accounts/4')
+  await expect(page.getByRole('link', { name: /Report on @erin@remote\.example ·/ })).toBeVisible()
 })
 
 test('the audit log words each entry and links its target', async ({ page }) => {

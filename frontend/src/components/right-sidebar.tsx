@@ -17,7 +17,6 @@ import { cn } from '@/lib/utils.ts'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
-import { handle } from '@/lib/handle.ts'
 
 type Data = {
   lists: mastodon.v1.List[]
@@ -250,7 +249,7 @@ export function RightSidebar({
                   </Avatar>
                   <span className="min-w-0 text-sm">
                     <DisplayName account={account} className="block truncate font-medium" />
-                    <span className="text-muted-foreground block truncate text-xs">{handle(account.acct)}</span>
+                    <span className="text-muted-foreground block truncate text-xs">@{account.username}</span>
                   </span>
                 </Link>
                 {relationship && (
