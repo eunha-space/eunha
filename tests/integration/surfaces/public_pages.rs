@@ -775,7 +775,7 @@ async fn landing_page_is_one_a_visitor_can_read() {
         ("public", "local_feed", "local_feed", "local_feed"),
         ("public", "about", "about", "about"),
         ("authenticated", "trends", "trends", "about"),
-        ("authenticated", "overview", "about", "about"),
+        ("authenticated", "overview", "overview", "overview"),
         ("authenticated", "local_feed", "about", "about"),
         ("disabled", "local_feed", "about", "about"),
     ] {
@@ -786,9 +786,9 @@ async fn landing_page_is_one_a_visitor_can_read() {
     }
 }
 
-/// An instance closed to visitors has only its About page to show them.
+/// An instance closed to visitors has no posts or trends to show them.
 #[tokio::test]
-async fn landing_page_is_about_when_closed_to_visitors() {
+async fn landing_page_shows_no_posts_when_closed_to_visitors() {
     for (label, limited) in [("landing-closed-lfm", true), ("landing-closed-api", false)] {
         let ctx = TestContext::with_instance(label, |instance| {
             if limited {
@@ -798,15 +798,20 @@ async fn landing_page_is_about_when_closed_to_visitors() {
             }
         })
         .await;
-        for chosen in ["trends", "overview", "local_feed"] {
+        for (chosen, shown) in [
+            ("trends", "about"),
+            ("overview", "overview"),
+            ("local_feed", "about"),
+        ] {
             set_setting(&ctx.db, "landing_page", chosen).await;
             eunha::settings::changed(&ctx.state).await;
             let settings = eunha::settings::Snapshot::load(&ctx.state).await;
             assert_eq!(
                 eunha::web::landing_page(&ctx.state, &settings, true),
-                "about",
+                shown,
                 "{chosen}"
             );
+            assert!(!eunha::web::local_feed_for_visitors(&ctx.state, &settings));
         }
     }
 }

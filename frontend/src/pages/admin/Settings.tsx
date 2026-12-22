@@ -111,7 +111,7 @@ const PAGES: Record<string, { title: string; preamble: string; fields: Field[] }
         key: 'landing_page',
         kind: 'select',
         get label() { return t({ id: 'mastodon.simple_form.labels.form_admin_settings.landing_page', defaultMessage: 'Landing page for new visitors' }) },
-        get hint() { return t({ id: 'eunha.admin.settings.landing_page_hint', defaultMessage: 'What people who are not signed in see at the server’s address. If nothing is trending, Trending shows the local live feed instead. If visitors may not read the local live feed, they see the About page.' }) },
+        get hint() { return t({ id: 'eunha.admin.settings.landing_page_hint', defaultMessage: 'What people who are not signed in see at the server’s address. If nothing is trending, Trending shows the local live feed instead. If visitors may not read the local live feed, they see the About page. Overview is a cover page with the server’s thumbnail, name and description, and shows no posts.' }) },
         items: { get trends() { return t({ id: 'explore.title', defaultMessage: 'Trending' }) }, get overview() { return t({ id: 'mastodon.admin.settings.landing_page.values.overview', defaultMessage: 'Overview' }) }, get local_feed() { return t({ id: 'mastodon.admin.settings.landing_page.values.local_feed', defaultMessage: 'Local live feed' }) }, get about() { return t({ id: 'mastodon.admin.settings.landing_page.values.about', defaultMessage: 'About page' }) } },
       },
     ],

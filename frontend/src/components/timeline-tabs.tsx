@@ -8,7 +8,7 @@ import { getToken } from '../auth.ts'
 import { getMeAccount } from '../me.ts'
 import { liveFeedsFor } from '@/components/top-bar.tsx'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
-import { landsOnLocalFeed } from '@/lib/server-meta.ts'
+import { landingPage } from '@/lib/server-meta.ts'
 import { motionReduced } from '@/lib/motion.ts'
 import { useRefreshEdge } from '@/lib/refresh.ts'
 import { noteVisit, resumeState } from '@/lib/resume.ts'
@@ -38,7 +38,7 @@ export function useTimelines() {
   const federated = access.federated || pathname === '/public'
   return [
     ...(token ? [{ to: '/', label: t({ id: 'account.following', defaultMessage: 'Following' }) }] : []),
-    ...(local ? [{ to: !token && landsOnLocalFeed() ? '/' : '/local', label: t({ id: 'firehose.local', defaultMessage: 'This server' }) }] : []),
+    ...(local ? [{ to: !token && landingPage() === 'local_feed' ? '/' : '/local', label: t({ id: 'firehose.local', defaultMessage: 'This server' }) }] : []),
     ...(federated ? [{ to: '/public', label: t({ id: 'eunha.navigation.other_servers', defaultMessage: 'Other servers' }) }] : []),
   ]
 }

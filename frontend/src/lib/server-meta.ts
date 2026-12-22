@@ -28,13 +28,15 @@ export function landingPage(): LandingPage {
 }
 
 /**
- * Whether a visitor's `/` is the local timeline, with the server's
- * introduction above it or not, rather than sending them to another page.
+ * Whether a visitor may read the local timeline. A page that does not say
+ * (the dev server's) counts as so.
  */
-export function landsOnLocalFeed(): boolean {
-  const page = landingPage()
-  return page === 'local_feed' || page === 'overview'
+export function localFeedForVisitors(): boolean {
+  return meta('local-feed-for-visitors') !== 'false'
 }
+
+/** The server's name, until `/api/v2/instance` answers with it. */
+export const serverName = (): string | undefined => meta('application-name')
 
 /**
  * Whether the local profile directory has anyone in it, so Explore's People

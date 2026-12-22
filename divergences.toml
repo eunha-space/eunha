@@ -3750,14 +3750,15 @@ it is empty."""
 eunha = """
 Defaults `landing_page` to `local_feed`, shown at `/` itself. While it has no \
 posts, the server's banner, description, operator and sign-up policy are in \
-their place; `overview` shows the same above the posts, at `/` rather than \
-`/overview`. With `trends`, `/` is the local timeline while nothing is allowed \
-to trend. Where visitors may not read the local timeline, `/` is the About \
-page, also for `overview`."""
+their place. `overview` is a cover page at `/`, with the server's picture, \
+title, description and ways in, and no posts or navigation. With `trends`, \
+`/` is the local timeline while nothing is allowed to trend. Where visitors \
+may not read the local timeline, `/` is the About page in its place."""
 why = """
 A small community's front door should be its own posts, and one that has none \
 yet should say whose it is. On a small instance nothing reaches the trend \
-thresholds, so Mastodon's default would open on an empty page."""
+thresholds, so Mastodon's default would open on an empty page. An overview \
+without posts suits a server that keeps its own from visitors, too."""
 evidence = "tests/integration/surfaces/public_pages.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"

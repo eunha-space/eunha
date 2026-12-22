@@ -130,8 +130,9 @@ subject a narrow crop would lose. On a phone the reading column fills the
 screen and hides the background, so with `background_phones = drawer` it is
 drawn behind the navigation drawer, the portrait picture if there is one.
 An uploaded thumbnail is shown as the server's banner at the top of the
-About page. Unlike Mastodon's web client, eunha shows it nowhere else, and
-with no thumbnail uploaded the About page has no banner rather than the
+About page, on the overview, and where an empty local timeline introduces the
+server to visitors. Unlike Mastodon's web client, eunha shows it nowhere else,
+and with no thumbnail uploaded the About page has no banner rather than the
 default picture below.
 
 With no thumbnail uploaded, the instance API names the web frontend's own
@@ -174,16 +175,21 @@ administrator saves another:
  -  `local_feed`: the local timeline. While it has no posts, the server's
     introduction is in their place: its banner, title and description, who
     runs it, and who may sign up.
- -  `overview`: the same introduction above the local timeline. Mastodon's
-    `/overview` is a page of its own with tabs; eunha's is at `/`.
+ -  `overview`: a cover page at `/` with the server's thumbnail, or its icon
+    if none is uploaded, its title and description, **Create account** and
+    **Sign in**, and links to the local timeline and the About page. It has no
+    navigation and shows no posts. Mastodon's `/overview` is another page,
+    with the latest posts and About under tabs.
  -  `trends`: Explore, or the local timeline while nothing is trending.
  -  `about`: the About page.
 
 Where visitors may not read the local timeline (`local_live_feed_access` is
-not `public`), the About page is shown in its place. It is always the About
-page in limited federation mode or with `disallow_unauthenticated_api_access`,
-when the API shows a visitor neither posts nor trends. The setting does
-nothing for the signed in, whose `/` is their home timeline.
+not `public`), the About page is shown in its place. In limited federation mode
+or with `disallow_unauthenticated_api_access`, when the API shows a visitor
+neither posts nor trends, it is shown in place of Explore too. `overview` is
+shown whatever visitors may read, without the link to the local timeline where
+they may not read it. The setting does nothing for the signed in, whose `/` is
+their home timeline.
 
 The two live feeds are named **This server** (`/local`) and **Other servers**
 (`/public`), not Mastodon's Local and Federated, which mean little to someone

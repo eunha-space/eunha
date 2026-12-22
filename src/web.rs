@@ -630,23 +630,28 @@ async fn serve_index(state: &AppState) -> Response {
 /// `overview`, `local_feed` or `about`. One whose posts a visitor may not
 /// read, or `trends` with nothing trending, gives way to another that has
 /// something to show, `about` in the end, as in Mastodon's `rootRedirect`.
+/// `overview` shows no posts, so it never does.
 pub fn landing_page(
     state: &AppState,
     settings: &crate::settings::Snapshot,
     trends: bool,
 ) -> &'static str {
-    // Closed to visitors, the API refuses them trends and timelines alike.
-    if state.instance.disallows_unauthenticated_api_access() {
-        return "about";
-    }
-    let local = settings.string("local_live_feed_access") == "public";
+    let local = local_feed_for_visitors(state, settings);
     match settings.string("landing_page").as_str() {
-        "trends" if trends => "trends",
-        "overview" if local => "overview",
+        "overview" => "overview",
+        // Closed to visitors, the API refuses them trends as it does posts.
+        "trends" if trends && !state.instance.disallows_unauthenticated_api_access() => "trends",
         // Nothing trends on a small instance, and Explore would be empty.
         "trends" | "local_feed" if local => "local_feed",
         _ => "about",
     }
+}
+
+/// Whether a visitor may read the local timeline: `local_live_feed_access`
+/// is `public`, and the instance is not closed to them altogether.
+pub fn local_feed_for_visitors(state: &AppState, settings: &crate::settings::Snapshot) -> bool {
+    !state.instance.disallows_unauthenticated_api_access()
+        && settings.string("local_live_feed_access") == "public"
 }
 
 async fn serve_page(state: &AppState, page: Page) -> Response {
@@ -702,6 +707,11 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
     head.push_str(&format!(
         r#"<meta name="landing-page" content="{}" />"#,
         landing_page(state, &settings, trends)
+    ));
+    // Whether the overview has a way to the local timeline.
+    head.push_str(&format!(
+        r#"<meta name="local-feed-for-visitors" content="{}" />"#,
+        local_feed_for_visitors(state, &settings)
     ));
     // Whether the local directory has anyone who has posted: Explore's People tab has
     // a Directory, and a visitor's rail offers Explore, then too

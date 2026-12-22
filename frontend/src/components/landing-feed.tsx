@@ -5,25 +5,15 @@ import { getCachedInstance, getInstance } from '../api.ts'
 import { Fact, Operator, ServerBanner, signUpAnswer } from '@/pages/About.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
 import { TextSkeleton } from '@/components/skeletons.tsx'
-import { landingPage } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 
 /**
- * The local timeline as a visitor's `/`. With `overview` as the landing page
- * the server's introduction is above the posts, as on Mastodon's `/overview`;
- * otherwise it stands in for them while there are none, so that a new
- * server's front page says whose it is rather than that it has nothing.
+ * The local timeline as a visitor's `/`. While it has no posts the server's
+ * introduction stands in for them, so that a new server's front page says
+ * whose it is rather than that it has nothing.
  */
 export function LandingFeed() {
-  if (landingPage() !== 'overview') {
-    return <StatusFeed kind="local" token={null} empty={<ServerIntro />} />
-  }
-  return (
-    <>
-      <ServerIntro />
-      <StatusFeed kind="local" token={null} empty={null} />
-    </>
-  )
+  return <StatusFeed kind="local" token={null} empty={<ServerIntro />} />
 }
 
 /** Whose server this is, who runs it and who may join; the rest is on About. */

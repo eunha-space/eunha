@@ -19,6 +19,7 @@ import { useFederatedFeed } from '@/hooks/use-federated-feed.ts'
 import { isIos } from '@/lib/install.ts'
 import { LandingFeed } from '@/components/landing-feed.tsx'
 import { landingPage } from '@/lib/server-meta.ts'
+import Cover from './Cover.tsx'
 import { t } from '@/i18n.tsx'
 
 // Signed out there is no home timeline, and what a visitor arrived to look at
@@ -49,6 +50,7 @@ export default function Home() {
     const page = landingPage()
     if (page === 'trends') return <Navigate to="/explore" replace />
     if (page === 'about') return <Navigate to="/about" replace />
+    if (page === 'overview') return <Cover />
   }
   if (kind === 'home' && isAdvancedLayout() && !isMobile) return <AdvancedLayout />
   return (

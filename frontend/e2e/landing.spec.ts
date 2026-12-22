@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 
 // A visitor's `/`: the page the server names in `landing-page`, which is
 // `landing_page` or what stands in for it (`landing-page-local-by-default`).
-async function arrive(page: Page, landing: string, posts: unknown[] = [], path = '/') {
+async function arrive(page: Page, landing: string, posts: unknown[] = [], path = '/', head = '', instance = {}) {
   await page.route((url) => url.pathname === path, async (r) => {
     const response = await r.fetch()
-    const body = (await response.text()).replace('</head>', `<meta name="landing-page" content="${landing}" /></head>`)
+    const body = (await response.text()).replace('</head>', `<meta name="landing-page" content="${landing}" />${head}</head>`)
     await r.fulfill({ response, body })
   })
   await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: posts }))
@@ -22,6 +22,7 @@ async function arrive(page: Page, landing: string, posts: unknown[] = [], path =
         translation: { enabled: false },
         timelines_access: { live_feeds: { local: 'public', remote: 'public' } },
       },
+      ...instance,
     },
   }))
   await page.goto(path)
@@ -56,17 +57,36 @@ test('a front page with posts shows them alone', async ({ page }) => {
   await expect(intro(page)).toHaveCount(0)
 })
 
-test('the overview introduces the server above its posts', async ({ page }) => {
-  await arrive(page, 'overview', [post])
-  await expect(intro(page)).toBeVisible()
+test('the overview is a cover page with the ways in, and no posts', async ({ page }) => {
+  await arrive(page, 'overview', [post], '/', '', {
+    icon: [{ src: '/icons/android-chrome-192x192.png' }],
+    thumbnail: { url: '/images/preview.png', description: 'Our garden', versions: {} },
+  })
+  await expect(page.getByRole('heading', { name: 'Community' })).toBeVisible()
+  await expect(page.getByText('A place for gardeners.')).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Our garden' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Create account' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Theme' })).toBeVisible()
+  await expect(page.getByText('First tomatoes!')).toHaveCount(0)
+  await expect(page.locator('aside')).toHaveCount(0)
+  // `/` is the cover, so the feed's tab has its own path.
+  await page.getByRole('link', { name: 'Recent posts' }).click()
+  await expect(page).toHaveURL(/\/local$/)
   await expect(page.getByText('First tomatoes!')).toBeVisible()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(
+    page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'This server' }),
+  ).toHaveAttribute('aria-current', 'page')
 })
 
-test('the overview introduces the server once while there are no posts', async ({ page }) => {
-  await arrive(page, 'overview')
-  await expect(intro(page)).toHaveCount(1)
-  await expect(page.getByText('Nothing here yet.')).toHaveCount(0)
+test('the overview of a private server offers neither posts nor an account', async ({ page }) => {
+  await arrive(page, 'overview', [], '/', '<meta name="local-feed-for-visitors" content="false" />', {
+    registrations: { enabled: false },
+  })
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Create account' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'About' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Recent posts' })).toHaveCount(0)
 })
 
 for (const [landing, url] of [['about', /\/about$/], ['trends', /\/explore\/posts$/]] as const) {

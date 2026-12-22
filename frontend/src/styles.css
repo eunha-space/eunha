@@ -600,6 +600,11 @@
     background-image: var(--sb-veil), var(--sb-image-dark, var(--sb-image-portrait, var(--sb-image)));
   }
 
+  /* The landing page's cover is on the picture itself, and needs a ground. */
+  html[data-site-background] .cover {
+    @apply bg-background rounded-2xl px-6;
+  }
+
   html[data-site-background] .page-frame {
     @apply bg-background;
   }
