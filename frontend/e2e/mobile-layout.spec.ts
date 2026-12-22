@@ -269,7 +269,8 @@ test.describe('the phone navigation', () => {
 
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
     await expect(page.getByRole('menu')).toHaveCount(0)
-    await expect(drawer).toContainText('@alice@community.example')
+    await expect(drawer).toContainText('@alice')
+    await expect(drawer).not.toContainText('@community.example')
     const accounts = drawer.getByRole('group', { name: 'Account menu' })
     await expect(accounts.getByRole('button')).toHaveText([
       /@dal/, 'Add account', 'Sign out', 'Sign out of all accounts',
@@ -343,7 +344,7 @@ test.describe('the phone navigation', () => {
 test.describe('the desktop account card', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('shows the username, and the menu the full handle', async ({ page }) => {
+  test('shows the username, and so does its menu', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
       localStorage.setItem('eunha:active-account', '1')
@@ -368,6 +369,7 @@ test.describe('the desktop account card', () => {
 
     await card.click()
     const header = page.locator('.account-menu-header')
-    await expect(header).toContainText('@alice@a-rather-long-community.example')
+    await expect(header).toContainText('@alice')
+    await expect(page.locator('.account-menu')).not.toContainText('a-rather-long-community.example')
   })
 })

@@ -227,9 +227,9 @@ anywhere but its links, buttons and media opens it, as a click does in
 Mastodon's web client.
 
 On a wider screen the account card at the foot of the sidebar shows the
-member's avatar, name and `@username`; the account menu it opens is headed
-by the full handle, which breaks only at its second `@` when it does not fit
-on one line.
+member's avatar, name and `@username`. The account menu it opens, and the
+accounts in the phone's drawer, show `@username` too, since every account
+there is this server's.
 
 Both the drawer, under Settings, and the account menu offer
 **Install app** where the browser can install the web client as an app of
@@ -240,12 +240,13 @@ it explains the Share menu's Add to Home Screen, which web push there also
 needs. Firefox installs no web apps, so it offers nothing. Installing takes
 the manifest at `/manifest.json`, whose name and icons are the server's.
 
-The web client shows every handle in full, `@alice@community.example`, a
-local account's too, where Mastodon's shows a local account as `@alice`: a
-handle is how someone is found from another server. It shows Mastodon's
-grouped notifications the same way the server would group them: favourites
-and boosts of one post, follows, and sign-ups that arrive within twelve hours
-of each other read as one entry, even with other notifications between them.
+Elsewhere the web client shows every handle in full,
+`@alice@community.example`, a local account's too, where Mastodon's shows a
+local account as `@alice`: a handle is how someone is found from another
+server. It shows Mastodon's grouped notifications the same way the server would
+group them: favourites and boosts of one post, follows, and sign-ups that
+arrive within twelve hours of each other read as one entry, even with other
+notifications between them.
 
 Explore shows the instance's [trends](./moderation#trends), so, as in
 Mastodon's web client, the sidebar shows it only while the `trends` setting is

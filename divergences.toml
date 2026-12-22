@@ -3659,8 +3659,8 @@ eunha = """
 The web client shows every handle as `@user@domain`, on posts, profiles, \
 account rows, menus, hover cards, notifications and dialogs. The sidebars \
 are an exception and show `@user`: the member's own name at the foot of the \
-desktop sidebar and the top of the phone drawer, which show the full \
-handle while the account menu, or the drawer's accounts, are open, and the right sidebar's Who to \
+desktop sidebar and the top of the phone drawer, the accounts of the \
+account menu, all of them this server's, and the right sidebar's Who to \
 follow, whose links lead to profiles that show it. So are the sign-up and \
 report notifications moderators get, which show a local account as `@user` \
 and a remote one as `@user@domain`."""

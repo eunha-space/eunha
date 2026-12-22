@@ -30,15 +30,15 @@ test('switching resets the profile and sign-out removes only the selected accoun
   await page.reload()
   await page.evaluate(() => localStorage.setItem('eunha:client', JSON.stringify({ client_id: 'web' })))
   await page.getByRole('button', { name: 'Account menu' }).click()
-  await page.getByRole('menuitem', { name: /^@bob@/ }).click()
+  await page.getByRole('menuitem', { name: '@bob', exact: true }).click()
   await expect.poll(() => page.evaluate(() => localStorage.getItem('eunha:active-account'))).toBe('2')
   await expect(page.getByText('Bob', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Account menu' }).click()
   // The menu offers only the other account, and names the one it signs out.
-  await expect(page.getByRole('menuitem', { name: /^@alice@/ })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: /^@bob@/ })).toHaveCount(0)
+  await expect(page.getByRole('menuitem', { name: '@alice', exact: true })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: '@bob', exact: true })).toHaveCount(0)
   // Signing out asks first, and cancelling keeps the account.
-  await page.getByRole('menuitem', { name: /^Sign out @bob@/ }).click()
+  await page.getByRole('menuitem', { name: 'Sign out @bob', exact: true }).click()
   const confirm = page.getByRole('alertdialog')
   await expect(confirm).toContainText(/Sign out @bob@/)
   await confirm.getByRole('button', { name: 'Cancel' }).click()
@@ -46,7 +46,7 @@ test('switching resets the profile and sign-out removes only the selected accoun
   expect(revoked).toEqual([])
   // Confirmed, it reloads the page once the server has signed the browser out.
   await page.getByRole('button', { name: 'Account menu' }).click()
-  await page.getByRole('menuitem', { name: /^Sign out @bob@/ }).click()
+  await page.getByRole('menuitem', { name: 'Sign out @bob', exact: true }).click()
   await Promise.all([
     page.waitForEvent('load'),
     confirm.getByRole('button', { name: 'Sign out', exact: true }).click(),

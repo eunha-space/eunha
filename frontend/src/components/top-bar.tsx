@@ -98,7 +98,7 @@ import { PERMISSION } from '../admin-api.ts'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { DisplayName } from '@/components/emoji.tsx'
 import { RightSidebar, useRightSidebar } from '@/components/right-sidebar.tsx'
-import { fullAcct, handle } from '@/lib/handle.ts'
+import { fullAcct } from '@/lib/handle.ts'
 
 // Roomier rows and a full-width pill for the current one, matching the weight
 // 5.0 gives the rail now that it carries fewer things.
@@ -654,31 +654,16 @@ function OtherAccounts({ current }: { current: string }) {
               {account.displayName.slice(0, 1).toUpperCase()}
             </AvatarFallback>
           </Avatar>
-          <span className="truncate">{handle(account.acct)}</span>
+          <span className="truncate">@{account.acct}</span>
         </DropdownMenuItem>
       ))}
     </DropdownMenuGroup>
   )
 }
 
-// A handle that may break onto a second line only at its second `@`, so a
-// long one reads as `@user` over `@domain` rather than being cut mid-word.
-function HandleLines({ acct }: { acct: string }) {
-  const full = fullAcct(acct)
-  const at = full.indexOf('@')
-  if (at < 0) return <span className="whitespace-nowrap">@{full}</span>
-  return (
-    <>
-      <span className="whitespace-nowrap">@{full.slice(0, at)}</span>
-      <wbr />
-      <span className="whitespace-nowrap">{full.slice(at)}</span>
-    </>
-  )
-}
-
 // The account menu, which the rail's card and the drawer's profile header
-// both open. It is headed by who you are, with the full handle the card
-// itself has no room for.
+// both open. It is headed by who you are. Every account in it is of this
+// server, so it shows them as `@username`, without the domain.
 function AccountMenuItems({
   account,
   onNavigate,
@@ -694,9 +679,7 @@ function AccountMenuItems({
           account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
           className="block truncate text-sm font-semibold"
         />
-        <span className="text-muted-foreground block text-xs leading-snug">
-          <HandleLines acct={account.acct} />
-        </span>
+        <span className="text-muted-foreground block truncate text-xs leading-snug">@{account.acct}</span>
       </div>
       <DropdownMenuItem render={<Link to={`/@${account.acct}`} onClick={onNavigate} />}>
         <CircleUser /> <FormattedMessage {...messages.profile} />
@@ -717,7 +700,7 @@ function AccountMenuItems({
       <DropdownMenuItem variant="destructive" onClick={() => requestSignOut('one')}>
         <LogOut />
         <span className="truncate">
-          <FormattedMessage {...messages.signOutOf} values={{ acct: fullAcct(account.acct) }} />
+          <FormattedMessage {...messages.signOutOf} values={{ acct: account.acct }} />
         </span>
       </DropdownMenuItem>
       {getSavedAccounts().length > 1 && (
@@ -734,8 +717,7 @@ function AccountMenuItems({
 
 // The signed-in person at the foot of the rail, as a pill like the rail's
 // rows: avatar, name and `@username`. The whole card is the menu's button,
-// and the menu, which floats above it, heads with the full handle, which
-// does not fit beside the avatar in the rail's width.
+// and the menu floats above it.
 function AccountCard({
   account,
   onNavigate,
@@ -782,7 +764,7 @@ function AccountCard({
 
 // The top of the drawer: who you are, which leads to the profile, and a
 // button that opens the accounts under it. `@username` alone, as the rail's
-// card shows it, and the full handle while the accounts are open.
+// card shows it.
 function DrawerProfile({
   account,
   accountsOpen,
@@ -811,9 +793,7 @@ function DrawerProfile({
             account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
             className="block truncate text-[1.0625rem] font-semibold"
           />
-          <span className={cn('text-muted-foreground block text-sm leading-snug', !accountsOpen && 'truncate')}>
-            {accountsOpen ? <HandleLines acct={account.acct} /> : `@${account.acct.split('@')[0]}`}
-          </span>
+          <span className="text-muted-foreground block truncate text-sm leading-snug">@{account.acct}</span>
         </span>
       </Link>
       <Button
@@ -859,7 +839,7 @@ function DrawerAccounts({
                   <AvatarImage src={other.avatarStatic ?? other.avatar} alt="" />
                   <AvatarFallback className="text-[10px]">{other.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
                 </Avatar>
-                <span className="truncate">{handle(other.acct)}</span>
+                <span className="truncate">@{other.acct}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
