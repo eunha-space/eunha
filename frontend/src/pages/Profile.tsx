@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { DragDropProvider, KeyboardSensor, PointerSensor } from '@dnd-kit/react'
 import { PointerActivationConstraints } from '@dnd-kit/dom'
 import { isSortable, useSortable } from '@dnd-kit/react/sortable'
@@ -70,13 +70,18 @@ import {
   offeredViews,
   ProfileTabs,
   profileView,
+  tabsFloor,
   useActivityFilters,
+  useFeatured,
+  viewPath,
+  type ProfileView,
 } from '@/components/profile-tabs.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useInteractionDialog } from '@/components/interaction-dialog.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
+import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { EmailSubscriptionForm } from '@/components/email-subscription-form.tsx'
 import {
@@ -114,6 +119,9 @@ import { Textarea } from '@/components/ui/textarea.tsx'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip.tsx'
 import { useAnimatedHeader, useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { useContentLinks } from '@/hooks/use-content-links.ts'
+import { useIsMobile } from '@/hooks/use-mobile.ts'
+import { isIos } from '@/lib/install.ts'
+import { PeekContext } from '@/lib/resume.ts'
 import { localizeLinks } from '@/lib/content.ts'
 import { FeedSkeleton, LinesSkeleton, ProfileSkeleton } from '@/components/skeletons.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
@@ -1098,6 +1106,204 @@ async function refreshFinished(refresh: AsyncRefreshHeader, token: string) {
 const newestFirst = (a: { id: string }, b: { id: string }) =>
   b.id.length - a.id.length || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
 
+// The activity tab: the featured hashtags to narrow it by, the pins, and the
+// posts.
+function ActivityPane({
+  account,
+  handle,
+  token,
+  replies,
+  boosts,
+  tagged,
+  featuredTags,
+  pinned,
+  onPinChange,
+  showAllPinned,
+  onShowAllPinned,
+  backfill,
+  onBackfill,
+  switches,
+}: {
+  account: mastodon.v1.Account
+  handle: string
+  token: string | null
+  replies: boolean
+  boosts: boolean
+  tagged?: string
+  featuredTags: mastodon.v1.FeaturedTag[]
+  pinned: mastodon.v1.Status[] | null
+  onPinChange: () => void
+  showAllPinned: boolean
+  onShowAllPinned: () => void
+  /** The read of the account's latest posts from its own server under way. */
+  backfill: AsyncRefreshHeader | null
+  onBackfill: Dispatch<SetStateAction<AsyncRefreshHeader | null>>
+  /** The boosts and replies switches, where the row of tabs has no room for them. */
+  switches: ReactNode
+}) {
+  // Upstream's activity tab: `exclude_replies` and `exclude_reblogs` from the
+  // switches, and `tagged` from a featured hashtag. The other tabs page their
+  // own statuses.
+  const feed = useInfiniteFeed<mastodon.v1.Status>(
+    async (maxId) => {
+      const filter = { excludeReplies: !replies, excludeReblogs: !boosts, tagged }
+      for (let round = 1; ; round++) {
+        const page = await getAccountStatuses(account.id, token ?? undefined, maxId, filter)
+        const { statuses, refresh, completeTo } = page
+        if (!token) return statuses
+        if (completeTo) {
+          // Below `completeTo` some posts may be missing: they are shown once
+          // the ones between them have been read, which starts on reaching them.
+          const complete = statuses.filter((s) => newestFirst(s, { id: completeTo }) <= 0)
+          if (complete.length > 0) return complete
+          if (!refresh || round >= OLDER_ROUNDS) return statuses
+        } else {
+          if (!refresh) return statuses
+          if (!maxId) {
+            onBackfill((held) => (held?.id === refresh.id ? held : refresh))
+            return statuses
+          }
+        }
+        await refreshFinished(refresh, token)
+      }
+    },
+    [account.id, token, replies, boosts, tagged],
+    `profile:${handle}`,
+  )
+  const statuses = withoutMessages(feed.items)
+  const { mutate: mutateFeed, peek: latestPosts, reload: reloadFeed } = feed
+
+  const peeking = useContext(PeekContext) !== null
+  // The account's latest posts are being read from its own server: take them
+  // in as they come, beside those the feed already holds. The page does, not
+  // the tab as a finger brings it in, which it may yet put back.
+  useEffect(() => {
+    if (!backfill || !token || peeking) return
+    let cancelled = false
+    const follow = async () => {
+      const deadline = Date.now() + BACKFILL_PATIENCE_MS
+      let shown = 0
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, backfill.retry * 1000))
+        if (cancelled) return
+        const { status, resultCount } = await getAsyncRefresh(backfill.id, token)
+        if (cancelled) return
+        // Read to the end, the feed starts over from what is complete.
+        if (status === 'finished') return reloadFeed()
+        if ((resultCount ?? 0) > shown) {
+          shown = resultCount ?? 0
+          const latest = await latestPosts()
+          if (cancelled) return
+          mutateFeed((held) => {
+            const ids = new Set(held.map((s) => s.id))
+            return [...held, ...latest.filter((s) => !ids.has(s.id))].sort(newestFirst)
+          })
+        }
+      }
+    }
+    follow()
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) onBackfill(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [backfill, onBackfill, token, peeking, replies, boosts, tagged, account.id, latestPosts, mutateFeed, reloadFeed])
+
+  // Upstream's `usePinnedStatusIds`: only the newest pin is shown until the
+  // reader asks for the rest, so a profile with many pins does not push its
+  // recent posts out of sight.
+  const shownPinned =
+    pinned && !showAllPinned ? pinned.slice(0, 1) : pinned
+  // A pinned post that is also the newest post would show twice in a row,
+  // once above the line and again right below it; the timeline leaves out
+  // its newest posts while they are among the pins shown. Further down, a
+  // pinned post keeps its place, as on Mastodon.
+  const shownPinnedIds = new Set(shownPinned?.map((s) => s.id))
+  const firstUnpinned =
+    statuses?.findIndex((s) => s.reblog || !shownPinnedIds.has(s.id)) ?? 0
+  const timeline = statuses?.slice(
+    firstUnpinned === -1 ? statuses.length : firstUnpinned,
+  )
+
+  return (
+    <div className="space-y-2 pt-3">
+      {switches && <div className="frame-bleed -mt-3 flex justify-end border-b px-3">{switches}</div>}
+      <div className={cn('space-y-2', switches && 'pt-1')}>
+        <FeaturedTagFilter account={account} featuredTags={featuredTags} tagged={tagged} />
+        {/* The pins, the line under them and the timeline meet with no
+            gap, as a stack's rows meet at their rule: each row carries its
+            own padding, and a gap here left a blank band under the last
+            pin (or its button) and over the first post. */}
+        <div className="empty:hidden">
+          {!!pinned?.length && (
+            // No heading: each pinned card carries its own Pinned badge.
+            <section aria-label={t({ id: 'account.timeline.pinned', defaultMessage: 'Pinned' })}>
+              <TimelineStack>
+                {shownPinned?.map((s) => (
+                  <StatusCard
+                    key={s.id}
+                    status={s}
+                    token={token ?? ''}
+                    filterContext="account"
+                    onPinChange={onPinChange}
+                    pinned
+                  />
+                ))}
+                {/* A row of the stack rather than a button under it, so it
+                    takes the rule between rows and lines up with their text.
+                    `border-0` drops the button's own border, which would
+                    take the stack's colour and box the row; the stack's
+                    rule over it is still drawn. */}
+                {pinned.length > 1 && !showAllPinned && (
+                  <Button
+                    variant="ghost"
+                    className="text-primary hover:text-primary h-11 w-full justify-start rounded-none border-0 px-3 sm:px-4"
+                    onClick={onShowAllPinned}
+                  >
+                    {t({ id: 'account.timeline.pinned.view_all', defaultMessage: 'View all pinned posts' })}
+                  </Button>
+                )}
+              </TimelineStack>
+            </section>
+          )}
+          {statuses === null && <FeedSkeleton />}
+          {!!pinned?.length && !!timeline?.length && <Separator className="frame-bleed h-px" />}
+          {!!timeline?.length && (
+            <TimelineStack>
+              {timeline.map((s) => (
+                <StatusCard
+                  key={s.id}
+                  status={s.reblog ?? s}
+                  token={token ?? ''}
+                  boostedBy={s.reblog ? s.account : undefined}
+                  filterContext="account"
+                  onPinChange={onPinChange}
+                />
+              ))}
+            </TimelineStack>
+          )}
+        </div>
+        {backfill && (
+          <p role="status" className="text-muted-foreground text-sm">
+            {t({ id: 'eunha.profile.fetching_posts', defaultMessage: 'Fetching recent posts from {domain}' }, { domain: account.acct.split('@')[1] ?? '' })}
+          </p>
+        )}
+        {statuses?.length === 0 && !backfill && (
+          <p className="text-muted-foreground text-sm">{t({ id: 'eunha.profile.no_posts_yet', defaultMessage: 'No posts yet.' })}</p>
+        )}
+        <InfiniteScroll
+          onLoadMore={feed.loadMore}
+          loading={feed.loadingMore}
+          done={feed.done}
+          hasItems={!!statuses?.length}
+        />
+      </div>
+    </div>
+  )
+}
+
 export default function Profile() {
   const { acct = '', tagged } = useParams()
   const handle = acct.replace(/^@/, '')
@@ -1110,7 +1316,7 @@ export default function Profile() {
   // switch says.
   const repliesForced = /\/with_replies\/?$/.test(pathname)
   const [filters, setFilters] = useActivityFilters()
-  const replies = repliesForced || filters.replies
+  const isMobile = useIsMobile()
   const [featuredTags, setFeaturedTags] = useState<mastodon.v1.FeaturedTag[]>([])
 
   const [account, setAccount] = useState<mastodon.v1.Account | null>(null)
@@ -1143,78 +1349,10 @@ export default function Profile() {
   const { openInteraction } = useInteractionDialog()
   const [pinned, setPinned] = useState<mastodon.v1.Status[] | null>(null)
   const [showAllPinned, setShowAllPinned] = useState(false)
+  const [backfill, setBackfill] = useState<AsyncRefreshHeader | null>(null)
+  const featured = useFeatured(account, token ?? undefined)
   const avatar = useAnimatedImage(account?.avatar, account?.avatarStatic)
   const headerSrc = useAnimatedHeader(account?.header, account?.headerStatic)
-
-  // Upstream's activity tab: `exclude_replies` and `exclude_reblogs` from the
-  // switches, and `tagged` from a featured hashtag. The other tabs page their
-  // own statuses.
-  const [backfill, setBackfill] = useState<AsyncRefreshHeader | null>(null)
-  const feed = useInfiniteFeed<mastodon.v1.Status>(
-    async (maxId) => {
-      if (!account || view !== 'activity') return []
-      const filter = { excludeReplies: !replies, excludeReblogs: !filters.boosts, tagged }
-      for (let round = 1; ; round++) {
-        const page = await getAccountStatuses(account.id, token ?? undefined, maxId, filter)
-        const { statuses, refresh, completeTo } = page
-        if (!token) return statuses
-        if (completeTo) {
-          // Below `completeTo` some posts may be missing: they are shown once
-          // the ones between them have been read, which starts on reaching them.
-          const complete = statuses.filter((s) => newestFirst(s, { id: completeTo }) <= 0)
-          if (complete.length > 0) return complete
-          if (!refresh || round >= OLDER_ROUNDS) return statuses
-        } else {
-          if (!refresh) return statuses
-          if (!maxId) {
-            setBackfill((held) => (held?.id === refresh.id ? held : refresh))
-            return statuses
-          }
-        }
-        await refreshFinished(refresh, token)
-      }
-    },
-    [account?.id, token, view, replies, filters.boosts, tagged],
-    `profile:${handle}`,
-  )
-  const statuses = withoutMessages(feed.items)
-  const { mutate: mutateFeed, peek: latestPosts, reload: reloadFeed } = feed
-
-  // The account's latest posts are being read from its own server: take them
-  // in as they come, beside those the feed already holds.
-  useEffect(() => {
-    if (!backfill || !token || view !== 'activity') return
-    let cancelled = false
-    const follow = async () => {
-      const deadline = Date.now() + BACKFILL_PATIENCE_MS
-      let shown = 0
-      while (Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, backfill.retry * 1000))
-        if (cancelled) return
-        const { status, resultCount } = await getAsyncRefresh(backfill.id, token)
-        if (cancelled) return
-        // Read to the end, the feed starts over from what is complete.
-        if (status === 'finished') return reloadFeed()
-        if ((resultCount ?? 0) > shown) {
-          shown = resultCount ?? 0
-          const latest = await latestPosts()
-          if (cancelled) return
-          mutateFeed((held) => {
-            const ids = new Set(held.map((s) => s.id))
-            return [...held, ...latest.filter((s) => !ids.has(s.id))].sort(newestFirst)
-          })
-        }
-      }
-    }
-    follow()
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setBackfill(null)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [backfill, token, view, replies, filters.boosts, tagged, account?.id, latestPosts, mutateFeed, reloadFeed])
 
   // Pins come back in one response (five at most for a local account, however
   // many a remote one features) and are ordered by when they were pinned, so
@@ -1241,22 +1379,8 @@ export default function Profile() {
     loadPinned()
   }, [loadPinned])
 
-  // Upstream's `usePinnedStatusIds`: only the newest pin is shown until the
-  // reader asks for the rest, so a profile with many pins does not push its
-  // recent posts out of sight. Another profile starts collapsed again.
+  // Another profile starts collapsed again (`ActivityPane`).
   useEffect(() => setShowAllPinned(false), [account?.id])
-  const shownPinned =
-    pinned && !showAllPinned ? pinned.slice(0, 1) : pinned
-  // A pinned post that is also the newest post would show twice in a row,
-  // once above the line and again right below it; the timeline leaves out
-  // its newest posts while they are among the pins shown. Further down, a
-  // pinned post keeps its place, as on Mastodon.
-  const shownPinnedIds = new Set(shownPinned?.map((s) => s.id))
-  const firstUnpinned =
-    statuses?.findIndex((s) => s.reblog || !shownPinnedIds.has(s.id)) ?? 0
-  const timeline = statuses?.slice(
-    firstUnpinned === -1 ? statuses.length : firstUnpinned,
-  )
 
   // Mastodon's profile page carries `<meta name="robots" content="noindex,
   // noarchive">` for an account whose owner asked search engines to stay
@@ -1477,6 +1601,45 @@ export default function Profile() {
     )
     setEditingProfile(false)
     if (token) void loadMe(token, true)
+  }
+
+  // The profile's own address, spelled as the reader came by it.
+  const base = `/@${handle}`
+  const views = account ? offeredViews(account) : []
+  const tabsMark = useRef<HTMLDivElement>(null)
+  const floor = useCallback(() => tabsFloor(tabsMark.current), [])
+  const switches = (forced: boolean) => (
+    <ActivitySwitches filters={filters} onChange={setFilters} repliesForced={forced} />
+  )
+  // On a phone beside the tabs there is little room, in some languages none,
+  // and the row has to be as tall for one tab as for another; so there the
+  // switches begin the tab's own page.
+  const switchesInPane = isMobile && views.length > 1
+  // A tab's page: the one on screen (`shown`), or one drawn beside it on its
+  // way in, which is as its tab leads to it.
+  const pane = (of: ProfileView, shown: boolean) => {
+    if (!account) return null
+    if (of === 'media') return <div className="pt-3"><MediaGrid account={account} token={token ?? undefined} /></div>
+    if (of === 'featured') return <div className="pt-3"><FeaturedPane {...featured} isSelf={isSelf} /></div>
+    const forced = shown && repliesForced
+    return (
+      <ActivityPane
+        account={account}
+        handle={handle}
+        token={token}
+        replies={forced || filters.replies}
+        boosts={filters.boosts}
+        tagged={shown ? tagged : undefined}
+        featuredTags={featuredTags}
+        pinned={pinned}
+        onPinChange={loadPinned}
+        showAllPinned={showAllPinned}
+        onShowAllPinned={() => setShowAllPinned(true)}
+        backfill={backfill}
+        onBackfill={setBackfill}
+        switches={switchesInPane && switches(forced)}
+      />
+    )
   }
 
   return (
@@ -1740,95 +1903,25 @@ export default function Profile() {
           )}
 
           {/* Upstream sends a visitor of a hidden tab back to the profile. */}
-          {!offeredViews(account).includes(view) && (
-            <Navigate to={`/@${account.acct}`} replace />
+          {!views.includes(view) && (
+            <Navigate to={base} replace />
           )}
           <ProfileTabs
             account={account}
-            actions={
-              view === 'activity' && (
-                <ActivitySwitches filters={filters} onChange={setFilters} repliesForced={repliesForced} />
-              )
-            }
+            base={base}
+            mark={tabsMark}
+            actions={view === 'activity' && !switchesInPane && switches(repliesForced)}
           />
-          {view === 'media' && <MediaGrid account={account} token={token ?? undefined} />}
-          {view === 'featured' && (
-            <FeaturedPane account={account} token={token ?? undefined} isSelf={isSelf} />
-          )}
-          {view === 'activity' && (
-          <div className="space-y-2">
-            <FeaturedTagFilter account={account} featuredTags={featuredTags} tagged={tagged} />
-            {/* The pins, the line under them and the timeline meet with no
-                gap, as a stack's rows meet at their rule: each row carries its
-                own padding, and a gap here left a blank band under the last
-                pin (or its button) and over the first post. */}
-            <div className="empty:hidden">
-              {!!pinned?.length && (
-                // No heading: each pinned card carries its own Pinned badge.
-                <section aria-label={t({ id: 'account.timeline.pinned', defaultMessage: 'Pinned' })}>
-                  <TimelineStack>
-                    {shownPinned?.map((s) => (
-                      <StatusCard
-                        key={s.id}
-                        status={s}
-                        token={token ?? ''}
-                        filterContext="account"
-                        onPinChange={loadPinned}
-                        pinned
-                      />
-                    ))}
-                    {/* A row of the stack rather than a button under it, so it
-                        takes the rule between rows and lines up with their text.
-                        `border-0` drops the button's own border, which would
-                        take the stack's colour and box the row; the stack's
-                        rule over it is still drawn. */}
-                    {pinned.length > 1 && !showAllPinned && (
-                      <Button
-                        variant="ghost"
-                        className="text-primary hover:text-primary h-11 w-full justify-start rounded-none border-0 px-3 sm:px-4"
-                        onClick={() => setShowAllPinned(true)}
-                      >
-                        {t({ id: 'account.timeline.pinned.view_all', defaultMessage: 'View all pinned posts' })}
-                      </Button>
-                    )}
-                  </TimelineStack>
-                </section>
-              )}
-              {statuses === null && !error && (
-                <FeedSkeleton />
-              )}
-              {!!pinned?.length && !!timeline?.length && <Separator className="frame-bleed h-px" />}
-              {!!timeline?.length && (
-                <TimelineStack>
-                  {timeline.map((s) => (
-                    <StatusCard
-                      key={s.id}
-                      status={s.reblog ?? s}
-                      token={token ?? ''}
-                      boostedBy={s.reblog ? s.account : undefined}
-                      filterContext="account"
-                      onPinChange={loadPinned}
-                    />
-                  ))}
-                </TimelineStack>
-              )}
-            </div>
-            {backfill && (
-              <p role="status" className="text-muted-foreground text-sm">
-                {t({ id: 'eunha.profile.fetching_posts', defaultMessage: 'Fetching recent posts from {domain}' }, { domain: account?.acct.split('@')[1] ?? '' })}
-              </p>
-            )}
-            {statuses?.length === 0 && !backfill && (
-              <p className="text-muted-foreground text-sm">{t({ id: 'eunha.profile.no_posts_yet', defaultMessage: 'No posts yet.' })}</p>
-            )}
-            <InfiniteScroll
-              onLoadMore={feed.loadMore}
-              loading={feed.loadingMore}
-              done={feed.done}
-              hasItems={!!statuses?.length}
-            />
-          </div>
-          )}
+          {/* Keyed, so that a tab does not start from the last one's posts.
+              The row on iPhone and iPad does so itself. */}
+          <TimelinePager
+            key={isIos() ? 'row' : view}
+            paths={views.map((it) => (it === view ? pathname : viewPath(base, it)))}
+            draw={(path) => pane(profileView(path), false)}
+            floor={floor}
+          >
+            {pane(view, true)}
+          </TimelinePager>
         </>
       )}
       {account && token && !isSelf && (

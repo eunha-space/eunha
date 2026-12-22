@@ -3662,7 +3662,7 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "web-swipe-between-timelines"
 kind = "addition"
-summary = "On a phone, a sideways swipe moves between the timeline tabs"
+summary = "On a phone, a sideways swipe moves between the timeline tabs, and between a profile's"
 mastodon = """
 The web client's timelines are reached from the navigation; a swipe across \
 a feed does nothing."""
@@ -3673,9 +3673,13 @@ This server and Other servers, those the reader may read. Let go past the \
 middle, or with a flick, it goes there; otherwise it comes back and nothing \
 has changed. Going there takes the last one's place in the history, as a click on \
 a tab does. A swipe that starts at the screen's side, inside a dialog, menu \
-or field, or over something that scrolls sideways is left alone."""
+or field, or over something that scrolls sideways is left alone.
+
+A profile's Activity, Media and Featured tabs do the same. Their row stays \
+under the page's header as the page scrolls, at any width, and going from one \
+tab to another, by a swipe or a click, takes it up where it was left."""
 why = """
-X's app switches its timelines with a swipe, and on a phone the tabs at the \
+X's app switches its timelines and a profile's tabs with a swipe, and on a phone the tabs at the \
 top are out of the thumb's reach."""
 evidence = "frontend/e2e/mobile-gestures.spec.ts"
 since = "5.0.4"

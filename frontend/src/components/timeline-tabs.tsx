@@ -19,8 +19,10 @@ import { t } from '@/i18n.tsx'
 export function useTimelines() {
   const token = getToken()
   const [, setInstance] = useState(getCachedInstance)
+  const { pathname } = useLocation()
   // The feeds' access is the instance's to say; until it has, a member's
-  // tabs would be missing the very ones they came for.
+  // tabs would be missing the very ones they came for. Looked at again on
+  // going to another timeline, as what is known of it may be old by then.
   useEffect(() => {
     let cancelled = false
     getInstance()
@@ -29,10 +31,9 @@ export function useTimelines() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [pathname])
   // The feed being read has its tab whatever the instance has said, so a
   // page never lacks the tab that names it; the server decides what it shows.
-  const { pathname } = useLocation()
   const access = liveFeedsFor(token, getMeAccount())
   const local = access.local || pathname === '/local'
   const federated = access.federated || pathname === '/public'
@@ -68,6 +69,7 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
     <nav
       ref={nav}
       aria-label={t({ id: 'eunha.timeline_tabs.label', defaultMessage: 'Timelines' })}
+      data-slot="timeline-tabs"
       className="timeline-tabs frame-bleed relative flex items-stretch border-b"
     >
       {tabs.map((tab) => (
@@ -102,8 +104,8 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
   )
 }
 
-// The timeline last shown and where its bar was, measured from the row's
-// left. Each timeline is a page with a row of its own, so what carries from
+// The timeline (or profile tab, `ProfileTabs`) last shown and where its bar
+// was, measured from the row's left. Each timeline is a page with a row of its own, so what carries from
 // one to the next is kept here. Null once the reader has gone elsewhere:
 // coming back from another page is no switch.
 let last: { path: string; left: number; width: number } | null = null
@@ -121,7 +123,7 @@ const SWITCH = { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
  * Going from one timeline to another, the bar glides from the old name to the
  * new one, and the feed comes in from the side its tab is on.
  */
-function useSwitchMotion(paths: string[], pathname: string) {
+export function useSwitchMotion(paths: string[], pathname: string) {
   const ref = useRef<HTMLElement>(null)
   // On every render: the row's names can come and go under the same path.
   useLayoutEffect(() => {
@@ -137,6 +139,8 @@ function useSwitchMotion(paths: string[], pathname: string) {
     const left = box.left - nav.getBoundingClientRect().left
     last = { path: pathname, left, width: box.width }
     if (!from || from.path === pathname || motionReduced()) return
+    const before = paths.indexOf(from.path)
+    if (before < 0) return
     bar.animate(
       [
         { transform: `translateX(${from.left - left}px)`, width: `${from.width}px` },
@@ -144,10 +148,9 @@ function useSwitchMotion(paths: string[], pathname: string) {
       ],
       SWITCH,
     )
-    const before = paths.indexOf(from.path)
     const frame = nav.closest<HTMLElement>('.page-frame')
-    const feed = frame?.lastElementChild
-    if (!frame || !feed || feed.contains(nav) || before < 0) return
+    const feed = frame?.querySelector('.timeline-pager, .timeline-scroller')
+    if (!frame || !feed) return
     const side = paths.indexOf(pathname) > before ? 1 : -1
     // Clipped at the column, so that coming in from the right does not make
     // the page wider. `clip`, unlike `hidden`, leaves the top bar sticky.

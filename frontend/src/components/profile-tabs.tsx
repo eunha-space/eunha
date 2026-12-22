@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { EyeOff, Film, Images } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
@@ -16,6 +16,8 @@ import { Blurhash } from '@/components/blurhash.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
+import { useSwitchMotion } from '@/components/timeline-tabs.tsx'
+import { noteVisit, takeUp, type Arrival } from '@/lib/resume.ts'
 import { cn } from '@/lib/utils.ts'
 import { GridSkeleton, RowsSkeleton } from '@/components/skeletons.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
@@ -61,48 +63,106 @@ export function offeredViews(account: mastodon.v1.Account): ProfileView[] {
   ]
 }
 
-const tab =
-  '-mb-px border-b-2 border-transparent px-1 py-3 text-sm font-medium text-muted-foreground no-underline hover:text-foreground'
+/**
+ * The path of each tab the account offers, in order. `base` is the profile's
+ * own, as the address has it: another spelling would be another page.
+ */
+export const viewPath = (base: string, view: ProfileView) => (view === 'activity' ? base : `${base}/${view}`)
+
+/**
+ * How far down the page the row of tabs, `mark` right above it, comes to stay
+ * under the page's header.
+ */
+export function tabsFloor(mark: HTMLElement | null): number {
+  const row = mark?.nextElementSibling
+  if (!mark || !row) return 0
+  return Math.ceil(mark.getBoundingClientRect().bottom + window.scrollY - parseFloat(getComputedStyle(row).top))
+}
 
 /**
  * `AccountTabs`: Activity, and Media and Featured where the account shows
  * them, on one row with what the shown tab offers (`actions`) at its end.
+ *
+ * They go from one to another as the timelines' do (`TimelineTabs`): each is
+ * taken up where it was left, in the place of the one before it in the
+ * history, and on a phone a finger brings in the one beside it
+ * (`TimelinePager`). The row stays under the page's header as the page
+ * scrolls, so what the tabs head can change without the page moving.
  */
 export function ProfileTabs({
   account,
+  base,
+  mark,
   actions,
 }: {
   account: mastodon.v1.Account
+  base: string
+  /** Set to what is right above the row, for `tabsFloor`. */
+  mark: RefObject<HTMLDivElement | null>
   actions?: ReactNode
 }) {
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
+  const navigate = useNavigate()
+  useLayoutEffect(() => noteVisit(pathname, key), [pathname, key])
   const views = offeredViews(account)
   const current = profileView(pathname)
-  const base = `/@${account.acct}`
-  const link = (view: ProfileView, to: string, label: string) => (
-    <NavLink
-      to={to}
-      end
-      className={cn(tab, current === view && 'border-primary text-foreground')}
-      aria-current={current === view ? 'page' : undefined}
-    >
-      {label}
-    </NavLink>
-  )
+  const nav = useSwitchMotion(views.map((view) => viewPath(base, view)), viewPath(base, current))
+  const labels: Record<ProfileView, string> = {
+    activity: t({ id: 'account.activity', defaultMessage: 'Activity' }),
+    media: t({ id: 'account.media', defaultMessage: 'Media' }),
+    featured: t({ id: 'account.featured', defaultMessage: 'Featured' }),
+  }
+  const go = (event: MouseEvent, view: ProfileView) => {
+    // The tab already open starts over instead.
+    if (view === current || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    const to = viewPath(base, view)
+    navigate(to, { replace: true, state: takeUp(to, tabsFloor(mark.current)) satisfies Arrival })
+  }
   return (
-    <div className="frame-bleed mt-4 mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-6 border-b px-3">
-      {/* A lone Activity tab is no choice: the row keeps only its line. */}
-      {views.length > 1 ? (
-        <nav className="flex gap-5" aria-label={t({ id: 'eunha.profile_tabs.profile', defaultMessage: 'Profile' })}>
-          {link('activity', base, t({ id: 'account.activity', defaultMessage: 'Activity' }))}
-          {views.includes('media') && link('media', `${base}/media`, t({ id: 'account.media', defaultMessage: 'Media' }))}
-          {views.includes('featured') && link('featured', `${base}/featured`, t({ id: 'account.featured', defaultMessage: 'Featured' }))}
-        </nav>
-      ) : (
-        <span />
-      )}
-      {actions}
-    </div>
+    <>
+      <div ref={mark} className="pt-4" />
+      <div
+        className={cn(
+          'frame-bleed flex min-h-11 flex-wrap items-center justify-between gap-x-6 border-b px-3',
+          views.length > 1 && 'profile-tabs',
+        )}
+      >
+        {/* A lone Activity tab is no choice: the row keeps only its line. */}
+        {views.length > 1 ? (
+          <nav
+            ref={nav}
+            data-slot="timeline-tabs"
+            className="flex gap-5"
+            aria-label={t({ id: 'eunha.profile_tabs.profile', defaultMessage: 'Profile' })}
+          >
+            {views.map((view) => (
+              <Link
+                key={view}
+                to={viewPath(base, view)}
+                replace
+                onClick={(event) => go(event, view)}
+                className={cn(
+                  'hover:text-foreground text-sm font-medium no-underline',
+                  current === view ? 'text-foreground' : 'text-muted-foreground',
+                )}
+                aria-current={current === view ? 'page' : undefined}
+              >
+                <span data-slot="timeline-label" className="relative -mb-px block px-1 pt-3 pb-3.5">
+                  {labels[view]}
+                  {current === view && (
+                    <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 h-0.5" />
+                  )}
+                </span>
+              </Link>
+            ))}
+          </nav>
+        ) : (
+          <span />
+        )}
+        {actions}
+      </div>
+    </>
   )
 }
 
@@ -377,36 +437,47 @@ function TileImage({ media }: { media: mastodon.v1.MediaAttachment }) {
   )
 }
 
+export interface Featured {
+  profiles: mastodon.v1.Account[]
+  collections: AccountCollection[]
+}
+
+/**
+ * What the featured tab shows, null until it is in, and what asks for it. Kept
+ * by the profile rather than the tab: a finger draws the tab beside another
+ * one, and the page that takes over from it goes on with the same.
+ */
+export function useFeatured(account: mastodon.v1.Account | null, token?: string) {
+  const id = account?.id
+  const [held, setHeld] = useState<{ of: string; featured: Featured } | null>(null)
+  const asked = useRef<string | null>(null)
+  const load = useCallback(() => {
+    if (!id) return
+    const of = JSON.stringify([id, token])
+    if (asked.current === of) return
+    asked.current = of
+    void Promise.all([
+      getEndorsements(id, token).catch(() => []),
+      getAccountCollections(id, token).catch(() => []),
+    ]).then(([profiles, collections]) => {
+      if (asked.current === of) setHeld({ of, featured: { profiles, collections } })
+    })
+  }, [id, token])
+  return { featured: held?.of === JSON.stringify([id, token]) ? held.featured : null, load }
+}
+
 /**
  * `AccountFeatured`: the profiles an account endorses, and its collections —
  * the discoverable ones, and to its owner the unlisted ones as well.
  */
 export function FeaturedPane({
-  account,
-  token,
+  featured,
+  load,
   isSelf,
-}: {
-  account: mastodon.v1.Account
-  token?: string
-  isSelf: boolean
-}) {
-  const [profiles, setProfiles] = useState<mastodon.v1.Account[] | null>(null)
-  const [collections, setCollections] = useState<AccountCollection[] | null>(null)
-
-  useEffect(() => {
-    setProfiles(null)
-    setCollections(null)
-    getEndorsements(account.id, token)
-      .then(setProfiles)
-      .catch(() => setProfiles([]))
-    getAccountCollections(account.id, token)
-      .then(setCollections)
-      .catch(() => setCollections([]))
-  }, [account.id, token])
-
-  if (profiles === null || collections === null) {
-    return <RowsSkeleton count={2} />
-  }
+}: ReturnType<typeof useFeatured> & { isSelf: boolean }) {
+  useEffect(load, [load])
+  if (featured === null) return <RowsSkeleton count={2} />
+  const { profiles, collections } = featured
 
   const listed = collections.filter((c) => c.discoverable)
   const unlisted = isSelf ? collections.filter((c) => !c.discoverable) : []

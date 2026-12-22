@@ -1,34 +1,37 @@
 // What the two ways of swiping between timelines share (`TimelinePager`): the
 // feed drawn beside the page's own, and the bar under the tabs' names.
-import { getToken } from '../auth.ts'
-import { LandingFeed } from '@/components/landing-feed.tsx'
-import { StatusFeed, type TimelineKind } from '@/components/status-feed.tsx'
-import { PeekContext, positionOf, resumeState, type Peek } from '@/lib/resume.ts'
+import type { ReactNode } from 'react'
+
+import { PeekContext, takeUp, type Arrival, type Peek } from '@/lib/resume.ts'
+
+/** The timelines a page's tabs go between. */
+export interface Timelines {
+  /** Their paths, in the tabs' order, the page's own among them. */
+  paths: string[]
+  /** Draws the one at `path`, as its page would. */
+  draw: (path: string) => ReactNode
+  /** `takeUp`'s `floor`, for tabs with something over them. */
+  floor?: () => number
+}
 
 let peeks = 0
 
-const kindOf = (path: string): TimelineKind =>
-  path === '/public' ? 'public' : path === '/local' ? 'local' : 'home'
+/** A timeline to draw beside this one, and how far down it goes to be where its page will have it. */
+export type Beside = { peek: Peek; top: number }
 
-/** A timeline to draw beside this one, and how far down it goes to be where the reader left it. */
-export function peekAt(path: string): { peek: Peek; top: number } {
-  const resume = resumeState(path)?.resume ?? null
-  const position = positionOf(resume)
-  return {
-    peek: { entry: `peek:${++peeks}`, resume: position > 0 ? resume : null },
-    top: Math.max(0, window.scrollY) - position,
-  }
+export function peekAt(path: string, floor?: number): Beside {
+  const { resume, scroll } = takeUp(path, floor)
+  return { peek: { entry: `peek:${++peeks}`, resume }, top: Math.max(0, window.scrollY) - scroll }
 }
 
-/** The history state of the page that takes over from the feed `peek` drew. */
-export const takeOver = (peek: Peek) => ({ resume: peek.resume ?? peek.entry })
+/** The history state of the page that takes over from the feed drawn beside, right where that is. */
+export const takeOver = ({ peek, top }: Beside): Arrival => ({
+  resume: peek.resume ?? peek.entry,
+  scroll: Math.max(0, window.scrollY - top),
+})
 
-export function BesideFeed({ path, peek }: { path: string; peek: Peek }) {
-  return (
-    <PeekContext value={peek}>
-      {path === '/' && !getToken() ? <LandingFeed /> : <StatusFeed kind={kindOf(path)} token={getToken()} />}
-    </PeekContext>
-  )
+export function BesideFeed({ peek, children }: { peek: Peek; children: ReactNode }) {
+  return <PeekContext value={peek}>{children}</PeekContext>
 }
 
 /** What a drag sets on what it moves, taken off again after it. */
@@ -42,7 +45,7 @@ export const putDown = (element: HTMLElement | null | undefined) => {
 export type Bar = { element: HTMLElement; from: DOMRect; labels: DOMRect[] }
 
 export function liftBar(frame: HTMLElement): Bar | null {
-  const nav = frame.querySelector('.timeline-tabs')
+  const nav = frame.querySelector('[data-slot="timeline-tabs"]')
   const element = nav?.querySelector<HTMLElement>('[data-slot="timeline-indicator"]')
   if (!nav || !element) return null
   // Measured where it rests, not where the last drag had taken it.

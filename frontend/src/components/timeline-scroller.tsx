@@ -3,17 +3,16 @@ import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, use
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { FeedSkeleton } from '@/components/skeletons.tsx'
-import { BesideFeed, drawBar, liftBar, peekAt, putDown, takeOver, tieBar, type Bar } from '@/components/timeline-beside.tsx'
-import { arriveByFinger, useTimelines } from '@/components/timeline-tabs.tsx'
+import { BesideFeed, drawBar, liftBar, peekAt, putDown, takeOver, tieBar, type Bar, type Beside, type Timelines } from '@/components/timeline-beside.tsx'
+import { arriveByFinger } from '@/components/timeline-tabs.tsx'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { FeedOverlayContext } from '@/lib/feed-overlay.ts'
-import type { Peek } from '@/lib/resume.ts'
 
 // How long after the last scroll the row is taken to have come to rest, where
 // the browser has no `scrollend` to say so (Safari before 26.2).
 const REST = 100
 
-type Beside = { peek: Peek; top: number; drawn: boolean }
+type Brought = Beside & { drawn: boolean }
 
 /**
  * `TimelinePager` for iPhone and iPad. Safari there draws what a script moves
@@ -22,17 +21,17 @@ type Beside = { peek: Peek; top: number; drawn: boolean }
  * that scrolls sideways and snaps to each. Once it rests at another one, the
  * page goes there.
  *
- * The row stays as the page changes (`Home` is the page of them all), for the
+ * The row stays as the page changes (`Home` is the page of all the timelines,
+ * `Profile` of all its tabs), for the
  * next finger to find: only what its places hold is drawn anew.
  *
  * Each place is empty until the row is on its way to it. The row is as tall
  * as the page's own timeline, and the window still scrolls it up and down.
  */
-export function TimelineScroller({ children }: { children: ReactNode }) {
+export function TimelineScroller({ paths: timelines, draw, floor, children }: Timelines & { children: ReactNode }) {
   const isMobile = useIsMobile()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const timelines = useTimelines().map((tab) => tab.to)
   // Alone on a wide screen, in the same elements, so that turning the phone
   // does not start its timeline over.
   const paths = isMobile && timelines.includes(pathname) ? timelines : [pathname]
@@ -47,9 +46,9 @@ export function TimelineScroller({ children }: { children: ReactNode }) {
     bar.current = null
   }, [])
   const [overlay, setOverlay] = useState<HTMLElement | null>(null)
-  const [beside, setBeside] = useState<Record<string, Beside>>({})
+  const [beside, setBeside] = useState<Record<string, Brought>>({})
   // The same, as the scroll's handlers know it: ahead of what is drawn.
-  const brought = useRef<Record<string, Beside>>({})
+  const brought = useRef<Record<string, Brought>>({})
 
   const width = useRef(0)
   const rest = useCallback(() => {
@@ -79,8 +78,8 @@ export function TimelineScroller({ children }: { children: ReactNode }) {
 
   const touching = useRef(false)
   const settled = useRef(() => {})
-  const latest = useRef({ paths, current, navigate })
-  latest.current = { paths, current, navigate }
+  const latest = useRef({ paths, current, navigate, floor })
+  latest.current = { paths, current, navigate, floor }
 
   useEffect(() => {
     const row = scroller.current!
@@ -108,15 +107,15 @@ export function TimelineScroller({ children }: { children: ReactNode }) {
       // Left where it is: the page it goes to is drawn in its place.
       gone = true
       arriveByFinger(path)
-      const peek = brought.current[path]?.peek
-      navigate(path, { replace: true, state: peek && takeOver(peek) })
+      const it = brought.current[path]
+      navigate(path, { replace: true, state: it && takeOver(it) })
     }
 
     settled.current = settle
 
     const bring = (path: string) => {
       if (brought.current[path]) return
-      const it = { ...peekAt(path), drawn: false }
+      const it = { ...peekAt(path, latest.current.floor?.()), drawn: false }
       brought.current = { ...brought.current, [path]: it }
       setBeside(brought.current)
       // Its posts take a moment, which must not hold up the page.
@@ -192,10 +191,11 @@ export function TimelineScroller({ children }: { children: ReactNode }) {
               {it && (
                 <div className="timeline-peek space-y-2" style={{ top: it.top }}>
                   {it.drawn ? (
-                    <BesideFeed path={path} peek={it.peek} />
+                    <BesideFeed peek={it.peek}>{draw(path)}</BesideFeed>
                   ) : (
-                    // At the top of the window, wherever its posts will be.
-                    <div style={{ paddingTop: Math.max(0, window.scrollY) - it.top }}>
+                    // At the top of the window, wherever its posts will be,
+                    // or right under tabs that have not reached it.
+                    <div style={{ paddingTop: Math.max(0, window.scrollY - it.top - (floor?.() ?? 0)) }}>
                       <FeedSkeleton />
                     </div>
                   )}

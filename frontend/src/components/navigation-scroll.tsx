@@ -3,7 +3,7 @@ import { loadPage, useRefreshKey } from '@/lib/refresh.ts'
 import { useEffect, useLayoutEffect } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { getToken } from '../auth.ts'
-import { positionOf, resumedEntry, savePosition } from '@/lib/resume.ts'
+import { arrivalPosition, savePosition } from '@/lib/resume.ts'
 
 export function NavigationScroll() {
   const location = useLocation()
@@ -18,7 +18,7 @@ export function NavigationScroll() {
   }, [])
 
   useLayoutEffect(() => {
-    const target = positionOf(resumedEntry(location, navigationType))
+    const target = arrivalPosition(location, navigationType)
     let restoring = target > 0
     let lastPosition = target
     // Profile headers and feed pages arrive asynchronously. Retry as their

@@ -7,7 +7,7 @@ import { TopBar } from '@/components/top-bar.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { StatusFeed, type TimelineKind } from '@/components/status-feed.tsx'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
-import { TimelineTabs } from '@/components/timeline-tabs.tsx'
+import { TimelineTabs, useTimelines } from '@/components/timeline-tabs.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { AdvancedLayout } from '@/components/advanced-layout.tsx'
 import {
@@ -62,11 +62,20 @@ export default function Home() {
   )
 }
 
+// A timeline as it is drawn beside another, on its way in.
+const drawTimeline = (path: string) =>
+  path === '/' && !getToken() ? (
+    <LandingFeed />
+  ) : (
+    <StatusFeed kind={path === '/public' ? 'public' : path === '/local' ? 'local' : 'home'} token={getToken()} />
+  )
+
 function Timeline({ kind, waiting }: { kind: TimelineKind; waiting: boolean }) {
   const token = getToken()
   const { pathname } = useLocation()
   const { openCompose } = useComposeModal()
   const home = kind === 'home'
+  const paths = useTimelines().map((tab) => tab.to)
   const announcements = useAnnouncements(home ? token : null)
 
   return (
@@ -89,7 +98,7 @@ function Timeline({ kind, waiting }: { kind: TimelineKind; waiting: boolean }) {
       />
       {/* Keyed, so that going from one to the other does not draw the first
           one's posts for a frame. The row on iPhone and iPad does so itself. */}
-      <TimelinePager key={isIos() ? 'row' : pathname}>
+      <TimelinePager key={isIos() ? 'row' : pathname} paths={paths} draw={drawTimeline}>
         {home ? (
           <>
             {/* In the pager, so that it goes with its timeline. */}

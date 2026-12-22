@@ -2,14 +2,13 @@
 import { startTransition, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { BesideFeed, drawBar, liftBar, peekAt, putDown, takeOver, type Bar } from '@/components/timeline-beside.tsx'
+import { BesideFeed, drawBar, liftBar, peekAt, putDown, takeOver, type Bar, type Beside, type Timelines } from '@/components/timeline-beside.tsx'
 import { TimelineScroller } from '@/components/timeline-scroller.tsx'
-import { arriveByFinger, useTimelines } from '@/components/timeline-tabs.tsx'
+import { arriveByFinger } from '@/components/timeline-tabs.tsx'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { useSwipe } from '@/hooks/use-swipe.ts'
 import { motionReduced } from '@/lib/motion.ts'
 import { isIos } from '@/lib/install.ts'
-import type { Peek } from '@/lib/resume.ts'
 
 // Faster than this, in pixels a millisecond, a finger letting go is a flick,
 // which goes the way it was moving however far it got.
@@ -26,13 +25,13 @@ type Drag = {
   /** Which side the feed it brings in is on. */
   side: 1 | -1
   next: string | undefined
-  peek: Peek | null
+  beside: Beside | null
   /** Let go and on its way there; run at once, it is there. */
   arrive?: () => void
 }
 
 /**
- * Holds a timeline. On a phone, a finger going sideways across it takes it
+ * Holds a timeline, or one of a profile's tabs. On a phone, a finger going sideways across it takes it
  * along and brings in the timeline whose tab is on that side, where the
  * reader left it. Let go past the middle, or with a flick, it goes there;
  * otherwise the timeline comes back and nothing has happened.
@@ -44,23 +43,22 @@ type Drag = {
  * On iPhone and iPad the browser's own scrolling does this instead, for its
  * frame rate: `TimelineScroller`.
  */
-export function TimelinePager({ children }: { children: ReactNode }) {
+export function TimelinePager(props: Timelines & { children: ReactNode }) {
   const [ios] = useState(isIos)
-  return ios ? <TimelineScroller>{children}</TimelineScroller> : <DraggedPager>{children}</DraggedPager>
+  return ios ? <TimelineScroller {...props} /> : <DraggedPager {...props} />
 }
 
-function DraggedPager({ children }: { children: ReactNode }) {
+function DraggedPager({ paths, draw: drawFeed, floor, children }: Timelines & { children: ReactNode }) {
   const isMobile = useIsMobile()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const paths = useTimelines().map((tab) => tab.to)
   const current = paths.indexOf(pathname)
   const pager = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const settling = useRef<Animation[]>([])
   // Where the feed was when a finger caught it on its way back.
   const caught = useRef(0)
-  const [beside, setBeside] = useState<{ path: string; side: 1 | -1; top: number; peek: Peek } | null>(null)
+  const [beside, setBeside] = useState<(Beside & { path: string; side: 1 | -1 }) | null>(null)
 
   const draw = ({ bar, side, width }: Drag, dx: number) => {
     pager.current!.style.transform = `translateX(${dx}px)`
@@ -81,14 +79,14 @@ function DraggedPager({ children }: { children: ReactNode }) {
   const begin = (side: 1 | -1) => {
     const frame = pager.current!.closest<HTMLElement>('.page-frame')!
     const next = paths[current + side]
-    const beside = next === undefined ? null : peekAt(next)
+    const beside = next === undefined ? null : peekAt(next, floor?.())
     drag.current = {
       frame,
       width: frame.clientWidth,
       bar: liftBar(frame),
       side,
       next,
-      peek: beside?.peek ?? null,
+      beside,
     }
     // Clipped at the column, so a feed beside it does not make the page
     // wider. `clip`, unlike `hidden`, leaves the top bar sticky.
@@ -116,7 +114,7 @@ function DraggedPager({ children }: { children: ReactNode }) {
       // Left where it is: the page it goes to is drawn in its place. Once.
       it.arrive = () => {}
       arriveByFinger(it.next!)
-      navigate(it.next!, { replace: true, state: takeOver(it.peek!) })
+      navigate(it.next!, { replace: true, state: takeOver(it.beside!) })
     }
     const page = pager.current!
     const bar = it.bar?.element
@@ -171,7 +169,8 @@ function DraggedPager({ children }: { children: ReactNode }) {
       caught.current = 0
       if (!drag.current?.arrive) settle(0, false)
     },
-  })
+    // What is over the tabs does not go with the finger, so is not swiped.
+  }, floor && pager)
 
   // Gone somewhere else meanwhile, the frame may outlive this feed.
   useLayoutEffect(() => clear, [])
@@ -187,7 +186,7 @@ function DraggedPager({ children }: { children: ReactNode }) {
           data-side={beside.side > 0 ? 'after' : 'before'}
           style={{ top: beside.top }}
         >
-          <BesideFeed path={beside.path} peek={beside.peek} />
+          <BesideFeed peek={beside.peek}>{drawFeed(beside.path)}</BesideFeed>
         </div>
       )}
     </div>

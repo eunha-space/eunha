@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 
 // Near the screen's sides the system's own back and forward swipes start.
 const EDGE = 24
@@ -35,9 +35,9 @@ export interface Swipe {
 /**
  * While `enabled`, follows a finger that goes sideways, from wherever on the
  * page it starts. One that goes up or down first is the page's scroll and is
- * left alone, however it goes on.
+ * left alone, however it goes on. With `inside`, only one that starts there.
  */
-export function useSwipe(enabled: boolean, swipe: Swipe) {
+export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTMLElement | null>) {
   const latest = useRef(swipe)
   latest.current = swipe
   useEffect(() => {
@@ -63,6 +63,7 @@ export function useSwipe(enabled: boolean, swipe: Swipe) {
         touch.clientX < window.innerWidth - EDGE &&
         !document.querySelector(OVERLAY) &&
         !target?.closest(FIELD) &&
+        (!inside || !!inside.current?.contains(target)) &&
         !scrollsSideways(target) &&
         !window.getSelection()?.toString()
           ? { x: touch.clientX, y: touch.clientY }
@@ -105,5 +106,5 @@ export function useSwipe(enabled: boolean, swipe: Swipe) {
       window.removeEventListener('touchend', onEnd)
       window.removeEventListener('touchcancel', drop)
     }
-  }, [enabled])
+  }, [enabled, inside])
 }

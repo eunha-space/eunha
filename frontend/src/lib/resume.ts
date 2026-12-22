@@ -4,8 +4,9 @@ import { getToken } from '../auth.ts'
 
 // Where each history entry's page was scrolled to when it was left, and which
 // entry last showed each timeline. Back and Forward bring a page back as it
-// was from its own entry; going from one timeline to another (`TimelineTabs`)
-// makes a new entry, which names the one it takes up from.
+// was from its own entry; going from one timeline to another (`TimelineTabs`),
+// or from one of a profile's tabs to another (`ProfileTabs`), makes a new
+// entry, which names the one it takes up from.
 
 const positions = new Map<string, number>()
 const visits = new Map<string, string>()
@@ -33,12 +34,31 @@ export function resumeState(path: string) {
 }
 
 /**
+ * How the timeline at `path` is taken up from the one on screen. `floor` is
+ * how far down the page the tabs reach the top of the window, for tabs with
+ * something over them (a profile). Until the page is that far down, what is
+ * over the tabs is on screen and stays where it is, over the start of the
+ * timeline; from there on the tabs stay put, and the timeline is where it was
+ * left, or at its start.
+ */
+export function takeUp(path: string, floor = 0): { resume: string | null; scroll: number } {
+  const at = Math.max(0, window.scrollY)
+  if (at < floor) return { resume: null, scroll: at }
+  const resume = resumeState(path)?.resume ?? null
+  const left = positionOf(resume)
+  return left > floor ? { resume, scroll: left } : { resume: null, scroll: floor }
+}
+
+/**
  * A timeline drawn beside the page's own while a finger brings it in
  * (`TimelinePager`), which has no history entry yet. Its feed keeps its posts
  * under `entry` in place of one, and starts from those of `resume`.
  */
 export type Peek = { entry: string; resume: string | null }
 export const PeekContext = createContext<Peek | null>(null)
+
+/** What the history state of a page taken up from another says of it. */
+export type Arrival = { resume?: string | null; scroll?: number }
 
 /**
  * The entry whose posts and position the page at `location` starts from, if
@@ -48,6 +68,12 @@ export const PeekContext = createContext<Peek | null>(null)
  */
 export function resumedEntry(location: Location, type: NavigationType): string | null {
   if (type === NavigationType.Pop) return location.key
-  const resume = (location.state as { resume?: string } | null)?.resume
-  return resume !== undefined && (resume.startsWith('peek:') || positionOf(resume) > 0) ? resume : null
+  const resume = (location.state as Arrival | null)?.resume
+  return resume && (resume.startsWith('peek:') || positionOf(resume) > 0) ? resume : null
+}
+
+/** How far down the page at `location` starts. */
+export function arrivalPosition(location: Location, type: NavigationType): number {
+  const scroll = type === NavigationType.Pop ? undefined : (location.state as Arrival | null)?.scroll
+  return scroll ?? positionOf(resumedEntry(location, type))
 }

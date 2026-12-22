@@ -900,7 +900,7 @@
 @media (max-width: 767px) {
   .timeline-pager {
     position: relative;
-    min-height: calc(100vh - var(--mobile-header-height, 0px));
+    min-height: calc(100vh - var(--mobile-header-height, 0px) - var(--profile-bars, 0px));
     touch-action: pan-y pinch-zoom;
   }
 }
@@ -912,7 +912,7 @@
 @media (max-width: 767px) {
   .timeline-scroller {
     display: flex;
-    min-height: calc(100vh - var(--mobile-header-height, 0px));
+    min-height: calc(100vh - var(--mobile-header-height, 0px) - var(--profile-bars, 0px));
     margin-inline: calc(var(--frame-gutter, 0px) * -1);
     overflow: auto hidden;
     overscroll-behavior-x: contain;
@@ -979,6 +979,32 @@
    that header as well as the top bar. */
 html:has(.page-header-sticky) {
   scroll-padding-top: calc(var(--mobile-header-height, 0px) + 3.5rem);
+}
+
+/* A profile's tabs stay under that header (`ProfileTabs`), so each tab can be
+   where it was left without the page jumping under them. The header is 3rem
+   and its rule, which it draws over the tabs' first pixel. What the tabs head
+   is at least as tall as the window under both, or going to a short tab would
+   pull the page back down. */
+.page-frame:has(> .profile-tabs) {
+  --profile-bars: 5.75rem;
+}
+
+.profile-tabs {
+  position: sticky;
+  top: calc(var(--mobile-header-height, 0px) + 3rem);
+  z-index: 19;
+  background: var(--background);
+}
+
+html:has(.profile-tabs) {
+  scroll-padding-top: calc(var(--mobile-header-height, 0px) + 6.25rem);
+}
+
+/* The tabs themselves are in sight there: taking one with the keyboard does
+   not scroll the page to bring it out from under that padding. */
+.profile-tabs :is(a, button) {
+  scroll-margin-top: -6.25rem;
 }
 
 /* The timelines' tabs start at the very top of the column, as its first row,
