@@ -304,6 +304,32 @@ test.describe('the phone navigation', () => {
     await expect(drawer).toHaveCount(0)
   })
 
+  // Newer browsers return a promise from `scrollIntoView`, which an effect
+  // must not hand to React as its cleanup.
+  test('the accounts close where scrolling returns a promise', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await signedIn(page, [], [])
+    await page.addInitScript(() => {
+      const scroll = Element.prototype.scrollIntoView
+      Element.prototype.scrollIntoView = function (options) {
+        scroll.call(this, options)
+        return Promise.resolve() as unknown as void
+      }
+    })
+    await page.goto('/')
+    await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
+    const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
+    const toggle = drawer.getByRole('button', { name: 'Account menu' })
+    const accounts = drawer.getByRole('group', { name: 'Account menu' })
+    await toggle.click()
+    await expect(accounts).toBeVisible()
+    await toggle.click()
+    await expect(accounts).toHaveCount(0)
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(errors).toEqual([])
+  })
+
   test('theme and language are in Settings', async ({ page }) => {
     await signedIn(page, [], [])
     await page.route('**/api/eunha/v1/preferences', (r) => r.fulfill({ json: {} }))

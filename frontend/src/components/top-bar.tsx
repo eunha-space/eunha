@@ -826,7 +826,11 @@ function DrawerAccounts({
   const t = intl.formatMessage
   const ref = useRef<HTMLDivElement>(null)
   // Opened while the places are scrolled down, they would be out of sight.
-  useEffect(() => ref.current?.scrollIntoView({ block: 'nearest' }), [])
+  // In braces: newer browsers return a promise from `scrollIntoView`, which
+  // React would call as the effect's cleanup when the accounts close.
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
   const others = getSavedAccounts().filter((saved) => saved.account.id !== account.id)
   return (
     <div ref={ref} role="group" aria-label={t(messages.accountMenu)} className="bg-muted/50 border-b">
