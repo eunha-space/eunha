@@ -626,6 +626,29 @@ async fn serve_index(state: &AppState) -> Response {
     serve_page(state, Page::default()).await
 }
 
+/// The page a visitor's `/` is, of `Setting.landing_page`'s: `trends`,
+/// `overview`, `local_feed` or `about`. One whose posts a visitor may not
+/// read, or `trends` with nothing trending, gives way to another that has
+/// something to show, `about` in the end, as in Mastodon's `rootRedirect`.
+pub fn landing_page(
+    state: &AppState,
+    settings: &crate::settings::Snapshot,
+    trends: bool,
+) -> &'static str {
+    // Closed to visitors, the API refuses them trends and timelines alike.
+    if state.instance.disallows_unauthenticated_api_access() {
+        return "about";
+    }
+    let local = settings.string("local_live_feed_access") == "public";
+    match settings.string("landing_page").as_str() {
+        "trends" if trends => "trends",
+        "overview" if local => "overview",
+        // Nothing trends on a small instance, and Explore would be empty.
+        "trends" | "local_feed" if local => "local_feed",
+        _ => "about",
+    }
+}
+
 async fn serve_page(state: &AppState, page: Page) -> Response {
     let Some(html) = dist_html("index.html").await else {
         return (
@@ -675,6 +698,10 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
     let trends = settings.boolean("trends") && crate::trends::any_allowed(state).await;
     head.push_str(&format!(
         r#"<meta name="trends-enabled" content="{trends}" />"#
+    ));
+    head.push_str(&format!(
+        r#"<meta name="landing-page" content="{}" />"#,
+        landing_page(state, &settings, trends)
     ));
     // Whether the local directory has anyone who has posted: Explore's People tab has
     // a Directory, and a visitor's rail offers Explore, then too

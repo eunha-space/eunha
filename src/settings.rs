@@ -59,7 +59,9 @@ pub fn default(var: &str) -> Value {
         "local_live_feed_access" | "local_topic_feed_access" | "remote_topic_feed_access" => {
             Value::from("public")
         }
-        "landing_page" => Value::from("trends"),
+        // Mastodon's is `trends` (divergences.toml,
+        // `landing-page-local-by-default`).
+        "landing_page" => Value::from("local_feed"),
         // eunha's own: how the instance's background is drawn
         // (`api::eunha::instance::BackgroundOptions`).
         "background_fit" => Value::from("cover"),

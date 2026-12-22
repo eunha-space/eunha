@@ -3715,3 +3715,27 @@ lost."""
 evidence = "tests/integration/c2s/admin.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "landing-page-local-by-default"
+kind = "behaviour"
+summary = "A visitor's front page is the local timeline by default, and introduces the server while empty"
+mastodon = """
+Defaults `landing_page` to `trends`, and sends a visitor to Explore, \
+`/overview`, the local timeline or the About page as it says. `trends` is \
+Explore whenever the `trends` setting is on. An empty local timeline says that \
+it is empty."""
+eunha = """
+Defaults `landing_page` to `local_feed`, shown at `/` itself. While it has no \
+posts, the server's banner, description, operator and sign-up policy are in \
+their place; `overview` shows the same above the posts, at `/` rather than \
+`/overview`. With `trends`, `/` is the local timeline while nothing is allowed \
+to trend. Where visitors may not read the local timeline, `/` is the About \
+page, also for `overview`."""
+why = """
+A small community's front door should be its own posts, and one that has none \
+yet should say whose it is. On a small instance nothing reaches the trend \
+thresholds, so Mastodon's default would open on an empty page."""
+evidence = "tests/integration/surfaces/public_pages.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

@@ -37,7 +37,7 @@ export function ServerBanner({ instance, className }: { instance: mastodon.v2.In
 
 // One fact on the About page's list: what it is on the left, the instance's
 // answer on the right, as Mastodon's about page sets its details out.
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+export function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 px-4 py-3 text-sm">
       <dt className="text-muted-foreground shrink-0">{label}</dt>
@@ -48,7 +48,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 
 // The contact account, the list's first row: who runs the server, a link to
 // their profile.
-function Operator({ account }: { account: mastodon.v1.Account }) {
+export function Operator({ account }: { account: mastodon.v1.Account }) {
   const name = account.displayName || account.username
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
   return (
@@ -69,6 +69,19 @@ function Operator({ account }: { account: mastodon.v1.Account }) {
       <ChevronRight className="text-muted-foreground size-4 shrink-0" />
     </Link>
   )
+}
+
+// Who may sign up. With the provider as the only way in, no one signs up here,
+// invited or not, whatever `enabled` says. Otherwise `enabled` is the
+// instance's own switch, and approval is a second gate behind it.
+export function signUpAnswer({ registrations }: mastodon.v2.Instance): string {
+  return signUpThroughProviderOnly()
+    ? t({ id: 'eunha.about.signup_provider_only', defaultMessage: 'Only by signing in elsewhere' })
+    : !registrations?.enabled
+      ? t({ id: 'eunha.about.signup_by_invitation', defaultMessage: 'By invitation only' })
+      : registrations.approvalRequired
+        ? t({ id: 'eunha.about.signup_reviewed', defaultMessage: 'Open, each account reviewed' })
+        : t({ id: 'eunha.about.signup_open', defaultMessage: 'Open to anyone' })
 }
 
 // What an instance says about itself when asked. Every field here is optional
@@ -95,21 +108,11 @@ export default function About() {
     )
   }
 
-  const { registrations, contact, usage, rules, sourceUrl } = instance
+  const { contact, usage, rules, sourceUrl } = instance
   const activeMonth = usage?.users?.activeMonth
   // Mastodon 4.4 added `urls.terms_of_service`; masto's types predate it.
   const urls = instance.configuration?.urls as { termsOfService?: string | null } | undefined
   const termsUrl = urls?.termsOfService
-  // With the provider as the only way in, no one signs up here, invited or
-  // not, whatever `enabled` says. Otherwise `enabled` is the instance's own
-  // switch, and approval is a second gate behind it.
-  const signup = signUpThroughProviderOnly()
-    ? t({ id: 'eunha.about.signup_provider_only', defaultMessage: 'Only by signing in elsewhere' })
-    : !registrations?.enabled
-      ? t({ id: 'eunha.about.signup_by_invitation', defaultMessage: 'By invitation only' })
-      : registrations.approvalRequired
-        ? t({ id: 'eunha.about.signup_reviewed', defaultMessage: 'Open, each account reviewed' })
-        : t({ id: 'eunha.about.signup_open', defaultMessage: 'Open to anyone' })
   const footerLink = 'text-primary hover:underline'
 
   return (
@@ -129,7 +132,7 @@ export default function About() {
         <div className="bg-card divide-y overflow-hidden rounded-xl border">
           {contact?.account && <Operator account={contact.account} />}
           <dl className="divide-y">
-            <Fact label={t({ id: 'eunha.about.signing_up', defaultMessage: 'Signing up' })}>{signup}</Fact>
+            <Fact label={t({ id: 'eunha.about.signing_up', defaultMessage: 'Signing up' })}>{signUpAnswer(instance)}</Fact>
             {typeof activeMonth === 'number' && (
               <Fact label={t({ id: 'eunha.about.active', defaultMessage: 'Active' })}>
                 {t({ id: 'eunha.about.active_month_count', defaultMessage: '{count, plural, one {# person} other {# people}} in the last month' }, { count: activeMonth })}

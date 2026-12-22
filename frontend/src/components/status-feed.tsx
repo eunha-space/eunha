@@ -1,4 +1,4 @@
-import { useCallback, useContext, useMemo, useRef } from 'react'
+import { useCallback, useContext, useMemo, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
@@ -37,10 +37,13 @@ export function StatusFeed({
   kind,
   token,
   onReply,
+  empty,
 }: {
   kind: TimelineKind
   token: string | null
   onReply?: (status: mastodon.v1.Status, prepend: (s: mastodon.v1.Status) => void) => void
+  /** Drawn in place of the line saying there is nothing. */
+  empty?: ReactNode
 }) {
   const feed = useInfiniteFeed<mastodon.v1.Status>(
     (maxId) =>
@@ -179,7 +182,9 @@ export function StatusFeed({
         </TimelineStack>
       )}
       {statuses?.length === 0 &&
-        (kind === 'home' && token ? (
+        (empty !== undefined ? (
+          empty
+        ) : kind === 'home' && token ? (
           <HomeWelcome token={token} onShowPosts={feed.reload} />
         ) : (
           <p className="text-muted-foreground py-4 text-center text-sm">{EMPTY[kind]}</p>

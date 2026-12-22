@@ -14,6 +14,28 @@ export function trendsEnabled(): boolean {
   return meta('trends-enabled') !== 'false'
 }
 
+/** What a visitor's `/` can be, as `Setting.landing_page` names them. */
+export type LandingPage = 'trends' | 'overview' | 'local_feed' | 'about'
+
+/**
+ * What a visitor's `/` is: the administrator's `landing_page`, or the page
+ * the server puts in its place where a visitor would find nothing there. A
+ * page without it (the dev server's) counts as the local timeline.
+ */
+export function landingPage(): LandingPage {
+  const page = meta('landing-page')
+  return page === 'trends' || page === 'overview' || page === 'about' ? page : 'local_feed'
+}
+
+/**
+ * Whether a visitor's `/` is the local timeline, with the server's
+ * introduction above it or not, rather than sending them to another page.
+ */
+export function landsOnLocalFeed(): boolean {
+  const page = landingPage()
+  return page === 'local_feed' || page === 'overview'
+}
+
 /**
  * Whether the local profile directory has anyone in it, so Explore's People
  * tab has a Directory (`people-for-visitors`). Signed out, it is whether the

@@ -8,6 +8,7 @@ import { getToken } from '../auth.ts'
 import { getMeAccount } from '../me.ts'
 import { liveFeedsFor } from '@/components/top-bar.tsx'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
+import { landsOnLocalFeed } from '@/lib/server-meta.ts'
 import { motionReduced } from '@/lib/motion.ts'
 import { useRefreshEdge } from '@/lib/refresh.ts'
 import { noteVisit, resumeState } from '@/lib/resume.ts'
@@ -37,7 +38,7 @@ export function useTimelines() {
   const federated = access.federated || pathname === '/public'
   return [
     ...(token ? [{ to: '/', label: t({ id: 'account.following', defaultMessage: 'Following' }) }] : []),
-    ...(local ? [{ to: token ? '/local' : '/', label: t({ id: 'firehose.local', defaultMessage: 'This server' }) }] : []),
+    ...(local ? [{ to: !token && landsOnLocalFeed() ? '/' : '/local', label: t({ id: 'firehose.local', defaultMessage: 'This server' }) }] : []),
     ...(federated ? [{ to: '/public', label: t({ id: 'eunha.navigation.other_servers', defaultMessage: 'Other servers' }) }] : []),
   ]
 }
@@ -46,7 +47,8 @@ export function useTimelines() {
  * Following, This server and Other servers as one row of tabs, each as wide as
  * the others, the current one in bold over a bar. It stands in for the
  * timeline's heading: the tab says which feed this is. Signed out, "/" is
- * the local timeline, so its tab owns that path; a feed the reader may not
+ * the local timeline unless the administrator chose another landing page, so
+ * its tab owns that path; a feed the reader may not
  * read has no tab. On a phone it rides in the sticky top bar (`TopBar`'s
  * `tabs`), so switching is always a thumb away, and a finger going sideways
  * across the feed brings in the one beside it (`TimelinePager`). Each timeline is

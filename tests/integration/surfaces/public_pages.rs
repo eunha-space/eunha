@@ -4,7 +4,7 @@
 use reqwest::StatusCode;
 use serde_json::Value;
 
-use crate::helpers::TestContext;
+use crate::helpers::{set_setting, TestContext};
 
 /// `/health` says OK without the web app, whatever state the app is in.
 #[tokio::test]
@@ -751,4 +751,62 @@ async fn media_pages_refuse_what_a_visitor_cannot_see_or_play() {
         .get(&format!("/media/{shortcode}/player"), None)
         .await;
     assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+}
+
+/// What the page's `landing-page` says a visitor's `/` is
+/// (`landing-page-local-by-default`); the page itself needs the built web
+/// client, which these tests run without.
+#[tokio::test]
+async fn landing_page_is_one_a_visitor_can_read() {
+    let ctx = TestContext::new("web-landing-page").await;
+    async fn page(ctx: &TestContext, trends: bool) -> &'static str {
+        // `set_setting` writes past the settings the instance keeps.
+        eunha::settings::changed(&ctx.state).await;
+        let settings = eunha::settings::Snapshot::load(&ctx.state).await;
+        eunha::web::landing_page(&ctx.state, &settings, trends)
+    }
+
+    // Nobody has chosen: the local timeline, whatever trends.
+    assert_eq!(page(&ctx, true).await, "local_feed");
+
+    for (access, chosen, trending, quiet) in [
+        ("public", "trends", "trends", "local_feed"),
+        ("public", "overview", "overview", "overview"),
+        ("public", "local_feed", "local_feed", "local_feed"),
+        ("public", "about", "about", "about"),
+        ("authenticated", "trends", "trends", "about"),
+        ("authenticated", "overview", "about", "about"),
+        ("authenticated", "local_feed", "about", "about"),
+        ("disabled", "local_feed", "about", "about"),
+    ] {
+        set_setting(&ctx.db, "local_live_feed_access", access).await;
+        set_setting(&ctx.db, "landing_page", chosen).await;
+        assert_eq!(page(&ctx, true).await, trending, "{access} {chosen}");
+        assert_eq!(page(&ctx, false).await, quiet, "{access} {chosen}, quiet");
+    }
+}
+
+/// An instance closed to visitors has only its About page to show them.
+#[tokio::test]
+async fn landing_page_is_about_when_closed_to_visitors() {
+    for (label, limited) in [("landing-closed-lfm", true), ("landing-closed-api", false)] {
+        let ctx = TestContext::with_instance(label, |instance| {
+            if limited {
+                instance.limited_federation_mode = true;
+            } else {
+                instance.disallow_unauthenticated_api_access = true;
+            }
+        })
+        .await;
+        for chosen in ["trends", "overview", "local_feed"] {
+            set_setting(&ctx.db, "landing_page", chosen).await;
+            eunha::settings::changed(&ctx.state).await;
+            let settings = eunha::settings::Snapshot::load(&ctx.state).await;
+            assert_eq!(
+                eunha::web::landing_page(&ctx.state, &settings, true),
+                "about",
+                "{chosen}"
+            );
+        }
+    }
 }

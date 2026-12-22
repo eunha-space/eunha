@@ -167,6 +167,24 @@ says: it is left out of the sidebar, the phone menu, the command palette and
 the advanced layout's columns, and `/public` sends everyone to `/`. The API
 still serves the feed to whoever the setting lets read it.
 
+What a visitor finds at `/` is **Landing page for new visitors**
+(`landing_page`), which unlike in Mastodon is `local_feed` until an
+administrator saves another:
+
+ -  `local_feed`: the local timeline. While it has no posts, the server's
+    introduction is in their place: its banner, title and description, who
+    runs it, and who may sign up.
+ -  `overview`: the same introduction above the local timeline. Mastodon's
+    `/overview` is a page of its own with tabs; eunha's is at `/`.
+ -  `trends`: Explore, or the local timeline while nothing is trending.
+ -  `about`: the About page.
+
+Where visitors may not read the local timeline (`local_live_feed_access` is
+not `public`), the About page is shown in its place. It is always the About
+page in limited federation mode or with `disallow_unauthenticated_api_access`,
+when the API shows a visitor neither posts nor trends. The setting does
+nothing for the signed in, whose `/` is their home timeline.
+
 The two live feeds are named **This server** (`/local`) and **Other servers**
 (`/public`), not Mastodon's Local and Federated, which mean little to someone
 who has not read about the fediverse; This server is the word Mastodon's own
@@ -394,11 +412,11 @@ of the whole site, and every crawler out of `/authorize_follow`,
 file is `custom_robots` as saved, and nothing of the default.
 
 The rest are saved for a Mastodon on the same database and read by nothing in
-eunha yet: `theme` (Mastodon 4.7 has only the default), `landing_page`,
-`mascot`, `preview_sensitive_media` and `captcha_enabled` (eunha has no
-CAPTCHA). The web client's settings form offers neither `theme`, which has
-one choice, nor the mascot, which Mastodon draws in its advanced interface and
-eunha's has no place for; the API still takes both.
+eunha yet: `theme` (Mastodon 4.7 has only the default), `mascot`,
+`preview_sensitive_media` and `captcha_enabled` (eunha has no CAPTCHA). The web
+client's settings form offers neither `theme`, which has one choice, nor the
+mascot, which Mastodon draws in its advanced interface and eunha's has no place
+for; the API still takes both.
 
 [profile directory]: https://docs.joinmastodon.org/methods/directory/
 
