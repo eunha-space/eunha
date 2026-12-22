@@ -17,12 +17,14 @@ import {
 } from '@/components/announcements.tsx'
 import { useFederatedFeed } from '@/hooks/use-federated-feed.ts'
 import { isIos } from '@/lib/install.ts'
+import { LandingFeed } from '@/components/landing-feed.tsx'
+import { landingPage } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 
 // Signed out there is no home timeline, and what a visitor arrived to look at
-// is the instance's own posts — so "/" is the local timeline rather than a
-// paragraph about the software running it. What the instance says about itself
-// still has a page of its own at /about.
+// is the instance's own posts — so "/" is the local timeline unless the
+// administrator chose another landing page, or visitors may not read it
+// (`landingPage`). Explore and About have pages of their own to go to.
 //
 // One page for all the timelines, `/local` and `/public` too, so that on
 // iPhone and iPad the row they are swiped along stays the same element as the
@@ -43,6 +45,11 @@ export default function Home() {
   const federated = useFederatedFeed()
   const kind = pathname === '/public' ? 'public' : pathname === '/local' || !getToken() ? 'local' : 'home'
   if (kind === 'public' && federated === 'away') return <Navigate to="/" replace />
+  if (pathname === '/' && !getToken()) {
+    const page = landingPage()
+    if (page === 'trends') return <Navigate to="/explore" replace />
+    if (page === 'about') return <Navigate to="/about" replace />
+  }
   if (kind === 'home' && isAdvancedLayout() && !isMobile) return <AdvancedLayout />
   return (
     <Timeline
@@ -105,6 +112,8 @@ function Timeline({ kind, waiting }: { kind: TimelineKind; waiting: boolean }) {
           // Until the instance says whether the feed is offered, the
           // federated feed is not asked for.
           <FeedSkeleton />
+        ) : pathname === '/' ? (
+          <LandingFeed />
         ) : (
           <StatusFeed kind={kind} token={token} />
         )}

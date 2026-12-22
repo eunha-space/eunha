@@ -1,13 +1,14 @@
 // What the two ways of swiping between timelines share (`TimelinePager`): the
 // feed drawn beside the page's own, and the bar under the tabs' names.
 import { getToken } from '../auth.ts'
+import { LandingFeed } from '@/components/landing-feed.tsx'
 import { StatusFeed, type TimelineKind } from '@/components/status-feed.tsx'
 import { PeekContext, positionOf, resumeState, type Peek } from '@/lib/resume.ts'
 
 let peeks = 0
 
 const kindOf = (path: string): TimelineKind =>
-  path === '/public' ? 'public' : path === '/local' || !getToken() ? 'local' : 'home'
+  path === '/public' ? 'public' : path === '/local' ? 'local' : 'home'
 
 /** A timeline to draw beside this one, and how far down it goes to be where the reader left it. */
 export function peekAt(path: string): { peek: Peek; top: number } {
@@ -25,7 +26,7 @@ export const takeOver = (peek: Peek) => ({ resume: peek.resume ?? peek.entry })
 export function BesideFeed({ path, peek }: { path: string; peek: Peek }) {
   return (
     <PeekContext value={peek}>
-      <StatusFeed kind={kindOf(path)} token={getToken()} />
+      {path === '/' && !getToken() ? <LandingFeed /> : <StatusFeed kind={kindOf(path)} token={getToken()} />}
     </PeekContext>
   )
 }
