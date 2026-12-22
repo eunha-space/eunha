@@ -59,7 +59,7 @@ export function TimelinePreferences({ token }: { token: string }) {
 
   return (
     <section className="space-y-2 rounded-lg border p-4">
-      <h2 className="font-semibold">{t({ id: 'eunha.timeline_preferences.timelines_and_posting', defaultMessage: 'Timelines and posting' })}</h2>
+      <h2 className="font-semibold">{t({ id: 'eunha.timeline_preferences.title', defaultMessage: 'How posts are shown' })}</h2>
       <div className="space-y-0.5">
         <Label className="text-sm font-normal">
           <Switch

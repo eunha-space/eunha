@@ -1530,7 +1530,7 @@
   "eunha.timeline_preferences.show_my_posts_in_my_home": "Show my posts in my home feed",
   "eunha.timeline_preferences.show_remote_reactions": "Show other servers’ custom emoji reactions",
   "eunha.timeline_preferences.show_remote_reactions_hint": "When off, they are counted together under a star.",
-  "eunha.timeline_preferences.timelines_and_posting": "Timelines and posting",
+  "eunha.timeline_preferences.title": "How posts are shown",
   "eunha.timeline_tabs.label": "Timelines",
   "eunha.two_factor_settings.could_not_disable_two_factor_authentication": "Could not disable two-factor authentication",
   "eunha.two_factor_settings.could_not_generate_recovery_codes": "Could not generate recovery codes",
