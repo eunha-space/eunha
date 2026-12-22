@@ -114,7 +114,9 @@ export function StatusFeed({
   return (
     <>
       <NewPostsButton fresh={fresh} />
-      {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
+      {/* The column has no padding under the timelines' tabs, since each post
+          carries its own; a line of text in the posts' place does too. */}
+      {feed.error && <p className="text-destructive pt-3 text-sm">{feed.error}</p>}
       {statuses === null && !feed.error && (
         <FeedSkeleton />
       )}
@@ -180,7 +182,7 @@ export function StatusFeed({
         (kind === 'home' && token ? (
           <HomeWelcome token={token} onShowPosts={feed.reload} />
         ) : (
-          <p className="text-muted-foreground text-sm">{EMPTY[kind]}</p>
+          <p className="text-muted-foreground py-4 text-center text-sm">{EMPTY[kind]}</p>
         ))}
       <InfiniteScroll
         onLoadMore={feed.loadMore}
