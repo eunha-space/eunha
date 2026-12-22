@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
-import { useSwipe } from '@/hooks/use-swipe.ts'
 import { refreshPage } from '@/lib/refresh.ts'
 import {
   Bell,
@@ -1103,10 +1102,6 @@ function DesktopRail({
 const drawerRow = 'h-11 gap-4 px-3 text-base [&>svg]:size-5'
 const SHORTCUTS = 5
 
-// The tab bar's pages; a member's own profile is one too (`TabBar`).
-const MEMBER_ROOTS = ['/', '/explore', '/search', '/notifications', '/messages']
-const VISITOR_ROOTS = ['/', '/explore', '/about']
-
 // The drawer's panel, while a change of language remounts it open.
 let carriedDrawer: 'places' | 'account' | null = null
 
@@ -1138,14 +1133,8 @@ function MobileDrawer({
   const reclick = useReclickRefresh()
   // A back swipe closes the drawer rather than leaving the page under it.
   useBackDismiss(openMobile, close)
-  // On the pages the tab bar leads to, which nothing leads back from, a swipe
-  // right opens the drawer, as on X. A timeline's later tabs go to the tab
-  // before instead (`TimelineTabs`).
-  const ownProfile = token && account ? [`/@${account.acct}`] : []
-  const roots = token ? [...MEMBER_ROOTS, ...ownProfile] : VISITOR_ROOTS
-  useSwipe(!openMobile && roots.includes(location.pathname), (direction) => {
-    if (direction === 'right') setOpenMobile(true)
-  })
+  // No swipe opens it: from the screen's side the same swipe is the system's
+  // way back, so one motion would do two things by where it began.
   // Which of the drawer's two panels shows: the places, or the account panel
   // the profile header's button slides over to. It opens on the places.
   const [panel, setPanel] = useState<'places' | 'account'>('places')

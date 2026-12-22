@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// On a phone, a swipe sideways moves between the timeline tabs, a swipe right
-// opens the drawer on the tab bar's pages, and a tap on a post opens it, as
-// X's app does.
+// On a phone, a swipe sideways moves between the timeline tabs, and a tap on a
+// post opens it, as X's app does.
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
@@ -130,36 +129,22 @@ test('the bar is as wide as the timeline’s name, and switching glides', async 
   expect(await played()).toEqual([])
 })
 
-test('a swipe right opens the drawer on the pages of the tab bar', async ({ page }) => {
+test('a swipe right leaves the drawer shut, as it is the system’s way back', async ({ page }) => {
   await signIn(page)
   const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
-  await page.goto('/')
-  await expect(page.getByText('home post')).toBeVisible()
-  // From the screen's side is the system's, and up and down is the scroll.
-  await swipe(page, [5, 500], [250, 500])
-  await swipe(page, [100, 300], [200, 600])
-  await expect(drawer).toHaveCount(0)
-  await swipe(page, [100, 500], [300, 510])
-  await expect(drawer).toBeVisible()
-  await expect(page).toHaveURL(/\/$/)
-  await page.goBack()
-  await expect(drawer).toHaveCount(0)
-
-  for (const path of ['/notifications', '/messages', '/@alice']) {
+  for (const path of ['/', '/notifications']) {
     await page.goto(path)
     await expect(page.getByRole('button', { name: 'Open menu' })).toBeVisible()
     await page.waitForLoadState('networkidle')
     await swipe(page, [100, 700], [300, 710])
-    await expect(drawer, path).toBeVisible()
+    await page.waitForTimeout(300)
+    await expect(drawer, path).toHaveCount(0)
   }
-
-  // A page reached from another keeps the swipe to itself.
-  await page.goto('/bookmarks')
-  await expect(page.getByRole('button', { name: 'Open menu' })).toBeVisible()
-  await page.waitForLoadState('networkidle')
-  await swipe(page, [100, 700], [300, 710])
-  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  await expect(drawer).toBeVisible()
+  await page.goBack()
   await expect(drawer).toHaveCount(0)
+  await expect(page).toHaveURL(/\/notifications$/)
 })
 
 test('a tap on a post opens it, but not one on its controls', async ({ page }) => {

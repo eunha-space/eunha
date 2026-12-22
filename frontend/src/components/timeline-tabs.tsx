@@ -159,8 +159,7 @@ function useSwitchMotion(paths: string[], pathname: string) {
 
 /**
  * On a phone, a swipe left goes to the next of `paths` and a swipe right to
- * the one before. Before the first there is none: there, a swipe right opens
- * the drawer (`MobileDrawer`).
+ * the one before.
  */
 function useSwipeBetween(paths: string[], pathname: string) {
   const isMobile = useIsMobile()

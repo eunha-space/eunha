@@ -210,8 +210,7 @@ installed app reaches the bottom of the screen. In the installed app, which has
 no reload button and no pull to refresh of the browser's, pulling the page down
 from its top reloads it in place, as clicking the navigation's row for the page
 already open does; the header and the tab bar stay where they are, and only
-the list under them comes down. On the tab bar's pages a swipe right opens the
-drawer (signed out, on `/`, Explore and About). A swipe left or right across a
+the list under them comes down. A swipe left or right across a
 timeline goes to the timeline tab beside it (Following, This server, Other
 servers), as X's app does; a swipe that starts at the screen's side is left to
 the system's back gesture. The bar under the current tab is its name's width,
