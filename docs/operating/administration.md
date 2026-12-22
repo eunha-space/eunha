@@ -273,12 +273,15 @@ from their suggestions. They come from who is followed and active here, not
 from a threshold, so this tab has people in it even when nothing trends yet;
 the right sidebar's **Who to follow** links to it with **View all**, while
 the sidebar leaves Explore out. While `profile_directory` is on and someone
-is in it, chips under the tab switch between **Suggested** and **Directory**
-(`/explore/directory`): the local [profile directory], the most recently
-active first, with a follow button on each, leaving out whom the member
-blocks or mutes. A new member who follows no one may have no suggestions
-yet, so the empty list links to the directory. Mastodon's web client offers
-members no directory from Explore, and its `/directory` page redirects here.
+in it has posted, chips under the tab switch between **Suggested** and
+**Directory** (`/explore/directory`): the local [profile directory], the most
+recently active first, with a follow button on each, leaving out whom the
+member blocks or mutes and anyone who has never posted. Direct messages do not
+count as posting. `/api/v1/directory`, which other apps use, lists those who
+never posted last, as Mastodon's does. A new member who follows no one may have
+no suggestions yet, so the empty list links to the directory. Mastodon's web
+client offers members no directory from Explore, and its `/directory` page
+redirects here.
 
 A member's empty home timeline shows the same suggestions in its place, under
 **Your timeline is empty**, and under them the local timeline, **What people
@@ -292,16 +295,15 @@ followed without telling the stream. Mastodon instead sends a new account to
 
 Signed out, the People tab is the directory alone, at either address;
 Mastodon has no People tab for visitors. The directory lists only
-discoverable accounts, so those are the people a visitor sees, and a member
-leaves it by turning off **Feature profile and posts in discovery
-algorithms** under **Privacy and reach**. While it has someone, the sidebar
-offers visitors Explore even when nothing trends. Without it, a visitor has
-no People tab, and its addresses show the posts. An instance closed to
-visitors, in limited federation mode or with
-`disallow_unauthenticated_api_access`, never offers them the directory, as
-its API refuses it to them; members still have theirs. The page says which
-in two `<meta>` elements, `directory-has-people` and
-`directory-for-visitors`.
+discoverable accounts that have posted, so those are the people a visitor sees,
+and a member leaves it by turning off **Feature profile and posts in discovery
+algorithms** under **Privacy and reach**. While it lists someone, the sidebar
+offers visitors Explore even when nothing trends. Without it, a visitor has no
+People tab, and its addresses show the posts. An instance closed to visitors,
+in limited federation mode or with `disallow_unauthenticated_api_access`, never
+offers them the directory, as its API refuses it to them; members still have
+theirs. The page says which in two `<meta>` elements, `directory-has-people`
+and `directory-for-visitors`.
 
 | Setting                                                          | What reads it                                                                                    |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |

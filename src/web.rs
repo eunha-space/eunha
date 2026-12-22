@@ -676,7 +676,7 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
     head.push_str(&format!(
         r#"<meta name="trends-enabled" content="{trends}" />"#
     ));
-    // Whether the local directory has anyone in it: Explore's People tab has
+    // Whether the local directory has anyone who has posted: Explore's People tab has
     // a Directory, and a visitor's rail offers Explore, then too
     // (`people-for-visitors`). Not for a visitor to an instance closed to
     // them (limited federation mode or `disallow_unauthenticated_api_access`),

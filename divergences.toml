@@ -3080,10 +3080,11 @@ mastodon = """
 Explore's People tab is a signed-in user's follow suggestions, and a visitor \
 has none. The web client links the directory from nowhere in Explore."""
 eunha = """
-While `profile_directory` is on and someone is in it, a member's People tab \
+While `profile_directory` is on and someone in it has posted, a member's People tab \
 has chips for **Suggested** and **Directory** (`/explore/directory`), the \
-local profile directory, the most recently active first, and an empty list \
-of suggestions links to it. Signed out, the People tab \
+local profile directory, the most recently active first and without those who \
+have never posted, and an empty list of suggestions links to it. \
+`/api/v1/directory` still lists them, as Mastodon's does. Signed out, the People tab \
 (`/explore/directory`, or `/explore/suggestions`) is the directory alone, \
 and the rail then offers a visitor Explore even while nothing trends. An \
 instance closed to visitors (limited federation mode or \
@@ -3093,8 +3094,10 @@ Mastodon's `/directory` page redirects there, and is not found while \
 `profile_directory` is off, as Mastodon's is."""
 why = """
 On a small instance the people are what anyone can usefully explore, and a \
-new member who follows no one has no suggestions yet. The directory lists \
-only those who asked to be found."""
+new member who follows no one has no suggestions yet. A new account is \
+discoverable without having asked to be (`discoverable-indexable-by-default`), \
+so someone who signed up and never posted would be shown to visitors with \
+nothing to read."""
 evidence = "tests/integration/c2s/accounts.rs"
 since = "5.0.0"
 reviewed_for = "5.0.4"

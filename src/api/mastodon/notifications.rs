@@ -114,10 +114,8 @@ async fn fetch_reports_map(
         };
         let mut ta_api = account_from_db(&state.urls, ta);
         ta_api.emojis = ta_emojis_map.get(&ta.id).cloned().unwrap_or_default();
-        if let Some(&(statuses_c, following, followers)) = ta_stats_map.get(&ta.id) {
-            ta_api.statuses_count = statuses_c;
-            ta_api.following_count = following;
-            ta_api.followers_count = followers;
+        if let Some(stats) = ta_stats_map.get(&ta.id) {
+            stats.apply(&mut ta_api);
         }
         map.insert(
             r.id,
@@ -643,10 +641,8 @@ pub async fn get_notifications(
                 .cloned()
                 .unwrap_or_default(),
         );
-        if let Some(&(statuses_c, following, followers)) = from_account_stats_map.get(&account.id) {
-            notif_account.statuses_count = statuses_c;
-            notif_account.following_count = following;
-            notif_account.followers_count = followers;
+        if let Some(stats) = from_account_stats_map.get(&account.id) {
+            stats.apply(&mut notif_account);
         }
         let notification_type = n.r#type.clone().unwrap_or_default();
         let event = severance_event_of(&state, n).await;
@@ -2374,10 +2370,8 @@ pub async fn get_notification_requests(
         let mut api_account = super::convert::account_from_db(&state.urls, acc);
         api_account.emojis = req_acc_emojis_map.get(&acc.id).cloned().unwrap_or_default();
         api_account.set_roles(req_acc_roles_map.get(&acc.id).cloned().unwrap_or_default());
-        if let Some(&(statuses_c, following, followers)) = req_acc_stats_map.get(&acc.id) {
-            api_account.statuses_count = statuses_c;
-            api_account.following_count = following;
-            api_account.followers_count = followers;
+        if let Some(stats) = req_acc_stats_map.get(&acc.id) {
+            stats.apply(&mut api_account);
         }
         result.push(NotificationRequest {
             id: r.id.to_string(),

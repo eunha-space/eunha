@@ -149,7 +149,7 @@ async function firstTabWithContent(token: string | null): Promise<string> {
     ['/explore/tags', has(client.v1.trends.tags.list({ limit: 1 }))],
     ...(token ? [['/explore/suggestions', has(client.v2.suggestions.list({ limit: 1 }))] as [string, Promise<boolean>]] : []),
     ...(directoryHasPeople(!!token)
-      ? [['/explore/directory', has(client.v1.directory.list({ local: true, limit: 1 }))] as [string, Promise<boolean>]]
+      ? [['/explore/directory', has(client.v1.directory.list({ local: true, order: 'active', limit: 1 }).then(havePosted))] as [string, Promise<boolean>]]
       : []),
     ['/explore/links', has(client.v1.trends.links.list({ limit: 1 }))],
   ]
@@ -157,17 +157,25 @@ async function firstTabWithContent(token: string | null): Promise<string> {
   return tabs[found.indexOf(true)]?.[0] ?? '/explore/posts'
 }
 
+// Those of a directory page who have ever posted. The API lists the others
+// too, as Mastodon's does, but a new account is discoverable without having
+// asked to be, and one that never posted has nothing to show.
+const havePosted = (page: mastodon.v1.Account[]) => page.filter((a) => a.lastStatusAt)
+
 // The local profile directory, the most recently active first: a visitor's
 // People tab, and a member's People → Directory. A member's leaves out whom
-// they block or mute, as `/api/v1/directory` does for a token. Mastodon's directory pages by offset and says nothing of a next
-// page, so a short page is the last.
+// they block or mute, as `/api/v1/directory` does for a token. Mastodon's
+// directory pages by offset and says nothing of a next page, so a short page
+// is the last. Those who never posted sort after everyone else, so the first
+// of them ends it too.
 const DIRECTORY_PAGE = 40
 async function* directoryPages(token: string | null): AsyncIterable<mastodon.v1.Account[]> {
   const client = restClient(token ?? undefined)
   for (let offset = 0; ; ) {
     const page = await client.v1.directory.list({ local: true, order: 'active', limit: DIRECTORY_PAGE, offset })
-    yield page
-    if (page.length < DIRECTORY_PAGE) return
+    const posted = havePosted(page)
+    yield posted
+    if (posted.length < DIRECTORY_PAGE) return
     offset += page.length
   }
 }

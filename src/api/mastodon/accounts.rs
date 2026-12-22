@@ -1309,9 +1309,10 @@ pub async fn get_directory(
     Ok(Json(batch_accounts_to_api(&state, &accounts).await))
 }
 
-/// Whether [`get_directory`] would list anyone local: the directory is on
-/// and some local account is in it. The web client offers Explore's People
-/// tab its Directory only then (the `people-for-visitors` divergence).
+/// Whether the web client's directory has anyone in it: the directory is on
+/// and some local account [`get_directory`] would list has posted. The web
+/// client leaves out those who never have, and offers Explore's People tab
+/// its Directory only then (the `people-for-visitors` divergence).
 pub async fn local_directory_has_people(state: &AppState) -> bool {
     if !crate::settings::boolean(state, "profile_directory").await {
         return false;
@@ -1326,6 +1327,7 @@ pub async fn local_directory_has_people(state: &AppState) -> bool {
                  AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
                  AND a.silenced_at IS NULL
                  AND a.moved_to_account_id IS NULL
+                 AND st.last_status_at IS NOT NULL
            )"#,
     )
     .fetch_one(&state.db)
@@ -1526,18 +1528,41 @@ pub async fn batch_account_roles(
     .collect()
 }
 
-/// Batch-fetch `account_stats` for the given account ids.
-/// Returns a map of `account_id` → `(statuses_count, following_count, followers_count)`.
-/// Accounts with no stats row are absent from the map (callers default to 0).
+/// An account's `account_stats` row, as `REST::AccountSerializer` gives it.
+#[derive(Debug, Clone, Copy)]
+pub struct AccountStats {
+    pub statuses_count: i64,
+    pub following_count: i64,
+    pub followers_count: i64,
+    /// When it last posted anything but a direct message; `None` if never.
+    pub last_status_at: Option<chrono::NaiveDateTime>,
+}
+
+impl AccountStats {
+    /// Put these on an account entity. `last_status_at` is a date alone, as
+    /// `AccountSerializer#last_status_at` writes it.
+    pub fn apply(&self, api: &mut super::types::Account) {
+        api.statuses_count = self.statuses_count;
+        api.following_count = self.following_count;
+        api.followers_count = self.followers_count;
+        api.last_status_at = self
+            .last_status_at
+            .map(|at| at.format("%Y-%m-%d").to_string());
+    }
+}
+
+/// Batch-fetch `account_stats` for the given account ids, by account id.
+/// Accounts with no stats row are absent from the map: their counts are 0
+/// and they have never posted.
 pub async fn batch_account_stats(
     state: &AppState,
     account_ids: &[i64],
-) -> std::collections::HashMap<i64, (i64, i64, i64)> {
+) -> std::collections::HashMap<i64, AccountStats> {
     if account_ids.is_empty() {
         return std::collections::HashMap::new();
     }
     sqlx::query!(
-        "SELECT account_id, statuses_count, following_count, followers_count
+        "SELECT account_id, statuses_count, following_count, followers_count, last_status_at
          FROM account_stats WHERE account_id = ANY($1::bigint[])",
         account_ids,
     )
@@ -1548,7 +1573,12 @@ pub async fn batch_account_stats(
     .map(|r| {
         (
             r.account_id,
-            (r.statuses_count, r.following_count, r.followers_count),
+            AccountStats {
+                statuses_count: r.statuses_count,
+                following_count: r.following_count,
+                followers_count: r.followers_count,
+                last_status_at: r.last_status_at,
+            },
         )
     })
     .collect()
@@ -1633,10 +1663,8 @@ pub async fn batch_accounts_to_api(
             if let Some(&noindex) = noindex_map.get(&a.id) {
                 api.noindex = Some(noindex);
             }
-            if let Some(&(s, fg, fr)) = stats_map.get(&a.id) {
-                api.statuses_count = s;
-                api.following_count = fg;
-                api.followers_count = fr;
+            if let Some(stats) = stats_map.get(&a.id) {
+                stats.apply(&mut api);
             }
             api
         })
@@ -1710,24 +1738,18 @@ pub async fn user_defaults(state: &AppState, account_id: i64) -> UserDefaults {
     }
 }
 
-/// Populate an account entity's `statuses_count` / `following_count` /
-/// `followers_count` from the `account_stats` table.
+/// Populate an account entity's counts and `last_status_at` from the
+/// `account_stats` table.
 pub async fn apply_account_stats(
     state: &AppState,
     api: &mut super::types::Account,
     account_id: i64,
 ) {
-    if let Ok(Some(st)) = sqlx::query!(
-        "SELECT statuses_count, following_count, followers_count
-         FROM account_stats WHERE account_id = $1",
-        account_id,
-    )
-    .fetch_optional(&state.db)
-    .await
+    if let Some(stats) = batch_account_stats(state, &[account_id])
+        .await
+        .get(&account_id)
     {
-        api.statuses_count = st.statuses_count;
-        api.following_count = st.following_count;
-        api.followers_count = st.followers_count;
+        stats.apply(api);
     }
     if let Some(&noindex) = batch_noindex(state, &[account_id]).await.get(&account_id) {
         api.noindex = Some(noindex);

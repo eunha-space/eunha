@@ -2396,6 +2396,71 @@ async fn test_local_directory_has_people_follows_the_directory() {
     assert!(!eunha::api::mastodon::accounts::local_directory_has_people(&ctx.state).await);
 }
 
+/// Someone who has never posted is in the API's directory, last and with no
+/// `last_status_at`, as in Mastodon, but does not make the web client offer
+/// its own, which leaves them out (`people-for-visitors`).
+#[tokio::test]
+async fn test_directory_of_those_who_never_posted() {
+    let ctx = TestContext::new("directory-never-posted").await;
+    // Following gives both the `account_stats` row the directory joins.
+    let resp = ctx
+        .api
+        .post_json(
+            &format!("/api/v1/accounts/{}/follow", ctx.bob_id),
+            Some(&ctx.alice_token),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let directory = || async {
+        ctx.api
+            .get("/api/v1/directory?local=true", None)
+            .await
+            .json::<Vec<Value>>()
+            .await
+            .unwrap()
+    };
+
+    let listed = directory().await;
+    assert_eq!(listed.len(), 2, "{listed:?}");
+    assert!(
+        listed.iter().all(|a| a["last_status_at"].is_null()),
+        "{listed:?}"
+    );
+    assert!(!eunha::api::mastodon::accounts::local_directory_has_people(&ctx.state).await);
+
+    ctx.api.post_status(&ctx.bob_token, "hello", "public").await;
+    let listed = directory().await;
+    assert_eq!(listed.len(), 2, "{listed:?}");
+    assert_eq!(listed[0]["username"], "bob");
+    // `last_status_at.to_date.iso8601`: the date alone.
+    let posted = listed[0]["last_status_at"].as_str().unwrap();
+    assert!(
+        chrono::NaiveDate::parse_from_str(posted, "%Y-%m-%d").is_ok(),
+        "{posted}"
+    );
+    assert!(listed[1]["last_status_at"].is_null(), "{listed:?}");
+    assert!(eunha::api::mastodon::accounts::local_directory_has_people(&ctx.state).await);
+
+    // The same on the account by itself, and on a post's author.
+    let account: Value = ctx
+        .api
+        .get(&format!("/api/v1/accounts/{}", ctx.bob_id), None)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(account["last_status_at"], posted);
+    let statuses: Vec<Value> = ctx
+        .api
+        .get(&format!("/api/v1/accounts/{}/statuses", ctx.bob_id), None)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(statuses[0]["account"]["last_status_at"], posted);
+}
+
 /// An instance closed to visitors offers them no directory, as its API
 /// refuses it to them, though members still have it.
 #[tokio::test]

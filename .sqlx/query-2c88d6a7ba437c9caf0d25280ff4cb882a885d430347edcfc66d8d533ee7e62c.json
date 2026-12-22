@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT statuses_count, following_count, followers_count\n         FROM account_stats WHERE account_id = $1",
+  "query": "SELECT account_id, statuses_count, following_count, followers_count, last_status_at\n         FROM account_stats WHERE account_id = ANY($1::bigint[])",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "account_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "account_stats",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "statuses_count",
         "type_info": "Int8",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "following_count",
         "type_info": "Int8",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "followers_count",
         "type_info": "Int8",
         "origin": {
@@ -35,18 +46,31 @@
             "name": "followers_count"
           }
         }
+      },
+      {
+        "ordinal": 4,
+        "name": "last_status_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "account_stats",
+            "name": "last_status_at"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Int8"
+        "Int8Array"
       ]
     },
     "nullable": [
       false,
       false,
-      false
+      false,
+      false,
+      true
     ]
   },
-  "hash": "60b5cc034059a41a7e000979fe08f1157f3a3fb1d2999305bf980bb96d8a86da"
+  "hash": "2c88d6a7ba437c9caf0d25280ff4cb882a885d430347edcfc66d8d533ee7e62c"
 }

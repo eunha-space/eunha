@@ -141,7 +141,8 @@ test('a visitor finds the local directory under People', async ({ page }) => {
   const asked: string[] = []
   await page.route('**/api/v1/directory*', (r) => {
     asked.push(new URL(r.request().url()).search)
-    return r.fulfill({ json: [acct('7', 'jun', 'Jun')] })
+    // Mina has never posted, so the API lists them last, and the page not at all.
+    return r.fulfill({ json: [{ ...acct('7', 'jun', 'Jun'), last_status_at: '2026-12-01' }, { ...acct('8', 'mina', 'Mina'), last_status_at: null }] })
   })
 
   await page.goto('/explore')
@@ -149,6 +150,7 @@ test('a visitor finds the local directory under People', async ({ page }) => {
   await expect(page).toHaveURL(/\/explore\/directory$/)
   await expect(page.locator('aside.sidebar-frame').getByRole('link', { name: 'Explore' })).toBeVisible()
   await expect(page.getByRole('link', { name: /Jun/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Mina/ })).toHaveCount(0)
   // No follow button for someone who cannot follow.
   await expect(page.getByRole('button', { name: 'Follow' })).toHaveCount(0)
   expect(asked.some((q) => q.includes('local=true') && q.includes('order=active'))).toBe(true)

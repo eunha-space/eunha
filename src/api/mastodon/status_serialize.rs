@@ -1053,10 +1053,8 @@ pub(crate) async fn hydrate_without_quotes(
             if let Some(&value) = noindex.get(&aid) {
                 s.account.noindex = Some(value);
             }
-            if let Some(&(statuses_c, following, followers)) = account_stats.get(&aid) {
-                s.account.statuses_count = statuses_c;
-                s.account.following_count = following;
-                s.account.followers_count = followers;
+            if let Some(stats) = account_stats.get(&aid) {
+                stats.apply(&mut s.account);
             }
         }
         if let Ok(sid) = s.id.parse::<i64>() {
