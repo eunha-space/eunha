@@ -149,19 +149,22 @@ pub fn style(settings: &Snapshot) -> String {
              --sidebar-border:color-mix(in oklab, {ground} 90%, black)}}"
         ));
     }
+    // Near black, equal steps of lightness are far smaller to the eye (12%
+    // white in #000000 is #060606), so in the dark theme each surface is also
+    // no darker than its token on eunha's own navy (styles.css's `.dark`).
     if let Some(ground) = colour(settings, "background_color_dark") {
         css.push_str(&format!(
             ":root.dark{{--background:{ground};\
-             --card:color-mix(in oklab, {ground} 94%, white);\
-             --popover:color-mix(in oklab, {ground} 94%, white);\
-             --secondary:color-mix(in oklab, {ground} 92%, white);\
-             --muted:color-mix(in oklab, {ground} 92%, white);\
-             --accent:color-mix(in oklab, {ground} 88%, white);\
-             --border:color-mix(in oklab, {ground} 88%, white);\
-             --input:color-mix(in oklab, {ground} 81%, white);\
-             --sidebar:color-mix(in oklab, {ground} 94%, white);\
-             --sidebar-accent:color-mix(in oklab, {ground} 88%, white);\
-             --sidebar-border:color-mix(in oklab, {ground} 88%, white)}}"
+             --card:oklch(from color-mix(in oklab, {ground} 94%, white) max(l, 0.207) c h);\
+             --popover:oklch(from color-mix(in oklab, {ground} 94%, white) max(l, 0.207) c h);\
+             --secondary:oklch(from color-mix(in oklab, {ground} 92%, white) max(l, 0.225) c h);\
+             --muted:oklch(from color-mix(in oklab, {ground} 92%, white) max(l, 0.225) c h);\
+             --accent:oklch(from color-mix(in oklab, {ground} 88%, white) max(l, 0.271) c h);\
+             --border:oklch(from color-mix(in oklab, {ground} 88%, white) max(l, 0.271) c h);\
+             --input:oklch(from color-mix(in oklab, {ground} 81%, white) max(l, 0.334) c h);\
+             --sidebar:oklch(from color-mix(in oklab, {ground} 94%, white) max(l, 0.207) c h);\
+             --sidebar-accent:oklch(from color-mix(in oklab, {ground} 88%, white) max(l, 0.271) c h);\
+             --sidebar-border:oklch(from color-mix(in oklab, {ground} 88%, white) max(l, 0.271) c h)}}"
         ));
     }
     let font = settings.string("font_family");

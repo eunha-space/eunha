@@ -940,7 +940,9 @@ async fn test_site_look_reaches_the_page() {
             "{html}"
         );
         assert!(
-            html.contains("--secondary:color-mix(in oklab, #002b36 92%, white)"),
+            html.contains(
+                "--secondary:oklch(from color-mix(in oklab, #002b36 92%, white) max(l, 0.225) c h)"
+            ),
             "{html}"
         );
         assert!(html.contains("--font-sans:ui-serif"), "{html}");
