@@ -397,3 +397,29 @@ test.describe('in Korean', () => {
     await expect(progress.getByText(' · 1개 찾음')).toBeVisible()
   })
 })
+
+// On a phone Search has Explore's place in the tab bar while nothing trends,
+// so it is where a new member looks for people. With no suggestions yet, the
+// directory's people whom they do not follow take their place.
+test('search offers people to follow before anything is searched for', async ({ page }) => {
+  await signedIn(page)
+  const mira = { ...account('6', 'mira'), last_status_at: '2026-01-01' }
+  const nori = { ...account('7', 'nori'), last_status_at: '2026-01-01' }
+  const silent = { ...account('8', 'silent'), last_status_at: null }
+  await page.route('**/api/v2/suggestions**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/directory**', (r) => r.fulfill({ json: [mira, nori, silent] }))
+  await page.route('**/api/v1/accounts/relationships**', (r) =>
+    r.fulfill({ json: [
+      { id: '6', following: false, requested: false }, { id: '7', following: true, requested: false },
+    ] }))
+  await page.route('**/search', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.text()).replace('</head>', '<meta name="directory-has-people" content="true" /></head>')
+    await route.fulfill({ response, body })
+  })
+  await page.goto('/search')
+  await expect(page.getByRole('heading', { name: 'Who to follow' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /mira/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Follow', exact: true })).toHaveCount(1)
+  await expect(page.getByRole('link', { name: /nori|silent/ })).toHaveCount(0)
+})

@@ -12,11 +12,14 @@ import { NewPostsButton } from '@/components/new-posts-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
-import { HomeWelcome } from '@/components/home-welcome.tsx'
+import { HomeSuggestions, HomeWelcome } from '@/components/home-welcome.tsx'
 import { PeekContext } from '@/lib/resume.ts'
 import { useArrivedIds, useTurnedOn } from '@/lib/motion.ts'
 import { useReadingPreferences } from '@/reading-preferences.ts'
 import { t } from '@/i18n.tsx'
+
+// A new member's suggestions come after this many posts of their timeline.
+const SUGGESTIONS_AFTER = 3
 
 export type TimelineKind = 'home' | 'local' | 'public'
 
@@ -114,6 +117,61 @@ export function StatusFeed({
     />
   )
 
+  const drawRow = (row: NonNullable<typeof drawn>[number]) => {
+    const posts = row.kind === 'thread' ? row.posts : [row.status]
+    const lead = rowLead(row)
+    const before = lead && above.get(lead.id)
+    const chain = before ? [...before.posts.map((p) => held.get(p.id) ?? p), ...posts] : posts
+    const skipped = before?.skipped.length ?? 0
+    const own = chain.every((p) => p.account.id === chain[0].account.id)
+    const key = row.kind === 'thread' ? `thread-${posts[0].id}` : posts[0].id
+    const className = posts.some((p) => arrived.has(p.id)) ? 'motion-arrive' : undefined
+    if (chain.length === 1) {
+      return (
+        <div key={key} className={className}>
+          {card(chain[0])}
+        </div>
+      )
+    }
+    const root = chain[0]
+    const rootPath = `/@${root.account.acct}/${root.id}`
+    // A long one, X's way: its first post, the way to the rest, the
+    // post the newest answers, and the newest, which brought it here.
+    if (skipped > 0 || chain.length > THREAD_PREVIEW) {
+      const hidden = skipped + chain.length - THREAD_PREVIEW
+      const newest = chain.at(-1)!
+      // A conversation's first post may have many other replies, so
+      // the newest post's page is where the ones left out here are.
+      const rest = own ? rootPath : `/@${newest.account.acct}/${newest.id}`
+      return (
+        <div key={key} className={className}>
+          {card(root, 'gap')}
+          <ThreadGap to={rest} count={hidden} />
+          {card(chain.at(-2)!, true)}
+          {card(newest)}
+        </div>
+      )
+    }
+    // A short one whole, joined by a line between their avatars; then
+    // the way to the thread's replies by others, where it has some.
+    return (
+      <div key={key} className={className}>
+        {chain.map((p, i) => card(p, i < chain.length - 1))}
+        {own && threadHasMore(chain) && (
+          <Link
+            to={rootPath}
+            // Indented past the avatars, under the posts' text, and
+            // pulled up into the last post's bottom padding so it
+            // reads as part of the thread above, not a row of its own.
+            className="text-primary -mt-1.5 block pr-3 pb-3 pl-16 text-sm hover:underline sm:pl-[68px]"
+          >
+            {t({ id: 'eunha.status_feed.show_this_thread', defaultMessage: 'Show this thread' })}
+          </Link>
+        )}
+      </div>
+    )
+  }
+
   return (
     <>
       <NewPostsButton fresh={fresh} />
@@ -125,59 +183,11 @@ export function StatusFeed({
       )}
       {!!statuses?.length && (
         <TimelineStack ref={top} className={settle ? 'motion-settle' : undefined}>
-          {drawn!.map((row) => {
-            const posts = row.kind === 'thread' ? row.posts : [row.status]
-            const lead = rowLead(row)
-            const before = lead && above.get(lead.id)
-            const chain = before ? [...before.posts.map((p) => held.get(p.id) ?? p), ...posts] : posts
-            const skipped = before?.skipped.length ?? 0
-            const own = chain.every((p) => p.account.id === chain[0].account.id)
-            const key = row.kind === 'thread' ? `thread-${posts[0].id}` : posts[0].id
-            const className = posts.some((p) => arrived.has(p.id)) ? 'motion-arrive' : undefined
-            if (chain.length === 1) {
-              return (
-                <div key={key} className={className}>
-                  {card(chain[0])}
-                </div>
-              )
-            }
-            const root = chain[0]
-            const rootPath = `/@${root.account.acct}/${root.id}`
-            // A long one, X's way: its first post, the way to the rest, the
-            // post the newest answers, and the newest, which brought it here.
-            if (skipped > 0 || chain.length > THREAD_PREVIEW) {
-              const hidden = skipped + chain.length - THREAD_PREVIEW
-              const newest = chain.at(-1)!
-              // A conversation's first post may have many other replies, so
-              // the newest post's page is where the ones left out here are.
-              const rest = own ? rootPath : `/@${newest.account.acct}/${newest.id}`
-              return (
-                <div key={key} className={className}>
-                  {card(root, 'gap')}
-                  <ThreadGap to={rest} count={hidden} />
-                  {card(chain.at(-2)!, true)}
-                  {card(newest)}
-                </div>
-              )
-            }
-            // A short one whole, joined by a line between their avatars; then
-            // the way to the thread's replies by others, where it has some.
-            return (
-              <div key={key} className={className}>
-                {chain.map((p, i) => card(p, i < chain.length - 1))}
-                {own && threadHasMore(chain) && (
-                  <Link
-                    to={rootPath}
-                    // Indented past the avatars, under the posts' text, and
-                    // pulled up into the last post's bottom padding so it
-                    // reads as part of the thread above, not a row of its own.
-                    className="text-primary -mt-1.5 block pr-3 pb-3 pl-16 text-sm hover:underline sm:pl-[68px]"
-                  >
-                    {t({ id: 'eunha.status_feed.show_this_thread', defaultMessage: 'Show this thread' })}
-                  </Link>
-                )}
-              </div>
-            )
+          {drawn!.flatMap((row, i) => {
+            const post = drawRow(row)
+            return kind === 'home' && token && i === Math.min(SUGGESTIONS_AFTER, drawn!.length) - 1
+              ? [post, <HomeSuggestions key="suggestions" token={token} />]
+              : [post]
           })}
         </TimelineStack>
       )}

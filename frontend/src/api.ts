@@ -704,6 +704,13 @@ export function getTrendingLinks(
   return restClient(token).v1.trends.links.list()
 }
 
+/** People of the local directory who have posted, the most recently active
+ *  first. Those who never posted have nothing to follow them for. */
+export async function getPeopleHere(token: string): Promise<mastodon.v1.Account[]> {
+  const page = await restClient(token).v1.directory.list({ local: true, order: 'active', limit: 20 })
+  return page.filter((a) => a.lastStatusAt)
+}
+
 // Who to follow, as Mastodon's Explore asks for them: one page of up to 40,
 // each with the reasons it is suggested. `/api/v2/suggestions` does not
 // paginate, so there is nothing to scroll for.

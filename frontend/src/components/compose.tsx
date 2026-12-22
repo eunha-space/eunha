@@ -7,24 +7,17 @@ import {
   type KeyboardEvent,
   type SyntheticEvent,
 } from 'react'
-import { ChartBar, Clock, LockOpen, Paperclip, Settings2, X } from 'lucide-react'
+import { ChartBar, Clock, LockOpen, Paperclip, TriangleAlert, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
 import { getCachedInstance, getDefaultPostLanguage, getInstance, postStatus, scheduleStatus, updateMediaDescription, uploadMedia } from '../api.ts'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu.tsx'
+import { Checkbox } from '@/components/ui/checkbox.tsx'
+import { Label } from '@/components/ui/label.tsx'
+import { Toggle } from '@/components/ui/toggle.tsx'
 import { updatePreferences } from '../security-api.ts'
-import { getDefaultQuotePolicy, getDefaultVisibility, getMeAccount, getMeId, loadMe } from '../me.ts'
+import { getDefaultVisibility, getMeAccount, getMeId, loadMe } from '../me.ts'
 import { useMentionAutocomplete } from '../hooks/use-mention-autocomplete.ts'
 import { useEmojiAutocomplete } from '../hooks/use-emoji-autocomplete.ts'
 import { insertShortcode, insertUnicodeEmoji } from '../hooks/use-custom-emojis.ts'
@@ -38,7 +31,6 @@ import { Button } from '@/components/ui/button.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
-import type { QuotePolicy } from '../api.ts'
 import { QuotedPost } from '@/components/quoted-post.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
 import { useLinkCard } from '@/hooks/use-link-card.ts'
@@ -200,8 +192,6 @@ export function Compose({
       ? 'direct'
       : morePrivate(quoteFloor, morePrivate(replyTo?.visibility, getDefaultVisibility())),
   )
-  // Mastodon's `quote_policy`, which starts at the account's default.
-  const [quotePolicy, setQuotePolicy] = useState<QuotePolicy>(getDefaultQuotePolicy)
   // Derived, not stored — turning a message into a post is only a change of
   // visibility, and a reply stays a reply either way.
   const isMessage = !replyTo && visibility === 'direct'
@@ -252,6 +242,7 @@ export function Compose({
   }, [text])
 
   const fileRef = useRef<HTMLInputElement>(null)
+  const warningRef = useRef<HTMLInputElement>(null)
 
   // The account's default visibility seeds a post once it loads — but never a
   // message, whose audience is fixed by being a message at all. Without this
@@ -265,7 +256,6 @@ export function Compose({
         // respect the parent's visibility rather than overwrite it.
         if (!cancelled && me) {
           setDefaultSensitive(me.defaultSensitive ?? false)
-          setQuotePolicy(me.defaultQuotePolicy ?? 'public')
           if (messageTo === undefined) {
             setVisibility(morePrivate(quoteFloor, morePrivate(replyTo?.visibility, me.defaultVisibility)))
           }
@@ -401,21 +391,20 @@ export function Compose({
     ((warningOpen ? warning : '') + text).trim().length > 0 || attachments.length > 0
   const submittable = canPost && !uploading
 
-  // The next post starts at the language and the quote policy this one was
-  // given, and so does another device's or app's. The audience is not kept: a
-  // post made public once would make the next one public unasked.
-  const rememberChoices = () => {
-    const changes: Parameters<typeof updatePreferences>[1] = {}
-    if (languageOverride && languageOverride !== defaultLanguage) {
-      changes.default_language = languageOverride
-      setDefaultLanguage(languageOverride)
-    }
-    if (visibility !== 'private' && visibility !== 'direct' && quotePolicy !== getDefaultQuotePolicy()) {
-      changes.default_quote_policy = quotePolicy
-    }
-    if (Object.keys(changes).length === 0) return
+  // The next post starts at the language this one was given, and so does
+  // another device's or app's. The audience is not kept: a post made public
+  // once would make the next one public unasked.
+  const rememberLanguage = () => {
+    if (!languageOverride || languageOverride === defaultLanguage) return
+    setDefaultLanguage(languageOverride)
     // The post is out whether or not this is kept.
-    updatePreferences(token, changes).then(() => loadMe(token, true)).catch(() => {})
+    updatePreferences(token, { default_language: languageOverride }).catch(() => {})
+  }
+
+  // Turned on, the warning is what is typed next.
+  const toggleWarning = (open: boolean) => {
+    setWarningOpen(open)
+    if (open) requestAnimationFrame(() => warningRef.current?.focus())
   }
 
   const submit = async () => {
@@ -434,13 +423,14 @@ export function Compose({
         visibility,
         inReplyToId: replyTo?.id,
         quotedStatusId: quoteOf?.id,
-        // A post only its followers can see is one only its author can quote,
-        // which is what the menu shows by disabling the toggle.
+        // Said outright, since another app may have set the account's default
+        // to something else, which nothing here would show
+        // (`quote-policy-not-offered`).
         quoteApprovalPolicy:
-          visibility === 'private' || visibility === 'direct' ? 'nobody' : quotePolicy,
+          visibility === 'private' || visibility === 'direct' ? 'nobody' as const : 'public' as const,
         mediaIds: attachments.map((a) => a.id),
         spoilerText: warningOpen ? warning.trim() : undefined,
-        sensitive,
+        sensitive: attachments.length > 0 ? sensitive : undefined,
         language: language || undefined,
         poll: poll && options ? { ...poll, options } : undefined,
       }
@@ -461,7 +451,7 @@ export function Compose({
       setWarningOpen(false)
       setSensitive(undefined)
       setPoll(undefined)
-      rememberChoices()
+      rememberLanguage()
       setLanguageOverride(undefined)
       setAttachments([])
       setScheduledAt('')
@@ -589,6 +579,7 @@ export function Compose({
 
         {warningOpen && (
           <Input
+            ref={warningRef}
             aria-label={t({ id: 'collections.content_warning', defaultMessage: 'Content warning' })}
             placeholder={t({ id: 'collections.content_warning', defaultMessage: 'Content warning' })}
             value={warning}
@@ -737,6 +728,13 @@ export function Compose({
           </div>
         )}
 
+        {attachments.length > 0 && (
+          <Label className="self-start font-normal">
+            <Checkbox checked={sensitive ?? defaultSensitive} onCheckedChange={setSensitive} />
+            {t({ id: 'eunha.compose.mark_media_as_sensitive', defaultMessage: 'Mark media as sensitive' })}
+          </Label>
+        )}
+
         {linkCard && attachments.length === 0 && (
           <div className="space-y-1" data-testid="compose-link-card">
             <p className="text-muted-foreground text-xs">
@@ -810,51 +808,15 @@ export function Compose({
             </Button>
             <PostLanguagePicker value={language} onChange={setLanguageOverride} disabled={busy} compact={isMobile} />
             <ComposeSchedule value={scheduledAt} onChange={setScheduledAt} disabled={busy} />
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button variant="ghost" size="icon" aria-label={t({ id: 'eunha.compose.post_settings', defaultMessage: 'Post settings' })} />}
-              >
-                <Settings2 />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuCheckboxItem checked={warningOpen} onCheckedChange={setWarningOpen}>
-                  {t({ id: 'collections.content_warning', defaultMessage: 'Content warning' })}
-                </DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem checked={sensitive ?? defaultSensitive} onCheckedChange={setSensitive}>
-                  {t({ id: 'eunha.compose.mark_media_as_sensitive', defaultMessage: 'Mark media as sensitive' })}
-                </DropdownMenuCheckboxItem>
-                {/* As in Mastodon's compose settings, a message has no
-                    quote policy to choose; a followers-only post's is
-                    "Just me", and says so. */}
-                {visibility !== 'direct' && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuRadioGroup
-                      value={visibility === 'private' ? 'nobody' : quotePolicy}
-                      onValueChange={(value) => setQuotePolicy(value as QuotePolicy)}
-                    >
-                      <DropdownMenuLabel>{t({ id: 'compose.visibility.quote_policy', defaultMessage: 'Who can quote' })}</DropdownMenuLabel>
-                      <DropdownMenuRadioItem value="public" disabled={visibility === 'private'}>
-                        {t({ id: 'visibility_modal.quote_public', defaultMessage: 'Anyone' })}
-                      </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="followers" disabled={visibility === 'private'}>
-                        {t({ id: 'account.followers', defaultMessage: 'Followers' })}
-                      </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="nobody">
-                        <span className="flex flex-col">
-                          {t({ id: 'visibility_modal.quote_nobody', defaultMessage: 'Just me' })}
-                          {visibility === 'private' && (
-                            <span className="text-muted-foreground max-w-60 text-xs">
-                              {t({ id: 'compose.visibility.quote_policy.only_me_hint', defaultMessage: 'When your post\'\'s visibility is set to Followers, it can only be quoted by you.' })}
-                            </span>
-                          )}
-                        </span>
-                      </DropdownMenuRadioItem>
-                    </DropdownMenuRadioGroup>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Toggle
+              pressed={warningOpen}
+              onPressedChange={toggleWarning}
+              className="shrink-0"
+              aria-label={t({ id: 'collections.content_warning', defaultMessage: 'Content warning' })}
+              title={t({ id: 'collections.content_warning', defaultMessage: 'Content warning' })}
+            >
+              <TriangleAlert />
+            </Toggle>
             {uploading && (
               <span className="text-muted-foreground motion-safe:animate-pulse text-xs whitespace-nowrap">
                 {t({ id: 'eunha.compose.uploading', defaultMessage: 'Uploading…' })}

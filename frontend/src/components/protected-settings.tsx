@@ -82,10 +82,22 @@ export function ProtectedSettings({ token, onKnown }: {
                 ? t({ id: 'eunha.protected.confirm_off_title', defaultMessage: 'Stop protecting your posts?' })
                 : t({ id: 'eunha.protected.confirm_on_title', defaultMessage: 'Protect your posts?' })}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              {on
-                ? t({ id: 'eunha.protected.confirm_off', defaultMessage: 'New posts will be public and anyone can follow you. Everyone waiting for your approval is accepted, and followers can see what you posted for followers. Those posts stay for followers only. Your profile and posts can be suggested and found in search, search engines included, and anyone can see who you follow, who follows you and which app you post from.' })
-                : t({ id: 'eunha.protected.confirm_on', defaultMessage: 'Only followers you approve will see what you post from now on, and who you follow and who follows you. Your profile is no longer suggested to people or shown in search engines. Posts that are already public stay open to anyone with their link, and other servers may have copies. Your current followers stay, so remove anyone who should not see your posts.' })}
+            <AlertDialogDescription render={<ul />} className="list-disc space-y-1.5 pl-4 text-left text-pretty">
+              {(on
+                ? [
+                    t({ id: 'eunha.protected.off_public', defaultMessage: 'New posts are public, and anyone can follow you.' }),
+                    t({ id: 'eunha.protected.off_requests', defaultMessage: 'Everyone waiting for your approval is accepted.' }),
+                    t({ id: 'eunha.protected.off_posts', defaultMessage: 'What you posted for followers stays for followers only. New followers can see it too.' }),
+                    t({ id: 'eunha.protected.off_found', defaultMessage: 'Your profile and posts can be suggested and found in search, search engines included.' }),
+                    t({ id: 'eunha.protected.off_lists', defaultMessage: 'Anyone can see who you follow, who follows you and which app you post from.' }),
+                  ]
+                : [
+                    t({ id: 'eunha.protected.on_followers', defaultMessage: 'Only followers you approve see your new posts, who you follow and who follows you.' }),
+                    t({ id: 'eunha.protected.on_found', defaultMessage: 'Your profile is not suggested to people or shown in search engines.' }),
+                    t({ id: 'eunha.protected.on_public', defaultMessage: 'Posts that are already public stay public, and other servers may have copies.' }),
+                    t({ id: 'eunha.protected.on_current', defaultMessage: 'Your current followers stay. Remove anyone who should not see your posts.' }),
+                  ]
+              ).map((line) => <li key={line}>{line}</li>)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

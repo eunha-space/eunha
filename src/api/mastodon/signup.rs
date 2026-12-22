@@ -1090,9 +1090,8 @@ pub struct ConfirmQuery {
 /// `Auth::ConfirmationsController#show`: Devise's `confirm_by_token`, for a
 /// link sent within `confirm_within`, then `after_confirmation_path_for`: the
 /// app the user signed up through, at its first redirect URI as it stands,
-/// when the link asks to go back to it (`redirect_to_app`); otherwise the
-/// sign-in page with the confirmation result, even with a browser session,
-/// from which signing in goes on into the web app.
+/// when the link asks to go back to it (`redirect_to_app`); otherwise where
+/// [`after_confirmation`] says.
 pub async fn confirm_email(
     state: AppState,
     headers: axum::http::HeaderMap,
@@ -1117,6 +1116,7 @@ pub async fn confirm_email(
         // the place they were headed anyway and say so there.
         return Redirect::to("/account/login?confirmed=invalid").into_response();
     };
+    let new_here = !crate::api::account::user_confirmed(&state, user.id).await;
     if let Err(e) = crate::accounts::confirm_user(&state, user.id, true).await {
         tracing::error!(error = %format!("{e:#}"), "could not confirm a user");
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -1134,21 +1134,33 @@ pub async fn confirm_email(
                 .into_response();
         }
     }
-    after_confirmation(&state, &headers, user.id).await
+    after_confirmation(&state, &headers, user.id, new_here).await
 }
 
-/// `after_confirmation_path_for`, short of the signup app: the sign-in page
-/// with the confirmation result, which goes on into the web app. Where a
-/// mailed link and a mailed code ([`crate::email_codes`]) both end.
+/// `after_confirmation_path_for`, short of the signup app. A browser signed in
+/// as the user just confirmed (`new_here`: for the first time), as the one they
+/// signed up in is, goes straight on into the web app. Any other gets the
+/// sign-in page with the confirmation result, even with someone else signed in,
+/// and signing in there goes on into the web app. Where a mailed link and a
+/// mailed code ([`crate::email_codes`]) both end.
 pub async fn after_confirmation(
     state: &AppState,
     headers: &axum::http::HeaderMap,
     user_id: i64,
+    new_here: bool,
 ) -> Response {
     let approved = sqlx::query_scalar!("SELECT approved FROM users WHERE id = $1", user_id)
         .fetch_one(&state.db)
         .await
         .unwrap_or(false);
+    if approved
+        && new_here
+        && crate::api::account::signed_in_user(headers, state).await == Some(user_id)
+    {
+        // To Mastodon's `start`, or wherever the browser was on its way to
+        // when it was sent to sign up, such as an app's authorization page.
+        return crate::api::account::redirect_to_stored_location(headers, "/start");
+    }
     if approved {
         // Signing in from here goes on into the web app (Mastodon's `start`),
         // unless the browser was already on its way somewhere, such as an
@@ -1347,6 +1359,7 @@ fn render(
             lang_url => lang_url,
             t_create_account => locale.t("create_account"),
             t_username => locale.t("username"),
+            t_username_hint => locale.t("username_hint"),
             t_handle_hint => locale.t("handle_hint"),
             t_username_available => locale.t("username_available"),
             t_email => locale.t("email"),

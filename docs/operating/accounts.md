@@ -493,10 +493,12 @@ There are two ways in, as on Mastodon:
     following it sends the browser to the app's first redirect URI as it
     stands; the app learns the address is confirmed by asking
     `GET /api/v1/emails/check_confirmation` with its token. Without an app
-    the link leads to the sign-in page with a confirmation result, even when
-    another account is already signed in. This keeps the account switcher's
-    current account from hiding the result and lets the user sign in to the
-    newly confirmed account. Signing in there goes on into the web app at
+    a browser signed in as the new user, as the one they signed up in is, goes
+    straight on into the web app. Any other is shown the sign-in page with a
+    confirmation result, even when another account is already signed in: this
+    keeps the account switcher's current account from hiding the result and
+    lets the user sign in to the newly confirmed account. The six-digit code
+    in the same mail ends the same way. Both go on into the web app at
     `/start`, Mastodon's first stop after confirming, which signs the web app
     in and lands on `/start/profile`, Mastodon's onboarding profile step; a
     browser already on its way to an app's authorization page goes there
@@ -831,8 +833,7 @@ posting defaults, which it still reads when Mastodon's key is missing.
 There is no page of posting defaults (`no-posting-defaults-page`), and
 Mastodon's address for it leads to the privacy page, where protecting posts is
 what decides the default audience (`source[privacy]`). The composer keeps the
-posting language and “Who can quote” as they were last chosen, through
-`default_language` and `default_quote_policy` at
+posting language as it was last chosen, through `default_language` at
 `PATCH /api/eunha/v1/preferences`: `update_credentials` sets the same, but
 sends the profile to every follower's server. A member's collections are
 managed from the Featured tab of their profile. Quiet public (`unlisted`) is

@@ -138,7 +138,11 @@ export function ComposeAudience({
 
   return (
     <>
-      <span className="text-muted-foreground text-xs">{t({ id: 'eunha.compose_audience.to', defaultMessage: 'To:' })}</span>
+      <span className="text-muted-foreground text-xs">
+        {isMessage
+          ? t({ id: 'eunha.compose_audience.to', defaultMessage: 'To:' })
+          : t({ id: 'eunha.compose_audience.visible_to', defaultMessage: 'Visible to:' })}
+      </span>
       <DropdownMenu>
         <DropdownMenuTrigger
           disabled={disabled}

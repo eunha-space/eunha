@@ -85,6 +85,8 @@ function clearElkAndGo() {
 </head>
 <body>
 <div class="shell shell--{% block layout %}card{% endblock %}">
+{# In the card layout this is drawn right under the card, not along the top of
+   the window, which is too far from the card to be seen (`auth.css`). #}
 <header class="site-header">
   <span class="site-header__domain">{{ domain or instance_domain }}</span>
   <div class="site-header__actions">

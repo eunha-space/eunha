@@ -6,6 +6,7 @@ import { useRender } from "@base-ui/react/use-render"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { useIsMobile } from "@/hooks/use-mobile"
+import { t } from "@/i18n.tsx"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -207,8 +208,10 @@ function Sidebar({
           side={side}
         >
           <SheetHeader className="sr-only">
-            <SheetTitle>Sidebar</SheetTitle>
-            <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+            <SheetTitle>{t({ id: 'eunha.sidebar.menu', defaultMessage: 'Menu' })}</SheetTitle>
+            <SheetDescription>
+              {t({ id: 'eunha.sidebar.menu_description', defaultMessage: 'Your accounts, and the pages not in the tab bar.' })}
+            </SheetDescription>
           </SheetHeader>
           {/* Sized by the flex column rather than `h-full`, so the header and
               footer keep their height and the content between them shrinks

@@ -165,23 +165,6 @@ test('choosing Followers disables quoting', async ({ page }) => {
   )
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Post settings' }).click()
-  const quotes = page.getByLabel('Who can quote')
-  await expect(quotes.getByRole('menuitemradio', { name: 'Anyone' })).toBeDisabled()
-  const justMe = quotes.getByRole('menuitemradio', { name: /Just me/ })
-  await expect(justMe).toHaveAttribute('aria-checked', 'true')
-  await expect(justMe).toContainText("When your post's visibility is set to Followers, it can only be quoted by you.")
-})
-
-// A message cannot be quoted by anyone but its author, so Mastodon offers
-// no choice there at all.
-test('a message has no quote policy to choose', async ({ page }) => {
-  await signedIn(page)
-  await page.goto('/')
-  await newMessage(page)
-  await page.getByRole('button', { name: 'Post settings' }).click()
-  await expect(page.getByRole('menuitemcheckbox', { name: 'Content warning' })).toBeVisible()
-  await expect(page.getByText('Who can quote')).toHaveCount(0)
 })
 
 // The menu offers no message, which has a page of its own; a message turned
@@ -270,15 +253,19 @@ test('the composer posts its content warning and sensitivity', async ({ page }) 
 
   await page.goto('/')
   await page.getByRole('button', { name: 'New post', exact: true }).click()
-  await page.getByRole('button', { name: 'Post settings' }).click()
-  await page.getByRole('menuitemcheckbox', { name: 'Content warning' }).click()
-  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Content warning', exact: true }).click()
   await page.getByRole('textbox', { name: 'Content warning' }).fill('Plot details')
   await page.getByPlaceholder('What would you like to say?').fill('The ending')
 
-  await page.getByRole('button', { name: 'Post settings' }).click()
-  await page.getByRole('menuitemcheckbox', { name: 'Mark media as sensitive' }).click()
-  await page.keyboard.press('Escape')
+  // Marking media sensitive is offered once there is some.
+  const sensitive = page.getByRole('checkbox', { name: 'Mark media as sensitive' })
+  await expect(sensitive).toHaveCount(0)
+  await page.route('**/api/v2/media', (route) => route.fulfill({ json: {
+    id: 'm1', type: 'image', url: 'https://example.invalid/m1.png', preview_url: 'https://example.invalid/m1.png',
+    remote_url: null, meta: null, description: null, blurhash: null,
+  } }))
+  await page.locator('input[type=file]').setInputFiles({ name: 'm1.png', mimeType: 'image/png', buffer: Buffer.from('png') })
+  await sensitive.click()
   await page.getByRole('button', { name: 'Publish' }).click()
   await expect.poll(() => posted).toMatchObject({
     status: 'The ending',
@@ -498,12 +485,10 @@ test('the composer suggests a language and publishes a poll with the selected la
   })
 })
 
-// There is no page of posting defaults: the composer keeps the language and
-// the quote policy it was last given, but never the audience.
-test('the composer keeps the language and quote policy last used', async ({ page }) => {
+// There is no page of posting defaults: the composer keeps the language
+// it was last given, but never the audience.
+test('the composer keeps the language last used', async ({ page }) => {
   await signedIn(page)
-  let account: Record<string, unknown> = { ...me }
-  await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: account }))
   await page.route('**/api/v1/preferences', (route) =>
     route.fulfill({ json: { 'posting:default:language': 'en' } }),
   )
@@ -514,7 +499,6 @@ test('the composer keeps the language and quote policy last used', async ({ page
   await page.route('**/api/eunha/v1/preferences', (route) => {
     if (route.request().method() === 'PATCH') {
       kept.push(route.request().postDataJSON())
-      account = { ...me, source: { ...me.source, quote_policy: 'nobody' } }
     }
     return route.fulfill({ json: { show_application: true, notification_emails: {} } })
   })
@@ -533,22 +517,17 @@ test('the composer keeps the language and quote policy last used', async ({ page
   await newPost()
   await page.getByRole('button', { name: 'Post language', exact: true }).click()
   await page.getByRole('button', { name: 'Korean · 한국어' }).click()
-  await page.getByRole('button', { name: 'Post settings' }).click()
-  await page.getByLabel('Who can quote').getByRole('menuitemradio', { name: /Just me/ }).click()
-  await page.keyboard.press('Escape')
   await publish('one')
-  await expect.poll(() => kept).toEqual([{ default_language: 'ko', default_quote_policy: 'nobody' }])
+  await expect.poll(() => kept).toEqual([{ default_language: 'ko' }])
 
   // Followers for one post is for that one alone.
-  await expect.poll(() => page.evaluate(() =>
-    JSON.parse(localStorage.getItem('eunha:me-account') ?? '{}').defaultQuotePolicy)).toBe('nobody')
   await newPost()
   await audience(page).click()
   await page.getByLabel('Visibility').getByRole('menuitemradio', { name: 'Followers' }).click()
   await page.keyboard.press('Escape')
   await publish('two')
   await newPost()
-  expect(await publish('three')).toMatchObject({ visibility: 'public', quote_approval_policy: 'nobody' })
+  expect(await publish('three')).toMatchObject({ visibility: 'public', language: 'ko' })
   expect(kept).toHaveLength(1)
 })
 
@@ -556,36 +535,40 @@ test('the character counter uses graphemes, the URL budget and the content warni
   await signedIn(page)
   await page.goto('/')
   await page.getByRole('button', { name: 'New post', exact: true }).click()
-  await page.getByRole('button', { name: 'Post settings' }).click()
-  await page.getByRole('menuitemcheckbox', { name: 'Content warning' }).click()
-  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Content warning', exact: true }).click()
   await page.getByRole('textbox', { name: 'Content warning' }).fill('CW')
   await page.getByPlaceholder('What would you like to say?').fill('👩‍💻 https://example.com/long-path')
   await expect(page.getByLabel('Post character count')).toHaveText('27/500')
 })
 
-// Mastodon's `default_quote_policy`: a new post lets quote whom the account
-// says by default, not always anyone.
-test('a new post starts with the account’s default quote policy', async ({ page }) => {
+// Who can quote is not a choice here (`quote-policy-not-offered`): anyone may
+// quote a public post, whatever another app made the account's default, and
+// nobody one for followers.
+test('a public post can be quoted by anyone, and one for followers by nobody', async ({ page }) => {
   await signedIn(page)
   await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
     r.fulfill({ json: { ...me, source: { privacy: 'public', quote_policy: 'followers' } } }),
   )
-  let posted: Record<string, unknown> | null = null
+  const posted: unknown[] = []
   await page.route('**/api/v1/statuses', async (route) => {
-    posted = route.request().postDataJSON()
+    posted.push(route.request().postDataJSON())
     await route.fulfill({ json: { ...privateStatus, id: '9' } })
   })
   await page.goto('/')
   await page.getByRole('button', { name: 'New post', exact: true }).click()
-  await page.getByRole('button', { name: 'Post settings' }).click()
-  await expect(
-    page.getByLabel('Who can quote').getByRole('menuitemradio', { name: 'Followers' }),
-  ).toHaveAttribute('aria-checked', 'true')
-  await page.keyboard.press('Escape')
-  await page.getByPlaceholder('What would you like to say?').fill('for followers to quote')
+  await page.getByPlaceholder('What would you like to say?').fill('for all')
   await page.getByRole('button', { name: 'Publish' }).click()
-  await expect.poll(() => posted).toMatchObject({ quote_approval_policy: 'followers' })
+  await expect.poll(() => posted).toHaveLength(1)
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await audience(page).click()
+  await page.getByLabel('Visibility').getByRole('menuitemradio', { name: 'Followers' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByPlaceholder('What would you like to say?').fill('for followers')
+  await page.getByRole('button', { name: 'Publish' }).click()
+  await expect.poll(() => posted).toMatchObject([
+    { visibility: 'public', quote_approval_policy: 'public' },
+    { visibility: 'private', quote_approval_policy: 'nobody' },
+  ])
 })
 
 // eunha shows the card a post will get while it is written; Mastodon's

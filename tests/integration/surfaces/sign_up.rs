@@ -701,10 +701,16 @@ async fn test_the_web_sign_up_waits_on_the_setup_page() {
         .await;
     assert_eq!(signed_in.headers().get("location").unwrap(), "/auth/setup");
 
+    // Following the link in the browser they signed up in goes on into the web
+    // app, with no second sign-in.
     let confirmation = ctx.confirmation_token("carol").await;
-    ctx.api
-        .get(&format!("/auth/confirm?token={confirmation}"), None)
-        .await;
+    let confirmed = get_with_cookie(
+        &ctx,
+        &format!("/auth/confirm?token={confirmation}"),
+        &cookie,
+    )
+    .await;
+    assert_eq!(confirmed.headers().get("location").unwrap(), "/start");
     let done = get_with_cookie(&ctx, "/auth/setup", &cookie).await;
     assert_eq!(done.headers().get("location").unwrap(), "/");
 }

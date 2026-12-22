@@ -22,7 +22,8 @@
       <input type="text" id="username" name="username" required autocomplete="off"
              autocapitalize="none" spellcheck="false" maxlength="30"
              pattern="[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*|[a-zA-Z0-9_]+" title="{{ t_err_username_chars }}"
-             aria-describedby="username-handle username-error username-ok">
+             aria-describedby="username-hint username-handle username-error username-ok">
+      <p class="field-note" id="username-hint">{{ t_username_hint }}</p>
       <p class="field-note" id="username-handle" hidden>{{ t_handle_hint }} <strong>@<span id="username-handle-name"></span>@{{ instance_domain }}</strong></p>
       <p class="field-note field-error" id="username-error" hidden></p>
       <p class="field-note field-ok" id="username-ok" hidden></p>
@@ -114,11 +115,14 @@
   function checkUsername() {
     var value = username.value.trim();
     handleName.textContent = value;
-    handle.hidden = !value;
+    // The hint gives way to the error, which says the same and more.
+    var bad = !!value && !new RegExp('^(?:' + username.pattern + ')$').test(value);
+    document.getElementById('username-hint').hidden = bad;
+    handle.hidden = !value || bad;
     ok.hidden = true;
     clearTimeout(timer);
     if (!value) { note('username', ''); return; }
-    if (!/^(?:[A-Za-z0-9]+(-[A-Za-z0-9]+)*|[A-Za-z0-9_]+)$/.test(value)) {
+    if (bad) {
       note('username', username.title || '');
       return;
     }

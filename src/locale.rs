@@ -257,13 +257,13 @@ impl Locale {
             (Self::En, "setup_title") => "Check your inbox",
             (Self::Ko, "setup_title") => "수신함 확인하기",
             (Self::En, "setup_email_hint") => {
-                "Click the link we sent to %{email}. We'll wait right here."
+                "We sent a confirmation email to %{email}."
             }
             (Self::Ko, "setup_email_hint") => {
-                "%{email}로 보낸 링크를 클릭해 시작하세요. 기다리고 있겠습니다."
+                "%{email} 주소로 확인 메일을 보냈습니다."
             }
-            (Self::En, "setup_link_not_received") => "Didn't get a link?",
-            (Self::Ko, "setup_link_not_received") => "링크를 못 받으셨나요?",
+            (Self::En, "setup_link_not_received") => "Didn't get the email?",
+            (Self::Ko, "setup_link_not_received") => "메일을 못 받으셨나요?",
             (Self::En, "setup_below_hint") => {
                 "Check your spam folder, or request another one. You can correct your email address if it's wrong."
             }
@@ -291,7 +291,7 @@ impl Locale {
                 "Too many wrong codes. Follow the link in the email instead, or try again tomorrow."
             }
             (Self::Ko, "code_locked") => {
-                "틀린 코드를 너무 많이 입력했습니다. 이메일의 링크를 따라가거나 내일 다시 시도하세요."
+                "틀린 코드를 너무 많이 입력했습니다. 이메일의 링크를 누르거나 내일 다시 시도하세요."
             }
             (Self::En, "confirm_code_title") => "Confirm your email address",
             (Self::Ko, "confirm_code_title") => "이메일 주소 인증",
@@ -299,13 +299,13 @@ impl Locale {
                 "Enter your email address and the six-digit code we sent to it. The link in the same email works too."
             }
             (Self::Ko, "confirm_code_hint") => {
-                "이메일 주소와 그 주소로 보낸 여섯 자리 코드를 입력하세요. 같은 이메일의 링크를 따라가도 됩니다."
+                "이메일 주소와 그 주소로 보낸 여섯 자리 코드를 입력하세요. 같은 이메일의 링크를 눌러도 됩니다."
             }
             (Self::En, "setup_code_hint") => {
                 "Enter the six-digit code from the email, or follow its link."
             }
             (Self::Ko, "setup_code_hint") => {
-                "이메일의 여섯 자리 코드를 입력하거나 링크를 따라가세요."
+                "메일에 있는 여섯 자리 코드를 입력하거나 메일의 링크를 누르세요."
             }
             (Self::En, "confirm_code_button") => "Confirm",
             (Self::Ko, "confirm_code_button") => "인증",
@@ -315,13 +315,13 @@ impl Locale {
                 "Enter your email address and the six-digit code we sent to it. The link in the same email works too."
             }
             (Self::Ko, "reset_code_hint") => {
-                "이메일 주소와 그 주소로 보낸 여섯 자리 코드를 입력하세요. 같은 이메일의 링크를 따라가도 됩니다."
+                "이메일 주소와 그 주소로 보낸 여섯 자리 코드를 입력하세요. 같은 이메일의 링크를 눌러도 됩니다."
             }
             (Self::En, "reset_code_sent_hint") => {
                 "Enter the six-digit code from the email here, or follow its link."
             }
             (Self::Ko, "reset_code_sent_hint") => {
-                "이메일의 여섯 자리 코드를 여기에 입력하거나 링크를 따라가세요."
+                "이메일의 여섯 자리 코드를 여기에 입력하거나 링크를 누르세요."
             }
             (Self::En, "subscription_code_title") => "Confirm your email address",
             (Self::Ko, "subscription_code_title") => "이메일 주소 확인",
@@ -329,7 +329,7 @@ impl Locale {
                 "Enter the six-digit code we sent to your email address. The link in the same email works too."
             }
             (Self::Ko, "subscription_code_hint") => {
-                "이메일 주소로 보낸 여섯 자리 코드를 입력하세요. 같은 이메일의 링크를 따라가도 됩니다."
+                "이메일 주소로 보낸 여섯 자리 코드를 입력하세요. 같은 이메일의 링크를 눌러도 됩니다."
             }
             (Self::En, "no_account") => "Don't have an account?",
             (Self::Ko, "no_account") => "계정이 없으신가요?",
@@ -359,11 +359,13 @@ impl Locale {
             (Self::Ko, "err_invite_maxed") => "이 초대는 사용 횟수를 초과했습니다.",
             (Self::En, "err_invite_expired") => "This invite has expired.",
             (Self::Ko, "err_invite_expired") => "이 초대는 만료되었습니다.",
+            (Self::En, "username_hint") => "Letters, numbers and underscores. No spaces.",
+            (Self::Ko, "username_hint") => "영문자, 숫자, 밑줄(_)만 쓸 수 있습니다. 이름은 나중에 한글로 정할 수 있습니다.",
             (Self::En, "err_username_chars") => {
                 "Username may only contain letters, numbers, and either underscores or hyphens between letters and numbers."
             }
             (Self::Ko, "err_username_chars") => {
-                "사용자 이름은 영문자, 숫자, 그리고 밑줄이나 하이픈 중 한 가지만 쓸 수 있으며, 하이픈은 영문자나 숫자 사이에만 쓸 수 있습니다."
+                "사용자 이름에는 영문자와 숫자, 밑줄(_)만 쓸 수 있습니다. 밑줄 대신 하이픈(-)을 글자 사이에 쓸 수도 있습니다."
             }
             (Self::En, "err_invalid_email") => "Enter a valid email address.",
             (Self::Ko, "err_invalid_email") => "유효한 이메일 주소를 입력해주세요.",
@@ -435,7 +437,7 @@ impl Locale {
                 "Enter your current password to verify your identity"
             }
             (Self::Ko, "delete_confirm_password") => {
-                "본인 확인을 위해 현재 사용 중인 암호를 입력해 주십시오"
+                "본인 확인을 위해 현재 사용 중인 비밀번호를 입력해 주십시오"
             }
             (Self::En, "delete_confirm_username") => "Confirm username",
             (Self::Ko, "delete_confirm_username") => "사용자명 확인",

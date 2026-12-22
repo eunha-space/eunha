@@ -5,7 +5,6 @@ import { forgetToken, getToken } from './auth.ts'
 import { getCurrentAccount } from './api.ts'
 import { sharedRequest } from './lib/shared-request.ts'
 import type { mastodon } from './masto.ts'
-import type { QuotePolicy } from './api.ts'
 
 const ID_KEY = 'eunha:me-id'
 const ACCOUNT_KEY = 'eunha:me-account'
@@ -15,9 +14,6 @@ export interface MeAccount {
   acct: string
   defaultVisibility: mastodon.v1.StatusVisibility
   defaultSensitive?: boolean
-  // Who may quote a new post unless the composer says otherwise: the
-  // account's `source[quote_policy]`, Mastodon's `default_quote_policy`.
-  defaultQuotePolicy?: QuotePolicy
   // Whether only approved followers see what is posted, which leaves the
   // composer no wider audience to offer.
   protected?: boolean
@@ -37,6 +33,8 @@ export interface MeAccount {
   // refuse. Absent from an account cached before it was stored, until the next
   // `loadMe` fills it in.
   permissions?: number
+  // How many people the member follows, when last asked.
+  followingCount?: number
 }
 
 let cachedId: string | null = localStorage.getItem(ID_KEY)
@@ -57,9 +55,6 @@ function readCachedAccount(): MeAccount | null {
             : 'public',
           defaultSensitive: parsed.defaultSensitive === true,
           protected: parsed.protected === true,
-          defaultQuotePolicy: isQuotePolicy(parsed.defaultQuotePolicy)
-            ? parsed.defaultQuotePolicy
-            : undefined,
           // A record cached before these were stored still has to parse; the
           // next `loadMe` fills them in.
           displayName: parsed.displayName ?? parsed.acct,
@@ -67,6 +62,7 @@ function readCachedAccount(): MeAccount | null {
           avatarStatic: parsed.avatarStatic,
           emojis: Array.isArray(parsed.emojis) ? parsed.emojis : [],
           permissions: parsed.permissions,
+          followingCount: parsed.followingCount,
         }
       : null
   } catch {
@@ -83,10 +79,6 @@ function isStatusVisibility(
     value === 'private' ||
     value === 'direct'
   )
-}
-
-function isQuotePolicy(value: unknown): value is QuotePolicy {
-  return value === 'public' || value === 'followers' || value === 'nobody'
 }
 
 export function getMeId(): string | null {
@@ -106,10 +98,6 @@ export function isProtected(me: { source: object }): boolean {
   return (me.source as { protected?: unknown }).protected === true
 }
 
-export function getDefaultQuotePolicy(): QuotePolicy {
-  return cachedAccount?.defaultQuotePolicy ?? 'public'
-}
-
 // `verify_credentials`, asked for by every page's navigation and by the
 // composer; see lib/shared-request.ts.
 const meRequest = sharedRequest<Awaited<ReturnType<typeof getCurrentAccount>>>(30_000)
@@ -127,11 +115,6 @@ export async function loadMe(token: string, fresh = false): Promise<MeAccount | 
       defaultVisibility: me.source.privacy ?? 'public',
       defaultSensitive: me.source.sensitive ?? false,
       protected: isProtected(me),
-      // masto files `quote_policy` under the account rather than its source.
-      defaultQuotePolicy: (() => {
-        const policy = (me.source as unknown as { quotePolicy?: unknown }).quotePolicy
-        return isQuotePolicy(policy) ? policy : 'public'
-      })(),
       displayName: me.displayName || me.username,
       avatar: me.avatar,
       avatarStatic: me.avatarStatic,
@@ -140,6 +123,7 @@ export async function loadMe(token: string, fresh = false): Promise<MeAccount | 
       permissions: Number(
         (me as unknown as { role?: { permissions?: string } }).role?.permissions ?? 0,
       ),
+      followingCount: me.followingCount,
     }
     localStorage.setItem(ID_KEY, me.id)
     localStorage.setItem(ACCOUNT_KEY, JSON.stringify(cachedAccount))

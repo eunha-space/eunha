@@ -308,7 +308,6 @@ export const updatePreferences = (
   token: string,
   changes: Partial<Omit<Preferences, 'notification_emails'>> & {
     default_language?: string
-    default_quote_policy?: string
     notification_emails?: Record<string, boolean | string>
   },
 ) => {

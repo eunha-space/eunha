@@ -70,3 +70,30 @@ test('an empty home timeline suggests people to follow, then shows their posts',
   await expect(page.getByRole('heading', { name: 'Your timeline is empty' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'What people here are posting' })).toHaveCount(0)
 })
+
+// Following one person must not empty the page of ways to find more: a short
+// list comes after the first posts until a few people are followed.
+for (const [following, shown] of [[1, 1], [5, 0]] as const) {
+  test(`a member following ${following} is ${shown ? '' : 'not '}offered more among their posts`, async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+      localStorage.setItem('eunha:active-account', '1')
+    })
+    await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+      r.fulfill({ json: { ...acct('1', 'alice', 'Alice'), following_count: following, source: { privacy: 'public' } } }))
+    const mira = acct('6', 'mira', 'Mira')
+    await page.route('**/api/v1/timelines/home**', (r) =>
+      r.fulfill({ json: new URL(r.request().url()).searchParams.get('max_id') ? [] : [post('100', mira, 'hello from mira.')] }))
+    await page.route('**/api/v2/suggestions**', (r) =>
+      r.fulfill({ json: [{ source: 'staff', sources: ['featured'], account: acct('7', 'nori', 'Nori') }] }))
+    await page.route('**/api/v1/accounts/relationships**', (r) =>
+      r.fulfill({ json: [{ id: '7', following: false, followed_by: false, requested: false }] }))
+    const me = page.waitForResponse('**/api/v1/accounts/verify_credentials**')
+    await page.goto('/')
+    await me
+    await expect(page.getByText('hello from mira.')).toBeVisible()
+    if (!shown) await page.waitForTimeout(500)
+    await expect(page.getByRole('heading', { name: 'Who to follow' })).toHaveCount(shown)
+    await expect(page.getByRole('link', { name: /Nori/ })).toHaveCount(shown)
+  })
+}

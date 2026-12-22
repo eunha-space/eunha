@@ -15,7 +15,7 @@ import {
   ExternalLink,
   Flag,
   GripVertical,
-  MessageCircle,
+  Mail,
   Lock,
   MoreHorizontal,
   NotebookPen,
@@ -1817,7 +1817,7 @@ export default function Profile() {
                           label={t({ id: 'account.menu.message', defaultMessage: 'Message' })}
                           onClick={() => navigate(`/messages/@${account.acct}`, { state: { account } })}
                         >
-                          <MessageCircle />
+                          <Mail />
                         </ProfileIconAction>
                       </>
                     )}

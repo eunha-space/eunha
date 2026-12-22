@@ -26,9 +26,9 @@
 [[divergence]]
 id = "email-confirmation-result-with-browser-session"
 kind = "behaviour"
-summary = "Show the email confirmation result even when an account is signed in"
+summary = "Show the email confirmation result when another account is signed in"
 mastodon = "Browser email confirmations redirect to the web app when a browser session exists."
-eunha = "Browser email confirmations show the result on the sign-in page regardless of the existing session, and signing in there goes on to the web app's `start`, where Mastodon would have gone; explicit redirects to signup applications are preserved."
+eunha = "A browser signed in as the user just confirmed goes on to the web app. With no session, or another account's, it shows the result on the sign-in page, and signing in there goes on to the web app's `start`, where Mastodon would have gone; explicit redirects to signup applications are preserved."
 why = "An account switcher can have a different account active, hiding the newly registered account's confirmation result on the timeline."
 evidence = "tests/integration/surfaces/auth_pages.rs"
 since = "4.7.1"
@@ -3132,9 +3132,11 @@ onboarding page of follow suggestions; after that, an empty home timeline \
 says only that it is empty."""
 eunha = """
 There is no follow step at `/start`. Whenever a member's home timeline is \
-empty, it shows **Follow people to get started** with the member's follow \
-suggestions, links to the local timeline and Explore, and, once someone is \
-followed, a button that loads the timeline again."""
+empty, it shows the member's follow suggestions over the local timeline and, \
+once someone is followed, a button that loads the timeline again. Until they \
+follow five people a few suggestions stay among its posts, and the search page \
+shows them before a search. With no suggestions, people in the local directory \
+take their place."""
 why = """
 A member who signs up through a single sign-on provider never passes \
 eunha's onboarding, and on a phone there is no sidebar of suggestions, so \
@@ -3965,18 +3967,36 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "no-posting-defaults-page"
 kind = "behaviour"
-summary = "The composer keeps its last language and quote policy, in place of a page of defaults"
+summary = "The composer keeps its last language, in place of a page of defaults"
 mastodon = """
 A preferences page sets the default audience, quote policy, language and \
 sensitivity, and the composer starts each post at them."""
 eunha = """
-The web composer makes the language and quote policy of a post the defaults \
-for the next (`default_language`, `default_quote_policy`). Protecting posts \
-decides the default audience. The settings and their API are Mastodon's."""
+The web composer makes the language of a post the default for the next \
+(`default_language`). Protecting posts decides the default audience. The settings and their API are Mastodon's."""
 why = """
 Each of these is already in the composer, so a page for them asked the same \
 thing twice. The audience is not taken from the last post, which would make a \
 post public because the one before it was."""
+evidence = "frontend/e2e/composer.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "quote-policy-not-offered"
+kind = "behaviour"
+summary = "The web composer does not ask who can quote a post"
+mastodon = """
+The composer offers anyone, followers or just me for each post, starting at \
+the account's `default_quote_policy`."""
+eunha = """
+The web composer posts a public or quiet public post as quotable by anyone, \
+and one for followers as quotable by nobody, whatever the account's default. \
+The API takes and keeps a policy as Mastodon's does, for other apps."""
+why = """
+A post for followers cannot be quoted anyway, and nothing can stop a public \
+one being linked to or copied, so the choice promised what it could not keep \
+(`public-posts-quoted-without-approval`). X has no such setting."""
 evidence = "frontend/e2e/composer.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"

@@ -37,7 +37,7 @@ test('protecting posts asks first, and is the only privacy setting', async ({ pa
   await expect(page.getByRole('combobox')).toHaveCount(0)
 
   await protect.click()
-  await expect(page.getByText('Posts that are already public stay open to anyone with their link')).toBeVisible()
+  await expect(page.getByText('Posts that are already public stay public')).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(protect).not.toBeChecked()
   expect(sent).toEqual([])

@@ -2,11 +2,52 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { getInstance } from '../api.ts'
+import { loadMe } from '../me.ts'
+import { useRightSidebar } from '@/components/right-sidebar.tsx'
 import { FollowSuggestions } from '@/components/follow-suggestions.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
 import { localFeedOpenToMembers } from '@/components/top-bar.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { t } from '@/i18n.tsx'
+
+// Until a member follows this many, their timeline goes on suggesting people.
+const ENOUGH_FOLLOWS = 5
+
+/**
+ * A few people to follow among a new member's first posts: with one or two
+ * people followed, the timeline is short and says nothing of where to find
+ * more. Not beside the right sidebar, which suggests people already.
+ */
+export function HomeSuggestions({ token }: { token: string }) {
+  const wide = useRightSidebar()
+  const [few, setFew] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    void loadMe(token).then((me) => {
+      if (!cancelled) setFew(me?.followingCount !== undefined && me.followingCount < ENOUGH_FOLLOWS)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [token])
+  if (!few || wide) return null
+  return (
+    <FollowSuggestions
+      token={token}
+      limit={3}
+      heading={
+        <div className="flex items-baseline justify-between px-2 pt-3">
+          <h2 className="font-semibold">
+            {t({ id: 'follow_suggestions.who_to_follow', defaultMessage: 'Who to follow' })}
+          </h2>
+          <Link to="/explore/suggestions" className="text-primary text-sm hover:underline">
+            {t({ id: 'follow_suggestions.view_all', defaultMessage: 'View all' })}
+          </Link>
+        </div>
+      }
+    />
+  )
+}
 
 /**
  * An empty home timeline, which is what a new member's first sign-in opens

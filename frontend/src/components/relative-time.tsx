@@ -24,7 +24,7 @@ export function formatRelativeTime(date: Date, now = new Date()) {
   const abs = Math.abs(diff)
 
   if (Number.isNaN(diff)) return ''
-  if (abs < 5 * SECOND) return 'now'
+  if (abs < 5 * SECOND) return rtf().format(0, 'second')
   if (abs < MINUTE) return rtf().format(Math.round(diff / SECOND), 'second')
   if (abs < HOUR) return rtf().format(Math.round(diff / MINUTE), 'minute')
   if (abs < DAY) return rtf().format(Math.round(diff / HOUR), 'hour')

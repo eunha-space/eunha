@@ -1,7 +1,6 @@
 {% extends "_layout.html" %}
 {% block title %}{{ t_setup_title }} · {{ domain }}{% endblock %}
 {% block head %}<script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>{% endblock %}
-{% block layout %}content{% endblock %}
 {% block header_actions %}
 <button class="signout-btn"
         hx-post="/account/logout"
@@ -9,14 +8,15 @@
         hx-on::after-request="location.replace('/')">{{ t_sign_out }}</button>
 {% endblock %}
 {% block main %}
-<div class="content">
+<div class="card">
   <h1>{{ t_setup_title }}</h1>
+  <p class="sub">{{ domain }}</p>
   {% if sent %}<div class="success" role="status">{{ t_setup_sent }}</div>{% endif %}
   {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
-  <p>{{ email_hint }}</p>
+  <p class="hint">{{ email_hint }}</p>
   {% if takes_code %}
   <form method="POST" action="/auth/setup/code">
-    <p>{{ t_setup_code_hint }}</p>
+    <p class="hint">{{ t_setup_code_hint }}</p>
     <div class="field">
       <label for="code">{{ t_code }}</label>
       <input type="text" id="code" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="9" autofocus>
@@ -24,9 +24,9 @@
     <button type="submit">{{ t_confirm_code_button }}</button>
   </form>
   {% endif %}
-  <details>
-    <summary><strong>{{ t_link_not_received }}</strong></summary>
-    <p>{{ t_below_hint }}</p>
+  <details class="more">
+    <summary>{{ t_link_not_received }}</summary>
+    <p class="hint">{{ t_below_hint }}</p>
     <form method="POST" action="/auth/setup">
       <div class="field">
         <label for="email">{{ t_email }}</label>

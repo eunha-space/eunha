@@ -1,9 +1,9 @@
 {% extends "_layout.html" %}
-{% block title %}{{ t_account }} · {{ domain }}{% endblock %}
+{% block title %}{{ t_sign_in }} · {{ domain }}{% endblock %}
 {% block head %}<script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>{% endblock %}
 {% block main %}
 <div class="card">
-  <h1>{{ t_account }}</h1>
+  <h1>{{ t_sign_in }}</h1>
   <p class="sub">{{ domain }}</p>
   <div id="msg">
     {% if notice %}<div class="success" role="status">{{ notice }}</div>{% endif %}

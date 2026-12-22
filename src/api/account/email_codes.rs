@@ -125,23 +125,26 @@ async fn confirm(
     let Outcome::Good { subject_id, email } = outcome else {
         return Err(outcome);
     };
-    let awaiting: Option<String> = sqlx::query_scalar(
-        "SELECT lower(btrim(COALESCE(NULLIF(unconfirmed_email, ''), email))) FROM users
-          WHERE id = $1",
+    let user: Option<(String, bool)> = sqlx::query_as(
+        "SELECT lower(btrim(COALESCE(NULLIF(unconfirmed_email, ''), email))), confirmed_at IS NULL
+           FROM users WHERE id = $1",
     )
     .bind(subject_id)
     .fetch_optional(&state.db)
     .await
     .ok()
     .flatten();
-    if awaiting.as_deref() != Some(email.as_str()) {
+    let Some((_, new_here)) = user.filter(|(awaiting, _)| *awaiting == email) else {
         return Err(Outcome::Wrong);
-    }
+    };
     if let Err(e) = crate::accounts::confirm_user(state, subject_id, true).await {
         tracing::error!(error = %format!("{e:#}"), "could not confirm a user");
         return Ok(StatusCode::INTERNAL_SERVER_ERROR.into_response());
     }
-    Ok(crate::api::mastodon::signup::after_confirmation(state, headers, subject_id).await)
+    Ok(
+        crate::api::mastodon::signup::after_confirmation(state, headers, subject_id, new_here)
+            .await,
+    )
 }
 
 /// POST /auth/confirmation/code

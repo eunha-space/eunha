@@ -1096,7 +1096,7 @@ impl EmailSender {
             (false, true) => "이 게시물들에 반응하고 더 많은 게시물을 찾아보세요.",
         };
         let create_account = if ko {
-            "계정 생성"
+            "계정 만들기"
         } else {
             "Create an account"
         };

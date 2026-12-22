@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
-import { dismissSuggestion, getCachedInstance, getRelationships, getSuggestions } from '../api.ts'
+import { dismissSuggestion, getCachedInstance, getPeopleHere, getRelationships, getSuggestions } from '../api.ts'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -11,6 +10,7 @@ import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { errorMessage } from '@/lib/utils.ts'
 import { directoryHasPeople } from '@/lib/server-meta.ts'
+import { getMeId } from '../me.ts'
 
 // Why an account is suggested, in the words Mastodon's Explore uses: the
 // first of its reasons, as upstream's card shows only that one. Shown once
@@ -39,8 +39,27 @@ function reason(source: mastodon.v1.SuggestionSource | undefined, domain: string
 //
 // `onFollow` hears of each follow or request made from the list, so a page
 // that shows it in place of an empty timeline can offer the new posts.
-export function FollowSuggestions({ token, onFollow }: { token: string; onFollow?: () => void }) {
+//
+// A new or small server may have no suggestions; the people of its directory
+// whom the member does not follow yet take their place. With nobody at all it
+// draws `empty`, or nothing. `limit` shows only the first few, and `heading`
+// comes above them, and only with them.
+export function FollowSuggestions({
+  token,
+  onFollow,
+  limit,
+  heading,
+  empty = null,
+}: {
+  token: string
+  onFollow?: () => void
+  limit?: number
+  heading?: ReactNode
+  empty?: ReactNode
+}) {
   const [items, setItems] = useState<mastodon.v1.Suggestion[] | null>(null)
+  // Whether they are suggestions, which can be dismissed, or the directory's.
+  const [suggested, setSuggested] = useState(true)
   const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>({})
   const [error, setError] = useState<string | null>(null)
   const domain = getCachedInstance()?.domain ?? window.location.host
@@ -48,18 +67,30 @@ export function FollowSuggestions({ token, onFollow }: { token: string; onFollow
 
   useEffect(() => {
     let cancelled = false
-    getSuggestions(token)
-      .then(async (suggestions) => {
-        if (cancelled) return
+    const load = async () => {
+      const suggestions = await getSuggestions(token)
+      if (cancelled) return
+      if (suggestions.length) {
         setItems(suggestions)
-        if (!suggestions.length) return
         try {
           const found = await getRelationships(suggestions.map((s) => s.account.id), token)
           if (!cancelled) setRelationships(Object.fromEntries(found.map((r) => [r.id, r])))
         } catch {
           // No follow buttons, then; the people still show.
         }
-      })
+        return
+      }
+      const people = directoryHasPeople(true)
+        ? (await getPeopleHere(token)).filter((a) => a.id !== getMeId())
+        : []
+      const found = people.length ? await getRelationships(people.map((a) => a.id), token) : []
+      if (cancelled) return
+      const strangers = new Set(found.filter((r) => !r.following && !r.requested).map((r) => r.id))
+      setSuggested(false)
+      setRelationships(Object.fromEntries(found.map((r) => [r.id, r])))
+      setItems(people.filter((a) => strangers.has(a.id)).map((account) => ({ account }) as mastodon.v1.Suggestion))
+    }
+    load()
       .catch((e: unknown) => {
         if (!cancelled) setError(errorMessage(e))
       })
@@ -75,56 +106,46 @@ export function FollowSuggestions({ token, onFollow }: { token: string; onFollow
     dismissSuggestion(id, token).catch(() => {})
   }
 
-  if (error) return <p className="text-destructive text-sm">{error}</p>
-  if (items === null) return <AccountListSkeleton />
-  if (!items.length) {
-    // A new member follows no one yet, so there may be no suggestions at all;
-    // the directory is where to find someone to start with.
-    return directoryHasPeople(true) ? (
-      <p className="text-muted-foreground text-sm">
-        {t({ id: 'eunha.explore.no_suggestions_yet_directory', defaultMessage: 'No one to suggest yet.' })}{' '}
-        <Link to="/explore/directory" className="text-foreground underline">
-          {t({ id: 'eunha.explore.browse_the_directory', defaultMessage: 'Browse the directory' })}
-        </Link>
-      </p>
-    ) : (
-      <p className="text-muted-foreground text-sm">
-        {t({ id: 'eunha.explore.no_suggestions_yet', defaultMessage: 'No one to suggest yet. Follow a few people, and suggestions will appear here.' })}
-      </p>
-    )
-  }
+  // A short list beside something else says nothing while it loads or fails.
+  if (error) return limit ? null : <p className="text-destructive text-sm">{error}</p>
+  if (items === null) return limit ? null : <AccountListSkeleton />
+  if (!items.length) return empty
   const dismissLabel = t({ id: 'follow_suggestions.dismiss', defaultMessage: "Don't show again" })
   // Grouped by reason, each reason said once above its group rather than
   // above every row: on a small instance nearly everyone is "Popular on …".
   // The sort is stable, so each group keeps the server's order.
   const why = (s: mastodon.v1.Suggestion) => reason(s.sources?.[0], domain, name)
-  const reasons = [...new Set(items.map(why))]
-  const grouped = [...items].sort((a, b) => reasons.indexOf(why(a)) - reasons.indexOf(why(b)))
+  const shown = limit === undefined ? items : items.slice(0, limit)
+  const reasons = [...new Set(shown.map(why))]
+  const grouped = [...shown].sort((a, b) => reasons.indexOf(why(a)) - reasons.indexOf(why(b)))
   return (
     <div className="space-y-1">
+      {heading}
       {grouped.map((suggestion, i) => {
         const { account } = suggestion
         const relationship = relationships[account.id]
-        const heading = why(suggestion)
-        const first = i === 0 || why(grouped[i - 1]) !== heading
+        const because = why(suggestion)
+        const first = i === 0 || why(grouped[i - 1]) !== because
         return (
           <div key={account.id}>
-            {heading && first && (
-              <div className={`text-muted-foreground px-2 text-xs ${i === 0 ? 'pt-1' : 'pt-4'}`}>{heading}</div>
+            {because && first && (
+              <div className={`text-muted-foreground px-2 text-xs ${i === 0 ? 'pt-1' : 'pt-4'}`}>{because}</div>
             )}
             <AccountRow
               account={account}
               action={
                 <div className="flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={dismissLabel}
-                    title={dismissLabel}
-                    onClick={() => dismiss(account.id)}
-                  >
-                    <X aria-hidden />
-                  </Button>
+                  {suggested && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={dismissLabel}
+                      title={dismissLabel}
+                      onClick={() => dismiss(account.id)}
+                    >
+                      <X aria-hidden />
+                    </Button>
+                  )}
                   {relationship && (
                     <FollowButton
                       account={account}

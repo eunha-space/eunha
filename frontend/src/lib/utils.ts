@@ -23,5 +23,19 @@ export function errorMessage(e: unknown): string {
       defaultMessage: 'You are signed out. Sign in again to see this.',
     })
   }
+  if (status === 404) {
+    return t({
+      id: 'eunha.errors.not_found',
+      defaultMessage: 'This is not here. It may have been deleted, or the address may be wrong.',
+    })
+  }
+  // The browser's words for no connection, and masto's for an answer that is
+  // not the API's (a proxy's error page, say), are in English and mean little.
+  if (e instanceof TypeError || (e instanceof Error && e.name === 'MastoUnexpectedError')) {
+    return t({
+      id: 'eunha.errors.no_answer',
+      defaultMessage: 'The server did not answer as expected. Try again in a moment.',
+    })
+  }
   return e instanceof Error ? e.message : String(e)
 }

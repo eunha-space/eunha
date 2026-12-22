@@ -19,6 +19,7 @@ import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
+import { FollowSuggestions } from '@/components/follow-suggestions.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -334,6 +335,20 @@ export default function Search() {
             </li>
           ))}
         </ul>
+      )}
+
+      {/* Before anything is searched for, people to follow: on a phone Search
+          has Explore's place in the tab bar while nothing trends, and nothing
+          else there leads to them. */}
+      {!q.trim() && token && (
+        <FollowSuggestions
+          token={token}
+          heading={
+            <h2 className="px-2 text-lg font-semibold">
+              {t({ id: 'follow_suggestions.who_to_follow', defaultMessage: 'Who to follow' })}
+            </h2>
+          }
+        />
       )}
 
       <div className="space-y-4">

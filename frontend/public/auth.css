@@ -86,12 +86,26 @@ body {
   min-height: 100svh;
 }
 
-.shell--card .site-main {
-  flex: 1;
-  display: flex;
+/* The site's name and the languages come under the card, near where the eyes
+   are, and centred with it. */
+.shell--card {
   align-items: center;
   justify-content: center;
-  padding: 1.5rem;
+  gap: 1.25rem;
+  padding: 2rem 1rem;
+}
+
+.shell--card .site-main {
+  order: -1;
+  width: 100%;
+  max-width: 400px;
+}
+
+.shell--card .site-header {
+  width: 100%;
+  max-width: 400px;
+  padding: 0 0.5rem;
+  border-bottom: 0;
 }
 
 /* While the page is fetched again in the other language. */
@@ -103,9 +117,8 @@ body {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 2rem;
+  padding: 2rem 1.75rem;
   width: 100%;
-  max-width: 380px;
 }
 
 h1 {
@@ -117,15 +130,15 @@ h1 {
 .sub {
   font-size: 0.85rem;
   color: var(--muted-foreground);
-  margin: 0.25rem 0 1.5rem;
+  margin: 0.375rem 0 1.75rem;
 }
 
 label {
   display: block;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 500;
   color: var(--foreground);
-  margin: 1rem 0 0.35rem;
+  margin: 1.375rem 0 0.5rem;
 }
 
 input[type='text'],
@@ -134,7 +147,7 @@ input[type='password'],
 input[type='date'],
 textarea {
   width: 100%;
-  padding: 0.55rem 0.75rem;
+  padding: 0.65rem 0.75rem;
   background: var(--background);
   border: 1px solid var(--input);
   border-radius: calc(var(--radius) - 2px);
@@ -160,9 +173,9 @@ button,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-top: 1.5rem;
+  margin-top: 1.75rem;
   width: 100%;
-  padding: 0.6rem 0.9rem;
+  padding: 0.7rem 0.9rem;
   background: var(--primary);
   color: var(--primary-foreground);
   border: none;
@@ -255,7 +268,7 @@ button.danger,
 /* A single sign-on provider's button: outlined under the password form, the
    page's one button when the provider is the only way in. */
 form.sso button.outline {
-  margin-top: 0.6rem;
+  margin-top: 1.25rem;
   background: transparent;
   color: var(--foreground);
   border: 1px solid var(--border);
@@ -266,7 +279,7 @@ form.sso button.outline {
 .field-note {
   font-size: 0.78rem;
   color: var(--muted-foreground);
-  margin: 0.3rem 0 0;
+  margin: 0.5rem 0 0;
   overflow-wrap: anywhere;
 }
 
@@ -287,7 +300,7 @@ textarea[aria-invalid='true'] {
 .hint {
   font-size: 0.85rem;
   color: var(--muted-foreground);
-  margin: 0 0 0.75rem;
+  margin: 0 0 1rem;
 }
 
 ul.hint {
@@ -330,7 +343,7 @@ ul.hint li {
 }
 
 .footer {
-  margin-top: 1.25rem;
+  margin-top: 1.75rem;
   font-size: 0.82rem;
   color: var(--muted-foreground);
   text-align: center;
@@ -339,6 +352,28 @@ ul.hint li {
 .footer a,
 a {
   color: var(--foreground);
+}
+
+/* What to do when the mail has not come, folded under the code's form. */
+.more {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.more summary {
+  cursor: pointer;
+}
+
+.more .hint {
+  margin-top: 0.75rem;
+}
+
+/* A checkbox beside its sentence, and links in the sentence. */
+.agreement {
+  font-weight: 400;
+  line-height: 1.6;
 }
 
 /* Language toggle, in the header */
@@ -380,7 +415,7 @@ a {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  margin-top: 1.25rem;
+  margin-top: 1.75rem;
   font-size: 0.78rem;
   color: var(--muted-foreground);
 }
@@ -394,7 +429,7 @@ a {
 
 /* Secondary "sign up" affordance on the authorize page */
 .signup {
-  margin-top: 1.25rem;
+  margin-top: 1.75rem;
   text-align: center;
   font-size: 0.82rem;
   color: var(--muted-foreground);

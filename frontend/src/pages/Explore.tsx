@@ -318,7 +318,14 @@ export default function Explore() {
       ) : pane === 'suggestions' && token ? (
         <>
           {directory && <PeopleChips on="suggestions" />}
-          <FollowSuggestions token={token} />
+          <FollowSuggestions
+            token={token}
+            empty={
+              <p className="text-muted-foreground text-sm">
+                {t({ id: 'eunha.explore.nobody_to_follow', defaultMessage: 'There is nobody new to follow here yet.' })}
+              </p>
+            }
+          />
         </>
       ) : pane === 'directory' ? (
         <>

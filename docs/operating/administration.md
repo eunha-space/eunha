@@ -314,7 +314,8 @@ recently active first, with a follow button on each, leaving out whom the
 member blocks or mutes and anyone who has never posted. Direct messages do not
 count as posting. `/api/v1/directory`, which other apps use, lists those who
 never posted last, as Mastodon's does. A new member who follows no one may have
-no suggestions yet, so the empty list links to the directory. Mastodon's web
+no suggestions yet, so people in the directory whom they do not follow are
+shown in their place, wherever suggestions are. Mastodon's web
 client offers members no directory from Explore, and its `/directory` page
 redirects here.
 
@@ -325,8 +326,12 @@ may not read the local timeline, a link to Explore takes its place. It is what
 a new member sees on their first sign-in, single sign-on included, and on a
 phone, which has no sidebar. Following someone there brings a button that
 loads the timeline again, since the server merges the posts of someone newly
-followed without telling the stream. Mastodon instead sends a new account to
-`/start`, an onboarding page of suggestions, once.
+followed without telling the stream. Until they follow five people, three of
+the suggestions stay in the timeline after its first posts, where there is no
+right sidebar to show them. Search shows them too before anything is searched
+for: on a phone it has Explore's place in the tab bar while `trends` is off.
+Mastodon instead sends a new account to `/start`, an onboarding page of
+suggestions, once.
 
 Signed out, the People tab is the directory alone, at either address;
 Mastodon has no People tab for visitors. The directory lists only

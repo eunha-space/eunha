@@ -561,6 +561,20 @@ pub(crate) fn stored_location(headers: &HeaderMap) -> Option<String> {
     (path.starts_with('/') && !path.starts_with("//") && !path.contains('\\')).then_some(path)
 }
 
+/// `redirect_to(stored_location_for(:user) || default)`: the stored location is
+/// used up.
+pub(crate) fn redirect_to_stored_location(headers: &HeaderMap, default: &str) -> Response {
+    let Some(stored) = stored_location(headers) else {
+        return Redirect::to(default).into_response();
+    };
+    let mut response = Redirect::to(&stored).into_response();
+    response.headers_mut().append(
+        header::SET_COOKIE,
+        HeaderValue::from_static(CLEAR_RETURN_TO),
+    );
+    response
+}
+
 /// `GET /auth/sign_in`, Devise's `new_user_session_path`: eunha's sign-in
 /// form is at `/account/login`, so this sends the browser there, keeping the
 /// query the form reads.
@@ -1070,7 +1084,7 @@ pub async fn delete_post(
 // ── Sign-up and its confirmation ───────────────────────────────────────────────
 
 /// Whether the user has confirmed their address.
-async fn user_confirmed(state: &AppState, user_id: i64) -> bool {
+pub(crate) async fn user_confirmed(state: &AppState, user_id: i64) -> bool {
     sqlx::query_scalar!(
         r#"SELECT confirmed_at IS NOT NULL AS "confirmed!" FROM users WHERE id = $1"#,
         user_id
