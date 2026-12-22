@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type DependencyList } from 'react'
+import { startTransition, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type DependencyList } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { getToken } from '../auth.ts'
 import { useRefreshFetch } from '@/lib/refresh.ts'
@@ -124,9 +124,15 @@ export function useInfiniteFeed<T extends { id: string }>(
     first
       .then((page) => {
         if (cancelled) return
-        setItems(page)
-        setLanded((n) => n + 1)
-        setDone(page.length === 0)
+        const land = () => {
+          setItems(page)
+          setLanded((n) => n + 1)
+          setDone(page.length === 0)
+        }
+        // Drawn between frames while a finger is bringing the feed in, which
+        // a page of posts drawn at one go would hold up.
+        if (peeking) startTransition(land)
+        else land()
       })
       .catch((e) => {
         if (!cancelled) setError(errorMessage(e))

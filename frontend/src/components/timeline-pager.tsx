@@ -18,6 +18,9 @@ const SETTLE = { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
 // little and comes back.
 const GIVE = 0.2
 
+// What a drag sets on the feed and the bar, taken off again after it.
+const LIFTED = ['transform', 'transform-origin', 'will-change']
+
 let peeks = 0
 
 const kindOf = (path: string): TimelineKind =>
@@ -63,9 +66,9 @@ export function TimelinePager({ children }: { children: ReactNode }) {
     pager.current!.style.transform = `translateX(${dx}px)`
     if (!bar || !from) return
     const part = to ? Math.min(1, Math.abs(dx) / width) : 0
-    bar.style.right = 'auto'
-    bar.style.width = `${from.width + ((to ?? from).width - from.width) * part}px`
-    bar.style.transform = `translateX(${((to ?? from).left - from.left) * part}px)`
+    // Scaled, not resized, so that no move of the finger lays the page out.
+    const scale = 1 + ((to ?? from).width / from.width - 1) * part
+    bar.style.transform = `translateX(${((to ?? from).left - from.left) * part}px) scaleX(${scale})`
   }
 
   const clear = () => {
@@ -73,9 +76,9 @@ export function TimelinePager({ children }: { children: ReactNode }) {
     drag.current = null
     settling.current = []
     caught.current = 0
-    pager.current?.style.removeProperty('transform')
+    for (const property of LIFTED) pager.current?.style.removeProperty(property)
     frame?.style.removeProperty('overflow-x')
-    for (const property of ['right', 'width', 'transform']) bar?.style.removeProperty(property)
+    for (const property of LIFTED) bar?.style.removeProperty(property)
   }
 
   // The feed on that side of this one, if there is one, to be drawn there.
@@ -85,7 +88,7 @@ export function TimelinePager({ children }: { children: ReactNode }) {
     const nav = frame.querySelector('.timeline-tabs')
     const bar = nav?.querySelector<HTMLElement>('[data-slot="timeline-indicator"]') ?? null
     // Measured where it rests, not where the last side had taken it.
-    for (const property of ['right', 'width', 'transform']) bar?.style.removeProperty(property)
+    for (const property of LIFTED) bar?.style.removeProperty(property)
     const label = next === undefined ? null : nav?.querySelectorAll('[data-slot="timeline-label"]')[current + side]
     const resume = next === undefined ? null : resumeState(next)?.resume ?? null
     const position = positionOf(resume)
@@ -102,6 +105,14 @@ export function TimelinePager({ children }: { children: ReactNode }) {
     // Clipped at the column, so a feed beside it does not make the page
     // wider. `clip`, unlike `hidden`, leaves the top bar sticky.
     frame.style.overflowX = 'clip'
+    // Layers of their own, so that following the finger only moves what is
+    // already painted: without them each move paints both feeds again. Only
+    // for the drag, as a layer the length of a feed takes memory.
+    pager.current!.style.willChange = 'transform'
+    if (bar) {
+      bar.style.willChange = 'transform'
+      bar.style.transformOrigin = 'left'
+    }
     // Drawn as if the page were scrolled to where that timeline was left. A
     // long one takes a moment, which must not hold up the finger.
     startTransition(() =>
@@ -127,7 +138,7 @@ export function TimelinePager({ children }: { children: ReactNode }) {
     }
     const page = pager.current!
     const { bar } = it
-    const before = [page.style.transform, bar?.style.transform, bar?.style.width]
+    const before = [page.style.transform, bar?.style.transform]
     const end = go ? Math.sign(dx) * it.width : 0
     draw(it, end)
     if (motionReduced()) return done()
@@ -135,13 +146,7 @@ export function TimelinePager({ children }: { children: ReactNode }) {
     settling.current = [slide]
     if (bar && before[1]) {
       settling.current.push(
-        bar.animate(
-          [
-            { transform: before[1], width: before[2] },
-            { transform: bar.style.transform, width: bar.style.width },
-          ],
-          SETTLE,
-        ),
+        bar.animate([{ transform: before[1] }, { transform: bar.style.transform }], SETTLE),
       )
     }
     slide.onfinish = done

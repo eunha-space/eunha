@@ -196,6 +196,32 @@ test('a finger brings in the timeline beside this one, and may put it back', asy
   expect(await page.evaluate(() => (window as unknown as { missing: number }).missing)).toBe(0)
 })
 
+test('following a finger only moves what is painted', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/')
+  await expect(page.getByText('home post')).toBeVisible()
+  const layer = () => page.evaluate(() =>
+    ['.timeline-pager', '[data-slot="timeline-indicator"]'].map((it) => getComputedStyle(document.querySelector(it)!).willChange))
+  expect(await layer()).toEqual(['auto', 'auto'])
+  const touch = await finger(page, 300, 500)
+  await touch.to(200)
+  await expect(page.locator('.timeline-peek')).toHaveCount(1)
+  await page.waitForLoadState('networkidle')
+  expect(await layer()).toEqual(['transform', 'transform'])
+  // No move of the finger lays the page out again.
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Performance.enable')
+  const layouts = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'LayoutCount')!.value
+  const before = await layouts()
+  await touch.to(100)
+  await touch.to(200)
+  expect((await layouts()) - before).toBeLessThan(5)
+  await touch.rest()
+  await touch.up()
+  await expect(page.locator('.timeline-peek')).toHaveCount(0)
+  expect(await layer()).toEqual(['auto', 'auto'])
+})
+
 test('a timeline still loading as it is brought in is not asked for again', async ({ page }) => {
   await signIn(page)
   let asked = 0
