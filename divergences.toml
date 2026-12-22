@@ -3624,8 +3624,8 @@ sign-up through an app's `POST /api/v1/accounts`, an OpenID Connect sign-up and 
 `tootctl accounts create` leave both off until the member changes them."""
 eunha = """
 Creates every local account, however it is made, with `discoverable` and \
-`indexable` true. The onboarding step and the privacy settings still turn \
-either off. The columns' defaults are Mastodon's, existing accounts are not \
+`indexable` true. The onboarding step does not ask, and protecting posts \
+turns both off. The columns' defaults are Mastodon's, existing accounts are not \
 changed, and a remote account that does not publish a flag still has it off."""
 why = """
 Off for anyone who skips the web client's onboarding left most of a small \

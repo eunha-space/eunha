@@ -36,35 +36,20 @@ const stub = async (page: import('@playwright/test').Page, discoverable: boolean
   return sent
 }
 
-test('the profile step starts discoverable and saves it with indexable', async ({ page }) => {
-  await signedIn(page)
-  const sent = await stub(page, null)
-
-  await page.goto('/start/profile')
-  await expect(page.getByRole('heading', { name: 'Profile setup' })).toBeVisible()
-  const toggle = page.getByRole('switch', { name: /Make my profile discoverable/ })
-  await expect(toggle).toBeChecked()
-
-  await page.getByLabel('Display name').fill('Alice')
-  await page.getByRole('button', { name: 'Finish' }).click()
-
-  await expect(page).toHaveURL(/\/$/)
-  expect(sent).toHaveLength(1)
-  const body = sent[0]
-  expect(body).toContain('Alice')
-  expect(body).toMatch(/discoverable\W+true/)
-  expect(body).toMatch(/indexable\W+true/)
-})
-
-test('the profile step keeps a choice already made', async ({ page }) => {
+// A new account is discoverable already, and one that is not keeps that: the
+// step neither asks nor sends it.
+test('the profile step saves the profile, and leaves discovery alone', async ({ page }) => {
   await signedIn(page)
   const sent = await stub(page, false)
 
   await page.goto('/start/profile')
-  const toggle = page.getByRole('switch', { name: /Make my profile discoverable/ })
-  await expect(toggle).not.toBeChecked()
-
+  await expect(page.getByRole('heading', { name: 'Profile setup' })).toBeVisible()
+  await page.getByLabel('Display name').fill('Alice')
+  await expect(page.getByRole('switch')).toHaveCount(0)
   await page.getByRole('button', { name: 'Finish' }).click()
+
   await expect(page).toHaveURL(/\/$/)
-  expect(sent[0]).toMatch(/discoverable\W+false/)
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).toContain('Alice')
+  expect(sent[0]).not.toMatch(/discoverable|indexable/)
 })

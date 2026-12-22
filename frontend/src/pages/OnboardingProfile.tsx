@@ -11,15 +11,10 @@ import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
-import { Switch } from '@/components/ui/switch.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { SectionSkeleton } from '@/components/skeletons.tsx'
 import { errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
-
-type UpdateCredentialsParams = NonNullable<
-  Parameters<ReturnType<typeof restClient>['v1']['accounts']['updateCredentials']>[0]
->
 
 const DISPLAY_NAME_MAX = 40
 const NOTE_MAX = 500
@@ -33,7 +28,6 @@ interface Draft {
   note: string
   avatar: string | null
   header: string | null
-  discoverable: boolean
 }
 
 function ImageInput({
@@ -79,10 +73,9 @@ function ImageInput({
 
 /**
  * `/start/profile`, Mastodon's onboarding profile step (`Onboarding::Profile`):
- * a new account's name, bio, pictures, and whether it is discoverable, which
- * starts on. Discoverability is what lets other people find the account and
- * feature it in their collections (`interactionPolicy.canFeature`), so an
- * account that never passes through here stays out of both.
+ * a new account's name, bio and pictures. Mastodon also asks whether it is
+ * discoverable; eunha's accounts start so, and "Protect your posts" in the
+ * settings is what takes one out.
  */
 export default function OnboardingProfile() {
   const token = getToken()
@@ -105,8 +98,6 @@ export default function OnboardingProfile() {
           note: me.source?.note ?? '',
           avatar: nullIfMissing(me.avatar),
           header: nullIfMissing(me.header),
-          // `account?.discoverable ?? true`: on unless already chosen.
-          discoverable: me.discoverable ?? true,
         }),
       )
       .catch((e) => setError(errorMessage(e)))
@@ -126,16 +117,12 @@ export default function OnboardingProfile() {
     setSaving(true)
     setError(null)
     try {
-      // masto.js does not model `indexable`.
-      const params: UpdateCredentialsParams & { indexable: boolean } = {
+      await restClient(token).v1.accounts.updateCredentials({
         displayName: draft.displayName,
         note: draft.note,
         avatar,
         header,
-        discoverable: draft.discoverable,
-        indexable: draft.discoverable,
-      }
-      await restClient(token).v1.accounts.updateCredentials(params)
+      })
       void loadMe(token, true)
       navigate('/', { replace: true })
     } catch (e) {
@@ -191,30 +178,6 @@ export default function OnboardingProfile() {
             <p className="text-muted-foreground text-xs">
               {t({ id: 'onboarding.profile.note_hint', defaultMessage: 'You can @mention other people or #hashtags…' })}
             </p>
-          </div>
-
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-0.5">
-              <Label htmlFor="discoverable" className="text-sm">
-                {t({ id: 'onboarding.profile.discoverable', defaultMessage: 'Make my profile discoverable' })}
-                <span className="text-muted-foreground rounded border px-1 text-xs font-normal">
-                  {t({ id: 'recommended', defaultMessage: 'Recommended' })}
-                </span>
-              </Label>
-              <p className="text-muted-foreground text-xs">
-                {t({
-                  id: 'eunha.onboarding.discoverable_hint',
-                  defaultMessage:
-                    'When you opt in to discoverability, your posts may appear in search results and trending, your profile may be suggested to people with similar interests to you, and others may feature you in their collections.',
-                })}
-              </p>
-            </div>
-            <Switch
-              id="discoverable"
-              checked={draft.discoverable}
-              disabled={saving}
-              onCheckedChange={(on) => setDraft({ ...draft, discoverable: on })}
-            />
           </div>
 
           {error && <p className="text-destructive text-sm">{error}</p>}
