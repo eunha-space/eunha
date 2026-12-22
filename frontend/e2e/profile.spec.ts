@@ -383,7 +383,10 @@ test("a remote profile takes in its latest posts as they are fetched", async ({ 
     }
     return route.fulfill({ json: read, headers })
   })
-  await page.route('**/api/v1_alpha/async_refreshes/def', (route) => {
+  let readOn = () => {}
+  const older = new Promise<void>((resolve) => (readOn = resolve))
+  await page.route('**/api/v1_alpha/async_refreshes/def', async (route) => {
+    await older
     olderPolls += 1
     return route.fulfill({ json: { async_refresh: { id: 'def', status: 'finished', result_count: 1 } } })
   })
@@ -410,6 +413,11 @@ test("a remote profile takes in its latest posts as they are fetched", async ({ 
   await expect(fetching).toHaveCSS('justify-content', 'center')
   await expect(fetching.locator('.animate-spin')).toBeVisible()
   await expect(page.getByText('End', { exact: true })).toBeHidden()
+  // Reading on for older posts says the same, with no skeleton beside it.
+  await expect(page.getByText('The next')).toBeVisible()
+  await expect(fetching).toBeVisible()
+  await expect(page.locator('main [data-slot="skeleton"]')).toHaveCount(0)
+  readOn()
   // The stray waits for the posts above it, read on coming to it.
   await expect(page.getByText(/^(The newest|The next|An older one|A stray)$/)).toHaveText([
     'The newest',

@@ -1138,6 +1138,11 @@ function ActivityPane({
   // Upstream's activity tab: `exclude_replies` and `exclude_reblogs` from the
   // switches, and `tagged` from a featured hashtag. The other tabs page their
   // own statuses.
+  //
+  // How many pages wait for the account's own server to be read on from. One
+  // left behind by a switch still counts, so only a feed that is itself
+  // waiting for a page says so.
+  const [readingOn, setReadingOn] = useState(0)
   const feed = useInfiniteFeed<mastodon.v1.Status>(
     async (maxId) => {
       const filter = { excludeReplies: !replies, excludeReblogs: !boosts, tagged }
@@ -1158,7 +1163,12 @@ function ActivityPane({
             return statuses
           }
         }
-        await followRefresh(refresh, token, { patience: BACKFILL_PATIENCE_MS })
+        setReadingOn((n) => n + 1)
+        try {
+          await followRefresh(refresh, token, { patience: BACKFILL_PATIENCE_MS })
+        } finally {
+          setReadingOn((n) => n - 1)
+        }
       }
     },
     [account.id, token, replies, boosts, tagged],
@@ -1166,6 +1176,7 @@ function ActivityPane({
   )
   const statuses = withoutMessages(feed.items)
   const { mutate: mutateFeed, peek: latestPosts, reload: reloadFeed } = feed
+  const fetchingOlder = readingOn > 0 && (feed.loadingMore || feed.items === null)
 
   const peeking = useContext(PeekContext) !== null
   // The account's latest posts are being read from its own server: take them
@@ -1274,7 +1285,7 @@ function ActivityPane({
             </TimelineStack>
           )}
         </div>
-        {backfill && (
+        {(backfill || fetchingOlder) && (
           <ListFetching>
             {t({ id: 'eunha.profile.fetching_posts', defaultMessage: 'Fetching recent posts from {domain}' }, { domain: account.acct.split('@')[1] ?? '' })}
           </ListFetching>
@@ -1286,7 +1297,7 @@ function ActivityPane({
             follow the same refresh a second time. */}
         <InfiniteScroll
           onLoadMore={backfill ? holdOlder : feed.loadMore}
-          loading={feed.loadingMore}
+          loading={feed.loadingMore && !fetchingOlder}
           done={feed.done && !backfill}
           hasItems={!!statuses?.length}
         />
