@@ -58,7 +58,7 @@ test('an empty home timeline suggests people to follow, then shows their posts',
   })
 
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Follow people to get started' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your timeline is empty' })).toBeVisible()
   await expect(page.getByRole('link', { name: /Mira/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'What people here are posting' })).toBeVisible()
   await expect(page.getByText('first post on this server.')).toBeVisible()
@@ -67,6 +67,6 @@ test('an empty home timeline suggests people to follow, then shows their posts',
   await page.getByRole('button', { name: 'Follow', exact: true }).click()
   await page.getByRole('button', { name: 'Show posts from the people you followed' }).click()
   await expect(page.getByText('hello from mira.')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Follow people to get started' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Your timeline is empty' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'What people here are posting' })).toHaveCount(0)
 })
