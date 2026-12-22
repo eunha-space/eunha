@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
 import { refreshPage } from '@/lib/refresh.ts'
@@ -1324,6 +1324,38 @@ function useMobileHeaderHeight() {
   return ref
 }
 
+/**
+ * Leaves the visitor's button in the phone's top bar its icon alone where its
+ * words would push the server's name off the middle or cut it short, which
+ * depends on the name, the language and the screen. Set on the element, as
+ * what fits is measured with the words there.
+ */
+function useCompactWayIn(header: RefObject<HTMLElement | null>) {
+  const name = useRef<HTMLAnchorElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  // On every render: the name and the language can change under it.
+  useLayoutEffect(() => {
+    const bar = header.current
+    const link = name.current
+    const way = button.current
+    if (!bar || !link || !way) return
+    const fit = () => {
+      delete way.dataset.compact
+      const { paddingLeft, paddingRight, columnGap } = getComputedStyle(bar)
+      const width = bar.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
+      // The name's own width, however much of it is cut off now.
+      const wanted = link.firstElementChild!.scrollWidth
+      if (way.offsetWidth > (width - wanted) / 2 - parseFloat(columnGap)) way.dataset.compact = ''
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(bar)
+    observer.observe(link)
+    return () => observer.disconnect()
+  })
+  return { name, button }
+}
+
 function MobileHeader({
   token,
   title,
@@ -1340,6 +1372,9 @@ function MobileHeader({
   tabs?: ReactNode
 }) {
   const header = useMobileHeaderHeight()
+  const { name, button } = useCompactWayIn(header)
+  const intl = useIntl()
+  const wayIn = intl.formatMessage(registrationsOpen ? messages.createAccount : messages.signIn)
 
   return (
     // Even padding rather than the old `pb-2` with none above: the bar's rule
@@ -1353,32 +1388,38 @@ function MobileHeader({
     // any, under them as part of the same bar. Signed in, nothing sits on the
     // right: New post floats over the page (`ComposeFab`), and Search is a
     // row of the drawer.
-    <header ref={header} className={cn('mobile-header grid grid-cols-[1fr_auto_1fr] items-center gap-x-2 pt-2 md:hidden', tabs ? '' : 'border-b pb-2')}>
+    <header ref={header} className={cn('mobile-header grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-x-2 pt-2 md:hidden', tabs ? '' : 'border-b pb-2')}>
       <div className="flex items-center">
         <DrawerButton account={token ? account : null} />
       </div>
-      <Link to="/" aria-label={title} title={title} className="flex min-w-0 items-center justify-center no-underline">
+      <Link ref={name} to="/" aria-label={title} title={title} className="flex min-w-0 items-center justify-center no-underline">
         {icon ? (
           <img src={icon} alt="" className="size-8 rounded-lg object-cover" />
         ) : (
-          <span className="max-w-[45vw] truncate text-lg font-semibold">{title}</span>
+          <span className="min-w-0 truncate text-lg font-semibold">{title}</span>
         )}
       </Link>
-      <div className="flex items-center justify-end gap-1">
+      {/* As wide as the drawer's button at least, to keep the name centred. */}
+      <div className="flex min-w-8 items-center justify-end gap-1">
         {!token && (
           // One way in fits beside the icon; the drawer has both.
           <Button
+            ref={button}
             size="sm"
+            title={wayIn}
+            // Colours alone: a width under way would be measured as it is.
+            className="group/way-in transition-colors data-compact:size-8 data-compact:p-0"
             onClick={() => (registrationsOpen ? window.location.assign('/auth/signup') : beginLogin())}
           >
             {registrationsOpen ? <UserPlus /> : <LogIn />}
-            <FormattedMessage {...(registrationsOpen ? messages.createAccount : messages.signIn)} />
+            <span className="group-data-compact/way-in:sr-only">{wayIn}</span>
           </Button>
         )}
       </div>
       {/* 8px under the avatar row, as above it: flush, a tab's hover
-          ground ran straight into the avatar and the icon. */}
-      {tabs && <div className="col-span-3 -mx-3 mt-2">{tabs}</div>}
+          ground ran straight into the avatar and the icon. Its names'
+          widths are kept out of the columns', which are the row's above. */}
+      {tabs && <div className="col-span-3 -mx-3 mt-2 contain-inline-size">{tabs}</div>}
     </header>
   )
 }

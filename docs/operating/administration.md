@@ -206,7 +206,11 @@ Explore and About.
 
 On a phone the top bar has the member's avatar on the left, which opens the
 navigation drawer, and the instance's icon (`site_uploads`‘ `app_icon`, else
-eunha's) in the middle; signed in, nothing more. **New post** is a round
+eunha's) in the middle; signed in, nothing more. An
+instance with no icon of its own has its title there instead. A visitor has
+**Create account** or **Sign in** on the right, which is its icon alone where
+its words would push the title off the middle or cut it short.
+**New post** is a round
 pencil button floating over the bottom-right corner of the page, above the
 tab bar, except on the share page and in a private conversation, which have
 composers of their own. Home, Explore, Notifications, Messages and Profile stay
