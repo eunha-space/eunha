@@ -1,3 +1,4 @@
+import { createContext } from 'react'
 import { NavigationType, type Location } from 'react-router-dom'
 import { getToken } from '../auth.ts'
 
@@ -32,12 +33,21 @@ export function resumeState(path: string) {
 }
 
 /**
+ * A timeline drawn beside the page's own while a finger brings it in
+ * (`TimelinePager`), which has no history entry yet. Its feed keeps its posts
+ * under `entry` in place of one, and starts from those of `resume`.
+ */
+export type Peek = { entry: string; resume: string | null }
+export const PeekContext = createContext<Peek | null>(null)
+
+/**
  * The entry whose posts and position the page at `location` starts from, if
  * any. A timeline left at its top is not taken up: there it is its newest
- * posts one comes back for, so it loads as any other visit does.
+ * posts one comes back for, so it loads as any other visit does. One a finger
+ * brought in has just done so, and goes on from there.
  */
 export function resumedEntry(location: Location, type: NavigationType): string | null {
   if (type === NavigationType.Pop) return location.key
   const resume = (location.state as { resume?: string } | null)?.resume
-  return resume !== undefined && positionOf(resume) > 0 ? resume : null
+  return resume !== undefined && (resume.startsWith('peek:') || positionOf(resume) > 0) ? resume : null
 }

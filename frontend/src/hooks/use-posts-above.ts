@@ -46,6 +46,9 @@ export function withoutRepeats(
   })
 }
 
+let last: { token: string | null; above: ReadonlyMap<string, Above> } | null = null
+const KEPT = 500
+
 /**
  * Fetches, once each, what goes above the rows that start with a reply,
  * keyed by that reply's id. The posts they answer come in batches of 20, and
@@ -56,7 +59,14 @@ export function withoutRepeats(
  * its own.
  */
 export function usePostsAbove(rows: TimelineRow[] | null, token: string | null) {
-  const [above, setAbove] = useState<ReadonlyMap<string, Above>>(new Map())
+  // Drawn again, a timeline starts with what it last had, so its posts do not
+  // move as the answers come in once more.
+  const [above, setAbove] = useState<ReadonlyMap<string, Above>>(() =>
+    last && last.token === token ? last.above : new Map(),
+  )
+  useEffect(() => {
+    if (above.size > 0) last = { token, above: new Map([...above].slice(-KEPT)) }
+  }, [above, token])
   const asked = useRef(new Set<string>())
   const mounted = useRef(true)
   useEffect(() => {

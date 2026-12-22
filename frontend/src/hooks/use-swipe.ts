@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
 
-/** How far, in CSS pixels, a finger must travel sideways to count. */
-const SWIPE_DISTANCE = 64
 // Near the screen's sides the system's own back and forward swipes start.
 const EDGE = 24
+// A finger that has moved less than this has not chosen a direction yet.
+const SLOP = 10
+// How far back, in milliseconds, the speed a finger leaves at is measured.
+const RECENT = 100
 // A drawer, dialog or menu open over the page takes the gesture for itself,
 // as do the fields one types in.
 export const OVERLAY = '[data-slot="sheet-content"], [role="dialog"], [role="alertdialog"], [role="menu"]'
@@ -21,50 +23,87 @@ function scrollsSideways(element: Element | null) {
   return false
 }
 
+export interface Swipe {
+  /** The finger has moved `dx` pixels sideways, right of where it began if positive. */
+  onMove: (dx: number) => void
+  /** It has let go, at `velocity` pixels a millisecond. */
+  onEnd: (dx: number, velocity: number) => void
+  /** The system took the gesture, or a second finger came down. */
+  onCancel: () => void
+}
+
 /**
- * While `enabled`, calls `onSwipe` with the way a finger went, from wherever
- * on the page it starts. A swipe that is more up and down than sideways is
- * the page's scroll and is left alone.
+ * While `enabled`, follows a finger that goes sideways, from wherever on the
+ * page it starts. One that goes up or down first is the page's scroll and is
+ * left alone, however it goes on.
  */
-export function useSwipe(enabled: boolean, onSwipe: (direction: 'left' | 'right') => void) {
-  const callback = useRef(onSwipe)
-  callback.current = onSwipe
+export function useSwipe(enabled: boolean, swipe: Swipe) {
+  const latest = useRef(swipe)
+  latest.current = swipe
   useEffect(() => {
     if (!enabled) return
     let start: { x: number; y: number } | null = null
+    // Where the finger was as it chose sideways, so what follows it does not
+    // start with a jump.
+    let origin: number | null = null
+    let trail: { x: number; at: number }[] = []
+    const drop = () => {
+      start = null
+      if (origin === null) return
+      origin = null
+      latest.current.onCancel()
+    }
     const onStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return drop()
       const touch = event.touches[0]
       const target = event.target instanceof Element ? event.target : null
+      origin = null
       start =
-        event.touches.length === 1 &&
         touch.clientX > EDGE &&
         touch.clientX < window.innerWidth - EDGE &&
         !document.querySelector(OVERLAY) &&
         !target?.closest(FIELD) &&
-        !scrollsSideways(target)
+        !scrollsSideways(target) &&
+        !window.getSelection()?.toString()
           ? { x: touch.clientX, y: touch.clientY }
           : null
     }
-    const onEnd = (event: TouchEvent) => {
+    const onMove = (event: TouchEvent) => {
       if (!start) return
-      const touch = event.changedTouches[0]
-      const dx = touch.clientX - start.x
-      const dy = touch.clientY - start.y
-      start = null
-      if (Math.abs(dx) < SWIPE_DISTANCE || Math.abs(dx) < Math.abs(dy) * 2) return
-      if (window.getSelection()?.toString()) return
-      callback.current(dx < 0 ? 'left' : 'right')
+      const { clientX: x, clientY: y } = event.touches[0]
+      if (origin === null) {
+        const dx = Math.abs(x - start.x)
+        const dy = Math.abs(y - start.y)
+        if (Math.max(dx, dy) < SLOP) return
+        if (dx <= dy) {
+          start = null
+          return
+        }
+        origin = start.x + Math.sign(x - start.x) * SLOP
+        trail = []
+      }
+      trail = [...trail.filter((p) => event.timeStamp - p.at < RECENT), { x, at: event.timeStamp }]
+      latest.current.onMove(x - origin)
     }
-    const onCancel = () => {
+    const onEnd = (event: TouchEvent) => {
       start = null
+      if (origin === null) return
+      const { clientX: x } = event.changedTouches[0]
+      const dx = x - origin
+      origin = null
+      // A finger that rested before it let go leaves no trail, and no speed.
+      const from = trail.find((p) => event.timeStamp - p.at < RECENT)
+      latest.current.onEnd(dx, from ? (x - from.x) / Math.max(1, event.timeStamp - from.at) : 0)
     }
     window.addEventListener('touchstart', onStart, { passive: true })
+    window.addEventListener('touchmove', onMove, { passive: true })
     window.addEventListener('touchend', onEnd)
-    window.addEventListener('touchcancel', onCancel)
+    window.addEventListener('touchcancel', drop)
     return () => {
       window.removeEventListener('touchstart', onStart)
+      window.removeEventListener('touchmove', onMove)
       window.removeEventListener('touchend', onEnd)
-      window.removeEventListener('touchcancel', onCancel)
+      window.removeEventListener('touchcancel', drop)
     }
   }, [enabled])
 }

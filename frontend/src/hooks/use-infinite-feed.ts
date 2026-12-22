@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type DependencyList } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type DependencyList } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { getToken } from '../auth.ts'
 import { useRefreshFetch } from '@/lib/refresh.ts'
-import { resumedEntry } from '@/lib/resume.ts'
+import { PeekContext, resumedEntry } from '@/lib/resume.ts'
 import { errorMessage } from '@/lib/utils.ts'
 
 const savedFeeds = new Map<string, { items: { id: string }[]; done: boolean }>()
+
+// The first page of each feed a finger brought in, on its way or here. The
+// page that takes over from the feed waits for it rather than asking again.
+const broughtIn = new Map<string, Promise<{ id: string }[]>>()
 
 /**
  * The newest page each feed showed last, whatever history entry showed it.
@@ -32,10 +36,11 @@ export function useInfiniteFeed<T extends { id: string }>(
   const navigationType = useNavigationType()
   const keyFor = (entry: string | null) =>
     restorationId && entry !== null ? JSON.stringify([entry, getToken(), restorationId, deps]) : null
-  const cacheKey = keyFor(location.key)
+  const peek = useContext(PeekContext)
+  const cacheKey = keyFor(peek ? peek.entry : location.key)
   // What this visit starts from: its own entry on Back and Forward, or the
   // timeline's last one on going to it from another.
-  const resumeKey = keyFor(resumedEntry(location, navigationType))
+  const resumeKey = keyFor(peek ? peek.resume : resumedEntry(location, navigationType))
   const recentKey = restorationId ? JSON.stringify([getToken(), restorationId, deps]) : null
   const restored = resumeKey ? savedFeeds.get(resumeKey) : undefined
   const recent = recentKey ? recentFeeds.get(recentKey) : undefined
@@ -62,6 +67,7 @@ export function useInfiniteFeed<T extends { id: string }>(
   const busyRef = useRef(false)
   const runRef = useRef(0)
 
+  const peeking = peek !== null
   const latest = useRef({ items, done })
   latest.current = { items, done }
   useEffect(() => () => {
@@ -70,11 +76,18 @@ export function useInfiniteFeed<T extends { id: string }>(
       recentFeeds.set(recentKey, latest.current.items.slice(0, RECENT_ITEMS))
       if (recentFeeds.size > 30) recentFeeds.delete(recentFeeds.keys().next().value!)
     }
-    if (!cacheKey || !latest.current.items) return
+    if (peeking || !cacheKey || !latest.current.items) return
     savedFeeds.delete(cacheKey)
     savedFeeds.set(cacheKey, { items: latest.current.items, done: latest.current.done })
     if (savedFeeds.size > 30) savedFeeds.delete(savedFeeds.keys().next().value!)
-  }, [cacheKey, recentKey])
+  }, [cacheKey, recentKey, peeking])
+
+  // A feed brought in by a finger is taken over by a page drawn before this
+  // one is taken away, so it is kept as it goes, once it has loaded.
+  useLayoutEffect(() => {
+    if (peeking && cacheKey && items && landed > 0) savedFeeds.set(cacheKey, { items, done })
+    if (savedFeeds.size > 30) savedFeeds.delete(savedFeeds.keys().next().value!)
+  }, [peeking, cacheKey, items, done, landed])
 
   useEffect(() => {
     const run = ++runRef.current
@@ -100,8 +113,15 @@ export function useInfiniteFeed<T extends { id: string }>(
     setError(null)
     setDone(false)
     busyRef.current = true
-    fetchRef
-      .current()
+    const pending = !reloading && resumeKey ? broughtIn.get(resumeKey) : undefined
+    const first = pending
+      ? (pending as Promise<T[]>).catch(() => fetchRef.current())
+      : fetchRef.current()
+    if (peeking && cacheKey) {
+      broughtIn.set(cacheKey, first)
+      if (broughtIn.size > 4) broughtIn.delete(broughtIn.keys().next().value!)
+    }
+    first
       .then((page) => {
         if (cancelled) return
         setItems(page)
@@ -170,8 +190,8 @@ export function useInfiniteFeed<T extends { id: string }>(
   }, [])
 
   /** A page by itself, which the feed does not take in. */
-  const peek = useCallback((maxId?: string) => fetchRef.current(maxId), [])
+  const peekPage = useCallback((maxId?: string) => fetchRef.current(maxId), [])
 
   // `restored`: brought back as it was left, so it lacks whatever came since.
-  return { items, error, loadingMore, done, loadMore, prepend, mutate, reload, peek, restored: !!restored }
+  return { items, error, loadingMore, done, loadMore, prepend, mutate, reload, peek: peekPage, restored: !!restored }
 }

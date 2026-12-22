@@ -892,6 +892,30 @@
   margin-inline: calc(var(--frame-gutter, 0px) * -1);
 }
 
+/* A timeline follows a finger going sideways, and the one beside it comes in
+   next to it, a whole column away (`TimelinePager`). The browser keeps the
+   scroll up and down, and leaves sideways to the page. */
+@media (max-width: 767px) {
+  .timeline-pager {
+    position: relative;
+    min-height: calc(100vh - var(--mobile-header-height, 0px));
+    touch-action: pan-y pinch-zoom;
+  }
+}
+
+.timeline-peek {
+  position: absolute;
+  width: 100%;
+}
+
+.timeline-peek[data-side='after'] {
+  left: calc(100% + 2 * var(--frame-gutter, 0px));
+}
+
+.timeline-peek[data-side='before'] {
+  right: calc(100% + 2 * var(--frame-gutter, 0px));
+}
+
 /* A page header with a way back stays on screen as the page scrolls: under
    the phone's top bar, whose height `MobileHeader` publishes, or at the top
    of the window where there is none. It takes the frame's top gutter as
@@ -1082,9 +1106,11 @@ html[data-pull-to-refresh] {
    taller by the room the circle turns in (`GAP` in pull-to-refresh.tsx). */
 .pull-gap {
   flex: none;
+  box-sizing: content-box;
   height: var(--mobile-header-height, 0px);
   margin-block: calc(var(--frame-gutter, 0px) * -1) var(--frame-gutter, 0px);
-  transition: height 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Not the height, which each page learns of as it is drawn. */
+  transition: padding-bottom 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .mobile-header:has(.timeline-tabs) + .pull-gap {
@@ -1092,7 +1118,7 @@ html[data-pull-to-refresh] {
 }
 
 .pull-gap[data-open] {
-  height: calc(var(--mobile-header-height, 0px) + 3.5rem);
+  padding-bottom: 3.5rem;
 }
 
 /* The component writes how far the pull has come (`--pull`, a length, and

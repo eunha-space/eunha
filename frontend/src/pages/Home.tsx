@@ -3,6 +3,7 @@ import { isAdvancedLayout } from '../lib/panes.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
+import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { TimelineTabs } from '@/components/timeline-tabs.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { AdvancedLayout } from '@/components/advanced-layout.tsx'
@@ -61,22 +62,25 @@ function HomeTimeline() {
             </TimelineTabs>
           }
         />
-        {announcements.shown && token && (
-          <AnnouncementsPanel
-            items={announcements.items}
-            token={token}
-            update={announcements.update}
-          />
-        )}
-        <section aria-label={t({ id: 'column.home', defaultMessage: 'Home' })} className="space-y-2">
-          <StatusFeed
-            kind="home"
-            token={token}
-            onReply={(status, prepend) =>
-              openCompose({ replyTo: status, onPosted: prepend })
-            }
-          />
-        </section>
+        <TimelinePager>
+          {/* In the pager, so that it goes with its timeline. */}
+          {announcements.shown && token && (
+            <AnnouncementsPanel
+              items={announcements.items}
+              token={token}
+              update={announcements.update}
+            />
+          )}
+          <section aria-label={t({ id: 'column.home', defaultMessage: 'Home' })} className="space-y-2">
+            <StatusFeed
+              kind="home"
+              token={token}
+              onReply={(status, prepend) =>
+                openCompose({ replyTo: status, onPosted: prepend })
+              }
+            />
+          </section>
+        </TimelinePager>
       </div>
     </>
   )

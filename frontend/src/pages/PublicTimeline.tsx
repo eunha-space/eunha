@@ -4,6 +4,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { TimelineTabs } from '@/components/timeline-tabs.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
@@ -64,17 +65,17 @@ export default function PublicTimeline({ local }: { local?: boolean } = {}) {
     <>
       <div className="page-frame">
         <TopBar tabs={<TimelineTabs />} />
-        <div className="space-y-2">
+        {/* Keyed, so that going from one to the other does not draw the first
+            one's posts for a frame. */}
+        <TimelinePager key={pathname}>
           {/* Until the instance says whether the feed is offered, the
               federated feed is not asked for. */}
           {!isLocal && remoteAccess === undefined ? (
             <FeedSkeleton />
           ) : (
-            // Keyed, so that going from one to the other does not draw the
-            // first one's posts for a frame.
-            <StatusFeed key={String(isLocal)} kind={isLocal ? 'local' : 'public'} token={token} />
+            <StatusFeed kind={isLocal ? 'local' : 'public'} token={token} />
           )}
-        </div>
+        </TimelinePager>
       </div>
     </>
   )

@@ -3596,9 +3596,11 @@ mastodon = """
 The web client's timelines are reached from the navigation; a swipe across \
 a feed does nothing."""
 eunha = """
-On a narrow screen, a swipe left or right across a timeline goes to the next \
-or previous of its tabs: Following, This server and Other servers, those the \
-reader may read. It takes the last one's place in the history, as a click on \
+On a narrow screen, a timeline follows a finger that moves left or right \
+across it, and the next or previous of its tabs comes in beside it: Following, \
+This server and Other servers, those the reader may read. Let go past the \
+middle, or with a flick, it goes there; otherwise it comes back and nothing \
+has changed. Going there takes the last one's place in the history, as a click on \
 a tab does. A swipe that starts at the screen's side, inside a dialog, menu \
 or field, or over something that scrolls sideways is left alone."""
 why = """

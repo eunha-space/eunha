@@ -139,6 +139,26 @@ test('the list comes down for the circle, and the header stays put', async ({ pa
   await expect.poll(async () => (await gap.boundingBox())!.height).toBe(box.height)
 })
 
+test('the space for the header does not move as another timeline is opened', async ({ page }) => {
+  await signedIn(page, true)
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await page.evaluate(() => {
+    const w = window as unknown as { heights: Set<number> }
+    w.heights = new Set()
+    const look = () => {
+      const gap = document.querySelector('.pull-gap')
+      if (gap) w.heights.add(gap.getBoundingClientRect().height)
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  await page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'This server' }).click()
+  await expect(page).toHaveURL(/\/local$/)
+  await page.waitForTimeout(400)
+  expect(await page.evaluate(() => (window as unknown as { heights: Set<number> }).heights.size)).toBe(1)
+})
+
 test('a finger on the header does not pull the list', async ({ page }) => {
   await signedIn(page, true)
   await page.goto('/')

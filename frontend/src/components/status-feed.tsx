@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useContext, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
@@ -13,6 +13,7 @@ import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { HomeWelcome } from '@/components/home-welcome.tsx'
+import { PeekContext } from '@/lib/resume.ts'
 import { useArrivedIds, useTurnedOn } from '@/lib/motion.ts'
 import { useReadingPreferences } from '@/reading-preferences.ts'
 import { t } from '@/i18n.tsx'
@@ -62,9 +63,11 @@ export function StatusFeed({
     [kind],
   )
 
+  const peeking = useContext(PeekContext) !== null
   const top = useRef<HTMLDivElement>(null)
   const fresh = useStatusStreaming({
-    enabled: kind !== 'home' || !!token,
+    // Brought in beside another, it may yet go back unread.
+    enabled: !peeking && (kind !== 'home' || !!token),
     token: token ?? undefined,
     subscribe,
     feed,

@@ -210,17 +210,19 @@ installed app reaches the bottom of the screen. In the installed app, which has
 no reload button and no pull to refresh of the browser's, pulling the page down
 from its top reloads it in place, as clicking the navigation's row for the page
 already open does; the header and the tab bar stay where they are, and only
-the list under them comes down. A swipe left or right across a
-timeline goes to the timeline tab beside it (Following, This server, Other
-servers), as X's app does; a swipe that starts at the screen's side is left to
-the system's back gesture. The bar under the current tab is its name's width,
-and going from one timeline to another glides it to the new name while the feed
-comes in from that side. A timeline gone back to that way is where it was left,
-with the posts it had loaded; one left at its top loads its newest. Neither a
-swipe nor a tap on a tab adds to the history, so going back leaves the
-timelines. A list that has run out ends with **End**, one too short to scroll
-included. A tap on a post anywhere but its links, buttons and media opens it,
-as a click does in Mastodon's web client.
+the list under them comes down. A finger moved left or right across a
+timeline takes it along and brings in the one whose tab is beside it (Following,
+This server, Other servers), as X's app does. Let go past the middle, or with a
+flick, it goes there; let go sooner, or flicked back, it stays where it was. A
+swipe that starts at the screen's side is left to the system's back gesture. The
+bar under the current tab is its name's width and moves with the finger; a tap
+on a tab glides it to the new name while the feed comes in from that side. A
+timeline gone back to that way is where it was left, with the posts it had
+loaded; one left at its top loads its newest. Neither a swipe nor a tap on a
+tab adds to the history, so going back leaves the timelines. A list that has
+run out ends with **End**, one too short to scroll included. A tap on a post
+anywhere but its links, buttons and media opens it, as a click does in
+Mastodon's web client.
 
 On a wider screen the account card at the foot of the sidebar shows the
 member's avatar, name and `@username`; the account menu it opens is headed
