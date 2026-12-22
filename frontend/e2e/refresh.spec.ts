@@ -74,6 +74,8 @@ test('clicking Home on Home reloads the timeline in place with a bar', async ({ 
       observer.disconnect()
     }).observe(el, { subtree: true, childList: true, attributes: true })
   })
+  // The next page, which may be asked for before the bar has gone, is not held.
+  hold = false
   release()
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { sawFading?: boolean }).sawFading))
@@ -192,6 +194,8 @@ test('opening another page shows no bar', async ({ page }) => {
   await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({ json: [post] }))
   await page.goto('/')
   await expect(page.getByText('still here')).toBeVisible()
+  // The first load's own bar has come and gone, not still to come.
+  await page.waitForLoadState('networkidle')
   await expect(page.getByRole('progressbar')).toHaveCount(0)
   let release: () => void = () => {}
   const held = new Promise<void>((resolve) => { release = resolve })
