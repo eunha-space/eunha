@@ -534,6 +534,14 @@ async fn who_asks_for_one_and_who_has_it_by_default() {
     assert_eq!(published.len(), 2);
     assert!(published.iter().all(|s| s["local_only"] == true));
     assert!(outgoing(&ctx).await.is_empty(), "none has left");
+    // An ordinary one, published once the default below is set.
+    let ordinary = post(
+        &ctx,
+        &ctx.alice_token,
+        json!({"status": "as planned", "visibility": "private", "scheduled_at": at}),
+    )
+    .await;
+    assert!(ordinary["params"].get("local_only").is_none(), "{ordinary}");
 
     // The default, which a client that knows nothing of it obeys too.
     let saved: Value = ctx
@@ -564,6 +572,19 @@ async fn who_asks_for_one_and_who_has_it_by_default() {
         assert!(status.get("local_only").is_none(), "{status}");
     }
     assert!(!outgoing(&ctx).await.is_empty(), "those are sent");
+
+    outgoing_cleared(&ctx).await;
+    sqlx::query("UPDATE scheduled_statuses SET scheduled_at = now() - interval '1 minute'")
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    eunha::background::publish_due_statuses(&ctx.state)
+        .await
+        .unwrap();
+    assert!(
+        outgoing(&ctx).await.join("").contains("as planned"),
+        "settled before the default was"
+    );
 }
 
 /// The profile's own `Update`, which saving the default sends.

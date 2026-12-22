@@ -170,15 +170,13 @@ pub async fn post_status(
         // `scheduled_options`: the options as the controller passed them —
         // so a spoiler never given stays `null` — and the publishing worker
         // promotes a lone spoiler to the text as posting now would.
-        let params = serde_json::json!({
+        let mut params = serde_json::json!({
             "text": form.status,
             "visibility": if audience.server_only {
                 Some(audience.visibility.as_str())
             } else {
                 form.visibility.as_deref()
             },
-            // eunha's (`crate::server_only`).
-            "local_only": audience.server_only,
             "spoiler_text": form.spoiler_text,
             "sensitive": form.sensitive,
             "language": form.language,
@@ -202,6 +200,12 @@ pub async fn post_status(
             "idempotency": null,
             "with_rate_limit": false,
         });
+        // eunha's (`crate::server_only`), and shown only on such a post, as
+        // on one already published; `publish_due_statuses` reads its absence
+        // as settled too.
+        if audience.server_only {
+            params["local_only"] = true.into();
+        }
         // `scheduled_statuses.create!(media_attachments: @media, …)` in one
         // transaction: the uploads are the scheduled status's until it is
         // published, and `REST::ScheduledStatusSerializer` shows them.

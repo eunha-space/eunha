@@ -974,7 +974,9 @@ async fn publish_one(
         poll,
         scheduled_at: None,
         allowed_mentions: ids("allowed_mentions"),
-        local_only: params["local_only"].as_bool(),
+        // Settled when it was scheduled, so the default there is by now does
+        // not make it server-only.
+        local_only: Some(params["local_only"].as_bool().unwrap_or(false)),
     };
 
     // `PostStatusService#validate_media!` over the scheduled status's own
