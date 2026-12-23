@@ -206,7 +206,7 @@ Unlike Mastodon's Federated feed, Other servers shows only posts from other
 servers (`remote=true` and the `public:remote` stream), since This server
 already shows the rest; the API is unchanged.
 
-Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved
+Signed in, the sidebar lists Home, Explore, Notifications, Messages, Bookmarks
 and the member's Profile, then the **New post** button, so that a long list
 of feeds never scrolls it away. This server and Other servers have no rows of
 their own, being tabs over the timeline Home opens, and Home stays marked
@@ -242,33 +242,33 @@ app, About, Invite people and Administration, and last Sign
 out and, while more than one account is signed in, Sign out of all accounts.
 Under the avatar are how many people the member follows and how many follow
 them, each a link to the list. Below are Profile, Home, Search, Messages, with
-its unread count, and Saved, then Scheduled posts while there are any, in one
-run; Explore and Notifications are only in the tab bar. Then come **Feeds**,
-with each of the member's lists and followed hashtags, as in the desktop
-sidebar. No rules divide them, and they scroll as one list; only the theme and
-the language stay at the foot. The two live feeds are only tabs over the
-timeline, as in the desktop sidebar. While the instance has no trends to show,
-Search is also a tab, in Explore's place. A visitor has no tab bar, so their
-drawer lists every place. The browser's back gesture closes the drawer, the
-new-post window and the image viewer rather than leaving the page under them.
-The tab bar, the floating New post button and the drawer's foot keep clear of
-the home indicator on a phone that has one, as an installed app reaches the
-bottom of the screen. In the installed app, which has no reload button and no
-pull to refresh of the browser's, pulling the page down from its top reloads it
-in place, as clicking the navigation's row for the page already open does; the
-header and the tab bar stay where they are, and only the list under them comes
-down. A finger moved left or right across a timeline takes it along and brings
-in the one whose tab is beside it (Following, This server, Other servers), as
-X's app does. Let go past the middle, or with a flick, it goes there; let go
-sooner, or flicked back, it stays where it was. A swipe that starts at the
-screen's side is left to the system's back gesture. The bar under the current
-tab is its name's width and moves with the finger; a tap on a tab glides it to
-the new name while the feed comes in from that side. A timeline gone back to
-that way is where it was left, with the posts it had loaded; one left at its
-top loads its newest. Neither a swipe nor a tap on a tab adds to the history,
-so going back leaves the timelines. A list that has run out ends with **End**,
-one too short to scroll included. A tap on a post anywhere but its links,
-buttons and media opens it, as a click does in Mastodon's web client.
+its unread count, and Bookmarks, then Scheduled posts while there are any, in
+one run; Explore and Notifications are only in the tab bar. Then come
+**Feeds**, with each of the member's lists and followed hashtags, as in the
+desktop sidebar. No rules divide them, and they scroll as one list; only the
+theme and the language stay at the foot. The two live feeds are only tabs over
+the timeline, as in the desktop sidebar. While the instance has no trends to
+show, Search is also a tab, in Explore's place. A visitor has no tab bar, so
+their drawer lists every place. The browser's back gesture closes the drawer,
+the new-post window and the image viewer rather than leaving the page under
+them. The tab bar, the floating New post button and the drawer's foot keep
+clear of the home indicator on a phone that has one, as an installed app
+reaches the bottom of the screen. In the installed app, which has no reload
+button and no pull to refresh of the browser's, pulling the page down from its
+top reloads it in place, as clicking the navigation's row for the page already
+open does; the header and the tab bar stay where they are, and only the list
+under them comes down. A finger moved left or right across a timeline takes it
+along and brings in the one whose tab is beside it (Following, This server,
+Other servers), as X's app does. Let go past the middle, or with a flick, it
+goes there; let go sooner, or flicked back, it stays where it was. A swipe that
+starts at the screen's side is left to the system's back gesture. The bar under
+the current tab is its name's width and moves with the finger; a tap on a tab
+glides it to the new name while the feed comes in from that side. A timeline
+gone back to that way is where it was left, with the posts it had loaded; one
+left at its top loads its newest. Neither a swipe nor a tap on a tab adds to
+the history, so going back leaves the timelines. A list that has run out ends
+with **End**, one too short to scroll included. A tap on a post anywhere but
+its links, buttons and media opens it, as a click does in Mastodon's web client.
 
 On a wider screen the account card at the foot of the sidebar shows the
 member's avatar, name and `@username`, with up and down arrows; the whole

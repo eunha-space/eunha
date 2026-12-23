@@ -78,7 +78,7 @@ test('signed in, the live feeds are tabs under Home and not rows in the rail', a
 
   await page.goto('/')
   const rail = page.locator('aside')
-  for (const label of ['Home', 'Messages', 'Saved']) {
+  for (const label of ['Home', 'Messages', 'Bookmarks']) {
     await expect(rail.getByRole('link', { name: label })).toBeVisible()
   }
 
@@ -259,7 +259,7 @@ test('signed in, the rail leads with your places and lists your feeds', async ({
 
   const rail = page.locator('aside.sidebar-frame')
   await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
-    'Home', 'Explore', 'Notifications', 'Messages', 'Saved', 'Profile', 'Friends', '#rust',
+    'Home', 'Explore', 'Notifications', 'Messages', 'Bookmarks', 'Profile', 'Friends', '#rust',
   ])
   await expect(rail.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/@alice')
   await expect(rail.getByRole('link', { name: 'Search' })).toHaveAttribute('href', '/search')
@@ -345,7 +345,7 @@ test('with trends off, Search takes the place of Explore in the rail', async ({ 
 
   const rail = page.locator('aside.sidebar-frame')
   await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
-    'Home', 'Search', 'Notifications', 'Messages', 'Saved', 'Profile',
+    'Home', 'Search', 'Notifications', 'Messages', 'Bookmarks', 'Profile',
   ])
   await expect(rail.getByRole('link', { name: 'Search' })).toHaveCount(1)
 })

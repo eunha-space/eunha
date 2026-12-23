@@ -231,7 +231,7 @@ test('opening another page shows no bar', async ({ page }) => {
     await held
     await r.fulfill({ json: [] })
   })
-  await page.locator('.sidebar-frame').getByRole('link', { name: 'Saved' }).click()
+  await page.locator('.sidebar-frame').getByRole('link', { name: 'Bookmarks' }).click()
   await expect(page).toHaveURL(/\/bookmarks$/)
   await page.waitForTimeout(300)
   await expect(page.locator('.refresh-bar, .refresh-bar-edge')).toHaveCount(0)

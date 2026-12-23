@@ -96,7 +96,7 @@ or a helper, calls `t` from *frontend/src/i18n.tsx*:
 
 ~~~~ tsx
 const messages = defineMessages({
-  saved: { id: 'tabs_bar.saved', defaultMessage: 'Saved' },
+  bookmarks: { id: 'column.bookmarks', defaultMessage: 'Bookmarks' },
   feeds: { id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' },
 })
 

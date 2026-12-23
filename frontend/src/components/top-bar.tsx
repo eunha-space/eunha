@@ -122,7 +122,7 @@ const messages = defineMessages({
   feeds: { id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' },
   lists: { id: 'column.lists', defaultMessage: 'Lists' },
   followedTags: { id: 'search_results.hashtags', defaultMessage: 'Hashtags' },
-  saved: { id: 'eunha.tabs_bar.saved', defaultMessage: 'Saved' },
+  bookmarks: { id: 'column.bookmarks', defaultMessage: 'Bookmarks' },
   scheduled: { id: 'eunha.scheduled.title', defaultMessage: 'Scheduled posts' },
   invitePeople: { id: 'mastodon.invites.title', defaultMessage: 'Invite people' },
   moderation: { id: 'navigation_bar.administration', defaultMessage: 'Administration' },
@@ -363,7 +363,7 @@ export function useNav(
       explore,
       { to: '/notifications', icon: Bell, label: t(messages.notifications), badge: unread },
       { to: '/messages', icon: Mail, label: t(messages.messages), badge: unreadMessages },
-      { to: '/bookmarks', icon: Bookmark, label: t(messages.saved) },
+      { to: '/bookmarks', icon: Bookmark, label: t(messages.bookmarks) },
       ...(account
         ? [{ to: `/@${account.acct}`, icon: CircleUser, label: t(messages.profile) }]
         : []),
@@ -1100,7 +1100,7 @@ function FeedsHeading({ className }: { className?: string }) {
 // The small-screen drawer: the shadcn Sidebar component, which renders inside a
 // portaled Sheet that the header's avatar opens. Only rendered below `md`.
 //
-// Signed in, it lists Profile, Home, Search, Messages and Saved, then
+// Signed in, it lists Profile, Home, Search, Messages and Bookmarks, then
 // Scheduled posts while any wait, in one run. Explore and Notifications are
 // left to the tab bar. Then Feeds, which name every list and every followed
 // hashtag, and are left out while there are none (`empty-feeds-hidden`).

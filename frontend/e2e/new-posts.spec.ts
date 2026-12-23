@@ -175,8 +175,8 @@ test('a timeline gone back to fetches what came meanwhile', async ({ page }) => 
   const posts = many(120, 20)
   await serve(page, posts)
   await scrollDown(page)
-  await page.locator('aside').getByRole('link', { name: 'Saved' }).click()
-  // Home is drawn until Saved has loaded; its stream ends when it goes.
+  await page.locator('aside').getByRole('link', { name: 'Bookmarks' }).click()
+  // Home is drawn until Bookmarks has loaded; its stream ends when it goes.
   await expect(page.locator('[data-post]')).toHaveCount(0)
   posts.unshift(post(121))
   await page.goBack()
