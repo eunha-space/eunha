@@ -3742,14 +3742,14 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "empty-feeds-hidden"
 kind = "behaviour"
-summary = "The web client's navigation names each list and followed hashtag, and keeps Lists and Hashtags in the account menu"
+summary = "The web client's navigation names each list and followed hashtag, and keeps Lists and Hashtags in Settings"
 mastodon = """
 The web client's navigation always offers Lists and Followed hashtags."""
 eunha = """
 The desktop sidebar and the phone's navigation drawer list each of the \
 member's lists and followed hashtags under Feeds, at every window size, \
 with nothing about either while there are none. Lists and Hashtags, the \
-pages that manage them, are in the account menu."""
+pages that manage them, are linked from Settings."""
 why = """
 User testing found empty rows read as broken features, and the sidebars \
 have the room to name each list where they had one row for all of them."""

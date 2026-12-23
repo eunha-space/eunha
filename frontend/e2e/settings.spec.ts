@@ -135,7 +135,12 @@ test('settings lists its pages, each with the way back', async ({ page }) => {
 
   await page.goto('/settings')
   const pages = page.getByRole('navigation', { name: 'Settings pages' })
-  await expect(pages.getByRole('link')).toHaveCount(6)
+  await expect(pages.getByRole('link')).toHaveCount(8)
+  // The pages that manage the feeds, which the navigation has no rows for.
+  const feeds = pages.getByRole('list', { name: 'Feeds' }).getByRole('link')
+  await expect(feeds).toHaveCount(2)
+  await expect(feeds.first()).toHaveAttribute('href', '/lists')
+  await expect(feeds.last()).toHaveAttribute('href', '/followed_tags')
   await expect(page.getByRole('heading', { name: 'Delete account' })).toHaveCount(0)
 
   await pages.getByRole('link', { name: /Appearance/ }).click()

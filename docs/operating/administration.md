@@ -217,9 +217,9 @@ have a pill. Search is a round button beside the server's name. No
 rules divide the sidebar and there is no More menu: its parts are told apart by
 space. What is the server's rather than the member's, About, Invite people
 while there are invites to give and Administration for staff, is in the account
-menu that the card at the foot opens, under Settings, Install app, and
-**Lists** and **Hashtags**, the pages that manage the feeds, which are there
-for a member who has none yet too. A window
+menu that the card at the foot opens, under Settings and Install app.
+**Lists** and **Hashtags**, the pages that manage the feeds, are under Feeds in
+Settings, for a member who has none yet too. A window
 too short for all of it scrolls the sidebar, with the theme, the language and
 the account kept at its foot. Signed out, it lists This server, Other servers,
 Explore and About.
@@ -238,7 +238,7 @@ in the tab bar at the foot of the screen. The drawer opens with the member:
 their avatar, name and `@username`, as one button that opens the accounts
 under them, each as `@username`: the other accounts to switch to, Add
 account, then what the desktop sidebar's account menu holds, Settings, Install
-app, Lists, Hashtags, About, Invite people and Administration, and last Sign
+app, About, Invite people and Administration, and last Sign
 out and, while more than one account is signed in, Sign out of all accounts.
 Below are the tab bar's places again, with the same unread counts, then Search,
 Saved and Scheduled posts while there are any, in one run; then **Feeds**, with

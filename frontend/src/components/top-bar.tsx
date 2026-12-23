@@ -390,11 +390,10 @@ export function useNav(
       ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),
       ...federated,
     ],
-    // The pages that manage the feeds, kept behind the account with the
-    // server's: there whether or not the member has any yet, as Lists is
-    // where the first is made. A list's own page is its row's under Feeds.
+    // The pages that manage the feeds, which the command palette lists and
+    // the navigation does not: Settings links them (`FEED_PAGES`).
     manage: [
-      { to: '/lists', end: true, icon: List, label: t(messages.lists) },
+      { to: '/lists', icon: List, label: t(messages.lists) },
       { to: '/followed_tags', icon: Hash, label: t(messages.followedTags) },
     ],
   }
@@ -957,7 +956,7 @@ function DesktopRail({
   const inviteCount = useAvailableInvites(token)
   const unreadMessages = useUnreadConversations(token)
   const shortcuts = useFeedShortcuts(token)
-  const { rows, server, more, manage } = useNav(token, unread, unreadMessages, account, inviteCount)
+  const { rows, server, more } = useNav(token, unread, unreadMessages, account, inviteCount)
   const { pathname } = useLocation()
   const reclick = useReclickRefresh()
   const intl = useIntl()
@@ -998,9 +997,8 @@ function DesktopRail({
       {/* Scrolls by itself when the window is too short for every row and
           feed, so the account stays at the foot. No rules divide it: the
           places, New post and the feeds are told apart by space alone, and
-          the pages that manage the feeds and what is the server's rather
-          than the member's (About, invites, administration) are in the
-          account's menu. */}
+          what is the server's rather than the member's (About, invites,
+          administration) is in the account's menu. */}
       <div className="rail-nav min-h-0 overflow-y-auto overscroll-contain">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
@@ -1058,7 +1056,7 @@ function DesktopRail({
       {(token ? account : true) && (
         <div className="rail-account mt-auto flex shrink-0 flex-col gap-2.5 pt-4">
           <Preferences />
-          {token && account && <AccountCard account={account} server={[...manage, ...server]} />}
+          {token && account && <AccountCard account={account} server={server} />}
         </div>
       )}
     </aside>
@@ -1082,8 +1080,8 @@ function FeedsHeading({ className }: { className?: string }) {
 // Search, Saved and Scheduled posts, in one run. Then Feeds, which name every
 // list and every followed hashtag, and are left out while there are none
 // (`empty-feeds-hidden`).
-// Settings, installing, Lists and Hashtags, and the server's pages (About,
-// invites, administration) open with the accounts under the header, as they are in
+// Settings, installing and the server's pages (About, invites,
+// administration) open with the accounts under the header, as they are in
 // the rail's account menu. A visitor has no tab bar, so theirs lists every
 // place, About last.
 const drawerRow = 'h-11 gap-4 px-3 text-base [&>svg]:size-5'
@@ -1115,7 +1113,7 @@ function MobileDrawer({
   const unreadMessages = useUnreadConversations(token)
   const shortcuts = useFeedShortcuts(token)
   const hasScheduled = useHasScheduled(token ?? '')
-  const { rows, server, more, manage } = useNav(token, unread, unreadMessages, account, inviteCount)
+  const { rows, server, more } = useNav(token, unread, unreadMessages, account, inviteCount)
   const close = () => setOpenMobile(false)
   const reclick = useReclickRefresh()
   // A back swipe closes the drawer rather than leaving the page under it.
@@ -1192,8 +1190,7 @@ function MobileDrawer({
     </SidebarMenuItem>
   )
   // What the rail's account menu holds besides the accounts: settings,
-  // installing, the pages that manage the feeds, and the server's own pages.
-  // Here they open with the accounts.
+  // installing, and the server's own pages. Here they open with the accounts.
   const accountPlaces = (
     <>
       {menuRow({ to: '/settings', icon: Settings, label: t(messages.settings) })}
@@ -1205,7 +1202,7 @@ function MobileDrawer({
           </SidebarMenuButton>
         </SidebarMenuItem>
       )}
-      {[...manage, ...server].map((item) => menuRow(item))}
+      {server.map((item) => menuRow(item))}
     </>
   )
   const links = sidebarLinks()

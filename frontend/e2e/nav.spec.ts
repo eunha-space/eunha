@@ -265,7 +265,7 @@ test('signed in, the rail leads with your places and lists your feeds', async ({
   await expect(rail.getByRole('link', { name: 'Search' })).toHaveAttribute('href', '/search')
   await expect(rail.locator('[data-slot="separator"], .border-t')).toHaveCount(0)
   await rail.getByRole('button', { name: 'Account menu' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Add account', 'Settings', 'Lists', 'Hashtags', 'About', 'Sign out @alice'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Add account', 'Settings', 'About', 'Sign out @alice'])
   // Escape pressed as the menu is still opening is lost.
   await expect(page.getByRole('menu')).toBeFocused()
   await page.keyboard.press('Escape')

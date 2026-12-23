@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ArrowLeftRight, Bell, ChevronLeft, ChevronRight, EyeOff, History, KeyRound, Palette,
+  ArrowLeftRight, Bell, ChevronLeft, ChevronRight, EyeOff, Hash, History, KeyRound, List, Palette,
 } from 'lucide-react'
 
 import { beginLogin, getToken } from '../auth.ts'
@@ -15,17 +15,19 @@ import {
 import { t } from '@/i18n.tsx'
 import { fullAcct } from '@/lib/handle.ts'
 
+type PageLink = {
+  to: string
+  icon: ComponentType<{ className?: string }>
+  label: () => string
+  summary: () => string
+}
+
 /**
  * The settings pages, at Mastodon's paths for them and in the order its
  * `config/navigation.rb` lists them, so a link Mastodon or an app makes to one
  * lands on the matching page. `/settings` itself lists them.
  */
-export const SETTINGS_PAGES: {
-  to: string
-  icon: ComponentType<{ className?: string }>
-  label: () => string
-  summary: () => string
-}[] = [
+export const SETTINGS_PAGES: PageLink[] = [
   {
     to: '/settings/account',
     icon: KeyRound,
@@ -64,6 +66,24 @@ export const SETTINGS_PAGES: {
   },
 ]
 
+// The pages that manage the feeds, which the navigation names one by one. They
+// are linked from here whether or not the member has any yet, as Lists is where
+// the first is made.
+const FEED_PAGES: PageLink[] = [
+  {
+    to: '/lists',
+    icon: List,
+    label: () => t({ id: 'column.lists', defaultMessage: 'Lists' }),
+    summary: () => t({ id: 'eunha.settings_layout.lists_summary', defaultMessage: 'Make lists and choose who is in them' }),
+  },
+  {
+    to: '/followed_tags',
+    icon: Hash,
+    label: () => t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' }),
+    summary: () => t({ id: 'eunha.settings_layout.hashtags_summary', defaultMessage: 'The hashtags you follow' }),
+  },
+]
+
 function SignIn() {
   return (
     <div className="space-y-2">
@@ -74,6 +94,29 @@ function SignIn() {
         {t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}
       </Button>
     </div>
+  )
+}
+
+function PageList({ pages, labelledBy }: { pages: PageLink[]; labelledBy?: string }) {
+  return (
+    <ItemGroup aria-labelledby={labelledBy} className="gap-2">
+      {pages.map(({ to, icon: Icon, label, summary }) => (
+        <div key={to} role="listitem">
+          <Item variant="outline" render={<Link to={to} />} className="text-inherit no-underline">
+            <ItemMedia variant="icon" className="bg-muted size-9 rounded-md">
+              <Icon className="size-4" />
+            </ItemMedia>
+            <ItemContent>
+              <ItemTitle>{label()}</ItemTitle>
+              <ItemDescription>{summary()}</ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <ChevronRight className="text-muted-foreground size-4" aria-hidden />
+            </ItemActions>
+          </Item>
+        </div>
+      ))}
+    </ItemGroup>
   )
 }
 
@@ -93,24 +136,11 @@ export function SettingsIndex() {
         <SignIn />
       ) : (
         <nav aria-label={t({ id: 'eunha.settings_layout.settings_pages', defaultMessage: 'Settings pages' })}>
-          <ItemGroup className="gap-2">
-            {SETTINGS_PAGES.map(({ to, icon: Icon, label, summary }) => (
-              <div key={to} role="listitem">
-                <Item variant="outline" render={<Link to={to} />} className="text-inherit no-underline">
-                  <ItemMedia variant="icon" className="bg-muted size-9 rounded-md">
-                    <Icon className="size-4" />
-                  </ItemMedia>
-                  <ItemContent>
-                    <ItemTitle>{label()}</ItemTitle>
-                    <ItemDescription>{summary()}</ItemDescription>
-                  </ItemContent>
-                  <ItemActions>
-                    <ChevronRight className="text-muted-foreground size-4" aria-hidden />
-                  </ItemActions>
-                </Item>
-              </div>
-            ))}
-          </ItemGroup>
+          <PageList pages={SETTINGS_PAGES} />
+          <h2 id="settings-feeds" className="text-muted-foreground mt-6 mb-2 text-sm font-semibold">
+            {t({ id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' })}
+          </h2>
+          <PageList pages={FEED_PAGES} labelledBy="settings-feeds" />
         </nav>
       )}
     </div>
