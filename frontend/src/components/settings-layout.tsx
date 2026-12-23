@@ -5,7 +5,6 @@ import {
 } from 'lucide-react'
 
 import { beginLogin, getToken } from '../auth.ts'
-import { getMeAccount } from '../me.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -13,7 +12,6 @@ import {
   Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle,
 } from '@/components/ui/item.tsx'
 import { t } from '@/i18n.tsx'
-import { fullAcct } from '@/lib/handle.ts'
 
 type PageLink = {
   to: string
@@ -120,18 +118,14 @@ function PageList({ pages, labelledBy }: { pages: PageLink[]; labelledBy?: strin
   )
 }
 
-/** `/settings`: who is signed in, and the settings pages to open. */
+/** `/settings`: the settings pages to open. */
 export function SettingsIndex() {
   const token = getToken()
-  const me = getMeAccount()
 
   return (
     <div className="page-frame">
       <TopBar />
       <PageHeader title={t({ id: 'tabs_bar.settings', defaultMessage: 'Settings' })} />
-      <p className="text-muted-foreground mb-4 text-sm">
-        {me ? t({ id: 'eunha.settings.signed_in_as', defaultMessage: 'Signed in as @{acct}' }, { acct: fullAcct(me.acct) }) : t({ id: 'eunha.settings.your_account', defaultMessage: 'Your account' })}
-      </p>
       {!token ? (
         <SignIn />
       ) : (
