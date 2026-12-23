@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { LinesSkeleton } from '@/components/skeletons.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
@@ -20,6 +20,36 @@ export function ListFetching({ children }: { children: ReactNode }) {
     <p role="status" className="text-muted-foreground flex items-center justify-center gap-2 px-3 py-4 text-center text-sm">
       <Spinner role="presentation" aria-label={undefined} aria-hidden className="shrink-0" />
       <span className="animate-pulse">{children}</span>
+    </p>
+  )
+}
+
+/** How long `ListFetched` stays, which is as long as its animation runs. */
+const FETCHED_SHOWN_MS = 1800
+
+/** Whether to show `ListFetched`, and the call that shows it for a moment,
+ *  once a fetch from another server has finished. A second call while it is
+ *  shown starts the moment over. */
+export function useFetchedMark(): [shown: boolean, mark: () => void] {
+  const [shown, setShown] = useState(0)
+  useEffect(() => {
+    if (!shown) return
+    const timer = setTimeout(() => setShown(0), FETCHED_SHOWN_MS)
+    return () => clearTimeout(timer)
+  }, [shown])
+  const mark = useCallback(() => setShown((n) => n + 1), [])
+  return [shown > 0, mark]
+}
+
+/** Where `ListFetching` was, once what it waited for has come: a checkmark
+ *  pops in, holds, and fades (`.list-fetched`). */
+export function ListFetched() {
+  return (
+    <p role="status" className="flex items-center justify-center px-3 py-4 text-center text-sm">
+      <span aria-hidden className="list-fetched text-xl leading-5">
+        ✅
+      </span>
+      <span className="sr-only">{t({ id: 'eunha.infinite_scroll.fetched', defaultMessage: 'Fetched' })}</span>
     </p>
   )
 }

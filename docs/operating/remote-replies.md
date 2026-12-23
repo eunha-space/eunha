@@ -73,6 +73,11 @@ first and then further and further apart, up to ten seconds, on a thread, a
 profile and a search alike. Refused with a `429`, it waits until the
 `X-RateLimit-Reset` given and goes on.
 
+Once a refresh finishes, the line that said the posts were being fetched, on a
+thread or a profile, gives way to a ✅ that pops in and fades out after a
+moment. In a search, a step that read from another server keeps a ✅ in place
+of its plain check. Asked for less motion, the checkmark is simply there.
+
 
 How a fetched post is stored
 ----------------------------

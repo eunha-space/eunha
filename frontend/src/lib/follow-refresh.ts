@@ -15,7 +15,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 /**
  * Asks after a refresh until it has finished, `patience` ms have gone by, or
  * `cancelled` says so. `onLook` hears each time how much has come and whether
- * that is all; what it does is waited for.
+ * that is all; what it does is waited for. Says whether the refresh finished.
  *
  * A token has 300 requests in five minutes for everything the client does, so
  * the looks grow further apart, and a request refused for being one too many
@@ -34,18 +34,18 @@ export async function followRefresh(
     cancelled?: () => boolean
     onLook?: (count: number, finished: boolean) => void | Promise<void>
   },
-): Promise<void> {
+): Promise<boolean> {
   let deadline = Date.now() + patience
   let wait = refresh.retry * 1000
   while (Date.now() < deadline) {
     await sleep(wait)
-    if (cancelled()) return
+    if (cancelled()) return false
     try {
       const { status, resultCount } = await getAsyncRefresh(refresh.id, token)
-      if (cancelled()) return
+      if (cancelled()) return false
       const finished = status === 'finished'
       await onLook?.(resultCount ?? 0, finished)
-      if (finished) return
+      if (finished) return true
       wait = Math.min(wait * 1.5, Math.max(LONGEST_WAIT_MS, refresh.retry * 1000))
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 429) throw error
@@ -55,4 +55,5 @@ export async function followRefresh(
       deadline += wait
     }
   }
+  return false
 }

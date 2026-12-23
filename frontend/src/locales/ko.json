@@ -901,6 +901,7 @@
   "eunha.import_export.overwrite_replace_current_records_with_the": "덮어쓰기 — 현재 기록을 새 기록으로 바꾸기",
   "eunha.import_export.some_of_your_filters_hide_specific": "일부 필터는 이 서버가 모르는 특정 게시물을 숨깁니다. 서버가 나중에 이 게시물을 알게 되어도 자동으로 거르지 않습니다.",
   "eunha.infinite_scroll.end": "끝",
+  "eunha.infinite_scroll.fetched": "다 가져왔습니다",
   "eunha.install.ios.add": "추가",
   "eunha.install.ios.add_to_home": "홈 화면에 추가",
   "eunha.install.ios.message": "앱처럼 전체 화면으로 열리고, 알림도 받을 수 있어요.",

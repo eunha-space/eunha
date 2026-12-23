@@ -57,6 +57,10 @@ test('search shows each part as it finishes, the remote lookup included', async 
   const progress = page.getByRole('list', { name: 'Search progress' })
   await expect(progress.getByText('Looking up @bob@remote.example on remote.example · 1 found')).toBeVisible()
   await expect(progress.getByText('People on this server · nothing found')).toBeVisible()
+  // The lookup on the other server gets the checkmark emoji; this server's
+  // own search keeps its plain check.
+  await expect(progress.getByRole('listitem').filter({ hasText: 'Looking up' }).locator('.check-pop')).toHaveText('✅')
+  await expect(progress.getByRole('listitem').filter({ hasText: 'People on this server' }).locator('.check-pop')).toHaveCount(0)
   await expect(progress.getByText('Posts…')).toBeVisible()
   // What came back already shows while the post search runs.
   await expect(page.getByRole('heading', { name: 'People' })).toBeVisible()
@@ -315,6 +319,7 @@ test('search follows up on what the discovery providers find', async ({ page }) 
   await page.goto('/search?q=carol')
   const progress = page.getByRole('list', { name: 'Search progress' })
   await expect(progress.getByText('Searching other servers too · 1 found')).toBeVisible()
+  await expect(progress.getByRole('listitem').filter({ hasText: 'Searching other servers too' }).locator('.check-pop')).toHaveText('✅')
   await expect(page.getByText('carol@far.example').first()).toBeVisible()
   // Only the account search may ask the providers.
   expect(besides.length).toBeGreaterThan(0)

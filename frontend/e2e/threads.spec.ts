@@ -106,6 +106,11 @@ test("a thread takes in its missing posts as they are fetched", async ({ page })
   await expect(page.getByText('post 12')).toBeVisible()
   await expect(page.getByText(/^post 1\d$/)).toHaveText(['post 10', 'post 11', 'post 12'])
   await expect(fetching).toBeHidden()
+  // In its place, a checkmark for a moment, and then nothing.
+  const fetched = page.getByRole('status').filter({ hasText: 'Fetched' })
+  await expect(fetched).toBeVisible()
+  await expect(fetched.locator('.list-fetched')).toHaveText('✅')
+  await expect(fetched).toBeHidden()
 })
 
 test('a long thread shows its first and two newest posts, and the way to the rest', async ({ page }) => {
