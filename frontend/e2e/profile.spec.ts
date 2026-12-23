@@ -841,3 +841,28 @@ for (const width of [390, 1280]) {
     expect(Math.abs(buttonBox.y + buttonBox.height / 2 - (avatarBox.y + avatarBox.height / 2))).toBeLessThanOrEqual(1)
   })
 }
+
+test('a long profile field wraps, and is read in full', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const words = 'Birds, bicycles, bread and the slow web, '.repeat(6).trim()
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({
+      json: {
+        ...account,
+        fields: [
+          { name: 'What I mostly post about here', value: words, verified_at: null },
+          { name: 'n'.repeat(80), value: 'v'.repeat(200), verified_at: '2026-08-12T00:00:00.000Z' },
+          { name: 'Site', value: '<a href="https://example.com">example.com</a>', verified_at: '2026-08-12T00:00:00.000Z' },
+        ],
+      },
+    }),
+  )
+  await page.route('**/api/v1/accounts/2/statuses**', (route) => route.fulfill({ json: [] }))
+
+  await page.goto('/@bob')
+  await expect(page.locator('dd').first()).toHaveText(words)
+  const cut = await page.locator('dl').evaluate((dl) =>
+    [dl, ...dl.querySelectorAll('dt, dd, dd > span')].filter((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).display !== 'inline').length,
+  )
+  expect(cut).toBe(0)
+})

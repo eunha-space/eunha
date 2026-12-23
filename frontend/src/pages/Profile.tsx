@@ -1894,20 +1894,20 @@ export default function Profile() {
                 >
                   {/* A field's name is plain text, a remote account's as it
                       arrived: Mastodon escapes it, and so does React. */}
-                  <dt className="text-muted-foreground truncate">
+                  <dt className="text-muted-foreground min-w-0 wrap-anywhere">
                     <EmojiText text={field.name} emojis={account.emojis} />
                   </dt>
-                  <dd className="flex min-w-0 items-center gap-1">
+                  <dd className="flex min-w-0 items-start gap-1">
                     <EmojiHtml
                       as="span"
-                      className="[&_a]:text-primary min-w-0 truncate [&_a]:underline"
+                      className="[&_a]:text-primary min-w-0 wrap-anywhere [&_a]:underline"
                       html={localizeLinks(field.value)}
                       emojis={account.emojis}
                       onClick={onLinkClick}
                     />
                     {field.verifiedAt && (
                       <CheckCircle2
-                        className="text-primary size-4 shrink-0"
+                        className="text-primary mt-0.5 size-4 shrink-0"
                         aria-label={t({ id: 'eunha.profile.verified_on', defaultMessage: 'Verified {date}' }, { date: new Date(field.verifiedAt).toLocaleDateString(currentLocale()) })}
                       />
                     )}
