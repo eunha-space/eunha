@@ -11,6 +11,7 @@ async function signedIn(page: Page) {
     localStorage.setItem('eunha:active-account', '1')
   })
   await page.route('**/api/v1/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
   await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: { ...bob, id: '1', acct: 'alice', username: 'alice', source: { privacy: 'public' } } }))
   await page.route('**/api/v2/instance', (r) => r.fulfill({ json: { domain: 'example.invalid', title: 'Example', configuration: {}, registrations: { enabled: false } } }))
 }
@@ -20,7 +21,7 @@ const end = (page: Page) => page.getByText('End', { exact: true })
 test('a short list of messages goes on to its end', async ({ page }) => {
   await signedIn(page)
   const asked: string[] = []
-  await page.route(/\/api\/v1\/conversations(\?|$)/, (r) => {
+  await page.route(/\/api\/eunha\/v1\/chats(\?|$)/, (r) => {
     const url = new URL(r.request().url())
     const max = url.searchParams.get('max_id')
     asked.push(max ?? 'first')
@@ -41,7 +42,7 @@ test('a short list of messages goes on to its end', async ({ page }) => {
 test('a page that fails is not asked for in a loop', async ({ page }) => {
   await signedIn(page)
   let failed = 0
-  await page.route(/\/api\/v1\/conversations(\?|$)/, (r) => {
+  await page.route(/\/api\/eunha\/v1\/chats(\?|$)/, (r) => {
     const url = new URL(r.request().url())
     if (url.searchParams.has('max_id')) {
       failed++

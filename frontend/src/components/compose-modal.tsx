@@ -133,12 +133,13 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     // one is open is read before anything handles the key, as one that
     // Escape closes is marked closed (`data-closed`) by the time it reaches
     // the composer. One already on its way out, fading after a choice in it,
-    // is not over the composer: Escape pressed then is for the composer.
+    // is not over the composer: Escape pressed then is for the composer. A
+    // combobox marks its popup closed and not the list inside it.
     let overlaid = false
     const onKeyFirst = (event: KeyboardEvent) => {
       overlaid =
         event.key === 'Escape' &&
-        !!document.querySelector(':is([role="menu"], [role="listbox"], [role="alertdialog"], [data-slot="combobox-content"]):not([data-closed])')
+        !!document.querySelector(':is([role="menu"], [role="listbox"], [role="alertdialog"], [data-slot="combobox-content"]):not([data-closed], [data-closed] *)')
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || overlaid) return

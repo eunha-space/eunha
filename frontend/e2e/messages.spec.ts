@@ -193,7 +193,9 @@ test('a new message goes to the people in its To field', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Write a message' }).fill('ask @dave')
   await to.pressSequentially('dav')
   await expect(page.getByText('No one found')).toBeVisible()
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  // While the list is open the rest of the window is hidden from assistive
+  // technology, though not from a pointer.
+  await page.getByRole('button', { name: 'Send', exact: true, includeHidden: true }).click()
   await expect(page.getByText(/Choose “dav” from the list/)).toBeVisible()
   expect(sent.length).toBe(0)
   await to.fill('')
