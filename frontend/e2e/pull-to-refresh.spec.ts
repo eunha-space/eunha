@@ -59,9 +59,11 @@ test('in the installed app, pulling far enough refreshes the feed', async ({ pag
   await expect(page.locator('.pull-to-refresh')).toHaveCount(0)
   expect(fetches()).toBe(loaded)
 
-  // Past the threshold, it spins while the feed loads again.
+  // Past the threshold, it spins while the feed loads again, with the ring
+  // full though the circle rests a little higher.
   await pull(page, 200)
   await expect(page.getByRole('status', { name: 'Refreshing' })).toBeVisible()
+  expect(await page.locator('.pull-to-refresh').evaluate((el) => getComputedStyle(el).getPropertyValue('--pull-progress'))).toBe('1')
   await expect.poll(fetches).toBe(loaded + 1)
   await expect(page.locator('.pull-to-refresh')).toHaveCount(0)
 })
@@ -158,9 +160,43 @@ test('the circle stops where letting go refreshes, and turns ready there', async
   expect(await y()).toBeLessThanOrEqual(64 + 8)
   expect(await y() - at).toBeLessThan(10)
 
+  // Ready, the ring gives way to the filled circle.
+  await expect(circle.locator('.pull-to-refresh-ring')).toHaveCSS('opacity', '0')
+
   // Back up above it, no longer ready.
   await move(100 + 8 + 60)
   await expect(circle).not.toHaveAttribute('data-ready')
+})
+
+test('where the page bounces, the circle stays still and shows as the list clears it', async ({ page }) => {
+  await signedIn(page, true)
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  const circle = page.locator('.pull-to-refresh')
+  const y = () => circle.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42)
+  const opacity = () => circle.evaluate((el) => Number(getComputedStyle(el.firstElementChild!).opacity))
+  // An iPhone's page above its top by `bounce` as the finger reaches `to`.
+  const move = (to: number, bounce: number) => page.evaluate(({ to, bounce }) => {
+    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => -bounce })
+    const touch = (y: number) => new Touch({ identifier: 1, target: document.body, clientX: 195, clientY: y })
+    window.dispatchEvent(new TouchEvent('touchmove', { touches: [touch(to)], changedTouches: [touch(to)] }))
+  }, { to, bounce })
+  await page.evaluate(() => {
+    const touch = new Touch({ identifier: 1, target: document.body, clientX: 195, clientY: 100 })
+    window.dispatchEvent(new TouchEvent('touchstart', { touches: [touch], changedTouches: [touch] }))
+  })
+  await move(100 + 8 + 40, 10)
+  expect(await y()).toBeCloseTo(50, 0)
+  expect(await opacity()).toBe(0)
+  await move(100 + 8 + 100, 40)
+  expect(await y()).toBeCloseTo(50, 0)
+  const partly = await opacity()
+  expect(partly).toBeGreaterThan(0)
+  expect(partly).toBeLessThan(1)
+  await move(100 + 8 + 300, 90)
+  expect(await y()).toBeCloseTo(50, 0)
+  await expect(circle).toHaveAttribute('data-ready')
+  expect(await opacity()).toBe(1)
 })
 
 test('the list comes down for the circle, and the header stays put', async ({ page }) => {

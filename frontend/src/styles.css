@@ -1192,7 +1192,7 @@ html[data-pull-to-refresh] {
 }
 
 .pull-to-refresh > span {
-  opacity: var(--pull-progress, 0);
+  opacity: calc(var(--pull-progress, 0) * var(--pull-clear, 1));
   transform: scale(calc(0.6 + 0.4 * var(--pull-progress, 0)));
   will-change: transform, opacity;
 }
@@ -1231,6 +1231,11 @@ html[data-pull-to-refresh] {
   background-color: var(--primary);
 }
 
+/* The filled circle needs no ring, and its grey track would show on it. */
+.pull-to-refresh[data-ready] .pull-to-refresh-ring {
+  opacity: 0;
+}
+
 .pull-to-refresh[data-ready] .pull-to-refresh-icon {
   color: var(--primary-foreground);
 }
@@ -1253,8 +1258,9 @@ html[data-pull-to-refresh] {
   transition: opacity 220ms ease-out, transform 220ms ease-out;
 }
 
-/* Let go too early it goes back up; with the reload in it goes where it is. */
-.pull-to-refresh[data-stage='leaving']:not([data-ready]) {
+/* Let go too early it goes back up; with the reload in it goes where it is.
+   Where the page bounced it was never moved, so it fades where it is too. */
+.pull-to-refresh[data-stage='leaving']:not([data-ready], [data-bounce]) {
   transform: translate3d(0, 0, 0);
   transition: transform 220ms ease-out;
 }

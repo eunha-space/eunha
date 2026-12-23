@@ -26,6 +26,10 @@ const GAP = 56
 const REST = 50
 // A finger that has moved less than this has not chosen a direction yet.
 const SLOP = 8
+// While the page bounces, the circle shows as the list's top moves past it:
+// from this far down, over this much more.
+const CLEAR_FROM = 20
+const CLEAR_OVER = 28
 // How long the circle takes to go; kept in step with `.pull-to-refresh` in
 // styles.css.
 const LEAVE_MS = 220
@@ -62,6 +66,7 @@ export function PullToRefresh() {
   const [gap, setGap] = useState(false)
   const stageRef = useRef(stage)
   const readyRef = useRef(false)
+  const bouncing = useRef(false)
   const circle = useRef<HTMLDivElement>(null)
   const pull = useRef(0)
   const phase = useRefreshPhase()
@@ -74,14 +79,30 @@ export function PullToRefresh() {
   // Written to the element rather than rendered, so following the finger
   // costs no React render; styles.css makes a transform and opacity of it.
   const draw = () => {
-    // Where the page bounces, no further than it has come, so the circle
-    // stays in the gap and off the first post.
-    const bounce = stageRef.current === 'pulling' && window.scrollY < 0 ? -window.scrollY : Infinity
-    circle.current?.style.setProperty('--pull', `${Math.min(pull.current, bounce)}px`)
-    const progress = Math.min(1, pull.current / PULL_THRESHOLD)
-    circle.current?.style.setProperty('--pull-progress', `${progress}`)
+    const el = circle.current
+    if (!el) return
+    // Where the page bounces (an iPhone), the circle stays still where it
+    // rests while it reloads, and the list pulls away from under it. The
+    // bounce is drawn at the screen's full rate and the page's own code at
+    // no more than 60 frames a second, so a circle moved by the finger would
+    // trail the list. It shows as the list clears it. Where nothing bounces,
+    // the circle itself comes down with the finger.
+    const pulling = stageRef.current === 'pulling'
+    if (pulling && window.scrollY < 0) bouncing.current = true
+    if (bouncing.current) {
+      el.style.setProperty('--pull', `${REST}px`)
+      const clear = pulling ? Math.min(1, Math.max(0, (-window.scrollY - CLEAR_FROM) / CLEAR_OVER)) : 1
+      el.style.setProperty('--pull-clear', `${clear}`)
+    } else {
+      el.style.setProperty('--pull', `${pull.current}px`)
+    }
+    el.toggleAttribute('data-bounce', bouncing.current)
+    // Full from ready on, while it spins and as it goes too, though the circle
+    // then rests above the threshold.
+    const progress = readyRef.current ? 1 : Math.min(1, pull.current / PULL_THRESHOLD)
+    el.style.setProperty('--pull-progress', `${progress}`)
     // The icon turns as the ring fills, and stops with it.
-    circle.current?.style.setProperty('--pull-turn', `${progress * 270}deg`)
+    el.style.setProperty('--pull-turn', `${progress * 270}deg`)
   }
   // The circle's first frame, once it is in the page to be drawn.
   useLayoutEffect(draw, [stage])
@@ -126,6 +147,7 @@ export function PullToRefresh() {
           start = null
           return
         }
+        bouncing.current = false
         go('pulling')
       }
       // From the end of the slop, so the circle does not start with a jump.
