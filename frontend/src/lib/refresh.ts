@@ -1,5 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
+import { scrollToTop } from '@/lib/scroll-to-top.ts'
+
 // Clicking the rail's row for the page already open reloads that page, as
 // it does on X and in Mastodon's web client, and shows a thin bar
 // (`RefreshBar`) until the API requests that set off have all answered.
@@ -84,9 +86,10 @@ function track(started: number, mine: number) {
 
 export function refreshPage() {
   const mine = ++run
-  // Not when already there: pulled down (`PullToRefresh`), an iPhone's page is
-  // above its top, and a scroll would cut short its spring back.
-  if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' })
+  // Glides up while the page loads again. Not when already there: pulled
+  // down (`PullToRefresh`), an iPhone's page is above its top, and a scroll
+  // would cut short its spring back (`scrollToTop` leaves it).
+  scrollToTop()
   set(feeds > 0
     ? { fetch: state.fetch + 1, phase: 'active', reason: 'refresh' }
     : { key: state.key + 1, phase: 'active', reason: 'refresh' })

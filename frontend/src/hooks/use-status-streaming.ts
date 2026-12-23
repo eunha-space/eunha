@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 
 import type { mastodon } from '../masto.ts'
 import { useStreamingSubscription } from './use-streaming-subscription.ts'
+import { scrollerOf, scrollToTop } from '@/lib/scroll-to-top.ts'
 
 type StatusFeed = {
   items: mastodon.v1.Status[] | null
@@ -55,14 +56,6 @@ const NONE: Held = { live: [], missed: [], more: false }
 const CATCH_UP_PAGES = 5
 
 const isMessage = (s: mastodon.v1.Status) => (s.reblog ?? s).visibility === 'direct'
-
-// What scrolls `node`: an advanced layout's column, or the page.
-function scrollerOf(node: HTMLElement | null): HTMLElement | null {
-  for (let el = node?.parentElement; el && el !== document.body; el = el.parentElement) {
-    if (/auto|scroll/.test(getComputedStyle(el).overflowY)) return el
-  }
-  return null
-}
 
 function atTop(node: HTMLElement | null) {
   if (!node) return true
@@ -255,9 +248,13 @@ export function useStatusStreaming({
     return () => target.removeEventListener('scroll', onScroll)
   }, [waiting, take, top])
 
+  // Glides up first and shows them once there, so they come in at the top,
+  // in view, as X has it. Reaching the top on the way may have shown them
+  // already.
   const show = useCallback(() => {
-    ;(scrollerOf(top.current) ?? window).scrollTo({ top: 0, behavior: 'instant' })
-    take(now.current)
+    scrollToTop(scrollerOf(top.current) ?? window, () => {
+      if (now.current !== NONE) take(now.current)
+    })
   }, [take, top])
 
   return { posts, more: held.more, show }

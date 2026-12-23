@@ -98,6 +98,41 @@ test('posts arriving further down wait behind a button', async ({ page }) => {
   await expect(button(page)).toHaveCount(0)
 })
 
+// Every place the window stops on its way, from now on.
+async function watchScroll(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { stops: number[] }
+    w.stops = []
+    addEventListener('scroll', () => w.stops.push(Math.round(scrollY)), { passive: true })
+  })
+  return () => page.evaluate(() => (window as unknown as { stops: number[] }).stops)
+}
+
+test('the button glides back up to the top, quickly, as X does', async ({ page }) => {
+  const server = await serve(page, many(120, 20))
+  await scrollDown(page)
+  server.send('update', post(121))
+  await expect(button(page)).toBeVisible()
+  const stops = await watchScroll(page)
+  await button(page).click()
+  await expect(text(page, 121)).toBeInViewport()
+  await expect.poll(async () => (await stops()).at(-1)).toBe(0)
+  // Through the posts between, not in one jump.
+  expect((await stops()).filter((y) => y > 0).length).toBeGreaterThan(2)
+})
+
+test('the button jumps straight to the top for less motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const server = await serve(page, many(120, 20))
+  await scrollDown(page)
+  server.send('update', post(121))
+  await expect(button(page)).toBeVisible()
+  const stops = await watchScroll(page)
+  await button(page).click()
+  await expect(text(page, 121)).toBeInViewport()
+  expect((await stops()).filter((y) => y > 0)).toEqual([])
+})
+
 test('scrolling back to the top shows the posts that waited', async ({ page }) => {
   const server = await serve(page, many(120, 20))
   await scrollDown(page)
