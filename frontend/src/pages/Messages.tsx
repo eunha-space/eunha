@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
-import { deleteConversation, getConversations, markConversationRead } from '../api.ts'
+import { deleteChat, getChats, markChatRead } from '../api.ts'
 import { beginLogin, getToken } from '../auth.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { useAnimatedImage } from '../hooks/use-animated-image.ts'
@@ -51,7 +51,7 @@ function ConversationRow({
 
   const open = () => {
     if (conversation.unread) {
-      markConversationRead(token, conversation.id)
+      markChatRead(token, conversation.id)
         .then(() => onRead(conversation.id))
         .catch(() => {})
     }
@@ -61,7 +61,7 @@ function ConversationRow({
     if (busy) return
     setBusy(true)
     try {
-      await deleteConversation(token, conversation.id)
+      await deleteChat(token, conversation.id)
       onRemoved(conversation.id)
     } catch (e) {
       toast.error(errorMessage(e))
@@ -159,7 +159,7 @@ export function NewMessageButton() {
 export function MessagesFeed() {
   const token = getToken()
   const feed = useInfinitePaginator<mastodon.v1.Conversation>(
-    () => getConversations(token ?? ''),
+    () => getChats(token ?? ''),
     [token],
     'messages',
   )

@@ -746,58 +746,77 @@ export async function getPublicTimeline(
   })
 }
 
-// Direct-message threads. Paginated by the id of each conversation's last
-// status rather than by the conversation's own id, so this hands back the
-// paginator like the other `Link`-header lists.
-export function getConversations(
+// A chat is every direct message between the same people, whichever threads
+// they are in: `/api/eunha/v1/chats`, where Mastodon's conversations are one
+// for each thread. Its `id` is that of its newest conversation.
+async function chatPage<T>(
+  path: string,
   token: string,
-): mastodon.Paginator<mastodon.v1.Conversation[]> {
-  return restClient(token).v1.conversations.list()
+  { accountIds = [], maxId, limit }: { accountIds?: string[]; maxId?: string; limit?: number },
+): Promise<{ items: T[]; next: string | null }> {
+  const params = new URLSearchParams(accountIds.map((id) => ['account_ids[]', id]))
+  if (maxId) params.set('max_id', maxId)
+  if (limit) params.set('limit', String(limit))
+  const res = await fetch(`${window.location.origin}${path}?${params}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw responseError(res)
+  // The ids that page a chat are not always those of what a page shows.
+  const next = /[?&]max_id=(\d+)[^>]*>; rel="next"/.exec(res.headers.get('Link') ?? '')
+  return { items: camelize(await res.json()) as T[], next: next?.[1] ?? null }
+}
+
+/** The reader's chats, newest first, a page at a time. */
+export async function* getChats(token: string): AsyncGenerator<mastodon.v1.Conversation[]> {
+  let maxId: string | null = null
+  do {
+    const page: { items: mastodon.v1.Conversation[]; next: string | null } =
+      await chatPage('/api/eunha/v1/chats', token, { maxId: maxId ?? undefined })
+    if (page.items.length === 0) return
+    yield page.items
+    maxId = page.next
+  } while (maxId)
+}
+
+/** The chat the reader has with exactly `accountIds`, or `null`. */
+export async function findChatWith(
+  token: string,
+  accountIds: string[],
+): Promise<mastodon.v1.Conversation | null> {
+  const { items } = await chatPage<mastodon.v1.Conversation>('/api/eunha/v1/chats', token, { accountIds, limit: 1 })
+  return items[0] ?? null
 }
 
 /**
- * The newest conversation the reader has with `accountId` alone, among their
- * `pages` newest pages of conversations, or `null` when there is none. The
- * API cannot ask for one account's conversation, so the list is read in
- * order, as the Messages page reads it; one further back is not found, and
- * writing then starts a new one, as a message from the composer would.
+ * The messages of the chat with exactly `accountIds`, who may include the
+ * reader, newest first; `next` is the `maxId` of the page before, if any.
  */
-export async function findConversationWith(
-  token: string,
-  accountId: string,
-  pages = 5,
-): Promise<mastodon.v1.Conversation | null> {
-  const iter = restClient(token).v1.conversations.list({ limit: 40 })[Symbol.asyncIterator]()
-  for (let i = 0; i < pages; i++) {
-    const { value, done } = await iter.next()
-    const page = done ? [] : (value ?? [])
-    const found = page.find(
-      (c) => c.lastStatus && c.accounts.length === 1 && c.accounts[0].id === accountId,
-    )
-    if (found) return found
-    if (done || page.length === 0) break
-  }
-  return null
+export function getChatMessages(token: string, accountIds: string[], maxId?: string) {
+  return chatPage<mastodon.v1.Status>('/api/eunha/v1/chat_messages', token, { accountIds, maxId })
 }
 
-/** Fired when a conversation is read, so the Messages badge asks again. */
+/** Fired when a chat is read, so the Messages badge asks again. */
 export const CONVERSATIONS_CHANGED = 'eunha:conversations-changed'
 
-/** How many of the newest conversations are unread, for the Messages badge. */
-export async function getUnreadConversationCount(token: string): Promise<number> {
-  const conversations = await restClient(token).v1.conversations.list({ limit: 40 })
-  return conversations.filter((c) => c.unread).length
+/** How many of the newest chats are unread, for the Messages badge. */
+export async function getUnreadChatCount(token: string): Promise<number> {
+  const { items } = await chatPage<mastodon.v1.Conversation>('/api/eunha/v1/chats', token, { limit: 40 })
+  return items.filter((c) => c.unread).length
 }
 
-export async function markConversationRead(token: string, id: string) {
-  const read = await restClient(token).v1.conversations.$select(id).read()
+async function changeChat(token: string, path: string, method: string) {
+  const res = await fetch(`${window.location.origin}/api/eunha/v1/chats/${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw responseError(res)
   window.dispatchEvent(new Event(CONVERSATIONS_CHANGED))
-  return read
 }
 
-export function deleteConversation(token: string, id: string) {
-  return restClient(token).v1.conversations.$select(id).remove()
-}
+export const markChatRead = (token: string, id: string) => changeChat(token, `${id}/read`, 'POST')
+
+/** Takes a chat off the reader's list. Its messages are not deleted. */
+export const deleteChat = (token: string, id: string) => changeChat(token, id, 'DELETE')
 
 export async function getNotifications(
   token: string,

@@ -4034,3 +4034,22 @@ shows them words that were not meant for them, and cannot be taken back."""
 evidence = "tests/integration/c2s/conversations.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "chats-by-people"
+kind = "addition"
+summary = "A chat is every direct message between the same people"
+mastodon = """
+Every direct message that answers nothing starts a conversation, so the same \
+people have one for each thread, listed and opened apart."""
+eunha = """
+`GET /api/eunha/v1/chats` and `GET /api/eunha/v1/chat_messages` gather the \
+conversations with the same people, and the web client shows them as one chat, \
+which a new message to those people goes on with. `GET /api/v1/conversations` \
+is Mastodon's, for other apps."""
+why = """
+Writing to somebody again is going on with a chat, not starting another, and \
+an app that starts a thread with each message should not split it."""
+evidence = "tests/integration/c2s/conversations.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

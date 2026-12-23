@@ -877,3 +877,145 @@ async fn test_conversations_need_a_valid_token() {
         .await;
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
 }
+
+/// `/api/eunha/v1/chats` and `chat_messages`: one chat for each set of people,
+/// whichever threads their messages are in, where `/api/v1/conversations` has
+/// one conversation for each thread.
+#[tokio::test]
+async fn test_chats_gather_the_threads_between_the_same_people() {
+    let ctx = TestContext::new("conv-chats").await;
+    accept_private_mentions(&ctx).await;
+    let (carol_id, carol_token) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
+    let carol_id = carol_id.to_string();
+    let send = |text: &'static str| {
+        let ctx = &ctx;
+        async move {
+            let resp = ctx
+                .api
+                .post_json(
+                    "/api/v1/statuses",
+                    Some(&ctx.alice_token),
+                    &json!({"status": text, "visibility": "direct"}),
+                )
+                .await;
+            assert_eq!(resp.status(), StatusCode::OK);
+            let posted: Value = resp.json().await.unwrap();
+            posted["id"].as_str().unwrap().to_owned()
+        }
+    };
+    let list = |path: String, token: String| {
+        let api = &ctx.api;
+        async move {
+            let resp = api.get(&path, Some(&token)).await;
+            assert_eq!(resp.status(), StatusCode::OK, "{path}");
+            resp.json::<Vec<Value>>().await.unwrap()
+        }
+    };
+    let ids = |statuses: &[Value]| -> Vec<String> {
+        statuses
+            .iter()
+            .map(|s| s["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    // Three threads with bob, and between them one with him and carol.
+    let first = send("@bob one").await;
+    let second = send("@bob two").await;
+    let group = send("@bob @carol both").await;
+    let third = send("@bob three").await;
+
+    let bob = &ctx.bob_token;
+    assert_eq!(
+        list("/api/v1/conversations".into(), bob.clone())
+            .await
+            .len(),
+        4
+    );
+    let chats = list("/api/eunha/v1/chats".into(), bob.clone()).await;
+    assert_eq!(chats.len(), 2);
+    assert_eq!(chats[0]["last_status"]["id"], third);
+    assert_eq!(chats[0]["unread"], true);
+    assert_eq!(chats[0]["accounts"].as_array().unwrap().len(), 1);
+    assert_eq!(chats[1]["last_status"]["id"], group);
+    let older = list(format!("/api/eunha/v1/chats?max_id={third}"), bob.clone()).await;
+    assert_eq!(
+        older.len(),
+        1,
+        "the chat is not listed again by an older thread"
+    );
+
+    // By whom it is with, the reader named or not.
+    let (alice_id, bob_id) = (&ctx.alice_id, &ctx.bob_id);
+    let with_alice = format!("account_ids[]={alice_id}");
+    let found = list(format!("/api/eunha/v1/chats?{with_alice}"), bob.clone()).await;
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0]["id"], chats[0]["id"]);
+    let messages = list(
+        format!("/api/eunha/v1/chat_messages?{with_alice}&account_ids[]={bob_id}"),
+        bob.clone(),
+    )
+    .await;
+    assert_eq!(
+        ids(&messages),
+        [third.clone(), second.clone(), first.clone()]
+    );
+    let page = list(
+        format!("/api/eunha/v1/chat_messages?{with_alice}&max_id={third}&limit=1"),
+        bob.clone(),
+    )
+    .await;
+    assert_eq!(ids(&page), [second]);
+    let both = list(
+        format!("/api/eunha/v1/chat_messages?{with_alice}&account_ids[]={carol_id}"),
+        bob.clone(),
+    )
+    .await;
+    assert_eq!(ids(&both), [group]);
+    // Naming two people does not show their chat to somebody else.
+    let others = list(
+        format!("/api/eunha/v1/chat_messages?{with_alice}&account_ids[]={bob_id}"),
+        carol_token,
+    )
+    .await;
+    assert!(!ids(&others).contains(&first));
+
+    // Reading and removing take the whole chat, and nothing of the other.
+    let chat = chats[0]["id"].as_str().unwrap();
+    let resp = ctx
+        .api
+        .post_json(
+            &format!("/api/eunha/v1/chats/{chat}/read"),
+            Some(&ctx.alice_token),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(
+        resp.status(),
+        StatusCode::NOT_FOUND,
+        "another member's chat"
+    );
+    let resp = ctx
+        .api
+        .post_json(
+            &format!("/api/eunha/v1/chats/{chat}/read"),
+            Some(bob),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let chats = list("/api/eunha/v1/chats".into(), bob.clone()).await;
+    assert_eq!(chats[0]["unread"], false);
+    assert_eq!(chats[1]["unread"], true);
+    let resp = ctx
+        .api
+        .delete(&format!("/api/eunha/v1/chats/{chat}"), bob)
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        list("/api/v1/conversations".into(), bob.clone())
+            .await
+            .len(),
+        1
+    );
+}

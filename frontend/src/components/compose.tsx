@@ -12,7 +12,7 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
-import { getCachedInstance, getDefaultPostLanguage, getInstance, postStatus, scheduleStatus, updateMediaDescription, uploadMedia } from '../api.ts'
+import { findChatWith, getCachedInstance, getDefaultPostLanguage, getInstance, markChatRead, postStatus, scheduleStatus, updateMediaDescription, uploadMedia } from '../api.ts'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Toggle } from '@/components/ui/toggle.tsx'
@@ -406,11 +406,19 @@ export function Compose({
         setError(t({ id: 'eunha.compose.enter_2_4_distinct_poll_options', defaultMessage: 'Enter 2–4 distinct poll options, each at most 50 characters.' }))
         return
       }
+      // A message to people the reader already has a chat with goes on with
+      // it, as an answer to its newest message. It is in that chat here
+      // whatever it answers (`getChatMessages`), so failing to find it out
+      // does not hold the message up; answering keeps it in one thread in
+      // other apps too.
+      const chat = isMessage
+        ? await findChatWith(token, recipients.map((a) => a.id)).catch(() => null)
+        : null
       const params = {
         status: address + text,
         visibility,
         onlyMention: isMessage ? recipients.map((a) => a.id) : undefined,
-        inReplyToId: replyTo?.id,
+        inReplyToId: replyTo?.id ?? chat?.lastStatus?.id,
         quotedStatusId: quoteOf?.id,
         // Said outright, since another app may have set the account's default
         // to something else, which nothing here would show
@@ -453,7 +461,8 @@ export function Compose({
         onScheduled?.(scheduled)
       } else if (posted) {
         onPosted(posted)
-        // A message opens as the chat it starts, where the answer will be.
+        // A message opens as its chat, where the answer will be.
+        if (chat?.unread) markChatRead(token, chat.id).catch(() => {})
         if (isMessage) navigate(`/@${posted.account.acct}/${posted.id}`)
       }
     } catch (e) {

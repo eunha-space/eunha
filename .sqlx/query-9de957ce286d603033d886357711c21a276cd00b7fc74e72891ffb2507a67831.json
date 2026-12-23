@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT status_id AS \"status_id!\"\n           FROM account_conversations, unnest(status_ids) AS status_id\n           WHERE account_id = $1 AND participant_account_ids = $2\n             AND ($3::bigint IS NULL OR status_id < $3)\n           ORDER BY 1 DESC\n           LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status_id!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "9de957ce286d603033d886357711c21a276cd00b7fc74e72891ffb2507a67831"
+}

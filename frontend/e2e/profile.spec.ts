@@ -651,7 +651,7 @@ test('a profile is mentioned or messaged from beside Follow', async ({ page }) =
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('textbox')).toHaveCount(0)
 
-  await page.route('**/api/v1/conversations**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/eunha/v1/chats**', (route) => route.fulfill({ json: [] }))
   await page.getByRole('button', { name: 'Message', exact: true }).click()
   await expect(page).toHaveURL(/\/messages\/@bob$/)
   await expect(page.getByRole('heading', { name: 'New message' })).toHaveCount(0)

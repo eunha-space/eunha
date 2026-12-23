@@ -105,15 +105,15 @@ test('messages are kept out of the home timeline', async ({ page }) => {
   await expect(page.getByText('a private word')).toHaveCount(0)
 })
 
-test('the messages page lists conversations and marks the unread ones', async ({
+test('the messages page lists chats and marks the unread ones', async ({
   page,
 }) => {
   await signedIn(page)
-  await page.route('**/api/v1/conversations**', (r) =>
+  await page.route('**/api/eunha/v1/chats**', (r) =>
     r.fulfill({
       json: [
         { id: '9', unread: true, accounts: [bob], last_status: status('2', 'are you there', 'direct') },
-        { id: '8', unread: false, accounts: [bob], last_status: status('1', 'older thread', 'direct') },
+        { id: '8', unread: false, accounts: [account('4', 'carol', 'Carol')], last_status: status('1', 'older thread', 'direct') },
       ],
     }),
   )
@@ -133,7 +133,7 @@ test('the messages page lists conversations and marks the unread ones', async ({
 // user believed was a message as a public post.
 test('a message is sent as direct, not as the account default', async ({ page }) => {
   await signedIn(page)
-  await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
 
   await searchable(page, [bob])
   let posted: Record<string, unknown> | null = null
@@ -168,7 +168,7 @@ test('a new message goes to the people in its To field', async ({ page }) => {
   await signedIn(page)
   const carol = account('4', 'carol', 'Carol')
   await searchable(page, [bob, carol])
-  await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
   const sent: Record<string, unknown>[] = []
   const posted = { ...status('5', 'ask @dave', 'direct', me), mentions: [mention(bob), mention(carol)] }
   await page.route('**/api/v1/statuses', async (r) => {
@@ -210,7 +210,7 @@ test('a new message goes to the people in its To field', async ({ page }) => {
 test('Escape in the To field keeps the people chosen', async ({ page }) => {
   await signedIn(page)
   await searchable(page, [bob])
-  await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
   await page.goto('/messages')
   await page.getByRole('button', { name: 'New', exact: true }).click()
   const to = page.getByRole('combobox', { name: 'Recipients' })
@@ -373,7 +373,7 @@ test('a picture sent alone shows no handle', async ({ page }) => {
   }
   await page.route('**/api/v1/statuses/3/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
   await page.route('**/api/v1/statuses/3', (r) => r.fulfill({ json: alone }))
-  await page.route('**/api/v1/conversations**', (r) =>
+  await page.route('**/api/eunha/v1/chats**', (r) =>
     r.fulfill({ json: [{ id: '7', unread: false, accounts: [bob], last_status: alone }] }),
   )
 
@@ -481,7 +481,7 @@ test('a message thread is answered from the box at its foot', async ({ page }) =
   const sent: Record<string, unknown>[] = []
   await page.route('**/api/v1/statuses', async (r) => {
     sent.push(r.request().postDataJSON())
-    await r.fulfill({ json: { ...status('9', 'x', 'direct', me), mentions: [mention(bob)] } })
+    await r.fulfill({ json: { ...status('9', 'x', 'direct', me), created_at: '2026-01-01T09:02:00.000Z', mentions: [mention(bob)] } })
   })
 
   await page.goto('/@bob/2')
@@ -514,14 +514,14 @@ test('a message thread is answered from the box at its foot', async ({ page }) =
 test('the conversation with an account opens as its thread', async ({ page }) => {
   await signedIn(page)
   await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: bob }))
-  await page.route('**/api/v1/conversations**', (r) =>
-    r.fulfill({
-      json: [
-        { id: '8', unread: false, accounts: [bob, account('4', 'carol', 'Carol')], last_status: status('3', 'group', 'direct') },
-        { id: '7', unread: false, accounts: [bob], last_status: { ...status('2', 'just us', 'direct'), mentions: [mention(me)] } },
-      ],
-    }),
-  )
+  const asked: string[][] = []
+  await page.route('**/api/eunha/v1/chats?**', (r) => {
+    const ids = new URL(r.request().url()).searchParams.getAll('account_ids[]')
+    if (ids.length) asked.push(ids)
+    return r.fulfill({
+      json: [{ id: '7', unread: false, accounts: [bob], last_status: { ...status('2', 'just us', 'direct'), mentions: [mention(me)] } }],
+    })
+  })
   await page.route('**/api/v1/statuses/2/context', (r) =>
     r.fulfill({ json: { ancestors: [], descendants: [] } }),
   )
@@ -531,6 +531,7 @@ test('the conversation with an account opens as its thread', async ({ page }) =>
 
   await page.goto('/messages/@bob')
   await expect(page).toHaveURL(/\/@bob\/2$/)
+  expect(asked[0]).toEqual(['3'])
   await expect(page.getByText('just us')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Write a message' })).toBeVisible()
 })
@@ -540,7 +541,7 @@ test('the conversation with an account opens as its thread', async ({ page }) =>
 test('a conversation with an account is started from its empty view', async ({ page }) => {
   await signedIn(page)
   await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: bob }))
-  await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
   const sent: Record<string, unknown>[] = []
   await page.route('**/api/v1/statuses', async (r) => {
     sent.push(r.request().postDataJSON())
@@ -564,4 +565,59 @@ test('a conversation with an account is started from its empty view', async ({ p
   expect(sent[0]).toMatchObject({ status: '@bob hi', visibility: 'direct' })
   expect(sent[0].in_reply_to_id).toBeUndefined()
   await expect(page).toHaveURL(/\/@alice\/9$/)
+})
+
+// A chat is everything between the same people. A new message to somebody the
+// reader already has a chat with goes on with it, and what either of them
+// started afresh, as other apps do with every new message, is in it too.
+test('a new message goes on with the chat its people have', async ({ page }) => {
+  await signedIn(page)
+  await searchable(page, [bob])
+  const theirs = (id: string, text: string) => ({
+    ...status(id, text, 'direct', bob), created_at: `2026-01-01T09:0${id}:00.000Z`, mentions: [mention(me)],
+  })
+  // Three threads, no message answering another.
+  const chat = [theirs('4', 'and another'), theirs('3', 'a new thread'), theirs('2', 'the first thread')]
+  const posted = {
+    ...status('5', 'still here', 'direct', me), created_at: '2026-01-01T09:05:00.000Z',
+    in_reply_to_id: '4', mentions: [mention(bob)],
+  }
+  await page.route('**/api/eunha/v1/chats?**', (r) =>
+    r.fulfill({ json: [{ id: '7', unread: false, accounts: [bob], last_status: chat[0] }] }),
+  )
+  await page.route('**/api/eunha/v1/chat_messages**', (r) => {
+    const params = new URL(r.request().url()).searchParams
+    expect(params.getAll('account_ids[]').sort()).toEqual(['1', '3'])
+    if (params.get('max_id') === '2') return r.fulfill({ json: [theirs('1', 'long ago')] })
+    return r.fulfill({
+      json: chat,
+      headers: { Link: '<http://localhost/api/eunha/v1/chat_messages?max_id=2>; rel="next"' },
+    })
+  })
+  let sent: Record<string, unknown> | undefined
+  await page.route('**/api/v1/statuses', async (r) => {
+    sent = r.request().postDataJSON()
+    await r.fulfill({ json: posted })
+  })
+  await page.route('**/api/v1/statuses/5/context', (r) =>
+    r.fulfill({ json: { ancestors: [chat[0]], descendants: [] } }),
+  )
+  await page.route('**/api/v1/statuses/5', (r) => r.fulfill({ json: posted }))
+
+  await page.goto('/messages')
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Recipients' }).fill('bob')
+  await page.getByRole('option', { name: /Bob/ }).click()
+  await page.getByRole('textbox', { name: 'Write a message' }).fill('still here')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect.poll(() => sent).toMatchObject({ in_reply_to_id: '4', only_mention: ['3'] })
+
+  // The server has not filed the new message yet, and it is shown all the same.
+  await expect(page.locator('[data-message]')).toHaveText([
+    'the first thread', 'a new thread', 'and another', 'still here',
+  ])
+  await page.getByRole('button', { name: 'Show earlier messages' }).click()
+  await expect(page.locator('[data-message]').first()).toHaveText('long ago')
+  await expect(page.locator('[data-message]')).toHaveCount(5)
+  await expect(page.getByRole('button', { name: 'Show earlier messages' })).toHaveCount(0)
 })

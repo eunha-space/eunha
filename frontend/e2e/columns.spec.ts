@@ -20,7 +20,7 @@ async function signedIn(page: import('@playwright/test').Page) {
   )
   await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
   await page.route('**/api/v1/notifications**', (r) => r.fulfill({ json: [] }))
-  await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
 }
 
 // Picking a column up and carrying it somewhere. Two moves rather than one:

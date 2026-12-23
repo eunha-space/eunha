@@ -121,7 +121,7 @@ test('direct messages badge Messages, and stay out of the notifications', async 
     asked.push(new URL(r.request().url()).search)
     return r.fulfill({ json: { count: 0 } })
   })
-  await page.route('**/api/v1/conversations**', r => r.fulfill({ json: [
+  await page.route('**/api/eunha/v1/chats**', r => r.fulfill({ json: [
     { id: '1', unread: true, accounts: [], last_status: null },
     { id: '2', unread: false, accounts: [], last_status: null },
   ] }))
@@ -173,7 +173,7 @@ test.describe('on a phone', () => {
       await route.fulfill({ json: {} })
     })
     await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
-    await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
     await page.route('**/api/v1/notifications**', (r) => r.fulfill({ json: [follow] }))
     await page.route('**/api/v1/notifications/unread_count**', (r) =>
       r.fulfill({ json: { count: unread } }),

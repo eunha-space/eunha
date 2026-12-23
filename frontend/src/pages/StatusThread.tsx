@@ -1,22 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useLocation, useNavigationType, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
 import { followRefresh } from '@/lib/follow-refresh.ts'
 import { ListFetching } from '@/components/infinite-scroll.tsx'
-import { getStatus, getStatusContextWithRefresh, type AsyncRefreshHeader } from '../api.ts'
+import { getChatMessages, getStatus, getStatusContextWithRefresh, type AsyncRefreshHeader } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { AnimateEmoji, EmojiText, type EmojiList } from '@/components/emoji.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
+import { Button } from '@/components/ui/button.tsx'
 import { audienceKey, excerpt, MessageList, readerId } from '@/components/message-bubble.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
+
+// The messages of a chat loaded so far, and the `maxId` of the page before.
+type Chat = { messages: mastodon.v1.Status[]; next: string | null }
+
+// Each message once, as the last of `messages` has it.
+const byId = (messages: mastodon.v1.Status[]) =>
+  [...new Map(messages.map((m) => [m.id, m])).values()]
 
 // Keeps the window scrolled to the bottom while a thread's images and cards
 // load and grow the page, and lets go the moment the reader scrolls, taps or
@@ -125,40 +135,114 @@ export default function StatusThread() {
     }
   }, [refresh, id, token])
 
-  // A direct message's thread reads as a chat: every message in the order it
-  // was sent, oldest at the top, newest at the bottom, rather than the
-  // focused post with its ancestors above and its reply tree below. A message
-  // may answer one that went to other people, as when somebody takes a chat to
-  // a group: those are another conversation, with a row of its own in Messages,
-  // and are left out. Posts that are not messages, such as a public one
-  // answered in private, go above the chat.
+  // A direct message opens the chat it is in: every message between the same
+  // people, whichever threads they are in, oldest at the top and newest at the
+  // bottom, rather than the focused post with its ancestors above and its
+  // reply tree below. The thread may hold messages to other people, as when
+  // somebody takes a chat to a group: those are another chat, with a row of its
+  // own in Messages, and are left out. Its posts that are not messages, such as
+  // a public one answered in private, go above the chat.
   const direct = status?.visibility === 'direct'
+  const accountIds = direct
+    ? [...new Set([status.account.id, ...status.mentions.map((m) => m.id)])].join(',')
+    : null
+  const [chat, setChat] = useState<Chat | null>(null)
+  const [chatDone, setChatDone] = useState(false)
+  // Sent from the box below: shown at once, before the server has filed it.
+  const [sent, setSent] = useState<mastodon.v1.Status[]>([])
+  // Goes up with each message sent, for the chat to be asked for again.
+  const [sends, setSends] = useState(0)
+
+  useEffect(() => {
+    setChat(null)
+    setChatDone(false)
+    setSent([])
+  }, [id, token])
+
+  useEffect(() => {
+    if (accountIds === null || !token) return
+    let cancelled = false
+    const load = async () => {
+      let page = await getChatMessages(token, accountIds.split(','))
+      const messages = [...page.items]
+      // As far back as the message the address names, within reason.
+      for (let i = 0; i < 10 && page.next && BigInt(page.next) > BigInt(id); i++) {
+        page = await getChatMessages(token, accountIds.split(','), page.next)
+        messages.push(...page.items)
+      }
+      if (cancelled) return
+      // What was loaded further back stays when a sent message reloads it.
+      setChat((held) =>
+        held && held.messages.length > messages.length
+          ? { messages: byId([...held.messages, ...messages]), next: held.next }
+          : { messages, next: page.next },
+      )
+    }
+    load()
+      // Without it, the thread the message is in is still shown.
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setChatDone(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [accountIds, id, token, sends])
+
+  const [loadingEarlier, setLoadingEarlier] = useState(false)
+  const loadEarlier = async () => {
+    if (!token || !accountIds || !chat?.next || loadingEarlier) return
+    setLoadingEarlier(true)
+    try {
+      const page = await getChatMessages(token, accountIds.split(','), chat.next)
+      // The messages go in above what is being read, which stays where it is.
+      const height = document.documentElement.scrollHeight
+      const top = window.scrollY
+      flushSync(() =>
+        setChat((held) => held && { messages: byId([...held.messages, ...page.items]), next: page.next }),
+      )
+      window.scrollTo({ top: top + document.documentElement.scrollHeight - height, behavior: 'instant' })
+    } catch (e) {
+      toast.error(errorMessage(e))
+    } finally {
+      setLoadingEarlier(false)
+    }
+  }
+
   const { messages, posts } = useMemo(() => {
     if (!direct || !status) return { messages: [], posts: [] }
-    const all = [...(context?.ancestors ?? []), status, ...(context?.descendants ?? [])]
-    all.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    const thread = [...(context?.ancestors ?? []), ...(context?.descendants ?? [])]
     const audience = audienceKey(status)
+    const oldestFirst = (a: mastodon.v1.Status, b: mastodon.v1.Status) =>
+      a.createdAt.localeCompare(b.createdAt)
+    // A chat the reader took off their list has no messages to give, and a
+    // link to one of them still opens its thread.
+    const found = chat?.messages.length ? chat.messages : thread
     return {
-      messages: all.filter((m) => m.visibility === 'direct' && audienceKey(m) === audience),
-      posts: all.filter((m) => m.visibility !== 'direct'),
+      messages: byId([status, ...sent, ...found])
+        .filter((m) => m.visibility === 'direct' && audienceKey(m) === audience)
+        .sort(oldestFirst),
+      posts: thread.filter((m) => m.visibility !== 'direct').sort(oldestFirst),
     }
-  }, [direct, status, context])
+  }, [direct, status, context, chat, sent])
   const latest = messages.at(-1)
   // The message the box at the foot answers, when the reader picked one with
   // a bubble's Reply; otherwise the newest.
   const [answeringId, setAnsweringId] = useState<string | null>(null)
   const answering = messages.find((m) => m.id === answeringId)
 
+  const ready = contextDone && (chatDone || !token)
   useEffect(() => {
-    if (!direct || !contextDone || pin === pinned.current) return
+    if (!direct || !ready || pin === pinned.current) return
     pinned.current = pin
     // The observer, not a dependency on the messages, follows the thread as it
     // grows: rerunning this on every refetch would cut the pin short.
     return pinToBottom()
-  }, [direct, contextDone, pin])
+  }, [direct, ready, pin])
 
   const reloadAndPin = () => {
     load()
+    setSends((n) => n + 1)
     setPin((n) => n + 1)
   }
 
@@ -202,11 +286,22 @@ export default function StatusThread() {
           back="/messages"
         />
 
-        {!contextDone ? (
+        {!ready ? (
           <FeedSkeleton count={3} />
         ) : (
           <>
             {posts.length > 0 && <TimelineStack>{posts.map((s) => render(s))}</TimelineStack>}
+            {chat?.next && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="self-center"
+                disabled={loadingEarlier}
+                onClick={() => void loadEarlier()}
+              >
+                {t({ id: 'eunha.messages.show_earlier', defaultMessage: 'Show earlier messages' })}
+              </Button>
+            )}
             <MessageList
               messages={messages}
               token={token ?? ''}
@@ -235,8 +330,9 @@ export default function StatusThread() {
                   : undefined
               }
               onCancelQuoting={() => setAnsweringId(null)}
-              onPosted={() => {
+              onPosted={(posted) => {
                 setAnsweringId(null)
+                setSent((held) => [...held, posted])
                 reloadAndPin()
               }}
             />

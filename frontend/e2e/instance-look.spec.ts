@@ -88,7 +88,7 @@ async function signIn(page: Page) {
   await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
   await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
   await page.route('**/api/v1/notifications**', (r) => r.fulfill({ json: [] }))
-  await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
 }
 
 // The picture is a fixed layer of its own behind the page.

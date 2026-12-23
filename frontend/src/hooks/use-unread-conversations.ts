@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
-import { CONVERSATIONS_CHANGED, getUnreadConversationCount } from '../api.ts'
+import { CONVERSATIONS_CHANGED, getUnreadChatCount } from '../api.ts'
 import { sharedRequest } from '../lib/shared-request.ts'
 
 const POLL_MS = 60_000
@@ -10,11 +10,11 @@ let cachedCount: { token: string; count: number } | null = null
 const countRequest = sharedRequest<number>(10_000)
 
 /**
- * How many direct-message conversations are unread, for the badge on
+ * How many direct-message chats are unread, for the badge on
  * Messages. The notifications leave direct messages out
  * (`exclude_visibilities[]=direct`), so this is where a new one shows.
  * Asked again on navigation and on a slow timer, and at once when a
- * conversation is read.
+ * chat is read.
  */
 export function useUnreadConversations(token: string | null): number {
   const pathname = useLocation().pathname
@@ -33,7 +33,7 @@ export function useUnreadConversations(token: string | null): number {
     const load = (fresh = false) => {
       const request = ++sequence
       return countRequest
-        .get(token, () => getUnreadConversationCount(token), fresh)
+        .get(token, () => getUnreadChatCount(token), fresh)
         .then((count) => {
           if (cancelled || request !== sequence) return
           cachedCount = { token, count }

@@ -166,7 +166,7 @@ test('announcements are published, reacted to and taken down live', async ({ pag
 test('the advanced layout’s home column has the announcements too', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('eunha:panes', 'on'))
   await page.route('**/api/v1/notifications**', (r) => r.fulfill({ json: [] }))
-  await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
   await setup(page)
   const home = page.locator('.advanced-pane').filter({ hasText: 'Following' })
   const toggle = home.getByRole('button', { name: 'Show announcements' })

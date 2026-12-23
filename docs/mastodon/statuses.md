@@ -141,16 +141,32 @@ other apps, everyone named is mentioned. See [divergences](./divergences.md).
 A new message in the web client has a To field, where people are found by name
 or handle; several make a group. A whole handle that no account here has is
 looked up on its own server. The message goes to those chosen, with their
-handles in front of the text as `only_mention[]` names them, and opens as the
-chat it starts.
+handles in front of the text as `only_mention[]` names them, and opens as
+their chat. When they already have one, the message goes on with it, as an
+answer to its newest message.
 
 The message box in a chat sends it with whom the chat is with, when writing
 and when editing. The box starts each message with their handles, which other
-servers and apps expect, and the client leaves those out of what it shows. A
-chat shows the messages between the same people alone: a reply that takes a
-thread of messages to other people is a conversation of its own, as it is in
-`GET /api/v1/conversations`. Posts in the thread that are not direct messages
-are shown above the chat.
+servers and apps expect, and the client leaves those out of what it shows.
+
+A chat is every direct message between the same people. Mastodon starts a
+conversation with every message that answers nothing, so two people have many,
+and `GET /api/v1/conversations` lists each, as other apps expect. The web client
+uses Eunha's own endpoints, which gather them by whom they are with
+(`account_conversations.participant_account_ids`):
+
+ -  `GET /api/eunha/v1/chats` lists the chats, newest first, each a
+    `Conversation` with the `id` of its newest one, unread if any of them is.
+    `account_ids[]` asks for the chat with exactly those people.
+ -  `GET /api/eunha/v1/chat_messages` is the messages of the chat with exactly
+    `account_ids[]`, newest first.
+ -  `POST /api/eunha/v1/chats/:id/read` and `DELETE /api/eunha/v1/chats/:id`
+    read, or take off the list, every conversation of the chat.
+
+The two lists take `limit` and `max_id`, and page by the `Link` header. A reply
+that takes a thread of messages to other people is in the chat with those
+people. Posts in the thread that are not direct messages are shown above the
+chat. See [divergences](./divergences.md).
 
 A post that replies to nothing but opens with a mention of someone else, such
 as `@alice hello`, is taken for a reply to that account in the timelines, as

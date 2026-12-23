@@ -32,11 +32,11 @@ use crate::{
 // hold several rows for one conversation. Serving `conversation_id` handed the
 // client duplicate ids, and a client that keys rows by id — as every one does —
 // renders and deletes the wrong ones.
-struct ConvRow {
-    id: i64,
-    unread: bool,
-    participant_account_ids: Vec<i64>,
-    last_status_id: Option<i64>,
+pub(crate) struct ConvRow {
+    pub(crate) id: i64,
+    pub(crate) unread: bool,
+    pub(crate) participant_account_ids: Vec<i64>,
+    pub(crate) last_status_id: Option<i64>,
 }
 
 // ── GET /api/v1/conversations ─────────────────────────────────────────────
@@ -357,7 +357,7 @@ async fn build_conversation_response(
 /// viewer's filter matches (`StatusRelationshipsPresenter`), its quote and
 /// its application — the same rendering the timelines use. Every account in
 /// it has `feature_approval.current_user` set for the viewer.
-async fn render_conversations(
+pub(crate) async fn render_conversations(
     state: &AppState,
     viewer: i64,
     rows: &[ConvRow],

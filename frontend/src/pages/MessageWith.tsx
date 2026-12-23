@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
-import { findConversationWith, lookupAccount, markConversationRead } from '../api.ts'
+import { findChatWith, lookupAccount, markChatRead } from '../api.ts'
 import { beginLogin, getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
@@ -15,11 +15,10 @@ import { t } from '@/i18n.tsx'
 import { errorMessage } from '@/lib/utils.ts'
 
 /**
- * `/messages/@acct`: the conversation with one account, where a profile's
- * Message button leads. A conversation the reader already has with that
- * account alone opens as its thread, the chat view the Messages list opens;
- * without one, this is that view with nothing in it yet, and the first
- * message sent moves to the thread it starts.
+ * `/messages/@acct`: the chat with one account, where a profile's Message
+ * button leads. One the reader already has with that account alone opens as
+ * the Messages list opens it; without one, this is that view with nothing in
+ * it yet, and the first message sent moves to the chat it starts.
  */
 export default function MessageWith() {
   const { acct = '' } = useParams()
@@ -45,11 +44,11 @@ export default function MessageWith() {
       .then(async (acc) => {
         if (!active) return
         setAccount(acc)
-        const conversation = await findConversationWith(token, acc.id)
+        const chat = await findChatWith(token, [acc.id])
         if (!active) return
-        const last = conversation?.lastStatus
-        if (conversation && last) {
-          if (conversation.unread) markConversationRead(token, conversation.id).catch(() => {})
+        const last = chat?.lastStatus
+        if (chat && last) {
+          if (chat.unread) markChatRead(token, chat.id).catch(() => {})
           navigate(`/@${last.account.acct}/${last.id}`, { replace: true })
         } else {
           setFresh(true)

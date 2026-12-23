@@ -1,0 +1,221 @@
+//! A member's direct messages as chats: one for each set of people, whichever
+//! threads the messages are in. Mastodon starts a conversation with every
+//! message that answers nothing, so two people have as many conversations as
+//! they have threads; `GET /api/v1/conversations` lists those, for the apps
+//! that expect them, and these gather them:
+//!
+//!  -  `GET /api/eunha/v1/chats`: the chats, newest first, each as a
+//!     `Conversation` whose `id` is that of its newest conversation.
+//!     `account_ids[]` asks for the chat with exactly those people;
+//!  -  `POST /api/eunha/v1/chats/:id/read` and `DELETE /api/eunha/v1/chats/:id`:
+//!     every conversation of the chat that conversation is in;
+//!  -  `GET /api/eunha/v1/chat_messages`: the messages of the chat with
+//!     exactly `account_ids[]`, newest first.
+//!
+//! The member may be among `account_ids[]`, and makes no difference to it: a
+//! chat with nobody else is their notes to themself.
+//!
+//! Mastodon: none
+
+use axum::{
+    extract::Path,
+    http::{HeaderMap, Uri},
+    response::IntoResponse,
+    routing::{get, post},
+    Extension, Json, Router,
+};
+use serde::Deserialize;
+
+use crate::{
+    api::mastodon::{
+        conversations::{push_to_streaming, render_conversations, ConvRow},
+        extractors::{FlexId, FlexIds, Params, RubyInt},
+        feature_approval::hydrate_statuses,
+        link_headers, link_headers_continuing,
+        statuses::permitted_statuses,
+        timelines::build_status_list_with_filters,
+    },
+    error::{AppError, AppResult},
+    middleware::AuthenticatedUser,
+    state::AppState,
+};
+
+pub fn routes() -> Router {
+    Router::new()
+        .route("/api/eunha/v1/chats", get(index))
+        .route("/api/eunha/v1/chats/{id}", axum::routing::delete(remove))
+        .route("/api/eunha/v1/chats/{id}/read", post(read))
+        .route("/api/eunha/v1/chat_messages", get(messages))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ChatParams {
+    account_ids: Option<FlexIds>,
+    max_id: Option<FlexId>,
+    limit: Option<RubyInt>,
+}
+
+impl ChatParams {
+    fn limit(&self, default: i64) -> i64 {
+        self.limit.map_or(default, |l| l.0).clamp(1, 40)
+    }
+}
+
+/// `ids` as `account_conversations.participant_account_ids` keeps them for
+/// `viewer`: in order, each once, without the viewer.
+fn participants(ids: &FlexIds, viewer: i64) -> Vec<i64> {
+    let mut ids: Vec<i64> = ids.0.iter().copied().filter(|&id| id != viewer).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids
+}
+
+/// `GET /api/eunha/v1/chats`
+async fn index(
+    state: AppState,
+    uri: Uri,
+    headers: HeaderMap,
+    Extension(auth): Extension<AuthenticatedUser>,
+    Params(params): Params<ChatParams>,
+) -> AppResult<impl IntoResponse> {
+    auth.require_scope("read:statuses")?;
+    let with = params
+        .account_ids
+        .as_ref()
+        .map(|ids| participants(ids, auth.account_id));
+    let rows = sqlx::query_as!(
+        ConvRow,
+        r#"SELECT (array_agg(id ORDER BY last_status_id DESC NULLS LAST, id DESC))[1] AS "id!",
+                  bool_or(unread) AS "unread!",
+                  participant_account_ids,
+                  max(last_status_id) AS last_status_id
+           FROM account_conversations
+           WHERE account_id = $1
+             AND ($2::bigint[] IS NULL OR participant_account_ids = $2)
+           GROUP BY participant_account_ids
+           HAVING $3::bigint IS NULL OR max(last_status_id) < $3
+           ORDER BY max(last_status_id) DESC NULLS LAST
+           LIMIT $4"#,
+        auth.account_id,
+        with.as_deref(),
+        params.max_id.map(|id| id.0),
+        params.limit(20),
+    )
+    .fetch_all(&state.db)
+    .await?;
+    let chats = render_conversations(&state, auth.account_id, &rows).await?;
+    let cursor = |row: Option<&ConvRow>| row.and_then(|r| r.last_status_id).map(|i| i.to_string());
+    let bounds = cursor(rows.first()).zip(cursor(rows.last()));
+    let bounds = bounds.as_ref().map(|(n, o)| (n.as_str(), o.as_str()));
+    Ok((link_headers(&headers, &uri, bounds), Json(chats)))
+}
+
+/// `GET /api/eunha/v1/chat_messages`. A message the member may not see any
+/// more, such as one from somebody they have blocked since, is left out, so a
+/// page can be short of `limit` with more to come: the `Link` header says.
+async fn messages(
+    state: AppState,
+    uri: Uri,
+    headers: HeaderMap,
+    Extension(auth): Extension<AuthenticatedUser>,
+    Params(params): Params<ChatParams>,
+) -> AppResult<impl IntoResponse> {
+    auth.require_scope("read:statuses")?;
+    let with = params
+        .account_ids
+        .as_ref()
+        .map(|ids| participants(ids, auth.account_id))
+        .unwrap_or_default();
+    let limit = params.limit(40);
+    let ids: Vec<i64> = sqlx::query_scalar!(
+        r#"SELECT DISTINCT status_id AS "status_id!"
+           FROM account_conversations, unnest(status_ids) AS status_id
+           WHERE account_id = $1 AND participant_account_ids = $2
+             AND ($3::bigint IS NULL OR status_id < $3)
+           ORDER BY 1 DESC
+           LIMIT $4"#,
+        auth.account_id,
+        &with,
+        params.max_id.map(|id| id.0),
+        limit,
+    )
+    .fetch_all(&state.db)
+    .await?;
+    let found = permitted_statuses(&state, &ids, Some(auth.account_id)).await?;
+    let mut statuses = build_status_list_with_filters(&state, found, Some(auth.account_id)).await?;
+    hydrate_statuses(&state, auth.account_id, &mut statuses).await;
+    let bounds = ids
+        .first()
+        .zip(ids.last())
+        .map(|(n, o)| (n.to_string(), o.to_string()));
+    let bounds = bounds.as_ref().map(|(n, o)| (n.as_str(), o.as_str()));
+    let more = ids.len() as i64 == limit;
+    let links = link_headers_continuing(&headers, &uri, bounds, more);
+    Ok((links, Json(statuses)))
+}
+
+/// Whom the member's conversation `id` is with.
+async fn chat_of(state: &AppState, id: i64, viewer: i64) -> AppResult<Vec<i64>> {
+    sqlx::query_scalar!(
+        "SELECT participant_account_ids FROM account_conversations WHERE id = $1 AND account_id = $2",
+        id,
+        viewer,
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(AppError::NotFound)
+}
+
+/// `POST /api/eunha/v1/chats/:id/read`
+async fn read(
+    state: AppState,
+    Path(id): Path<i64>,
+    Extension(auth): Extension<AuthenticatedUser>,
+) -> AppResult<Json<serde_json::Value>> {
+    auth.require_scope("write:conversations")?;
+    let with = chat_of(&state, id, auth.account_id).await?;
+    let read = sqlx::query_scalar!(
+        "UPDATE account_conversations SET unread = false
+         WHERE account_id = $1 AND participant_account_ids = $2 AND unread
+         RETURNING id",
+        auth.account_id,
+        &with,
+    )
+    .fetch_all(&state.db)
+    .await?;
+    for row in read {
+        push_to_streaming(&state, row).await;
+    }
+    Ok(Json(serde_json::json!({})))
+}
+
+/// `DELETE /api/eunha/v1/chats/:id`: takes the chat off the member's list, as
+/// `DELETE /api/v1/conversations/:id` takes one conversation. The posts stay.
+async fn remove(
+    state: AppState,
+    Path(id): Path<i64>,
+    Extension(auth): Extension<AuthenticatedUser>,
+) -> AppResult<Json<serde_json::Value>> {
+    auth.require_scope("write:conversations")?;
+    let with = chat_of(&state, id, auth.account_id).await?;
+    sqlx::query!(
+        "DELETE FROM account_conversations
+         WHERE account_id = $1 AND participant_account_ids = $2",
+        auth.account_id,
+        &with,
+    )
+    .execute(&state.db)
+    .await?;
+    Ok(Json(serde_json::json!({})))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_chat_is_named_by_everyone_but_the_viewer() {
+        assert_eq!(participants(&FlexIds(vec![9, 1, 3, 9]), 1), [3, 9]);
+        assert!(participants(&FlexIds(vec![1]), 1).is_empty());
+    }
+}
