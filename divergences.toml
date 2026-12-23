@@ -2248,25 +2248,6 @@ since = "5.0.0-beta.1"
 reviewed_for = "5.0.4"
 
 [[divergence]]
-id = "manifest-colours-are-the-ground"
-kind = "behaviour"
-summary = "The web app manifest's colours are the page's ground, light and dark"
-mastodon = """
-`ManifestSerializer` sets no `theme_color` or `background_color` since \
-5.0.0-rc.3, leaving the colours to the page's `theme-color`."""
-eunha = """
-Sets both to the page's ground in the light theme (`background_color`, else \
-eunha's cream), and `color_scheme_dark` to the same for the dark theme \
-(`background_color_dark`, else navy)."""
-why = """
-Chrome on Android paints an installed app's navigation bar from the \
-manifest's `theme_color` alone, never the page's `theme-color`, so without \
-one the bar stays the system's white or black under eunha's cream or navy."""
-evidence = "tests/integration/surfaces/public_pages.rs"
-since = "5.0.4"
-reviewed_for = "5.0.4"
-
-[[divergence]]
 id = "tag-page-links-its-feed"
 kind = "behaviour"
 summary = "A hashtag page's RSS link names the feed"

@@ -431,9 +431,8 @@ wants to look like itself rather than like every other eunha
     a light one and the dark a dark one. The web client installed as an app
     colours the phone's status bar with the same ground (the page's
     `theme-color`), following the theme the member picked. Android's
-    navigation bar takes it from the manifest instead, which follows the
-    phone's dark mode rather than the member's choice, and which Chrome reads
-    again only when it next updates the installed app.
+    navigation bar keeps the phone's own light or dark colour: Chrome would
+    paint it with one manifest colour in both modes.
  -  `font_family` is `default` (the system's sans-serif), `serif`, `rounded`
     or `mono`. Each names fonts already on the reader's device, so no font
     file is fetched from anyone. A font of your own goes in `custom_css`,
