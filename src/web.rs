@@ -190,10 +190,16 @@ async fn intent(state: &AppState, query: Option<&str>) -> Response {
 
 /// `ManifestsController#show`: `ManifestSerializer`, without Mastodon's
 /// `related_applications`, which would offer an eunha's visitors Mastodon's
-/// apps in place of the page.
+/// apps in place of the page, and with the page's ground as its colours,
+/// which Mastodon 5.0 left out (`manifest-colours-are-the-ground`): Chrome on
+/// Android paints an installed app's navigation bar with `theme_color` alone,
+/// not the page's `theme-color`, and the launch screen with
+/// `background_color`. `color_scheme_dark` gives both for a phone in dark
+/// mode.
 async fn manifest(state: &AppState) -> Response {
     let settings = crate::settings::Snapshot::load(state).await;
     let title = settings.site_title(&state.instance);
+    let (light, dark) = crate::site_look::grounds(&settings);
     let app_icon = crate::site_uploads::find(state, "app_icon")
         .await
         .ok()
@@ -224,6 +230,9 @@ async fn manifest(state: &AppState) -> Response {
         "short_name": title,
         "icons": icons,
         "display": "standalone",
+        "theme_color": light,
+        "background_color": light,
+        "color_scheme_dark": { "theme_color": dark, "background_color": dark },
         "start_url": "/",
         "scope": "/",
         "share_target": {

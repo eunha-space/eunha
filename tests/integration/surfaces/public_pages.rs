@@ -31,10 +31,26 @@ async fn manifest_describes_the_instance() {
         assert_eq!(body["icons"].as_array().unwrap().len(), 9);
         assert_eq!(body["prefer_related_applications"], false);
         assert!(body.get("related_applications").is_none());
-        // 5.0.0-rc.3 leaves the colours to the page's theme.
-        assert!(body.get("theme_color").is_none());
-        assert!(body.get("background_color").is_none());
+        // The page's ground, eunha's cream and navy until the site picks its
+        // own (`manifest-colours-are-the-ground`).
+        assert_eq!(body["theme_color"], "#f8f4eb");
+        assert_eq!(body["background_color"], "#f8f4eb");
+        assert_eq!(body["color_scheme_dark"]["theme_color"], "#00102a");
+        assert_eq!(body["color_scheme_dark"]["background_color"], "#00102a");
     }
+    set_setting(&ctx.db, "background_color", "\"#fafafa\"").await;
+    set_setting(&ctx.db, "background_color_dark", "\"#000000\"").await;
+    let body: Value = ctx
+        .api
+        .get("/manifest.json", None)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(body["theme_color"], "#fafafa");
+    assert_eq!(body["background_color"], "#fafafa");
+    assert_eq!(body["color_scheme_dark"]["theme_color"], "#000000");
+    assert_eq!(body["color_scheme_dark"]["background_color"], "#000000");
 }
 
 #[tokio::test]
