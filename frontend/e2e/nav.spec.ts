@@ -292,6 +292,35 @@ test('signed in, the rail leads with your places and lists your feeds', async ({
   await expect(rail.getByRole('link', { name: 'Scheduled posts' })).toBeVisible()
 })
 
+// A member with no lists or followed hashtags has no Feeds, and is not shown
+// its heading while the answer is on its way either (`empty-feeds-hidden`).
+test('Feeds does not show before it is known to hold anything', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+  let release!: () => void
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/v1/lists', async (r) => {
+    await held
+    await r.fulfill({ json: [] })
+  })
+  await page.route('**/api/v1/followed_tags**', (r) => r.fulfill({ json: [] }))
+  await liveFeedAccess(page, 'public')
+  const asked = page.waitForRequest('**/api/v1/lists')
+  await page.goto('/')
+  await asked
+
+  const rail = page.locator('aside.sidebar-frame')
+  await expect(rail.getByRole('link', { name: 'Home' })).toBeVisible()
+  await expect(rail.getByRole('group', { name: 'Feeds' })).toHaveCount(0)
+  const answered = page.waitForResponse('**/api/v1/lists')
+  release()
+  await answered
+  await expect(rail.getByRole('group', { name: 'Feeds' })).toHaveCount(0)
+})
+
 // With the `trends` setting off there is nothing for Explore to show, so,
 // as in Mastodon's rail, Search takes its place, and no button beside the
 // server's name repeats it.
