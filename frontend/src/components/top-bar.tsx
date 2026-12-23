@@ -699,7 +699,7 @@ function AccountMenuItems({
       {getSavedAccounts().length > 1 && (
         <DropdownMenuItem variant="destructive" onClick={() => requestSignOut('all')}>
           <LogOut />
-          <span>
+          <span className="truncate">
             <FormattedMessage {...messages.signOutAll} />
           </span>
         </DropdownMenuItem>
@@ -710,8 +710,8 @@ function AccountMenuItems({
 
 // The signed-in person at the foot of the rail, as a pill like the rail's
 // rows: avatar, name and `@username`, and up and down arrows that say it
-// opens a menu. The whole card is the menu's button, and the menu floats
-// above it.
+// opens a menu. The whole card is the menu's button, and the panel it
+// stands in grows upward to hold the menu (`.account-menu` in styles.css).
 function AccountCard({
   account,
   server,
@@ -752,9 +752,10 @@ function AccountCard({
         </span>
         <ChevronsUpDown className="text-muted-foreground size-4.5 shrink-0" aria-hidden />
       </DropdownMenuTrigger>
-      {/* As wide as the card and no wider: a minimum of its own would carry it
-          past the rail to the edge of the reading column. */}
-      <DropdownMenuContent side="top" align="start" sideOffset={6} className="account-menu">
+      {/* As wide as the rail, and centred on the card so that what is wider
+          than the card is shared by both sides: from the card's left edge it
+          would reach the reading column. */}
+      <DropdownMenuContent side="top" align="center" sideOffset={8} className="account-menu min-w-56">
         <AccountMenuItems account={account} server={server} onNavigate={onNavigate} />
       </DropdownMenuContent>
     </DropdownMenu>

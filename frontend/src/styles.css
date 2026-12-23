@@ -715,24 +715,70 @@
   margin: -3px 0 0;
 }
 
-/* The account menu grows up out of the account card rather than popping
-   beside its button: it is anchored to the card, as wide as it, and overlaps
-   its top border by a pixel, and while it is open the card squares its top
-   corners and takes the menu's surface. The reveal is a clip from the card
-   edge upward, so the menu reads as the card extending, not as a second box.
-   Unlayered, so it wins over the popup's own zoom and slide utilities. */
+/* The account menu is the account's own panel grown upward, not a box over the
+   rail: it takes the surface the card stands on, and has no shadow, ring or
+   lower edge of its own. Over the instance's background that surface is the
+   rail's lower card, opaque while the menu is open so that the two parts are
+   one colour; without one it is the page, and the menu's top fades into it.
+   What the menu does not cover of the rail blurs behind it, and the theme and
+   language, which it does cover, fade out. Unlayered, so it wins over the
+   popup's own utilities. */
 .account-card {
   transition: background-color 160ms ease-out;
 }
 
-/* The account menu floats just above the rail's card, and unrolls upward out
-   of it; in the drawer it drops below the header's button as menus do. */
+html:not([data-site-background]) .rail-nav,
+html[data-site-background] .rail-nav > *,
+.rail-account > :not(.account-card) {
+  transition:
+    filter 200ms ease-out,
+    opacity 200ms ease-out;
+}
+
+html:not([data-site-background]) .sidebar-frame:has(.account-card[data-menu-open]) .rail-nav,
+html[data-site-background] .sidebar-frame:has(.account-card[data-menu-open]) .rail-nav > * {
+  filter: blur(6px);
+  opacity: 0.4;
+}
+
+.sidebar-frame:has(.account-card[data-menu-open]) .rail-account > :not(.account-card) {
+  opacity: 0;
+}
+
+/* The card stays opaque until the menu has shrunk back into it: turning
+   translucent sooner would show where the two meet. */
+html[data-site-background] .rail-account {
+  transition: background-color 120ms ease-out 160ms;
+}
+
+html[data-site-background] .sidebar-frame:has(.account-card[data-menu-open]) .rail-account {
+  background-color: var(--sidebar);
+  transition: none;
+}
+
 [data-slot='dropdown-menu-content'].account-menu[data-side='top'] {
-  animation: account-menu-extend 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  padding-top: 1.5rem;
+  border-radius: 0;
+  background: linear-gradient(to bottom, transparent, var(--background) 1.5rem);
+  box-shadow: none;
+  animation: account-menu-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html[data-site-background] [data-slot='dropdown-menu-content'].account-menu[data-side='top'] {
+  padding-top: 0.375rem;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--sidebar);
+  animation: account-menu-grow 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 [data-slot='dropdown-menu-content'].account-menu[data-side='top'][data-closed] {
-  animation: account-menu-retract 140ms ease-in forwards;
+  animation: account-menu-out 120ms ease-in forwards;
+}
+
+html[data-site-background] [data-slot='dropdown-menu-content'].account-menu[data-side='top'][data-closed] {
+  animation: account-menu-shrink 160ms ease-in forwards;
 }
 
 /* The menu's rows get room to breathe: the stock 28px rows suit a dense
@@ -755,32 +801,50 @@
   margin-block: 0.375rem;
 }
 
-@keyframes account-menu-extend {
+/* With no panel to see growing, the menu fades in as it rises. */
+@keyframes account-menu-in {
   from {
-    clip-path: inset(100% 0 0 0);
-    opacity: 0.4;
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-    opacity: 1;
+    opacity: 0;
+    transform: translateY(0.75rem);
   }
 }
 
-@keyframes account-menu-retract {
+@keyframes account-menu-out {
+  to {
+    opacity: 0;
+    transform: translateY(0.375rem);
+  }
+}
+
+/* The clip keeps the panel's rounded top as it rises. */
+@keyframes account-menu-grow {
   from {
-    clip-path: inset(0 0 0 0);
-    opacity: 1;
+    clip-path: inset(100% 0 0 round var(--radius-lg) var(--radius-lg) 0 0);
   }
   to {
-    clip-path: inset(100% 0 0 0);
-    opacity: 0.4;
+    clip-path: inset(0 0 0 round var(--radius-lg) var(--radius-lg) 0 0);
+  }
+}
+
+@keyframes account-menu-shrink {
+  from {
+    clip-path: inset(0 0 0 round var(--radius-lg) var(--radius-lg) 0 0);
+  }
+  to {
+    clip-path: inset(100% 0 0 round var(--radius-lg) var(--radius-lg) 0 0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .account-card,
+  html:not([data-site-background]) .rail-nav,
+  html[data-site-background] .rail-nav > *,
+  .rail-account > :not(.account-card),
+  html[data-site-background] .rail-account,
   [data-slot='dropdown-menu-content'].account-menu[data-side='top'],
-  [data-slot='dropdown-menu-content'].account-menu[data-side='top'][data-closed] {
+  [data-slot='dropdown-menu-content'].account-menu[data-side='top'][data-closed],
+  html[data-site-background] [data-slot='dropdown-menu-content'].account-menu[data-side='top'],
+  html[data-site-background] [data-slot='dropdown-menu-content'].account-menu[data-side='top'][data-closed] {
     transition: none;
     animation: none;
   }

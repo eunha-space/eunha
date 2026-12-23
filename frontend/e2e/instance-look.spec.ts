@@ -112,6 +112,18 @@ test('the advanced layout is drawn over the instance’s background', async ({ p
   await expect.poll(() => backgroundImage(page)).toContain('/media/sky.svg')
   await expect(page.locator('.rail-nav')).not.toHaveCSS('border-top-left-radius', '0px')
 
+  // The account's card grows to hold its menu: one surface, one width.
+  const panel = page.locator('.rail-account')
+  await page.locator('.account-card').click()
+  const surface = (el: Element) => getComputedStyle(el).backgroundColor
+  const menu = page.locator('.account-menu')
+  await expect.poll(async () => (await panel.evaluate(surface)) === (await menu.evaluate(surface))).toBe(true)
+  const [menuBox, panelBox] = [(await menu.boundingBox())!, (await panel.boundingBox())!]
+  expect(menuBox.x).toBeCloseTo(panelBox.x, 0)
+  expect(menuBox.width).toBeCloseTo(panelBox.width, 0)
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+
   // A page outside the layout is drawn over it too, its column on a ground
   // of its own.
   await page.locator('aside.sidebar-frame').getByRole('button', { name: 'Account menu' }).click()
