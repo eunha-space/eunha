@@ -3,8 +3,17 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils.ts'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
 import { useRefreshEdge } from '@/lib/refresh.ts'
-import { scrollerOf, scrollToTop } from '@/lib/scroll-to-top.ts'
+import { scrollToTop } from '@/lib/scroll-to-top.ts'
 import { t } from '@/i18n.tsx'
+
+// What the title takes back to the top: the column's own list, which
+// scrolls under the bar, beside it in the column rather than around it.
+function listUnder(header: Element | null): HTMLElement | Window {
+  for (let el = header?.nextElementSibling; el; el = el.nextElementSibling) {
+    if (el instanceof HTMLElement && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el
+  }
+  return window
+}
 
 /**
  * The heading at the top of a column.
@@ -66,7 +75,7 @@ export function ColumnHeader({
         // like it stopped at the padding.
         className="min-w-0 flex-1 cursor-[inherit] truncate text-left text-sm font-semibold"
         title={gripRef ? t({ id: 'eunha.column_header.drag_to_reorder_or_press_space', defaultMessage: 'Drag to reorder, or press Space and use the arrows' }) : undefined}
-        onClick={(event) => scrollToTop(scrollerOf(event.currentTarget) ?? window)}
+        onClick={(event) => scrollToTop(listUnder(event.currentTarget.closest('header')))}
       >
         {title}
       </button>

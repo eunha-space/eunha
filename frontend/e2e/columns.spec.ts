@@ -317,23 +317,23 @@ test('the whole bar shows a cursor that says it can be dragged', async ({ page }
 
 // The bar being a handle must not cost the title its click: pressing on the
 // handle is where a drag begins, and a press that never moves is still a
-// click that scrolls the column back to the top.
+// click that glides the column's list back to the top.
 test('the title still scrolls its column to the top', async ({ page }) => {
   await signedIn(page)
-  await page.addInitScript(() => {
-    ;(window as never as { __scrolled: number }).__scrolled = 0
-    window.scrollTo = () => {
-      ;(window as never as { __scrolled: number }).__scrolled++
-    }
-  })
   await page.goto('/settings/preferences/appearance')
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
 
+  const list = page.locator('.advanced-pane').first().locator(':scope > .overflow-y-auto')
+  await list.evaluate((el) => {
+    const filler = document.createElement('div')
+    filler.style.height = '5000px'
+    el.append(filler)
+    el.scrollTop = 2000
+  })
   await page.locator('.advanced-pane > header > button').first().click()
-  expect(
-    await page.evaluate(() => (window as never as { __scrolled: number }).__scrolled),
-  ).toBe(1)
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(0)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
   await expect(page.locator('.advanced-pane > header > button')).toHaveText([
     'Following',
     'Notifications',
