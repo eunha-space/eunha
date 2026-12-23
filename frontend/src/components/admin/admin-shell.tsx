@@ -218,9 +218,8 @@ function AdminNav() {
           )}
         </nav>
       </SidebarContent>
-      {/* The reading side keeps the theme and the language in its account
-          menu, which this window has none of; here they sit as a visitor's
-          do in the rail. */}
+      {/* The theme and the language, as they sit at the foot of the
+          reading side's rail. */}
       <SidebarFooter className="flex-row items-center gap-2 border-t">
         <ModeToggle />
         <LanguageButton />

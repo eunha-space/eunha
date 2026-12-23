@@ -262,6 +262,12 @@ member's avatar, name and `@username`. The account menu it opens, and the
 accounts in the phone's drawer, show `@username` too, since every account
 there is this server's.
 
+The theme switch (Light, Dark, System) and the language button, which names
+the language the interface is in, stand at the foot of the sidebar, above
+the account card, and at the foot of the phone's drawer, signed in or not, so
+either is one tap away. A visitor's choices are kept in the browser; a
+member's language is saved to the account. Settings offers both too.
+
 Both the drawer, under Settings, and the account menu offer
 **Install app** where the browser can install the web client as an app of
 its own, and not once it is open as one. In Chrome, Edge and Samsung

@@ -9,12 +9,10 @@ import {
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
 import { LOCALES, useLocale, type Locale } from '@/i18n.tsx'
+import { cn } from '@/lib/utils.ts'
 
 const messages = defineMessages({
   language: { id: 'mastodon.admin.statuses.language', defaultMessage: 'Language' },
@@ -46,46 +44,29 @@ function LanguageItems() {
   )
 }
 
-// In the account menu, beside the theme pill: the interface language, which
-// is the account's own and so follows it to other browsers, and its mail.
-export function LanguageSubmenu() {
+// Beside the theme pill at the foot of the rail and the drawer, and as tall:
+// the language it is in, named in itself, so it can be found from any other.
+// Signed out the choice is kept in this browser; signed in it is the
+// account's, and follows it to other browsers and its mail.
+export function LanguageButton({ className }: { className?: string }) {
   const intl = useIntl()
   const { locale } = useLocale()
   const current = LOCALES.find((l) => l.code === locale)?.name
-  return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger>
-        <Languages />
-        <span className="flex-1">
-          {intl.formatMessage(messages.language)}
-        </span>
-        <span className="text-muted-foreground text-xs">{current}</span>
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent>
-        <LanguageItems />
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
-  )
-}
-
-// Signed out, beside the theme pill and as tall: the same choice, kept in
-// this browser.
-export function LanguageButton() {
-  const intl = useIntl()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
           <Button
             variant="outline"
-            size="icon"
-            className="rounded-lg"
+            size="sm"
+            className={cn('h-8 justify-start gap-1.5 rounded-lg px-2.5 text-xs font-normal', className)}
             aria-label={intl.formatMessage(messages.language)}
             title={intl.formatMessage(messages.language)}
           />
         }
       >
-        <Languages />
+        <Languages className="size-4" />
+        <span className="truncate" lang={locale}>{current}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-auto">
         <LanguageItems />

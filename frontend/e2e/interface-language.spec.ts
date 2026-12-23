@@ -34,19 +34,26 @@ async function signIn(page: import('@playwright/test').Page, locale: string | nu
   return saved
 }
 
-test('the account menu switches the interface language and saves it to the account', async ({ page }) => {
+test('signed in, the rail keeps the theme and language in sight and saves the language to the account', async ({ page }) => {
   const saved = await signIn(page, null)
   await page.goto('/')
   const rail = page.locator('aside')
   await expect(rail.getByRole('link', { name: 'Home' })).toBeVisible()
+  await expect(rail.getByRole('group', { name: 'Theme' })).toBeVisible()
+  // Above the account card rather than in its menu.
+  const button = rail.getByRole('button', { name: 'Language' })
+  await expect(button).toHaveText('English')
+  await rail.getByRole('button', { name: 'Account menu' }).click()
+  await expect(page.locator('.account-menu').getByText('Language')).toHaveCount(0)
+  await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'Account menu' }).click()
-  await page.getByRole('menuitem', { name: /Language/ }).click()
+  await button.click()
   await page.getByRole('menuitemradio', { name: '한국어' }).click()
 
   await expect(rail.getByRole('link', { name: '홈' })).toBeVisible()
   await expect(rail.getByRole('link', { name: '북마크' })).toBeVisible()
   await expect(rail.getByRole('button', { name: '새 게시물' })).toBeVisible()
+  await expect(rail.getByRole('button', { name: '언어' })).toHaveText('한국어')
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
   // Its sentences break between words.
   await expect(page.locator('body')).toHaveCSS('word-break', 'keep-all')

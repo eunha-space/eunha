@@ -60,8 +60,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
-import { ModeToggle, ThemeMenuRow } from '@/components/mode-toggle.tsx'
-import { LanguageButton, LanguageSubmenu } from '@/components/language-menu.tsx'
+import { ModeToggle } from '@/components/mode-toggle.tsx'
+import { LanguageButton } from '@/components/language-menu.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useAvailableInvites } from '../hooks/use-available-invites.ts'
 import { useUnreadConversations } from '../hooks/use-unread-conversations.ts'
@@ -689,9 +689,8 @@ function AccountMenuItems({
       <DropdownMenuItem render={<Link to="/settings" onClick={onNavigate} />}>
         <Settings /> <FormattedMessage {...messages.settings} />
       </DropdownMenuItem>
-      <DropdownMenuSeparator />
-      <ThemeMenuRow />
-      <LanguageSubmenu />
+      {/* The theme and the language are not here: they stand above the
+          card that opens this menu, signed in or not (`Preferences`). */}
       <InstallMenuItem />
       <DropdownMenuSeparator />
       <OtherAccounts current={account.id} />
@@ -914,13 +913,14 @@ function SignedOutActions({
   )
 }
 
-// A visitor's theme and language, kept in this browser. Signed in, both are
-// rows of the account menu instead.
-function VisitorPreferences() {
+// The theme and the language, at the foot of the rail and of the drawer
+// whether signed in or not, so either is one tap away. A visitor's are kept in
+// this browser; a member's language is the account's own.
+function Preferences({ className }: { className?: string }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className={cn('preferences flex items-center gap-2', className)}>
       <ModeToggle />
-      <LanguageButton />
+      <LanguageButton className="min-w-0 flex-1" />
     </div>
   )
 }
@@ -1022,13 +1022,14 @@ function DesktopRail({
         {!token && <SignedOutActions registrationsOpen={registrationsOpen} className="mt-5" />}
       </div>
 
-      {/* The account, or a visitor's theme and language, at the foot. Nothing
-          else: About is a row above, and its page links the privacy policy.
-          Signed in before the account has loaded, there is no card at all,
-          rather than an empty one over the background. */}
+      {/* The theme and language at the foot, over the account when signed
+          in. Nothing else: About is a row above, and its page links the
+          privacy policy. Signed in before the account has loaded, there is
+          no card at all, rather than an empty one over the background. */}
       {(token ? account : true) && (
-        <div className="rail-account mt-auto pt-4">
-          {token && account ? <AccountCard account={account} /> : <VisitorPreferences />}
+        <div className="rail-account mt-auto flex flex-col gap-2.5 pt-4">
+          <Preferences />
+          {token && account && <AccountCard account={account} />}
         </div>
       )}
     </aside>
@@ -1049,7 +1050,7 @@ const drawerRow = 'h-11 gap-4 px-3 text-base [&>svg]:size-5'
 const SHORTCUTS = 5
 
 // Whether the drawer is open across a change of language, which remounts it:
-// a visitor's has the language button at its foot.
+// the language button is at its foot.
 let carriedDrawer = false
 
 function MobileDrawer({
@@ -1226,17 +1227,13 @@ function MobileDrawer({
           </div>
         ))}
       </SidebarContent>
-      {(other.length > 0 || !token) && (
-        <SidebarFooter className="bg-muted/50 gap-2 border-t p-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-          {other.length > 0 && section(other, title || undefined)}
-          {!token && (
-            <div className="flex flex-col gap-3 px-2 pb-1">
-              <SignedOutActions registrationsOpen={registrationsOpen} />
-              <VisitorPreferences />
-            </div>
-          )}
-        </SidebarFooter>
-      )}
+      <SidebarFooter className="bg-muted/50 gap-2 border-t p-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+        {other.length > 0 && section(other, title || undefined)}
+        <div className={cn('flex flex-col gap-3 px-2 pb-1', other.length === 0 && 'pt-2')}>
+          {!token && <SignedOutActions registrationsOpen={registrationsOpen} />}
+          <Preferences className="drawer-preferences" />
+        </div>
+      </SidebarFooter>
     </Sidebar>
   )
 }

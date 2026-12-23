@@ -233,6 +233,10 @@ test.describe('the phone navigation', () => {
     await expect(foot).toContainText('Community')
     await expect(foot.getByRole('link', { name: 'About' })).toBeVisible()
     await expect(drawer.locator('[data-slot="sidebar-content"]').getByRole('link', { name: 'About' })).toHaveCount(0)
+    // The theme and the language are at the foot for a member too, one tap
+    // away, as they are for a visitor.
+    await expect(foot.getByRole('group', { name: 'Theme' })).toBeVisible()
+    await expect(foot.getByRole('button', { name: 'Language' })).toHaveText('English')
     // Search leads the places, ruled off from the member above it.
     const places = drawer.locator('[data-slot="sidebar-content"]')
     await expect(places.getByRole('link')).toHaveText(['Search', 'Saved', 'Settings'])
