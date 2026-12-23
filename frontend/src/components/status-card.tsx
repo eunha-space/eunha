@@ -26,7 +26,6 @@ import {
 
 import type { mastodon } from '../masto.ts'
 import {
-  deleteStatus,
   getRelationships,
   getStatus,
   getStatusSource,
@@ -75,14 +74,17 @@ import {
 import { MediaAttachments } from '@/components/media-attachments.tsx'
 import { Poll } from '@/components/poll.tsx'
 import { INTERACTIVE, QuotedStatus } from '@/components/quoted-post.tsx'
+import { useGoBack } from '@/hooks/use-go-back.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { exactTime, RelativeTime } from '@/components/relative-time.tsx'
 import { AnimateEmoji, DisplayName, EmojiText } from '@/components/emoji.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useInteractionDialog, type InteractionIntent } from '@/components/interaction-dialog.tsx'
+import { DeletePostDialog } from '@/components/delete-post-dialog.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { stripQuoteFallback } from '@/lib/content.ts'
+import { useIsDeleted } from '@/lib/deleted-posts.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
 import { boostItemState, quoteItemState } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
@@ -465,7 +467,9 @@ export function StatusCard({
     setExpanded(expandSpoilers || !status.spoilerText)
   }
   const avatar = useAnimatedImage(status.account.avatar, status.account.avatarStatic)
-  const [deleted, setDeleted] = useState(false)
+  const deleted = useIsDeleted(status.id)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const goBack = useGoBack('/')
   const [editing, setEditing] = useState(false)
   const [editText, setEditText] = useState('')
   const [editSpoiler, setEditSpoiler] = useState('')
@@ -595,16 +599,6 @@ export function StatusCard({
       // ignore
     } finally {
       setSaving(false)
-    }
-  }
-
-  const onDelete = async () => {
-    if (!window.confirm(t({ id: 'eunha.status_card.delete_this_post', defaultMessage: 'Delete this post?' }))) return
-    try {
-      await deleteStatus(status.id, token)
-      setDeleted(true)
-    } catch {
-      // ignore
     }
   }
 
@@ -991,7 +985,7 @@ export function StatusCard({
                       </DropdownMenuItem>
                     )}
                     {isOwn && (
-                      <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                      <DropdownMenuItem variant="destructive" onClick={() => setConfirmingDelete(true)}>
                         <Trash2 /> {t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}
                       </DropdownMenuItem>
                     )}
@@ -1263,6 +1257,15 @@ export function StatusCard({
           </div>
         </div>
       </CardContent>
+      {confirmingDelete && (
+        <DeletePostDialog
+          id={status.id}
+          token={token}
+          onClose={() => setConfirmingDelete(false)}
+          // The page is about this post, so nothing is left to read on it.
+          onDeleted={detailed ? goBack : undefined}
+        />
+      )}
       {confirmingBlock && (
         <AlertDialog open onOpenChange={setConfirmingBlock}>
           <AlertDialogContent>

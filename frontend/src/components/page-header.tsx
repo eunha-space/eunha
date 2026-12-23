@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button.tsx'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
 import { cn } from '@/lib/utils.ts'
+import { useGoBack } from '@/hooks/use-go-back.ts'
 import { useRefreshEdge } from '@/lib/refresh.ts'
 import { t } from '@/i18n.tsx'
 
@@ -73,7 +73,7 @@ export function PageTabs({ label, children }: { label?: string; children: ReactN
 }
 
 function BackButton({ fallback }: { fallback: string }) {
-  const navigate = useNavigate()
+  const goBack = useGoBack(fallback)
   const label = t({ id: 'column_back_button.label', defaultMessage: 'Back' })
   return (
     <Button
@@ -81,9 +81,7 @@ function BackButton({ fallback }: { fallback: string }) {
       size="icon-sm"
       aria-label={label}
       title={label}
-      // React Router numbers the entries it pushes; the first page of a visit
-      // is 0, and going back from it would leave the site.
-      onClick={() => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : navigate(fallback))}
+      onClick={goBack}
     >
       <ArrowLeft />
     </Button>

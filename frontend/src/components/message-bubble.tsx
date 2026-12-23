@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { ExternalLink, Flag, MoreHorizontal, Pencil, Reply, Star, Trash2 } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
-import { deleteStatus, getStatusSource, setFavourite, updateStatus } from '../api.ts'
+import { getStatusSource, setFavourite, updateStatus } from '../api.ts'
 import { getMeId } from '../me.ts'
 import { getActiveAccountId } from '../auth.ts'
 import { useReadingPreferences } from '../reading-preferences.ts'
@@ -23,9 +23,11 @@ import { MediaAttachments } from '@/components/media-attachments.tsx'
 import { Poll } from '@/components/poll.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
 import { QuotedStatus } from '@/components/quoted-post.tsx'
+import { DeletePostDialog } from '@/components/delete-post-dialog.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
 import { stripQuoteFallback } from '@/lib/content.ts'
+import { useIsDeleted } from '@/lib/deleted-posts.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { PostContent } from '@/components/post-content.tsx'
@@ -101,7 +103,8 @@ export function MessageBubble({
   onReply: (status: mastodon.v1.Status) => void
 }) {
   const [status, setStatus] = useState(initial)
-  const [deleted, setDeleted] = useState(false)
+  const deleted = useIsDeleted(status.id)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const [reporting, setReporting] = useState(false)
   const { expandSpoilers } = useReadingPreferences()
@@ -174,16 +177,6 @@ export function MessageBubble({
     }
   }
 
-  const remove = async () => {
-    if (!window.confirm(t({ id: 'eunha.status_card.delete_this_post', defaultMessage: 'Delete this post?' }))) return
-    try {
-      await deleteStatus(status.id, token)
-      setDeleted(true)
-    } catch (e) {
-      toast.error(errorMessage(e))
-    }
-  }
-
   const actions = token && (
     <div
       className={cn(
@@ -234,7 +227,7 @@ export function MessageBubble({
             </DropdownMenuItem>
           )}
           {mine && (
-            <DropdownMenuItem variant="destructive" onClick={() => void remove()}>
+            <DropdownMenuItem variant="destructive" onClick={() => setConfirmingDelete(true)}>
               <Trash2 /> {t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}
             </DropdownMenuItem>
           )}
@@ -353,6 +346,9 @@ export function MessageBubble({
         {hasMedia && !hasBody && edited(false)}
       </div>
       {actions}
+      {confirmingDelete && (
+        <DeletePostDialog id={status.id} token={token} onClose={() => setConfirmingDelete(false)} />
+      )}
       {!mine && token && (
         <ReportDialog
           account={status.account}
