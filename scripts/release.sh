@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Releases a commit of main by hand: `mise run release [<commit>]`, the newest
-# commit of main when none is named. eunha space releases one every week
+# commit of main when none is named. Eunha Space releases one every week
 # on its own; this is for a release outside that, such as a security fix.
 #
 # It runs the Tag release workflow (.github/workflows/tag-release.yml), which

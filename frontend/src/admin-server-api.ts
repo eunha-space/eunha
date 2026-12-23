@@ -678,7 +678,7 @@ export function applyModerationSuggestion(
 let hostedProbe: Promise<boolean> | null = null
 
 /**
- * Whether a hosting service (eunha space) runs the instance, which the
+ * Whether a hosting service (Eunha Space) runs the instance, which the
  * Server health endpoint says by answering 404 to anyone signed in. Its
  * administrators are then shown nothing about the server itself. Asked once
  * per page load.

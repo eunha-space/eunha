@@ -102,7 +102,7 @@ async fn test_hosting_provider_credit() {
         config.instance.hosted = true;
         config.instance.disallow_unauthenticated_api_access = true;
         config.instance.hosting_provider = Some(eunha::config::HostingProvider {
-            name: "eunha space".into(),
+            name: "Eunha Space".into(),
             url: Some("https://eunha.space/".into()),
         });
     })
@@ -110,7 +110,7 @@ async fn test_hosting_provider_credit() {
     let body = json_ok(ctx.api.get("/api/eunha/v1/instance", None).await).await;
     assert_eq!(
         body,
-        json!({"hosting_provider": {"name": "eunha space", "url": "https://eunha.space/"}, "background": null})
+        json!({"hosting_provider": {"name": "Eunha Space", "url": "https://eunha.space/"}, "background": null})
     );
 
     // A link that is not a web address is not offered.

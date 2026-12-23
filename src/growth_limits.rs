@@ -38,7 +38,7 @@ impl GrowthLimits {
         if self.allowed(true) {
             Ok(())
         } else {
-            Err(AppError::Unprocessable("This instance is over its media allowance. Its owner can review usage or upgrade the plan on eunha space.".into()))
+            Err(AppError::Unprocessable("This instance is over its media allowance. Its owner can review usage or upgrade the plan on Eunha Space.".into()))
         }
     }
 }

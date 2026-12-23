@@ -1,6 +1,6 @@
 # Releases a commit of main: tags it with the version its Cargo.toml names,
 # moves main on to the next minor version, and starts the workflows a tag
-# starts. eunha space's control plane runs this every week with the
+# starts. Eunha Space's control plane runs this every week with the
 # newest commit its fleet has run long enough without trouble; `mise run
 # release` runs it by hand. See docs/contributing/releasing.md.
 #

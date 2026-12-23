@@ -747,7 +747,7 @@ async fn register_once(
     app: Option<SignUpApp>,
 ) -> Result<Registered, SignupError> {
     if !state.growth_limits.registrations() {
-        return Err(AppError::Unprocessable("Registrations are closed because this instance is over its user allowance. Its owner can review usage or upgrade the plan on eunha space.".into()).into());
+        return Err(AppError::Unprocessable("Registrations are closed because this instance is over its user allowance. Its owner can review usage or upgrade the plan on Eunha Space.".into()).into());
     }
     // `User#invite_code=`: the invite with that code, whatever its state.
     let invite_code = form.invite_code.as_deref().unwrap_or("").trim().to_string();

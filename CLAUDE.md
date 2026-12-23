@@ -143,7 +143,7 @@ Tracking Mastodon:
 Design records and handoff notes:
 
  -  *docs/design/protocol.md*: the ActivityPub extension Eunha designs.
- -  The [hosted tenancy plan] is in eunha space.
+ -  The [hosted tenancy plan] is in Eunha Space.
  -  *docs/design/benchmarking.md*: measurements.
  -  *docs/contributing/next.md*: where to pick the work up.
 

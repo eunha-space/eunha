@@ -522,7 +522,7 @@ pub struct InstanceConfig {
     /// act on none that arrives (docs/mastodon/serving.md).
     #[serde(default)]
     pub disable_followers_synchronization: bool,
-    /// eunha's: the instance is run by a hosting service (eunha space),
+    /// eunha's: the instance is run by a hosting service (Eunha Space),
     /// which keeps its software, machines and lifetime. Its administrators
     /// are then shown nothing about those, which they cannot act on: no
     /// update check or update and end-of-support notices, no Server health
@@ -739,7 +739,7 @@ pub struct DonationCampaignsConfig {
 /// A hosting provider's credit on the About page.
 #[derive(Debug, Clone, Deserialize, serde::Serialize, PartialEq, Eq)]
 pub struct HostingProvider {
-    /// The name shown, as in "Hosted by eunha space".
+    /// The name shown, as in "Hosted by Eunha Space".
     pub name: String,
     /// Where the name links, when it is an `https://` or `http://` address.
     #[serde(default)]

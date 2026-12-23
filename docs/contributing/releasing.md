@@ -5,7 +5,7 @@ A release is one tag, `v<semver>+mastodon.<x.y.z>`, on a commit of `main`. The
 tag starts three workflows: *crates.yml* publishes Eunha to [crates.io],
 *downloads.yml* attaches the executables to a GitHub release, and
 *container.yml* publishes the image. Between releases, `main` ships as the
-`nightly` downloads and the `latest` image, and eunha space deploys every build
+`nightly` downloads and the `latest` image, and Eunha Space deploys every build
 of it.
 
 [crates.io]: https://crates.io/crates/eunha
@@ -33,7 +33,7 @@ given the commit:
 Running the workflow again for a commit already tagged starts the tag's
 workflows again, and a version crates.io has already is skipped.
 
-eunha space runs the workflow on its own (below). To release by hand, for
+Eunha Space runs the workflow on its own (below). To release by hand, for
 instance a security fix that should not wait:
 
 ~~~~ sh
@@ -75,7 +75,7 @@ release's notes, or that `eunha migrate` is all.
 Cadence
 -------
 
-eunha space's control plane releases Eunha [once a week](#automatic-releases),
+Eunha Space's control plane releases Eunha [once a week](#automatic-releases),
 the newest commit its fleet has run long enough without trouble. Outside that:
 
  -  **Within a day** of adopting a Mastodon release that fixes a security
@@ -85,8 +85,8 @@ the newest commit its fleet has run long enough without trouble. Outside that:
 
 ### Automatic releases
 
-eunha space deploys every build of `main` to its runtimes, channel by channel
-(see *docs/releases.md* in eunha space). A commit is *releasable* once its
+Eunha Space deploys every build of `main` to its runtimes, channel by channel
+(see *docs/releases.md* in Eunha Space). A commit is *releasable* once its
 rollout reached every channel a day ago or more, and since then no rollout has
 halted and no runtime has been rolled back, or deployed by hand to an older
 build. A problem the fleet met after a commit was everywhere holds that commit

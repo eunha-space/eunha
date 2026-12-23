@@ -1,7 +1,7 @@
 Hosted instances
 ================
 
-An instance a hosting service runs, as eunha space runs its customers', has
+An instance a hosting service runs, as Eunha Space runs its customers', has
 administrators who look after its members and its moderation, while the host
 looks after its software, its machines and how long it lives. The host says so
 in the instance's configuration:
@@ -47,7 +47,7 @@ under its title, as *Hosted by* its name, linking to its address:
 
 ~~~~ toml
 [instance.hosting_provider]
-name = "eunha space"
+name = "Eunha Space"
 url = "https://eunha.space/"
 ~~~~
 
