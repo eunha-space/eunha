@@ -1197,8 +1197,50 @@ html[data-pull-to-refresh] {
   will-change: transform, opacity;
 }
 
-.pull-to-refresh svg {
+.pull-to-refresh-icon {
+  color: var(--muted-foreground);
   transform: rotate(var(--pull-turn, 0deg));
+  transition: color 150ms ease-out;
+}
+
+/* The ring fills with the pull (`--pull-progress`) from the top round, and is
+   full at the threshold. Its circumference is 2π × 17. */
+.pull-to-refresh-ring {
+  fill: none;
+  stroke-width: 2;
+  transform: rotate(-90deg);
+}
+
+.pull-to-refresh-ring circle:first-child {
+  stroke: var(--border);
+}
+
+.pull-to-refresh-ring circle:last-child {
+  stroke: var(--primary);
+  stroke-dasharray: 106.81px;
+  stroke-dashoffset: calc((1 - var(--pull-progress, 0)) * 106.81px);
+}
+
+/* Ready: letting go now refreshes. The circle fills, and swells once as it
+   does so the moment is felt as well as seen. */
+.pull-to-refresh-circle {
+  transition: background-color 150ms ease-out;
+}
+
+.pull-to-refresh[data-ready] .pull-to-refresh-circle {
+  background-color: var(--primary);
+}
+
+.pull-to-refresh[data-ready] .pull-to-refresh-icon {
+  color: var(--primary-foreground);
+}
+
+.pull-to-refresh[data-stage='pulling'][data-ready] .pull-to-refresh-circle {
+  animation: pull-ready 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes pull-ready {
+  40% { transform: scale(1.15); }
 }
 
 .pull-to-refresh[data-stage='refreshing'] {

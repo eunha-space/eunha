@@ -118,9 +118,49 @@ test('the circle follows the finger, and settles and leaves without a jump', asy
   expect(frames.at(-1)!.opacity).toBeLessThan(0.3)
   // Let go past the threshold, it comes back up to its place by degrees.
   const furthest = Math.max(...frames.map((frame) => frame.y))
-  expect(furthest).toBeGreaterThan(75)
+  expect(furthest).toBeGreaterThan(64)
   expect(frames.some((frame) => frame.y > 51 && frame.y < furthest - 2)).toBe(true)
   expect(frames.at(-1)!.y).toBeCloseTo(50, 0)
+})
+
+test('the circle stops where letting go refreshes, and turns ready there', async ({ page }) => {
+  await signedIn(page, true)
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  const circle = page.locator('.pull-to-refresh')
+  const y = () => circle.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42)
+  const fill = () => circle.evaluate((el) => getComputedStyle(el.querySelector('.pull-to-refresh-circle')!).backgroundColor)
+  const move = (to: number) => page.evaluate((to) => {
+    const touch = (y: number) => new Touch({ identifier: 1, target: document.body, clientX: 195, clientY: y })
+    window.dispatchEvent(new TouchEvent('touchmove', { touches: [touch(to)], changedTouches: [touch(to)] }))
+  }, to)
+  await page.evaluate(() => {
+    const touch = new Touch({ identifier: 1, target: document.body, clientX: 195, clientY: 100 })
+    window.dispatchEvent(new TouchEvent('touchstart', { touches: [touch], changedTouches: [touch] }))
+  })
+
+  // Just short of it: still coming down, the ring not yet full, not ready.
+  await move(100 + 8 + 120)
+  await expect(circle).not.toHaveAttribute('data-ready')
+  const short = await y()
+  expect(short).toBeLessThan(64)
+  const before = await fill()
+
+  // At it: ready, and the circle fills.
+  await move(100 + 8 + 130)
+  await expect(circle).toHaveAttribute('data-ready')
+  await expect.poll(fill).not.toBe(before)
+  const at = await y()
+  expect(at).toBeGreaterThanOrEqual(64)
+
+  // Far past it, the circle has all but stopped.
+  await move(100 + 8 + 600)
+  expect(await y()).toBeLessThanOrEqual(64 + 8)
+  expect(await y() - at).toBeLessThan(10)
+
+  // Back up above it, no longer ready.
+  await move(100 + 8 + 60)
+  await expect(circle).not.toHaveAttribute('data-ready')
 })
 
 test('the list comes down for the circle, and the header stays put', async ({ page }) => {

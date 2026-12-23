@@ -13,10 +13,13 @@ import { cn } from '@/lib/utils.ts'
 
 /** How far, in CSS pixels, the circle must come down to refresh. */
 export const PULL_THRESHOLD = 64
-// The circle nears this and never reaches it: the further the pull, the
-// heavier it gets, rather than stopping dead at an end.
-const PULL_LIMIT = 128
-const RESISTANCE = 0.6
+// How far the finger goes, past the slop, to bring the circle there.
+const PULL_DISTANCE = 128
+// Past the threshold the circle has arrived: it gives no more than this,
+// however much further the finger goes, so where it stops is where letting
+// go refreshes.
+const GIVE = 8
+const GIVE_DISTANCE = 40
 // The gap the list leaves for the circle while it reloads, kept in step with
 // `.pull-gap` in styles.css, and how far down puts the circle in its middle.
 const GAP = 56
@@ -30,7 +33,11 @@ const LEAVE_MS = 220
 // A finger on one of these is not on the list, which is what is pulled.
 const BARS = '.mobile-header, .tab-bar'
 
-const eased = (distance: number) => PULL_LIMIT * (1 - Math.exp((-distance * RESISTANCE) / PULL_LIMIT))
+// Half the finger's way down to the threshold, then all but stopped.
+const eased = (distance: number) =>
+  distance <= PULL_DISTANCE
+    ? (distance * PULL_THRESHOLD) / PULL_DISTANCE
+    : PULL_THRESHOLD + GIVE * (1 - Math.exp(-(distance - PULL_DISTANCE) / GIVE_DISTANCE))
 
 const messages = defineMessages({
   refreshing: { id: 'eunha.pull_to_refresh.refreshing', defaultMessage: 'Refreshing' },
@@ -54,6 +61,7 @@ export function PullToRefresh() {
   const [ready, setReady] = useState(false)
   const [gap, setGap] = useState(false)
   const stageRef = useRef(stage)
+  const readyRef = useRef(false)
   const circle = useRef<HTMLDivElement>(null)
   const pull = useRef(0)
   const phase = useRefreshPhase()
@@ -70,8 +78,10 @@ export function PullToRefresh() {
     // stays in the gap and off the first post.
     const bounce = stageRef.current === 'pulling' && window.scrollY < 0 ? -window.scrollY : Infinity
     circle.current?.style.setProperty('--pull', `${Math.min(pull.current, bounce)}px`)
-    circle.current?.style.setProperty('--pull-progress', `${Math.min(1, pull.current / PULL_THRESHOLD)}`)
-    circle.current?.style.setProperty('--pull-turn', `${(pull.current / PULL_THRESHOLD) * 270}deg`)
+    const progress = Math.min(1, pull.current / PULL_THRESHOLD)
+    circle.current?.style.setProperty('--pull-progress', `${progress}`)
+    // The icon turns as the ring fills, and stops with it.
+    circle.current?.style.setProperty('--pull-turn', `${progress * 270}deg`)
   }
   // The circle's first frame, once it is in the page to be drawn.
   useLayoutEffect(draw, [stage])
@@ -92,6 +102,7 @@ export function PullToRefresh() {
     const leave = () => {
       start = null
       if (stageRef.current !== 'pulling') return
+      readyRef.current = false
       setReady(false)
       go('leaving')
     }
@@ -119,7 +130,12 @@ export function PullToRefresh() {
       }
       // From the end of the slop, so the circle does not start with a jump.
       pull.current = eased(Math.max(0, dy - SLOP))
-      setReady(pull.current >= PULL_THRESHOLD)
+      const nowReady = pull.current >= PULL_THRESHOLD
+      // A tap on Android as it turns ready; an iPhone has no way for a page
+      // to do this.
+      if (nowReady && !readyRef.current) navigator.vibrate?.(8)
+      readyRef.current = nowReady
+      setReady(nowReady)
       draw()
     }
     const onEnd = () => {
@@ -167,6 +183,7 @@ export function PullToRefresh() {
     if (stage !== 'leaving') return
     const timer = window.setTimeout(() => {
       pull.current = 0
+      readyRef.current = false
       setReady(false)
       go('idle')
     }, LEAVE_MS)
@@ -187,12 +204,18 @@ export function PullToRefresh() {
           data-stage={stage}
           data-ready={ready || undefined}
         >
-          <span className="bg-background flex size-9 items-center justify-center rounded-full border shadow-md">
+          <span className="pull-to-refresh-circle bg-background relative flex size-9 items-center justify-center rounded-full shadow-md">
+            {/* A ring round the circle fills as it comes down, and is full
+                where letting go refreshes; then the circle fills too. */}
+            <svg className="pull-to-refresh-ring absolute inset-0 size-full" viewBox="0 0 36 36" aria-hidden>
+              <circle cx="18" cy="18" r="17" />
+              <circle cx="18" cy="18" r="17" />
+            </svg>
             {/* The spin is the wrapper's and the pull's turn the icon's, so the
                 one takes over from wherever the other had got to. It keeps
                 spinning as it goes, rather than snapping back upright. */}
-            <span className={cn('flex', (refreshing || (stage === 'leaving' && ready)) && 'animate-spin')}>
-              <RefreshCw className={cn('text-muted-foreground size-4.5 transition-colors', ready && 'text-primary')} />
+            <span className={cn('relative flex', (refreshing || (stage === 'leaving' && ready)) && 'animate-spin')}>
+              <RefreshCw className="pull-to-refresh-icon size-4.5" />
             </span>
           </span>
         </div>
