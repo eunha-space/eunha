@@ -33,23 +33,24 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3
  * (an iPhone's page is above its top while it springs back from a pull to
  * refresh), it is left alone, and `done` is called at once. A wheel, touch,
  * click or key on the way stops it where it is, and `done` is not called.
+ * `floor` stops it that far down instead, for a page whose list starts there.
  */
-export function scrollToTop(target: HTMLElement | Window = window, done?: () => void) {
+export function scrollToTop(target: HTMLElement | Window = window, done?: () => void, floor = 0) {
   current?.()
   const at = () => (target instanceof Window ? target.scrollY : target.scrollTop)
   const to = (top: number) => target.scrollTo({ top, behavior: 'instant' })
   const from = at()
-  if (from <= 0) {
+  if (from <= floor) {
     done?.()
     return
   }
   if (motionReduced()) {
-    to(0)
+    to(floor)
     done?.()
     return
   }
   const screen = target instanceof Window ? target.innerHeight : target.clientHeight
-  const start = Math.min(from, screen * SCREENS)
+  const start = Math.min(from, floor + screen * SCREENS)
   if (start < from) to(start)
 
   let frame = 0
@@ -68,7 +69,7 @@ export function scrollToTop(target: HTMLElement | Window = window, done?: () => 
       for (const event of TAKEN_OVER) window.addEventListener(event, stop, { capture: true, passive: true })
     }
     const t = Math.min(1, (now - began) / MS)
-    to(Math.round(start * (1 - easeOut(t))))
+    to(Math.round(floor + (start - floor) * (1 - easeOut(t))))
     if (t < 1) {
       frame = requestAnimationFrame(step)
       return

@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { useSwitchMotion } from '@/components/timeline-tabs.tsx'
+import { refreshPage, useRefreshFetch } from '@/lib/refresh.ts'
 import { noteVisit, takeUp, type Arrival } from '@/lib/resume.ts'
 import { cn } from '@/lib/utils.ts'
 import { GridSkeleton, RowsSkeleton } from '@/components/skeletons.tsx'
@@ -88,7 +89,8 @@ export function tabsFloor(mark: HTMLElement | null): number {
  * They go from one to another as the timelines' do (`TimelineTabs`): each is
  * taken up where it was left, in the place of the one before it in the
  * history, and on a phone a finger brings in the one beside it
- * (`TimelinePager`). The row stays under the page's header as the page
+ * (`TimelinePager`). The one already open is fetched again, from the row down.
+ * The row stays under the page's header as the page
  * scrolls, so what the tabs head can change without the page moving.
  */
 export function ProfileTabs({
@@ -115,10 +117,15 @@ export function ProfileTabs({
     featured: t({ id: 'account.featured', defaultMessage: 'Featured' }),
   }
   const go = (event: MouseEvent, view: ProfileView) => {
-    // The tab already open starts over instead.
-    if (view === current || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    event.preventDefault()
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     const to = viewPath(base, view)
+    // From a hashtag or `with_replies`, Activity goes to the profile's own.
+    if (view === current && to !== pathname) return
+    event.preventDefault()
+    if (view === current) {
+      refreshPage(tabsFloor(mark.current))
+      return
+    }
     navigate(to, { replace: true, state: takeUp(to, tabsFloor(mark.current)) satisfies Arrival })
   }
   return (
@@ -454,16 +461,28 @@ export function useFeatured(account: mastodon.v1.Account | null, token?: string)
   const id = account?.id
   const [held, setHeld] = useState<{ of: string; featured: Featured } | null>(null)
   const asked = useRef<string | null>(null)
-  const load = useCallback(() => {
+  // Asked for once per `refresh`; what is shown stays until the answer is in.
+  const load = useCallback((refresh: number) => {
     if (!id) return
     const of = JSON.stringify([id, token])
-    if (asked.current === of) return
-    asked.current = of
+    const ask = JSON.stringify([id, token, refresh])
+    if (asked.current === ask) return
+    asked.current = ask
     void Promise.all([
-      getEndorsements(id, token).catch(() => []),
-      getAccountCollections(id, token).catch(() => []),
+      getEndorsements(id, token).catch(() => null),
+      getAccountCollections(id, token).catch(() => null),
     ]).then(([profiles, collections]) => {
-      if (asked.current === of) setHeld({ of, featured: { profiles, collections } })
+      if (asked.current !== ask) return
+      setHeld((prev) => {
+        const shown = prev?.of === of ? prev.featured : null
+        return {
+          of,
+          featured: {
+            profiles: profiles ?? shown?.profiles ?? [],
+            collections: collections ?? shown?.collections ?? [],
+          },
+        }
+      })
     })
   }, [id, token])
   return { featured: held?.of === JSON.stringify([id, token]) ? held.featured : null, load }
@@ -478,7 +497,8 @@ export function FeaturedPane({
   load,
   isSelf,
 }: ReturnType<typeof useFeatured> & { isSelf: boolean }) {
-  useEffect(load, [load])
+  const refresh = useRefreshFetch()
+  useEffect(() => load(refresh), [load, refresh])
   if (featured === null) return <RowsSkeleton count={2} />
   const { profiles, collections } = featured
 

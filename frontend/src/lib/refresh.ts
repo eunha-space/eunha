@@ -85,12 +85,13 @@ function track(started: number, mine: number) {
   window.setTimeout(finish, MAX_MS)
 }
 
-export function refreshPage() {
+/** `floor`: how far down the page its list starts, if not at the top (a profile's tabs). */
+export function refreshPage(floor = 0) {
   const mine = ++run
   // Glides up while the page loads again. Not when already there: pulled
   // down (`PullToRefresh`), an iPhone's page is above its top, and a scroll
   // would cut short its spring back (`scrollToTop` leaves it).
-  scrollToTop()
+  scrollToTop(window, undefined, floor)
   set(feeds > 0
     ? { fetch: state.fetch + 1, phase: 'active', reason: 'refresh' }
     : { key: state.key + 1, phase: 'active', reason: 'refresh' })

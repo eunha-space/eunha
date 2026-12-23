@@ -248,3 +248,34 @@ test('an account hiding its media and featured tabs has no tab bar', async ({ pa
   await expect(page.getByText('an ordinary post')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Profile' })).toHaveCount(0)
 })
+
+// The tab already open does what a timeline's does (`refresh.spec.ts`), and
+// goes no further up than the row of tabs.
+for (const { path, name, api } of [
+  { path: '/@carol', name: 'Activity', api: 'statuses' },
+  { path: '/@carol/media', name: 'Media', api: 'statuses' },
+  { path: '/@carol/featured', name: 'Featured', api: 'endorsements' },
+]) {
+  test(`clicking ${name} on ${name} fetches it again in place`, async ({ page }) => {
+    // Short, so that every tab has somewhere to scroll.
+    await page.setViewportSize({ width: 1200, height: 300 })
+    await stub(page)
+    await page.goto(path)
+    const nav = page.getByRole('navigation', { name: 'Profile' })
+    const tab = nav.getByRole('link', { name, exact: true })
+    await expect(tab).toHaveAttribute('aria-current', 'page')
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
+    const row = await nav.elementHandle()
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    const again = page.waitForRequest((r) => r.url().includes(`/api/v1/accounts/7/${api}`))
+    await tab.click()
+    await again
+    await expect(page.getByRole('progressbar', { name: 'Refreshing' })).toBeVisible()
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
+    // The page is the same one, still down at its tabs.
+    expect(await row!.evaluate((el) => el.isConnected)).toBe(true)
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+    await expect(page).toHaveURL((url) => url.pathname === path)
+  })
+}
