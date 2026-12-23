@@ -166,7 +166,7 @@ pub async fn post_status(
         // `scheduled_options`: the options as the controller passed them —
         // so a spoiler never given stays `null` — and the publishing worker
         // promotes a lone spoiler to the text as posting now would.
-        let params = serde_json::json!({
+        let mut params = serde_json::json!({
             "text": form.status,
             "visibility": form.visibility,
             "spoiler_text": form.spoiler_text,
@@ -192,6 +192,9 @@ pub async fn post_status(
             "idempotency": null,
             "with_rate_limit": false,
         });
+        if let Some(only) = &form.only_mention {
+            params["only_mention"] = serde_json::json!(only);
+        }
         // `scheduled_statuses.create!(media_attachments: @media, …)` in one
         // transaction: the uploads are the scheduled status's until it is
         // published, and `REST::ScheduledStatusSerializer` shows them.
@@ -422,8 +425,9 @@ pub(crate) async fn process_status(
 
     let hashtags = extract_hashtags(&text);
     let mention_handles = extract_mention_handles(&text);
-    let resolved =
+    let mut resolved =
         resolve_mention_accounts(&state, &mention_handles, &state.instance.local_domain).await;
+    keep_mentions(&mut resolved, form.only_mention.as_deref());
 
     // Safeguard: if the caller passed allowed_mentions, reject the post if any resolved
     // mentions are not in that list (mirrors Mastodon's PostStatusService#safeguard_mentions!).

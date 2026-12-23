@@ -78,6 +78,79 @@ async fn test_conversations_lifecycle() {
         .any(|c| c["id"].as_str() == Some(conv_id.as_str())));
 }
 
+/// `only_mention`: a handle of anyone it leaves out is only text, when the
+/// message is posted and when it is edited, so they are neither sent it nor
+/// made part of the conversation.
+#[tokio::test]
+async fn test_only_mention_keeps_others_out_of_a_conversation() {
+    let ctx = TestContext::new("conv-only-mention").await;
+    accept_private_mentions(&ctx).await;
+    let (_, carol_token) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
+    let conversations = |token: String| {
+        let api = &ctx.api;
+        async move {
+            let rows: Vec<Value> = api
+                .get("/api/v1/conversations", Some(&token))
+                .await
+                .json()
+                .await
+                .unwrap();
+            rows
+        }
+    };
+
+    let resp = ctx
+        .api
+        .post_json(
+            "/api/v1/statuses",
+            Some(&ctx.alice_token),
+            &json!({
+                "status": "@bob did you ask @carol?",
+                "visibility": "direct",
+                "only_mention": [ctx.bob_id],
+            }),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let posted: Value = resp.json().await.unwrap();
+    let id = posted["id"].as_str().unwrap().to_owned();
+    let mentioned = |status: &Value| -> Vec<String> {
+        status["mentions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(mentioned(&posted), [ctx.bob_id.clone()]);
+
+    let resp = ctx
+        .api
+        .put_json(
+            &format!("/api/v1/statuses/{id}"),
+            Some(&ctx.alice_token),
+            &json!({
+                "status": "@bob did you ask @carol yet?",
+                "only_mention": [ctx.bob_id],
+            }),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(mentioned(&resp.json().await.unwrap()), [ctx.bob_id.clone()]);
+
+    let theirs = conversations(ctx.alice_token.clone()).await;
+    assert_eq!(theirs.len(), 1);
+    assert_eq!(theirs[0]["accounts"].as_array().unwrap().len(), 1);
+    assert_eq!(conversations(ctx.bob_token.clone()).await.len(), 1);
+    assert!(conversations(carol_token.clone()).await.is_empty());
+    let resp = ctx
+        .api
+        .get(&format!("/api/v1/statuses/{id}"), Some(&carol_token))
+        .await;
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+}
+
 /// GET /api/v1/conversations respects limit parameter.
 #[tokio::test]
 async fn test_conversations_limit_param() {

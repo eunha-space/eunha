@@ -986,6 +986,7 @@ async fn publish_one(
         poll,
         scheduled_at: None,
         allowed_mentions: ids("allowed_mentions"),
+        only_mention: ids("only_mention"),
     };
 
     // `PostStatusService#validate_media!` over the scheduled status's own

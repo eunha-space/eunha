@@ -94,6 +94,9 @@ pub struct EditStatusForm {
     /// status_params[:quote_approval_policy].present?`
     #[serde(default, deserialize_with = "rails::opt_string")]
     pub quote_approval_policy: Option<String>,
+    /// As in [`PostStatusForm::only_mention`].
+    #[serde(default, deserialize_with = "rails::opt_strings")]
+    pub only_mention: Option<Vec<String>>,
 }
 
 fn double_option<'de, D>(de: D) -> Result<Option<Option<PollForm>>, D::Error>
@@ -305,7 +308,8 @@ pub async fn edit_status(
     crate::rate_limit::record(&state, auth.account_id, crate::rate_limit::STATUSES).await?;
     let hashtags = extract_hashtags(&new_text);
     let mention_handles = extract_mention_handles(&new_text);
-    let resolved = resolve_mention_accounts(&state, &mention_handles, &instance_domain).await;
+    let mut resolved = resolve_mention_accounts(&state, &mention_handles, &instance_domain).await;
+    keep_mentions(&mut resolved, form.only_mention.as_deref());
 
     // `Status.transaction do create_previous_edit! … create_edit! end`: the
     // original goes into the history first if the post has none, then the

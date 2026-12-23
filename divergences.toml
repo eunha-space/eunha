@@ -4012,3 +4012,23 @@ as one entry."""
 evidence = "tests/integration/c2s/timelines.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "only-mention-parameter"
+kind = "addition"
+summary = "Naming someone in a chat does not add them to it"
+mastodon = """
+A direct message goes to everyone its text names, so naming a third person in \
+a conversation between two sends it to them. `allowed_mentions` can only \
+refuse such a post."""
+eunha = """
+`POST /api/v1/statuses` and `PUT /api/v1/statuses/:id` take `only_mention[]`, \
+the ids of the accounts to mention; anyone else the text names is plain text. \
+The web client's message box sends whom the chat is with. Without it, as from \
+other apps, mentions are Mastodon's."""
+why = """
+In a chat, naming someone is talking about them. Sending them the message \
+shows them words that were not meant for them, and cannot be taken back."""
+evidence = "tests/integration/c2s/conversations.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

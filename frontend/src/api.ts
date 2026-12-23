@@ -132,6 +132,9 @@ export function postStatus(
     language?: string
     poll?: { options: string[]; expiresIn: number; multiple: boolean }
     quoteApprovalPolicy?: QuotePolicy
+    // The ids of the accounts to mention; a handle of anyone else in the text
+    // is only text. Without it, everyone the text names is mentioned.
+    onlyMention?: string[]
   },
 ): Promise<mastodon.v1.Status> {
   const { mediaIds, poll, ...post } = params
@@ -612,9 +615,11 @@ export function getStatusSource(
   return restClient(token).v1.statuses.$select(id).source.fetch()
 }
 
+// An edit says what the post now is, whole: attachments left out of `mediaIds`
+// are taken off it.
 export function updateStatus(
   id: string,
-  params: { status: string; spoilerText?: string; language?: string },
+  params: { status: string; spoilerText?: string; mediaIds: string[]; onlyMention?: string[] },
   token: string,
 ): Promise<mastodon.v1.Status> {
   return restClient(token).v1.statuses.$select(id).update(params)

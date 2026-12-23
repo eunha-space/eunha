@@ -21,9 +21,10 @@ const MAX_ATTACHMENTS = 4
  * A message goes to whom it mentions, so each one is sent with the handles of
  * the message it answers in front, as a reply from the composer starts — but
  * they are not shown here, where they would only repeat the thread's header,
- * just as the bubbles leave them off. It is always a direct message, and it
- * answers `replyTo`: the newest message, unless the reader picked another
- * with a bubble's Reply. With `to` in its place, there is nothing to answer
+ * just as the bubbles leave them off. Naming anyone else in the message does
+ * not send it to them: the chat stays between the people it is with. It is
+ * always a direct message, and it answers `replyTo`: the newest message,
+ * unless the reader picked another with a bubble's Reply. With `to` in its place, there is nothing to answer
  * yet: the message starts a conversation with that account.
  *
  * What a post can carry beyond words and media — a content warning, a poll,
@@ -79,6 +80,9 @@ export function MessageComposer({
   const mentions = replyTo
     ? statusToTextMentions(replyTo, getMeId())
     : to ? `@${to.acct} ` : ''
+  const recipients = replyTo
+    ? [replyTo.account.id, ...replyTo.mentions.map((m) => m.id)].filter((id) => id !== getMeId())
+    : to ? [to.id] : []
   const limits = getCachedInstance()?.configuration?.statuses
   const maxLength = limits?.maxCharacters ?? 500
   const length = countPostCharacters(mentions + text, '', limits?.charactersReservedPerUrl)
@@ -96,6 +100,7 @@ export function MessageComposer({
         mediaIds: attachments.map((a) => a.id),
         language,
         quoteApprovalPolicy: 'nobody',
+        onlyMention: recipients,
       })
       setText('')
       setAttachments([])

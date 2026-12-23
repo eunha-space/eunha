@@ -11,10 +11,9 @@ import { PageHeader } from '@/components/page-header.tsx'
 import { AnimateEmoji, EmojiText, type EmojiList } from '@/components/emoji.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
-import { excerpt, isOneConversation, MessageList, readerId } from '@/components/message-bubble.tsx'
+import { audienceKey, excerpt, MessageList, readerId } from '@/components/message-bubble.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
-import { Users } from 'lucide-react'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
@@ -128,12 +127,21 @@ export default function StatusThread() {
 
   // A direct message's thread reads as a chat: every message in the order it
   // was sent, oldest at the top, newest at the bottom, rather than the
-  // focused post with its ancestors above and its reply tree below.
+  // focused post with its ancestors above and its reply tree below. A message
+  // may answer one that went to other people, as when somebody takes a chat to
+  // a group: those are another conversation, with a row of its own in Messages,
+  // and are left out. Posts that are not messages, such as a public one
+  // answered in private, go above the chat.
   const direct = status?.visibility === 'direct'
-  const messages = useMemo(() => {
-    if (!direct || !status) return []
+  const { messages, posts } = useMemo(() => {
+    if (!direct || !status) return { messages: [], posts: [] }
     const all = [...(context?.ancestors ?? []), status, ...(context?.descendants ?? [])]
-    return all.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    all.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    const audience = audienceKey(status)
+    return {
+      messages: all.filter((m) => m.visibility === 'direct' && audienceKey(m) === audience),
+      posts: all.filter((m) => m.visibility !== 'direct'),
+    }
   }, [direct, status, context])
   const latest = messages.at(-1)
   // The message the box at the foot answers, when the reader picked one with
@@ -198,37 +206,13 @@ export default function StatusThread() {
           <FeedSkeleton count={3} />
         ) : (
           <>
-            {isOneConversation(messages) ? (
-              <MessageList
-                messages={messages}
-                token={token ?? ''}
-                focusedId={status.id}
-                onReply={(replyTo) => setAnsweringId(replyTo.id === latest?.id ? null : replyTo.id)}
-              />
-            ) : (
-              <>
-                {/* Mastodon has no group: each post goes to the people it
-                    mentions. Once that changes partway, a chat would claim
-                    everyone saw everything, so the thread is shown as posts,
-                    each with its own audience. */}
-                <p className="text-muted-foreground mb-2 flex items-start gap-1.5 text-xs">
-                  <Users className="mt-0.5 size-3.5 shrink-0" />
-                  {t({ id: 'eunha.messages.audience_changes', defaultMessage: 'Not everyone here was sent every message, so this thread is shown as posts.' })}
-                </p>
-                <TimelineStack>
-                  {messages.map((s) => (
-                    <div
-                      key={s.id}
-                      // The post the link pointed at keeps its highlight only
-                      // when it is not simply the newest.
-                      className={cn(s.id === status.id && s.id !== latest?.id && 'bg-primary/5')}
-                    >
-                      {render(s)}
-                    </div>
-                  ))}
-                </TimelineStack>
-              </>
-            )}
+            {posts.length > 0 && <TimelineStack>{posts.map((s) => render(s))}</TimelineStack>}
+            <MessageList
+              messages={messages}
+              token={token ?? ''}
+              focusedId={status.id}
+              onReply={(replyTo) => setAnsweringId(replyTo.id === latest?.id ? null : replyTo.id)}
+            />
           </>
         )}
 
@@ -247,7 +231,7 @@ export default function StatusThread() {
                       ? t({ id: 'eunha.messages.you', defaultMessage: 'You' })
                       : answering.account.displayName || answering.account.username) +
                     ': ' +
-                    excerpt(answering.content)
+                    excerpt(answering)
                   : undefined
               }
               onCancelQuoting={() => setAnsweringId(null)}

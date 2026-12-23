@@ -38,8 +38,8 @@ export const readerId = () => getMeId() ?? getActiveAccountId()
 // A private mention opens with the handles of everyone it goes to, which in a
 // chat bubble only repeats the header. The mentions at the very start of the
 // first paragraph come off; one in the middle of a sentence is part of what
-// was said, and stays. A message that is nothing but mentions keeps them,
-// rather than becoming an empty bubble.
+// was said, and stays. A message that is nothing but mentions comes back
+// empty.
 export function stripLeadingMentions(html: string): string {
   const root = document.createElement('div')
   root.innerHTML = html
@@ -65,8 +65,18 @@ export function stripLeadingMentions(html: string): string {
     first.firstChild.textContent = first.firstChild.textContent!.replace(/^\s+/, '')
   }
   if (!first.textContent?.trim() && !first.querySelector('img')) first.remove()
-  if (!root.textContent?.trim() && !root.querySelector('img')) return html
+  if (!root.textContent?.trim() && !root.querySelector('img')) return ''
   return root.innerHTML
+}
+
+// What a message says. The handles it opens with are how it is addressed, not
+// words, so a picture sent alone says nothing. Only a message with nothing at
+// all beside its handles shows them, rather than being an empty bubble.
+function messageContent(status: mastodon.v1.Status): string {
+  const html = status.quote ? stripQuoteFallback(status.content) : status.content
+  const alone =
+    status.mediaAttachments.length === 0 && !status.poll && !status.quote && !status.spoilerText
+  return stripLeadingMentions(html) || (alone ? html : '')
 }
 
 /**
@@ -111,7 +121,7 @@ export function MessageBubble({
   const mine = !!token && status.account.id === readerId()
   const remoteUrl = status.account.acct.includes('@') ? status.url : null
   const threadPath = `/@${status.account.acct}/${status.id}`
-  const content = stripLeadingMentions(status.quote ? stripQuoteFallback(status.content) : status.content)
+  const content = messageContent(status)
   const hasText = !!content.replace(/<[^>]*>/g, '').trim()
 
   const favourite = async () => {
@@ -127,8 +137,8 @@ export function MessageBubble({
   }
 
   // Edits the source text, leading mentions included: they are who the
-  // message goes to, and dropping one would drop that person. Media and the
-  // poll are left alone — an edit that names neither keeps both.
+  // message goes to, and dropping one would drop that person. Naming anyone
+  // else does not send it to them.
   const startEdit = async () => {
     try {
       const src = await getStatusSource(status.id, token)
@@ -146,7 +156,12 @@ export function MessageBubble({
     try {
       const updated = await updateStatus(
         status.id,
-        { status: editText, spoilerText: editSpoiler },
+        {
+          status: editText,
+          spoilerText: editSpoiler,
+          mediaIds: status.mediaAttachments.map((m) => m.id),
+          onlyMention: status.mentions.map((m) => m.id),
+        },
         token,
       )
       setStatus(updated)
@@ -351,19 +366,16 @@ export function MessageBubble({
   )
 }
 
-// Who a private mention goes to: its author and everyone it mentions. A
-// thread reads as one conversation only while every message in it goes to
-// the same people — Mastodon has no group to belong to, and a reply that
-// leaves a mention out leaves that person out of the reply.
+// Whom a message is between, apart from the reader: its author and everyone it
+// mentions, as the server tells one conversation from another
+// (`participant_account_ids`). Mastodon has no group to belong to: messages to
+// different people are different conversations, though one answers the other.
 export function audienceKey(status: mastodon.v1.Status): string {
-  return [...new Set([status.account.id, ...status.mentions.map((m) => m.id)])].sort().join(',')
-}
-
-export function isOneConversation(messages: mastodon.v1.Status[]): boolean {
-  return (
-    messages.length > 0 &&
-    messages.every((m) => m.visibility === 'direct' && audienceKey(m) === audienceKey(messages[0]!))
-  )
+  const me = readerId()
+  return [...new Set([status.account.id, ...status.mentions.map((m) => m.id)])]
+    .filter((id) => id !== me)
+    .sort()
+    .join(',')
 }
 
 function SenderAvatar({ account }: { account: mastodon.v1.Account }) {
@@ -402,17 +414,21 @@ const timeLabel = (iso: string) =>
 // one name above and one avatar and time below, as chat windows draw them.
 const RUN_GAP_MS = 5 * 60_000
 
-export function excerpt(html: string): string {
+/** A message in one line of plain text; one that is only media, by its description. */
+export function excerpt(status: mastodon.v1.Status): string {
   const el = document.createElement('div')
-  el.innerHTML = stripLeadingMentions(html)
-  return (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+  el.innerHTML = messageContent(status)
+  const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+  if (text || status.spoilerText) return text || status.spoilerText
+  const media = status.mediaAttachments[0]
+  if (!media) return ''
+  return media.description || t({ id: 'eunha.media_attachments.attachment', defaultMessage: 'Attachment' })
 }
 
 /**
  * A private-mention thread as a chat: oldest at the top, runs of bubbles by
- * sender, a line where the day changes. Only for a thread
- * `isOneConversation` accepts; one whose audience changes partway is drawn
- * as posts instead, because bubbles would claim a room nobody is in.
+ * sender, a line where the day changes. Every message must be between the same
+ * people (`audienceKey`), because bubbles claim that everyone saw them all.
  */
 export function MessageList({
   messages,
@@ -427,7 +443,7 @@ export function MessageList({
 }) {
   const me = readerId()
   // Names above runs only help when more than one other person talks.
-  const group = new Set(audienceKey(messages[0]!).split(',')).size > 2
+  const group = audienceKey(messages[0]!).includes(',')
   const byId = new Map(messages.map((m) => [m.id, m]))
 
   return (
@@ -471,7 +487,7 @@ export function MessageList({
                 <span className="truncate">
                   {(repliedTo.account.id === me
                     ? t({ id: 'eunha.messages.you', defaultMessage: 'You' })
-                    : repliedTo.account.displayName || repliedTo.account.username) + ': ' + excerpt(repliedTo.content)}
+                    : repliedTo.account.displayName || repliedTo.account.username) + ': ' + excerpt(repliedTo)}
                 </span>
               </p>
             )}

@@ -213,24 +213,107 @@ test('a message thread with one audience is drawn as chat bubbles', async ({ pag
   await expect(page.getByRole('link', { name: 'Bob' })).toHaveCount(1)
 })
 
-// Mastodon has no group: each post goes to whom it mentions. Once that
-// changes partway, bubbles would claim everyone saw everything.
-test('a thread whose audience changes is shown as posts', async ({ page }) => {
+// Mastodon has no group: each post goes to whom it mentions. When somebody
+// answers a chat to other people, that is another conversation, and neither
+// shows the other's messages, though they are one thread of replies.
+test('a chat and a group that grew out of it stay apart', async ({ page }) => {
   await signedIn(page)
   const carol = account('4', 'carol', 'Carol')
   const thread = [
-    { ...status('1', 'to both', 'direct', me), created_at: '2026-01-01T09:00:00.000Z', mentions: [mention(bob), mention(carol)] },
-    { ...status('2', 'only to alice', 'direct', bob), created_at: '2026-01-01T09:01:00.000Z', mentions: [mention(me)] },
+    { ...status('1', 'just between us', 'direct', bob), created_at: '2026-01-01T09:00:00.000Z', mentions: [mention(me)] },
+    { ...status('2', 'carol, join us', 'direct', me), created_at: '2026-01-01T09:01:00.000Z', in_reply_to_id: '1', mentions: [mention(bob), mention(carol)] },
+    { ...status('3', 'hello both', 'direct', carol), created_at: '2026-01-01T09:02:00.000Z', in_reply_to_id: '2', mentions: [mention(me), mention(bob)] },
   ]
-  await page.route('**/api/v1/statuses/2/context', (r) =>
-    r.fulfill({ json: { ancestors: thread.slice(0, 1), descendants: [] } }),
-  )
-  await page.route('**/api/v1/statuses/2', (r) => r.fulfill({ json: thread[1] }))
+  for (const [i, s] of thread.entries()) {
+    await page.route(`**/api/v1/statuses/${s.id}/context`, (r) =>
+      r.fulfill({ json: { ancestors: thread.slice(0, i), descendants: thread.slice(i + 1) } }),
+    )
+    await page.route(`**/api/v1/statuses/${s.id}`, (r) => r.fulfill({ json: s }))
+  }
+  const sent: Record<string, unknown>[] = []
+  await page.route('**/api/v1/statuses', async (r) => {
+    sent.push(r.request().postDataJSON())
+    await r.fulfill({ json: { ...status('9', 'x', 'direct', me), mentions: [mention(bob)] } })
+  })
+
+  await page.goto('/@bob/1')
+  await expect(page.getByRole('heading', { name: 'Bob', exact: true })).toBeVisible()
+  await expect(page.locator('[data-message]')).toHaveText(['just between us'])
+  // The box answers the chat's newest message, not the group's.
+  const box = page.getByRole('textbox', { name: 'Write a message' })
+  await box.fill('still us')
+  await box.press('Enter')
+  await expect.poll(() => sent.length).toBe(1)
+  expect(sent[0]).toMatchObject({ status: '@bob still us', in_reply_to_id: '1', only_mention: ['3'] })
+
+  await page.goto('/@carol/3')
+  await expect(page.locator('[data-message]')).toHaveText(['carol, join us', 'hello both'])
+})
+
+// A post answered in private is not one of the chat's messages, but it is
+// what the chat is about.
+test('a public post answered in private is shown above the chat', async ({ page }) => {
+  await signedIn(page)
+  const post = { ...status('1', 'a public post', 'public', bob), created_at: '2026-01-01T09:00:00.000Z' }
+  const answer = { ...status('2', 'a private answer', 'direct', me), created_at: '2026-01-01T09:01:00.000Z', in_reply_to_id: '1', mentions: [mention(bob)] }
+  await page.route('**/api/v1/statuses/2/context', (r) => r.fulfill({ json: { ancestors: [post], descendants: [] } }))
+  await page.route('**/api/v1/statuses/2', (r) => r.fulfill({ json: answer }))
+
+  await page.goto('/@alice/2')
+  await expect(page.getByText('a public post')).toBeVisible()
+  await expect(page.locator('[data-message]')).toHaveText(['a private answer'])
+})
+
+// Naming somebody in a chat is talking about them: the message still goes only
+// to whom the chat is with.
+test('naming someone in a chat does not add them to it', async ({ page }) => {
+  await signedIn(page)
+  const last = { ...status('2', 'lunch?', 'direct', bob), mentions: [mention(me)] }
+  await page.route('**/api/v1/statuses/2/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
+  await page.route('**/api/v1/statuses/2', (r) => r.fulfill({ json: last }))
+  let sent: Record<string, unknown> | undefined
+  await page.route('**/api/v1/statuses', async (r) => {
+    sent = r.request().postDataJSON()
+    await r.fulfill({ json: { ...status('9', 'x', 'direct', me), mentions: [mention(bob)] } })
+  })
 
   await page.goto('/@bob/2')
-  await expect(page.getByText(/shown as posts/)).toBeVisible()
-  await expect(page.getByText('only to alice')).toBeVisible()
-  await expect(page.locator('[data-message]')).toHaveCount(0)
+  const box = page.getByRole('textbox', { name: 'Write a message' })
+  await box.fill('did you ask @carol?')
+  await box.press('Enter')
+  await expect.poll(() => sent).toMatchObject({ status: '@bob did you ask @carol?', only_mention: ['3'] })
+})
+
+const photo = {
+  id: '9', type: 'image', url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+  preview_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', remote_url: null,
+  description: 'a photo', blurhash: null,
+  meta: { original: { width: 100, height: 100 }, small: { width: 100, height: 100 } },
+}
+
+// The handle a picture is sent with is its address, not something said.
+test('a picture sent alone shows no handle', async ({ page }) => {
+  await signedIn(page)
+  const alone = {
+    ...status('3', 'x', 'direct', me), content: `<p>${atHtml(bob)}</p>`,
+    mentions: [mention(bob)], media_attachments: [photo],
+  }
+  await page.route('**/api/v1/statuses/3/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
+  await page.route('**/api/v1/statuses/3', (r) => r.fulfill({ json: alone }))
+  await page.route('**/api/v1/conversations**', (r) =>
+    r.fulfill({ json: [{ id: '7', unread: false, accounts: [bob], last_status: alone }] }),
+  )
+
+  await page.goto('/@alice/3')
+  const message = page.locator('[data-message="3"]')
+  await expect(message.getByRole('button', { name: /a photo/ })).toBeVisible()
+  await expect(message.locator('[data-bubble]')).toHaveCount(0)
+  await expect(message).not.toContainText('@bob')
+
+  // Nor does its row in Messages, which says what the picture is.
+  await page.goto('/messages')
+  await expect(page.getByText('a photo')).toBeVisible()
+  await expect(page.getByText('@bob')).toHaveCount(0)
 })
 
 // A message of the reader's can be edited where it sits. The source keeps the
@@ -239,7 +322,7 @@ test('a message bubble can be edited', async ({ page }) => {
   await signedIn(page)
   const mineMsg = {
     ...status('3', 'x', 'direct', me), mentions: [mention(bob)],
-    content: `<p>${atHtml(bob)} see you at 3</p>`,
+    content: `<p>${atHtml(bob)} see you at 3</p>`, media_attachments: [photo],
   }
   await page.route('**/api/v1/statuses/3/context', (r) =>
     r.fulfill({ json: { ancestors: [], descendants: [] } }),
@@ -260,7 +343,7 @@ test('a message bubble can be edited', async ({ page }) => {
   })
 
   await page.goto('/@alice/3')
-  const bubble = page.locator('[data-message="3"]')
+  const bubble = page.locator('[data-message="3"] [data-bubble]')
   await expect(bubble).toHaveText('see you at 3')
   await bubble.hover()
   await page.getByRole('button', { name: 'More', exact: true }).click()
@@ -271,7 +354,8 @@ test('a message bubble can be edited', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(bubble).toContainText('see you at 4')
   await expect(bubble).toContainText('(edited)')
-  expect(sent?.status).toBe('@bob see you at 4')
+  // The edit keeps the picture, and whom the message is with.
+  expect(sent).toMatchObject({ status: '@bob see you at 4', media_ids: ['9'], only_mention: ['3'] })
   // Left out, so that the server keeps the one it has; there is no picker.
   expect(sent).not.toHaveProperty('language')
 })

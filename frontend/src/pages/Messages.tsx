@@ -18,16 +18,9 @@ import { Button } from '@/components/ui/button.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
+import { excerpt } from '@/components/message-bubble.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
-
-// The plain text of a status, for a one-line preview. The API sends HTML and a
-// conversation row is not the place to render it.
-function excerpt(html: string): string {
-  const el = document.createElement('div')
-  el.innerHTML = html
-  return (el.textContent ?? '').replace(/\s+/g, ' ').trim()
-}
 
 function participants(accounts: mastodon.v1.Account[]): string {
   if (accounts.length === 0) return t({ id: 'eunha.messages.you', defaultMessage: 'You' })
@@ -116,7 +109,7 @@ function ConversationRow({
         </div>
         <p className="text-muted-foreground truncate text-sm">
           {last ? (
-            <EmojiText text={excerpt(last.content)} emojis={last.emojis} />
+            <EmojiText text={excerpt(last)} emojis={last.emojis} />
           ) : (
             t({ id: 'eunha.messages.no_messages_left', defaultMessage: 'No messages left in this thread.' })
           )}

@@ -581,7 +581,11 @@ export function StatusCard({
     try {
       const updated = await updateStatus(
         status.id,
-        { status: editText, spoilerText: editSpoiler },
+        {
+          status: editText,
+          spoilerText: editSpoiler,
+          mediaIds: status.mediaAttachments.map((m) => m.id),
+        },
         token,
       )
       setStatus(updated)

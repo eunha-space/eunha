@@ -269,6 +269,10 @@ pub struct PostStatusForm {
     pub scheduled_at: Option<String>,
     #[serde(default, deserialize_with = "rails::opt_strings")]
     pub allowed_mentions: Option<Vec<String>>,
+    /// Eunha's own: the ids of the accounts the post may mention. A handle of
+    /// anyone else in the text is only text (see [`keep_mentions`]).
+    #[serde(default, deserialize_with = "rails::opt_strings")]
+    pub only_mention: Option<Vec<String>>,
 }
 
 /// `poll`: a hash of its parameters; anything else (a form's lone `poll=`)
@@ -2363,6 +2367,16 @@ pub async fn store_statuses_tags(
         .await?;
     }
     Ok(())
+}
+
+/// `only_mention` (`only-mention-parameter` in the divergences): of the
+/// accounts the text names, those the client meant to mention. Whoever a
+/// direct post mentions is sent it, so a chat names whom it is with here, and
+/// writing about somebody else does not bring them in.
+pub(crate) fn keep_mentions(resolved: &mut Vec<(String, Account)>, only: Option<&[String]>) {
+    if let Some(only) = only {
+        resolved.retain(|(_, account)| only.contains(&account.id.to_string()));
+    }
 }
 
 pub async fn store_status_mentions(

@@ -131,6 +131,21 @@ addressed to them, and does not tag them. Naming them again makes the mention
 active again. An account the author blocks, or one on a domain the author
 blocks, is never mentioned, and a mention of it made before is removed.
 
+A direct message goes to whoever it mentions, so on Mastodon naming someone in a
+chat sends them the message. `only_mention[]`, a parameter of Eunha's on
+`POST /api/v1/statuses` and `PUT /api/v1/statuses/:id`, lists the ids of the
+accounts a post may mention: the handle of anyone else in its text stays plain
+text, and they are neither notified nor sent it. Without the parameter, as from
+other apps, everyone named is mentioned. See [divergences](./divergences.md).
+
+The web client's message box sends it with whom the chat is with, when writing
+and when editing. The box starts each message with their handles, which other
+servers and apps expect, and the client leaves those out of what it shows. A
+chat shows the messages between the same people alone: a reply that takes a
+thread of messages to other people is a conversation of its own, as it is in
+`GET /api/v1/conversations`. Posts in the thread that are not direct messages
+are shown above the chat.
+
 A post that replies to nothing but opens with a mention of someone else, such
 as `@alice hello`, is taken for a reply to that account in the timelines, as
 Twitter and X take it; Mastodon does not do this. A follower's home feed and
