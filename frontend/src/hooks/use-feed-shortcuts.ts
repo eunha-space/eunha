@@ -8,14 +8,9 @@ import { sharedRequest } from '@/lib/shared-request.ts'
 export type FeedShortcuts = {
   lists: mastodon.v1.List[]
   tags: mastodon.v1.Tag[]
-  /** Whether to say nothing of lists, or of followed hashtags: the member has
-   *  none, or the answer has not arrived, so that Feeds never shows only to
-   *  vanish. When asking failed they are not left out. */
-  noLists: boolean
-  noTags: boolean
 }
 
-const EMPTY: FeedShortcuts = { lists: [], tags: [], noLists: true, noTags: true }
+const EMPTY: FeedShortcuts = { lists: [], tags: [] }
 
 // Every page draws its own navigation; one answer serves them for a minute.
 const request = sharedRequest<FeedShortcuts>(60_000)
@@ -38,15 +33,13 @@ async function load(token: string): Promise<FeedShortcuts> {
   return {
     lists: lists ?? [],
     tags: tags ?? [],
-    noLists: lists?.length === 0,
-    noTags: tags?.length === 0,
   }
 }
 
 /**
  * The lists and followed hashtags of the signed-in member, so the navigation
- * can link each one, and leave out Lists and Hashtags while there are none
- * (`empty-feeds-hidden`).
+ * can link each one (`empty-feeds-hidden`). Empty until the answer arrives,
+ * and when asking fails.
  */
 export function useFeedShortcuts(token: string | null): FeedShortcuts {
   const key = token ?? ''

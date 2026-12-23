@@ -137,8 +137,8 @@ test.describe('on a wide screen', () => {
 
 // The phone's navigation, after a round of user testing: the avatar opens a
 // drawer that hides nothing behind More, opens with the tab bar's own places,
-// lists every feed, has its sections ruled apart and no Lists or Hashtags
-// for a member who has none; the timelines switch from tabs in the top bar;
+// lists each list and followed hashtag, and has no rules between its
+// sections; the timelines switch from tabs in the top bar;
 // the back gesture closes the drawer.
 test.describe('the phone navigation', () => {
   test.use({ viewport: { width: 390, height: 844 } })
@@ -386,10 +386,8 @@ test.describe('the phone navigation', () => {
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
     await expect(drawer.getByRole('link', { name: 'Friends' })).toHaveAttribute('href', '/lists/7')
     await expect(drawer.getByRole('link', { name: '#rust' })).toHaveAttribute('href', '/tags/rust')
-    // The pages that manage them are links by the Feeds heading.
-    const feeds = drawer.getByRole('group', { name: 'Feeds' })
-    await expect(feeds.getByRole('link', { name: 'Lists', exact: true })).toHaveAttribute('href', '/lists')
-    await expect(feeds.getByRole('link', { name: 'Hashtags', exact: true })).toHaveAttribute('href', '/followed_tags')
+    // And nothing else: the pages that manage them have no links here.
+    await expect(drawer.getByRole('group', { name: 'Feeds' }).getByRole('link')).toHaveText(['Friends', '#rust'])
 
     // Going where a row leads takes the drawer's place in the history: back
     // from there is the page the drawer was opened on.

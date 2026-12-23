@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
 import { refreshPage } from '@/lib/refresh.ts'
@@ -293,8 +293,6 @@ export function useNav(
   unreadMessages: number,
   account: MeAccount | null,
   invites: { count: number | null; hasAvailable: boolean },
-  // Given, Lists and Hashtags are left out once it says there are none.
-  shortcuts?: FeedShortcuts,
 ): Nav {
   const intl = useIntl()
   const t = intl.formatMessage
@@ -392,15 +390,11 @@ export function useNav(
       ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),
       ...federated,
     ],
-    // The pages that manage the feeds, linked beside the Feeds heading while
-    // there is something to manage (`empty-feeds-hidden`).
+    // The pages that manage the feeds, which the command palette lists and
+    // the navigation does not.
     manage: [
-      ...(shortcuts?.noLists
-        ? []
-        : [{ to: '/lists', icon: List, label: t(messages.lists), matchAlso: (path: string) => path.startsWith('/lists/') }]),
-      ...(shortcuts?.noTags
-        ? []
-        : [{ to: '/followed_tags', icon: Hash, label: t(messages.followedTags) }]),
+      { to: '/lists', icon: List, label: t(messages.lists) },
+      { to: '/followed_tags', icon: Hash, label: t(messages.followedTags) },
     ],
   }
 }
@@ -961,7 +955,7 @@ function DesktopRail({
   const inviteCount = useAvailableInvites(token)
   const unreadMessages = useUnreadConversations(token)
   const shortcuts = useFeedShortcuts(token)
-  const { rows, server, more, manage } = useNav(token, unread, unreadMessages, account, inviteCount, shortcuts)
+  const { rows, server, more } = useNav(token, unread, unreadMessages, account, inviteCount)
   const { pathname } = useLocation()
   const reclick = useReclickRefresh()
   const intl = useIntl()
@@ -1031,13 +1025,13 @@ function DesktopRail({
               <ComposeActions token={token} />
             </div>
           )}
-          {(feeds.length > 0 || manage.length > 0) && (
+          {feeds.length > 0 && (
             <div
               role="group"
               aria-label={intl.formatMessage(messages.feeds)}
               className="mt-4 flex flex-col gap-0.5"
             >
-              <FeedsHeading manage={manage} className="px-3 pb-1" />
+              <FeedsHeading className="px-3 pb-1" />
               {feeds.map((item) => row(item, true))}
             </div>
           )}
@@ -1068,37 +1062,11 @@ function DesktopRail({
   )
 }
 
-// The Feeds heading, with the pages that manage lists and followed hashtags
-// as small links at its end, in place of a menu.
-function FeedsHeading({
-  manage,
-  className,
-  onNavigate,
-}: {
-  manage: NavItem[]
-  className?: string
-  onNavigate?: (to: string) => (event: MouseEvent) => void
-}) {
-  const intl = useIntl()
+// The Feeds heading. The group it heads carries the name for a screen reader.
+function FeedsHeading({ className }: { className?: string }) {
   return (
-    <div className={cn('text-muted-foreground flex items-baseline gap-2 pt-1 text-xs font-semibold', className)}>
-      <span aria-hidden>{intl.formatMessage(messages.feeds)}</span>
-      {manage.length > 0 && (
-        <span className="ml-auto flex items-baseline gap-1.5 font-medium">
-          {manage.map((item, index) => (
-            <Fragment key={item.to}>
-              {index > 0 && <span aria-hidden>·</span>}
-              <Link
-                to={item.to}
-                onClick={onNavigate?.(item.to)}
-                className="text-muted-foreground hover:text-foreground decoration-border underline underline-offset-3"
-              >
-                {item.label}
-              </Link>
-            </Fragment>
-          ))}
-        </span>
-      )}
+    <div aria-hidden className={cn('text-muted-foreground pt-1 text-xs font-semibold', className)}>
+      <FormattedMessage {...messages.feeds} />
     </div>
   )
 }
@@ -1144,7 +1112,7 @@ function MobileDrawer({
   const unreadMessages = useUnreadConversations(token)
   const shortcuts = useFeedShortcuts(token)
   const hasScheduled = useHasScheduled(token ?? '')
-  const { rows, server, more, manage } = useNav(token, unread, unreadMessages, account, inviteCount, shortcuts)
+  const { rows, server, more } = useNav(token, unread, unreadMessages, account, inviteCount)
   const close = () => setOpenMobile(false)
   const reclick = useReclickRefresh()
   // A back swipe closes the drawer rather than leaving the page under it.
@@ -1267,9 +1235,9 @@ function MobileDrawer({
             <SidebarMenu>{main.map((item) => menuRow(item))}</SidebarMenu>
           </SidebarGroup>
         )}
-        {(feeds.length > 0 || manage.length > 0) && (
+        {feeds.length > 0 && (
           <SidebarGroup role="group" aria-label={t(messages.feeds)} className="py-1">
-            <FeedsHeading manage={manage} className="h-8 items-center px-2" onNavigate={follow} />
+            <FeedsHeading className="flex h-8 items-center px-2" />
             {/* Square, as the rail's are. */}
             <SidebarMenu>{feeds.map((item) => menuRow(item, true))}</SidebarMenu>
           </SidebarGroup>

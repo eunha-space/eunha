@@ -213,9 +213,9 @@ their own, being tabs over the timeline Home opens, and Home stays marked
 while either is open. Under them, **Feeds** lists each of the member's lists
 and followed hashtags by name, at every window size, and is left out for a
 member who has neither; the open feed's row is square where the places above
-have a pill. Beside the Feeds heading are small links to **Lists** and
-**Hashtags**, the pages that manage them, each left out for a member who has
-none. Search is a round button beside the server's name. No rules divide the
+have a pill. Lists and Hashtags, the pages that manage them, have no links
+there: the command palette lists both, **G I** opens Lists, and a list's own
+page leads back to Lists. Search is a round button beside the server's name. No rules divide the
 sidebar and there is no More menu: its parts are told apart by space. What is
 the server's rather than the member's, About, Invite people while there are
 invites to give and Administration for staff, is in the account menu that the
@@ -242,8 +242,7 @@ app, About, Invite people and Administration, and last Sign out and, while
 more than one account is signed in, Sign out of all accounts. Below are the
 tab bar's places again, with the same unread counts, then Search, Saved and
 Scheduled posts while there are any, in one run; then **Feeds**, with
-each of the member's lists and followed hashtags,
-and the Lists and Hashtags links beside its heading as in the desktop sidebar.
+each of the member's lists and followed hashtags, as in the desktop sidebar.
 No rules divide them, and they scroll as one list; only the theme and the
 language stay at the foot. The two live feeds are only tabs over the
 timeline, as in the desktop sidebar. While the instance has no
