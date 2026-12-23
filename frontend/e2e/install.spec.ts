@@ -55,7 +55,7 @@ test.describe('on a phone', () => {
     drawer = await openDrawer(page)
     // Under Settings.
     const rows = await drawer.locator('[data-slot="sidebar-content"] [data-slot="sidebar-menu-button"]').allInnerTexts()
-    expect(rows.slice(-2)).toEqual(['Settings', 'Install app'])
+    expect(rows.slice(rows.indexOf('Settings'), rows.indexOf('Settings') + 2)).toEqual(['Settings', 'Install app'])
     await drawer.getByRole('button', { name: 'Install app' }).click()
     // The drawer closes, and the browser's own window opens.
     await expect(drawer).toHaveCount(0)

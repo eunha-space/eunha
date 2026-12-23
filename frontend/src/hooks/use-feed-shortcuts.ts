@@ -32,7 +32,7 @@ async function load(token: string): Promise<FeedShortcuts> {
   const client = restClient(token)
   const [lists, tags] = await Promise.all([
     first(client.v1.lists.list()),
-    first(client.v1.followedTags.list({ limit: 12 })),
+    first(client.v1.followedTags.list({ limit: 200 })),
   ])
   return {
     lists: lists ?? [],

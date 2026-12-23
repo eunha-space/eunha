@@ -136,9 +136,10 @@ test.describe('on a wide screen', () => {
 })
 
 // The phone's navigation, after a round of user testing: the avatar opens a
-// drawer that hides nothing behind More, with its sections ruled apart and no
-// Lists or Hashtags for a member who has none; the timelines switch from tabs
-// in the top bar; the back gesture closes the drawer.
+// drawer that hides nothing behind More, opens with the tab bar's own places,
+// lists every feed, has its sections ruled apart and no Lists or Hashtags
+// for a member who has none; the timelines switch from tabs in the top bar;
+// the back gesture closes the drawer.
 test.describe('the phone navigation', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
@@ -176,12 +177,15 @@ test.describe('the phone navigation', () => {
 
     await header.getByRole('button', { name: 'Open menu' }).click()
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
-    // Nothing the tab bar or the timelines' tabs have is in the drawer too.
-    await expect(drawer.getByRole('link', { name: 'Search' })).toBeVisible()
+    // The tab bar's places lead, in its order, and the feeds are listed too.
     const tabs = await page.locator('nav.tab-bar a').allInnerTexts()
     expect(tabs).toHaveLength(5)
-    for (const name of [...tabs, 'This server', 'Other servers']) {
-      await expect(drawer.getByRole('link', { name, exact: true }), name).toHaveCount(0)
+    const places = drawer.locator('[data-slot="sidebar-content"]').getByRole('link')
+    await expect(places.first()).toHaveText(tabs[0])
+    expect((await places.allInnerTexts()).slice(0, 5)).toEqual(tabs)
+    await expect(drawer.getByRole('link', { name: 'Search' })).toBeVisible()
+    for (const name of ['This server', 'Other servers']) {
+      await expect(drawer.getByRole('link', { name, exact: true }), name).toBeVisible()
     }
     await expect(drawer.getByRole('button', { name: 'More places' })).toHaveCount(0)
     await expect(drawer.getByRole('link', { name: 'Lists' })).toHaveCount(0)
@@ -237,9 +241,13 @@ test.describe('the phone navigation', () => {
     // away, as they are for a visitor.
     await expect(foot.getByRole('group', { name: 'Theme' })).toBeVisible()
     await expect(foot.getByRole('button', { name: 'Language' })).toHaveText('English')
-    // Search leads the places, ruled off from the member above it.
+    // The tab bar's places lead, ruled off from the member above them, then
+    // Search and the rest, then the feeds.
     const places = drawer.locator('[data-slot="sidebar-content"]')
-    await expect(places.getByRole('link')).toHaveText(['Search', 'Saved', 'Settings'])
+    await expect(places.getByRole('link')).toHaveText([
+      'Home', 'Explore', 'Notifications', 'Messages', 'Profile',
+      'Search', 'Saved', 'Settings', 'This server', 'Other servers',
+    ])
     expect((await drawer.getByRole('separator').first().boundingBox())!.height).toBe(1)
     // Signing out is only among the accounts; signed in to one account,
     // there is no signing out of all of them.

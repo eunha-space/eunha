@@ -206,12 +206,14 @@ already shows the rest; the API is unchanged.
 
 Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved,
 the member's Profile, About, and Invite people while there are invites to
-give; Moderation, for staff, follows on its own. **More**, above the
-**New post** button, holds Search, This server, Other servers, Lists and
-Hashtags (the hashtags the member follows); a window at least 56rem (896px) tall
-lists This server and Other servers in the sidebar itself instead. Lists and
-Hashtags are left out for a member who has none. Signed out, it lists This
-server, Other servers, Explore and About.
+give; Moderation, for staff, follows on its own. Under them, **Feeds** lists
+This server, Other servers, and each of the member's lists and followed
+hashtags by name, at every window size; the open feed's row is square where
+the places above have a pill. **More**, above the **New post** button, holds
+Search, Lists and Hashtags (the pages that manage them). Lists and Hashtags
+are left out for a member who has none. A window too short for all of it
+scrolls the sidebar, with the account kept at its foot. Signed out, it lists
+This server, Other servers, Explore and About.
 
 On a phone the top bar has the member's avatar on the left, which opens the
 navigation drawer, and the instance's icon (`site_uploads`‘ `app_icon`, else
@@ -223,19 +225,20 @@ its words would push the title off the middle or cut it short.
 pencil button floating over the bottom-right corner of the page, above the
 tab bar, except on the share page and in a private conversation, which have
 composers of their own. Home, Explore, Notifications, Messages and Profile stay
-in the tab bar at the foot of the screen. The drawer holds what
-they do not. It opens with the member: their avatar and name, which lead to the
-profile, `@username`, and a button that opens the accounts under them, each as
-`@username`: the other accounts to switch to, Add account, Sign out and, while
-more than one account is signed in, Sign out of all accounts. Below are Search,
-Saved, Scheduled posts while there are any, and Settings; **Feeds**, each of the
-member's lists and followed hashtags, up to five of each, with a link to the
-rest, and nothing while there are none; and, at the foot under the server's
-name, About, Invite people and Moderation. The two live feeds are tabs over
-the timeline, and theme and language are in Settings, under Appearance. While
-the instance has no trends to show, Search is a tab in Explore's place and not
-in the drawer. A visitor has no tab bar, so their drawer lists every place, with
-theme and language at its foot. The browser's back
+in the tab bar at the foot of the screen. The drawer opens with the member:
+their avatar and name, which lead to the profile, `@username`, and a button
+that opens the accounts under them, each as `@username`: the other accounts to
+switch to, Add account, Sign out and, while more than one account is signed
+in, Sign out of all accounts. Below are the tab bar's places again, with the
+same unread counts, so the drawer and the desktop sidebar list the same
+things; then Search, Saved, Scheduled posts while there are any, and Settings;
+**Feeds**, with This server, Other servers and each of the member's lists and
+followed hashtags, and nothing of lists or hashtags while there are none; and,
+at the foot under the server's name, About, Invite people and Moderation. The
+two live feeds are tabs over the timeline as well. While the instance has no
+trends to show, Search is a tab in Explore's place and not among the drawer's
+other rows. A visitor has no tab bar, so their drawer lists every place. The
+browser's back
 gesture closes the drawer, the new-post window and the image viewer rather than
 leaving the page under them. The tab bar, the floating New post button and the
 drawer's foot keep clear of the home indicator on a phone that has one, as an

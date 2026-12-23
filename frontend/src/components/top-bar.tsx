@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
-import { useMediaQuery } from '@/hooks/use-media-query.ts'
 import { refreshPage } from '@/lib/refresh.ts'
 import {
   Bell,
@@ -123,8 +122,6 @@ const messages = defineMessages({
   local: { id: 'firehose.local', defaultMessage: 'This server' },
   federated: { id: 'eunha.navigation.other_servers', defaultMessage: 'Other servers' },
   feeds: { id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' },
-  allLists: { id: 'eunha.navigation.all_lists', defaultMessage: 'All lists' },
-  allTags: { id: 'eunha.navigation.all_hashtags', defaultMessage: 'All followed hashtags' },
   lists: { id: 'column.lists', defaultMessage: 'Lists' },
   followedTags: { id: 'search_results.hashtags', defaultMessage: 'Hashtags' },
   saved: { id: 'eunha.tabs_bar.saved', defaultMessage: 'Saved' },
@@ -925,10 +922,18 @@ function Preferences({ className }: { className?: string }) {
   )
 }
 
-// Tall enough for the rail to list the feeds with everything else it may hold:
-// the invites, staff and scheduled posts rows, and a few of the server's links.
-const TALL = '(min-height: 56rem)'
 const isFeed = (item: NavItem) => item.to === '/local' || item.to === '/public'
+
+// A member's feeds, as both the rail and the phone menu list them at every
+// size: This server and Other servers where the member may read them, then
+// each list and each followed hashtag by name (`empty-feeds-hidden`).
+function feedItems(more: NavItem[], shortcuts: FeedShortcuts): NavItem[] {
+  return [
+    ...more.filter(isFeed),
+    ...shortcuts.lists.map((list) => ({ to: `/lists/${list.id}`, icon: List, label: list.title })),
+    ...shortcuts.tags.map((tag) => ({ to: `/tags/${encodeURIComponent(tag.name)}`, icon: Hash, label: `#${tag.name}` })),
+  ]
+}
 
 function DesktopRail({
   token,
@@ -950,10 +955,13 @@ function DesktopRail({
   const { rows, more } = useNav(token, unread, unreadMessages, account, inviteCount, shortcuts)
   const { pathname } = useLocation()
   const reclick = useReclickRefresh()
-  const tall = useMediaQuery(TALL)
-  const feeds = tall ? more.filter(isFeed) : []
-  const folded = more.filter((item) => !feeds.includes(item))
-  const row = (item: NavItem) => (
+  const intl = useIntl()
+  // Signed out, This server and Other servers are rows of their own.
+  const feeds = token ? feedItems(more, shortcuts) : []
+  const folded = more.filter((item) => !isFeed(item))
+  // A feed's row is square: the open one keeps its ground, without the
+  // pill the places above have.
+  const row = (item: NavItem, feed = false) => (
     <NavLink
       key={item.to}
       to={item.to}
@@ -963,10 +971,11 @@ function DesktopRail({
         cn(
           navLink,
           (isActive || item.matchAlso?.(pathname)) && activeNavLink,
+          feed && 'rounded-none',
         )
       }
     >
-      <item.icon className="size-5" /> {item.label}
+      <item.icon className="size-5 shrink-0" /> <span className="truncate">{item.label}</span>
       <InviteCount count={item.inviteCount} />
       {item.badge ? (
         <span className="ml-auto">
@@ -980,22 +989,29 @@ function DesktopRail({
     <aside className="sidebar-frame">
       {/* Two halves, so that over the instance's background each can be a
           card of its own and the picture shows between them (styles.css). */}
-      <div className="rail-nav">
+      {/* Scrolls by itself when the window is too short for every row and
+          feed, so the account stays at the foot. */}
+      <div className="rail-nav min-h-0 overflow-y-auto overscroll-contain">
         <ServerMark title={title} icon={icon} />
 
         <nav className="mt-5 flex flex-col gap-0.5">
-          {rows.map(row)}
+          {rows.map((item) => row(item))}
           {feeds.length > 0 && (
-            // Hidden, as More is, where the right sidebar has them.
-            <div className="rail-more">
-              <div className="flex flex-col gap-0.5">{feeds.map(row)}</div>
+            <div
+              role="group"
+              aria-label={intl.formatMessage(messages.feeds)}
+              className="border-border mt-2 flex flex-col gap-0.5 border-t pt-2"
+            >
+              <div aria-hidden className="text-muted-foreground px-3 pt-1 pb-1 text-xs font-semibold">
+                {intl.formatMessage(messages.feeds)}
+              </div>
+              {feeds.map((item) => row(item, true))}
             </div>
           )}
           {folded.length > 0 && (
-            // Where the right sidebar shows, it carries these instead. A row
-            // like those above it, with only the nav's own 2px between; New
-            // post stands apart below.
-            <div className="rail-more">
+            // A row like those above it, with only the nav's own 2px
+            // between; New post stands apart below.
+            <div className={cn(feeds.length > 0 && 'mt-2')}>
               <MoreMenu
                 items={folded}
                 className={(active) => cn(navLink, 'cursor-pointer outline-none', active && activeNavLink)}
@@ -1027,7 +1043,7 @@ function DesktopRail({
           privacy policy. Signed in before the account has loaded, there is
           no card at all, rather than an empty one over the background. */}
       {(token ? account : true) && (
-        <div className="rail-account mt-auto flex flex-col gap-2.5 pt-4">
+        <div className="rail-account mt-auto flex shrink-0 flex-col gap-2.5 pt-4">
           <Preferences />
           {token && account && <AccountCard account={account} />}
         </div>
@@ -1039,15 +1055,14 @@ function DesktopRail({
 // The small-screen drawer: the shadcn Sidebar component, which renders inside a
 // portaled Sheet that the header's avatar opens. Only rendered below `md`.
 //
-// Signed in, it holds only what the phone shows nowhere else: the tab bar has
-// Home, Explore, Notifications, Messages and Profile, and the timelines' tabs
-// This server and Other servers, so none of them is a row here
-// (`drawer-without-tabs`). What is left is the member's, then Feeds, which
-// name each list and followed hashtag and say nothing of either while there
-// are none (`empty-feeds-hidden`), and the server's at the foot. A visitor has
-// no tab bar, so theirs lists every place.
+// Signed in, it opens with the tab bar's own places, Home, Explore,
+// Notifications, Messages and Profile, with the same unread counts, so the
+// menu and the rail list the same things.
+// Then what is left of the member's, then Feeds, which name This server,
+// Other servers, every list and every followed hashtag, and say nothing of
+// lists or hashtags while there are none (`empty-feeds-hidden`), and the
+// server's at the foot. A visitor has no tab bar, so theirs lists every place.
 const drawerRow = 'h-11 gap-4 px-3 text-base [&>svg]:size-5'
-const SHORTCUTS = 5
 
 // Whether the drawer is open across a change of language, which remounts it:
 // the language button is at its foot.
@@ -1125,7 +1140,7 @@ function MobileDrawer({
 
   const isOther = (to: string) => ['/about', '/invites', '/admin'].includes(to)
   const tabs = token ? tabBarItems(rows, account) : []
-  const all = [...rows, ...more].filter((item) => !tabs.includes(item) && !(token && isFeed(item)))
+  const all = [...rows, ...more].filter((item) => !tabs.includes(item))
   const main: NavItem[] = [
     ...all.filter((item) => !isFeed(item) && !isOther(item.to) && item.to !== '/lists' && item.to !== '/followed_tags')
       // Search, which people look for most, leads.
@@ -1133,25 +1148,19 @@ function MobileDrawer({
     ...(token && hasScheduled ? [{ to: '/scheduled', icon: Clock, label: t(messages.scheduled) }] : []),
     ...(token ? [{ to: '/settings', icon: Settings, label: t(messages.settings) }] : []),
   ]
-  const feeds: NavItem[] = [
-    ...all.filter(isFeed),
-    ...shortcuts.lists.slice(0, SHORTCUTS).map((list) => ({ to: `/lists/${list.id}`, icon: List, label: list.title })),
-    ...(shortcuts.lists.length > SHORTCUTS ? [{ to: '/lists', end: true, icon: List, label: t(messages.allLists) }] : []),
-    ...shortcuts.tags.slice(0, SHORTCUTS).map((tag) => ({ to: `/tags/${encodeURIComponent(tag.name)}`, icon: Hash, label: `#${tag.name}` })),
-    ...(shortcuts.tags.length > SHORTCUTS ? [{ to: '/followed_tags', icon: Hash, label: t(messages.allTags) }] : []),
-  ]
+  const feeds: NavItem[] = token ? feedItems(more, shortcuts) : all.filter(isFeed)
   // About, Invite people and Moderation: the server's, not the member's, so
   // they sit apart at the foot, under the server's name.
   const other: NavItem[] = all.filter((item) => isOther(item.to))
 
-  const section = (items: NavItem[], label?: string, extra?: ReactNode) => (
+  const section = (items: NavItem[], label?: string, extra?: ReactNode, square = false) => (
     <SidebarGroup className="py-1">
       {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
       <SidebarMenu>
         {items.map((item) => (
           <SidebarMenuItem key={item.to}>
             <SidebarMenuButton
-              className={drawerRow}
+              className={cn(drawerRow, square && 'rounded-none')}
               isActive={isCurrent(item, location.pathname)}
               onClick={follow(item.to)}
               render={<NavLink to={item.to} end={item.end} />}
@@ -1169,6 +1178,7 @@ function MobileDrawer({
   )
   const links = sidebarLinks()
   const sections = [
+    tabs.length > 0 && section(tabs),
     main.length > 0 && section(main, undefined, token && installKind && (
       <SidebarMenuItem>
         <SidebarMenuButton className={drawerRow} onClick={installFromDrawer}>
@@ -1177,7 +1187,8 @@ function MobileDrawer({
         </SidebarMenuButton>
       </SidebarMenuItem>
     )),
-    feeds.length > 0 && section(feeds, t(messages.feeds)),
+    // Square, as the rail's are.
+    feeds.length > 0 && section(feeds, t(messages.feeds), undefined, true),
     links.length > 0 && (
       <SidebarGroup className="py-1">
         <SidebarMenu>
@@ -1478,17 +1489,10 @@ function TopBarInner({
 }) {
   const { isMobile } = useSidebar()
   const wide = useRightSidebar()
-  const access = liveFeedAccess()
 
   return (
     <>
-      {wide && (
-        <RightSidebar
-          token={token}
-          local={canViewFeed(!!token, account, access.local)}
-          federated={canViewFederated(!!token, account)}
-        />
-      )}
+      {wide && <RightSidebar token={token} />}
       <DesktopRail
         token={token}
         title={title}

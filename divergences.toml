@@ -3744,33 +3744,14 @@ summary = "The web client leaves out Lists and Hashtags for a member who has non
 mastodon = """
 The web client's navigation always offers Lists and Followed hashtags."""
 eunha = """
-The phone's navigation drawer lists each of the member's lists and followed \
-hashtags under Feeds, with nothing about either while there are none, and \
-the desktop sidebar's More menu leaves out Lists and Hashtags while the \
-member has none. Both are still reachable by address and from the command \
-palette."""
+The desktop sidebar and the phone's navigation drawer list each of the \
+member's lists and followed hashtags under Feeds, at every window size, \
+with nothing about either while there are none, and the desktop sidebar's \
+More menu leaves out Lists and Hashtags while the member has none. Both are \
+still reachable by address and from the command palette."""
 why = """
-User testing found empty rows read as broken features, and the phone drawer \
-has the room to name each list where it had one row for all of them."""
-evidence = "frontend/e2e/mobile-layout.spec.ts"
-since = "5.0.4"
-reviewed_for = "5.0.4"
-
-[[divergence]]
-id = "drawer-without-tabs"
-kind = "behaviour"
-summary = "The phone drawer leaves out what the tab bar and the timeline tabs have"
-mastodon = """
-On a phone the web client's menu lists its places whether or not the bar at \
-the foot of the screen has them too."""
-eunha = """
-Signed in, the phone drawer has no Home, Explore, Notifications, Messages, \
-Profile, This server or Other servers, which are tabs, and it opens the \
-member's accounts in place. Theme and language are in Settings. A visitor, \
-who has no tab bar, has every place in the drawer."""
-why = """
-More than half of the drawer's rows repeated the tabs beside it, which pushed \
-down the ones found nowhere else."""
+User testing found empty rows read as broken features, and the sidebars \
+have the room to name each list where they had one row for all of them."""
 evidence = "frontend/e2e/mobile-layout.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"

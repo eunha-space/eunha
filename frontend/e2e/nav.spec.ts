@@ -83,13 +83,11 @@ test('the rail carries the timelines, and no tab strip remains', async ({ page }
     await expect(rail.getByRole('link', { name: label })).toBeVisible()
   }
 
-  // The timelines other than home are in More.
-  const more = rail.getByRole('button', { name: 'More places' })
-  await more.click()
-  await page.getByRole('menuitem', { name: 'This server' }).click()
+  // The timelines other than home are rows under Feeds.
+  const feeds = rail.getByRole('group', { name: 'Feeds' })
+  await feeds.getByRole('link', { name: 'This server' }).click()
   await expect(page).toHaveURL(/\/local$/)
-  await more.click()
-  await page.getByRole('menuitem', { name: 'Other servers' }).click()
+  await feeds.getByRole('link', { name: 'Other servers' }).click()
   await expect(page).toHaveURL(/\/public$/)
 })
 
@@ -175,16 +173,16 @@ for (const [role, permissions, shown] of [
 
     const rail = page.locator('aside')
     await expect(rail.getByRole('link', { name: 'Home' })).toBeVisible()
+    await expect(rail.getByRole('link', { name: 'This server' })).toHaveCount(shown ? 1 : 0)
+    await expect(rail.getByRole('link', { name: 'Other servers' })).toHaveCount(shown ? 1 : 0)
     await rail.getByRole('button', { name: 'More places' }).click()
     await expect(page.getByRole('menuitem', { name: 'Lists' })).toBeVisible()
-    await expect(page.getByRole('menuitem', { name: 'This server' })).toHaveCount(shown ? 1 : 0)
-    await expect(page.getByRole('menuitem', { name: 'Other servers' })).toHaveCount(shown ? 1 : 0)
   })
 }
 
 // In limited federation mode the instance keeps to itself, so nobody is
 // offered the federated feed, whatever `remote_live_feed_access` says: not
-// in More, the wide sidebar, the phone menu or the palette, and `/public`
+// in the rail at any size, the phone menu or the palette, and `/public`
 // goes home (`federated-row-hidden-in-limited-federation`).
 test('in limited federation mode, the federated feed is offered nowhere', async ({ page }) => {
   await page.addInitScript(() => {
@@ -206,8 +204,10 @@ test('in limited federation mode, the federated feed is offered nowhere', async 
   await page.goto('/')
 
   const rail = page.locator('aside.sidebar-frame')
+  await expect(rail.getByRole('link', { name: 'This server' })).toBeVisible()
+  await expect(rail.getByRole('link', { name: 'Other servers' })).toHaveCount(0)
   await rail.getByRole('button', { name: 'More places' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Search', 'This server', 'Lists', 'Hashtags'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Search', 'Lists', 'Hashtags'])
   await page.keyboard.press('Escape')
 
   await page.keyboard.press('ControlOrMeta+k')
@@ -221,15 +221,14 @@ test('in limited federation mode, the federated feed is offered nowhere', async 
 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
-  const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-  await expect(sidebar.getByRole('link', { name: 'This server' })).toBeVisible()
-  await expect(sidebar.getByRole('link', { name: 'Other servers' })).toHaveCount(0)
+  await expect(rail.getByRole('link', { name: 'This server' })).toBeVisible()
+  await expect(rail.getByRole('link', { name: 'Other servers' })).toHaveCount(0)
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
   const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
-  await expect(drawer.getByRole('link', { name: 'Search' })).toBeVisible()
+  await expect(drawer.getByRole('link', { name: 'This server' })).toBeVisible()
   await expect(drawer.getByRole('link', { name: 'Other servers' })).toHaveCount(0)
   // Nor the timeline's tabs.
   await page.keyboard.press('Escape')
@@ -237,9 +236,10 @@ test('in limited federation mode, the federated feed is offered nowhere', async 
   await expect(tabs.getByRole('link')).toHaveText(['Following', 'This server'])
 })
 
-// Signed in, the rail lists where you go most, then More with the other
-// places, then New post; Scheduled posts follows only while one waits.
-test('signed in, the rail leads with your places and folds the feeds into More', async ({ page }) => {
+// Signed in, the rail lists where you go most, then the feeds at every
+// window size, then More with the other places, then New post; Scheduled
+// posts follows only while one waits.
+test('signed in, the rail leads with your places and lists every feed', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
     localStorage.setItem('eunha:active-account', '1')
@@ -257,35 +257,30 @@ test('signed in, the rail leads with your places and folds the feeds into More',
 
   const rail = page.locator('aside.sidebar-frame')
   await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
-    'Home', 'Explore', 'Notifications', 'Messages', 'Saved', 'Profile', 'About',
-  ])
-  await expect(rail.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/@alice')
-  await rail.getByRole('button', { name: 'More places' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Search', 'This server', 'Other servers', 'Lists', 'Hashtags'])
-  await page.keyboard.press('Escape')
-  await expect(rail.getByRole('link', { name: 'Scheduled posts' })).toHaveCount(0)
-
-  // A tall window has room for the two feeds, and only the rest are folded.
-  await page.setViewportSize({ width: 1024, height: 1300 })
-  const feed = rail.getByRole('link', { name: 'Other servers' })
-  await expect(feed).toBeVisible()
-  await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
     'Home', 'Explore', 'Notifications', 'Messages', 'Saved', 'Profile', 'About', 'This server', 'Other servers',
   ])
+  await expect(rail.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/@alice')
   await rail.getByRole('button', { name: 'More places' }).click()
   await expect(page.getByRole('menuitem')).toHaveText(['Search', 'Lists', 'Hashtags'])
   // Escape pressed as the menu is still opening is lost.
   await expect(page.getByRole('menu')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menuitem')).toHaveCount(0)
+  await expect(rail.getByRole('link', { name: 'Scheduled posts' })).toHaveCount(0)
+
+  // Short, tall and wide, beside the right sidebar, the feeds stay. In a
+  // short window the rail scrolls, and the account stays at its foot.
+  const feed = rail.getByRole('group', { name: 'Feeds' }).getByRole('link', { name: 'Other servers' })
+  for (const [width, height] of [[1024, 560], [1024, 1300], [1440, 900]]) {
+    await page.setViewportSize({ width, height })
+    await expect(feed).toBeVisible()
+    await expect(rail.getByRole('button', { name: 'Account menu' })).toBeInViewport()
+  }
   await feed.click()
   await expect(page).toHaveURL(/\/public$/)
+  // Open, its row keeps the ground without the pill's rounding.
   await expect(feed).toHaveClass(/bg-muted /)
-  // Wide as well, the right sidebar has them.
-  await page.setViewportSize({ width: 1440, height: 1300 })
-  await expect(feed).toBeHidden()
-  await page.setViewportSize({ width: 1280, height: 720 })
-  await expect(feed).toHaveCount(0)
+  await expect(feed).toHaveClass(/rounded-none/)
 
   scheduled = [{ id: '1', scheduled_at: '2030-01-01T00:00:00Z', params: { text: 'later' }, media_attachments: [] }]
   await page.evaluate(() => window.dispatchEvent(new Event('eunha:scheduled-changed')))
@@ -316,10 +311,10 @@ test('with trends off, Search takes the place of Explore in the rail', async ({ 
 
   const rail = page.locator('aside.sidebar-frame')
   await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
-    'Home', 'Search', 'Notifications', 'Messages', 'Saved', 'Profile', 'About',
+    'Home', 'Search', 'Notifications', 'Messages', 'Saved', 'Profile', 'About', 'This server', 'Other servers',
   ])
   await rail.getByRole('button', { name: 'More places' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['This server', 'Other servers', 'Lists', 'Hashtags'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Lists', 'Hashtags'])
 })
 
 // Search is a member's: signed out, with nothing to explore, the rail offers

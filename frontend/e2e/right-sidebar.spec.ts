@@ -25,19 +25,22 @@ async function signedIn(page: import('@playwright/test').Page) {
     r.fulfill({ json: [{ id: '5', following: false, followed_by: false, requested: false }] }))
 }
 
-// On a wide window the feeds, search, trends and suggestions sit on the
-// right, and the rail's More menu, which held the feeds, goes.
-test('a wide window shows the right sidebar instead of More', async ({ page }) => {
+// On a wide window search, trends and suggestions sit on the right. The
+// feeds stay in the rail, as at every size, and so does its More menu.
+test('a wide window shows the right sidebar beside the rail\'s feeds', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await signedIn(page)
   await page.goto('/')
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-  await expect(sidebar.getByRole('link', { name: 'Friends' })).toHaveAttribute('href', '/lists/1')
-  await expect(sidebar.getByRole('link', { name: '#rust' })).toBeVisible()
+  const rail = page.locator('aside.sidebar-frame')
+  await expect(rail.getByRole('link', { name: 'Friends' })).toHaveAttribute('href', '/lists/1')
+  await expect(rail.getByRole('link', { name: '#rust' })).toBeVisible()
   await expect(sidebar.getByText('#eunha')).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: 'Friends' })).toHaveCount(0)
+  await expect(sidebar.getByRole('link', { name: '#rust' })).toHaveCount(0)
   await expect(sidebar.getByText('11 people in the past 2 days')).toBeVisible()
   await expect(sidebar.getByRole('button', { name: /Follow/ })).toBeVisible()
-  await expect(page.locator('aside.sidebar-frame').getByRole('button', { name: 'More places' })).toBeHidden()
+  await expect(rail.getByRole('button', { name: 'More places' })).toBeVisible()
 
   await sidebar.getByRole('searchbox', { name: 'Search' }).fill('hello world')
   await page.keyboard.press('Enter')

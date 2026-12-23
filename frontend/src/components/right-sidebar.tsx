@@ -1,12 +1,11 @@
-// The right sidebar on wide screens: a search box for members, the feeds
-// besides home, what is trending here, people to follow, and the server's
-// links. Where it shows, the rail's More menu (which holds the same feeds) is
-// hidden; see `.right-sidebar` and `.rail-more` in styles.css.
+// The right sidebar on wide screens: a search box for members, what is
+// trending here, and people to follow. The feeds are the rail's, which lists
+// them at every size; see `.right-sidebar` in styles.css.
 // Its display is the stylesheet's alone: a `flex` utility here would outrank
 // the rule that hides it in the advanced layout.
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { Globe, Hash, List, Search, Users } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Search } from 'lucide-react'
 import { useIntl } from 'react-intl'
 
 import type { mastodon } from '../masto.ts'
@@ -20,14 +19,12 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
 
 type Data = {
-  lists: mastodon.v1.List[]
-  tags: mastodon.v1.Tag[]
   trends: mastodon.v1.Tag[]
   suggestions: mastodon.v1.Account[]
   relationships: Record<string, mastodon.v1.Relationship>
 }
 
-const EMPTY: Data = { lists: [], tags: [], trends: [], suggestions: [], relationships: {} }
+const EMPTY: Data = { trends: [], suggestions: [], relationships: {} }
 const SUGGESTIONS = 3
 
 // Every page draws its own sidebar; one answer serves them for five minutes.
@@ -48,11 +45,7 @@ async function load(token: string | null): Promise<Data> {
   const trends = first(getTrendingTags(token ?? undefined))
   if (!token) return { ...EMPTY, trends: await trends }
   const client = restClient(token)
-  const [lists, tags, suggested] = await Promise.all([
-    first(client.v1.lists.list()),
-    first(client.v1.followedTags.list({ limit: 12 })),
-    first(client.v2.suggestions.list({ limit: SUGGESTIONS })),
-  ])
+  const suggested = await first(client.v2.suggestions.list({ limit: SUGGESTIONS }))
   const suggestions = suggested.map((s) => s.account)
   let relationships: mastodon.v1.Relationship[] = []
   if (suggestions.length) {
@@ -63,8 +56,6 @@ async function load(token: string | null): Promise<Data> {
     }
   }
   return {
-    lists,
-    tags,
     trends: await trends,
     suggestions,
     relationships: Object.fromEntries(relationships.map((r) => [r.id, r])),
@@ -91,16 +82,7 @@ const WIDE = '(min-width: 83rem)'
  *  mounted, and only asks the server for anything, where it shows. */
 export const useRightSidebar = (): boolean => useMediaQuery(WIDE)
 
-export function RightSidebar({
-  token,
-  local,
-  federated,
-}: {
-  token: string | null
-  /** Whether this viewer may read the local and federated feeds. */
-  local: boolean
-  federated: boolean
-}) {
+export function RightSidebar({ token }: { token: string | null }) {
   const intl = useIntl()
   const t = intl.formatMessage
   const navigate = useNavigate()
@@ -136,11 +118,6 @@ export function RightSidebar({
     })
   }
 
-  const feeds = [
-    ...(local ? [{ to: '/local', icon: Users, label: t({ id: 'firehose.local', defaultMessage: 'This server' }) }] : []),
-    ...(federated ? [{ to: '/public', icon: Globe, label: t({ id: 'eunha.navigation.other_servers', defaultMessage: 'Other servers' }) }] : []),
-    ...data.lists.slice(0, 6).map((list) => ({ to: `/lists/${list.id}`, icon: List, label: list.title })),
-  ]
   const trends = data.trends.slice(0, 5)
 
   return (
@@ -162,44 +139,6 @@ export function RightSidebar({
           />
         </label>
       </form>}
-
-      {token && (feeds.length > 0 || data.tags.length > 0) && (
-        <nav aria-label={t({ id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' })} className={cn(card, 'p-2')}>
-          <h2 className={cn(heading, 'pt-1')}>{t({ id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' })}</h2>
-          {feeds.map((feed) => (
-            <NavLink
-              key={feed.to}
-              to={feed.to}
-              className={({ isActive }) => cn(row, isActive && 'bg-muted font-semibold')}
-            >
-              <feed.icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-              <span className="truncate">{feed.label}</span>
-            </NavLink>
-          ))}
-          {data.lists.length > 6 && (
-            <Link to="/lists" className={cn(row, 'text-primary')}>
-              {t({ id: 'follow_suggestions.view_all', defaultMessage: 'View all' })}
-            </Link>
-          )}
-          {data.tags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 px-3 pt-2 pb-1">
-              {data.tags.slice(0, 8).map((tag) => (
-                <Link
-                  key={tag.name}
-                  to={`/tags/${encodeURIComponent(tag.name)}`}
-                  className="bg-muted hover:bg-accent rounded-full px-2.5 py-1 text-xs no-underline"
-                >
-                  #{tag.name}
-                </Link>
-              ))}
-              <Link to="/followed_tags" className="text-primary inline-flex items-center gap-1 px-1 py-1 text-xs no-underline hover:underline">
-                <Hash className="size-3" aria-hidden />
-                {t({ id: 'follow_suggestions.view_all', defaultMessage: 'View all' })}
-              </Link>
-            </div>
-          )}
-        </nav>
-      )}
 
       {trends.length > 0 && (
         <section aria-labelledby="right-sidebar-trends" className={cn(card, 'p-2')}>
