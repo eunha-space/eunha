@@ -272,6 +272,8 @@ test('a message bubble can be edited', async ({ page }) => {
   await expect(bubble).toContainText('see you at 4')
   await expect(bubble).toContainText('(edited)')
   expect(sent?.status).toBe('@bob see you at 4')
+  // Left out, so that the server keeps the one it has; there is no picker.
+  expect(sent).not.toHaveProperty('language')
 })
 
 // As in a chat, a picture stands on its own, outside the bubble, and what

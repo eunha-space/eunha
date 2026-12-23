@@ -8,7 +8,7 @@ import { getMeId } from '../me.ts'
 import { statusToTextMentions } from '@/components/compose.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
-import { countPostCharacters } from '@/lib/post-language.ts'
+import { countPostCharacters } from '@/lib/post-length.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 

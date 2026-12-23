@@ -38,7 +38,7 @@ import { cn, errorMessage } from '@/lib/utils.ts'
 
 import { ComposeSchedule, scheduledTime, scheduleProblem } from '@/components/compose-schedule.tsx'
 import { ComposePoll, type PollDraft } from '@/components/compose-poll.tsx'
-import { countGraphemes, countPostCharacters } from '@/lib/post-language.ts'
+import { countGraphemes, countPostCharacters } from '@/lib/post-length.ts'
 import { t } from '@/i18n.tsx'
 import { fullAcct, handle } from '@/lib/handle.ts'
 

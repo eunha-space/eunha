@@ -2323,17 +2323,6 @@ since = "5.0.0-beta.1"
 reviewed_for = "5.0.4"
 
 [[divergence]]
-id = "post-language-frequency-in-browser"
-kind = "behaviour"
-summary = "Ranks frequently used post languages with browser-local history"
-mastodon = "Stores counts of language selections in the account's web settings."
-eunha = "Stores per-account selection counts in the browser. The default post language is stored on the account."
-why = "The standalone web client can rank languages without a synchronized web settings blob."
-evidence = "frontend/src/components/post-language-picker.tsx"
-since = "5.0.0-beta.1"
-reviewed_for = "5.0.4"
-
-[[divergence]]
 id = "leased-hosting-growth-limits"
 kind = "addition"
 summary = "Hosting decisions can temporarily close registrations and media uploads"
@@ -3949,14 +3938,14 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "no-posting-defaults-page"
 kind = "behaviour"
-summary = "The web client has no page of posting defaults, and its composer no language picker"
+summary = "The web client has no page of posting defaults, nor a language picker for a post"
 mastodon = """
 A preferences page sets the default audience, quote policy, language and \
 sensitivity, and the composer starts each post at them."""
 eunha = """
 The web composer has no language picker and suggests no language: a post is \
 sent in the account's posting language, which is `default_language` if set, \
-else the interface language. Protecting posts decides the default audience. The settings and their API are Mastodon's."""
+else the interface language, and editing it keeps the language it has. Protecting posts decides the default audience. The settings and their API are Mastodon's."""
 why = """
 The composer has the audience, and a page for it asked the same thing twice. \
 Most members post in one language, so the picker took room in every post, and \

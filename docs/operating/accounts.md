@@ -751,9 +751,8 @@ settings offer none of these but “Protect your posts” (see
    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 The web composer posts in the account's effective posting language, with no
-picker and no guess from the text. The post editor starts with the original
-post's language and has a picker, which ranks languages selected frequently in
-this browser. The composer also shows the character count and can create polls.
+picker and no guess from the text. Editing a post keeps the language it has.
+The composer also shows the character count and can create polls.
 
 The signed-in web client can manage lists, collections, keyword filters,
 personal domain blocks, notification requests and notification policy.

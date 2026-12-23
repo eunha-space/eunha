@@ -13,7 +13,6 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
-import { PostLanguagePicker } from '@/components/post-language-picker.tsx'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -100,7 +99,6 @@ export function MessageBubble({
   const [editing, setEditing] = useState(false)
   const [editText, setEditText] = useState('')
   const [editSpoiler, setEditSpoiler] = useState('')
-  const [editLanguage, setEditLanguage] = useState('')
   const [saving, setSaving] = useState(false)
   const [statusBefore, setStatusBefore] = useState(initial)
   if (statusBefore !== initial) {
@@ -136,7 +134,6 @@ export function MessageBubble({
       const src = await getStatusSource(status.id, token)
       setEditText(src.text)
       setEditSpoiler(src.spoilerText)
-      setEditLanguage(status.language ?? '')
       setEditing(true)
     } catch (e) {
       toast.error(errorMessage(e))
@@ -149,7 +146,7 @@ export function MessageBubble({
     try {
       const updated = await updateStatus(
         status.id,
-        { status: editText, spoilerText: editSpoiler, language: editLanguage || undefined },
+        { status: editText, spoilerText: editSpoiler },
         token,
       )
       setStatus(updated)
@@ -253,7 +250,6 @@ export function MessageBubble({
           autoFocus
         />
         <div className="flex justify-end gap-2">
-          <PostLanguagePicker value={editLanguage} onChange={setEditLanguage} disabled={saving} />
           <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
             {t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}
           </Button>
