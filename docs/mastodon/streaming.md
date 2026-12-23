@@ -116,8 +116,8 @@ The hashtag in a subscription is normalized as the streaming server's
     queued by accepting notification requests has let their notifications
     through.
  -  `conversation` on `direct` when a direct message arrives or an accepted
-    notification request brings one in, or the conversation is marked read
-    or unread.
+    notification request brings one in, a deleted post leaves one with others
+    in it, or the conversation is marked read or unread.
  -  `announcement`, `announcement.reaction` and `announcement.delete` to the
     `user` stream of every user who signed in within a week.
  -  `filters_changed` is published on `timeline:<id>` with no payload, so it
@@ -160,6 +160,21 @@ navigation does not briefly remove the badge. Opening Notifications marks the
 loaded timeline read; its delayed refresh then updates the badge.
 
 
+Web client messages
+-------------------
+
+The web client follows `direct` for the whole visit. When a `conversation`
+arrives, the chat it is in, if open, fetches its newest page of messages, the
+Messages list its newest chats, and the badge its count. The open chat scrolls
+down with a new message when it was at the newest one, and otherwise stays where
+the reader is. It marks the chat read once its window is in front and at the
+newest message. After a lost connection everything is fetched anew.
+
+An open chat also follows `user`, for the `delete` and `status.update` of its
+messages. As upstream, an edit of a direct message is sent only to those who
+follow its author; to others it shows when the chat is next fetched.
+
+
 Web client timelines
 --------------------
 
@@ -187,7 +202,8 @@ the top, or by the button, which then gives no count.
 Differences
 -----------
 
- -  `conversation` is not sent when a deleted post leaves a conversation.
+ -  `conversation` is not sent when a deleted post was the last of its
+    conversation, which goes with it.
  -  A stream that falls 256 messages behind on one channel loses the oldest,
     where the streaming server would let Redis's output buffer grow.
  -  When an instance is stopped or reloaded, its WebSockets get a close frame,

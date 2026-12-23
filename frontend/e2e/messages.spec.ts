@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type WebSocketRoute } from '@playwright/test'
 
 const account = (id: string, acct: string, name: string) => ({
   id,
@@ -620,4 +620,110 @@ test('a new message goes on with the chat its people have', async ({ page }) => 
   await expect(page.locator('[data-message]').first()).toHaveText('long ago')
   await expect(page.locator('[data-message]')).toHaveCount(5)
   await expect(page.getByRole('button', { name: 'Show earlier messages' })).toHaveCount(0)
+})
+
+// A chat is a conversation as it happens: what the other person says shows
+// without a reload, and is read by being on screen. Messages and its badge
+// hear of it too.
+test('an open chat shows messages as they arrive', async ({ page }) => {
+  await signedIn(page)
+  const say = (n: number, who = bob) => ({
+    ...status(String(n), `message ${n}`, 'direct', who),
+    created_at: `2026-01-01T09:${String(n).padStart(2, '0')}:00.000Z`,
+    mentions: [mention(who === me ? bob : me)],
+  })
+  const chat = Array.from({ length: 30 }, (_, i) => say(i + 1))
+  let unread = false
+  let reads = 0
+  const row = () => ({ id: '7', unread, accounts: [bob], last_status: chat.at(-1) })
+  await page.route('**/api/eunha/v1/chats?**', (r) => r.fulfill({ json: [row()] }))
+  await page.route('**/api/eunha/v1/chats/7/read', (r) => {
+    reads++
+    unread = false
+    return r.fulfill({ json: {} })
+  })
+  await page.route('**/api/eunha/v1/chat_messages**', (r) => r.fulfill({ json: [...chat].reverse() }))
+  await page.route('**/api/v1/statuses/30/context', (r) =>
+    r.fulfill({ json: { ancestors: [], descendants: [] } }),
+  )
+  await page.route('**/api/v1/statuses/30', (r) => r.fulfill({ json: chat[29] }))
+  const sockets: Record<string, WebSocketRoute[]> = {}
+  await page.routeWebSocket(/\/api\/v1\/streaming/, (ws) => {
+    ws.onMessage((message) => {
+      const data = JSON.parse(String(message))
+      if (data.type === 'subscribe') (sockets[data.stream] ??= []).push(ws)
+    })
+  })
+  const stream = (name: string, event: string, payload: unknown) => {
+    for (const ws of sockets[name] ?? []) {
+      ws.send(JSON.stringify({ stream: [name], event, payload: typeof payload === 'string' ? payload : JSON.stringify(payload) }))
+    }
+  }
+  const arrive = (n: number) => {
+    chat.push(say(n))
+    unread = true
+    stream('direct', 'conversation', row())
+  }
+
+  await page.goto('/@bob/30')
+  await expect(page.getByText('message 30', { exact: true })).toBeInViewport()
+  await expect.poll(() => Math.min(sockets.direct?.length ?? 0, sockets.user?.length ?? 0)).toBeGreaterThan(0)
+
+  // At the newest message, the next one comes into view and is read.
+  arrive(31)
+  await expect(page.getByText('message 31', { exact: true })).toBeInViewport()
+  await expect.poll(() => reads).toBe(1)
+
+  // Further up, the page stays there, and the chat is unread until the
+  // reader comes down to it.
+  await page.mouse.move(600, 300)
+  await page.mouse.wheel(0, -10_000)
+  await expect(page.getByText('message 1', { exact: true })).toBeInViewport()
+  arrive(32)
+  await expect(page.getByText('message 32', { exact: true })).toBeAttached()
+  await expect(page.getByText('message 1', { exact: true })).toBeInViewport()
+  await expect(page.locator('aside').getByLabel('1 unread')).toBeVisible()
+  expect(reads).toBe(1)
+  await page.mouse.wheel(0, 20_000)
+  await expect.poll(() => reads).toBe(2)
+  await expect(page.locator('aside').getByLabel('1 unread')).toHaveCount(0)
+
+  // An edit and a deletion show too, and the box no longer answers what is
+  // gone.
+  stream('user', 'status.update', { ...say(31), content: '<p>message 31, corrected</p>' })
+  await expect(page.locator('[data-message="31"]')).toHaveText('message 31, corrected')
+  stream('user', 'delete', '32')
+  await expect(page.locator('[data-message="32"]')).toHaveCount(0)
+})
+
+test('the Messages list moves a chat to the top when a message arrives', async ({ page }) => {
+  await signedIn(page)
+  const carol = account('4', 'carol', 'Carol')
+  let chats = [
+    { id: '8', unread: false, accounts: [carol], last_status: status('2', 'from carol', 'direct', carol) },
+    { id: '7', unread: false, accounts: [bob], last_status: status('1', 'from bob', 'direct') },
+  ]
+  await page.route('**/api/eunha/v1/chats?**', (r) => r.fulfill({ json: chats }))
+  const sockets: WebSocketRoute[] = []
+  await page.routeWebSocket(/\/api\/v1\/streaming/, (ws) => {
+    ws.onMessage((message) => {
+      const data = JSON.parse(String(message))
+      if (data.type === 'subscribe' && data.stream === 'direct') sockets.push(ws)
+    })
+  })
+  await page.goto('/messages')
+  const names = page.getByRole('button', { name: /^Delete conversation with/ })
+  await expect(names).toHaveCount(2)
+  await expect(names.first()).toHaveAccessibleName('Delete conversation with Carol')
+  await expect.poll(() => sockets.length).toBeGreaterThan(0)
+
+  // Bob starts a new thread, which is still his one chat.
+  const next = { id: '9', unread: true, accounts: [bob], last_status: status('3', 'from bob again', 'direct') }
+  chats = [next, chats[0]]
+  for (const ws of sockets) {
+    ws.send(JSON.stringify({ stream: ['direct'], event: 'conversation', payload: JSON.stringify(next) }))
+  }
+  await expect(page.getByText('from bob again')).toBeVisible()
+  await expect(names).toHaveCount(2)
+  await expect(names.first()).toHaveAccessibleName('Delete conversation with Bob')
 })

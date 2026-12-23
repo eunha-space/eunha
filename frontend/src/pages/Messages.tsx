@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
@@ -16,6 +16,7 @@ import { useComposeModal } from '@/components/compose-modal.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
+import { useChatChanges } from '@/lib/chat-changes.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
 import { excerpt } from '@/components/message-bubble.tsx'
@@ -156,6 +157,9 @@ export function NewMessageButton() {
   )
 }
 
+// Whom a chat is with, which is what makes it the same chat.
+const peopleIn = (c: mastodon.v1.Conversation) => c.accounts.map((a) => a.id).sort().join(',')
+
 export function MessagesFeed() {
   const token = getToken()
   const feed = useInfinitePaginator<mastodon.v1.Conversation>(
@@ -164,6 +168,27 @@ export function MessagesFeed() {
     'messages',
   )
   const conversations = feed.items
+
+  // A message arrived, or a chat was read: the newest chats go in at the top,
+  // each in place of what the list had of it. A burst is asked about once.
+  const { mutate } = feed
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useChatChanges(() => {
+    if (!token) return
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => {
+      getChats(token)
+        .next()
+        .then(({ value }) => {
+          const newest: mastodon.v1.Conversation[] = value ?? []
+          const people = new Set(newest.map(peopleIn))
+          const ids = new Set(newest.map((c) => c.id))
+          mutate((items) => [...newest, ...items.filter((c) => !people.has(peopleIn(c)) && !ids.has(c.id))])
+        })
+        .catch(() => {})
+    }, 200)
+  })
 
   if (!token) {
     return (

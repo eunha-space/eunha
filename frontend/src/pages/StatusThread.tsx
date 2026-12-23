@@ -4,9 +4,12 @@ import { useLocation, useNavigationType, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
+import { useStreamingSubscription } from '../hooks/use-streaming-subscription.ts'
+import { useChatChanges } from '@/lib/chat-changes.ts'
+import { markDeleted, useDeletedPosts } from '@/lib/deleted-posts.ts'
 import { followRefresh } from '@/lib/follow-refresh.ts'
 import { ListFetching } from '@/components/infinite-scroll.tsx'
-import { getChatMessages, getStatus, getStatusContextWithRefresh, type AsyncRefreshHeader } from '../api.ts'
+import { getChatMessages, getStatus, getStatusContextWithRefresh, markChatRead, type AsyncRefreshHeader } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
@@ -27,6 +30,26 @@ type Chat = { messages: mastodon.v1.Status[]; next: string | null }
 // Each message once, as the last of `messages` has it.
 const byId = (messages: mastodon.v1.Status[]) =>
   [...new Map(messages.map((m) => [m.id, m])).values()]
+
+// `before` with the chat's newest page in it. The page says what is there from
+// its oldest message on, so one deleted since is gone; what was loaded further
+// back stays, unless more came meanwhile than a page holds, and there is a gap.
+function withNewest(before: Chat | null, page: Chat): Chat {
+  if (!before || !page.next) return page
+  const oldest = BigInt(page.next)
+  const older = before.messages.filter((m) => BigInt(m.id) < oldest)
+  const joined = older.length > 0 && before.messages.some((m) => BigInt(m.id) >= oldest)
+  return joined ? { messages: [...page.messages, ...older], next: before.next } : page
+}
+
+const subscribeUser = (client: mastodon.streaming.Client) => client.user.subscribe()
+
+// Whether the page is at its newest message, or as good as.
+const atNewest = () =>
+  window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80
+// And the reader there to see it.
+const seesNewest = () =>
+  document.visibilityState === 'visible' && document.hasFocus() && atNewest()
 
 // Keeps the window scrolled to the bottom while a thread's images and cards
 // load and grow the page, and lets go the moment the reader scrolls, taps or
@@ -150,8 +173,15 @@ export default function StatusThread() {
   const [chatDone, setChatDone] = useState(false)
   // Sent from the box below: shown at once, before the server has filed it.
   const [sent, setSent] = useState<mastodon.v1.Status[]>([])
-  // Goes up with each message sent, for the chat to be asked for again.
-  const [sends, setSends] = useState(0)
+  // Goes up with each message sent or received, for the chat to be asked for
+  // again.
+  const [changes, setChanges] = useState(0)
+  const held = useRef(chat)
+  useEffect(() => {
+    held.current = chat
+  }, [chat])
+  // Land on the newest message once what is being asked for is in.
+  const follow = useRef(false)
 
   useEffect(() => {
     setChat(null)
@@ -165,18 +195,15 @@ export default function StatusThread() {
     const load = async () => {
       let page = await getChatMessages(token, accountIds.split(','))
       const messages = [...page.items]
-      // As far back as the message the address names, within reason.
-      for (let i = 0; i < 10 && page.next && BigInt(page.next) > BigInt(id); i++) {
+      // At first, as far back as the message the address names, within reason.
+      for (let i = 0; !held.current && i < 10 && page.next && BigInt(page.next) > BigInt(id); i++) {
         page = await getChatMessages(token, accountIds.split(','), page.next)
         messages.push(...page.items)
       }
       if (cancelled) return
-      // What was loaded further back stays when a sent message reloads it.
-      setChat((held) =>
-        held && held.messages.length > messages.length
-          ? { messages: byId([...held.messages, ...messages]), next: held.next }
-          : { messages, next: page.next },
-      )
+      setChat((before) => withNewest(before, { messages, next: page.next }))
+      if (follow.current) setPin((n) => n + 1)
+      follow.current = false
     }
     load()
       // Without it, the thread the message is in is still shown.
@@ -187,7 +214,7 @@ export default function StatusThread() {
     return () => {
       cancelled = true
     }
-  }, [accountIds, id, token, sends])
+  }, [accountIds, id, token, changes])
 
   const [loadingEarlier, setLoadingEarlier] = useState(false)
   const loadEarlier = async () => {
@@ -209,6 +236,7 @@ export default function StatusThread() {
     }
   }
 
+  const deleted = useDeletedPosts()
   const { messages, posts } = useMemo(() => {
     if (!direct || !status) return { messages: [], posts: [] }
     const thread = [...(context?.ancestors ?? []), ...(context?.descendants ?? [])]
@@ -220,11 +248,11 @@ export default function StatusThread() {
     const found = chat?.messages.length ? chat.messages : thread
     return {
       messages: byId([status, ...sent, ...found])
-        .filter((m) => m.visibility === 'direct' && audienceKey(m) === audience)
+        .filter((m) => m.visibility === 'direct' && audienceKey(m) === audience && !deleted.has(m.id))
         .sort(oldestFirst),
       posts: thread.filter((m) => m.visibility !== 'direct').sort(oldestFirst),
     }
-  }, [direct, status, context, chat, sent])
+  }, [direct, status, context, chat, sent, deleted])
   const latest = messages.at(-1)
   // The message the box at the foot answers, when the reader picked one with
   // a bubble's Reply; otherwise the newest.
@@ -240,9 +268,71 @@ export default function StatusThread() {
     return pinToBottom()
   }, [direct, ready, pin])
 
+  // The message the address names is ringed among newer ones: those there
+  // when the chat opened, not those said since.
+  const [ringed, setRinged] = useState(false)
+  useEffect(() => {
+    if (ready) setRinged(messages.at(-1)?.id !== id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, id])
+
+  // Messages arriving in this chat are shown as they come, and are read when
+  // the reader is there to see them: the window showing, at the newest
+  // message. Until then the chat stays unread; and scrolled further up, the
+  // page stays where it is.
+  const unread = useRef<string | null>(null)
+  const chatPeople = direct && status ? audienceKey(status) : null
+  const readSeen = useCallback(() => {
+    if (!token || !unread.current || !seesNewest()) return
+    markChatRead(token, unread.current).catch(() => {})
+    unread.current = null
+  }, [token])
+  useChatChanges((conversation) => {
+    if (chatPeople === null) return
+    const people = conversation?.accounts.map((a) => a.id).sort().join(',')
+    if (conversation && people !== chatPeople) return
+    const seen = seesNewest()
+    follow.current ||= atNewest()
+    setChanges((n) => n + 1)
+    if (!conversation?.unread) return
+    unread.current = conversation.id
+    readSeen()
+    return seen
+  })
+  useEffect(() => {
+    if (chatPeople === null) return
+    unread.current = null
+    window.addEventListener('scroll', readSeen, { passive: true })
+    document.addEventListener('visibilitychange', readSeen)
+    window.addEventListener('focus', readSeen)
+    return () => {
+      window.removeEventListener('scroll', readSeen)
+      document.removeEventListener('visibilitychange', readSeen)
+      window.removeEventListener('focus', readSeen)
+    }
+  }, [chatPeople, readSeen])
+
+  // Edits and deletions come on the reader's own stream, not the messages'.
+  const shown = useRef(messages)
+  useEffect(() => {
+    shown.current = messages
+  }, [messages])
+  const onEvent = useCallback((event: mastodon.streaming.Event) => {
+    if (event.event === 'delete') {
+      if (shown.current.some((m) => m.id === event.payload)) markDeleted(event.payload)
+    } else if (event.event === 'status.update') {
+      const edited = event.payload
+      const swap = (m: mastodon.v1.Status) => (m.id === edited.id ? edited : m)
+      setStatus((s) => s && swap(s))
+      setSent((all) => all.map(swap))
+      setChat((c) => c && { ...c, messages: c.messages.map(swap) })
+    }
+  }, [])
+  useStreamingSubscription({ enabled: direct, token: token ?? undefined, subscribe: subscribeUser, onEvent })
+
   const reloadAndPin = () => {
     load()
-    setSends((n) => n + 1)
+    setChanges((n) => n + 1)
     setPin((n) => n + 1)
   }
 
@@ -267,7 +357,7 @@ export default function StatusThread() {
   )
 
   if (direct && status) {
-    const names = participantNames(messages, readerId())
+    const names = participantNames(messages.length ? messages : [status], readerId())
     return (
       <div className={cn('page-frame flex flex-col', token && latest && 'pb-(--tab-bar-height)')}>
         <TopBar compose={false} />
@@ -302,12 +392,14 @@ export default function StatusThread() {
                 {t({ id: 'eunha.messages.show_earlier', defaultMessage: 'Show earlier messages' })}
               </Button>
             )}
-            <MessageList
-              messages={messages}
-              token={token ?? ''}
-              focusedId={status.id}
-              onReply={(replyTo) => setAnsweringId(replyTo.id === latest?.id ? null : replyTo.id)}
-            />
+            {messages.length > 0 && (
+              <MessageList
+                messages={messages}
+                token={token ?? ''}
+                focusedId={ringed ? status.id : undefined}
+                onReply={(replyTo) => setAnsweringId(replyTo.id === latest?.id ? null : replyTo.id)}
+              />
+            )}
           </>
         )}
 

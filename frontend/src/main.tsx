@@ -111,6 +111,7 @@ import { loadMe } from './me.ts'
 import { loadReadingPreferences } from './reading-preferences.ts'
 import { NavigationScroll } from './components/navigation-scroll.tsx'
 import { NotificationsStream } from './components/notifications-stream.tsx'
+import { MessagesStream } from './components/messages-stream.tsx'
 import './styles.css'
 // After the styles, so the page's ground can be read at once.
 import '@/lib/system-bars.ts'
@@ -288,6 +289,7 @@ function Root() {
           <SiteBackground />
           <NavigationScroll />
           <NotificationsStream />
+          <MessagesStream />
           <KeyboardShortcuts />
           <CommandPalette />
           <TermsOfServiceInterstitial />

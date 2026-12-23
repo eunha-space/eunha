@@ -13,8 +13,8 @@ const countRequest = sharedRequest<number>(10_000)
  * How many direct-message chats are unread, for the badge on
  * Messages. The notifications leave direct messages out
  * (`exclude_visibilities[]=direct`), so this is where a new one shows.
- * Asked again on navigation and on a slow timer, and at once when a
- * chat is read.
+ * Asked again on navigation and on a slow timer, and at once when a message
+ * arrives (`MessagesStream`) or a chat is read.
  */
 export function useUnreadConversations(token: string | null): number {
   const pathname = useLocation().pathname
