@@ -56,6 +56,7 @@ import { withoutMessages } from '../lib/statuses.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
 import { FollowButtonIcon, FollowButtonSpinner, FollowLabel } from '@/components/follow-button.tsx'
+import { useConfirmUnfollow } from '@/components/confirm-unfollow.tsx'
 import { useWidthGlide } from '@/lib/motion.ts'
 import { can } from '../admin-api.ts'
 import { useRolePermissions } from '@/components/admin/admin-layout.tsx'
@@ -1383,6 +1384,7 @@ export default function Profile() {
     `${followLabel}|${followBusy || followSettling}|${!!rel?.requested && !rel?.following}`,
   )
   const [confirmingBlock, setConfirmingBlock] = useState(false)
+  const confirmUnfollow = useConfirmUnfollow()
   const [reporting, setReporting] = useState(false)
   const [noteDraft, setNoteDraft] = useState<string>()
   const { openCompose } = useComposeModal()
@@ -1468,13 +1470,15 @@ export default function Profile() {
 
   const toggleFollow = async () => {
     if (!account || !token || !rel || relationshipBusy) return
+    const on = rel.following || rel.requested
+    if (on && !(await confirmUnfollow({ acct: account.acct, requested: !rel.following }))) return
     setRelationshipBusy(true)
     setFollowBusy(true)
     try {
       // A pending request is undone as a follow is: `unfollow` withdraws it,
       // as upstream's `UnfollowService` does. Following again would only
       // send the request once more.
-      setRel(await setFollow(account.id, token, !(rel.following || rel.requested)))
+      setRel(await setFollow(account.id, token, !on))
     } finally {
       setRelationshipBusy(false)
       setFollowBusy(false)

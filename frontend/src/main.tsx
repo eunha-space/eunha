@@ -100,6 +100,7 @@ import StrikeDetail from './pages/StrikeDetail.tsx'
 import { ThemeProvider } from './components/theme-provider.tsx'
 import { bootLocale, LocaleProvider, t } from './i18n.tsx'
 import { ComposeModalProvider } from './components/compose-modal.tsx'
+import { ConfirmUnfollowProvider } from './components/confirm-unfollow.tsx'
 import { KeyboardShortcuts } from '@/components/keyboard-shortcuts.tsx'
 import { CommandPalette } from '@/components/command-palette.tsx'
 import { InteractionDialogProvider } from './components/interaction-dialog.tsx'
@@ -279,18 +280,20 @@ const routes = [
 // links and click handlers need the router, so it mounts inside it.
 function Root() {
   return (
-    <ComposeModalProvider>
-      <InteractionDialogProvider>
-        <SiteBackground />
-        <NavigationScroll />
-        <NotificationsStream />
-        <KeyboardShortcuts />
-        <CommandPalette />
-        <TermsOfServiceInterstitial />
-        {/* On a phone, clear of the tab bar (`--tab-bar-height`, styles.css). */}
-        <Toaster mobileOffset={{ bottom: 'calc(var(--tab-bar-height) + 16px)' }} />
-      </InteractionDialogProvider>
-    </ComposeModalProvider>
+    <ConfirmUnfollowProvider>
+      <ComposeModalProvider>
+        <InteractionDialogProvider>
+          <SiteBackground />
+          <NavigationScroll />
+          <NotificationsStream />
+          <KeyboardShortcuts />
+          <CommandPalette />
+          <TermsOfServiceInterstitial />
+          {/* On a phone, clear of the tab bar (`--tab-bar-height`, styles.css). */}
+          <Toaster mobileOffset={{ bottom: 'calc(var(--tab-bar-height) + 16px)' }} />
+        </InteractionDialogProvider>
+      </ComposeModalProvider>
+    </ConfirmUnfollowProvider>
   )
 }
 

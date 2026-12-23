@@ -6,6 +6,7 @@ import type { mastodon } from '../masto.ts'
 import { setFollow } from '../api.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
+import { useConfirmUnfollow } from '@/components/confirm-unfollow.tsx'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
 import { useWidthGlide } from '@/lib/motion.ts'
 import { t } from '@/i18n.tsx'
@@ -13,7 +14,7 @@ import { fullAcct } from '@/lib/handle.ts'
 
 /** Follow (Follow back, for someone who follows you), Requested or Following, for an account in a list: the profile's
  *  follow button without the rest of its menu. Pressing it again unfollows,
- *  or withdraws a pending request, as on the profile. A pending request
+ *  or withdraws a pending request, as on the profile, once that is confirmed. A pending request
  *  turns into Following by itself once it is accepted. */
 export function FollowButton({
   account,
@@ -27,6 +28,7 @@ export function FollowButton({
   onChange: (relationship: mastodon.v1.Relationship) => void
 }) {
   const [busy, setBusy] = useState(false)
+  const confirmUnfollow = useConfirmUnfollow()
   const settling = usePendingFollow(relationship, token, onChange, account.locked)
   const label = relationship.following
     ? t({ id: 'account.following', defaultMessage: 'Following' })
@@ -41,6 +43,7 @@ export function FollowButton({
   if (relationship.blocking || relationship.blockedBy) return null
   const on = relationship.following || relationship.requested
   const toggle = async () => {
+    if (on && !(await confirmUnfollow({ acct: account.acct, requested: !relationship.following }))) return
     setBusy(true)
     try {
       onChange(await setFollow(account.id, token, !on))

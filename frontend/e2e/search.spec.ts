@@ -139,8 +139,20 @@ test('people found can be followed and unfollowed from the results', async ({ pa
   releaseFollow()
   await expect(people.getByRole('button', { name: 'Following' })).toBeVisible()
   await expect(people.locator('[data-slot="spinner"]')).toHaveCount(0)
+  // Unfollowing asks first; cancelling keeps the follow.
+  let unfollowed = false
+  page.on('request', (r) => { if (r.url().endsWith('/api/v1/accounts/3/unfollow')) unfollowed = true })
   await people.getByRole('button', { name: 'Following' }).click()
+  const confirm = page.getByRole('alertdialog', { name: /^Unfollow @carol@.+\?$/ })
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole('button', { name: 'Cancel' }).click()
+  await expect(confirm).toBeHidden()
+  await expect(people.getByRole('button', { name: 'Following' })).toBeVisible()
+  expect(unfollowed).toBe(false)
+  await people.getByRole('button', { name: 'Following' }).click()
+  await confirm.getByRole('button', { name: 'Unfollow' }).click()
   await expect(people.getByRole('button', { name: 'Follow' })).toBeVisible()
+  expect(unfollowed).toBe(true)
   await expect(page).toHaveURL(/\/search\?q=a$/)
 })
 
