@@ -149,7 +149,8 @@ pub async fn probe(data: &[u8]) -> VideoMetadata {
 }
 
 async fn probe_path(src: &Path) -> VideoMetadata {
-    let output = Command::new("ffprobe")
+    let mut command = Command::new("ffprobe");
+    command
         .args([
             "-v",
             "quiet",
@@ -161,10 +162,8 @@ async fn probe_path(src: &Path) -> VideoMetadata {
         ])
         .args(INPUT_GUARD)
         .arg(src)
-        .stdin(Stdio::null())
-        .output()
-        .await;
-    let Ok(output) = output else {
+        .stdin(Stdio::null());
+    let Ok(output) = output("ffprobe", &mut command).await else {
         return VideoMetadata::default();
     };
     if !output.status.success() {
@@ -426,20 +425,30 @@ pub async fn gif(src: &[u8], filter: &str) -> anyhow::Result<Vec<u8>> {
     Ok(tokio::fs::read(&out.0).await?)
 }
 
+/// Run `command`, logging an error when it cannot be started. That is the
+/// host's fault, usually a program not installed or not on `PATH`, and not
+/// the upload's, which is otherwise all that would seem to have failed.
+async fn output(cmd: &str, command: &mut Command) -> anyhow::Result<std::process::Output> {
+    command.output().await.map_err(|error| {
+        tracing::error!(%error, "could not run {cmd}; is it installed and on PATH?");
+        anyhow::anyhow!("could not run {cmd}: {error}")
+    })
+}
+
 /// Run `ffmpeg` with `args`, [`INPUT_GUARD`] put before its input.
 async fn run(cmd: &str, args: &[&str]) -> anyhow::Result<()> {
     let input = args
         .iter()
         .position(|arg| *arg == "-i")
         .ok_or_else(|| anyhow::anyhow!("{cmd} run without an input"))?;
-    let output = Command::new(cmd)
+    let mut command = Command::new(cmd);
+    command
         .args(&args[..input])
         .args(INPUT_GUARD)
         .args(&args[input..])
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .output()
-        .await?;
+        .stdout(Stdio::null());
+    let output = output(cmd, &mut command).await?;
     if !output.status.success() {
         anyhow::bail!(
             "{cmd} failed ({}): {}",
@@ -453,6 +462,18 @@ async fn run(cmd: &str, args: &[&str]) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_missing_program_is_named() {
+        let cmd = "eunha-no-such-program";
+        let error = output(cmd, &mut Command::new(cmd)).await.unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .starts_with("could not run eunha-no-such-program: "),
+            "{error}"
+        );
+    }
 
     #[test]
     fn frame_rates_are_reduced_rationals() {

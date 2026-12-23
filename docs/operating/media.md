@@ -80,6 +80,11 @@ audio types accepted (`-format_whitelist`). A file is taken for the type its
 uploader declared, so without that a playlist or concat script sent as
 `video/mp4` would have ffmpeg fetch other URLs or read local files.
 
+Both must be installed and on the server's `PATH`. Without them video, audio
+and animated GIF uploads fail as files ffmpeg cannot read do, and the log has
+the error “could not run ffprobe; is it installed and on PATH?”, or the same
+of ffmpeg.
+
 ### How it is processed
 
  -  An image is turned upright, shrunk to at most 8,294,400 pixels and
