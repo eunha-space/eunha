@@ -5,6 +5,7 @@
 //! that share nothing but the process, which is exactly what must not leak.
 
 use crate::helpers::{ApiClient, TestContext};
+use eunha::tenants::Hosts;
 use futures::StreamExt as _;
 use reqwest::StatusCode;
 use serde_json::{json, Value};
@@ -16,7 +17,7 @@ type Ws =
 
 /// Serve these instances' states from one listener, as one process would.
 async fn serve(states: Vec<eunha::state::AppState>) -> String {
-    let tenants = eunha::tenants::Tenants::from_states("127.0.0.1:0", states)
+    let tenants = eunha::tenants::Tenants::from_states(Hosts::Any, "127.0.0.1:0", states)
         .expect("tenants with distinct domains form a registry");
     serve_tenants(Arc::new(tenants)).await
 }
@@ -115,7 +116,7 @@ async fn test_tenants_in_one_process_are_dispatched_by_host() {
 /// A lone instance answers whatever host it is asked by, as eunha always has:
 /// health checks and local clients do not send the instance's domain.
 #[tokio::test]
-async fn test_a_lone_tenant_answers_any_host() {
+async fn test_a_single_instance_answers_any_host() {
     let a = TestContext::new("tenant-lone").await;
     let base_url = serve(vec![a.state.clone()]).await;
     let other = ApiClient::new(&base_url, "localhost");
@@ -476,10 +477,13 @@ async fn test_a_process_refuses_pools_its_database_server_cannot_hold() {
     let a = TestContext::new("tenant-pools").await;
     let mut config = (*a.state.config).clone();
     config.database_pool.max_connections = 100_000;
-    let started = eunha::tenants::start(vec![eunha::tenants::TenantConfig {
-        source: "pools.toml".into(),
-        config,
-    }])
+    let started = eunha::tenants::start(
+        Hosts::Tenants,
+        vec![eunha::tenants::TenantConfig {
+            source: "pools.toml".into(),
+            config,
+        }],
+    )
     .await;
     let error = match started {
         Ok(_) => panic!("a pool of 100,000 connections was admitted"),
@@ -546,7 +550,7 @@ async fn test_a_tenant_that_could_not_start_recovers_on_its_own() {
     behind(false).execute(&b.db).await.unwrap();
 
     let tenants = Arc::new(
-        eunha::tenants::start(vec![tenant_config(&a), tenant_config(&b)])
+        eunha::tenants::start(Hosts::Tenants, vec![tenant_config(&a), tenant_config(&b)])
             .await
             .expect("one tenant failing does not stop the other"),
     );
@@ -627,7 +631,7 @@ async fn test_tenants_come_and_go_without_a_restart() {
     let b = TestContext::new("reload-b").await;
     let c = TestContext::new("reload-c").await;
     let tenants = Arc::new(
-        eunha::tenants::start(vec![tenant_config(&a), tenant_config(&b)])
+        eunha::tenants::start(Hosts::Tenants, vec![tenant_config(&a), tenant_config(&b)])
             .await
             .expect("two tenants start"),
     );
@@ -720,6 +724,25 @@ async fn test_tenants_come_and_go_without_a_restart() {
         (StatusCode::OK, Some(true)),
         "a refused reload leaves the tenants as they were"
     );
+
+    // As when an instance moves to another process: until its route follows,
+    // its requests still come here, and are not the last tenant's to answer.
+    tenants
+        .reload(vec![tenant_config(&b)])
+        .await
+        .expect("removing all but one tenant reloads");
+    assert_eq!(
+        instance_title(&base_url, &b.domain).await.0,
+        StatusCode::OK,
+        "the last tenant answers at its own host"
+    );
+    for gone in [&a.domain, &c.domain] {
+        assert_eq!(
+            instance_title(&base_url, gone).await.0,
+            StatusCode::MISDIRECTED_REQUEST,
+            "the last tenant does not answer for one that has left"
+        );
+    }
 }
 
 /// A database migrated by a newer build is ahead of this one: still served,

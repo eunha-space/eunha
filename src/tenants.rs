@@ -612,16 +612,33 @@ enum Slot {
 struct Registry {
     by_host: HashMap<String, Slot>,
     aliases: HashMap<String, String>,
-    /// The only tenant, which answers every host, as a lone instance always has.
+    /// The process's single instance, which answers every host. Never one of a
+    /// tenants directory's, however few it holds.
     only: Option<Tenant>,
 }
 
+/// Which hosts a process answers for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hosts {
+    /// Every one, with its single instance: `config.toml`'s, whose health
+    /// checks and local clients do not send its domain.
+    Any,
+    /// Its tenants' own, and 421 for the rest: a tenants directory's. One left
+    /// with a single tenant must not answer for those that have moved away,
+    /// whose requests still arrive until their routes have followed them.
+    Tenants,
+}
+
 impl Registry {
-    /// A registry of these slots, in which a lone serving tenant answers every
-    /// host.
-    fn with_aliases(by_host: HashMap<String, Slot>, aliases: HashMap<String, String>) -> Self {
-        let only = match (by_host.len(), by_host.values().next()) {
-            (1, Some(Slot::Serving(tenant))) => Some(tenant.clone()),
+    /// A registry of these slots. With [`Hosts::Any`], a lone serving tenant
+    /// answers every host.
+    fn with_aliases(
+        hosts: Hosts,
+        by_host: HashMap<String, Slot>,
+        aliases: HashMap<String, String>,
+    ) -> Self {
+        let only = match (hosts, by_host.len(), by_host.values().next()) {
+            (Hosts::Any, 1, Some(Slot::Serving(tenant))) => Some(tenant.clone()),
             _ => None,
         };
         Self {
@@ -636,14 +653,17 @@ impl Registry {
             return Lookup::Serving(tenant);
         }
         let host = normalize_host(host);
-        let canonical = self.aliases.get(&host).map(String::as_str).unwrap_or(&host);
-        let slot = self.by_host.get(canonical).or_else(|| {
+        let slot = |host: &str| {
+            let canonical = self.aliases.get(host).map(String::as_str).unwrap_or(host);
+            self.by_host.get(canonical)
+        };
+        let slot = slot(&host).or_else(|| {
             // `Host` carries a port when the client connected to a
             // non-default one; a tenant's domain usually does not.
             let (name, port) = host.rsplit_once(':')?;
             port.bytes()
                 .all(|b| b.is_ascii_digit())
-                .then(|| self.by_host.get(name))
+                .then(|| slot(name))
                 .flatten()
         });
         match slot {
@@ -689,6 +709,7 @@ struct Waiting {
 pub struct Tenants {
     /// Every route the process serves, built once and shared by every tenant.
     router: Router,
+    hosts: Hosts,
     registry: RwLock<Arc<Registry>>,
     /// What the process was set up with when it started — or, when it started
     /// with no tenants, by the first reload that brought some, as if they had
@@ -720,7 +741,7 @@ enum Lookup<'a> {
 /// instance always has. Among several it is left out — its host answers 503
 /// until [`Tenants::retry_unavailable`] starts it — and the others serve: one
 /// tenant's pending migration should not take its neighbours down with it.
-pub async fn start(configs: Vec<TenantConfig>) -> Result<Tenants> {
+pub async fn start(hosts: Hosts, configs: Vec<TenantConfig>) -> Result<Tenants> {
     let alias_map = aliases(&configs);
     let settings = process_settings(&configs)?;
     if let Some(settings) = &settings {
@@ -755,7 +776,8 @@ pub async fn start(configs: Vec<TenantConfig>) -> Result<Tenants> {
 
     Ok(Tenants {
         router: crate::build_app(),
-        registry: RwLock::new(Arc::new(Registry::with_aliases(by_host, alias_map))),
+        hosts,
+        registry: RwLock::new(Arc::new(Registry::with_aliases(hosts, by_host, alias_map))),
         settings: Mutex::new(settings),
         running: tokio::sync::Mutex::new(running),
         waiting: Mutex::new(waiting),
@@ -855,7 +877,7 @@ impl Tenants {
     /// A registry of tenants whose states are already built, served on
     /// `bind_address` — for embedding eunha and for tests, which bring their own
     /// databases up. Nothing is connected, checked or spawned here.
-    pub fn from_states(bind_address: &str, states: Vec<AppState>) -> Result<Self> {
+    pub fn from_states(hosts: Hosts, bind_address: &str, states: Vec<AppState>) -> Result<Self> {
         let settings = states.first().map(|first| ProcessSettings {
             bind_address: bind_address.to_string(),
             delivery_concurrency: first
@@ -896,7 +918,8 @@ impl Tenants {
         }
         Ok(Self {
             router: crate::build_app(),
-            registry: RwLock::new(Arc::new(Registry::with_aliases(by_host, alias_map))),
+            hosts,
+            registry: RwLock::new(Arc::new(Registry::with_aliases(hosts, by_host, alias_map))),
             settings: Mutex::new(settings),
             running: tokio::sync::Mutex::new(running),
             waiting: Mutex::new(HashMap::new()),
@@ -981,7 +1004,11 @@ impl Tenants {
         for host in &plan.restart {
             by_host.insert(host.clone(), Slot::Unavailable);
         }
-        self.publish(Registry::with_aliases(by_host.clone(), alias_map.clone()));
+        self.publish(Registry::with_aliases(
+            self.hosts,
+            by_host.clone(),
+            alias_map.clone(),
+        ));
         let stopping = plan
             .stop
             .iter()
@@ -1039,7 +1066,7 @@ impl Tenants {
                 }
             }
         }
-        self.publish(Registry::with_aliases(by_host, alias_map));
+        self.publish(Registry::with_aliases(self.hosts, by_host, alias_map));
         *self.waiting() = waiting;
         Ok(reloaded)
     }
@@ -1087,7 +1114,11 @@ impl Tenants {
                         host.clone(),
                         Slot::Serving(Tenant::new(&tenant.state, shared)),
                     );
-                    self.publish(Registry::with_aliases(by_host, current.aliases.clone()));
+                    self.publish(Registry::with_aliases(
+                        self.hosts,
+                        by_host,
+                        current.aliases.clone(),
+                    ));
                     running.insert(host.clone(), tenant);
                     self.waiting().remove(&host);
                     started.push(host);
@@ -1292,6 +1323,7 @@ vapid_public_key = ""
     fn tenants(hosts: Vec<(&str, Option<Tenant>)>, router: Router) -> Tenants {
         Tenants {
             router,
+            hosts: Hosts::Tenants,
             registry: RwLock::new(Arc::new(registry(hosts))),
             settings: Mutex::new(
                 process_settings(&[tenant("a.toml", "a.example", "127.0.0.1:3000", &[], "")])
@@ -1331,6 +1363,7 @@ vapid_public_key = ""
     #[test]
     fn aliases_dispatch_to_the_canonical_tenant() {
         let t = Registry::with_aliases(
+            Hosts::Tenants,
             HashMap::from([
                 (
                     "seoul.eunha.space".to_string(),
@@ -1344,6 +1377,7 @@ vapid_public_key = ""
             HashMap::from([("seoul.earth".to_string(), "seoul.eunha.space".to_string())]),
         );
         assert!(matches!(t.lookup("seoul.earth"), Lookup::Serving(_)));
+        assert!(matches!(t.lookup("seoul.earth:3000"), Lookup::Serving(_)));
         assert!(matches!(t.lookup("unknown.example"), Lookup::Unknown));
     }
 
@@ -1392,8 +1426,9 @@ vapid_public_key = ""
     }
 
     #[test]
-    fn a_lone_tenant_answers_every_host() {
+    fn a_single_instance_answers_every_host() {
         let t = Registry::with_aliases(
+            Hosts::Any,
             HashMap::from([("seoul.earth".to_string(), Slot::Serving(serving(None)))]),
             HashMap::new(),
         );
@@ -1401,6 +1436,7 @@ vapid_public_key = ""
         assert!(matches!(t.lookup(""), Lookup::Serving(_)));
 
         let not_lone = Registry::with_aliases(
+            Hosts::Any,
             HashMap::from([
                 ("seoul.earth".to_string(), Slot::Serving(serving(None))),
                 ("example.social".to_string(), Slot::Unavailable),
@@ -1408,6 +1444,26 @@ vapid_public_key = ""
             HashMap::new(),
         );
         assert!(matches!(not_lone.lookup("localhost:3000"), Lookup::Unknown));
+    }
+
+    #[test]
+    fn a_directorys_last_tenant_answers_only_its_own_hosts() {
+        let t = Registry::with_aliases(
+            Hosts::Tenants,
+            HashMap::from([("eunha.social".to_string(), Slot::Serving(serving(None)))]),
+            HashMap::from([(
+                "social.eunha.social".to_string(),
+                "eunha.social".to_string(),
+            )]),
+        );
+        assert!(matches!(t.lookup("eunha.social"), Lookup::Serving(_)));
+        assert!(matches!(
+            t.lookup("social.eunha.social"),
+            Lookup::Serving(_)
+        ));
+        for other in ["seoul.earth", "localhost:3000", ""] {
+            assert!(matches!(t.lookup(other), Lookup::Unknown), "{other}");
+        }
     }
 
     #[test]
@@ -1738,7 +1794,7 @@ vapid_public_key = ""
 
     #[tokio::test]
     async fn a_process_with_no_tenants_answers_421_to_every_host() {
-        let t = start(Vec::new()).await.unwrap();
+        let t = start(Hosts::Tenants, Vec::new()).await.unwrap();
         assert_eq!(t.bind_address(), None, "--bind-address has to say");
         for host in ["seoul.earth", "localhost:3000", ""] {
             assert_eq!(
@@ -1751,7 +1807,7 @@ vapid_public_key = ""
 
     #[tokio::test]
     async fn the_first_reload_adopts_what_the_process_owns() {
-        let t = start(Vec::new()).await.unwrap();
+        let t = start(Hosts::Tenants, Vec::new()).await.unwrap();
         let bind = "127.0.0.1:3000";
         let deliveries = "[workers]\nprocess_delivery_concurrency = 32";
         let reloaded = t
@@ -1800,7 +1856,7 @@ vapid_public_key = ""
     #[tokio::test]
     async fn a_reload_to_no_tenants_stops_them_all_and_serves_on() {
         let bind = "127.0.0.1:3000";
-        let t = start(Vec::new()).await.unwrap();
+        let t = start(Hosts::Tenants, Vec::new()).await.unwrap();
         t.reload(vec![
             unreachable("a.toml", "a.example", bind, ""),
             unreachable("b.toml", "b.example", bind, ""),

@@ -41,8 +41,10 @@ than per instance. Three things follow from that:
     the private networks its own file names.
  -  **A tenant that cannot start does not stop the rest.** One whose database is
     behind this binary, or that fails to start, is left out and its host
-    answers 503; a host no tenant serves answers 421. A lone instance still
-    refuses to start, as it always has.
+    answers 503; a host no tenant serves answers 421, even when a
+    single tenant is left. One alone in its directory still refuses to start,
+    as an instance run from `config.toml` does; that one answers whatever host
+    it is asked by.
 
 `eunha --tenants <dir> migrate` migrates every tenant's database, and
 `--check` exits non-zero if any of them is behind.

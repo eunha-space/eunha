@@ -831,7 +831,7 @@ async fn run() -> anyhow::Result<()> {
         None => {}
     }
 
-    let configs = match &args.tenants {
+    let (hosts, configs) = match &args.tenants {
         Some(dir) => {
             let configs = tenants::load_dir(dir)?;
             // An empty directory serves 421 until a reload brings it
@@ -842,14 +842,17 @@ async fn run() -> anyhow::Result<()> {
                  --bind-address to serve it with no tenants",
                 dir.display()
             );
-            configs
+            (tenants::Hosts::Tenants, configs)
         }
-        None => vec![tenants::TenantConfig {
-            source: "config.toml".to_string(),
-            config: config::Config::from_env()?,
-        }],
+        None => (
+            tenants::Hosts::Any,
+            vec![tenants::TenantConfig {
+                source: "config.toml".to_string(),
+                config: config::Config::from_env()?,
+            }],
+        ),
     };
-    let tenants = Arc::new(tenants::start(configs).await?);
+    let tenants = Arc::new(tenants::start(hosts, configs).await?);
     let bind_address = match args.bind_address {
         Some(address) => address,
         None => tenants
