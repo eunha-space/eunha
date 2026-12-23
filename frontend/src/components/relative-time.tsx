@@ -24,11 +24,13 @@ export function formatRelativeTime(date: Date, now = new Date()) {
   const abs = Math.abs(diff)
 
   if (Number.isNaN(diff)) return ''
+  // Count whole units only: rounding up would say "60 seconds ago" just before
+  // a minute, and likewise "60 minutes" and "24 hours".
   if (abs < 5 * SECOND) return rtf().format(0, 'second')
-  if (abs < MINUTE) return rtf().format(Math.round(diff / SECOND), 'second')
-  if (abs < HOUR) return rtf().format(Math.round(diff / MINUTE), 'minute')
-  if (abs < DAY) return rtf().format(Math.round(diff / HOUR), 'hour')
-  if (abs < WEEK) return rtf().format(Math.round(diff / DAY), 'day')
+  if (abs < MINUTE) return rtf().format(Math.trunc(diff / SECOND), 'second')
+  if (abs < HOUR) return rtf().format(Math.trunc(diff / MINUTE), 'minute')
+  if (abs < DAY) return rtf().format(Math.trunc(diff / HOUR), 'hour')
+  if (abs < WEEK) return rtf().format(Math.trunc(diff / DAY), 'day')
 
   // Past a week a count of days stops meaning anything ("1,463 days ago"),
   // so show the date, as Mastodon's web UI does: "Mar 5", or "Mar 5, 2022"
