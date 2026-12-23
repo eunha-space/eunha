@@ -35,9 +35,6 @@ interface Step {
   state: StepState
   found?: number
   error?: unknown
-  /** Done, and what it waited for came from another server: its checkmark is
-   *  the one a list shows once another server's posts are in. */
-  fetched?: boolean
 }
 
 interface Found {
@@ -153,16 +150,9 @@ function planSearch(
   return parts
 }
 
-function StepIcon({ state, fetched }: { state: StepState; fetched?: boolean }) {
+function StepIcon({ state }: { state: StepState }) {
   if (state === 'running') return <LoaderCircle className="size-3.5 animate-spin" />
   if (state === 'failed') return <CircleAlert className="text-destructive size-3.5" />
-  if (fetched) {
-    return (
-      <span aria-hidden className="check-pop flex size-3.5 items-center justify-center text-[0.8125rem] leading-none">
-        ✅
-      </span>
-    )
-  }
   return <Check className="size-3.5" />
 }
 
@@ -208,7 +198,7 @@ export default function Search() {
         },
       ])
       let shown = 0
-      const finished = await followRefresh(refresh, token, {
+      await followRefresh(refresh, token, {
         patience: PROVIDER_PATIENCE_MS,
         cancelled: () => cancelled,
         onLook: async (count, finished) => {
@@ -219,7 +209,7 @@ export default function Search() {
           setFound((all) => addFound(all, pick(result)))
         },
       })
-      if (!cancelled) update(key, { state: 'done', found: shown, fetched: finished })
+      if (!cancelled) update(key, { state: 'done', found: shown })
     }
     const parts = planSearch(query, !!token, (type, refresh) => {
       followUp(type, refresh).catch(
@@ -238,8 +228,6 @@ export default function Search() {
           update(part.key, {
             state: 'done',
             found: r.accounts.length + r.hashtags.length + r.statuses.length,
-            // A URL or a handle, looked up on its own server.
-            fetched: part.key === 'remote',
           })
         })
         .catch((error) => !cancelled && update(part.key, { state: 'failed', error }))
@@ -330,7 +318,7 @@ export default function Search() {
         <ul aria-label={t({ id: 'eunha.search.search_progress', defaultMessage: 'Search progress' })} className="text-muted-foreground mb-4 space-y-1 text-sm">
           {steps.map((step) => (
             <li key={step.key} className="flex items-center gap-2">
-              <StepIcon state={step.state} fetched={step.fetched} />
+              <StepIcon state={step.state} />
               <span>
                 {step.label}
                 {step.state === 'running' && '…'}

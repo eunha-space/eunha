@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { LinesSkeleton } from '@/components/skeletons.tsx'
@@ -41,13 +42,13 @@ export function useFetchedMark(): [shown: boolean, mark: () => void] {
   return [shown > 0, mark]
 }
 
-/** Where `ListFetching` was, once what it waited for has come: a checkmark
- *  pops in, holds, and fades (`.list-fetched`). */
+/** Where `ListFetching` was, once what it waited for has come: Search's plain
+ *  check fades in, holds, and fades out (`.list-fetched`). */
 export function ListFetched() {
   return (
-    <p role="status" className="flex items-center justify-center px-3 py-4 text-center text-sm">
-      <span aria-hidden className="list-fetched text-xl leading-5">
-        ✅
+    <p role="status" className="text-muted-foreground flex items-center justify-center px-3 py-4 text-center text-sm">
+      <span aria-hidden className="list-fetched flex h-5 items-center">
+        <Check className="size-4" />
       </span>
       <span className="sr-only">{t({ id: 'eunha.infinite_scroll.fetched', defaultMessage: 'Fetched' })}</span>
     </p>

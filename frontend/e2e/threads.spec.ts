@@ -109,7 +109,7 @@ test("a thread takes in its missing posts as they are fetched", async ({ page })
   // In its place, a checkmark for a moment, and then nothing.
   const fetched = page.getByRole('status').filter({ hasText: 'Fetched' })
   await expect(fetched).toBeVisible()
-  await expect(fetched.locator('.list-fetched')).toHaveText('✅')
+  await expect(fetched.locator('.list-fetched svg')).toBeVisible()
   await expect(fetched).toBeHidden()
 })
 
