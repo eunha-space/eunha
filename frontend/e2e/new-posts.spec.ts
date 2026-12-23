@@ -175,7 +175,9 @@ test('a timeline gone back to fetches what came meanwhile', async ({ page }) => 
   const posts = many(120, 20)
   await serve(page, posts)
   await scrollDown(page)
-  await page.getByRole('link', { name: 'About' }).first().click()
+  // About is in the account menu, which the rail's card opens.
+  await page.locator('aside').getByRole('button', { name: 'Account menu' }).click()
+  await page.getByRole('menuitem', { name: 'About' }).click()
   // Home is drawn until About has loaded; its stream ends when it goes.
   await expect(page.locator('[data-post]')).toHaveCount(0)
   posts.unshift(post(121))
