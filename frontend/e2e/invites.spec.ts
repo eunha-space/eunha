@@ -27,6 +27,24 @@ async function signIn(page: Page, permissions = (1 << 11) | (1 << 16)) {
   await page.route('**/api/eunha/v1/terms_of_service/interstitial', r => r.fulfill({ status: 204 }))
 }
 
+// Invite people is with the server's pages behind the account: in the rail's
+// account menu, or among the accounts that the drawer's header opens on a
+// phone. Opens whichever it is and gives the entry.
+async function openInviteEntry(page: Page, mobile: boolean, name: string | RegExp = /Invite people/) {
+  if (mobile) {
+    await page.getByRole('button', { name: 'Open menu' }).click()
+    const drawer = page.getByRole('dialog')
+    await drawer.getByRole('button', { name: 'Account menu' }).click()
+    const accounts = drawer.getByRole('group', { name: 'Account menu' })
+    await expect(accounts).toBeVisible()
+    return { scope: accounts, entry: accounts.getByRole('link', { name, exact: typeof name === 'string' }) }
+  }
+  await page.locator('aside').getByRole('button', { name: 'Account menu' }).click()
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  return { scope: menu, entry: menu.getByRole('menuitem', { name, exact: typeof name === 'string' }) }
+}
+
 const invite = { id: '10', code: 'abc', url: 'https://example.invalid/invite/abc',
   uses: 0, max_uses: 1, expires_at: null, expired: false, valid_for_use: true,
   bypass_approval: true, grant: null, autofollow: false, comment: null, created_at: '2026-01-01T00:00:00Z',
@@ -208,10 +226,7 @@ for (const permissions of [0, 1 << 16]) {
         { ...invite, id: '13', valid_for_use: false },
       ] }))
       await page.goto('/about')
-      if (mobile) await page.getByRole('button', { name: 'Open menu' }).click()
-      const navigation = mobile ? page.getByRole('dialog') : page.locator('aside')
-      const name = 'Invite people'
-      const link = navigation.getByRole('link', { name: new RegExp(name) })
+      const { entry: link } = await openInviteEntry(page, mobile)
       await expect(link).toBeVisible()
       await expect(link.locator('span[aria-label]')).toHaveAttribute('aria-label', '1 available single-use invite links')
       await link.click()
@@ -263,8 +278,10 @@ test('sign-up through the provider only hides the invite pages and their links',
   await page.route('**/api/v1/invites', r => r.fulfill({ json: [invite] }))
   await page.goto('/about')
   await expect(page.getByRole('heading', { name: 'Example' }).first()).toBeVisible()
-  await expect(page.locator('aside').getByRole('link', { name: 'Administration' })).toBeVisible()
-  await expect(page.getByRole('link', { name: /Invite people|Your invites|invite tree/ })).toHaveCount(0)
+  const { scope } = await openInviteEntry(page, false)
+  await expect(scope.getByRole('menuitem', { name: 'Administration' })).toBeVisible()
+  await expect(scope.getByRole('menuitem', { name: /Invite people|Your invites|invite tree/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
   await page.goto('/invites')
   await expect(page).toHaveURL(/\/$/)
   await page.goto('/invite-tree')
@@ -316,8 +333,9 @@ test('unlimited links hide the sidebar count and do not imply a people allowance
   await page.goto('/invites')
   await expect(page.getByRole('heading', { name: '1 invite link available' })).toBeVisible()
   await expect(page.getByText('This link allows unlimited signups.', { exact: false })).toBeVisible()
-  await expect(page.locator('aside span[aria-label$="available single-use invite links"]')).toHaveCount(0)
-  await expect(page.locator('aside').getByRole('link', { name: 'Invite people', exact: true })).toBeVisible()
+  const { scope, entry } = await openInviteEntry(page, false, 'Invite people')
+  await expect(entry).toBeVisible()
+  await expect(scope.locator('span[aria-label$="available single-use invite links"]')).toHaveCount(0)
 })
 
 test('available link expires while open and removes the sidebar count', async ({ page }) => {
@@ -328,8 +346,10 @@ test('available link expires while open and removes the sidebar count', async ({
   await expect(page.getByRole('heading', { name: 'Invite 1 person' })).toBeVisible()
   await page.clock.fastForward(3000)
   await expect(page.getByRole('heading', { name: 'No invites available' })).toBeVisible()
-  await expect(page.locator('aside').getByRole('link', { name: /Invite people/ })).toHaveCount(0)
-  await expect(page.locator('aside span[aria-label$="available single-use invite links"]')).toHaveCount(0)
+  const { scope, entry } = await openInviteEntry(page, false)
+  await expect(scope.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
+  await expect(entry).toHaveCount(0)
+  await expect(scope.locator('span[aria-label$="available single-use invite links"]')).toHaveCount(0)
 })
 
 
@@ -364,9 +384,8 @@ for (const mobile of [false, true]) {
       { ...invite, id: '13', valid_for_use: false },
     ] }))
     await page.goto('/about')
-    if (mobile) await page.getByRole('button', { name: 'Open menu' }).click()
-    const navigation = mobile ? page.getByRole('dialog') : page.locator('aside')
-    const link = navigation.getByRole('link', { name: /Invite people/ })
+    const { scope, entry: link } = await openInviteEntry(page, mobile)
+    await expect(scope.getByText('Settings')).toBeVisible()
     await expect(link).toHaveCount(0)
     granted = true
     await page.evaluate(() => window.dispatchEvent(new Event('eunha:invites-changed')))
@@ -384,10 +403,9 @@ for (const mobile of [false, true]) {
     if (mobile) await page.setViewportSize({ width: 390, height: 844 })
     await page.route('**/api/v1/invites', r => r.fulfill({ json: [] }))
     await page.goto('/about')
-    if (mobile) await page.getByRole('button', { name: 'Open menu' }).click()
-    const navigation = mobile ? page.getByRole('dialog') : page.locator('aside')
-    await expect(navigation.getByRole('link', { name: 'Invite people', exact: true })).toBeVisible()
-    await expect(navigation.locator('span[aria-label$="available single-use invite links"]')).toHaveCount(0)
+    const { scope, entry } = await openInviteEntry(page, mobile, 'Invite people')
+    await expect(entry).toBeVisible()
+    await expect(scope.locator('span[aria-label$="available single-use invite links"]')).toHaveCount(0)
   })
 }
 
@@ -408,8 +426,10 @@ test('invite menu survives navigation and failed refreshes, then updates availab
   })
   await page.clock.install()
   await page.goto('/about')
-  const link = page.locator('aside').getByRole('link', { name: /Invite people/ })
+  const { entry: link } = await openInviteEntry(page, false)
   await expect(link).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(link).toHaveCount(0)
   // The links are asked for again on a page shown half a minute later.
   await page.clock.fastForward(31_000)
   mode = 'pending'
@@ -417,6 +437,7 @@ test('invite menu survives navigation and failed refreshes, then updates availab
   // Explore goes on to the tab it has something for, once it knows.
   await expect(page).toHaveURL(/\/explore(\/\w+)?$/)
   await expect.poll(() => pendingRequests).toBeGreaterThan(0)
+  await openInviteEntry(page, false)
   await expect(link).toBeVisible()
   await expect(link).toContainText('1')
   mode = 'failed'

@@ -42,11 +42,12 @@ The search and go-to palette
 ----------------------------
 
 **⌘ K** opens a box that goes to a page or, for a signed-in member, searches.
-It lists the pages of the sidebar and its More menu, with Scheduled posts,
-Settings and Appearance settings; typing narrows them by name. A member's
-words are also searched for people, hashtags and posts on this server, five
-of each, as they type. The last row, **Search for “…”**, opens the Search page
-with the same words, which also looks up a handle or a link on another server.
+It lists the pages of the sidebar and its account menu, with Search, Lists,
+Hashtags, Scheduled posts, Settings and Appearance settings; typing narrows
+them by name. A member's words are also searched for people, hashtags and
+posts on this server, five of each, as they type. The last row, **Search for
+“…”**, opens the Search page with the same words, which also looks up a handle
+or a link on another server.
 
 **↑** and **↓** move, **Enter** opens, and **Escape** or **⌘ K** again closes
 it. As results come in, the first row stays selected, so **Enter** opens the

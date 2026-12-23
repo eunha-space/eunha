@@ -2531,7 +2531,7 @@ and `remote_live_feed_access` allow, whether or not the instance is in limited \
 federation mode."""
 eunha = """
 In limited federation mode the web client leaves the federated timeline out \
-of the sidebar, its More menu, the wide window's sidebar, the phone menu, the \
+of the sidebar, the wide window's sidebar, the phone menu, the \
 command palette and the advanced layout's columns, and sends `/public` to \
 `/`. The API still serves the feed to whoever the setting lets read it."""
 why = """
@@ -3682,7 +3682,7 @@ mastodon = """
 The web client serves a manifest and leaves installing to the browser's own \
 menus; nothing in it offers to install."""
 eunha = """
-The phone drawer and the account menu offer Install app where the browser \
+The account menu and the phone drawer's accounts offer Install app where the browser \
 can install the web client: the browser's own install window where it sends \
 `beforeinstallprompt`, and on an iPhone or iPad the Share menu's Add to Home \
 Screen steps. It is not offered once the web client is open as an app."""
@@ -3746,9 +3746,9 @@ The web client's navigation always offers Lists and Followed hashtags."""
 eunha = """
 The desktop sidebar and the phone's navigation drawer list each of the \
 member's lists and followed hashtags under Feeds, at every window size, \
-with nothing about either while there are none, and the desktop sidebar's \
-More menu leaves out Lists and Hashtags while the member has none. Both are \
-still reachable by address and from the command palette."""
+with nothing about either while there are none, and the Feeds heading \
+links Lists and Hashtags, the pages that manage them, only while the member \
+has some. Both are still reachable by address and from the command palette."""
 why = """
 User testing found empty rows read as broken features, and the sidebars \
 have the room to name each list where they had one row for all of them."""

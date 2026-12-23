@@ -86,12 +86,15 @@ async function signIn(page: Page, permissions: number) {
   await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
 }
 
+// Administration is in the account menu, which the rail's card opens.
 test('the rail offers moderation only to a role that has it', async ({ page }) => {
   await signIn(page, 1 << 16) // invite_users alone
   await page.goto('/')
   const rail = page.locator('aside')
   await expect(rail.getByRole('link', { name: 'Home' })).toBeVisible()
-  await expect(rail.getByRole('link', { name: 'Administration' })).toHaveCount(0)
+  await rail.getByRole('button', { name: 'Account menu' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Administration' })).toHaveCount(0)
 })
 
 // A profile leads straight to the account's page here, for a role that may
@@ -143,7 +146,8 @@ test('a moderator opens the report queue from the sections and works a report', 
   })
 
   await page.goto('/')
-  await page.locator('aside').getByRole('link', { name: 'Administration' }).click()
+  await page.locator('aside').getByRole('button', { name: 'Account menu' }).click()
+  await page.getByRole('menuitem', { name: 'Administration' }).click()
   // `/admin` is the dashboard, which this role may not see: it goes on to
   // the first section it may open, and the side lists only what it may.
   await expect(page).toHaveURL(/\/admin\/reports$/)

@@ -187,7 +187,6 @@ test.describe('the phone navigation', () => {
     for (const name of ['This server', 'Other servers']) {
       await expect(drawer.getByRole('link', { name, exact: true }), name).toBeVisible()
     }
-    await expect(drawer.getByRole('button', { name: 'More places' })).toHaveCount(0)
     await expect(drawer.getByRole('link', { name: 'Lists' })).toHaveCount(0)
     await expect(drawer.getByRole('link', { name: 'Hashtags' })).toHaveCount(0)
 
@@ -221,7 +220,7 @@ test.describe('the phone navigation', () => {
     await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
   })
 
-  test('the drawer opens with the member, and keeps the server apart at its foot', async ({ page }) => {
+  test('the drawer opens with the member, and keeps only the theme and language at its foot', async ({ page }) => {
     await signedIn(page, [], [])
     await page.goto('/')
     await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
@@ -234,27 +233,26 @@ test.describe('the phone navigation', () => {
     await expect(top.getByRole('link')).toHaveCount(0)
     const box = (await member.boundingBox())!
     const drawerBox = (await drawer.boundingBox())!
-    expect(box.height).toBeGreaterThanOrEqual(64)
+    expect(box.height).toBeGreaterThanOrEqual(56)
     expect(box.width).toBeGreaterThan(drawerBox.width - 32)
     // `@username`, as the rail's card shows it.
     await expect(top).toContainText('@alice')
     await expect(top).not.toContainText('@alice@')
-    const foot = drawer.locator('[data-slot="sidebar-footer"]')
-    await expect(foot).toContainText('Community')
-    await expect(foot.getByRole('link', { name: 'About' })).toBeVisible()
-    await expect(drawer.locator('[data-slot="sidebar-content"]').getByRole('link', { name: 'About' })).toHaveCount(0)
     // The theme and the language are at the foot for a member too, one tap
-    // away, as they are for a visitor.
+    // away, as they are for a visitor, and nothing else is: About is the
+    // server's, with the accounts.
+    const foot = drawer.locator('[data-slot="sidebar-footer"]')
     await expect(foot.getByRole('group', { name: 'Theme' })).toBeVisible()
     await expect(foot.getByRole('button', { name: 'Language' })).toHaveText('English')
-    // The tab bar's places lead, ruled off from the member above them, then
-    // Search and the rest, then the feeds.
+    await expect(foot.getByRole('link')).toHaveCount(0)
+    // The tab bar's places lead, then Search and Saved in the same run, then
+    // the feeds, with no rules between them.
     const places = drawer.locator('[data-slot="sidebar-content"]')
     await expect(places.getByRole('link')).toHaveText([
       'Home', 'Explore', 'Notifications', 'Messages', 'Profile',
-      'Search', 'Saved', 'Settings', 'This server', 'Other servers',
+      'Search', 'Saved', 'This server', 'Other servers',
     ])
-    expect((await drawer.getByRole('separator').first().boundingBox())!.height).toBe(1)
+    await expect(drawer.getByRole('separator')).toHaveCount(0)
     // Signing out is only among the accounts; signed in to one account,
     // there is no signing out of all of them.
     await expect(drawer.getByRole('button', { name: /Sign out/ })).toHaveCount(0)
@@ -269,7 +267,8 @@ test.describe('the phone navigation', () => {
   })
 
   // The accounts open in the drawer itself, not in a menu over it or a panel
-  // in its place, and hold nothing the drawer has elsewhere.
+  // in its place, with what the rail's account menu holds besides (Settings,
+  // About), which the drawer has nowhere else.
   test('the account button opens the accounts over the places, and closes them', async ({ page }) => {
     await signedIn(page, [], [])
     await page.addInitScript(() => {
@@ -295,9 +294,10 @@ test.describe('the phone navigation', () => {
     await expect(accounts.getByRole('button')).toHaveText([
       /Dal @dal$/, 'Add account', 'Sign out', 'Sign out of all accounts',
     ])
-    await expect(accounts.getByRole('link')).toHaveCount(0)
-    // The places are still there, once each.
+    await expect(accounts.getByRole('link')).toHaveText(['Settings', 'About'])
+    // Nothing is there twice.
     await expect(drawer.getByRole('link', { name: 'Settings' })).toHaveCount(1)
+    await expect(drawer.getByRole('link', { name: 'About' })).toHaveCount(1)
 
     // They close as they opened, rather than vanishing.
     const heights = await toggle.evaluate(async (button) => {
@@ -319,6 +319,7 @@ test.describe('the phone navigation', () => {
     await expect(drawer).toHaveCount(0)
     await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await toggle.click()
     await drawer.getByRole('link', { name: 'Settings' }).click()
     await expect(page).toHaveURL(/\/settings/)
     await expect(drawer).toHaveCount(0)
@@ -384,6 +385,10 @@ test.describe('the phone navigation', () => {
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
     await expect(drawer.getByRole('link', { name: 'Friends' })).toHaveAttribute('href', '/lists/7')
     await expect(drawer.getByRole('link', { name: '#rust' })).toHaveAttribute('href', '/tags/rust')
+    // The pages that manage them are links by the Feeds heading.
+    const feeds = drawer.getByRole('group', { name: 'Feeds' })
+    await expect(feeds.getByRole('link', { name: 'Lists', exact: true })).toHaveAttribute('href', '/lists')
+    await expect(feeds.getByRole('link', { name: 'Hashtags', exact: true })).toHaveAttribute('href', '/followed_tags')
 
     // Going where a row leads takes the drawer's place in the history: back
     // from there is the page the drawer was opened on.

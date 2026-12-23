@@ -60,8 +60,10 @@ function summary(status: mastodon.v1.Status) {
 
 const fold = (s: string) => s.toLocaleLowerCase()
 
-// The pages the palette goes to: the rail's, with those it keeps in More,
-// and the pages the G shortcuts reach that the rail does not list.
+// The pages the palette goes to: the rail's places, its feeds and the pages
+// that manage them, those the account menu keeps (About, invites,
+// administration), and the pages the G shortcuts reach that the rail does not
+// list.
 function usePages(token: string | null): NavItem[] {
   const account = getMeAccount()
   const nav = useNav(token, 0, 0, account, { count: null, hasAvailable: false })
@@ -78,7 +80,7 @@ function usePages(token: string | null): NavItem[] {
         ]
       : []
     const seen = new Set<string>()
-    return [...nav.rows, ...nav.more, ...extra].filter((item) => !seen.has(item.to) && !!seen.add(item.to))
+    return [...nav.rows, ...nav.more, ...nav.manage, ...nav.server, ...extra].filter((item) => !seen.has(item.to) && !!seen.add(item.to))
   }, [nav, token])
 }
 

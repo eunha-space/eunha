@@ -26,7 +26,7 @@ async function signedIn(page: import('@playwright/test').Page) {
 }
 
 // On a wide window search, trends and suggestions sit on the right. The
-// feeds stay in the rail, as at every size, and so does its More menu.
+// feeds stay in the rail, as at every size, and so does its Search button.
 test('a wide window shows the right sidebar beside the rail\'s feeds', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await signedIn(page)
@@ -40,7 +40,7 @@ test('a wide window shows the right sidebar beside the rail\'s feeds', async ({ 
   await expect(sidebar.getByRole('link', { name: '#rust' })).toHaveCount(0)
   await expect(sidebar.getByText('11 people in the past 2 days')).toBeVisible()
   await expect(sidebar.getByRole('button', { name: /Follow/ })).toBeVisible()
-  await expect(rail.getByRole('button', { name: 'More places' })).toBeVisible()
+  await expect(rail.getByRole('link', { name: 'Search', exact: true })).toBeVisible()
 
   await sidebar.getByRole('searchbox', { name: 'Search' }).fill('hello world')
   await page.keyboard.press('Enter')
@@ -50,7 +50,7 @@ test('a wide window shows the right sidebar beside the rail\'s feeds', async ({ 
 // The empty home timeline offers people to follow too, asking for 40 where the
 // sidebar asks for 3. Its request comes after the sidebar's would, so once it
 // is in, a sidebar that asked would have been seen.
-test('a narrower window keeps More and asks for no sidebar', async ({ page }) => {
+test('a narrower window keeps Search and asks for no sidebar', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   const limits: (string | null)[] = []
   await signedIn(page)
@@ -59,7 +59,7 @@ test('a narrower window keeps More and asks for no sidebar', async ({ page }) =>
     return r.fulfill({ json: [] })
   })
   await page.goto('/')
-  await expect(page.locator('aside.sidebar-frame').getByRole('button', { name: 'More places' })).toBeVisible()
+  await expect(page.locator('aside.sidebar-frame').getByRole('link', { name: 'Search', exact: true })).toBeVisible()
   await expect(page.getByRole('complementary', { name: 'Sidebar' })).toHaveCount(0)
   await expect.poll(() => limits).toContain('40')
   expect(limits.filter((limit) => limit !== '40')).toEqual([])

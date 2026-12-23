@@ -34,9 +34,14 @@ const offerInstall = (page: Page) =>
     window.dispatchEvent(event)
   })
 
+// The drawer, with its accounts open: Install app is among them, under
+// Settings, as in the rail's account menu.
 const openDrawer = async (page: Page) => {
   await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
-  return page.locator('[data-mobile="true"][data-slot="sidebar"]')
+  const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
+  await drawer.getByRole('button', { name: 'Account menu' }).click()
+  await expect(drawer.getByRole('group', { name: 'Account menu' })).toBeVisible()
+  return drawer
 }
 
 test.describe('on a phone', () => {
@@ -54,7 +59,7 @@ test.describe('on a phone', () => {
     await offerInstall(page)
     drawer = await openDrawer(page)
     // Under Settings.
-    const rows = await drawer.locator('[data-slot="sidebar-content"] [data-slot="sidebar-menu-button"]').allInnerTexts()
+    const rows = await drawer.getByRole('group', { name: 'Account menu' }).locator('[data-slot="sidebar-menu-button"]').allInnerTexts()
     expect(rows.slice(rows.indexOf('Settings'), rows.indexOf('Settings') + 2)).toEqual(['Settings', 'Install app'])
     await drawer.getByRole('button', { name: 'Install app' }).click()
     // The drawer closes, and the browser's own window opens.
@@ -96,7 +101,7 @@ test.describe('on a wide screen', () => {
     await page.goto('/')
     const card = page.locator('.account-card')
     await card.click()
-    await expect(page.getByRole('menuitem', { name: 'Profile' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
     await expect(page.getByRole('menuitem', { name: 'Install app' })).toHaveCount(0)
     await page.keyboard.press('Escape')
 

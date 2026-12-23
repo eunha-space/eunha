@@ -175,8 +175,7 @@ for (const [role, permissions, shown] of [
     await expect(rail.getByRole('link', { name: 'Home' })).toBeVisible()
     await expect(rail.getByRole('link', { name: 'This server' })).toHaveCount(shown ? 1 : 0)
     await expect(rail.getByRole('link', { name: 'Other servers' })).toHaveCount(shown ? 1 : 0)
-    await rail.getByRole('button', { name: 'More places' }).click()
-    await expect(page.getByRole('menuitem', { name: 'Lists' })).toBeVisible()
+    await expect(rail.getByRole('group', { name: 'Feeds' }).getByRole('link', { name: 'Lists', exact: true })).toBeVisible()
   })
 }
 
@@ -206,9 +205,7 @@ test('in limited federation mode, the federated feed is offered nowhere', async 
   const rail = page.locator('aside.sidebar-frame')
   await expect(rail.getByRole('link', { name: 'This server' })).toBeVisible()
   await expect(rail.getByRole('link', { name: 'Other servers' })).toHaveCount(0)
-  await rail.getByRole('button', { name: 'More places' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Search', 'Lists', 'Hashtags'])
-  await page.keyboard.press('Escape')
+  await expect(rail.getByRole('group', { name: 'Feeds' }).getByRole('link')).toHaveText(['Lists', 'Hashtags', 'This server'])
 
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('dialog').getByRole('combobox').fill('Other servers')
@@ -236,9 +233,11 @@ test('in limited federation mode, the federated feed is offered nowhere', async 
   await expect(tabs.getByRole('link')).toHaveText(['Following', 'This server'])
 })
 
-// Signed in, the rail lists where you go most, then the feeds at every
-// window size, then More with the other places, then New post; Scheduled
-// posts follows only while one waits.
+// Signed in, the rail lists where you go most, then New post, then the feeds
+// at every window size, with no More menu and no rules between them: Search
+// is a button beside the server's name, the pages that manage lists and
+// hashtags are links by the Feeds heading, and About is in the account menu.
+// Scheduled posts follows New post only while one waits.
 test('signed in, the rail leads with your places and lists every feed', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
@@ -257,11 +256,13 @@ test('signed in, the rail leads with your places and lists every feed', async ({
 
   const rail = page.locator('aside.sidebar-frame')
   await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
-    'Home', 'Explore', 'Notifications', 'Messages', 'Saved', 'Profile', 'About', 'This server', 'Other servers',
+    'Home', 'Explore', 'Notifications', 'Messages', 'Saved', 'Profile', 'Lists', 'Hashtags', 'This server', 'Other servers',
   ])
   await expect(rail.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/@alice')
-  await rail.getByRole('button', { name: 'More places' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Search', 'Lists', 'Hashtags'])
+  await expect(rail.getByRole('link', { name: 'Search' })).toHaveAttribute('href', '/search')
+  await expect(rail.locator('[data-slot="separator"], .border-t')).toHaveCount(0)
+  await rail.getByRole('button', { name: 'Account menu' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Add account', 'Settings', 'About', 'Sign out @alice'])
   // Escape pressed as the menu is still opening is lost.
   await expect(page.getByRole('menu')).toBeFocused()
   await page.keyboard.press('Escape')
@@ -288,7 +289,8 @@ test('signed in, the rail leads with your places and lists every feed', async ({
 })
 
 // With the `trends` setting off there is nothing for Explore to show, so,
-// as in Mastodon's rail, Search takes its place and leaves More.
+// as in Mastodon's rail, Search takes its place, and no button beside the
+// server's name repeats it.
 test('with trends off, Search takes the place of Explore in the rail', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
@@ -311,10 +313,9 @@ test('with trends off, Search takes the place of Explore in the rail', async ({ 
 
   const rail = page.locator('aside.sidebar-frame')
   await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
-    'Home', 'Search', 'Notifications', 'Messages', 'Saved', 'Profile', 'About', 'This server', 'Other servers',
+    'Home', 'Search', 'Notifications', 'Messages', 'Saved', 'Profile', 'Lists', 'Hashtags', 'This server', 'Other servers',
   ])
-  await rail.getByRole('button', { name: 'More places' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Lists', 'Hashtags'])
+  await expect(rail.getByRole('link', { name: 'Search' })).toHaveCount(1)
 })
 
 // Search is a member's: signed out, with nothing to explore, the rail offers
@@ -338,7 +339,7 @@ test('signed out, an empty Explore leaves no Search in its place', async ({ page
   await expect(page.getByRole('search')).toHaveCount(0)
 })
 
-// The account card is one button: it opens the menu, and Profile is there.
+// The account card is one button: it opens the menu, and Settings is there.
 test('the account card opens its menu instead of the profile', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))

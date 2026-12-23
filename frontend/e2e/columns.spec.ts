@@ -493,5 +493,5 @@ test('the advanced layout leaves the right sidebar out', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.advanced-pane')).toHaveCount(3)
   await expect(page.locator('.right-sidebar')).toBeHidden()
-  await expect(page.getByRole('button', { name: 'More places', exact: true })).toBeVisible()
+  await expect(page.locator('aside.sidebar-frame').getByRole('link', { name: 'Search', exact: true })).toBeVisible()
 })

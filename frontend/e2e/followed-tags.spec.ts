@@ -26,8 +26,7 @@ test('followed hashtags follow the server cursor and can be removed from the lis
   )
 
   await page.goto('/')
-  await page.locator('aside').getByRole('button', { name: 'More places' }).click()
-  await page.getByRole('menuitem', { name: 'Hashtags', exact: true }).click()
+  await page.locator('aside').getByRole('group', { name: 'Feeds' }).getByRole('link', { name: 'Hashtags', exact: true }).click()
   await expect(page).toHaveURL(/\/followed_tags$/)
   // The page's own list; the rail names the followed hashtags too.
   const list = page.getByRole('listitem')

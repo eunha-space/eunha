@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
 import { refreshPage } from '@/lib/refresh.ts'
@@ -22,7 +22,6 @@ import {
   LogOut,
   Mail,
   Menu,
-  MoreHorizontal,
   PenLine,
   Plus,
   Search,
@@ -74,9 +73,7 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupLabel,
   SidebarHeader,
-  SidebarSeparator,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -130,8 +127,6 @@ const messages = defineMessages({
   invitePeople: { id: 'mastodon.invites.title', defaultMessage: 'Invite people' },
   moderation: { id: 'navigation_bar.administration', defaultMessage: 'Administration' },
   about: { id: 'column.about', defaultMessage: 'About' },
-  more: { id: 'eunha.navigation_bar.more', defaultMessage: 'More' },
-  morePlaces: { id: 'eunha.navigation.more_places', defaultMessage: 'More places' },
   newPost: { id: 'tabs_bar.publish', defaultMessage: 'New post' },
   openMenu: { id: 'eunha.navigation.open_menu', defaultMessage: 'Open menu' },
 
@@ -290,7 +285,7 @@ function liveFeedAccess(): { local?: string; remote?: string } {
 
 // The rail's rows, and those folded into the More menu, which the rail draws
 // under them and above New post. Signed out there is no More menu.
-type Nav = { rows: NavItem[]; more: NavItem[] }
+type Nav = { rows: NavItem[]; server: NavItem[]; more: NavItem[]; manage: NavItem[] }
 
 export function useNav(
   token: string | null,
@@ -339,7 +334,9 @@ export function useNav(
         ...(visitorExplore ? [{ to: '/explore', icon: Compass, label: t(messages.explore) }] : []),
         { to: '/about', icon: Info, label: t(messages.about) },
       ],
+      server: [],
       more: [],
+      manage: [],
     }
   }
   // Moderation appears for a role that can open at least one of its pages —
@@ -358,7 +355,7 @@ export function useNav(
       : []
   return {
     // Where you go most, in the order you go there: your timeline, finding
-    // things, what is waiting for you, and what is yours; staff tools last.
+    // things, what is waiting for you, and what is yours.
     rows: [
       { to: '/', end: true, icon: Home, label: t(messages.home) },
       explore,
@@ -368,6 +365,10 @@ export function useNav(
       ...(account
         ? [{ to: `/@${account.acct}`, icon: CircleUser, label: t(messages.profile) }]
         : []),
+    ],
+    // The server's, not the member's: kept behind the account, in the rail's
+    // account menu and the drawer's accounts, so the places stand alone.
+    server: [
       { to: '/about', icon: Info, label: t(messages.about) },
       // Shown only while there are invites to give, with their count.
       // With open registrations an invite admits no one who could not sign
@@ -379,12 +380,16 @@ export function useNav(
       }] : []),
       ...moderation,
     ],
-    // The rest, folded into More above New post: searching and the other
-    // timelines.
+    // Searching and the other timelines. Search has a button of its own;
+    // the timelines are feeds.
     more: [
       ...(trends ? [{ to: '/search', icon: Search, label: t(messages.search) }] : []),
       ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),
       ...federated,
+    ],
+    // The pages that manage the feeds, linked beside the Feeds heading while
+    // there is something to manage (`empty-feeds-hidden`).
+    manage: [
       ...(shortcuts?.noLists
         ? []
         : [{ to: '/lists', icon: List, label: t(messages.lists), matchAlso: (path: string) => path.startsWith('/lists/') }]),
@@ -408,46 +413,6 @@ function useReclickRefresh() {
 const isCurrent = (item: NavItem, pathname: string) =>
   (item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`)) ||
   !!item.matchAlso?.(pathname)
-
-// The rows the rail folds away: searching and the timelines other than
-// home. The trigger reads as a row, and as the current one while
-// one of its entries is open.
-function MoreMenu({
-  items,
-  className,
-  onNavigate,
-}: {
-  items: NavItem[]
-  className: (active: boolean) => string
-  onNavigate?: () => void
-}) {
-  const { pathname } = useLocation()
-  const intl = useIntl()
-  const active = items.some((item) => isCurrent(item, pathname))
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={intl.formatMessage(messages.morePlaces)}
-        className={className(active)}
-      >
-        <MoreHorizontal className="size-5" /> <FormattedMessage {...messages.more} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="min-w-56">
-        {items.map((item) => (
-          <DropdownMenuItem
-            key={item.to}
-            data-current={isCurrent(item, pathname) || undefined}
-            className="data-current:font-semibold"
-            render={<Link to={item.to} onClick={onNavigate} />}
-          >
-            <item.icon /> {item.label}
-            <InviteCount count={item.inviteCount} />
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
 
 // The administrator's own links (`sidebar_links`), each leaving the site in
 // a new tab, and marked as going elsewhere.
@@ -685,16 +650,20 @@ function OtherAccounts({ current }: { current: string }) {
 }
 
 // The account menu that the rail's card opens. The accounts lead, the one in
-// use ticked, as the drawer's accounts do; then what is the member's own, and
-// signing out last.
+// use ticked, as the drawer's accounts do; then settings and the server's own
+// pages, which stand here rather than as rows of the rail; signing out last.
+// The profile is a row of the rail, so it is not repeated here.
 function AccountMenuItems({
   account,
+  server,
   onNavigate,
 }: {
   account: MeAccount
+  server: NavItem[]
   onNavigate?: () => void
 }) {
   const intl = useIntl()
+  const { pathname } = useLocation()
   return (
     <>
       <CurrentAccount account={account} className="px-2 py-1.5 text-sm" />
@@ -703,15 +672,23 @@ function AccountMenuItems({
         <Plus /> <FormattedMessage {...messages.addAccount} />
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem render={<Link to={`/@${account.acct}`} onClick={onNavigate} />}>
-        <CircleUser /> <FormattedMessage {...messages.profile} />
-      </DropdownMenuItem>
       <DropdownMenuItem render={<Link to="/settings" onClick={onNavigate} />}>
         <Settings /> <FormattedMessage {...messages.settings} />
       </DropdownMenuItem>
       {/* The theme and the language are not here: they stand above the
           card that opens this menu, signed in or not (`Preferences`). */}
       <InstallMenuItem />
+      {server.map((item) => (
+        <DropdownMenuItem
+          key={item.to}
+          data-current={isCurrent(item, pathname) || undefined}
+          className="data-current:font-semibold"
+          render={<Link to={item.to} onClick={onNavigate} />}
+        >
+          <item.icon /> {item.label}
+          <InviteCount count={item.inviteCount} />
+        </DropdownMenuItem>
+      ))}
       <DropdownMenuSeparator />
       <DropdownMenuItem variant="destructive" onClick={() => requestSignOut('one')}>
         <LogOut />
@@ -737,9 +714,11 @@ function AccountMenuItems({
 // above it.
 function AccountCard({
   account,
+  server,
   onNavigate,
 }: {
   account: MeAccount
+  server: NavItem[]
   onNavigate?: () => void
 }) {
   const intl = useIntl()
@@ -774,7 +753,7 @@ function AccountCard({
         <ChevronsUpDown className="text-muted-foreground size-4.5 shrink-0" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" sideOffset={6} className="account-menu min-w-56">
-        <AccountMenuItems account={account} onNavigate={onNavigate} />
+        <AccountMenuItems account={account} server={server} onNavigate={onNavigate} />
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -803,19 +782,19 @@ function DrawerProfile({
     <div className="px-1 pt-1">
       <Button
         variant="ghost"
-        className="drawer-profile aria-expanded:bg-sidebar-accent h-auto min-h-16 w-full justify-start gap-3 rounded-xl py-2 pr-3 pl-2 text-left font-normal whitespace-normal"
+        className="drawer-profile aria-expanded:bg-sidebar-accent h-auto min-h-14 w-full justify-start gap-3 rounded-xl py-2 pr-3 pl-2 text-left font-normal whitespace-normal"
         onClick={onToggleAccounts}
         aria-expanded={accountsOpen}
         aria-label={intl.formatMessage(messages.accountMenu)}
       >
-        <Avatar className="size-12" {...avatar.hover}>
+        <Avatar className="size-10" {...avatar.hover}>
           <AvatarImage src={avatar.src} alt="" />
           <AvatarFallback>{account.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
         </Avatar>
         <span className="min-w-0 flex-1">
           <DisplayName
             account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
-            className="block truncate text-[1.0625rem] font-semibold"
+            className="block truncate text-base font-semibold"
           />
           <span className="text-muted-foreground block truncate text-sm leading-snug">@{username}</span>
         </span>
@@ -829,14 +808,17 @@ function DrawerProfile({
 }
 
 // The accounts, opened in the drawer itself over its places: the one in use,
-// ticked, the others to switch to, adding one, and signing out, and nothing the drawer has
-// elsewhere. They scroll with the places, so that many accounts on a short
-// phone stay in reach.
+// ticked, the others to switch to, adding one, then what the rail's account
+// menu holds besides (`places`: settings and the server's pages), and signing
+// out. They scroll with the places, so that many accounts on a short phone
+// stay in reach.
 function DrawerAccounts({
   account,
+  places,
   onSignOut,
 }: {
   account: MeAccount
+  places?: ReactNode
   onSignOut: (kind: SignOutKind) => void
 }) {
   const intl = useIntl()
@@ -871,6 +853,7 @@ function DrawerAccounts({
               <Plus /> <span>{t(messages.addAccount)}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
+          {places}
           <SidebarMenuItem>
             <SidebarMenuButton
               className={cn(drawerRow, 'text-destructive hover:text-destructive')}
@@ -972,13 +955,14 @@ function DesktopRail({
   const inviteCount = useAvailableInvites(token)
   const unreadMessages = useUnreadConversations(token)
   const shortcuts = useFeedShortcuts(token)
-  const { rows, more } = useNav(token, unread, unreadMessages, account, inviteCount, shortcuts)
+  const { rows, server, more, manage } = useNav(token, unread, unreadMessages, account, inviteCount, shortcuts)
   const { pathname } = useLocation()
   const reclick = useReclickRefresh()
   const intl = useIntl()
   // Signed out, This server and Other servers are rows of their own.
   const feeds = token ? feedItems(more, shortcuts) : []
-  const folded = more.filter((item) => !isFeed(item))
+  // Search is a button beside the server's name while Explore holds its row.
+  const search = more.find((item) => item.to === '/search')
   // A feed's row is square: the open one keeps its ground, without the
   // pill the places above have.
   const row = (item: NavItem, feed = false) => (
@@ -1010,43 +994,50 @@ function DesktopRail({
       {/* Two halves, so that over the instance's background each can be a
           card of its own and the picture shows between them (styles.css). */}
       {/* Scrolls by itself when the window is too short for every row and
-          feed, so the account stays at the foot. */}
+          feed, so the account stays at the foot. No rules divide it: the
+          places, New post and the feeds are told apart by space alone, and
+          what is the server's rather than the member's (About, invites,
+          administration) is in the account's menu. */}
       <div className="rail-nav min-h-0 overflow-y-auto overscroll-contain">
-        <ServerMark title={title} icon={icon} />
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <ServerMark title={title} icon={icon} />
+          </div>
+          {token && search && (
+            <Link
+              to="/search"
+              aria-label={search.label}
+              title={search.label}
+              data-current={isCurrent(search, pathname) || undefined}
+              className="text-muted-foreground hover:text-foreground hover:bg-muted/60 data-current:bg-muted data-current:text-foreground focus-visible:ring-ring flex size-9 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2"
+            >
+              <Search className="size-5" />
+            </Link>
+          )}
+        </div>
 
         <nav className="mt-5 flex flex-col gap-0.5">
           {rows.map((item) => row(item))}
-          {feeds.length > 0 && (
+          {token && (
+            // 14px and the nav's 2px: New post stands 16px apart, under the
+            // places, so a long list of feeds never scrolls it away.
+            <div className="mt-3.5">
+              <ComposeActions token={token} />
+            </div>
+          )}
+          {(feeds.length > 0 || manage.length > 0) && (
             <div
               role="group"
               aria-label={intl.formatMessage(messages.feeds)}
-              className="border-border mt-2 flex flex-col gap-0.5 border-t pt-2"
+              className="mt-4 flex flex-col gap-0.5"
             >
-              <div aria-hidden className="text-muted-foreground px-3 pt-1 pb-1 text-xs font-semibold">
-                {intl.formatMessage(messages.feeds)}
-              </div>
+              <FeedsHeading manage={manage} className="px-3 pb-1" />
               {feeds.map((item) => row(item, true))}
             </div>
           )}
-          {folded.length > 0 && (
-            // A row like those above it, with only the nav's own 2px
-            // between; New post stands apart below.
-            <div className={cn(feeds.length > 0 && 'mt-2')}>
-              <MoreMenu
-                items={folded}
-                className={(active) => cn(navLink, 'cursor-pointer outline-none', active && activeNavLink)}
-              />
-            </div>
-          )}
           {sidebarLinks().length > 0 && (
-            <div className="border-border mt-2 flex flex-col gap-0.5 border-t pt-2">
+            <div className="mt-4 flex flex-col gap-0.5">
               <SiteLinks className={navLink} />
-            </div>
-          )}
-          {token && (
-            // 14px and the nav's 2px: New post stands 16px apart.
-            <div className="mt-3.5">
-              <ComposeActions token={token} />
             </div>
           )}
         </nav>
@@ -1059,16 +1050,50 @@ function DesktopRail({
       </div>
 
       {/* The theme and language at the foot, over the account when signed
-          in. Nothing else: About is a row above, and its page links the
-          privacy policy. Signed in before the account has loaded, there is
-          no card at all, rather than an empty one over the background. */}
+          in. Signed in before the account has loaded, there is no card at
+          all, rather than an empty one over the background. */}
       {(token ? account : true) && (
         <div className="rail-account mt-auto flex shrink-0 flex-col gap-2.5 pt-4">
           <Preferences />
-          {token && account && <AccountCard account={account} />}
+          {token && account && <AccountCard account={account} server={server} />}
         </div>
       )}
     </aside>
+  )
+}
+
+// The Feeds heading, with the pages that manage lists and followed hashtags
+// as small links at its end, in place of a menu.
+function FeedsHeading({
+  manage,
+  className,
+  onNavigate,
+}: {
+  manage: NavItem[]
+  className?: string
+  onNavigate?: (to: string) => (event: MouseEvent) => void
+}) {
+  const intl = useIntl()
+  return (
+    <div className={cn('text-muted-foreground flex items-baseline gap-2 pt-1 text-xs font-semibold', className)}>
+      <span aria-hidden>{intl.formatMessage(messages.feeds)}</span>
+      {manage.length > 0 && (
+        <span className="ml-auto flex items-baseline gap-1.5 font-medium">
+          {manage.map((item, index) => (
+            <Fragment key={item.to}>
+              {index > 0 && <span aria-hidden>·</span>}
+              <Link
+                to={item.to}
+                onClick={onNavigate?.(item.to)}
+                className="text-muted-foreground hover:text-foreground decoration-border underline underline-offset-3"
+              >
+                {item.label}
+              </Link>
+            </Fragment>
+          ))}
+        </span>
+      )}
+    </div>
   )
 }
 
@@ -1076,12 +1101,14 @@ function DesktopRail({
 // portaled Sheet that the header's avatar opens. Only rendered below `md`.
 //
 // Signed in, it opens with the tab bar's own places, Home, Explore,
-// Notifications, Messages and Profile, with the same unread counts, so the
-// menu and the rail list the same things.
-// Then what is left of the member's, then Feeds, which name This server,
-// Other servers, every list and every followed hashtag, and say nothing of
-// lists or hashtags while there are none (`empty-feeds-hidden`), and the
-// server's at the foot. A visitor has no tab bar, so theirs lists every place.
+// Notifications, Messages and Profile, with the same unread counts, then
+// Search, Saved and Scheduled posts, in one run. Then Feeds, which name This
+// server, Other servers, every list and every followed hashtag, and say
+// nothing of lists or hashtags while there are none (`empty-feeds-hidden`).
+// Settings, installing and the server's pages (About, invites,
+// administration) open with the accounts under the header, as they are in
+// the rail's account menu. A visitor has no tab bar, so theirs lists every
+// place, About last.
 const drawerRow = 'h-11 gap-4 px-3 text-base [&>svg]:size-5'
 
 // Whether the drawer is open across a change of language, which remounts it:
@@ -1111,7 +1138,7 @@ function MobileDrawer({
   const unreadMessages = useUnreadConversations(token)
   const shortcuts = useFeedShortcuts(token)
   const hasScheduled = useHasScheduled(token ?? '')
-  const { rows, more } = useNav(token, unread, unreadMessages, account, inviteCount, shortcuts)
+  const { rows, server, more, manage } = useNav(token, unread, unreadMessages, account, inviteCount, shortcuts)
   const close = () => setOpenMobile(false)
   const reclick = useReclickRefresh()
   // A back swipe closes the drawer rather than leaving the page under it.
@@ -1158,76 +1185,56 @@ function MobileDrawer({
     close()
   }
 
-  const isOther = (to: string) => ['/about', '/invites', '/admin'].includes(to)
   const tabs = token ? tabBarItems(rows, account) : []
   const all = [...rows, ...more].filter((item) => !tabs.includes(item))
+  // The places: the tab bar's, then Search, Saved and Scheduled posts, in
+  // one run. A visitor has no accounts to keep About behind, so it ends
+  // their run.
   const main: NavItem[] = [
-    ...all.filter((item) => !isFeed(item) && !isOther(item.to) && item.to !== '/lists' && item.to !== '/followed_tags')
+    ...tabs,
+    ...all.filter((item) => !isFeed(item))
       // Search, which people look for most, leads.
       .sort((a, b) => Number(b.to === '/search') - Number(a.to === '/search')),
     ...(token && hasScheduled ? [{ to: '/scheduled', icon: Clock, label: t(messages.scheduled) }] : []),
-    ...(token ? [{ to: '/settings', icon: Settings, label: t(messages.settings) }] : []),
   ]
   const feeds: NavItem[] = token ? feedItems(more, shortcuts) : all.filter(isFeed)
-  // About, Invite people and Moderation: the server's, not the member's, so
-  // they sit apart at the foot, under the server's name.
-  const other: NavItem[] = all.filter((item) => isOther(item.to))
 
-  const section = (items: NavItem[], label?: string, extra?: ReactNode, square = false) => (
-    <SidebarGroup className="py-1">
-      {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
-      <SidebarMenu>
-        {items.map((item) => (
-          <SidebarMenuItem key={item.to}>
-            <SidebarMenuButton
-              className={cn(drawerRow, square && 'rounded-none')}
-              isActive={isCurrent(item, location.pathname)}
-              onClick={follow(item.to)}
-              render={<NavLink to={item.to} end={item.end} />}
-            >
-              <item.icon />
-              <span className="truncate">{item.label}</span>
-              <InviteCount count={item.inviteCount} />
-              {item.badge ? <Badge count={item.badge} /> : null}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        ))}
-        {extra}
-      </SidebarMenu>
-    </SidebarGroup>
+  const menuRow = (item: NavItem, square = false) => (
+    <SidebarMenuItem key={item.to}>
+      <SidebarMenuButton
+        className={cn(drawerRow, square && 'rounded-none')}
+        isActive={isCurrent(item, location.pathname)}
+        onClick={follow(item.to)}
+        render={<NavLink to={item.to} end={item.end} />}
+      >
+        <item.icon />
+        <span className="truncate">{item.label}</span>
+        <InviteCount count={item.inviteCount} />
+        {item.badge ? <Badge count={item.badge} /> : null}
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
+  // What the rail's account menu holds besides the accounts: settings,
+  // installing, and the server's own pages. Here they open with the accounts.
+  const accountPlaces = (
+    <>
+      {menuRow({ to: '/settings', icon: Settings, label: t(messages.settings) })}
+      {installKind && (
+        <SidebarMenuItem>
+          <SidebarMenuButton className={drawerRow} onClick={installFromDrawer}>
+            <Download />
+            <span className="truncate">{t(messages.installApp)}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      )}
+      {server.map((item) => menuRow(item))}
+    </>
   )
   const links = sidebarLinks()
-  const sections = [
-    tabs.length > 0 && section(tabs),
-    main.length > 0 && section(main, undefined, token && installKind && (
-      <SidebarMenuItem>
-        <SidebarMenuButton className={drawerRow} onClick={installFromDrawer}>
-          <Download />
-          <span className="truncate">{t(messages.installApp)}</span>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    )),
-    // Square, as the rail's are.
-    feeds.length > 0 && section(feeds, t(messages.feeds), undefined, true),
-    links.length > 0 && (
-      <SidebarGroup className="py-1">
-        <SidebarMenu>
-          {links.map((link) => (
-            <SidebarMenuItem key={link.url + link.label}>
-              <SidebarMenuButton
-                className={drawerRow}
-                render={<a {...leavingLink(link.url)} onClick={() => whenLeft(close)} />}
-              >
-                <ExternalLink />
-                <span className="truncate">{link.label}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
-        </SidebarMenu>
-      </SidebarGroup>
-    ),
-  ].filter(Boolean)
 
+  // No rules between the groups, and nothing pinned at the foot but the
+  // theme and the language: the places, the feeds and the administrator's
+  // links are told apart by space, and scroll as one list.
   return (
     <Sidebar>
       <SidebarHeader>
@@ -1241,28 +1248,47 @@ function MobileDrawer({
           <ServerMark title={title} icon={icon} onNavigate={close} />
         )}
       </SidebarHeader>
-      {token && <SidebarSeparator className={cn('bg-border shrink-0', accountsOpen ? 'mx-0' : 'mx-3 my-1')} />}
-      <SidebarContent className="gap-0">
+      <SidebarContent className="gap-2">
         {token && account && (
           <Collapsible open={accountsOpen} className="shrink-0">
             <CollapsibleContent className="drawer-accounts">
-              <DrawerAccounts account={account} onSignOut={signOutFromDrawer} />
+              <DrawerAccounts account={account} places={accountPlaces} onSignOut={signOutFromDrawer} />
             </CollapsibleContent>
           </Collapsible>
         )}
-        {sections.map((part, index) => (
-          <div key={index}>
-            {index > 0 && <SidebarSeparator className="bg-border mx-3 my-1" />}
-            {part}
-          </div>
-        ))}
+        {main.length > 0 && (
+          <SidebarGroup className="py-1">
+            <SidebarMenu>{main.map((item) => menuRow(item))}</SidebarMenu>
+          </SidebarGroup>
+        )}
+        {(feeds.length > 0 || manage.length > 0) && (
+          <SidebarGroup role="group" aria-label={t(messages.feeds)} className="py-1">
+            <FeedsHeading manage={manage} className="h-8 items-center px-2" onNavigate={follow} />
+            {/* Square, as the rail's are. */}
+            <SidebarMenu>{feeds.map((item) => menuRow(item, true))}</SidebarMenu>
+          </SidebarGroup>
+        )}
+        {links.length > 0 && (
+          <SidebarGroup className="py-1">
+            <SidebarMenu>
+              {links.map((link) => (
+                <SidebarMenuItem key={link.url + link.label}>
+                  <SidebarMenuButton
+                    className={drawerRow}
+                    render={<a {...leavingLink(link.url)} onClick={() => whenLeft(close)} />}
+                  >
+                    <ExternalLink />
+                    <span className="truncate">{link.label}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroup>
+        )}
       </SidebarContent>
-      <SidebarFooter className="bg-muted/50 gap-2 border-t p-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-        {other.length > 0 && section(other, title || undefined)}
-        <div className={cn('flex flex-col gap-3 px-2 pb-1', other.length === 0 && 'pt-2')}>
-          {!token && <SignedOutActions registrationsOpen={registrationsOpen} />}
-          <Preferences className="drawer-preferences" />
-        </div>
+      <SidebarFooter className="gap-3 px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        {!token && <SignedOutActions registrationsOpen={registrationsOpen} />}
+        <Preferences className="drawer-preferences" />
       </SidebarFooter>
     </Sidebar>
   )

@@ -114,7 +114,8 @@ test('the advanced layout is drawn over the instance’s background', async ({ p
 
   // A page outside the layout is drawn over it too, its column on a ground
   // of its own.
-  await page.getByRole('link', { name: 'About' }).first().click()
+  await page.locator('aside.sidebar-frame').getByRole('button', { name: 'Account menu' }).click()
+  await page.getByRole('menuitem', { name: 'About' }).click()
   await expect(page.locator('.advanced-pane')).toHaveCount(0)
   expect(await backgroundImage(page)).toContain('/media/sky.svg')
   await expect(page.locator('.page-frame')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')

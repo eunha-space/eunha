@@ -204,16 +204,21 @@ Unlike Mastodon's Federated feed, Other servers shows only posts from other
 servers (`remote=true` and the `public:remote` stream), since This server
 already shows the rest; the API is unchanged.
 
-Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved,
-the member's Profile, About, and Invite people while there are invites to
-give; Moderation, for staff, follows on its own. Under them, **Feeds** lists
-This server, Other servers, and each of the member's lists and followed
-hashtags by name, at every window size; the open feed's row is square where
-the places above have a pill. **More**, above the **New post** button, holds
-Search, Lists and Hashtags (the pages that manage them). Lists and Hashtags
-are left out for a member who has none. A window too short for all of it
-scrolls the sidebar, with the account kept at its foot. Signed out, it lists
-This server, Other servers, Explore and About.
+Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved
+and the member's Profile, then the **New post** button, so that a long list
+of feeds never scrolls it away. Under them, **Feeds** lists This server,
+Other servers, and each of the member's lists and followed hashtags by name,
+at every window size; the open feed's row is square where the places above
+have a pill. Beside the Feeds heading are small links to **Lists** and
+**Hashtags**, the pages that manage them, each left out for a member who has
+none. Search is a round button beside the server's name. No rules divide the
+sidebar and there is no More menu: its parts are told apart by space. What is
+the server's rather than the member's, About, Invite people while there are
+invites to give and Administration for staff, is in the account menu that the
+card at the foot opens, under Settings and Install app. A window too short
+for all of it scrolls the sidebar, with the theme, the language and the
+account kept at its foot. Signed out, it lists This server, Other servers,
+Explore and About.
 
 On a phone the top bar has the member's avatar on the left, which opens the
 navigation drawer, and the instance's icon (`site_uploads`‘ `app_icon`, else
@@ -226,16 +231,18 @@ pencil button floating over the bottom-right corner of the page, above the
 tab bar, except on the share page and in a private conversation, which have
 composers of their own. Home, Explore, Notifications, Messages and Profile stay
 in the tab bar at the foot of the screen. The drawer opens with the member:
-their avatar and name, which lead to the profile, `@username`, and a button
-that opens the accounts under them, each as `@username`: the other accounts to
-switch to, Add account, Sign out and, while more than one account is signed
-in, Sign out of all accounts. Below are the tab bar's places again, with the
-same unread counts, so the drawer and the desktop sidebar list the same
-things; then Search, Saved, Scheduled posts while there are any, and Settings;
-**Feeds**, with This server, Other servers and each of the member's lists and
-followed hashtags, and nothing of lists or hashtags while there are none; and,
-at the foot under the server's name, About, Invite people and Moderation. The
-two live feeds are tabs over the timeline as well. While the instance has no
+their avatar, name and `@username`, as one button that opens the accounts
+under them, each as `@username`: the other accounts to switch to, Add
+account, then what the desktop sidebar's account menu holds, Settings, Install
+app, About, Invite people and Administration, and last Sign out and, while
+more than one account is signed in, Sign out of all accounts. Below are the
+tab bar's places again, with the same unread counts, then Search, Saved and
+Scheduled posts while there are any, in one run; then **Feeds**, with This
+server, Other servers and each of the member's lists and followed hashtags,
+and the Lists and Hashtags links beside its heading as in the desktop sidebar.
+No rules divide them, and they scroll as one list; only the theme and the
+language stay at the foot. The two live feeds are tabs over the timeline as
+well. While the instance has no
 trends to show, Search is a tab in Explore's place and not among the drawer's
 other rows. A visitor has no tab bar, so their drawer lists every place. The
 browser's back
