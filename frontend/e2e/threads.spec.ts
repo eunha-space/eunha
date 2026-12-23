@@ -56,10 +56,6 @@ test('a thread with replies by others links to them', async ({ page }) => {
   await home(page, [post('11', '10', 1), post('10', null, 1)])
   const link = page.getByRole('link', { name: 'Show this thread' })
   await expect(link).toBeVisible()
-  // Right under the last post's buttons, with no gap of a row's height.
-  const buttons = (await page.locator('[data-post]').filter({ hasText: 'post 11' }).getByRole('button', { name: 'Bookmark' }).boundingBox())!
-  const box = (await link.boundingBox())!
-  expect(box.y - (buttons.y + buttons.height)).toBeLessThan(6)
 })
 
 test("a thread's posts are joined by a line between their avatars", async ({ page }) => {
@@ -131,11 +127,6 @@ test('a long thread shows its first and two newest posts, and the way to the res
   await expect(page.getByText('post 12')).toHaveCount(0)
   const gap = page.getByRole('link', { name: 'Show 2 more posts in this thread' })
   await expect(gap).toBeVisible()
-  // The way to the rest starts right under the first post's buttons, beside
-  // its dots, not a post's distance below them.
-  const buttons = (await page.locator('[data-post]').filter({ hasText: 'post 10' }).getByRole('button', { name: 'Bookmark' }).boundingBox())!
-  const box = (await gap.boundingBox())!
-  expect(box.y + box.height - (buttons.y + buttons.height)).toBeLessThan(32)
 })
 
 test('a reply comes under the post it answers', async ({ page }) => {

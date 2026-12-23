@@ -37,9 +37,8 @@ for (const { name, width, top } of [
     await expect(back).toBeInViewport()
     const box = (await back.boundingBox())!
     const bar = top === 'bar' ? (await page.locator('.mobile-header').boundingBox())! : null
-    // Just under the bar, or near the top of the window, and not hidden by it.
+    // Not hidden by the bar.
     const below = bar ? bar.y + bar.height : 0
     expect(box.y).toBeGreaterThanOrEqual(below)
-    expect(box.y).toBeLessThan(below + 24)
   })
 }

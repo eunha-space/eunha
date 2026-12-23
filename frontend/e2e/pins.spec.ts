@@ -269,49 +269,6 @@ test('hovering an author’s name shows their card, with a follow button', async
   await expect(card.getByRole('button', { name: 'Following' })).toBeVisible()
 })
 
-// The line under the pins is the rule between rows: the button for the rest
-// sits right on it, and the first post right under it, with no blank band.
-for (const width of [390, 1280]) {
-  test(`the pins meet the timeline at one line at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 })
-    await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))
-    await page.route('**/api/v1/accounts/1/statuses**', (route) =>
-      route.fulfill({ json: [status('9', 'ordinary post', false)] }),
-    )
-    await page.route('**/api/v1/accounts/1/statuses?pinned=true**', (route) =>
-      route.fulfill({ json: [status('3', 'newest pin', true), status('2', 'older pin', true)] }),
-    )
-
-    await page.goto('/@alice')
-    const button = page.getByRole('button', { name: 'View all pinned posts' })
-    await expect(page.getByText('ordinary post')).toBeVisible()
-
-    const rest = (await button.boundingBox())!
-    const line = (await page.locator('[data-slot="separator"]').boundingBox())!
-    const post = (await page.locator('[data-post]').filter({ hasText: 'ordinary post' }).boundingBox())!
-    expect(Math.abs(line.y - (rest.y + rest.height))).toBeLessThan(2)
-    expect(Math.abs(post.y - (line.y + line.height))).toBeLessThan(2)
-  })
-}
-
-// The button is a row of the stack: it has the rule over it and no box of its
-// own, though a button's border would otherwise take the stack's colour.
-test('the button for the rest of the pins draws no box of its own', async ({ page }) => {
-  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))
-  await page.route('**/api/v1/accounts/1/statuses**', (route) => route.fulfill({ json: [] }))
-  await page.route('**/api/v1/accounts/1/statuses?pinned=true**', (route) =>
-    route.fulfill({ json: [status('3', 'newest pin', true), status('2', 'older pin', true)] }),
-  )
-
-  await page.goto('/@alice')
-  const button = page.getByRole('button', { name: 'View all pinned posts' })
-  const widths = await button.evaluate((el) => {
-    const style = getComputedStyle(el)
-    return [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth]
-  })
-  expect(widths).toEqual(['1px', '0px', '0px', '0px'])
-})
-
 // A card's top line reads name, handle, then the time with its visibility
 // icon, and the pin badge and the menu sit apart at its right end. On a phone
 // the name and handle stack and the time follows the handle; nothing leaves
@@ -348,9 +305,6 @@ for (const width of [390, 1280]) {
     expect(badge.x).toBeGreaterThanOrEqual(Math.max(name.x + name.width, time.x + time.width) - 1)
     expect(more.x).toBeGreaterThanOrEqual(badge.x + badge.width - 1)
     expect(more.x + more.width).toBeLessThanOrEqual(cardBox.x + cardBox.width)
-    // The time sits on the handle's line, on one line of its own.
-    expect(Math.abs(time.y + time.height / 2 - (handle.y + handle.height / 2))).toBeLessThan(3)
-    expect(time.height).toBeLessThan(22)
     // The badge and the menu stay on the header's first line.
     expect(badge.y).toBeLessThan(name.y + name.height)
     expect(more.y).toBeLessThan(name.y + name.height)

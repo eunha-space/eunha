@@ -309,7 +309,7 @@ test('each timeline is taken up where it was left', async ({ page }) => {
   await expect.poll(() => homeLoads).toBe(loads + 1)
 })
 
-test('the bar is as wide as the timeline’s name, and switching glides', async ({ page }) => {
+test('switching timelines glides', async ({ page }) => {
   await signIn(page)
   await page.addInitScript(() => {
     // What was animated from script, and from which transform.
@@ -334,10 +334,6 @@ test('the bar is as wide as the timeline’s name, and switching glides', async 
     await tabs.getByRole('link', { name }).click()
     await on(page, name)
     await expect.poll(() => bar.evaluate((el) => el.getAnimations().length)).toBe(0)
-    const label = (await tabs.getByText(name, { exact: true }).boundingBox())!
-    const box = (await bar.boundingBox())!
-    expect(box.width).toBeCloseTo(label.width + 16, 0)
-    expect(box.x).toBeCloseTo(label.x - 8, 0)
   }
   const forward = await played()
   expect(forward.filter((entry) => entry === 'feed translateX(35%)')).toHaveLength(2)

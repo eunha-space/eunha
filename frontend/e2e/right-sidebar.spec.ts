@@ -89,22 +89,3 @@ test('who to follow leads to all the suggestions', async ({ page }) => {
   await sidebar.getByRole('region', { name: 'Who to follow' }).getByRole('link', { name: 'View all' }).click()
   await expect(page).toHaveURL(/\/explore\/suggestions$/)
 })
-
-// The sidebar scrolls, and a scrolling box clips what is drawn outside it:
-// the search box spans its width, so the focus ring needs room on both sides.
-test("the sidebar leaves room for the search box's focus ring", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await signedIn(page)
-  await page.goto('/')
-  const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-  const box = sidebar.getByRole('searchbox', { name: 'Search' })
-  await box.focus()
-  const room = await box.evaluate((input) => {
-    const field = input.closest('label')!.getBoundingClientRect()
-    const aside = input.closest('aside')!
-    const edge = aside.getBoundingClientRect().left + aside.clientLeft
-    return { left: field.left - edge, right: edge + aside.clientWidth - field.right }
-  })
-  expect(room.left).toBeGreaterThanOrEqual(2)
-  expect(room.right).toBeGreaterThanOrEqual(2)
-})

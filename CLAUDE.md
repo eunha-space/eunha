@@ -36,6 +36,11 @@ Rules
     the paths against the tracked release.
  -  Run `mise run fmt:check` before committing. It covers Rust and every
     Markdown file, *docs/* included.
+ -  Browser tests (*frontend/e2e/*) never check exact pixels: where a thing
+    sits, how large it is, how far it is from another, or that two line up.
+    They break on changes nobody would notice. Test what breaks for a reader:
+    something missing, hidden, covered, off screen or out of order, or a
+    scroll position lost.
  -  Run `mise run docs:build` after editing *docs/*; it fails on dead links.
 
 [shadcn/ui]: https://ui.shadcn.com

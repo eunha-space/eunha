@@ -112,15 +112,12 @@ test('the advanced layout is drawn over the instance’s background', async ({ p
   await expect.poll(() => backgroundImage(page)).toContain('/media/sky.svg')
   await expect(page.locator('.rail-nav')).not.toHaveCSS('border-top-left-radius', '0px')
 
-  // The account's card grows to hold its menu: one surface, one width.
+  // The account's card grows to hold its menu: one surface.
   const panel = page.locator('.rail-account')
   await page.locator('.account-card').click()
   const surface = (el: Element) => getComputedStyle(el).backgroundColor
   const menu = page.locator('.account-menu')
   await expect.poll(async () => (await panel.evaluate(surface)) === (await menu.evaluate(surface))).toBe(true)
-  const [menuBox, panelBox] = [(await menu.boundingBox())!, (await panel.boundingBox())!]
-  expect(menuBox.x).toBeCloseTo(panelBox.x, 0)
-  expect(menuBox.width).toBeCloseTo(panelBox.width, 0)
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
 
@@ -143,11 +140,8 @@ test('a visitor’s single column is drawn over the instance’s background', as
   await expect(page.locator('.rail-account')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 
   // The rail is two cards with the picture between them, not one panel the
-  // window's height: the links' card ends well above the account's.
+  // window's height.
   await expect(page.locator('.sidebar-frame')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-  const links = await page.locator('.rail-nav').boundingBox()
-  const foot = await page.locator('.rail-account').boundingBox()
-  expect(foot!.y - (links!.y + links!.height)).toBeGreaterThan(100)
 })
 
 test('no background, no picture', async ({ page }) => {

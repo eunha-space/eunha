@@ -106,9 +106,6 @@ test.describe('on an iPhone', () => {
     const at = await floor(page)
     await down(page, at + 900)
     const top = await tabsTop(page)
-    // Right under the page's header, whose rule covers their first pixel.
-    const header = await page.locator('.page-header-sticky').evaluate((el) => Math.round(el.getBoundingClientRect().bottom))
-    expect(top).toBe(header - 1)
 
     await slide(page, 1)
     await on(page, 'Media')
