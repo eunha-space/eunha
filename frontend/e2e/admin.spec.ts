@@ -559,7 +559,7 @@ test('the administration opens on the dashboard, with every section beside it', 
 
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
   await expect(page.locator('aside.sidebar-frame')).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Back to eunha' })).toHaveAttribute('href', '/')
+  await expect(page.getByRole('link', { name: 'Back to Eunha' })).toHaveAttribute('href', '/')
   const sections = page.getByRole('navigation', { name: 'Administration sections' })
   await expect(sections.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('data-active')
   await expect(sections.getByRole('listitem').filter({ hasText: 'Reports' }).first()).toContainText('3')

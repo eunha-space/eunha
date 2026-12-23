@@ -124,7 +124,7 @@ pub async fn verify_nothing_running(conn: &mut PgConnection) -> anyhow::Result<(
     .await?;
     if others > 0 {
         bail!(
-            "It seems eunha or Mastodon is running: {others} other connection(s) to this \
+            "It seems Eunha or Mastodon is running: {others} other connection(s) to this \
              database. All processes need to be stopped when using this script."
         );
     }
@@ -134,7 +134,7 @@ pub async fn verify_nothing_running(conn: &mut PgConnection) -> anyhow::Result<(
 /// `verify_backup_warning!`.
 pub fn verify_backup_warning(console: &dyn Console) -> anyhow::Result<()> {
     console.say("This task will take a long time to run and is potentially destructive.");
-    console.say("Please make sure to stop eunha and have a backup.");
+    console.say("Please make sure to stop Eunha and have a backup.");
     if !console.yes("Continue? (Yes/No)") {
         bail!("Maintenance process stopped.");
     }

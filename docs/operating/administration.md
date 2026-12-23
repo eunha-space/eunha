@@ -4,7 +4,7 @@ Administration
 Mastodon's web admin has pages for running the server as well as moderating
 it: the server settings, rules, roles, announcements, the servers it federates
 with, relays, invites, webhooks, follow recommendations, software updates and
-the dashboard. None of them has an API upstream. eunha serves each over REST
+the dashboard. None of them has an API upstream. Eunha serves each over REST
 endpoints of its own, at the paths Mastodon's admin API would use, asking for
 the permission Mastodon's policy asks for and writing the audit log entries
 Mastodon's controllers write. The web client's administration pages under
@@ -97,7 +97,7 @@ take under a second rather than several. HEIC, HEIF and AVIF (a phone's
 `.heic`, a camera's `.hif`) are refused, as Mastodon refuses them, with a
 reason in the log; export them as JPEG or PNG first.
 
-eunha adds a fifth, `background`, kept as it was given: its web client draws
+Eunha adds a fifth, `background`, kept as it was given: its web client draws
 it behind every page, as large as the window, as Misskey draws an instance's
 background (`site-background`). The reading column, the advanced layout's
 columns, the rail and the right sidebar stand on grounds of their own, so they
@@ -133,7 +133,7 @@ screen and hides the background, so with `background_phones = drawer` it is
 drawn behind the navigation drawer, the portrait picture if there is one.
 An uploaded thumbnail is shown as the server's banner at the top of the
 About page, on the overview, and where an empty local timeline introduces the
-server to visitors. Unlike Mastodon's web client, eunha shows it nowhere else,
+server to visitors. Unlike Mastodon's web client, Eunha shows it nowhere else,
 and with no thumbnail uploaded the About page has no banner rather than the
 default picture below.
 
@@ -145,7 +145,7 @@ head names the favicon and app icon too, or else the frontend's
 `/icons/favicon-<size>x<size>.png` and
 `/icons/apple-touch-icon-<size>x<size>.png`. All of them are cut from the
 brand symbol by `mise run site:images`. The `icon_url` key of the
-instance configuration, which eunha showed before it had uploads, is no longer
+instance configuration, which Eunha showed before it had uploads, is no longer
 read, and a server that finds it set warns.
 
 ### What the settings drive
@@ -161,7 +161,7 @@ client shows its live feeds: everyone when it is `public`, the signed in when
 it is `authenticated`, and otherwise only a role whose permissions carry the
 `view_feeds` bit. Like Mastodon's client, that last check reads the bit alone,
 so a role with only `administrator`, which the server lets read the feeds, is
-not shown the rows. Unlike Mastodon, eunha defaults `remote_live_feed_access`
+not shown the rows. Unlike Mastodon, Eunha defaults `remote_live_feed_access`
 to `authenticated`, so a visitor sees the local timeline and not the federated
 one until an administrator saves `public`. A visitor who opens `/public` while
 it is not `public` is sent to `/`. In limited federation mode, unlike Mastodon,
@@ -222,7 +222,7 @@ Explore and About.
 
 On a phone the top bar has the member's avatar on the left, which opens the
 navigation drawer, and the instance's icon (`site_uploads`‘ `app_icon`, else
-eunha's) in the middle; signed in, nothing more. An
+Eunha's) in the middle; signed in, nothing more. An
 instance with no icon of its own has its title there instead. A visitor has
 **Create account** or **Sign in** on the right, which is its icon alone where
 its words would push the title off the middle or cut it short.
@@ -308,7 +308,7 @@ Mastodon's web client, the sidebar shows it only while the `trends` setting is
 on. Unlike Mastodon's, it also leaves Explore out while nothing is allowed to
 trend: on a small instance few things reach the trend thresholds, and the
 page would be empty. Either way, for a member Search takes its place and
-leaves the **More** menu. Signed out, nothing takes its place, since eunha
+leaves the **More** menu. Signed out, nothing takes its place, since Eunha
 offers visitors no Search, in the rail or as the wide window's search box,
 and a visitor still has Explore while the profile directory has someone in it
 (see People, below).
@@ -378,11 +378,11 @@ API refuses it to them; members still have theirs. The page says which in two
 | `status_page_url`                                                | `/api/v2/instance`'s `configuration.urls.status`                                                 |
 | `thumbnail`, `thumbnail_description`                             | the instance thumbnail                                                                           |
 | `app_icon`, `favicon`                                            | the instance's icons, and the web client's favicon                                               |
-| `background`, `background_*`                                     | the picture behind every page of the web client, and how it is drawn (eunha's own); see below    |
+| `background`, `background_*`                                     | the picture behind every page of the web client, and how it is drawn (Eunha's own); see below    |
 | `custom_css`                                                     | `/custom.css`, linked from every page of the web client                                          |
 | `theme_color`                                                    | the web client's palette until a member chooses one, and nodeinfo's `themeColor`; see below      |
-| `accent_color`, `background_color*`, `font_family`               | eunha's: the web client's own accent, page colours and font; see below                           |
-| `sidebar_links`                                                  | eunha's: links of the administrator's own in the web client's navigation; see below              |
+| `accent_color`, `background_color*`, `font_family`               | Eunha's: the web client's own accent, page colours and font; see below                           |
+| `sidebar_links`                                                  | Eunha's: links of the administrator's own in the web client's navigation; see below              |
 | `allow_referrer_origin`                                          | the web client's `Referrer-Policy`                                                               |
 | `profile_directory`                                              | `/api/v1/directory` and the `/directory` page, a 404 when off                                    |
 | `trends`, `trendable_by_default`                                 | trends (see [moderation](./moderation#trends))                                                   |
@@ -390,18 +390,18 @@ API refuses it to them; members still have theirs. The page says which in two
 | `show_domain_blocks`, `show_domain_blocks_rationale`             | `/api/v1/instance/domain_blocks`                                                                 |
 | `peers_api_enabled`, `activity_api_enabled`                      | `/api/v1/instance/peers` and `/api/v1/instance/activity`                                         |
 | `postpone_confirmation_emails`                                   | no confirmation mail until approved; see [signing up](./accounts.md#signing-up)                  |
-| `welcome_email`                                                  | eunha's: send new users the welcome mail an hour after joining; off unless turned on             |
+| `welcome_email`                                                  | Eunha's: send new users the welcome mail an hour after joining; off unless turned on             |
 | `opt_in_*`                                                       | the `optIn*` metadata in nodeinfo                                                                |
 | `media_cache_retention_period`, `content_cache_retention_period` | the daily vacuum, below                                                                          |
 | `bootstrap_timeline_accounts`                                    | follow suggestions (see [below](#follow-recommendations))                                        |
-| `local_suggestions_only`                                         | eunha's: no remote accounts in follow suggestions ([below](#follow-recommendations))             |
+| `local_suggestions_only`                                         | Eunha's: no remote accounts in follow suggestions ([below](#follow-recommendations))             |
 | `noindex`                                                        | the default of each member's `noindex` (see [account security](./accounts))                      |
 | `override_robots`, `custom_robots`                               | `/robots.txt`: `custom_robots` when `override_robots` is on, the default rules otherwise (below) |
 | `backups_retention_period`                                       | archive takeouts are deleted after it (see [import and export](./import-export))                 |
 
-`theme_color` names one of eunha's palettes, `mint`, `lilac`, `ocean`,
+`theme_color` names one of Eunha's palettes, `mint`, `lilac`, `ocean`,
 `rose` or `amber`, where Mastodon's names a colour of its own default theme
-(`indigo`, `lime`, …). A value that is not one of eunha's, such as Mastodon's
+(`indigo`, `lime`, …). A value that is not one of Eunha's, such as Mastodon's
 default `indigo` in an imported database, reads as `mint`. The web client
 draws a visitor, and a member who has chosen no palette, in the site's from
 first paint; a member's own choice is their account's `web.theme_color`
@@ -410,23 +410,23 @@ first paint; a member's own choice is their account's `web.theme_color`
 Misskey and its forks colour the instance ticker of a post from this server
 with it (`theme-color-palettes`, `nodeinfo-theme-color`).
 
-eunha's Appearance page also has settings of its own, for an instance that
-wants to look like itself rather than like every other eunha
+Eunha's Appearance page also has settings of its own, for an instance that
+wants to look like itself rather than like every other Eunha
 (`site-look-settings`):
 
  -  `theme_color = custom` with `accent_color`, a `#rrggbb` colour, draws the
-    site in that accent rather than one of eunha's palettes. The light theme
+    site in that accent rather than one of Eunha's palettes. The light theme
     darkens it until the cream text on a button reads, and the dark theme
     lightens it until the navy does, so any colour stays legible; a second
     colour, for the states the palettes mark apart (a bookmark beside a
     boost), turns its hue halfway. Nodeinfo's `themeColor` is the accent as
-    saved. A member may still choose one of eunha's palettes, and gets
+    saved. A member may still choose one of Eunha's palettes, and gets
     **This server's colour** back from the same menu, which clears their
     `web.theme_color`.
  -  `background_color` and `background_color_dark`, each `#rrggbb` or blank
-    for eunha's cream and navy, are the page's colour in the light and dark
+    for Eunha's cream and navy, are the page's colour in the light and dark
     theme. Cards, panels, borders, fields and the sidebar are shaded from it,
-    and in the dark theme are never darker than eunha's own, so they still
+    and in the dark theme are never darker than Eunha's own, so they still
     show on pure black; the text keeps its colour, so the light theme wants
     a light one and the dark a dark one. The web client installed as an app
     colours the phone's status bar with the same ground (the page's
@@ -447,7 +447,7 @@ wants to look like itself rather than like every other eunha
 The page carries them in its head, before the `custom_css` stylesheet, which
 can still override any of them.
 
-Until you save a site title, eunha displays the instance’s web hostname.
+Until you save a site title, Eunha displays the instance’s web hostname.
 
 `/robots.txt` is Mastodon's `RobotsController`, cached publicly for a month.
 Its default rules keep AI crawlers that honour robots.txt (`GPTBot`,
@@ -458,10 +458,10 @@ of the whole site, and every crawler out of `/authorize_follow`,
 file is `custom_robots` as saved, and nothing of the default.
 
 The rest are saved for a Mastodon on the same database and read by nothing in
-eunha yet: `theme` (Mastodon 4.7 has only the default), `mascot`,
-`preview_sensitive_media` and `captcha_enabled` (eunha has no CAPTCHA). The web
+Eunha yet: `theme` (Mastodon 4.7 has only the default), `mascot`,
+`preview_sensitive_media` and `captcha_enabled` (Eunha has no CAPTCHA). The web
 client's settings form offers neither `theme`, which has one choice, nor the
-mascot, which Mastodon draws in its advanced interface and eunha's has no place
+mascot, which Mastodon draws in its advanced interface and Eunha's has no place
 for; the API still takes both.
 
 [profile directory]: https://docs.joinmastodon.org/methods/directory/
@@ -485,9 +485,9 @@ channel in Redis. A change made any other way, such as
 minute. The user, post and domain counts of `/api/v1/instance` are kept for ten
 minutes, as Mastodon keeps them.
 
-eunha's instance configuration carried the title, descriptions, contact
+Eunha's instance configuration carried the title, descriptions, contact
 address, whether registrations are open, the privacy policy and the terms of
-service before eunha read the settings, and served them until an administrator
+service before Eunha read the settings, and served them until an administrator
 saved the settings. It no longer reads them. An instance upgrading has them
 copied into the database once, by the first `eunha migrate` of the release
 that stopped reading them (see [migrations](./migrations#site-settings)). The
@@ -511,7 +511,7 @@ safe to run again:
 | `registrations_open = false`                             | `registrations_mode` `none`                                  |
 | `registrations_open = true`, `approval_required = true`  | `registrations_mode` `approved`                              |
 | `registrations_open = true`, `approval_required = false` | `registrations_mode` `open`                                  |
-| the local account with the highest role                  | `site_contact_username`, the contact eunha showed by default |
+| the local account with the highest role                  | `site_contact_username`, the contact Eunha showed by default |
 
 and, while nothing is published, publishes `terms_of_service` as the version it
 was served as (see
@@ -519,7 +519,7 @@ was served as (see
 The server never does this. A server whose configuration still sets any of
 these keys logs a warning naming them; remove them once imported.
 
-Mastodon's `authorized_fetch` setting is not among them: eunha has no
+Mastodon's `authorized_fetch` setting is not among them: Eunha has no
 authorized fetch mode (see
 [instances](./instances#signed-fetches-and-limited-federation)), and ignores
 one saved by Mastodon.
@@ -550,7 +550,7 @@ disable_automatic_switching_to_approved_registrations = true
 
 A moderator counts as active by `users.current_sign_in_at` alone, as in
 Mastodon. Signing in on the authorization page sets it (and counts the sign-in),
-and every authenticated request, eunha's own client's included, moves it again
+and every authenticated request, Eunha's own client's included, moves it again
 once it is a day old (`UserTrackingConcern`), keeping the previous one in
 `last_sign_in_at`. Such a request also counts a confirmed user towards the day's
 logins in Redis (`activity:logins:<day>`), as Mastodon's `ActivityTracker` does,
@@ -559,7 +559,7 @@ ago (see [accounts](./accounts.md)).
 
 ### Activity counts
 
-eunha keeps Mastodon's `ActivityTracker` counters in Redis, a key per day named
+Eunha keeps Mastodon's `ActivityTracker` counters in Redis, a key per day named
 by the day's midnight in UTC, each kept six months: the users who signed in
 (`activity:logins:<day>`), sign-ups (`activity:accounts:local:<day>`), local
 public and unlisted posts, boosts included (`activity:statuses:local:<day>`),
@@ -580,7 +580,7 @@ They are what the numbers that sound like activity are made of:
     `POST /api/v1/admin/measures` add up the days asked for, and the same
     number of days before them.
 
-Counting starts when eunha does: a database imported from Mastodon brings no
+Counting starts when Eunha does: a database imported from Mastodon brings no
 history unless its Redis comes along.
 
 ### The dashboard's metrics
@@ -611,7 +611,7 @@ Mastodon:
     (or 12 months) before the end, and gives each cohort's periods as
     `YYYY-MM-DDT00:00:00+00:00` and its rate unrounded.
 
-`software_versions` lists eunha's version string (under `mastodon`),
+`software_versions` lists Eunha's version string (under `mastodon`),
 PostgreSQL's, the Redis-compatible store's (Redis, Valkey or Dragonfly), the
 search cluster's when search is on, and FFmpeg's when `ffprobe` runs; there is
 no Ruby or libvips to list. `space_usage` lists the database, the store's
@@ -619,8 +619,8 @@ memory when the Redis is the instance's alone (see [Redis](./redis)), the
 media (attachments, custom emoji, preview cards, avatars and headers, archive
 takeouts and site uploads), and the instance's search indexes.
 
-Mastodon caches each answer for five minutes; eunha computes it every time.
-Asked without a range, eunha covers the last week, where Mastodon fails.
+Mastodon caches each answer for five minutes; Eunha computes it every time.
+Asked without a range, Eunha covers the last week, where Mastodon fails.
 
 ### Content retention
 
@@ -647,7 +647,7 @@ positive number of days keeps everything.
     deleted, and imports past their time are cleared away (see [imports and
     exports](./import-export.md)).
 
-eunha does not cache remote media itself, so the media retention matters only
+Eunha does not cache remote media itself, so the media retention matters only
 for a database that came from Mastodon. The [maintenance
 commands](./maintenance) do the same on demand, with their own thresholds.
 
@@ -689,7 +689,7 @@ addresses for a year:
  -  IP blocks whose expiry has passed are deleted.
 
 Mastodon reads the year from `IP_RETENTION_PERIOD` and
-`SESSION_RETENTION_PERIOD`; eunha keeps the default year and has no setting for
+`SESSION_RETENTION_PERIOD`; Eunha keeps the default year and has no setting for
 either.
 
 ### Other clean-ups
@@ -990,14 +990,14 @@ memorial are suggested, and never one the user follows, has asked to follow,
 blocks, is blocked by, mutes, dismissed, or whose domain the user blocks. The
 list is shuffled, and keeps its order for a quarter of an hour, so paging
 through it with `offset` sees one list, as Mastodon's cached list does.
-Mastodon's similar-profiles source needs Elasticsearch, which eunha does not
+Mastodon's similar-profiles source needs Elasticsearch, which Eunha does not
 have; its FASP source (`fasp`) joins the others while the `fasp` experimental
 feature is on and a provider recommends accounts (see [FASP](./fasp)).
 
 Every source but `featured` suggests remote accounts as readily as local ones:
 a remote account followed by someone the member follows is a friend of a
 friend, and one enough local members follow, or whose posts they boost and
-favourite, is among the server's recommendations. With eunha's
+favourite, is among the server's recommendations. With Eunha's
 `local_suggestions_only` setting on (**Recommend only local accounts** under
 Discovery), those sources suggest only local accounts. The accounts
 `bootstrap_timeline_accounts` names are still suggested, remote or not, since
@@ -1034,7 +1034,7 @@ Donation campaigns
 Mastodon's web interface can show a donation banner, which it asks for at
 `GET /api/v1/donation_campaigns`. Without a campaign API configured the answer
 is `204 No Content`, and no banner is shown. To ask one, as Mastodon's
-`DONATION_CAMPAIGNS_URL` and `DONATION_CAMPAIGNS_ENVIRONMENT` do (which eunha
+`DONATION_CAMPAIGNS_URL` and `DONATION_CAMPAIGNS_ENVIRONMENT` do (which Eunha
 also reads from the environment):
 
 ~~~~ toml
@@ -1043,7 +1043,7 @@ api_url = "https://api.joinmastodon.org/v1/donations/campaigns/active"
 environment = "production"  # optional
 ~~~~
 
-For a signed-in user, eunha asks the API with `platform=web`, the
+For a signed-in user, Eunha asks the API with `platform=web`, the
 `environment`, the user's interface locale, and a seed from 0 to 99 that the
 user's account id always gives (Ruby's `Random.new(id).rand(100)`, so a user
 gets the same seed from Mastodon); any query the URL had is replaced. A `200`
@@ -1059,7 +1059,7 @@ answers `503`.
 Annual reports
 --------------
 
-eunha has no Wrapstodon, Mastodon's annual reports: there is no `wrapstodon`
+Eunha has no Wrapstodon, Mastodon's annual reports: there is no `wrapstodon`
 setting, `/api/v2/instance` always gives `wrapstodon` as `null`, and
 `/api/v1/annual_reports` is not found, nor is any shared report page. Reports in
 an imported database stay in `generated_annual_reports`, unread, and go with
@@ -1121,12 +1121,12 @@ shows the same counts against their sections. The charts count over the last
 Mail
 ----
 
-eunha's mail is shaped as Mastodon's mailers send theirs. What the staff are
+Eunha's mail is shaped as Mastodon's mailers send theirs. What the staff are
 told (new reports, appeals, accounts and trends to review, closed
 registrations, software updates and the end of support) is plain text alone,
 as `AdminMailer`'s templates are; every other mail is `multipart/alternative`,
 its text beside its HTML. The text is made from the HTML, and the wording is
-eunha's own, in English and Korean, rather than Mastodon's translations.
+Eunha's own, in English and Korean, rather than Mastodon's translations.
 
 Every mail but those to an account about itself (`UserMailer`, a
 `Devise::Mailer`) carries `ApplicationMailer`'s

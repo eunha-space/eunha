@@ -246,7 +246,7 @@ function AdminHeader({ siteTitle, icon }: { siteTitle: string; icon: string | nu
       </Link>
       <Link to="/" className="text-primary ml-auto flex shrink-0 items-center gap-1.5 text-sm no-underline hover:underline">
         <ArrowLeft className="size-4" aria-hidden />
-        {t({ id: 'eunha.admin.shell.back', defaultMessage: 'Back to eunha' })}
+        {t({ id: 'eunha.admin.shell.back', defaultMessage: 'Back to Eunha' })}
       </Link>
     </header>
   )

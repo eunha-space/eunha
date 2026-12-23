@@ -19,7 +19,7 @@ pulled in with its thread sorts among its own day's statuses and not as new.
 An id of the past that is taken moves along a little and is tried again.
 
 The text, content warning and title are read from `content`, `summary` and
-`name`, or the first of `contentMap`, `summaryMap` and `nameMap`. eunha also
+`name`, or the first of `contentMap`, `summaryMap` and `nameMap`. Eunha also
 reads each in the forms JSON-LD compaction may leave it, a value object or a
 list of them, with the language from its `@language`
 (`jsonld-natural-language-values` in the divergences): a relay that
@@ -48,7 +48,7 @@ to an account someone follows, or addressed to a local account; a private
 one from a followed account, or passed on by one, or addressed to a local
 account; a direct one
 only addressed to a local account. Anything fetched on purpose is taken, and
-so is anything delivered to a local account's own inbox, whose owner eunha
+so is anything delivered to a local account's own inbox, whose owner Eunha
 remembers on the job (Mastodon's `delivered_to_account_id`).
 
 Every account already known in the audience, and the owner of the inbox it
@@ -122,7 +122,7 @@ left from before, answers 422.
 
 Mastodon resolves a context URL of ours, `/contexts/{account}-{status}`, by
 looking the second half up as the conversation's id while the URL carries
-the root status's id there; eunha does the same, so such a URL rarely finds
+the root status's id there; Eunha does the same, so such a URL rarely finds
 the conversation, and the reply joins its thread's instead.
 
 A direct message to a member notifies them as a mention, as on Mastodon. The
@@ -167,7 +167,7 @@ its origin serves it, nothing is passed on. The same rule decides the
 (*docs/mastodon/quotes.md*).
 
 Mastodon passes on the compacted JSON-LD reading of an activity it took on
-its Linked Data signature alone; eunha passes on the activity as it arrived,
+its Linked Data signature alone; Eunha passes on the activity as it arrived,
 which the signature verifies just the same (*divergences.toml*,
 `forwarded-as-it-arrived`).
 
@@ -272,7 +272,7 @@ their meta. The API, as Mastodon's does for an attachment it has no file for,
 points their `url` and `preview_url` at `/media_proxy/:id/original` and
 `/media_proxy/:id/small`, as it does for any remote attachment of a type it
 does not know; every other remote attachment is shown from its own server,
-since eunha keeps no copies.
+since Eunha keeps no copies.
 
 `/media_proxy/:id` gives an attachment only to a viewer who may see its post
 (`MediaAttachmentPolicy#download?`, `StatusPolicy#show?` for the bearer of the
@@ -280,7 +280,7 @@ token, if any), or, once the post is discarded, to a moderator who handles
 reports; anyone else gets a 404, and in limited federation mode no one signed
 out gets anything. It answers with a 302 to the file, the thumbnail for
 `/small` when there is one. For an attachment with no file, where Mastodon
-would fetch it and send the viewer to its copy, eunha sends the viewer to the
+would fetch it and send the viewer to its copy, Eunha sends the viewer to the
 remote URL (its thumbnail's for `/small`); for one of a type Mastodon does not
 take, whose download fails, it answers 404; and for one from a `reject_media`
 domain, which Mastodon does not fetch, it sends the viewer to Paperclip's

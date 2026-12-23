@@ -34,7 +34,7 @@ test('about renders only the sections the instance actually publishes', async ({
   await expect(facts.getByRole('link', { name: 'admin@example.invalid' })).toBeVisible()
   // The build by its commit alone, not the version string.
   await expect(page.getByText('(compatible; Mastodon')).toHaveCount(0)
-  await expect(page.getByText(/running eunha/)).toBeVisible()
+  await expect(page.getByText(/running Eunha/)).toBeVisible()
 
   // The only link to the privacy policy in the web client's chrome.
   const footer = page.locator('footer')

@@ -103,7 +103,7 @@ from both: it gives the browser the original and the small style with
 their widths from `meta`, and the width the image is drawn at, as
 Mastodon's `MediaGalleryItem` does, so a 2× or 3× screen loads the
 original rather than the small style stretched. Mastodon gives the box's
-width; eunha gives the width the image is drawn at once cropped to fill
+width; Eunha gives the width the image is drawn at once cropped to fill
 the box, which is wider for a wide image in a square or tall box.
 
 `meta.original` is `image_geometry` for an image and `video_metadata` for
@@ -138,7 +138,7 @@ and `preview_url` is the thumbnail when there is one, else the small style;
 audio has no small style. Deleting an attachment, or the post it belongs to,
 deletes all of them.
 
-Uploads eunha stored before it named files this way kept the small style at
+Uploads Eunha stored before it named files this way kept the small style at
 `…/small/small.<ext>` beside an `original.<ext>`, and recorded that name as
-the thumbnail. eunha still finds those previews there; Mastodon looks for a
+the thumbnail. Eunha still finds those previews there; Mastodon looks for a
 thumbnail under `thumbnails/` and finds none.

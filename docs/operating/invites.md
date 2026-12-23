@@ -80,7 +80,7 @@ The count is the limit; there is no allowance to keep books on, because the
 codes themselves are the allowance. `manage_invites` is what it takes to hand
 them out, and listing your own invites takes no permission at all — a member who
 cannot create one still has to be able to read what they were given, which is
-where eunha parts company with `InvitesController#index`.
+where Eunha parts company with `InvitesController#index`.
 
 
 Every invite
@@ -111,7 +111,7 @@ registration checks the code again when submitted.
 
 Links are Mastodon's: `https://DOMAIN/invite/CODE`, which a browser is
 redirected from to the sign-up form with the code filled in. Links Mastodon
-handed out keep working after a move to eunha, and links handed out here keep
+handed out keep working after a move to Eunha, and links handed out here keep
 working after a move back. The same path asked for as JSON (an
 `Accept: application/json` header, or `/invite/CODE.json`) answers as
 Mastodon's `Api::V1::InvitesController#show` does for the apps: the code and
@@ -169,7 +169,7 @@ root is labeled **No inviter recorded** or, for cyclic lineage from damaged or
 imported data, **Earlier lineage is unavailable**; cycles are broken into
 visible branches so no member silently disappears.
 
-The lineage `eunha.invite_lineage` keeps across a deletion is written by eunha's
+The lineage `eunha.invite_lineage` keeps across a deletion is written by Eunha's
 account deletion. A deletion done while the database is run by Mastodon removes
 the link for good, as Mastodon itself would.
 
@@ -241,6 +241,6 @@ staff grants from self-created codes, so legacy invites retain role-based
 review.
 
 Switching back to Mastodon preserves codes, ownership, usage, expiry and
-lineage. Mastodon ignores eunha’s grant metadata and determines approval from
+lineage. Mastodon ignores Eunha’s grant metadata and determines approval from
 the inviter’s current role again. The public schema stays compatible; the
 automatic approval of staff-granted codes is a deliberate behavioral divergence.

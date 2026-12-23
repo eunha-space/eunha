@@ -326,7 +326,7 @@ fn document(channel: String) -> String {
 }
 
 fn generator() -> String {
-    format!("eunha v{}", crate::version::EUNHA)
+    format!("Eunha v{}", crate::version::EUNHA)
 }
 
 async fn items(

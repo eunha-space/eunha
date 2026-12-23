@@ -41,7 +41,7 @@ created on an empty instance is the only one who may, and nobody is told of
 their own sign-up, so nobody hears of it. An account not yet approved is mailed
 to those staff as a pending account instead. Mastodon approves after
 confirming, so with `--approve` on an instance that reviews sign-ups it mails
-that review request too, to the new owner among others; eunha approves first,
+that review request too, to the new owner among others; Eunha approves first,
 and does not (`accounts-create-approves-before-confirming` in
 *divergences.toml*).
 
@@ -87,7 +87,7 @@ Changing an account
  -  `--reset-password` prints a new random password, and signs the account out
     of every session and app.
  -  `--password-stdin` sets the password read from standard input, one line,
-    and signs the account out the same way. eunha's own: `tootctl` has no
+    and signs the account out the same way. Eunha's own: `tootctl` has no
     way to choose a password, and an argument would show in `ps`.
 
 As with `tootctl`, `--disable` and `--approve` only set the user's flags: a

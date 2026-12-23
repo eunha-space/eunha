@@ -123,7 +123,7 @@ button off the user's own account and either side of a block.
 
 A follow that is waiting on the other side shows as Requested. That is any
 follow of a locked account, and any follow of a remote one until its server
-sends `Accept`. Neither eunha nor Mastodon pushes a relationship change on the
+sends `Accept`. Neither Eunha nor Mastodon pushes a relationship change on the
 streaming API, so while the button shows Requested it asks
 `GET /api/v1/accounts/relationships` again: two seconds after the follow,
 then twice as long after each check, up to once a minute. It skips the check
@@ -288,10 +288,10 @@ that they are searchable sooner.
 | `--instance`           | With `--tenants`, the instance.                                                           |
 
 Chewy notices a changed specification from a digest it keeps in its own
-`chewy_specifications` index; eunha compares the cluster's mapping and
+`chewy_specifications` index; Eunha compares the cluster's mapping and
 analysis settings with its own instead, so there is no `--reset-chewy`. While
 an index is imported its refresh is turned off, and turned back on after.
-`--resume` is eunha's own: the last batch written is kept in Redis
+`--resume` is Eunha's own: the last batch written is kept in Redis
 (`search:deploy:<index>`), and a run without it starts from the first row.
 
 ### Running the tests against a cluster

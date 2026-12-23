@@ -195,7 +195,7 @@ impl EmailSender {
         let block = code_block(code);
         let (subject, body) = if locale.starts_with("ko") {
             (
-                format!("eunha: {instance_domain} 이메일 확인: {code}"),
+                format!("Eunha: {instance_domain} 이메일 확인: {code}"),
                 format!(
                     "<h1>이메일 주소 확인</h1>\
                      <p>이메일 주소를 바꾸려면 새 이메일 주소를 확인해야 합니다. \
@@ -209,7 +209,7 @@ impl EmailSender {
             )
         } else {
             (
-                format!("eunha: Confirm email for {instance_domain}: {code}"),
+                format!("Eunha: Confirm email for {instance_domain}: {code}"),
                 format!(
                     "<h1>Verify email address</h1>\
                      <p>Confirm the new address to change your email. Enter this code:</p>\
@@ -244,7 +244,7 @@ impl EmailSender {
         let code_url = html_escape(code_url);
         let (subject, body) = if locale.starts_with("ko") {
             (
-                format!("eunha: 비밀번호 재설정 안내: {subject_code}"),
+                format!("Eunha: 비밀번호 재설정 안내: {subject_code}"),
                 format!(
                     "<h1>비밀번호 재설정</h1>\
                      <p>안녕하세요 {name},</p>\
@@ -259,7 +259,7 @@ impl EmailSender {
             )
         } else {
             (
-                format!("eunha: Reset password instructions: {subject_code}"),
+                format!("Eunha: Reset password instructions: {subject_code}"),
                 format!(
                     "<h1>Password reset</h1>\
                      <p>Hi {name},</p>\
@@ -444,10 +444,10 @@ impl EmailSender {
 
         let body = format!(
             "<p>Hi {name},</p>\
-             <p>{instance_domain} runs eunha, which implements Mastodon \
+             <p>{instance_domain} runs Eunha, which implements Mastodon \
              {tracked_version}. Newer Mastodon releases are available:</p>\
              <ul>{listed}</ul>{urgency}\
-             <p>Adopting one of them means a newer eunha, not a Mastodon \
+             <p>Adopting one of them means a newer Eunha, not a Mastodon \
              upgrade. Nothing here updates itself.</p>"
         );
 
@@ -491,9 +491,9 @@ impl EmailSender {
 
         let body = format!(
             "<p>Hi {name},</p>\
-             <p>{instance_domain} runs eunha, which implements Mastodon \
+             <p>{instance_domain} runs Eunha, which implements Mastodon \
              {branch}.</p>{urgency}\
-             <p>An eunha that tracks a supported Mastodon release is the way \
+             <p>An Eunha that tracks a supported Mastodon release is the way \
              out of this; see the project's release notes.</p>"
         );
 
@@ -874,7 +874,7 @@ impl EmailSender {
             (
                 false,
                 "Mastodon apps",
-                "Download the official Mastodon apps, which work with eunha.",
+                "Download the official Mastodon apps, which work with Eunha.",
                 None,
             ),
         ]
@@ -931,14 +931,14 @@ impl EmailSender {
             ),
             (
                 "Build your audience in confidence",
-                "eunha provides you with a unique possibility of managing your audience \
-                 without middlemen. eunha deployed on your own infrastructure allows you to \
+                "Eunha provides you with a unique possibility of managing your audience \
+                 without middlemen. Eunha deployed on your own infrastructure allows you to \
                  follow and be followed from any other server in the fediverse and is under no \
                  one's control but yours.",
             ),
             (
                 "Moderating the way it should be",
-                "eunha puts decision making back in your hands. Each server creates their own \
+                "Eunha puts decision making back in your hands. Each server creates their own \
                  rules and regulations, which are enforced locally and not top-down like \
                  corporate social media, making it the most flexible in responding to the needs \
                  of different groups of people. Join a server with the rules you agree with, or \
@@ -946,10 +946,10 @@ impl EmailSender {
             ),
             (
                 "Unparalleled creativity",
-                "eunha supports audio, video and picture posts, accessibility descriptions, \
+                "Eunha supports audio, video and picture posts, accessibility descriptions, \
                  polls, content warnings, animated avatars, custom emojis, thumbnail crop \
                  control, and more, to help you express yourself online. Whether you're \
-                 publishing your art, your music, or your podcast, eunha is there for you.",
+                 publishing your art, your music, or your podcast, Eunha is there for you.",
             ),
         ]
         .into_iter()
@@ -974,7 +974,7 @@ impl EmailSender {
             more_follows = web("explore/suggestions"),
             more_tags = web("explore/tags"),
         );
-        self.send(to, "Welcome to eunha", &body).await
+        self.send(to, "Welcome to Eunha", &body).await
     }
 
     /// `AdminMailer#new_trends`.
@@ -1256,7 +1256,7 @@ impl EmailSender {
             "<h1>2FA disabled</h1><p>Login is now possible using only e-mail address and \
              password.</p><p><a href=\"{url}\">{url}</a></p>"
         );
-        self.send(to, "eunha: Two-factor authentication disabled", &body)
+        self.send(to, "Eunha: Two-factor authentication disabled", &body)
             .await
     }
 
@@ -1297,7 +1297,7 @@ impl EmailSender {
         let (subject, title, explanation, extra): (String, &str, &str, Option<String>) =
             match notice {
                 SecurityNotice::TwoFactorEnabled => (
-                    "eunha: Two-factor authentication enabled".into(),
+                    "Eunha: Two-factor authentication enabled".into(),
                     "2FA enabled",
                     "Two-factor authentication has been enabled for your account.",
                     Some(
@@ -1306,19 +1306,19 @@ impl EmailSender {
                     ),
                 ),
                 SecurityNotice::TwoFactorRecoveryCodesChanged => (
-                    "eunha: Two-factor recovery codes re-generated".into(),
+                    "Eunha: Two-factor recovery codes re-generated".into(),
                     "2FA recovery codes changed",
                     "The previous recovery codes have been invalidated and new ones generated.",
                     None,
                 ),
                 SecurityNotice::WebauthnEnabled => (
-                    "eunha: Security key authentication enabled".into(),
+                    "Eunha: Security key authentication enabled".into(),
                     "Security keys enabled",
                     "Security key authentication has been enabled for your account.",
                     Some("Your security key can now be used for login.".into()),
                 ),
                 SecurityNotice::WebauthnDisabled => (
-                    "eunha: Authentication with security keys disabled".into(),
+                    "Eunha: Authentication with security keys disabled".into(),
                     "Security keys disabled",
                     "Authentication with security keys has been disabled for your account.",
                     Some(
@@ -1328,19 +1328,19 @@ impl EmailSender {
                     ),
                 ),
                 SecurityNotice::WebauthnCredentialAdded(nickname) => (
-                    "eunha: New security key".into(),
+                    "Eunha: New security key".into(),
                     "A new security key has been added",
                     "The following security key has been added to your account",
                     Some(format!("<strong>{}</strong>", html_escape(nickname))),
                 ),
                 SecurityNotice::WebauthnCredentialDeleted(nickname) => (
-                    "eunha: Security key deleted".into(),
+                    "Eunha: Security key deleted".into(),
                     "One of your security keys has been deleted",
                     "The following security key has been deleted from your account",
                     Some(format!("<strong>{}</strong>", html_escape(nickname))),
                 ),
                 SecurityNotice::EmailChanged(new_email) => (
-                    "eunha: Email changed".into(),
+                    "Eunha: Email changed".into(),
                     "New email address",
                     "The email address for your account is being changed to:",
                     Some(format!(
@@ -1352,7 +1352,7 @@ impl EmailSender {
                     )),
                 ),
                 SecurityNotice::PasswordChange => (
-                    "eunha: Password changed".into(),
+                    "Eunha: Password changed".into(),
                     "Password changed",
                     "The password for your account has been changed.",
                     Some(
@@ -2038,7 +2038,7 @@ fn subscription_footer(envelope: &SubscriptionEnvelope) -> String {
             "<p><small>You're receiving this email because you opted into email updates \
              from {name}. Don't want to receive these emails? \
              <a href=\"{unsubscribe}\">Unsubscribe</a></small></p>\
-             <p><small>Emails are sent from {domain}, a server powered by eunha. To \
+             <p><small>Emails are sent from {domain}, a server powered by Eunha. To \
              understand how this server processes your personal data, refer to the \
              <a href=\"{privacy}\">Privacy Policy</a>.</small></p>"
         )

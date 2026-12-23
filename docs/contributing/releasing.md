@@ -2,7 +2,7 @@ Releasing
 =========
 
 A release is one tag, `v<semver>+mastodon.<x.y.z>`, on a commit of `main`. The
-tag starts three workflows: *crates.yml* publishes eunha to [crates.io],
+tag starts three workflows: *crates.yml* publishes Eunha to [crates.io],
 *downloads.yml* attaches the executables to a GitHub release, and
 *container.yml* publishes the image. Between releases, `main` ships as the
 `nightly` downloads and the `latest` image, and eunha space deploys every build
@@ -49,17 +49,17 @@ The version has two halves, `0.3.0+mastodon.5.0.0`:
 
  -  The part after `+` names the Mastodon release whose schema and API the
     build implements ([Tracking Mastodon](../mastodon/tracking.md)). It
-    changes when eunha adopts a Mastodon release, in that commit, and *build.rs*
+    changes when Eunha adopts a Mastodon release, in that commit, and *build.rs*
     holds it to *mastodon.toml*.
- -  The semver part is eunha's own. Every release is a minor one, and the Tag
+ -  The semver part is Eunha's own. Every release is a minor one, and the Tag
     release workflow moves `main` on to the next minor as it tags one. crates.io
     shows the part after `+` but tells versions apart by the semver alone, and
     Cargo ignores it when it resolves `eunha = "0.2"`, so every release needs a
     new semver, even one that only adopts a Mastodon patch release.
 
-The `+mastodon` part stays for as long as eunha tracks a Mastodon release: it
+The `+mastodon` part stays for as long as Eunha tracks a Mastodon release: it
 is the one place that says, wherever the version is shown, which Mastodon
-schema and API a build implements, which an operator running eunha on a
+schema and API a build implements, which an operator running Eunha on a
 Mastodon database needs to know. It goes in the release that stops tracking
 Mastodon, along with *mastodon.toml* and the check in *build.rs*, since there
 would then be no Mastodon release for it to name. Change the version
@@ -75,7 +75,7 @@ release's notes, or that `eunha migrate` is all.
 Cadence
 -------
 
-eunha space's control plane releases eunha [once a week](#automatic-releases),
+eunha space's control plane releases Eunha [once a week](#automatic-releases),
 the newest commit its fleet has run long enough without trouble. Outside that:
 
  -  **Within a day** of adopting a Mastodon release that fixes a security

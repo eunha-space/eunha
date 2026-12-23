@@ -1,7 +1,7 @@
 Quotes
 ======
 
-eunha keeps quotes in Mastodon's `quotes` table and moves them through the
+Eunha keeps quotes in Mastodon's `quotes` table and moves them through the
 states Mastodon does: `pending`, `accepted`, `rejected`, `revoked` and
 `deleted`. The model's own rules live in *src/quotes.rs* (`Quote#accept!`,
 `Quote#reject!`, the counter they move, `TagManager#approval_uri_for`,
@@ -176,7 +176,7 @@ that boosted or quoted the quoting post, and of the local author it replies
 to, signed by that author or else by the first of those accounts, when it
 carries a Linked Data signature or an FEP-8b32 proof
 (*docs/mastodon/inbound-statuses.md* says which are kept); with neither,
-Mastodon sends `null`, and eunha sends nothing. The same forwarder passes on
+Mastodon sends `null`, and Eunha sends nothing. The same forwarder passes on
 a remote status's `Delete`, and an edit's `Update`, when the activity
 carries either and the status is public or unlisted. What it passes on goes as
 `ActivityPub::LowPriorityDeliveryWorker` sends it: on a delivery queue of its

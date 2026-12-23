@@ -128,11 +128,11 @@ impl Plan {
                 if found != self.expected_schema_version && !import.allow_schema_mismatch =>
             {
                 refusals.push(format!(
-                    "the dump is at Mastodon schema {found} and this eunha builds {}; data \
+                    "the dump is at Mastodon schema {found} and this Eunha builds {}; data \
                      shaped for one schema would go into another, where columns added since \
                      {found} keep their defaults instead of being backfilled and columns \
                      dropped since have nowhere to go. Upgrade the source Mastodon to {} and \
-                     dump again, or use an eunha that tracks {found}. \
+                     dump again, or use an Eunha that tracks {found}. \
                      `--allow-schema-mismatch` proceeds anyway",
                     self.expected_schema_version,
                     version::MASTODON

@@ -1,7 +1,7 @@
 Error reporting
 ===============
 
-What goes wrong in an eunha process is written to its log, which only helps
+What goes wrong in an Eunha process is written to its log, which only helps
 whoever reads it. The process can also count what goes wrong, and send it to
 whoever runs it. When the instance is [hosted](./hosted.md), that is the
 hosting provider, not the instance's own administrators.
@@ -18,7 +18,7 @@ Each one names the tenant it happened in, and a `kind`:
 
 | `kind`                 | What happened                                                         |
 | ---------------------- | --------------------------------------------------------------------- |
-| `internal`             | A request failed in a way that is eunha's fault, and was answered 500 |
+| `internal`             | A request failed in a way that is Eunha's fault, and was answered 500 |
 | `database`             | A database error answered 500                                         |
 | `secret_undecryptable` | A stored secret the configured encryption keys do not open            |
 | `encryption_keys`      | The [key check](#the-encryption-key-check) found keys that do not fit |
@@ -52,7 +52,7 @@ eunha --tenants /srv/eunha/tenants \
 sent anywhere. The DSN belongs to the process, not to a tenant, so it is a
 command-line option rather than part of a tenant's configuration: every
 instance the process serves reports to the same project, each event tagged
-with its `tenant` and `kind`. The release is eunha's version.
+with its `tenant` and `kind`. The release is Eunha's version.
 
 An event carries its message, its level, the fields it was logged with and
 the error behind it, with that error's chain of causes. It carries nothing
@@ -77,11 +77,11 @@ The encryption key check
 
 Mastodon encrypts two columns with its ActiveRecord encryption keys:
 `keypairs.private_key` and `users.otp_secret`. Keys that do not fit fail
-quietly. eunha signs with every key it encrypted itself, while each member
+quietly. Eunha signs with every key it encrypted itself, while each member
 who set up TOTP before is told their code is wrong. That is what happens to an
 instance [imported](./importing.md) with new keys instead of its Mastodon's.
 
-So when a tenant starts, and when `eunha migrate` runs, eunha opens the five
+So when a tenant starts, and when `eunha migrate` runs, Eunha opens the five
 oldest and five newest values of each column. Any it cannot open are logged
 as an `encryption_keys` error, which goes wherever errors go. `eunha migrate`
 also prints a warning naming the column. The fix is the keys the values were

@@ -1,4 +1,4 @@
-Downloading eunha
+Downloading Eunha
 =================
 
 Download a ready-made executable from [GitHub Releases]. The **Downloads**

@@ -1,9 +1,9 @@
 What other servers fetch
 ========================
 
-eunha serves what Mastodon's ActivityPub controllers serve, at the same
+Eunha serves what Mastodon's ActivityPub controllers serve, at the same
 paths, through [ojak]'s federation (*src/api/ap/serving.rs*). A request that
-asks for a page rather than ActivityPub goes on to eunha's own routes. Each
+asks for a page rather than ActivityPub goes on to Eunha's own routes. Each
 route below is served under both of Mastodon's URI schemes,
 `/users/{username}` and `/ap/users/{id}`, unless it says otherwise, and names
 what it serves by the scheme the account uses.
@@ -14,7 +14,7 @@ what it serves by the scheme the account uses.
 Who may fetch what
 ------------------
 
-eunha has no authorized fetch mode (the `no-authorized-fetch` divergence):
+Eunha has no authorized fetch mode (the `no-authorized-fetch` divergence):
 every route below serves what is public to an unsigned request. Limited
 federation mode stands where Mastodon's authorized fetch mode does: there every
 route needs a signed request (`require_account_signature!`), except the
@@ -31,7 +31,7 @@ activity is its `Announce`, and the boost itself is a `302` to the post it
 boosted (`redirect_to_original`). An account's collections
 are not there for a signer the account blocks; its featured posts and
 hashtags are shown empty to one, as `ActivityPub::CollectionsController` shows
-them in authorized fetch mode, and eunha in any mode.
+them in authorized fetch mode, and Eunha in any mode.
 
 
 Account deletion reach
@@ -44,7 +44,7 @@ the actor do. Each local account made while signed actor fetches are required
 gets a row in `account_reach_filters`, and every signed fetch of its actor adds
 the signer's preferred inbox host to it before the actor is served.
 
-eunha reads and writes that row as Mastodon does, so a database moved between
+Eunha reads and writes that row as Mastodon does, so a database moved between
 the two keeps every account's history either way. The hosts are kept in Bloom
 filters laid out and hashed as the `bloom_fit` gem's: each host is salted with
 the row's four-character `salt` (`<salt>:<host>`), the first filter is sized
@@ -53,7 +53,7 @@ for 50 hosts at a false-positive rate of 0.01%, and a larger one (100, 350,
 largest the row is marked `saturated` and its filters dropped, and the
 account's `Delete` goes everywhere. `bloom_filter` holds the filters as a
 MessagePack array of `[size, hashes, bitmap]`. Mastodon queues a fetcher's
-host in Redis (`account_reach:<id>:to_add`) and folds it in later; eunha adds
+host in Redis (`account_reach:<id>:to_add`) and folds it in later; Eunha adds
 it as the actor is served, and folds in whatever a Mastodon process left
 queued when the filter is next used (`account-reach-recorded-as-served`).
 
@@ -63,7 +63,7 @@ a fetch deletes the account's filter instead. A server can then learn of the
 account from an unsigned fetch that names nobody, so the hosts of the signed
 fetches are not all the hosts that know it, and narrowing to them would leave
 some of those servers without the `Delete`. Upstream requires signed actor
-fetches by default (`authorized_fetch` is `actors`); eunha serves actors
+fetches by default (`authorized_fetch` is `actors`); Eunha serves actors
 unsigned (`no-authorized-fetch`), so it requires them, makes filters for new
 accounts, and narrows, in limited federation mode alone. On any other instance
 an actor fetch deletes the account's filter, and deletion is delivered broadly.
@@ -76,7 +76,7 @@ for the filter as it goes is answered `410 Gone`, so a server the `Delete`
 misses is not shown the account. Self-destruct mode narrows each account's
 `Delete` by its filter too, as `SelfDestructScheduler` does.
 
-eunha used to keep its own exact sets of hosts instead, in
+Eunha used to keep its own exact sets of hosts instead, in
 `eunha.account_reach`. `eunha migrate` makes each that would still have
 narrowed a deletion into the account's filter, in limited federation mode, and
 migration 047 drops the table.
@@ -200,7 +200,7 @@ or has asked to be deleted, nor to a signer the owner blocks
 local limits under `configuration.collections`: 25 items, a name of 40
 characters and a description of 100.
 
-eunha issues stamps at the `/ap/users/{id}` address, as Mastodon does, and
+Eunha issues stamps at the `/ap/users/{id}` address, as Mastodon does, and
 still answers at `/users/{username}/collections` and
 `/users/{username}/feature_authorizations/{i}`, where it named these before;
 *divergences.toml* records why.
@@ -243,7 +243,7 @@ Deleting a collection sends its `Remove` to everyone the owner reaches
 (`AccountRawDistributionWorker`), and not, through the collection that is
 gone, to the accounts it featured. Mastodon also queues a delivery per
 featured account, signed as that account and addressed to the owner's inbox
-URL, which a local owner does not have, so none of them is delivered; eunha
+URL, which a local owner does not have, so none of them is delivered; Eunha
 does not queue them. A collection a moderator deletes sends nothing: like
 Mastodon, it is destroyed without `DeleteCollectionService`.
 
@@ -306,7 +306,7 @@ whose followers collection it names, is compared with the digest of the
 account's local followers (`local_followers_hash`). When they differ, its
 list is fetched (`FollowersSynchronizationWorker`, ten pages at most): a
 local account it lists that does not follow it here has its follow request
-accepted, or sends the `Undo` of a follow eunha never knew of; and once the
+accepted, or sends the `Undo` of a follow Eunha never knew of; and once the
 whole list is read and adds up to the digest, a local account it does not
 list stops following it. The header and the digest are ojak's
 (`ojak::synchronization`).
@@ -318,7 +318,7 @@ account's when another account is merged into it. They are kept in the
 instance's Redis under its key prefix, at Mastodon's names,
 `followers_hash:<account id>:<scheme>://<host>/` and
 `followers_hash:<account id>:local`; Mastodon's own entries are Marshal
-dumps under its `cache:` namespace, which eunha does not write, so the two do
+dumps under its `cache:` namespace, which Eunha does not write, so the two do
 not share them.
 
 Mastodon's `DISABLE_FOLLOWERS_SYNCHRONIZATION=true` is

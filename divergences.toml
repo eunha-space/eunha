@@ -1,6 +1,6 @@
-# Where eunha deliberately differs from the Mastodon release it implements.
+# Where Eunha deliberately differs from the Mastodon release it implements.
 #
-# eunha aims for behavioural parity, so a difference is either a bug or a
+# Eunha aims for behavioural parity, so a difference is either a bug or a
 # decision. This file is where the decisions live, and it exists because prose
 # in a README cannot be checked and therefore rots: `cargo test` reads this file
 # and fails when it stops describing the code.
@@ -13,8 +13,8 @@
 #
 # Adding an entry:
 #   id           kebab-case, stable; referenced by commit messages and issues
-#   kind         addition   — eunha does something Mastodon does not
-#                omission   — Mastodon does something eunha does not
+#   kind         addition   — Eunha does something Mastodon does not
+#                omission   — Mastodon does something Eunha does not
 #                behaviour  — both do it, differently
 #   mastodon     what the tracked release does, stated plainly
 #   eunha        what eunha does instead
@@ -88,11 +88,11 @@ summary = "Update notices are asked for only when configured, and are about the 
 mastodon = "Polls its update server by default, about its own version, reporting on itself."
 eunha = """
 Asks nothing unless `software_update_url` names a server. When one is named, \
-asks that server about the Mastodon release eunha implements, and says so in \
+asks that server about the Mastodon release Eunha implements, and says so in \
 the notices it sends."""
 why = """
-eunha's version number means nothing to that server, and eunha is not Mastodon. \
-What the question can honestly mean is 'is the schema and API eunha reproduces \
+Eunha's version number means nothing to that server, and Eunha is not Mastodon. \
+What the question can honestly mean is 'is the schema and API Eunha reproduces \
 still supported?', which is worth an administrator's attention and is what gets \
 asked when it is asked at all.
 
@@ -136,9 +136,9 @@ upstream's own `InvitePolicy` — `invite_users` to create, and owning the \
 invite or holding `manage_invites` to revoke. Listing owned codes remains \
 available to members receiving admin-granted invites."""
 why = """
-eunha's client is a single-page app with no server-rendered admin to inherit, \
+Eunha's client is a single-page app with no server-rendered admin to inherit, \
 so its invite page needs an API to call. The risk this entry records is the \
-namespace: every other eunha addition sits under `/api/eunha/` precisely so no \
+namespace: every other Eunha addition sits under `/api/eunha/` precisely so no \
 Mastodon client can mistake it for something upstream defines, and these do \
 not. They keep the paths upstream would use if it had them, and answer with \
 what its own UI would allow, so a client that guessed at them is not misled \
@@ -176,7 +176,7 @@ writes the audit log entries its controller writes. Listing warning presets \
 is open to `manage_users` and `manage_reports` as well as `manage_settings`, \
 because upstream's account action form shows them to those roles."""
 why = """
-eunha's client is a single-page app with no server-rendered admin to inherit, \
+Eunha's client is a single-page app with no server-rendered admin to inherit, \
 so these pages need an API to call. Like `invites-rest-api`, they sit at the \
 paths upstream's admin API would use, and answer only what its pages would \
 allow."""
@@ -213,7 +213,7 @@ permission upstream's policy asks for, validates as upstream's form or model \
 does with its messages, and writes the audit log entries its controller \
 writes, which for most of these pages is none."""
 why = """
-eunha's client is a single-page app with no server-rendered admin to inherit, \
+Eunha's client is a single-page app with no server-rendered admin to inherit, \
 so these pages need an API to call. Like `moderation-tools-rest-api`, they \
 sit at the paths upstream's admin API would use, and answer only what its \
 pages would allow."""
@@ -239,7 +239,7 @@ Serves `POST /api/v1/accounts/move`, `POST` and `DELETE \
 carrying upstream's validation messages, such as `Validation failed: Acct is \
 not an alias of this account`."""
 why = """
-eunha's client is a single-page app with no server-rendered settings to \
+Eunha's client is a single-page app with no server-rendered settings to \
 inherit, so moving an account needs an API to call. Like `invites-rest-api`, \
 these sit outside `/api/eunha/` at the paths upstream would plausibly use, and \
 answer only what its forms would allow."""
@@ -319,7 +319,7 @@ upstream's own `manage_custom_emojis` permission. An upload is validated, \
 stored and logged as `CustomEmoji` and `Admin::CustomEmojisController` do \
 it."""
 why = """
-eunha has no server-rendered admin; its moderation pages are a client of the \
+Eunha has no server-rendered admin; its moderation pages are a client of the \
 REST API, and custom emoji are the one moderation-adjacent area Mastodon \
 manages without one. The paths sit beside upstream's admin API, where a \
 client would look for them if upstream had them, and answer with the \
@@ -380,7 +380,7 @@ Takes a byte-order mark, then UTF-8 when the bytes are UTF-8, then the \
 `Content-Type` charset, then a `<meta charset>` in the first kilobyte, and \
 only then Mozilla's detector (chardetng)."""
 why = """
-ICU is a C++ dependency eunha does not otherwise need. The pages that decide \
+ICU is a C++ dependency Eunha does not otherwise need. The pages that decide \
 the question declare their encoding, and a declaration that decodes the bytes \
 cleanly is a better answer than a guess; the guess is still made for pages \
 that declare nothing or declare wrongly."""
@@ -402,7 +402,7 @@ Serves what those forms do under `/api/v1/admin/email_subscriptions`, \
 authorized by upstream's `EmailSubscriptionPolicy` (`manage_settings`), and \
 the owner's switch at `/api/eunha/v1/email_subscriptions`."""
 why = """
-eunha's client is a single-page app with no server-rendered admin or settings \
+Eunha's client is a single-page app with no server-rendered admin or settings \
 pages to inherit, so these need an API to call. As with `invites-rest-api`, \
 the admin calls sit at the paths upstream would plausibly use and answer only \
 what its forms would allow; the owner's switch, which upstream would keep \
@@ -431,7 +431,7 @@ and for the last three a published version nobody has been notified of), \
 logs `publish` as upstream does, and refuses with a 422 carrying upstream's \
 validation messages."""
 why = """
-eunha has no server-rendered admin; its admin pages are a client of the REST \
+Eunha has no server-rendered admin; its admin pages are a client of the REST \
 API. Like `admin-custom-emoji-rest-api`, the paths sit beside upstream's \
 admin API, mirror its admin routes, and answer only what its forms would \
 allow."""
@@ -454,10 +454,10 @@ subscription's confirmation token, which Mastodon keeps after confirming; it \
 does not expire, and a link Mastodon mailed is not recognised. The \
 confirmation token is read either way."""
 why = """
-Without `secret_key_base` eunha cannot sign or verify a GlobalID. The \
+Without `secret_key_base` Eunha cannot sign or verify a GlobalID. The \
 confirmation token is as secret, was only ever sent to the subscriber, and is \
 unique by index, so it names the subscription without a new column. A link \
-that keeps working is what an unsubscribe link is for, so the ones eunha \
+that keeps working is what an unsubscribe link is for, so the ones Eunha \
 mailed before the secret was configured are still honoured."""
 evidence = "tests/integration/c2s/email_subscriptions.rs"
 since = "4.7.1"
@@ -479,9 +479,9 @@ derived for `unsubscribe` from the instance's VAPID private key, as \
 `base64url(message)--hexdigest`, with no expiry, and reads that either way. \
 It accepts `quote` as the type as well."""
 why = """
-Without `secret_key_base` eunha can neither sign nor read Mastodon's \
+Without `secret_key_base` Eunha can neither sign nor read Mastodon's \
 GlobalIDs; the async refresh ids take the same route. A link that keeps \
-working is what an unsubscribe link is for, and one in a mail eunha sent, \
+working is what an unsubscribe link is for, and one in a mail Eunha sent, \
 before or after the secret was configured, should not be refused."""
 evidence = "tests/integration/c2s/notification_emails.rs"
 since = "4.7.1"
@@ -500,11 +500,11 @@ eunha = """
 Sets the flag the same way, and serves `GET` and `DELETE \
 /api/eunha/v1/terms_of_service/interstitial`: the first answers with the \
 latest published terms for a flagged user (unflagging one whose terms have \
-since been removed), the second clears the flag. eunha's web client shows \
+since been removed), the second clears the flag. Eunha's web client shows \
 the interstitial from the first, and calls the second when the terms page is \
 opened."""
 why = """
-eunha's web client is a single-page app; it has no server-rendered pages for \
+Eunha's web client is a single-page app; it has no server-rendered pages for \
 the server to replace. The flag stays upstream's column with upstream's \
 meaning, so a Mastodon web app on the same database would show the same \
 users the same page."""
@@ -526,9 +526,9 @@ private key, as `base64url(key)--hexdigest`, and reads that kind either way. \
 The hash is kept in the coordination Redis under the instance's prefix."""
 why = """
 Without `secret_key_base` there is nothing to derive Rails' key from. An id is \
-opaque to clients and lives a day at most, and eunha replaces a Mastodon \
+opaque to clients and lives a day at most, and Eunha replaces a Mastodon \
 rather than serving beside it, so no Mastodon process ever has to read an id \
-eunha handed out, or the reverse."""
+Eunha handed out, or the reverse."""
 evidence = "tests/integration/c2s/async_refreshes.rs"
 since = "4.7.1"
 reviewed_for = "5.0.4"
@@ -554,7 +554,7 @@ messages, such as `Validation failed: Data Empty CSV file`. `GET \
 imports/{id}` answers for an import in any state, where upstream's show page \
 is only for confirming one."""
 why = """
-eunha's client is a single-page app with no server-rendered settings to \
+Eunha's client is a single-page app with no server-rendered settings to \
 inherit, so moving one's data in and out needs an API to call. It sits under \
 `/api/eunha/` because upstream has no path for it that a Mastodon client \
 could expect."""
@@ -574,14 +574,14 @@ and `/settings/security_keys` web forms behind a session, asking for the \
 password once an hour (`ChallengableConcern`)."""
 eunha = """
 Serves them under `/api/eunha/v1/two_factor_authentication`, to a token of \
-eunha's own web app (the `superapp` application) or of an account page's \
+Eunha's own web app (the `superapp` application) or of an account page's \
 session, with `read:accounts` or `write:accounts`; any other app's token is \
 refused with a 403 whatever its scopes. Starting setup, removing the \
 authenticator app, new recovery codes, turning it off, and asking for \
 security key options or removing a key each take the password in the request. The secret, recovery codes and keys are \
 stored as Mastodon stores them."""
 why = """
-eunha's settings page is a single-page app holding a token, not a session. \
+Eunha's settings page is a single-page app holding a token, not a session. \
 A token is easier to hand to a third party than a session cookie, so only \
 the web app's tokens are taken, as only a session is in Mastodon, and every \
 change that weakens the account asks for the password with it rather than \
@@ -606,7 +606,7 @@ Keeps it under a random token the sign-in form carries, in Redis \
 a change to the user in between sends the person back to the password, and \
 ten wrong codes in an hour stop further attempts."""
 why = """
-eunha's sign-in forms — the OAuth authorization page and the account pages — \
+Eunha's sign-in forms — the OAuth authorization page and the account pages — \
 have no server-side session to keep it in."""
 evidence = "tests/integration/surfaces/two_factor.rs"
 since = "4.7.1"
@@ -625,15 +625,15 @@ with a session, so it is listed among the sessions."""
 eunha = """
 Serves `/api/eunha/v1/sessions`, `/api/eunha/v1/authorized_applications` \
 and `/api/eunha/v1/login_activities` (paged by `max_id`) to a token with \
-`read:accounts` or `write:accounts` of eunha's own web app (the `superapp` \
+`read:accounts` or `write:accounts` of Eunha's own web app (the `superapp` \
 application) or of an account page's session, with Mastodon's revocation \
 effects; any other app's token is refused with a 403. \
-eunha's web client signs in through OAuth like any other app, so it is listed \
+Eunha's web client signs in through OAuth like any other app, so it is listed \
 among the authorized apps; the sessions are the server-rendered account \
 pages' sign-ins. Doorkeeper's `/oauth/authorized_applications`, a page (or \
 JSON) for a browser session, is not served."""
 why = """
-eunha's settings page is a single-page app holding a token, so these pages \
+Eunha's settings page is a single-page app holding a token, so these pages \
 need an API to call. The web client is an OAuth client rather than a \
 session because it is served as static files with no server-side session \
 of its own. Only its tokens are taken because Mastodon only takes a session: \
@@ -658,7 +658,7 @@ The link, its six hours, and what following it does are Mastodon's."""
 why = """
 Without `secret_key_base` there is nothing to derive Devise's key from. \
 Storing a digest still keeps the column from being enough to reset a \
-password; the cost is that a link Mastodon mailed does not work on eunha, \
+password; the cost is that a link Mastodon mailed does not work on Eunha, \
 which matters only for a reset in flight when an instance switches."""
 evidence = "tests/integration/surfaces/password_reset.rs"
 since = "4.7.1"
@@ -677,7 +677,7 @@ to a token with `write:accounts`: the username, read as leniently as \
 upstream's form reads it, and the password for an account that has one, then \
 `Account#mark_deleted!` and the purge."""
 why = """
-eunha's settings page is a single-page app holding a token. The path is the \
+Eunha's settings page is a single-page app holding a token. The path is the \
 one upstream would use for it, and the challenge keeps a token alone from \
 being enough."""
 evidence = "tests/integration/c2s/accounts.rs"
@@ -700,7 +700,7 @@ address and the one awaiting confirmation: the same password challenge, \
 errors, `unconfirmed_email` with a fresh token, the reconfirmation mail to \
 the new address and `email_changed` to the old."""
 why = """
-eunha's settings page is a single-page app holding a token, so the form needs \
+Eunha's settings page is a single-page app holding a token, so the form needs \
 an API to call. The password stays the challenge, so a token alone is not \
 enough to move the account to an address its holder controls."""
 evidence = "tests/integration/surfaces/email_change.rs"
@@ -721,14 +721,14 @@ eunha = """
 Serves `GET` and `PATCH /api/eunha/v1/preferences` for `noindex` (or \
 `indexable`, its inverse), `show_application`, `chosen_languages`, `locale`, \
 `time_zone` (with the zones to choose from at `preferences/time_zones`), \
-`always_send_emails`, `aggregate_reblogs`, and the notification emails eunha sends (`follow`, \
+`always_send_emails`, `aggregate_reblogs`, and the notification emails Eunha sends (`follow`, \
 `follow_request`, `reblog`, `favourite`, `mention`, `quote`, and for staff \
 `report`, `pending_account`, `trends`, `appeal`, `end_of_support`, \
 `software_updates`), stored in \
 `users.settings`, `users.chosen_languages`, `users.locale` and \
 `users.time_zone` as Mastodon stores them."""
 why = """
-eunha's settings page is a single-page app holding a token, so these forms \
+Eunha's settings page is a single-page app holding a token, so these forms \
 need an API to call. Settings Mastodon already serves through \
 `update_credentials` stay there."""
 evidence = "tests/integration/surfaces/preferences.rs"
@@ -774,7 +774,7 @@ answer 404 while the feature is off. A registration or subscription the \
 provider API cannot save is a 422 rather than the 500 upstream's unrescued \
 `RecordInvalid` gives."""
 why = """
-eunha's client is a single-page app with no server-rendered admin to inherit, \
+Eunha's client is a single-page app with no server-rendered admin to inherit, \
 so these pages need an API to call, and a 404 is how it learns to leave the \
 section out. Like `server-administration-rest-api`, the endpoints sit where \
 upstream's admin API would put them."""
@@ -853,7 +853,7 @@ columns are cleared, so that a Mastodon sharing the database downloads the \
 new one. Readers' browsers fetch remote media from its origin, which so sees \
 their addresses, and media whose origin is gone no longer loads."""
 why = """
-The operator chose not to cache remote media: eunha keeps no copies of remote \
+The operator chose not to cache remote media: Eunha keeps no copies of remote \
 avatars, headers, emojis or post media, so it stores and serves none of their \
 bytes, and clients load them from the servers they came from. Writing the \
 columns as Mastodon writes them keeps a shared database correct for both."""
@@ -946,18 +946,18 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "theme-color-palettes"
 kind = "behaviour"
-summary = "`theme_color` names one of eunha's palettes, for the site and for each member"
+summary = "`theme_color` names one of Eunha's palettes, for the site and for each member"
 mastodon = """
 `Setting.theme_color` and a member's `web.theme_color` name an accent colour of \
 the default theme (`indigo`, `lime`, `pink`, `orange`, `cyan`, from \
 *config/themes.yml*); a colour the theme lacks falls back to its first."""
 eunha = """
-Both name one of eunha's palettes (`mint`, `lilac`, `ocean`, `rose`, \
+Both name one of Eunha's palettes (`mint`, `lilac`, `ocean`, `rose`, \
 `amber`); anything else reads as `mint`, and the preferences API refuses it. \
 The site's is drawn for visitors and for members who have chosen none, from \
 first paint; a member's follows their account to every browser."""
 why = """
-eunha's web client is its own, coloured from its logo, and has no indigo or \
+Eunha's web client is its own, coloured from its logo, and has no indigo or \
 lime to draw. Keeping Mastodon's keys keeps a shared database meaningful both \
 ways: each side reads the other's colour as its own default."""
 evidence = "tests/integration/surfaces/preferences.rs"
@@ -972,7 +972,7 @@ mastodon = "NodeInfo's `metadata` has `nodeName`, `nodeDescription` and the serv
 eunha = "`metadata.themeColor` is also there: the accent of the site's palette, as a hex colour."
 why = """
 Misskey and its forks draw an instance ticker on each remote post, coloured \
-from the server's `themeColor`; without one, every post from an eunha \
+from the server's `themeColor`; without one, every post from an Eunha \
 instance is drawn in a grey that says nothing of where it came from."""
 evidence = "tests/integration/c2s/server_admin/mod.rs"
 since = "5.0.0-rc.3"
@@ -1152,7 +1152,7 @@ Carries the subjects in English and Korean, the two locales its server-side \
 text has; a member with any other locale is pushed the English subject, \
 though `preferred_locale` still names their locale."""
 why = """
-eunha's server-rendered text, mail and pages alike, is written in those two \
+Eunha's server-rendered text, mail and pages alike, is written in those two \
 locales; copying every other locale's subjects for pushes alone would leave \
 them the only translated strings, and the clients localise from \
 `notification_type` anyway."""
@@ -1163,7 +1163,7 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "earlier-collection-addresses-still-served"
 kind = "addition"
-summary = "Still answers at the collection addresses eunha named before it named them as Mastodon does"
+summary = "Still answers at the collection addresses Eunha named before it named them as Mastodon does"
 mastodon = """
 Serves an account's collections at `/ap/users/{id}/featured_collections` and \
 a consent stamp at `/ap/users/{id}/feature_authorizations/{item}`, and has no \
@@ -1195,8 +1195,8 @@ eunha = """
 Caches them for ten minutes at the same names, `followers_hash:<id>:<prefix>/` \
 and `followers_hash:<id>:local`, without the `cache:` namespace and holding \
 the hex digest as it is, and deletes them when a follow is made or undone. A \
-Mastodon process sharing the Redis neither reads eunha's entries nor forgets \
-them, so a follow it changes leaves eunha's digest stale for up to ten \
+Mastodon process sharing the Redis neither reads Eunha's entries nor forgets \
+them, so a follow it changes leaves Eunha's digest stale for up to ten \
 minutes."""
 why = """
 Writing Ruby's Marshal format from Rust for a 64-character string buys nothing \
@@ -1274,8 +1274,8 @@ why = """
 These are not client API: they need the CSRF token and the session cookie of \
 Mastodon's server-rendered page, and what they store is read back only through \
 that page's initial state, so no client other than Mastodon's own web UI can \
-use them, and eunha does not serve that UI. The embed modal's oEmbed is \
-`/api/oembed`'s, which eunha serves. The unsubscribe needs none of that and is \
+use them, and Eunha does not serve that UI. The embed modal's oEmbed is \
+`/api/oembed`'s, which Eunha serves. The unsubscribe needs none of that and is \
 for push services, whatever client subscribed."""
 evidence = "tests/integration/c2s/routes.rs"
 since = "4.7.2"
@@ -1284,7 +1284,7 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "self-destruct-in-eunha-terms"
 kind = "behaviour"
-summary = "Self-destruct mode, signed without `secret_key_base` and gated on eunha's own surfaces"
+summary = "Self-destruct mode, signed without `secret_key_base` and gated on Eunha's own surfaces"
 mastodon = """
 `SELF_DESTRUCT` verifies with `message_verifier('self-destruct')`, keyed from \
 `SECRET_KEY_BASE`. `check_self_destruct!` answers 410 to every \
@@ -1295,13 +1295,13 @@ memory."""
 eunha = """
 Configured with `secret_key_base`, verifies and prints exactly that value; \
 without it, signs the domain under a key derived from the VAPID private key, \
-and reads that kind either way. Leaves open the same things where eunha serves \
-them: its `/account` pages, `/settings/export` and the eunha API's exports, \
+and reads that kind either way. Leaves open the same things where Eunha serves \
+them: its `/account` pages, `/settings/export` and the Eunha API's exports, \
 backups, login history and two-factor methods. Waits while more than 10,000 \
 deliveries and jobs are queued, with no memory check."""
 why = """
 Without `secret_key_base` there is nothing to derive Rails' key from, and no \
-Mastodon process ever has to read the value. eunha's account settings are its \
+Mastodon process ever has to read the value. Eunha's account settings are its \
 own pages and API rather than Rails views, so the exemptions name those. Its \
 queues are in PostgreSQL, so Redis memory says nothing about their backlog."""
 evidence = "tests/integration/surfaces/self_destruct.rs"
@@ -1376,7 +1376,7 @@ and names a `collection_update`'s sender as a mention, as \
 `added_to_collection` names it."""
 why = """
 The fallback is read by clients too old to know the type, so it has to say \
-something; eunha keeps no translations of these strings, and an object's \
+something; Eunha keeps no translations of these strings, and an object's \
 inspection is plainly an upstream slip rather than a choice."""
 evidence = "tests/integration/c2s/collections.rs"
 since = "4.7.2"
@@ -1395,7 +1395,7 @@ The About page shows the thumbnail only when it has `versions`, which only \
 an uploaded one has; with none uploaded it has no banner. The rail never \
 shows it. The API still names the default picture."""
 why = """
-The default picture is eunha's own link-preview art and says nothing about \
+The default picture is Eunha's own link-preview art and says nothing about \
 the server, so every instance that had not uploaded one led its About page \
 with the same picture."""
 evidence = "frontend/e2e/instance-look.spec.ts"
@@ -1405,7 +1405,7 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "instance-default-pictures"
 kind = "behaviour"
-summary = "Names eunha's own pictures for an instance that uploaded none"
+summary = "Names Eunha's own pictures for an instance that uploaded none"
 mastodon = """
 With no thumbnail uploaded, the instance API names the frontend's \
 `images/preview.png`, its mascots, described by \
@@ -1414,11 +1414,11 @@ With no thumbnail uploaded, the instance API names the frontend's \
 digested asset paths of its build."""
 eunha = """
 Names the web frontend's `/images/preview.png` and \
-`/icons/android-chrome-<size>x<size>.png`, cut from eunha's symbol, and \
+`/icons/android-chrome-<size>x<size>.png`, cut from Eunha's symbol, and \
 describes that picture instead."""
 why = """
 Mastodon's pictures are its own branding, and their description describes \
-them; eunha's frontend has neither a build that digests its paths nor the \
+them; Eunha's frontend has neither a build that digests its paths nor the \
 mascots, so it names pictures it serves and says what is in them."""
 evidence = "tests/integration/c2s/instance.rs"
 since = "4.7.2"
@@ -1438,7 +1438,7 @@ Takes seven days before now for a missing `start_at`, and now for a missing \
 `end_at`, and answers for that range."""
 why = """
 Mastodon's answer is an unhandled exception rather than a decision; the last \
-week is what eunha's own dashboard asks for, and a client that leaves the \
+week is what Eunha's own dashboard asks for, and a client that leaves the \
 range out gets numbers instead of an error page."""
 evidence = "tests/integration/c2s/admin.rs"
 since = "4.7.2"
@@ -1447,7 +1447,7 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "admin-dashboard-system-dimensions"
 kind = "behaviour"
-summary = "Reports eunha's own stack, and nothing of shared Redis or search, in the system dimensions"
+summary = "Reports Eunha's own stack, and nothing of shared Redis or search, in the system dimensions"
 mastodon = """
 `software_versions` lists Mastodon, Ruby, PostgreSQL, the Redis-compatible \
 store, Elasticsearch or OpenSearch when enabled, libvips and FFmpeg; \
@@ -1460,7 +1460,7 @@ Redis is the instance's alone (no key prefix, no separate coordination \
 pool, `redis_process_metrics` on), and otherwise says it is unavailable; \
 counts only the instance's own indexes when they carry a prefix."""
 why = """
-eunha is written in Rust and processes images without libvips, so there is \
+Eunha is written in Rust and processes images without libvips, so there is \
 no version of either to report. Instances in one process share Redis and may \
 share a search cluster, and one tenant's dashboard should not report the \
 others' memory or indexes."""
@@ -1483,10 +1483,10 @@ Has none of it. `/api/v2/instance` always gives `wrapstodon` as `null`, so \
 Mastodon's clients offer no report; the annual reports API answers `404`, \
 a shared report's address is no page of its own, and there is no \
 `wrapstodon` setting. The `generated_annual_reports` table stays, for \
-Mastodon's schema: eunha writes nothing to it, and deleting an account \
+Mastodon's schema: Eunha writes nothing to it, and deleting an account \
 still deletes the account's rows that came with an imported database."""
 why = """
-Wrapstodon is Mastodon's own campaign, named and drawn for Mastodon. eunha \
+Wrapstodon is Mastodon's own campaign, named and drawn for Mastodon. Eunha \
 is not Mastodon, and a year-end summary of a member's posting is not \
 something it means to offer."""
 evidence = "tests/integration/c2s/instance.rs"
@@ -1496,25 +1496,25 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "rate-limits-on-eunha-pages"
 kind = "behaviour"
-summary = "Throttles sign-ins and password changes at eunha's own pages, and lets an instance turn its rate limits off"
+summary = "Throttles sign-ins and password changes at Eunha's own pages, and lets an instance turn its rate limits off"
 mastodon = """
 Throttles sign-ins at `POST /auth/sign_in`, password changes at `PUT /auth` \
 and `PUT /auth/password`, and account setup at `PUT /auth/setup`, its own \
 server-rendered pages, and always applies its `Rack::Attack` throttles and \
 `RateLimiter` families."""
 eunha = """
-Counts the same throttles for eunha's pages that do those things: a sign-in \
+Counts the same throttles for Eunha's pages that do those things: a sign-in \
 at `POST /account/login`, or at `POST /oauth/authorize` with an email, a \
 password or a pending second-factor step; a password change at \
 `POST /account/password`; and account setup posted as well as put. \
 `rate_limits = false` in `[limits]` turns the throttles and the families \
 off for an instance, and the test instances have them off."""
 why = """
-eunha's sign-in and account pages are at other paths than Mastodon's, and \
+Eunha's sign-in and account pages are at other paths than Mastodon's, and \
 the throttles exist to limit what those pages do, not their paths. The \
-switch is for eunha's own tests, which come from one address and post far \
+switch is for Eunha's own tests, which come from one address and post far \
 more than a person does, and for deployments that limit requests in front of \
-eunha; unset, the limits apply as Mastodon's do."""
+Eunha; unset, the limits apply as Mastodon's do."""
 evidence = "tests/integration/c2s/rate_limits.rs"
 since = "4.7.2"
 reviewed_for = "5.0.4"
@@ -1532,7 +1532,7 @@ eunha = """
 Asks the same link the same question with a `GET`, still without \
 following redirects, and reads the `Location` the same way."""
 why = """
-Every request eunha sends to a page goes through ojak's guarded client, \
+Every request Eunha sends to a page goes through ojak's guarded client, \
 which refuses private addresses at each hop, and that client follows no \
 redirect only for a `GET`. A link shortener answers both methods with the \
 same redirect."""
@@ -1551,7 +1551,7 @@ eunha = """
 Carries the message in English and Korean, the two locales its server-side \
 text has, and answers in English when the default locale is any other."""
 why = """
-eunha's server-rendered text is written in those two locales, as its push \
+Eunha's server-rendered text is written in those two locales, as its push \
 titles are (`push-titles-in-english-and-korean`); clients tell a rate limit \
 by its status and headers, not the message."""
 evidence = "src/rate_limit.rs"
@@ -1561,7 +1561,7 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "maintenance-commands-in-eunha-terms"
 kind = "behaviour"
-summary = "Runs tootctl's feeds, cache, statuses, media and preview_cards commands in eunha's terms"
+summary = "Runs tootctl's feeds, cache, statuses, media and preview_cards commands in Eunha's terms"
 mastodon = """
 `tootctl cache clear` deletes `Rails.cache`'s `cache:` namespace, \
 `statuses remove` keeps its working lists in `public` and builds a \
@@ -1569,7 +1569,7 @@ temporary index, `media refresh` downloads remote media again, \
 `media remove-orphans --fix-permissions` resets object ACLs, and each draws \
 a progress bar."""
 eunha = """
-`eunha cache clear` deletes `cache:*` and the entries eunha keeps outside \
+`eunha cache clear` deletes `cache:*` and the entries Eunha keeps outside \
 that namespace under names Mastodon reads from its cache, under the \
 instance's prefix only. `statuses remove` keeps its lists in the `eunha` \
 schema and builds no index. `media refresh` and `--fix-permissions` are not \
@@ -1578,8 +1578,8 @@ keeps any file sharing the stem of the one its record holds, and the \
 commands print their final line without a progress bar."""
 why = """
 Several instances share a Redis and a bucket, so nothing may reach past the \
-instance's prefix; eunha keeps no copies of remote media to download and \
-sets no per-object ACLs; tables only eunha needs belong in its schema, and \
+instance's prefix; Eunha keeps no copies of remote media to download and \
+sets no per-object ACLs; tables only Eunha needs belong in its schema, and \
 the tracked schema already indexes `statuses.conversation_id`. Keeping a \
 file it is unsure of is the safe side of deleting."""
 evidence = "tests/integration/surfaces/tootctl_commands.rs"
@@ -1589,7 +1589,7 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "mail-text-made-from-html"
 kind = "behaviour"
-summary = "Writes mail in eunha's own words, with the text part made from the HTML"
+summary = "Writes mail in Eunha's own words, with the text part made from the HTML"
 mastodon = """
 Renders each mail from its own templates in every locale it has: a \
 `.text.erb` and a `.html.haml` for `UserMailer`, `NotificationMailer` and \
@@ -1600,10 +1600,10 @@ sends, `text/plain` alone, with the headers Mastodon's mailers set, but \
 writes each body in its own words, in English and Korean, as HTML, and makes \
 the text part from that HTML."""
 why = """
-eunha's server-side text is written in those two locales, as its push titles \
-and rate limit message are; some of its mail says what is true of eunha \
+Eunha's server-side text is written in those two locales, as its push titles \
+and rate limit message are; some of its mail says what is true of Eunha \
 rather than Mastodon (the update and end-of-support notices name the tracked \
-release, not eunha's own version). One body per mail keeps its two parts \
+release, not Eunha's own version). One body per mail keeps its two parts \
 from saying different things. A mail client shows either part, so what a \
 reader sees is the same whichever it picks."""
 evidence = "src/email.rs"
@@ -1613,21 +1613,21 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "mail-names-eunha"
 kind = "behaviour"
-summary = "Mail calls the software eunha, not Mastodon"
+summary = "Mail calls the software Eunha, not Mastodon"
 mastodon = """
 Names itself in its mail: account and security subjects start `Mastodon:`, \
 the welcome mail is \"Welcome to Mastodon\" and describes what Mastodon does, \
 the archive mail speaks of \"your Mastodon account\", and the email \
 subscription footer says the server is \"powered by Mastodon\"."""
 eunha = """
-Says eunha in those places (`eunha:` subjects, \"Welcome to eunha\", \
-\"powered by eunha\"), says \"your account\" and \"Create an account\" where \
+Says Eunha in those places (`eunha:` subjects, \"Welcome to Eunha\", \
+\"powered by Eunha\"), says \"your account\" and \"Create an account\" where \
 the software's name added nothing, and the welcome mail's \"Mastodon apps\" \
-step offers the official Mastodon apps as apps that work with eunha, not as \
+step offers the official Mastodon apps as apps that work with Eunha, not as \
 its own. Mail about Mastodon itself, such as the software update and \
 end-of-support notices, still names Mastodon releases."""
 why = """
-The mail comes from a server running eunha. Saying it is Mastodon \
+The mail comes from a server running Eunha. Saying it is Mastodon \
 misrepresents what the member signed up on and whom to ask about it."""
 evidence = "tests/integration/surfaces/email_change.rs"
 since = "4.7.3"
@@ -1670,7 +1670,7 @@ eunha = """
 Acts on every local account but the instance actor, and refuses it by name \
 as an account that does not exist."""
 why = """
-A running eunha reads the instance actor's key once and signs every fetch \
+A running Eunha reads the instance actor's key once and signs every fetch \
 with it for the life of the process, so rotating it underneath would have the \
 server sign with a key nobody can find. The instance actor is not a person, and \
 following someone does not make sense for it."""
@@ -1691,7 +1691,7 @@ Fetches each account's actor again and processes it as \
 `ActivityPub::FetchRemoteAccountService` does, which is where the avatar and \
 header URLs come from. `Account failed` and the dry run are upstream's."""
 why = """
-eunha keeps no copies of remote images (`remote-account-images-not-downloaded`), \
+Eunha keeps no copies of remote images (`remote-account-images-not-downloaded`), \
 so there is nothing to download again; what an operator refreshing an account \
 wants is what its server says about it now."""
 evidence = "tests/remote_actors.rs"
@@ -1738,7 +1738,7 @@ mutes by `conversation_id`, and remote duplicates' rows by \
 `Account::Merging`'s list plus bulk imports. Removes rows only: the files of \
 removed emoji and preview cards stay in storage. There is no `Rails.cache`."""
 why = """
-eunha only builds the schema it tracks, so the older branches have no database \
+Eunha only builds the schema it tracks, so the older branches have no database \
 to run on. Its processes register nowhere Sidekiq would look, and an open \
 connection is what every process using the database has. Writing a \
 conversation id into an account column is a bug. The task also runs against a \
@@ -1874,7 +1874,7 @@ renewed while it lasts, so one process runs a task at a time; a cron slot is \
 run once, and an interval task at most once a period, across all of an \
 instance's processes."""
 why = """
-eunha restarts on every deploy, more often than daily, so with Mastodon's \
+Eunha restarts on every deploy, more often than daily, so with Mastodon's \
 semantics the daily vacuum, IP cleanup and FASP cleanup never ran in \
 production: revoked access tokens and the feeds of inactive users piled up \
 for weeks. Remembering runs keeps the schedule's intent, once a day, which \
@@ -1925,7 +1925,7 @@ eunha = """
 Has no PgHero dashboard and does not run the scheduler; `pghero_space_stats` \
 is kept as the schema has it, and not written."""
 why = """
-The table only feeds PgHero's own pages, which eunha does not serve; \
+The table only feeds PgHero's own pages, which Eunha does not serve; \
 PostgreSQL's statistics views answer the same questions for an operator."""
 evidence = "src/scheduled_tasks.rs"
 since = "4.7.3"
@@ -1994,7 +1994,7 @@ folded in when the filter is next used, as Mastodon's own are. A fetch \
 that finds the row gone once it holds the lock, because the deletion has \
 just taken it, is answered `410 Gone`."""
 why = """
-eunha has no worker to debounce into, and a filter rarely changes once the \
+Eunha has no worker to debounce into, and a filter rarely changes once the \
 servers following an account have fetched it, so a read without a lock \
 answers most fetches and the write is rare. Taking the row's lock also lets \
 a deletion close the account to servers its `Delete` will not reach, which \
@@ -2095,7 +2095,7 @@ each check with its `lead` and `data` and a `setup_url` relative to the web \
 client, and `POST` and `DELETE /api/v1/admin/server_checks/:key/ignore`."""
 why = """
 The web client is a single-page application, so ignoring a check needs an API \
-to call. eunha's texts are its own and carry no markup."""
+to call. Eunha's texts are its own and carry no markup."""
 evidence = "src/api/mastodon/admin/server_checks.rs"
 since = "5.0.0-beta.1"
 reviewed_for = "5.0.4"
@@ -2134,7 +2134,7 @@ eunha = """
 The media proxy applies the same `on_hold?` rule to who may fetch, but \
 serialized attachments keep their stored URLs."""
 why = """
-eunha does not make a held file private on object storage, so the proxy has \
+Eunha does not make a held file private on object storage, so the proxy has \
 nothing an expiring address would add, and the serializer would need each \
 attachment's account loaded with it."""
 evidence = "src/api/mastodon/convert.rs"
@@ -2147,7 +2147,7 @@ kind = "behaviour"
 summary = "Keeps web color palettes in the browser"
 mastodon = "Adds an instance and per-user theme_color setting for the Mastodon web interface."
 eunha = "Offers its own palettes independently of light and dark mode, stored in the browser."
-why = "eunha's web client has its own design tokens. Shared Mastodon theme settings are preserved."
+why = "Eunha's web client has its own design tokens. Shared Mastodon theme settings are preserved."
 evidence = "frontend/src/components/theme-provider.tsx"
 since = "5.0.0-beta.1"
 reviewed_for = "5.0.4"
@@ -2186,7 +2186,7 @@ eunha = """
 Writes both in the instance's default locale, Korean when that is Korean and \
 otherwise English, without reading `Accept-Language`."""
 why = """
-eunha's server-side text is in those two locales (`push-titles-in-english-and-korean`), \
+Eunha's server-side text is in those two locales (`push-titles-in-english-and-korean`), \
 and these strings are mostly read by crawlers, which ask for no locale."""
 evidence = "src/web/pages.rs"
 since = "5.0.0-beta.1"
@@ -2195,7 +2195,7 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "embed-page-drawn-by-the-server"
 kind = "behaviour"
-summary = "Draws a post's embed on the server, with no web app, and says eunha in its link"
+summary = "Draws a post's embed on the server, with no web app, and says Eunha in its link"
 mastodon = """
 `/@user/:id/embed` loads a React bundle that draws the post and can act on it, \
 and the oEmbed `html` ends \u201cView on Mastodon\u201d under Mastodon's logo."""
@@ -2203,10 +2203,10 @@ eunha = """
 `/@user/:id/embed` is a self-contained page: the author, the post, its poll \
 options and media, and a link to it. It answers `embed.js`'s `setHeight` as \
 Mastodon's does, and takes the same `embed.js`. The oEmbed `html` ends \
-\u201cView on eunha\u201d, without a logo."""
+\u201cView on Eunha\u201d, without a logo."""
 why = """
 A page embedded on someone else's site should not load a whole client to show \
-one post, and eunha's web app is not built to run in a small frame."""
+one post, and Eunha's web app is not built to run in a small frame."""
 evidence = "tests/integration/surfaces/public_pages.rs"
 since = "5.0.0-beta.1"
 reviewed_for = "5.0.4"
@@ -2224,7 +2224,7 @@ with its preview as the poster, an animation looping silently, an audio file \
 under its artwork or its author's picture. In limited federation mode both \
 `/media/:id` and its player answer 404, as the embeds do."""
 why = """
-A page another site frames should be small and need no web app, as eunha's \
+A page another site frames should be small and need no web app, as Eunha's \
 embeds are. The browser's controls play the same file."""
 evidence = "tests/integration/surfaces/public_pages.rs"
 since = "5.0.0-rc.3"
@@ -2241,7 +2241,7 @@ eunha = """
 Sets `prefer_related_applications` to false and lists no applications, and its \
 compose shortcut is `/share`, its only page that opens a composer by address."""
 why = """
-A browser would otherwise offer an eunha's visitors another project's app in \
+A browser would otherwise offer an Eunha's visitors another project's app in \
 place of installing the site they are on."""
 evidence = "tests/integration/surfaces/public_pages.rs"
 since = "5.0.0-beta.1"
@@ -2276,11 +2276,11 @@ Has email and password, with its second factors, and OpenID Connect \
 (docs/operating/single-sign-on.md). `users.provider` and `users.uid`, and \
 `identities` rows of any other provider, are kept as the schema has them and \
 not read, so a member who has only ever signed in through SAML, CAS, LDAP or \
-PAM has to reset a password before eunha can sign them in."""
+PAM has to reset a password before Eunha can sign them in."""
 why = """
-Left out on purpose. eunha keeps its own accounts and signs them in itself; \
+Left out on purpose. Eunha keeps its own accounts and signs them in itself; \
 each of these is a separate protocol with its own security surface, for few \
-instances. **An instance that depends on one cannot drop eunha in.**"""
+instances. **An instance that depends on one cannot drop Eunha in.**"""
 evidence = "src/api/account/mod.rs"
 since = "5.0.0-beta.1"
 reviewed_for = "5.0.4"
@@ -2299,7 +2299,7 @@ email blocks."""
 why = """
 Left out on purpose. It would send every new member's browser to a third \
 party, hCaptcha; the rate limits, approval-required registrations and email \
-blocks are eunha's answer to sign-up spam instead."""
+blocks are Eunha's answer to sign-up spam instead."""
 evidence = "src/settings.rs"
 since = "5.0.0-beta.1"
 reviewed_for = "5.0.4"
@@ -2316,7 +2316,7 @@ Serves `GET`, `PUT` and `PATCH /api/eunha/v1/statuses_cleanup`, with the form's 
 fields and the model's validations, for its settings page. A `PATCH` leaves \
 what it does not name as it was."""
 why = """
-eunha's settings page is a single-page app holding a token, so the form needs \
+Eunha's settings page is a single-page app holding a token, so the form needs \
 an API to call."""
 evidence = "tests/integration/surfaces/statuses_cleanup_settings.rs"
 since = "5.0.0-beta.1"
@@ -2417,7 +2417,7 @@ unless an administrator turns it on under Registrations in the admin settings. \
 A welcome queued before the setting was turned off is not sent."""
 why = """
 The welcome mail is the one mail a new member gets without asking or acting \
-for it. Leaving it to each instance keeps eunha's mail to what members need \
+for it. Leaving it to each instance keeps Eunha's mail to what members need \
 or asked for."""
 evidence = "tests/integration/surfaces/accounts_commands.rs"
 since = "5.0.0-beta.1"
@@ -2694,7 +2694,7 @@ pill when signed out), offers English and Korean, and saves the choice to \
 `users.locale` is another of Mastodon's locales sees the browser's language, \
 or English. Messages that mean what one of Mastodon's does carry its id and \
 its translations."""
-why = "eunha's own messages are translated by hand, a locale at a time; offering a locale eunha has no translations of would show English under its name."
+why = "Eunha's own messages are translated by hand, a locale at a time; offering a locale Eunha has no translations of would show English under its name."
 evidence = "frontend/e2e/interface-language.spec.ts"
 since = "5.0.0-beta.1"
 reviewed_for = "5.0.4"
@@ -2720,10 +2720,10 @@ fetches each tagged account it does not know, inline, and `process_tags` has no 
 limit on how many there are."""
 eunha = """
 ojak's payload limits refuse an activity, with a 422, whose objects hold more \
-than 100 `Mention`s (eunha's `MAX_MENTIONS`; ojak's default is 500) or 1,000 \
+than 100 `Mention`s (Eunha's `MAX_MENTIONS`; ojak's default is 500) or 1,000 \
 tags, name more than 1,000 recipients in `to`, \
 `cc`, `bto`, `bcc` and `audience` together, or carry `content` over 512 KiB, \
-`summary` over 64 KiB or `name` over 16 KiB. Objects eunha fetches are held to \
+`summary` over 64 KiB or `name` over 16 KiB. Objects Eunha fetches are held to \
 the same limits."""
 why = """
 About 2,500 mentions of distinct actors fit in a megabyte, and posts made to \
@@ -2795,7 +2795,7 @@ The signature covers the activity's RDF, which both verify to. What arrived is \
 what its author wrote, which servers that read it as plain JSON take as meant, \
 where compaction can turn the public collection into `as:Public` and \
 one-element arrays into values, what `patch_for_forwarding!` patched until \
-5.0.0-rc.2. eunha reads activities as written and keeps no compaction of its \
+5.0.0-rc.2. Eunha reads activities as written and keeps no compaction of its \
 own to send."""
 evidence = "tests/integration/federation/forwarding.rs"
 since = "5.0.0-rc.2"
@@ -2817,7 +2817,7 @@ eunha = """
 /api/v1/admin/reports/:id/actions` take both, true unless given, and the \
 web client's action dialog sends only what it shows."""
 why = """
-eunha's web client stands in for the server-rendered form and needs an API \
+Eunha's web client stands in for the server-rendered form and needs an API \
 to send the form's choices. A choice the moderator was never offered should \
 not take something out of the email."""
 evidence = "tests/integration/c2s/moderation_tools.rs"
@@ -2865,7 +2865,7 @@ Serves `GET`, `PUT` and `PATCH /api/eunha/v1/relay_preferences`, listing the \
 enabled relays that require opt-in with whether the member opted in, and \
 saving the form's `relay_ids` as `Form::RelayPreferencesBatch` does."""
 why = """
-eunha's web client is a single-page app with no server-rendered settings to \
+Eunha's web client is a single-page app with no server-rendered settings to \
 inherit, so the privacy settings need an API to call."""
 evidence = "tests/integration/c2s/server_admin/relays.rs"
 since = "5.0.0-rc.2"
@@ -2973,7 +2973,7 @@ A colon beside a shortcode does not stop it being found, so emoji written \
 back to back are each shown; a letter or a digit beside it still does."""
 why = """
 Misskey and its forks find emoji written back to back, and their members \
-write them that way in names and posts, which on eunha showed as raw \
+write them that way in names and posts, which on Eunha showed as raw \
 shortcodes in profiles, posts and notifications."""
 evidence = "src/api/mastodon/convert.rs"
 since = "5.0.0"
@@ -3139,7 +3139,7 @@ shows them before a search. With no suggestions, people in the local directory \
 take their place."""
 why = """
 A member who signs up through a single sign-on provider never passes \
-eunha's onboarding, and on a phone there is no sidebar of suggestions, so \
+Eunha's onboarding, and on a phone there is no sidebar of suggestions, so \
 the first page a new member saw was blank. An empty timeline is the moment \
 to suggest people, whenever it comes."""
 evidence = "frontend/e2e/home-welcome.spec.ts"
@@ -3190,7 +3190,7 @@ favourite counts sit beside their buttons. Each is a link to who boosted or \
 favourited the post, apart from the button that does it. A post's page has \
 no line of counts."""
 why = """
-eunha's page showed both the line and the numbers on the buttons, so each \
+Eunha's page showed both the line and the numbers on the buttons, so each \
 count appeared twice. One count in one place looks the same in a feed and on \
 the page, and a feed's count now leads to its list."""
 evidence = "frontend/e2e/reading-preferences.spec.ts"
@@ -3795,7 +3795,7 @@ before the custom stylesheet, and the links as a `<meta>`; nodeinfo's \
 `themeColor` is the accent. A member clears their own palette with a blank \
 `theme_color`."""
 why = """
-Every eunha instance looked the same, and the custom stylesheet asks for \
+Every Eunha instance looked the same, and the custom stylesheet asks for \
 CSS that most administrators do not write. These are the parts of a look \
 people change first, each kept legible by construction."""
 evidence = "tests/integration/c2s/server_admin/mod.rs"
@@ -3935,7 +3935,7 @@ Its preferences pages also have switches for grouping boosts, interaction \
 counts in feeds and expanding content warnings, among others."""
 eunha = """
 Offers how media is hidden and whether GIFs play. `aggregate_reblogs`, \
-`web.show_stats_in_feed`, `web.expand_content_warnings`, and eunha's \
+`web.show_stats_in_feed`, `web.expand_content_warnings`, and Eunha's \
 `display_own_posts`, `display_own_boosts` and `web.show_remote_reactions` are \
 kept, followed and served as before, but only the API sets them."""
 why = """

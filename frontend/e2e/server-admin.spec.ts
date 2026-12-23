@@ -307,7 +307,7 @@ test('the appearance page saves an accent, page colours, a font and links', asyn
 
   // A page colour starts as eunha's own, until switched to one's own.
   await expect(page.getByLabel('Page colour, light theme', { exact: true })).toHaveCount(0)
-  await page.getByRole('switch', { name: 'eunha’s cream' }).click()
+  await page.getByRole('switch', { name: 'Eunha’s cream' }).click()
   await page.getByLabel('Page colour, light theme', { exact: true }).fill('#fdf6e3')
 
   await page.getByRole('combobox', { name: 'Font' }).click()

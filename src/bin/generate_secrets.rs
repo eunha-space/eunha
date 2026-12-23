@@ -41,7 +41,7 @@ fn main() {
         println!("key_derivation_salt = \"{key_derivation_salt}\"");
         println!();
         println!("# Mastodon refuses to boot without a deterministic key, though");
-        println!("# nothing in its schema is encrypted deterministically and eunha");
+        println!("# nothing in its schema is encrypted deterministically and Eunha");
         println!("# never reads it. Keep it with the others.");
         println!("# deterministic_key = \"{deterministic_key}\"");
     } else {

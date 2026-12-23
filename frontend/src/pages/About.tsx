@@ -210,7 +210,7 @@ export default function About() {
           </nav>
           <p>
             {instance.domain} ·{' '}
-            {t({ id: 'eunha.about.running_eunha', defaultMessage: 'running eunha {commit}' }, { commit: __COMMIT_HASH__ })}
+            {t({ id: 'eunha.about.running_eunha', defaultMessage: 'running Eunha {commit}' }, { commit: __COMMIT_HASH__ })}
           </p>
         </footer>
       </div>

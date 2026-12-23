@@ -2,7 +2,7 @@ Remote actors
 =============
 
 A remote account's row is written the way Mastodon's
-`ActivityPub::ProcessAccountService` writes it, so that a database eunha has
+`ActivityPub::ProcessAccountService` writes it, so that a database Eunha has
 federated on looks to Mastodon as if Mastodon had. Every path that learns about
 a remote actor ends in *src/federation/process\_account.rs*:
 
@@ -142,7 +142,7 @@ handle now names another `id` moves to it. An account whose handle was taken
 from it is fetched by its `id` instead. A `410 Gone` from WebFinger suspends
 the account as its server's doing and queues its deletion, as a `410` to the
 actor's own fetch does; any other failure is dropped, except a server that
-cannot be reached, which retries the job. The first refresh of an account eunha
+cannot be reached, which retries the job. The first refresh of an account Eunha
 stored before this was written fills in everything above.
 
 
@@ -151,7 +151,7 @@ Backfill on a first follow
 
 Mastodon reads an outbox only for its `totalItems`, so a remote account that
 nobody here followed before shows its pins and nothing else until it posts
-again. eunha reads the account's latest posts from its outbox instead
+again. Eunha reads the account's latest posts from its outbox instead
 (*src/federation/backfill.rs*), when someone here follows it and nobody here
 did before: when its server's `Accept` turns the first local follow request
 into a follow, the moment Mastodon refreshes the account for its first local

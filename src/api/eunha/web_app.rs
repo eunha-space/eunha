@@ -23,6 +23,9 @@ use crate::{error::AppResult, state::AppState};
 /// What the web app asks for (`SCOPES` in *frontend/src/auth.ts*).
 pub const SCOPES: &str = "read write follow push admin:read admin:write";
 
+/// The name people see among their authorized apps and on posts.
+const NAME: &str = "Eunha";
+
 #[derive(Debug, Serialize)]
 pub struct WebApp {
     pub client_id: String,
@@ -38,8 +41,8 @@ pub async fn show(state: AppState) -> AppResult<Json<WebApp>> {
     sqlx::query("SELECT pg_advisory_xact_lock(hashtext('eunha web app'))")
         .execute(&mut *tx)
         .await?;
-    let existing: Option<(i64, String, String)> = sqlx::query_as(
-        "SELECT id, uid, scopes FROM oauth_applications
+    let existing: Option<(i64, String, String, String)> = sqlx::query_as(
+        "SELECT id, uid, scopes, name FROM oauth_applications
          WHERE superapp AND NOT confidential AND redirect_uri = $1
          ORDER BY id LIMIT 1",
     )
@@ -47,14 +50,18 @@ pub async fn show(state: AppState) -> AppResult<Json<WebApp>> {
     .fetch_optional(&mut *tx)
     .await?;
     let client_id = match existing {
-        Some((id, uid, scopes)) => {
-            // The web app asks for more as it grows.
-            if scopes != SCOPES {
+        Some((id, uid, scopes, name)) => {
+            // The web app asks for more as it grows, and was called `eunha`
+            // before it was `Eunha`. Any other name is one it was given.
+            let renamed = name == "eunha";
+            if scopes != SCOPES || renamed {
                 sqlx::query(
-                    "UPDATE oauth_applications SET scopes = $2, updated_at = now() WHERE id = $1",
+                    "UPDATE oauth_applications SET scopes = $2, name = $3, updated_at = now()
+                     WHERE id = $1",
                 )
                 .bind(id)
                 .bind(SCOPES)
+                .bind(if renamed { NAME } else { &name })
                 .execute(&mut *tx)
                 .await?;
             }
@@ -66,8 +73,9 @@ pub async fn show(state: AppState) -> AppResult<Json<WebApp>> {
                 "INSERT INTO oauth_applications
                    (name, uid, secret, redirect_uri, scopes, website, superapp, confidential,
                     created_at, updated_at)
-                 VALUES ('eunha', $1, $2, $3, $4, $5, true, false, now(), now())",
+                 VALUES ($1, $2, $3, $4, $5, $6, true, false, now(), now())",
             )
+            .bind(NAME)
             .bind(&uid)
             .bind(crate::crypto::generate_token(64))
             .bind(&redirect_uri)

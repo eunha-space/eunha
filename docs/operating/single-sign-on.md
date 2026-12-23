@@ -2,7 +2,7 @@ Single sign-on
 ==============
 
 An instance can sign its members in through an OpenID Connect provider, as
-Mastodon does with OmniAuth's `openid_connect` strategy. eunha keeps
+Mastodon does with OmniAuth's `openid_connect` strategy. Eunha keeps
 Mastodon's contract, so a database moves between the two with its
 sign-ins: the same `identities` rows, the same paths, and the same
 settings, read from Mastodon's `OIDC_*` variables or from `[instance.oidc]`.
@@ -37,14 +37,14 @@ client_secret = "…"
 | `username_claim`           | none                                     | the username is made from the uid |
 
 The provider is registered with the callback,
-`https://{web_domain}/auth/auth/openid_connect/callback`. eunha always reads
+`https://{web_domain}/auth/auth/openid_connect/callback`. Eunha always reads
 its discovery document, at `{issuer}/.well-known/openid-configuration`,
 and uses PKCE (S256), a nonce, and HTTP Basic authentication at the token
 endpoint, so Mastodon's settings for each endpoint, the response type and
 mode, and the client authentication method are not read
 (`oidc-discovery-and-pkce-always` in `divergences.toml`). The discovery
 document and the provider's keys are kept for an hour. An ID token signed
-with a key they lack, one the provider rotated in since, has eunha fetch
+with a key they lack, one the provider rotated in since, has Eunha fetch
 the keys from the `jwks_uri` again and check the same token with them, so
 the sign-in goes through. Another such refetch waits 30 seconds; an ID
 token that arrives in that time is checked with the keys the last one
@@ -166,7 +166,7 @@ Usernames from the provider
 
 `username_claim` names a claim, such as `preferred_username`, that the
 username is taken from exactly: letters and digits joined by hyphens or
-underscores, up to 63 characters. A name that is taken, or one eunha cannot
+underscores, up to 63 characters. A name that is taken, or one Eunha cannot
 use, makes no account rather than another name.
 
 At every later sign-in an account whose username differs from the claim is

@@ -103,7 +103,7 @@ fn tracked_tag() -> String {
 }
 
 async fn status() -> Result<()> {
-    println!("eunha            {}", version::EUNHA_FULL);
+    println!("Eunha            {}", version::EUNHA_FULL);
     println!(
         "tracking         Mastodon {} (schema {})",
         version::MASTODON,
@@ -156,7 +156,7 @@ async fn status() -> Result<()> {
         .count();
 
     println!(
-        "\nMastodon {} is available, with {outstanding} migration(s) eunha does not cover yet.",
+        "\nMastodon {} is available, with {outstanding} migration(s) Eunha does not cover yet.",
         latest.version
     );
     println!(
@@ -249,7 +249,7 @@ async fn plan(to: Option<String>, sql: bool) -> Result<()> {
             for d in &divergences {
                 println!("\n  {} ({})", d.id, d.kind.as_str());
                 println!("    mastodon: {}", d.mastodon.trim().replace('\n', " "));
-                println!("    eunha:    {}", d.eunha.trim().replace('\n', " "));
+                println!("    Eunha:    {}", d.eunha.trim().replace('\n', " "));
             }
             println!(
                 "\nMoving each `reviewed_for` in divergences.toml is what records the answer."
@@ -468,7 +468,7 @@ async fn changes(to: Option<String>, repo: Option<std::path::PathBuf>) -> Result
     }
 
     println!(
-        "{} server file(s) changed from {from} to {target}; {} eunha module(s) name one.\n",
+        "{} server file(s) changed from {from} to {target}; {} Eunha module(s) name one.\n",
         changed.len(),
         by_module.len()
     );
@@ -480,7 +480,7 @@ async fn changes(to: Option<String>, repo: Option<std::path::PathBuf>) -> Result
     }
     if !unclaimed.is_empty() {
         println!(
-            "\nNo module names these {}, so eunha does not implement them:",
+            "\nNo module names these {}, so Eunha does not implement them:",
             unclaimed.len()
         );
         for file in &unclaimed {

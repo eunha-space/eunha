@@ -457,7 +457,7 @@ async fn record_deprecation(state: &AppState, end_of_support: &str) -> Result<()
             warning::OUT_OF_SUPPORT => tracing::error!(
                 branch,
                 %end_of_support,
-                "Mastodon {branch} is out of support; the schema and API eunha implements \
+                "Mastodon {branch} is out of support; the schema and API Eunha implements \
                  no longer receive fixes"
             ),
             warning::TWO_WEEKS => tracing::warn!(

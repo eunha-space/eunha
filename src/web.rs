@@ -600,7 +600,7 @@ async fn remote_interaction_helper() -> Response {
         ),
         None => (
             StatusCode::SERVICE_UNAVAILABLE,
-            "The eunha web frontend is not built yet.",
+            "The Eunha web frontend is not built yet.",
         )
             .into_response(),
     };
@@ -665,7 +665,7 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
     let Some(html) = dist_html("index.html").await else {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
-            "The eunha web frontend is not built yet.",
+            "The Eunha web frontend is not built yet.",
         )
             .into_response();
     };
@@ -677,7 +677,7 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
         None => site_title.clone(),
     };
     let mut html = html.replace(
-        "<title>eunha</title>",
+        "<title>Eunha</title>",
         &format!("<title>{}</title>", escape_html_text(&title)),
     );
     // The site's palette, for index.html's script to draw with until the
@@ -895,7 +895,7 @@ mod tests {
         "<head><meta charset=\"UTF-8\" />",
         r#"<link rel="icon" type="image/svg+xml" href="/eunha-symbol-light.svg" media="(prefers-color-scheme: light)" />"#,
         r#"<link rel="icon" type="image/svg+xml" href="/eunha-symbol-dark.svg" media="(prefers-color-scheme: dark)" />"#,
-        "<title>eunha</title></head>",
+        "<title>Eunha</title></head>",
     );
 
     /// A link preview crawler that takes the page's first icon gets an

@@ -2,7 +2,7 @@ Contributing
 ============
 
 All Mastodon tables should go in the `public` schema, while tables needed for
-eunha goes in the `eunha` schema.
+Eunha goes in the `eunha` schema.
 
 Use mise for all tasks. See `mise.toml`.
 
@@ -29,7 +29,7 @@ server from the repository root so it can find that directory. See
 Releasing
 ---------
 
-eunha space releases eunha to crates.io, the downloads and the container image
+eunha space releases Eunha to crates.io, the downloads and the container image
 once a week; `mise run release` releases a commit by hand.
 [Releasing](./releasing.md) says how a release is made, when, and how the
 crates.io package is built.
@@ -40,10 +40,10 @@ Federation
 
 For all federation related tasks, we use [ojak], and extend it when necessary.
 
-The extension eunha designs for the places ActivityPub scales badly is recorded
+The extension Eunha designs for the places ActivityPub scales badly is recorded
 in [the protocol extension](../design/protocol.md): the dereference storm a
 boost sets off, the absence of backfill, and identity that cannot outlive a
-hostname. It is a design record rather than a description of what eunha does
+hostname. It is a design record rather than a description of what Eunha does
 today, and it says which is which.
 
 [ojak]: https://github.com/eunha-space/ojak
@@ -113,7 +113,7 @@ A descriptor not written inside a `t` call is wrapped in `defineMessage`, or
 Dates and numbers are formatted in `currentLocale()`.
 
 Where a message means what one of Mastodon's means, it takes Mastodon's id, so
-Mastodon's translations of it can be used; its English stays eunha's own
+Mastodon's translations of it can be used; its English stays Eunha's own
 wording. There are two places to look in the tracked release:
 
  -  the web client's *app/javascript/mastodon/locales/en.json*, whose ids are
@@ -128,12 +128,12 @@ A message Mastodon has no counterpart for gets an id under `eunha.`.
 The catalogs are in *frontend/src/locales/*:
 
  -  *en.json* lists every message, as `pnpm run i18n:extract` finds them.
- -  *mastodon/ko.json* is Mastodon's Korean for the ids eunha reuses, written
+ -  *mastodon/ko.json* is Mastodon's Korean for the ids Eunha reuses, written
     by `pnpm run i18n:import-mastodon` from the release *mastodon.toml*
     tracks. It needs a Mastodon checkout at `$MASTODON_REPO` or
     *~/Git/mastodon*. Don't edit it by hand.
- -  *ko.json* is eunha's Korean: every `eunha.` message, any of Mastodon's
-    that Mastodon has not translated, and any of Mastodon's eunha words
+ -  *ko.json* is Eunha's Korean: every `eunha.` message, any of Mastodon's
+    that Mastodon has not translated, and any of Mastodon's Eunha words
     differently. It wins over *mastodon/ko.json*.
 
 After changing messages:

@@ -131,7 +131,7 @@ fn lead(check: &Check) -> Option<String> {
             data_str(data, "mismatched_indexes_str")
         ),
         (_, "preset") => {
-            "Your Elasticsearch cluster has more than one node, but eunha is not configured to use them"
+            "Your Elasticsearch cluster has more than one node, but Eunha is not configured to use them"
                 .to_owned()
         }
         (_, "preset_single_node") => {

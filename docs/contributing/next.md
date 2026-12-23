@@ -1,7 +1,7 @@
 Where to pick this up
 =====================
 
-As of 23 December 2026, eunha tracks Mastodon 5.0.4. 1,686 integration tests
+As of 23 December 2026, Eunha tracks Mastodon 5.0.4. 1,686 integration tests
 pass, and 607 unit tests. Both live harnesses run against that release in CI,
 on every push: [differential](../mastodon/differential-testing.md) and
 [federation](../mastodon/federation-testing.md), whose forty-five checks
@@ -11,13 +11,13 @@ run rather than believe this paragraph; it has been wrong before (see the end).
 Three harnesses verify parity, described in
 [Mastodon compatibility](../mastodon/tracking.md) and in each script's header.
 Read those headers before believing a failure — most of what they report first
-is the harness or the reference, not eunha.
+is the harness or the reference, not Eunha.
 
 
 What is unfinished
 ------------------
 
-What eunha leaves out of Mastodon on purpose, and what an operator should check
+What Eunha leaves out of Mastodon on purpose, and what an operator should check
 before moving, is in [outstanding from 5.0.4](../mastodon/5.0.4.md); every
 difference that is known has an entry in *divergences.toml*
 ([how it works](../mastodon/divergences.md)).
@@ -27,7 +27,7 @@ its audience and nobody else: the integration test looks for one everywhere a
 reader could come across it, as a follower, as someone who is not, and signed
 out.
 
-**eunha needs ojak 0.2.0,** which is not released yet: *Cargo.toml* asks for it,
+**Eunha needs ojak 0.2.0,** which is not released yet: *Cargo.toml* asks for it,
 and *src/api/ap/serving.rs* and *src/federation/delivery.rs* are written for its
 API. Until there is a release, build against the ojak repository with a
 `[patch.crates-io]`; after it, `cargo update` the `ojak` crates so that
@@ -44,7 +44,7 @@ Thirty were found in the work leading here, and they clustered:
     Unconditional logic was nearly always already right; the conditions are
     what a reimplementation drops. When reading upstream for a rule, read the
     first three lines of the method.
- -  **The ActivityPub ingest paths.** eunha's own API maintained counters that
+ -  **The ActivityPub ingest paths.** Eunha's own API maintained counters that
     its inbox handlers did not — six bugs of one shape, because Mastodon gets
     this from model callbacks that fire however a record came to exist.
     `src/counters.rs` now owns those rules; keep new paths calling it rather
@@ -72,16 +72,16 @@ Things worth doing
     what a group of twenty reports, is still untested.
 3.  **Make the federation gate cheaper.** It is the slowest job in CI at about
     sixteen minutes, twice the next one, and most of that is a release build
-    of eunha inside Docker. Caching the image's layers would spare it.
+    of Eunha inside Docker. Caching the image's layers would spare it.
 4.  **Federate live with something other than Mastodon.** ojak's own
     *scripts/interop* does so with GoToSocial, Misskey and Lemmy, for a small
-    group rather than for eunha; its compose file is a place to start.
+    group rather than for Eunha; its compose file is a place to start.
 
 
 How not to be fooled
 --------------------
 
-Nine failures in this work were the tooling rather than eunha, and each cost
+Nine failures in this work were the tooling rather than Eunha, and each cost
 real time:
 
  -  A commit shipped tests without the definitions they needed, because a
@@ -97,16 +97,16 @@ real time:
     — so `differential_test.sh`, which runs its compose file in place, could no
     longer bring the stack up at all. The two now have a compose file each. A
     harness that another harness can break by editing is one harness.
- -  Ten differences were attributed to eunha for weeks because the reference was
-    broken in a way that only ever made *eunha* look wrong. Before believing a
+ -  Ten differences were attributed to Eunha for weeks because the reference was
+    broken in a way that only ever made *Eunha* look wrong. Before believing a
     finding, check that the thing you are comparing against is actually running.
  -  A deploy reported success having shipped nothing, because the push went to a
     branch that did not have the commits. Check the deployed *behaviour*, not
     the deploy's exit code — the 0.81s build was the tell.
  -  The federation harness had never worked from a clean checkout either, and
-    for a reason no amount of re-reading would have found: eunha ran on the
+    for a reason no amount of re-reading would have found: Eunha ran on the
     host, `mastodon.test` is a container-network alias, and a host process
-    cannot resolve one. eunha could not fetch an actor's public key, so it
+    cannot resolve one. Eunha could not fetch an actor's public key, so it
     rejected every inbound activity with a 401 — which reads as a signature bug.
     A commit message said it passed every check; what passed was a laptop with
     state nobody wrote down. Both servers live in the network now.

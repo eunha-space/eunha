@@ -190,7 +190,7 @@ async function ensureClient(): Promise<ClientCreds> {
   if (existing?.client_secret && existing.scopes === SCOPES) return existing
 
   const app = await restClient().v1.apps.create({
-    clientName: 'eunha',
+    clientName: 'Eunha', // i18n-ignore
     redirectUris: redirectUri(),
     scopes: SCOPES,
     website: window.location.origin,

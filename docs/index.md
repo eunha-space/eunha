@@ -1,26 +1,26 @@
-eunha
+Eunha
 =====
 
 Rust re-implementation of Mastodon, with drop-in database compatibility.
 
-eunha aims for 100% Mastodon database schema compatibility, so that eunha can
+Eunha aims for 100% Mastodon database schema compatibility, so that Eunha can
 be a drop-in replacement on top of your existing Mastodon database.
 
-We track the latest Mastodon release, and provide migration path from old eunha
+We track the latest Mastodon release, and provide migration path from old Eunha
 database schema to updated Mastodon database schema.
 
-It's not eunha's goal to completely mimic Mastodon's feature set or its
-implementation detail, and eunha may contain behavioral differences.
+It's not Eunha's goal to completely mimic Mastodon's feature set or its
+implementation detail, and Eunha may contain behavioral differences.
 
 
-Running eunha
+Running Eunha
 -------------
 
  -  [social.eunha.social]: sign up on the public
-    instance that runs eunha; the easiest way to try it.
- -  [Download eunha](./operating/downloads.md): ready-made macOS and Linux
+    instance that runs Eunha; the easiest way to try it.
+ -  [Download Eunha](./operating/downloads.md): ready-made macOS and Linux
     binaries.
- -  [Try eunha yourself](./operating/trying.md): an isolated trial with a
+ -  [Try Eunha yourself](./operating/trying.md): an isolated trial with a
     public HTTPS tunnel.
  -  [Container images](./operating/containers.md): GitHub Actions builds,
     image tags and running the image.
@@ -50,7 +50,7 @@ Mastodon compatibility
  -  [API entity parity](./mastodon/entity-parity.md),
     [differential testing](./mastodon/differential-testing.md) and
     [federating with a live Mastodon](./mastodon/federation-testing.md): the
-    harnesses that check eunha against upstream.
+    harnesses that check Eunha against upstream.
  -  [Deliberate divergences](./mastodon/divergences.md) from Mastodon, and what
     is [outstanding from 5.0.4](./mastodon/5.0.4.md).
 
@@ -59,7 +59,7 @@ Design
 ------
 
  -  [Protocol extension](./design/protocol.md): where ActivityPub scales badly
-    and what eunha designs for it.
+    and what Eunha designs for it.
  -  [Benchmarking](./design/benchmarking.md): what a small instance costs, and
     what sharing a process saves.
  -  [Contributing](./contributing/index.md) and

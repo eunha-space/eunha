@@ -41,14 +41,14 @@ async fn test_a_new_address_waits_for_its_link() {
     assert_eq!(body["unconfirmed_email"], "alice.new@example.com");
 
     let reconfirmation = ctx
-        .mail_to("alice.new@example.com", "eunha: Confirm email for")
+        .mail_to("alice.new@example.com", "Eunha: Confirm email for")
         .await
         .expect("the reconfirmation mail");
     assert!(reconfirmation
         .html
         .contains("Confirm the new address to change your email."));
     let notice = ctx
-        .mail_to("alice@test.invalid", "eunha: Email changed")
+        .mail_to("alice@test.invalid", "Eunha: Email changed")
         .await
         .expect("the email changed notice");
     assert!(notice.html.contains("alice.new@example.com"));
@@ -93,7 +93,7 @@ async fn test_the_reconfirmation_is_in_the_members_language() {
         .mail_to("alice.new@example.com", "이메일 확인")
         .await
         .expect("the reconfirmation mail, in Korean");
-    assert!(mail.subject.starts_with("eunha: "), "{}", mail.subject);
+    assert!(mail.subject.starts_with("Eunha: "), "{}", mail.subject);
     assert!(mail.html.contains("<h1>이메일 주소 확인</h1>"));
     assert!(mail.html.contains("/auth/confirm?token="));
 }

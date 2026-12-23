@@ -3,7 +3,7 @@ Account security
 
 What a member can do to keep their own account safe, as Mastodon offers it on
 its web settings pages. Mastodon has these only as server-rendered forms behind
-a browser session; eunha's settings page is a single-page app holding an OAuth
+a browser session; Eunha's settings page is a single-page app holding an OAuth
 token, so each is also served under `/api/eunha/v1/`, and each of those is a
 recorded divergence (`divergences.toml`).
 
@@ -17,12 +17,12 @@ Everything is stored the way Mastodon 4.7 stores it, so either can read what
 the other wrote:
 
  -  `users.otp_secret`: a 32-byte base32 secret behind `encrypts :otp_secret`,
-    the Rails `ActiveRecord::Encryption` envelope. eunha needs the instance's
+    the Rails `ActiveRecord::Encryption` envelope. Eunha needs the instance's
     `active_record_encryption` keys to set it up or to check a code; without
     them the settings page says two-factor authentication is not available,
     as a Mastodon without the keys cannot offer it either. A secret the
     configured keys cannot open counts as a wrong code, as in Mastodon, so
-    eunha also logs a warning naming the user, which is
+    Eunha also logs a warning naming the user, which is
     [reported](./error-reporting.md) as `secret_undecryptable`. An imported
     instance given keys other than its Mastodon's shows it this way: every
     secret Mastodon wrote fails, and those members can only get in with a
@@ -59,7 +59,7 @@ Certificate chains are checked as OpenSSL's store checks them (validity
 periods, CA flags, path lengths, key usage, unknown critical extensions and
 signatures), except that name constraints are not enforced.
 
-The API, each with a `read:accounts` or `write:accounts` token of eunha's own
+The API, each with a `read:accounts` or `write:accounts` token of Eunha's own
 web app (the `superapp` application) or of an account page's session. Any
 other app's token is refused with a 403 (“This method is only available to
 the web app”), whatever its scopes, as Mastodon manages these only in a
@@ -104,7 +104,7 @@ added or deleted.
 The OAuth authorization page and the account pages (`/account/login`) take the
 password, then ask for the second factor when the user has one: a code from the
 app or a recovery code, or a security key. Mastodon keeps that half-finished
-sign-in in its session; eunha keeps it in Redis under a random token the form
+sign-in in its session; Eunha keeps it in Redis under a random token the form
 carries (`sign_in_attempt:*`), for an hour. Mastodon's own paths to the forms,
 `/auth/sign_in` and `/auth/sign_up`, redirect to `/account/login` and
 `/auth/signup` with a `302`, so apps and links made for Mastodon reach them.
@@ -204,10 +204,10 @@ for the instance's own app (`superapp`), and for a confidential client the user
 already holds an unrevoked token of with the same scopes, unless the request
 says `force_login=true`.
 
-eunha's web app signs in with the instance's own app, so a new member is not
+Eunha's web app signs in with the instance's own app, so a new member is not
 asked to authorize the site they just joined. `GET /api/eunha/v1/web_app`
 answers its `client_id`, `redirect_uri` and `scopes`, making the application
-the first time it is asked: a `superapp` named `eunha`, public
+the first time it is asked: a `superapp` named `Eunha`, public
 (`confidential = false`, so it has no secret to share among browsers), whose
 only redirect URI is `https://{web_domain}/auth/callback`. The web app proves
 each code its own with PKCE (`S256`). Served from another origin, as on a
@@ -245,13 +245,13 @@ moved goes to the account page; and one with an unconfirmed address to
 `/auth/setup`. Each keeps the page to come back to. The account page says why,
 as Mastodon's account settings page does: that the application is pending
 review, or which account it redirects to. Mastodon also links to cancelling
-the redirect there; eunha's web client has no page for that yet, only
+the redirect there; Eunha's web client has no page for that yet, only
 `DELETE /api/v1/accounts/redirect`.
 
 A request's token is read as Doorkeeper reads it: from an
 `Authorization: Bearer` header (`bearer` in any case), an `access_token`
 parameter or a `bearer_token` one, in the query or in a form or JSON body (not
-in a multipart one, which eunha does not read for it). As of Doorkeeper 5.9.7
+in a multipart one, which Eunha does not read for it). As of Doorkeeper 5.9.7
 (Mastodon 4.7.3), a request that sends a token more than one of those ways,
 the query and the body counting apart, carries none, even when the tokens
 are the same (RFC 6750 §2).
@@ -403,7 +403,7 @@ signing in then lands there rather than on `/account`.
 
 `GET /api/eunha/v1/sessions` lists them, newest activity first, with the
 browser and platform Mastodon would name and which one the asking token
-belongs to; `DELETE /api/eunha/v1/sessions/:id` ends one. eunha's own web
+belongs to; `DELETE /api/eunha/v1/sessions/:id` ends one. Eunha's own web
 client signs in through OAuth rather than a session, with the instance's own
 app, which the authorized apps below do not offer to revoke.
 
@@ -413,11 +413,11 @@ Authorized apps and sign-in history
 
 `GET /api/eunha/v1/authorized_applications` lists every app holding a token the
 member has not revoked (Doorkeeper's `authorized_for`), with its scopes and when
-a token of it was last used. eunha records that as Mastodon does, at most once a
+a token of it was last used. Eunha records that as Mastodon does, at most once a
 day per token (`oauth_access_tokens.last_used_at` and `last_used_ip`).
 The “Authorized on” date is the application's creation date, as on Mastodon's
 page. Application creation records both Rails timestamps. Migration 027 repairs
-older eunha rows that omitted them, using the earliest recorded token when
+older Eunha rows that omitted them, using the earliest recorded token when
 possible; the original creation time cannot be recovered exactly.
 
 `DELETE /api/eunha/v1/authorized_applications/:id` revokes the app's tokens and
@@ -430,7 +430,7 @@ as Mastodon's page does not offer it. Revoking a single token at
 with `max_id` and `limit`: each attempt's method (`password`, `otp`,
 `webauthn`), whether it succeeded and why not, the address and the browser.
 
-These endpoints, and `/api/eunha/v1/sessions`, take only a token of eunha's
+These endpoints, and `/api/eunha/v1/sessions`, take only a token of Eunha's
 own web app or of an account page's session, as the two-factor endpoints do;
 another app's is refused with a 403 whatever its scopes.
 
@@ -504,7 +504,7 @@ There are two ways in, as on Mastodon:
     browser already on its way to an app's authorization page goes there
     instead. The profile step takes a display name, a bio, a picture and a
     header, and goes on to the home timeline. Mastodon's also asks whether the
-    profile is discoverable; eunha's accounts start so
+    profile is discoverable; Eunha's accounts start so
     (`discoverable-indexable-by-default`).
  -  `POST /auth`, which the sign-up page posts to (form-encoded or JSON, no
     token). The new user is signed in and sent to `/auth/setup`, Mastodon's
@@ -579,7 +579,7 @@ does, and also reads hyphens as underscores.
 Registrations closed with no invite good for use, or an IP block on signing
 up, refuse the sign-up with `403`, as `check_enabled_registrations` does.
 
-eunha used to keep sign-ups in a table of its own, `eunha.pending_signups`,
+Eunha used to keep sign-ups in a table of its own, `eunha.pending_signups`,
 until their link was followed. `eunha migrate` turns those still within their
 day into unconfirmed users before the migration that drops the table, keeping
 the token their mail carries, so the link they were sent still works; the rest
@@ -624,7 +624,7 @@ Changing the email address
 --------------------------
 
 Mastodon changes a member's address on its account settings form, Devise's
-`update_with_password` with `reconfirmable`; eunha serves the same at
+`update_with_password` with `reconfirmable`; Eunha serves the same at
 `PUT /api/eunha/v1/email` (`email`, `current_password`, a `write:accounts`
 token), and `GET` says what the address is and which one is waiting:
 
@@ -702,7 +702,7 @@ member not yet confirmed or approved is told instead how to fix their address
 and that the username becomes available again, as upstream's page does. The
 page is titled with the account's `username@domain`, and the username is read
 as Mastodon 4.7.3 reads it: surrounding spaces and one leading `@` are dropped,
-case does not matter, and the full `username@domain` will do. eunha's
+case does not matter, and the full `username@domain` will do. Eunha's
 `DELETE /api/v1/accounts` has no Mastodon counterpart and is recorded as a
 divergence.
 
@@ -741,7 +741,7 @@ settings offer none of these but “Protect your posts” (see
  -  `show_application` off hides the app a post was sent from from everyone
     but its author, as `show_application?` does.
  -  `chosen_languages` limits public timelines to those languages; an empty
-    list clears it. `locale` is the language eunha writes mail in; one that is
+    list clears it. `locale` is the language Eunha writes mail in; one that is
     not among Mastodon's interface locales is cleared.
  -  `time_zone` is the zone the times in mail are written in (see
     [Time zones](#time-zones)).
@@ -797,12 +797,12 @@ Boosts in timelines](#boosts-in-timelines)).
     turned off), shows reply, boost and favourite counts on posts in feeds.
     Mastodon has it only in its web client's initial state, so
     `GET /api/v1/preferences` does not carry it.
- -  `show_remote_reactions`, eunha's `web.show_remote_reactions` (on unless
+ -  `show_remote_reactions`, Eunha's `web.show_remote_reactions` (on unless
     turned off), draws other servers' custom emoji reactions; off, they are
     counted together under one star. See [emoji
     reactions](./reactions.md#in-the-web-client).
  -  `theme_color` is the member's palette, `web.theme_color`: one of
-    eunha's (`mint`, `lilac`, `ocean`, `rose`, `amber`), or null when none
+    Eunha's (`mint`, `lilac`, `ocean`, `rose`, `amber`), or null when none
     has been chosen and the site's is drawn. Mastodon's own colours are
     refused (`theme-color-palettes`).
  -  `reduce_motion` and `contrast` (`auto` or `high`) are the appearance
@@ -818,7 +818,7 @@ Boosts in timelines](#boosts-in-timelines)).
     `high` darkens secondary text and borders (lightens them in the dark
     theme). It mirrors both into the browser so the next load draws with them
     before the preferences arrive.
- -  `notification_emails` turns the mails eunha sends on or off: the
+ -  `notification_emails` turns the mails Eunha sends on or off: the
     notification emails `follow`, `follow_request`, `reblog`, `favourite`,
     `mention` and `quote` (see [Notification emails](#notification-emails)),
     and for staff `report`, `pending_account`, `trends`, `appeal`,
@@ -827,7 +827,7 @@ Boosts in timelines](#boosts-in-timelines)).
     online.
 
 `source[sensitive]` is kept under Mastodon's `default_sensitive` key in
-`users.settings`; eunha used to write `web.default_sensitive`, and before
+`users.settings`; Eunha used to write `web.default_sensitive`, and before
 that `sensitive`, `privacy`, `language` and `quote_policy` for the other
 posting defaults, which it still reads when Mastodon's key is missing.
 There is no page of posting defaults (`no-posting-defaults-page`), and
@@ -895,7 +895,7 @@ browser rather than the account: each browser keeps its own, and draws with
 them from first paint. Text size scales the page's root
 font size, so the whole layout grows with the text rather than being zoomed;
 corner roundness changes every rounded corner but leaves avatars and pills
-round. Both are eunha's own (`web-text-size-and-corners`).
+round. Both are Eunha's own (`web-text-size-and-corners`).
 
 The same section saves the colour palette, reduced motion and contrast to the
 account (`theme_color`, `reduce_motion` and `contrast` above), so they follow
@@ -1017,7 +1017,7 @@ Boosts in timelines
 
 A member's own posts and boosts join their home feed, unless
 `display_own_posts` and `display_own_boosts` say otherwise. Mastodon leaves
-boosts out unless `display_own_boosts` is turned on; eunha puts them in (the
+boosts out unless `display_own_boosts` is turned on; Eunha puts them in (the
 `own-boosts-in-home-feed` divergence). Changing either setting
 rebuilds what the feed holds of their own (`MultiMergeIntoOwnHomeWorker`).
 `GET /api/v1/timelines/home` takes `exclude_direct`, `exclude_reblogs`,
@@ -1085,7 +1085,7 @@ with it, which unmutes as above. Until that job has run the mute stands:
 nothing that reads mutes looks at `expires_at`, as nothing in Mastodon does.
 Re-muting queues a job for the new expiry, and the old one finds the mute
 unexpired and leaves it. Timed mutes that came without their job (a database
-from before eunha queued them, or one imported from Mastodon, whose jobs stayed
+from before Eunha queued them, or one imported from Mastodon, whose jobs stayed
 in its Sidekiq) are given one by migration 030 and by `eunha import-mastodon`.
 
 Unfollowing a hashtag takes its posts out of the home feed (`TagUnmergeWorker`),
@@ -1110,7 +1110,7 @@ as active and keeps filling a feed the vacuum then removes, as Mastodon's does.
 Each regeneration logs the entries a feed held `before` and after (`entries`),
 with the reason `RegenerationWorker` or `feeds build`.
 
-When a notification reaches a member, eunha mails it where Mastodon's
+When a notification reaches a member, Eunha mails it where Mastodon's
 `NotifyService#send_email!` would, written as `NotificationMailer` writes it:
 
  -  only a notification that was delivered, not one the member's notification
@@ -1156,7 +1156,7 @@ seconds go, except those the policy keeps — by default direct posts, pinned
 posts and posts the member favourited or bookmarked themselves, and as chosen
 polls, posts with media, and posts with at least `min_favs` favourites or
 `min_reblogs` boosts. Mastodon edits the policy on its web settings page
-(`/statuses_cleanup`), not through its REST API, and eunha's web client has no
+(`/statuses_cleanup`), not through its REST API, and Eunha's web client has no
 page for it yet; a policy saved by Mastodon on the same database is carried
 out all the same.
 
@@ -1198,7 +1198,7 @@ Time zones
 one of the friendly names in `ActiveSupport::TimeZone::MAPPING` (`Seoul`,
 `Eastern Time (US & Canada)`) or any IANA identifier (`Asia/Seoul`). As
 Mastodon's `User` normalizes it, a name Rails would not find is stored as no
-time zone at all, which reads as UTC. eunha carries the mapping as Mastodon
+time zone at all, which reads as UTC. Eunha carries the mapping as Mastodon
 4.7.1's Rails (8.1) has it, and the IANA zones through `chrono-tz`.
 
 `GET /api/eunha/v1/preferences/time_zones` lists the appearance page's

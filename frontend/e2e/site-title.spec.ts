@@ -7,7 +7,7 @@ test('the rail names the server, not the profile, before the instance loads', as
   await page.route(/\/@alice$/, async route => {
     const response = await route.fetch()
     const html = (await response.text())
-      .replace('<title>eunha</title>', '<title>Alice (@alice@example.invalid) - Example</title>')
+      .replace('<title>Eunha</title>', '<title>Alice (@alice@example.invalid) - Example</title>')
       .replace('</head>', '<meta name="application-name" content="Example" /></head>')
     await route.fulfill({ response, body: html })
   })

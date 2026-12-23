@@ -95,7 +95,7 @@ impl AppState {
         }
         if config.instance.authorized_fetch.is_some() {
             tracing::warn!(
-                "[instance] authorized_fetch is no longer read: eunha serves public documents \
+                "[instance] authorized_fetch is no longer read: Eunha serves public documents \
                  to unsigned fetches, and limited federation mode alone requires signatures; \
                  remove it"
             );

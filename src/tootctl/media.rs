@@ -158,7 +158,7 @@ pub async fn run(state: &AppState, command: Command) -> anyhow::Result<()> {
 /// `tootctl media refresh`, which eunha does not offer.
 pub fn refresh() -> anyhow::Result<()> {
     anyhow::bail!(
-        "eunha keeps no copies of remote media, so there is nothing to download again; \
+        "Eunha keeps no copies of remote media, so there is nothing to download again; \
          clients load it from the servers it came from"
     )
 }

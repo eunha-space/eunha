@@ -8,7 +8,7 @@ there reacts with the same emoji, and choosing your own takes it back; the
 smiley button beside **Favourite** opens the emoji picker to react with any
 other.
 
-Mastodon has reactions only for announcements, so this is eunha's own
+Mastodon has reactions only for announcements, so this is Eunha's own
 (`emoji-reactions` in the divergences).
 
 
@@ -23,7 +23,7 @@ back. The favourite count counts every reaction.
 
 So a server that knows nothing of reactions still sees something sensible: a
 Mastodon server receives a reaction as a favourite, and its members' favourites
-of an eunha post count among its favourites here, without an emoji.
+of an Eunha post count among its favourites here, without an emoji.
 
 The emoji is kept in `eunha.favourite_reactions`, beside the favourite in
 Mastodon's `favourites` table, and is removed with it.

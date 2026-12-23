@@ -56,7 +56,7 @@ export default function SoftwareUpdates() {
         <div className="space-y-3">
           <p className="text-muted-foreground text-sm">
             {t(
-              { id: 'eunha.admin.software_updates.implements', defaultMessage: 'eunha implements Mastodon {version}. These are the newer releases the update server announced; adopting one takes a new eunha build.' },
+              { id: 'eunha.admin.software_updates.implements', defaultMessage: 'Eunha implements Mastodon {version}. These are the newer releases the update server announced; adopting one takes a new Eunha build.' },
               { version: data.current_version },
             )}
           </p>

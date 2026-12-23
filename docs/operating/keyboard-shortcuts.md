@@ -110,7 +110,7 @@ Going to a page
 | **G U** | A profile: asks for a handle, then opens it |
 
 X's **G R** (mentions), **G L** (likes), **G F** (drafts) and **G G** have no
-page in eunha's web client to go to, so they do nothing.
+page in Eunha's web client to go to, so they do nothing.
 
 
 Why X's keys
@@ -121,5 +121,5 @@ keys mean something else there: **F** favourites, **B** boosts, **Q** quotes,
 **M** mentions the author, **O** opens a post, **E** opens its media, **X**
 shows a content warning's text, **T** translates, and **G** with a letter goes
 to Mastodon's own pages. Most people who come to the fediverse already have X's
-keys in their fingers, so eunha uses those. The decision is recorded as
+keys in their fingers, so Eunha uses those. The decision is recorded as
 `web-keyboard-shortcuts` in *divergences.toml*.

@@ -65,7 +65,7 @@ const og = `<style>
 </style>
 ${symbol}
 <div>
-  <h1>eunha</h1>
+  <h1>Eunha</h1>
   <p>Mastodon, reimplemented in Rust. <span class="u">100% schema compatible</span>, so it drops in on the database you already have.</p>
 </div>`;
 

@@ -909,6 +909,26 @@ async fn the_web_app_signs_in_without_being_asked_to_authorize() {
     };
     let first = web_app().await;
     assert_eq!(first, web_app().await);
+
+    // Made as `Eunha`; one made when it was `eunha` is renamed when next asked
+    // for, and one given another name keeps it.
+    for (named, becomes) in [("Eunha", "Eunha"), ("eunha", "Eunha"), ("Garden", "Garden")] {
+        if named != "Eunha" {
+            sqlx::query("UPDATE oauth_applications SET name = $2 WHERE uid = $1")
+                .bind(first["client_id"].as_str().unwrap())
+                .bind(named)
+                .execute(&ctx.db)
+                .await
+                .unwrap();
+        }
+        assert_eq!(first, web_app().await);
+        let name: String = sqlx::query_scalar("SELECT name FROM oauth_applications WHERE uid = $1")
+            .bind(first["client_id"].as_str().unwrap())
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap();
+        assert_eq!(name, becomes);
+    }
     assert!(first.get("client_secret").is_none());
     let client_id = first["client_id"].as_str().unwrap().to_owned();
     let callback = format!("https://{}/auth/callback", ctx.domain);
