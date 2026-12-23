@@ -79,6 +79,10 @@ openssl req -newkey rsa:2048 -nodes -subj "/CN=$EUNHA_DOMAIN" \
 openssl x509 -req -in "$WORK/leaf.csr" -days 2 \
   -CA "$WORK/ca.pem" -CAkey "$WORK/ca-key.pem" -CAcreateserial \
   -extfile "$WORK/leaf.cnf" -extensions ext -out "$WORK/eunha.pem" 2>/dev/null
+# openssl leaves a key to its owner alone, and the third server reads this one as
+# the Mastodon image's unprivileged user. On Linux a mount keeps the mode, so it
+# could not, and nobody could fetch its actors. The key is thrown away after.
+chmod 644 "$WORK/eunha-key.pem"
 
 # Both servers read `SSL_CERT_FILE`: Ruby because the image runs unprivileged and
 # cannot write its trust store, eunha because reqwest is rustls with native roots
