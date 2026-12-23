@@ -45,7 +45,6 @@ pub async fn attach(
     statuses: &mut [Status],
     viewer_id: Option<i64>,
 ) -> AppResult<()> {
-    let id_of = |id: &Option<String>| id.as_deref().and_then(|id| id.parse::<i64>().ok());
     let authors: HashMap<&str, &str> = statuses
         .iter()
         .filter(|s| s.reblog.is_none())
@@ -59,7 +58,10 @@ pub async fn attach(
         .filter_map(|(at, s)| {
             let parent = s.in_reply_to_id.as_deref()?;
             let continues = authors.get(parent) == Some(&s.account.id.as_str());
-            Some((at, id_of(&s.in_reply_to_id)?)).filter(|_| !continues)
+            if continues {
+                return None;
+            }
+            Some((at, parent.parse().ok()?))
         })
         .collect();
     if replies.is_empty() {
