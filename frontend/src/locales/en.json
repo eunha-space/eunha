@@ -915,7 +915,6 @@
   "eunha.compose.replying_to": "Replying to @{acct}",
   "eunha.compose.schedule": "Schedule",
   "eunha.compose.scheduled_for": "Scheduled for {time}.",
-  "eunha.compose.switch_language": "Switch post language to {language}?",
   "eunha.compose.uploading": "Uploading…",
   "eunha.compose.view_scheduled": "View",
   "eunha.compose.will_be_posted": "Will be posted {time}",

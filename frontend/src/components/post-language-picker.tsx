@@ -22,15 +22,11 @@ export function PostLanguagePicker({
   onChange,
   label = t({ id: 'eunha.post_language_picker.post_language', defaultMessage: 'Post language' }),
   disabled,
-  compact,
 }: {
   value: string
   onChange: (code: string) => void
   label?: string
   disabled?: boolean
-  // A phone's composer: the language's code beside the icon, as Mastodon's
-  // composer shows it, so the toolbar keeps to one row.
-  compact?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -76,15 +72,11 @@ export function PostLanguagePicker({
     <Popover open={open} onOpenChange={(next) => { setOpen(next); setQuery('') }}>
       <PopoverTrigger
         render={
-          compact
-            ? <Button type="button" size="sm" variant="ghost" className="px-1.5" disabled={disabled} aria-label={label} title={value ? postLanguageName(value) : label} />
-            : <Button type="button" size="sm" variant="outline" disabled={disabled} aria-label={label} />
+          <Button type="button" size="sm" variant="outline" disabled={disabled} aria-label={label} />
         }
       >
         <Languages />{' '}
-        {compact
-          ? value && <span className="uppercase">{value}</span>
-          : value ? postLanguageName(value) : label}
+        {value ? postLanguageName(value) : label}
       </PopoverTrigger>
       <PopoverContent aria-label={label} align="start">
         <Input aria-label={t({ id: 'eunha.post_language_picker.search_languages', defaultMessage: 'Search languages' })} placeholder={t({ id: 'compose.language.search', defaultMessage: 'Search languages…' })} value={query}

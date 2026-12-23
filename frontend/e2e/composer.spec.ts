@@ -451,13 +451,10 @@ test('post menus update hashtag follows, boost preferences and mutes', async ({ 
   await expect(page.getByRole('button', { name: 'Unfollow', exact: true })).toBeEnabled()
 })
 
-test('the composer suggests a language and publishes a poll with the selected language', async ({ page }) => {
+test('the composer publishes a poll in the account’s language, with no choice of another', async ({ page }) => {
   await signedIn(page)
   await page.route('**/api/v1/preferences', (route) =>
-    route.fulfill({ json: { 'posting:default:language': 'en' } }),
-  )
-  await page.route('**/api/eunha/v1/preferences/languages', (route) =>
-    route.fulfill({ json: [['en', 'English', 'English'], ['ko', 'Korean', '한국어']] }),
+    route.fulfill({ json: { 'posting:default:language': 'ko' } }),
   )
   let posted: Record<string, unknown> | null = null
   await page.route('**/api/v1/statuses', (route) => {
@@ -467,15 +464,11 @@ test('the composer suggests a language and publishes a poll with the selected la
 
   await page.goto('/')
   await page.getByRole('button', { name: 'New post', exact: true }).click()
-  const language = page.getByRole('button', { name: 'Post language', exact: true })
-  await expect(language).toHaveText('English')
-  await page.getByPlaceholder('What would you like to say?').fill('오늘은 서울의 날씨가 정말 좋네요. 여러분은 주말에 무엇을 하실 건가요?')
-  await expect(page.getByRole('button', { name: /Switch post language to Korean/ })).toBeVisible()
-  await expect(language).toHaveText('English')
-  await language.click()
-  await page.getByRole('textbox', { name: 'Search languages' }).fill('한국어')
-  await page.getByRole('button', { name: 'Korean · 한국어' }).click()
-  await expect(language).toHaveText('Korean')
+  await page.getByPlaceholder('What would you like to say?').fill('The weather in Seoul is lovely today. What are you all doing this weekend?')
+
+  // Neither a picker nor an offer to switch to what the text reads as.
+  await page.waitForTimeout(1000)
+  await expect(page.getByRole('button', { name: /post language/i })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Add a poll' }).click()
   await expect(page.getByRole('button', { name: 'Add media' })).toBeDisabled()
@@ -489,27 +482,10 @@ test('the composer suggests a language and publishes a poll with the selected la
   })
 })
 
-// There is no page of posting defaults: the composer keeps the language
-// it was last given, but never the audience.
-test('the composer keeps the language last used', async ({ page }) => {
+// There is no page of posting defaults, and the composer keeps nothing of the
+// last post: followers for one post is for that one alone.
+test('the composer does not keep the audience last used', async ({ page }) => {
   await signedIn(page)
-  // As on the server, a language kept is the default the next post is given.
-  let defaultLanguage = 'en'
-  await page.route('**/api/v1/preferences', (route) =>
-    route.fulfill({ json: { 'posting:default:language': defaultLanguage } }),
-  )
-  await page.route('**/api/eunha/v1/preferences/languages', (route) =>
-    route.fulfill({ json: [['en', 'English', 'English'], ['ko', 'Korean', '한국어']] }),
-  )
-  const kept: { default_language?: string }[] = []
-  await page.route('**/api/eunha/v1/preferences', (route) => {
-    if (route.request().method() === 'PATCH') {
-      const change = route.request().postDataJSON()
-      kept.push(change)
-      defaultLanguage = change.default_language ?? defaultLanguage
-    }
-    return route.fulfill({ json: { show_application: true, notification_emails: {} } })
-  })
   await page.route('**/api/v1/statuses', (route) =>
     route.fulfill({ json: { ...privateStatus, id: '9' } }))
 
@@ -523,21 +499,12 @@ test('the composer keeps the language last used', async ({ page }) => {
   const newPost = () => page.getByRole('button', { name: 'New post', exact: true }).click()
 
   await newPost()
-  await page.getByRole('button', { name: 'Post language', exact: true }).click()
-  await page.getByRole('button', { name: 'Korean · 한국어' }).click()
-  await publish('one')
-  await expect.poll(() => kept).toEqual([{ default_language: 'ko' }])
-
-  // Followers for one post is for that one alone.
-  await newPost()
   await audience(page).click()
   await page.getByLabel('Visibility').getByRole('menuitemradio', { name: 'Followers' }).click()
   await page.keyboard.press('Escape')
-  await publish('two')
+  expect(await publish('one')).toMatchObject({ visibility: 'private' })
   await newPost()
-  await expect(page.getByRole('button', { name: 'Post language', exact: true })).toHaveText('Korean')
-  expect(await publish('three')).toMatchObject({ visibility: 'public', language: 'ko' })
-  expect(kept).toHaveLength(1)
+  expect(await publish('two')).toMatchObject({ visibility: 'public' })
 })
 
 test('the character counter uses graphemes, the URL budget and the content warning', async ({ page }) => {

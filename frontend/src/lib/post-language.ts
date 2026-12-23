@@ -1,60 +1,6 @@
 import { extractUrlsWithIndices, Extractor } from '@agulbra/uts58'
 import { currentLocale, t } from '@/i18n.tsx'
 
-// Lande’s ISO 639-3 mapping follows Mastodon’s compose/util/language_detection.js.
-const languageCodes: Record<string, string> = {
-  afr: 'af', // Afrikaans
-  ara: 'ar', // Arabic
-  aze: 'az', // Azerbaijani
-  bel: 'be', // Belarusian
-  ben: 'bn', // Bengali
-  bul: 'bg', // Bulgarian
-  cat: 'ca', // Catalan
-  ces: 'cs', // Czech
-  ckb: 'ku', // Kurdish
-  cmn: 'zh', // Mandarin
-  dan: 'da', // Danish
-  deu: 'de', // German
-  ell: 'el', // Greek
-  eng: 'en', // English
-  est: 'et', // Estonian
-  eus: 'eu', // Basque
-  fin: 'fi', // Finnish
-  fra: 'fr', // French
-  hau: 'ha', // Hausa
-  heb: 'he', // Hebrew
-  hin: 'hi', // Hindi
-  hrv: 'hr', // Croatian
-  hun: 'hu', // Hungarian
-  hye: 'hy', // Armenian
-  ind: 'id', // Indonesian
-  isl: 'is', // Icelandic
-  ita: 'it', // Italian
-  jpn: 'ja', // Japanese
-  kat: 'ka', // Georgian
-  kaz: 'kk', // Kazakh
-  kor: 'ko', // Korean
-  lit: 'lt', // Lithuanian
-  mar: 'mr', // Marathi
-  mkd: 'mk', // Macedonian
-  nld: 'nl', // Dutch
-  nob: 'no', // Norwegian
-  pes: 'fa', // Persian
-  pol: 'pl', // Polish
-  por: 'pt', // Portuguese
-  ron: 'ro', // Romanian
-  run: 'rn', // Rundi
-  rus: 'ru', // Russian
-  slk: 'sk', // Slovak
-  spa: 'es', // Spanish
-  srp: 'sr', // Serbian
-  swe: 'sv', // Swedish
-  tgl: 'tl', // Tagalog
-  tur: 'tr', // Turkish
-  ukr: 'uk', // Ukrainian
-  vie: 'vi', // Vietnamese
-}
-
 export type PostLanguage = [code: string, name: string, nativeName: string]
 
 let languages: Promise<PostLanguage[]> | undefined
@@ -81,20 +27,12 @@ function replaceUrls(text: string, replacement: string) {
   return text
 }
 
-function replaceRemoteMentions(text: string, keepUsername: boolean) {
+function shortenRemoteMentions(text: string) {
   return text.replace(remoteMention, (mention, username: string, host: string) => {
     const domain = host.replace(/[.,;:!?)\]}'"`]+$/, '')
     if (!extractor.isPlausibleHost(domain)) return mention
-    return (keepUsername ? `@${username}` : '') + host.slice(domain.length)
+    return `@${username}` + host.slice(domain.length)
   })
-}
-
-export async function guessPostLanguage(text: string) {
-  const prose = replaceRemoteMentions(replaceUrls(text, ''), false).replace(/(?<![\p{L}\p{N}_])@[a-z0-9_]+(?:[.-]+[a-z0-9_]+)*/giu, '').trim()
-  if (prose.length <= 20) return
-  const { default: detect } = await import('lande')
-  const best = detect(prose)[0]
-  return best && best[1] > 0.8 ? languageCodes[best[0]] : undefined
 }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
@@ -104,7 +42,7 @@ export function countGraphemes(text: string) {
 }
 
 export function countPostCharacters(text: string, warning = '', urlLength = 23) {
-  const countable = text.trim() ? replaceRemoteMentions(replaceUrls(text, 'x'.repeat(urlLength)), true) : ''
+  const countable = text.trim() ? shortenRemoteMentions(replaceUrls(text, 'x'.repeat(urlLength))) : ''
   return countGraphemes(warning + countable)
 }
 

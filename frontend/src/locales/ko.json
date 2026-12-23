@@ -788,7 +788,6 @@
   "eunha.compose.replying_to": "@{acct} 님에게 답글",
   "eunha.compose.schedule": "예약",
   "eunha.compose.scheduled_for": "{time}에 게시되도록 예약했습니다.",
-  "eunha.compose.switch_language": "게시물 언어를 {language}로 바꿀까요?",
   "eunha.compose.uploading": "업로드하는 중…",
   "eunha.compose.view_scheduled": "보기",
   "eunha.compose.will_be_posted": "{time}에 게시됩니다",

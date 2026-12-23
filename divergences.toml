@@ -3949,16 +3949,18 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "no-posting-defaults-page"
 kind = "behaviour"
-summary = "The composer keeps its last language, in place of a page of defaults"
+summary = "The web client has no page of posting defaults, and its composer no language picker"
 mastodon = """
 A preferences page sets the default audience, quote policy, language and \
 sensitivity, and the composer starts each post at them."""
 eunha = """
-The web composer makes the language of a post the default for the next \
-(`default_language`). Protecting posts decides the default audience. The settings and their API are Mastodon's."""
+The web composer has no language picker and suggests no language: a post is \
+sent in the account's posting language, which is `default_language` if set, \
+else the interface language. Protecting posts decides the default audience. The settings and their API are Mastodon's."""
 why = """
-Each of these is already in the composer, so a page for them asked the same \
-thing twice. The audience is not taken from the last post, which would make a \
+The composer has the audience, and a page for it asked the same thing twice. \
+Most members post in one language, so the picker took room in every post, and \
+the guess from the text was not reliable enough to lean on. The audience is not taken from the last post, which would make a \
 post public because the one before it was."""
 evidence = "frontend/e2e/composer.spec.ts"
 since = "5.0.4"

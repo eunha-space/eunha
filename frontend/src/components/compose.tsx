@@ -16,13 +16,11 @@ import { getCachedInstance, getDefaultPostLanguage, getInstance, postStatus, sch
 import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Toggle } from '@/components/ui/toggle.tsx'
-import { updatePreferences } from '../security-api.ts'
 import { getDefaultVisibility, getMeAccount, getMeId, loadMe } from '../me.ts'
 import { useMentionAutocomplete } from '../hooks/use-mention-autocomplete.ts'
 import { useEmojiAutocomplete } from '../hooks/use-emoji-autocomplete.ts'
 import { insertShortcode, insertUnicodeEmoji } from '../hooks/use-custom-emojis.ts'
 import { useAnimatedImage } from '../hooks/use-animated-image.ts'
-import { useIsMobile } from '../hooks/use-mobile.ts'
 import { useReadingPreferences } from '../reading-preferences.ts'
 import { EmojiPicker, type PickedEmoji } from '@/components/emoji-picker.tsx'
 import type { AnyEmoji } from '@/lib/emoji-search.ts'
@@ -38,10 +36,9 @@ import { ComposeAudience } from '@/components/compose-audience.tsx'
 import { ComposeHints } from '@/components/compose-hints.tsx'
 import { cn, errorMessage } from '@/lib/utils.ts'
 
-import { PostLanguagePicker } from '@/components/post-language-picker.tsx'
 import { ComposeSchedule, scheduledTime, scheduleProblem } from '@/components/compose-schedule.tsx'
 import { ComposePoll, type PollDraft } from '@/components/compose-poll.tsx'
-import { countGraphemes, countPostCharacters, guessPostLanguage, postLanguageName } from '@/lib/post-language.ts'
+import { countGraphemes, countPostCharacters } from '@/lib/post-language.ts'
 import { t } from '@/i18n.tsx'
 import { fullAcct, handle } from '@/lib/handle.ts'
 
@@ -170,7 +167,6 @@ export function Compose({
   const [text, setText] = useState(initialText)
   const [caret, setCaret] = useState(initialText.length)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const isMobile = useIsMobile()
   // Puts the caret in the field at `at`. The focus is given at once, while
   // the tap that opened the composer is still being handled, as a phone
   // raises its keyboard only for a focus given then; the caret is placed a
@@ -213,11 +209,10 @@ export function Compose({
   const linkCard = useLinkCard(token, text, attachments.length === 0 && !uploading && !quoteOf)
   const warned = warningOpen && !!warning.trim()
 
-  const [defaultLanguage, setDefaultLanguage] = useState('')
-  const [languageOverride, setLanguageOverride] = useState<string>()
-  const [languageGuess, setLanguageGuess] = useState<string>()
+  // The account's default: the composer has no choice of language
+  // (`no-posting-defaults-page`).
+  const [language, setLanguage] = useState('')
   const [poll, setPoll] = useState<PollDraft>()
-  const language = languageOverride ?? defaultLanguage
   const limits = getCachedInstance()?.configuration?.statuses
   const postLength = countPostCharacters(text, warningOpen ? warning.trim() : '', limits?.charactersReservedPerUrl)
   const maxPostLength = limits?.maxCharacters ?? 500
@@ -225,21 +220,10 @@ export function Compose({
   useEffect(() => {
     let active = true
     getDefaultPostLanguage(token).then((value) => {
-      if (active) setDefaultLanguage(value ?? '')
+      if (active) setLanguage(value ?? '')
     }).catch(() => {})
     return () => { active = false }
   }, [token])
-
-  useEffect(() => {
-    let active = true
-    setLanguageGuess(undefined)
-    const timer = window.setTimeout(() => {
-      guessPostLanguage(text).then((guess) => {
-        if (active) setLanguageGuess(guess)
-      }).catch(() => {})
-    }, 500)
-    return () => { active = false; window.clearTimeout(timer) }
-  }, [text])
 
   const fileRef = useRef<HTMLInputElement>(null)
   const warningRef = useRef<HTMLInputElement>(null)
@@ -340,8 +324,8 @@ export function Compose({
       : messageTo ? `@${messageTo.acct} ` : initialText
     // A warning carried over from the quoted post is the seed, not a change.
     const seedWarning = quoteOf?.spoilerText ?? ''
-    onDraftChange?.(text !== seed || warning !== seedWarning || !!languageOverride || !!poll || attachments.length > 0 || uploading || busy)
-  }, [onDraftChange, text, warning, languageOverride, poll, attachments.length, uploading, busy, replyTo, messageTo, initialText, quoteOf?.spoilerText])
+    onDraftChange?.(text !== seed || warning !== seedWarning || !!poll || attachments.length > 0 || uploading || busy)
+  }, [onDraftChange, text, warning, poll, attachments.length, uploading, busy, replyTo, messageTo, initialText, quoteOf?.spoilerText])
 
   const onFiles = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
@@ -390,16 +374,6 @@ export function Compose({
   const canPost =
     ((warningOpen ? warning : '') + text).trim().length > 0 || attachments.length > 0
   const submittable = canPost && !uploading
-
-  // The next post starts at the language this one was given, and so does
-  // another device's or app's. The audience is not kept: a post made public
-  // once would make the next one public unasked.
-  const rememberLanguage = () => {
-    if (!languageOverride || languageOverride === defaultLanguage) return
-    setDefaultLanguage(languageOverride)
-    // The post is out whether or not this is kept.
-    updatePreferences(token, { default_language: languageOverride }).catch(() => {})
-  }
 
   // Turned on, the warning is what is typed next.
   const toggleWarning = (open: boolean) => {
@@ -451,8 +425,6 @@ export function Compose({
       setWarningOpen(false)
       setSensitive(undefined)
       setPoll(undefined)
-      rememberLanguage()
-      setLanguageOverride(undefined)
       setAttachments([])
       setScheduledAt('')
       if (scheduled) {
@@ -757,15 +729,6 @@ export function Compose({
 
         {poll && <ComposePoll poll={poll} onChange={setPoll} onRemove={() => setPoll(undefined)} />}
         <ComposeHints replyTo={replyTo} visibility={visibility} attachments={attachments} />
-        {languageGuess && language && languageGuess !== language && (
-          <Button type="button" size="sm" variant="ghost" className="self-start"
-            onClick={() => setLanguageOverride(languageGuess)}>
-            {t(
-              { id: 'eunha.compose.switch_language', defaultMessage: 'Switch post language to {language}?' },
-              { language: postLanguageName(languageGuess) },
-            )}
-          </Button>
-        )}
 
         {scheduledAt && (
           <p className="text-muted-foreground flex items-center gap-1 text-xs" data-testid="compose-scheduled">
@@ -806,7 +769,6 @@ export function Compose({
               onClick={() => setPoll({ options: ['', ''], expiresIn: 86400, multiple: false })}>
               <ChartBar />
             </Button>
-            <PostLanguagePicker value={language} onChange={setLanguageOverride} disabled={busy} compact={isMobile} />
             <ComposeSchedule value={scheduledAt} onChange={setScheduledAt} disabled={busy} />
             <Toggle
               pressed={warningOpen}
