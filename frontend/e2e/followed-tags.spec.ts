@@ -25,6 +25,11 @@ test('followed hashtags follow the server cursor and can be removed from the lis
     route.fulfill({ json: { ...tag('eunha'), following: false } }),
   )
 
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) => route.fulfill({ json: {
+    id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', avatar: '',
+    source: { privacy: 'public' },
+  } }))
+
   await page.goto('/')
   await page.getByRole('button', { name: 'Account menu' }).click()
   await page.getByRole('menuitem', { name: 'Hashtags' }).click()
