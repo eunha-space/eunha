@@ -79,10 +79,6 @@ export function PullToRefresh() {
   // Written to the element rather than rendered, so following the finger
   // costs no React render; styles.css makes a transform and opacity of it.
   const draw = () => {
-    // Noted before the circle is in the page to be drawn, as it is not yet on
-    // the pull's first move.
-    const pulling = stageRef.current === 'pulling'
-    if (pulling && window.scrollY < 0) bouncing.current = true
     const el = circle.current
     if (!el) return
     // Where the page bounces (an iPhone), the circle stays still where it
@@ -91,12 +87,11 @@ export function PullToRefresh() {
     // no more than 60 frames a second, so a circle moved by the finger would
     // trail the list. It shows as the list clears it. Where nothing bounces,
     // the circle itself comes down with the finger.
+    const pulling = stageRef.current === 'pulling'
+    if (pulling && window.scrollY < 0) bouncing.current = true
     if (bouncing.current) {
       el.style.setProperty('--pull', `${REST}px`)
-      // Hidden by the list as it springs back over it too (below).
-      const clear = pulling || stageRef.current === 'refreshing'
-        ? Math.min(1, Math.max(0, (-window.scrollY - CLEAR_FROM) / CLEAR_OVER))
-        : 1
+      const clear = pulling ? Math.min(1, Math.max(0, (-window.scrollY - CLEAR_FROM) / CLEAR_OVER)) : 1
       el.style.setProperty('--pull-clear', `${clear}`)
     } else {
       el.style.setProperty('--pull', `${pull.current}px`)
@@ -170,11 +165,7 @@ export function PullToRefresh() {
         start = null
         pull.current = REST
         refreshPage()
-        // Where the page bounced, no gap: opening one as the list springs
-        // back pushes it down again partway, a second bounce. The list
-        // springs back once, over the circle, and the header's bar shows
-        // the reload.
-        if (!bouncing.current) setGap(true)
+        setGap(true)
         go('refreshing')
       } else {
         leave()
@@ -191,18 +182,6 @@ export function PullToRefresh() {
       window.removeEventListener('touchcancel', leave)
     }
   }, [enabled])
-
-  // Where the page bounced, the circle fades as the list springs back over
-  // it, read every frame rather than from scroll events, which an iPhone may
-  // not send during the spring.
-  useEffect(() => {
-    if (stage !== 'refreshing' || !bouncing.current) return
-    let frame = requestAnimationFrame(function follow() {
-      draw()
-      if (window.scrollY < 0) frame = requestAnimationFrame(follow)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [stage])
 
   // Spins until the reload is in, and goes as the header's bar fades.
   useEffect(() => {
