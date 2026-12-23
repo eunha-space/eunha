@@ -83,9 +83,13 @@ test('the page keeps its bounce, and a refresh does not cut it short', async ({ 
     Object.defineProperty(window, 'scrollY', { get: () => -80 })
     window.scrollTo = (...args: unknown[]) => { calls.push(args) }
   })
+  const gap = (await page.locator('.pull-gap').boundingBox())!.height
   await pull(page, 200)
   await expect.poll(fetches).toBe(loaded + 1)
   expect(await page.evaluate(() => (window as unknown as { calls: unknown[] }).calls)).toEqual([])
+  // No gap opens for the circle: the list springs back once, on its own.
+  await page.waitForTimeout(400)
+  expect((await page.locator('.pull-gap').boundingBox())!.height).toBe(gap)
 })
 
 test('the circle follows the finger, and settles and leaves without a jump', async ({ page }) => {

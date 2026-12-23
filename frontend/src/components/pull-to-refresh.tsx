@@ -91,7 +91,10 @@ export function PullToRefresh() {
     if (pulling && window.scrollY < 0) bouncing.current = true
     if (bouncing.current) {
       el.style.setProperty('--pull', `${REST}px`)
-      const clear = pulling ? Math.min(1, Math.max(0, (-window.scrollY - CLEAR_FROM) / CLEAR_OVER)) : 1
+      // Hidden by the list as it springs back over it too (below).
+      const clear = pulling || stageRef.current === 'refreshing'
+        ? Math.min(1, Math.max(0, (-window.scrollY - CLEAR_FROM) / CLEAR_OVER))
+        : 1
       el.style.setProperty('--pull-clear', `${clear}`)
     } else {
       el.style.setProperty('--pull', `${pull.current}px`)
@@ -165,7 +168,11 @@ export function PullToRefresh() {
         start = null
         pull.current = REST
         refreshPage()
-        setGap(true)
+        // Where the page bounced, no gap: opening one as the list springs
+        // back pushes it down again partway, a second bounce. The list
+        // springs back once, over the circle, and the header's bar shows
+        // the reload.
+        if (!bouncing.current) setGap(true)
         go('refreshing')
       } else {
         leave()
@@ -182,6 +189,18 @@ export function PullToRefresh() {
       window.removeEventListener('touchcancel', leave)
     }
   }, [enabled])
+
+  // Where the page bounced, the circle fades as the list springs back over
+  // it, read every frame rather than from scroll events, which an iPhone may
+  // not send during the spring.
+  useEffect(() => {
+    if (stage !== 'refreshing' || !bouncing.current) return
+    let frame = requestAnimationFrame(function follow() {
+      draw()
+      if (window.scrollY < 0) frame = requestAnimationFrame(follow)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [stage])
 
   // Spins until the reload is in, and goes as the header's bar fades.
   useEffect(() => {
