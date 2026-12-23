@@ -339,26 +339,26 @@ instead (see *divergences.toml*).
 Multiple accounts in the web client
 -----------------------------------
 
-The account menu in the desktop sidebar, and the accounts that
-the button beside the member's name opens in the mobile drawer, list, under
-**Switch account**, the other accounts signed in on this instance in this
-browser. Choose **Add account** to sign in through OAuth without removing the
-current account, then choose an account in the menu to switch to it.
-Adding one first signs the browser out of the account pages, whose session
-would otherwise only be offered for authorization again, and continues to the
-authorization page with `force_login=true`, which asks for the other account's
-email and password. Signing out there ends only that cookie session; the tokens
-saved in the switcher stay. Signing in again to the same account replaces its
-saved token. Only completed OAuth logins are saved in the switcher.
-**Sign out of all accounts**, offered while more than one account is saved,
-signs each of them out as signing out signs out one, and leaves the browser
-signed in to none. Either way of signing out asks for confirmation first. If a
-password reset revokes the saved token, search offers **Sign in again**.
-Completing OAuth from there returns to the same search. Legacy `eunha:token`
-logins are no longer read or migrated; sign in again. Tokens live only in
-`eunha:accounts`, and `eunha:active-account` selects the account used for API
-requests. **Sign out** in the menu names the current account, and signs out
-only that one.
+The account menu in the desktop sidebar, and the accounts that the member's
+name at the top of the mobile drawer opens (the whole of it is one button),
+list the account in use first, ticked, and under it the other accounts signed
+in on this instance in this browser. Choose **Add account** to sign in through
+OAuth without removing the current account, then choose an account in the menu
+to switch to it. Adding one first signs the browser out of the account pages,
+whose session would otherwise only be offered for authorization again, and
+continues to the authorization page with `force_login=true`, which asks for
+the other account's email and password. Signing out there ends only that
+cookie session; the tokens saved in the switcher stay. Signing in again to the
+same account replaces its saved token. Only completed OAuth logins are saved
+in the switcher. **Sign out of all accounts**, offered while more than one
+account is saved, signs each of them out as signing out signs out one, and
+leaves the browser signed in to none. Either way of signing out asks for
+confirmation first. If a password reset revokes the saved token, search offers
+**Sign in again**. Completing OAuth from there returns to the same search.
+Legacy `eunha:token` logins are no longer read or migrated; sign in again.
+Tokens live only in `eunha:accounts`, and `eunha:active-account` selects the
+account used for API requests. **Sign out** in the menu names the current
+account, and signs out only that one.
 
 Accounts and their OAuth tokens are kept in this browser's local storage, scoped
 to the instance's origin. Switching reloads the home page and clears the

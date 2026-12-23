@@ -4,7 +4,9 @@ import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
 import { refreshPage } from '@/lib/refresh.ts'
 import {
   Bell,
+  Check,
   ChevronDown,
+  ChevronsUpDown,
   Bookmark,
   Clock,
   ExternalLink,
@@ -55,7 +57,6 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
@@ -635,34 +636,57 @@ function SignOutConfirm({ account }: { account: MeAccount | null }) {
   )
 }
 
-// The other accounts saved in this browser, to switch to. The current one is
-// left out: the card the menu grows from already shows it.
+// One account as the menus list them: avatar, name and `@username`. Every
+// account there is of this server, so the domain is left off.
+function AccountLabel({ account, size }: { account: MeAccount; size: string }) {
+  return (
+    <>
+      <Avatar className={size} aria-hidden>
+        <AvatarImage src={account.avatarStatic ?? account.avatar} alt="" />
+        <AvatarFallback className="text-[11px]">{account.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
+      </Avatar>
+      <span className="min-w-0 flex-1 truncate">
+        <DisplayName
+          account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
+          className="font-semibold"
+        />{' '}
+        <span className="text-muted-foreground">@{account.acct}</span>
+      </span>
+    </>
+  )
+}
+
+// The account in use, at the head of the accounts and ticked. It is not a
+// button: the menu is already about it, and its profile is a row of its own.
+function CurrentAccount({ account, className }: { account: MeAccount; className?: string }) {
+  return (
+    <div className={cn('current-account flex items-center gap-2.5', className)} aria-current="true">
+      <AccountLabel account={account} size="size-7" />
+      <Check className="text-primary size-4.5 shrink-0" strokeWidth={2.5} aria-hidden />
+    </div>
+  )
+}
+
+// The other accounts saved in this browser, to switch to, under the one in
+// use.
 function OtherAccounts({ current }: { current: string }) {
+  const intl = useIntl()
   const others = getSavedAccounts().filter((saved) => saved.account.id !== current)
   if (others.length === 0) return null
   return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel>
-        <FormattedMessage {...messages.switchAccount} />
-      </DropdownMenuLabel>
+    <DropdownMenuGroup aria-label={intl.formatMessage(messages.switchAccount)}>
       {others.map(({ account }) => (
         <DropdownMenuItem key={account.id} onClick={() => switchAccount(account.id)}>
-          <Avatar className="size-5" aria-hidden>
-            <AvatarImage src={account.avatarStatic ?? account.avatar} alt="" />
-            <AvatarFallback className="text-[10px]">
-              {account.displayName.slice(0, 1).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-          <span className="truncate">@{account.acct}</span>
+          <AccountLabel account={account} size="size-7" />
         </DropdownMenuItem>
       ))}
     </DropdownMenuGroup>
   )
 }
 
-// The account menu, which the rail's card and the drawer's profile header
-// both open. It is headed by who you are. Every account in it is of this
-// server, so it shows them as `@username`, without the domain.
+// The account menu that the rail's card opens. The accounts lead, the one in
+// use ticked, as the drawer's accounts do; then what is the member's own, and
+// signing out last.
 function AccountMenuItems({
   account,
   onNavigate,
@@ -673,13 +697,12 @@ function AccountMenuItems({
   const intl = useIntl()
   return (
     <>
-      <div className="account-menu-header mb-1.5 border-b px-2 pt-1.5 pb-2.5">
-        <DisplayName
-          account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
-          className="block truncate text-sm font-semibold"
-        />
-        <span className="text-muted-foreground block truncate text-xs leading-snug">@{account.acct}</span>
-      </div>
+      <CurrentAccount account={account} className="px-2 py-1.5 text-sm" />
+      <OtherAccounts current={account.id} />
+      <DropdownMenuItem onClick={() => beginLogin(true).catch(() => toast.error(intl.formatMessage(messages.signInFailed)))}>
+        <Plus /> <FormattedMessage {...messages.addAccount} />
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
       <DropdownMenuItem render={<Link to={`/@${account.acct}`} onClick={onNavigate} />}>
         <CircleUser /> <FormattedMessage {...messages.profile} />
       </DropdownMenuItem>
@@ -689,11 +712,6 @@ function AccountMenuItems({
       {/* The theme and the language are not here: they stand above the
           card that opens this menu, signed in or not (`Preferences`). */}
       <InstallMenuItem />
-      <DropdownMenuSeparator />
-      <OtherAccounts current={account.id} />
-      <DropdownMenuItem onClick={() => beginLogin(true).catch(() => toast.error(intl.formatMessage(messages.signInFailed)))}>
-        <Plus /> <FormattedMessage {...messages.addAccount} />
-      </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem variant="destructive" onClick={() => requestSignOut('one')}>
         <LogOut />
@@ -714,8 +732,9 @@ function AccountMenuItems({
 }
 
 // The signed-in person at the foot of the rail, as a pill like the rail's
-// rows: avatar, name and `@username`. The whole card is the menu's button,
-// and the menu floats above it.
+// rows: avatar, name and `@username`, and up and down arrows that say it
+// opens a menu. The whole card is the menu's button, and the menu floats
+// above it.
 function AccountCard({
   account,
   onNavigate,
@@ -752,6 +771,7 @@ function AccountCard({
           />
           <span className="text-muted-foreground block truncate text-[0.8125rem]">@{username}</span>
         </span>
+        <ChevronsUpDown className="text-muted-foreground size-4.5 shrink-0" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" sideOffset={6} className="account-menu min-w-56">
         <AccountMenuItems account={account} onNavigate={onNavigate} />
@@ -760,18 +780,17 @@ function AccountCard({
   )
 }
 
-// The top of the drawer: who you are, which leads to the profile, and a
-// button that opens the accounts under it. `@username` alone, as the rail's
-// card shows it.
+// The top of the drawer: who you are, as one wide button that opens the
+// accounts under it. The whole of it answers a tap, not a small arrow beside
+// a link: the profile has a place of its own in the tab bar. `@username`
+// alone, as the rail's card shows it.
 function DrawerProfile({
   account,
   accountsOpen,
-  onNavigate,
   onToggleAccounts,
 }: {
   account: MeAccount
   accountsOpen: boolean
-  onNavigate: () => void
   onToggleAccounts: () => void
 }) {
   const intl = useIntl()
@@ -779,9 +798,16 @@ function DrawerProfile({
     account.avatarStatic === undefined ? null : account.avatar,
     account.avatarStatic,
   )
+  const username = account.acct.split('@')[0]
   return (
-    <div className="flex items-center gap-2 px-2 pt-2 pb-1">
-      <Link to={`/@${account.acct}`} onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-3 no-underline">
+    <div className="px-1 pt-1">
+      <Button
+        variant="ghost"
+        className="drawer-profile aria-expanded:bg-sidebar-accent h-auto min-h-16 w-full justify-start gap-3 rounded-xl py-2 pr-3 pl-2 text-left font-normal whitespace-normal"
+        onClick={onToggleAccounts}
+        aria-expanded={accountsOpen}
+        aria-label={intl.formatMessage(messages.accountMenu)}
+      >
         <Avatar className="size-12" {...avatar.hover}>
           <AvatarImage src={avatar.src} alt="" />
           <AvatarFallback>{account.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
@@ -791,25 +817,19 @@ function DrawerProfile({
             account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
             className="block truncate text-[1.0625rem] font-semibold"
           />
-          <span className="text-muted-foreground block truncate text-sm leading-snug">@{account.acct}</span>
+          <span className="text-muted-foreground block truncate text-sm leading-snug">@{username}</span>
         </span>
-      </Link>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-10 shrink-0 rounded-full"
-        onClick={onToggleAccounts}
-        aria-expanded={accountsOpen}
-        aria-label={intl.formatMessage(messages.accountMenu)}
-      >
-        <ChevronDown className={cn('size-5 transition-transform motion-reduce:transition-none', accountsOpen && 'rotate-180')} />
+        <ChevronDown
+          aria-hidden
+          className={cn('text-muted-foreground size-5! shrink-0 transition-transform motion-reduce:transition-none', accountsOpen && 'rotate-180')}
+        />
       </Button>
     </div>
   )
 }
 
-// The accounts, opened in the drawer itself over its places: the others to
-// switch to, adding one, and signing out, and nothing the drawer has
+// The accounts, opened in the drawer itself over its places: the one in use,
+// ticked, the others to switch to, adding one, and signing out, and nothing the drawer has
 // elsewhere. They scroll with the places, so that many accounts on a short
 // phone stay in reach.
 function DrawerAccounts({
@@ -832,16 +852,14 @@ function DrawerAccounts({
   return (
     <div ref={ref} role="group" aria-label={t(messages.accountMenu)} className="bg-muted/50 border-b">
       <SidebarGroup className="py-1">
-        {others.length > 0 && <SidebarGroupLabel>{t(messages.switchAccount)}</SidebarGroupLabel>}
         <SidebarMenu>
+          <SidebarMenuItem>
+            <CurrentAccount account={account} className="h-12 gap-4 px-3 text-base" />
+          </SidebarMenuItem>
           {others.map(({ account: other }) => (
             <SidebarMenuItem key={other.id}>
-              <SidebarMenuButton className={drawerRow} onClick={() => switchAccount(other.id)}>
-                <Avatar className="size-5" aria-hidden>
-                  <AvatarImage src={other.avatarStatic ?? other.avatar} alt="" />
-                  <AvatarFallback className="text-[10px]">{other.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
-                </Avatar>
-                <span className="truncate">@{other.acct}</span>
+              <SidebarMenuButton className={cn(drawerRow, 'h-12')} onClick={() => switchAccount(other.id)}>
+                <AccountLabel account={other} size="size-7" />
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
@@ -1215,7 +1233,6 @@ function MobileDrawer({
           <DrawerProfile
             account={account}
             accountsOpen={accountsOpen}
-            onNavigate={close}
             onToggleAccounts={() => setAccountsOpen((open) => !open)}
           />
         ) : (

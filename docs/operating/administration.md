@@ -261,9 +261,13 @@ anywhere but its links, buttons and media opens it, as a click does in
 Mastodon's web client.
 
 On a wider screen the account card at the foot of the sidebar shows the
-member's avatar, name and `@username`. The account menu it opens, and the
-accounts in the phone's drawer, show `@username` too, since every account
-there is this server's.
+member's avatar, name and `@username`, with up and down arrows; the whole
+card opens the account menu. At the top of the phone's drawer the member's
+avatar and name are likewise one wide button, which opens the accounts in the
+drawer. Both list the accounts by name and `@username`, since every account
+there is this server's, with the one in use first and ticked. The menu then
+offers the profile, Settings and Install app, which the phone has in its tab
+bar and the drawer's rows.
 
 The theme switch (Light, Dark, System) and the language button, which names
 the language the interface is in, stand at the foot of the sidebar, above

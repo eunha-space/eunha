@@ -227,12 +227,18 @@ test.describe('the phone navigation', () => {
     await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
     const top = drawer.locator('[data-slot="sidebar-header"]')
-    await expect(top.getByRole('link', { name: /Alice/ })).toHaveAttribute('href', '/@alice')
-    // `@username`, as the rail's card shows it; the full handle is
-    // there while the accounts are open.
+    // The member, as one wide button that opens the accounts: no small
+    // arrow beside a link to the profile, which the tab bar has.
+    const member = top.getByRole('button', { name: 'Account menu' })
+    await expect(member).toContainText('Alice')
+    await expect(top.getByRole('link')).toHaveCount(0)
+    const box = (await member.boundingBox())!
+    const drawerBox = (await drawer.boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(64)
+    expect(box.width).toBeGreaterThan(drawerBox.width - 24)
+    // `@username`, as the rail's card shows it.
     await expect(top).toContainText('@alice')
     await expect(top).not.toContainText('@alice@')
-    await expect(top.getByRole('button', { name: 'Account menu' })).toBeVisible()
     const foot = drawer.locator('[data-slot="sidebar-footer"]')
     await expect(foot).toContainText('Community')
     await expect(foot.getByRole('link', { name: 'About' })).toBeVisible()
@@ -284,8 +290,10 @@ test.describe('the phone navigation', () => {
     await expect(drawer).toContainText('@alice')
     await expect(drawer).not.toContainText('@community.example')
     const accounts = drawer.getByRole('group', { name: 'Account menu' })
+    // The account in use leads, ticked, then the others to switch to.
+    await expect(accounts.locator('.current-account')).toContainText('Alice @alice')
     await expect(accounts.getByRole('button')).toHaveText([
-      /@dal/, 'Add account', 'Sign out', 'Sign out of all accounts',
+      'Dal @dal', 'Add account', 'Sign out', 'Sign out of all accounts',
     ])
     await expect(accounts.getByRole('link')).toHaveCount(0)
     // The places are still there, once each.
@@ -417,8 +425,8 @@ test.describe('the desktop account card', () => {
     expect((await tabs.boundingBox())!.y).toBeLessThan(1)
 
     await card.click()
-    const header = page.locator('.account-menu-header')
-    await expect(header).toContainText('@alice')
+    const current = page.locator('.account-menu .current-account')
+    await expect(current).toContainText('@alice')
     await expect(page.locator('.account-menu')).not.toContainText('a-rather-long-community.example')
   })
 })
