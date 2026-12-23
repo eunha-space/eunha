@@ -272,3 +272,22 @@ test('the picker offers Unicode emoji by category, searches them, and remembers 
   await frequent.getByRole('button', { name: /^🎉 / }).click()
   await expect(field).toHaveValue('🎉 🎉 ')
 })
+
+test('the picker has its emoji before it is first opened, and draws every category', async ({ page }) => {
+  await stubMedia(page)
+  await signIn(page, false)
+  await page.route('**/api/v1/custom_emojis', (r) => r.fulfill({ json: [blob] }))
+  await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/announcements**', (r) => r.fulfill({ json: [] }))
+  // The Unicode emoji are a chunk of their own (the JSON file itself under
+  // `vite dev`).
+  const unicodeData = page.waitForRequest(/\/compact(-[\w-]+\.js|\.json)\b/)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  // Fetched once the page is idle, before the picker is opened.
+  await unicodeData
+  await page.getByRole('button', { name: 'Insert emoji' }).click()
+  await expect(page.getByRole('region', { name: 'People' }).getByRole('button').first()).toBeVisible()
+  // The categories further down are drawn a moment later.
+  await expect(page.getByRole('region', { name: 'Flags' }).getByRole('button', { name: /^🇰🇷 / })).toBeAttached()
+})

@@ -8,7 +8,8 @@ import { getCustomEmojis } from '../api.ts'
 let request: Promise<mastodon.v1.CustomEmoji[]> | null = null
 let loaded: mastodon.v1.CustomEmoji[] | null = null
 
-function load(): Promise<mastodon.v1.CustomEmoji[]> {
+/** The server's custom emoji for the picker, asked for at most once at a time. */
+export function loadCustomEmojis(): Promise<mastodon.v1.CustomEmoji[]> {
   request ??= getCustomEmojis()
     .then((emojis) => {
       loaded = emojis.filter((e) => e.visibleInPicker !== false)
@@ -28,7 +29,7 @@ export function useCustomEmojis(enabled = true): mastodon.v1.CustomEmoji[] {
   useEffect(() => {
     if (!enabled || loaded) return
     let live = true
-    void load().then((list) => {
+    void loadCustomEmojis().then((list) => {
       if (live) setEmojis(list)
     })
     return () => {

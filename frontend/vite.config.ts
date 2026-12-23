@@ -36,13 +36,29 @@ function remoteInteractionHelper(): Plugin {
   }
 }
 
+// The emoji picker offers no skin tones, so the skin tone variants, half of
+// emojibase's compact data, are left out of the chunk the picker fetches.
+function emojiDataWithoutSkins(): Plugin {
+  return {
+    name: 'eunha-emoji-data-without-skins',
+    // Before Vite's own JSON plugin turns the file into a module.
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/emojibase-data\/en\/compact\.json$/.test(id.split('?')[0])) return null
+      const emojis = JSON.parse(code) as Record<string, unknown>[]
+      for (const emoji of emojis) delete emoji.skins
+      return { code: JSON.stringify(emojis), map: null }
+    },
+  }
+}
+
 // The Rust server (axum) serves the built SPA from `frontend/dist`. In dev we
 // proxy the C2S API and OAuth endpoints to the running eunha server on :3000.
 export default defineConfig({
   define: {
     __COMMIT_HASH__: JSON.stringify(commitHash()),
   },
-  plugins: [react(), tailwindcss(), remoteInteractionHelper()],
+  plugins: [react(), tailwindcss(), remoteInteractionHelper(), emojiDataWithoutSkins()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

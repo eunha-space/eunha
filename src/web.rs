@@ -108,7 +108,11 @@ pub async fn serve(state: AppState, uri: Uri) -> Response {
             let mime = mime_guess::from_path(path)
                 .first_or_octet_stream()
                 .to_string();
-            return ([(header::CONTENT_TYPE, mime)], bytes).into_response();
+            let response = ([(header::CONTENT_TYPE, mime)], bytes).into_response();
+            return match asset_cache_control(path) {
+                Some(value) => with_cache(response, value),
+                None => response,
+            };
         }
     }
 
@@ -844,6 +848,17 @@ fn with_status(mut response: Response, status: StatusCode) -> Response {
     response
 }
 
+/// How long a browser may keep a file of the built SPA. Vite names every
+/// file it writes under *assets/* by a hash of its contents, so one there
+/// never changes and is kept for a year without asking again, as Mastodon's
+/// packs are. Without this a browser fetched the whole app, and the emoji
+/// picker's data with it, again on every visit. Anything else (*index.html*,
+/// the icons, *push-worker.js*) keeps no lifetime of its own.
+fn asset_cache_control(path: &str) -> Option<&'static str> {
+    path.starts_with("assets/")
+        .then_some("public, max-age=31536000, immutable")
+}
+
 fn with_cache(mut response: Response, value: &'static str) -> Response {
     response
         .headers_mut()
@@ -923,6 +938,18 @@ mod tests {
         assert!(html.contains(r#"href="https://media.example/favicon/32.png?a&amp;b""#));
         assert!(html.contains(r#"href="https://media.example/app_icon/1024.png""#));
         assert!(html.find("app_icon/1024").unwrap() < html.find("<title>").unwrap());
+    }
+
+    /// Only the hashed build output is kept for good.
+    #[test]
+    fn hashed_assets_are_kept_for_a_year() {
+        assert_eq!(
+            super::asset_cache_control("assets/index-B2x9kQ1a.js"),
+            Some("public, max-age=31536000, immutable")
+        );
+        for path in ["index.html", "push-worker.js", "icons/favicon-16x16.png"] {
+            assert_eq!(super::asset_cache_control(path), None, "{path}");
+        }
     }
 
     #[test]
