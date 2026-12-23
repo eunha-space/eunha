@@ -59,7 +59,12 @@ export function LanguageButton({ className }: { className?: string }) {
           <Button
             variant="outline"
             size="sm"
-            className={cn('h-8 justify-start gap-1.5 rounded-lg px-2.5 text-xs font-normal', className)}
+            className={cn(
+              // Drawn as the theme pill beside it is: its border, and no fill
+              // of its own, so the two read as one pair over any ground.
+              'h-8 justify-start gap-1.5 rounded-lg bg-transparent px-2.5 text-xs font-normal dark:border-border dark:bg-transparent',
+              className,
+            )}
             aria-label={intl.formatMessage(messages.language)}
             title={intl.formatMessage(messages.language)}
           />

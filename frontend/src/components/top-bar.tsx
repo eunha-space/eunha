@@ -935,7 +935,9 @@ function Preferences({ className }: { className?: string }) {
   return (
     <div className={cn('preferences flex items-center gap-2', className)}>
       <ModeToggle />
-      <LanguageButton className="min-w-0 flex-1" />
+      {/* As wide as its name, not stretched to fill the row: a wide box
+          beside the pill read as a field rather than a button. */}
+      <LanguageButton className="min-w-0" />
     </div>
   )
 }
