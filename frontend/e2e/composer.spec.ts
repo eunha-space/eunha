@@ -260,10 +260,14 @@ test('the composer posts its content warning and sensitivity', async ({ page }) 
   // Marking media sensitive is offered once there is some.
   const sensitive = page.getByRole('checkbox', { name: 'Mark media as sensitive' })
   await expect(sensitive).toHaveCount(0)
-  await page.route('**/api/v2/media', (route) => route.fulfill({ json: {
+  const media = {
     id: 'm1', type: 'image', url: 'https://example.invalid/m1.png', preview_url: 'https://example.invalid/m1.png',
     remote_url: null, meta: null, description: null, blurhash: null,
-  } }))
+  }
+  await page.route('**/api/v2/media', (route) => route.fulfill({ json: media }))
+  // masto.js asks after an upload whether it is processed, and only then
+  // hands the attachment to the composer.
+  await page.route('**/api/v1/media/m1', (route) => route.fulfill({ json: media }))
   await page.locator('input[type=file]').setInputFiles({ name: 'm1.png', mimeType: 'image/png', buffer: Buffer.from('png') })
   await sensitive.click()
   await page.getByRole('button', { name: 'Publish' }).click()
@@ -489,16 +493,20 @@ test('the composer suggests a language and publishes a poll with the selected la
 // it was last given, but never the audience.
 test('the composer keeps the language last used', async ({ page }) => {
   await signedIn(page)
+  // As on the server, a language kept is the default the next post is given.
+  let defaultLanguage = 'en'
   await page.route('**/api/v1/preferences', (route) =>
-    route.fulfill({ json: { 'posting:default:language': 'en' } }),
+    route.fulfill({ json: { 'posting:default:language': defaultLanguage } }),
   )
   await page.route('**/api/eunha/v1/preferences/languages', (route) =>
     route.fulfill({ json: [['en', 'English', 'English'], ['ko', 'Korean', '한국어']] }),
   )
-  const kept: unknown[] = []
+  const kept: { default_language?: string }[] = []
   await page.route('**/api/eunha/v1/preferences', (route) => {
     if (route.request().method() === 'PATCH') {
-      kept.push(route.request().postDataJSON())
+      const change = route.request().postDataJSON()
+      kept.push(change)
+      defaultLanguage = change.default_language ?? defaultLanguage
     }
     return route.fulfill({ json: { show_application: true, notification_emails: {} } })
   })
@@ -527,6 +535,7 @@ test('the composer keeps the language last used', async ({ page }) => {
   await page.keyboard.press('Escape')
   await publish('two')
   await newPost()
+  await expect(page.getByRole('button', { name: 'Post language', exact: true })).toHaveText('Korean')
   expect(await publish('three')).toMatchObject({ visibility: 'public', language: 'ko' })
   expect(kept).toHaveLength(1)
 })
