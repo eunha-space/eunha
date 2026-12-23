@@ -780,8 +780,9 @@ Followed hashtags
    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 The web client's *Hashtags* page, `/followed_tags`, lists the tags a member
-follows. The command palette goes to it. Each tag links to its timeline and can be unfollowed from the list.
-The list follows the pagination links from `GET /api/v1/followed_tags`.
+follows. The command palette goes to it. Each tag links to its timeline and can
+be unfollowed from the list. The list follows the pagination links from
+`GET /api/v1/followed_tags`.
 
 Boosts in timelines](#boosts-in-timelines)).
 

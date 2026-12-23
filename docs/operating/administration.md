@@ -215,13 +215,13 @@ and followed hashtags by name, at every window size, and is left out for a
 member who has neither; the open feed's row is square where the places above
 have a pill. Lists and Hashtags, the pages that manage them, have no links
 there: the command palette lists both, **G I** opens Lists, and a list's own
-page leads back to Lists. Search is a round button beside the server's name. No rules divide the
-sidebar and there is no More menu: its parts are told apart by space. What is
-the server's rather than the member's, About, Invite people while there are
-invites to give and Administration for staff, is in the account menu that the
-card at the foot opens, under Settings and Install app. A window too short
-for all of it scrolls the sidebar, with the theme, the language and the
-account kept at its foot. Signed out, it lists This server, Other servers,
+page leads back to Lists. Search is a round button beside the server's name. No
+rules divide the sidebar and there is no More menu: its parts are told apart by
+space. What is the server's rather than the member's, About, Invite people
+while there are invites to give and Administration for staff, is in the account
+menu that the card at the foot opens, under Settings and Install app. A window
+too short for all of it scrolls the sidebar, with the theme, the language and
+the account kept at its foot. Signed out, it lists This server, Other servers,
 Explore and About.
 
 On a phone the top bar has the member's avatar on the left, which opens the
