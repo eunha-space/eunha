@@ -43,9 +43,6 @@ test('signed in, the rail keeps the theme and language in sight and saves the la
   // Above the account card rather than in its menu.
   const button = rail.getByRole('button', { name: 'Language' })
   await expect(button).toHaveText('English')
-  await rail.getByRole('button', { name: 'Account menu' }).click()
-  await expect(page.locator('.account-menu').getByText('Language')).toHaveCount(0)
-  await page.keyboard.press('Escape')
 
   await button.click()
   await page.getByRole('menuitemradio', { name: '한국어' }).click()
@@ -62,6 +59,13 @@ test('signed in, the rail keeps the theme and language in sight and saves the la
   // A reload paints in it straight away, before the preferences answer.
   await page.reload()
   await expect(rail.getByRole('link', { name: '홈' })).toBeVisible()
+
+  // The account menu carries neither of them.
+  await rail.getByRole('button', { name: '계정 메뉴' }).click()
+  const menu = page.locator('.account-menu')
+  await expect(menu.getByRole('menuitem').first()).toBeVisible()
+  await expect(menu).not.toContainText('언어')
+  await expect(menu.getByRole('group', { name: '테마' })).toHaveCount(0)
 })
 
 test("the account's language wins over the browser's", async ({ page }) => {
