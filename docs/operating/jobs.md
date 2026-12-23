@@ -125,8 +125,9 @@ Deliveries
 
 ActivityPub deliveries have a queue of their own, `eunha.ojak_queue`, run by
 the `[workers] delivery_workers` loops, with `ActivityPub::DeliveryWorker`'s
-seventeen attempts and backoff. What `ActivityPub::Forwarder` passes on goes
-as `ActivityPub::LowPriorityDeliveryWorker` sends it, nine attempts on a lane
+seventeen attempts and backoff (ojak's `DelivererConfig::mastodon`). What
+`ActivityPub::Forwarder` passes on goes as
+`ActivityPub::LowPriorityDeliveryWorker` sends it, nine attempts on a lane
 taken only when nothing else is due, as Mastodon's `pull` queue is. The
 `Follow` of a follower moving to a remote account goes as
 `ActivityPub::MigratedFollowDeliveryWorker` sends it: once it has been

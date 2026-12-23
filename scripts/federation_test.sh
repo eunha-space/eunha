@@ -52,6 +52,7 @@ trap cleanup EXIT
 rm -rf "$WORK"
 mkdir -p "$WORK"
 cp "$ROOT/scripts/mastodon-federation-compose.yml" "$WORK/docker-compose.yml"
+cp "$ROOT/scripts/federation_peer.rb" "$WORK/"
 
 compose() { docker compose -f "$WORK/docker-compose.yml" "$@"; }
 
@@ -68,7 +69,7 @@ cat > "$WORK/leaf.cnf" <<EOF
 distinguished_name = dn
 [dn]
 [ext]
-subjectAltName = DNS:$EUNHA_DOMAIN,DNS:$MASTODON_DOMAIN
+subjectAltName = DNS:$EUNHA_DOMAIN,DNS:$MASTODON_DOMAIN,DNS:peer.test,DNS:stranger.test
 basicConstraints = CA:FALSE
 keyUsage = digitalSignature, keyEncipherment
 extendedKeyUsage = serverAuth
@@ -135,6 +136,8 @@ database_url = "postgres://eunha:eunha@eunha-db/eunha"
 allowed_private_networks = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "::1/128", "fc00::/7"]
 redis_url = "redis://redis:6379/13"
 bind_address = "0.0.0.0:3000"
+# So that the third server can check a proof of eunha's.
+sign_integrity_proofs = true
 
 [active_record_encryption]
 primary_key = "federation-test-primary-key-not-a-secret"
@@ -288,8 +291,14 @@ until curl -sf -m 3 -o /dev/null "http://localhost:$EUNHA_HOST_PORT/api/v1/insta
 compose exec -T redis sh -c \
   'redis-cli --scan --pattern "*stoplight*" | xargs -r redis-cli del' >/dev/null 2>&1 || true
 
-echo "==> Federating"
+echo "==> Ed25519 and forgeries, from a third server"
 STATUS=0
+# Before the rest, which ends by moving alice away.
+compose run --rm --no-deps --use-aliases -T \
+  -e EUNHA_TOKEN="eunha-federation-token" -e MASTODON_TOKEN="$MASTODON_TOKEN" \
+  peer || STATUS=$?
+
+echo "==> Federating"
 # `--opt=value`, not `--opt value`: Doorkeeper mints tokens with
 # `SecureRandom.urlsafe_base64`, whose alphabet includes `-`, so a token
 # beginning with one is read by argparse as an option name rather than a value.

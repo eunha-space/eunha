@@ -39,7 +39,7 @@
 
 use ojak::federation::{
     Access, ActorKind, ActorRef, Collection, CollectionKind, Context, Federation, First, Found,
-    NodeInfo, ObjectKind, Page, Signing, Software, Uris, Usage, Values,
+    KnownKey, NodeInfo, ObjectKind, Page, SignedFetch, Signing, Software, Uris, Usage, Values,
 };
 use serde_json::{json, Value};
 use url::Url;
@@ -50,6 +50,9 @@ use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
 type Ctx = Context<AppState>;
+
+/// What a dispatcher answers with: `?` turns an [`AppError`] into the error.
+type Answer<T> = Result<T, ojak::Error>;
 
 /// The URIs of what [`federation`] serves, in some origin: its templates,
 /// built once for the process.
@@ -90,7 +93,7 @@ pub fn federation() -> Federation<AppState> {
         .actor(INSTANCE, "/actor", |ctx: Ctx, _: String| async move {
             let actor = super::objects::instance_actor_json(ctx.data()).await?;
             expires_in(&ctx, Vary::Nothing, 600, true).await;
-            Ok::<_, AppError>(Found::Found(actor))
+            Ok(Found::Found(actor))
         })
         .object(
             ObjectKind::new("collection"),
@@ -120,7 +123,7 @@ pub fn federation() -> Federation<AppState> {
             "/ap/users/{id}/featured_collections",
             |ctx: Ctx, values: Values| async move {
                 let Some(id) = number(&values["id"]) else {
-                    return Ok::<_, AppError>(Found::NotFound);
+                    return Ok(Found::NotFound);
                 };
                 let signer = signer(&ctx).await;
                 let page = ctx.query_value("page");
@@ -161,7 +164,7 @@ pub fn federation() -> Federation<AppState> {
             |ctx: Ctx, values: Values| async move {
                 let (Some(owner), Some(id)) = (number(&values["id"]), number(&values["item_id"]))
                 else {
-                    return Ok::<_, AppError>(Found::NotFound);
+                    return Ok(Found::NotFound);
                 };
                 let signer = signer(&ctx).await;
                 let document = found(
@@ -217,7 +220,7 @@ pub fn federation() -> Federation<AppState> {
         .object(
             ObjectKind::new("emoji"), "/emojis/{id}", |ctx: Ctx, values: Values| async move {
             let Some(id) = number(&values["id"]) else {
-                return Ok::<_, AppError>(Found::NotFound);
+                return Ok(Found::NotFound);
             };
             let document = found(super::note::emoji_object(ctx.data(), id).await)?;
             if matches!(document, Found::Found(_)) {
@@ -274,7 +277,7 @@ pub fn federation() -> Federation<AppState> {
             let scheme = match recipient.kind.name() {
                 "actor" => Scheme::Username,
                 "actor_by_id" => Scheme::Id,
-                "instance" => return Ok::<_, AppError>(true),
+                "instance" => return Ok(true),
                 _ => return Ok(false),
             };
             match scheme.account(&ctx, &recipient.identifier).await? {
@@ -293,7 +296,7 @@ pub fn federation() -> Federation<AppState> {
         // Redis, every process serving the instance shares them, so a
         // redelivery that reaches another process is still dropped
         // (docs/operating/redis.md).
-        .signed_fetch(
+        .signed_fetch(SignedFetch::new(
             std::sync::Arc::new(ojak::fetch::Fetcher::new(
                 ojak::client::Client::new(ojak::client::ClientConfig::default())
                     .expect("an HTTP client"),
@@ -301,14 +304,11 @@ pub fn federation() -> Federation<AppState> {
             )
             .with_payload_limits(crate::federation::payload_limits())),
             ojak::kv::MemoryKvStore::with_capacity(1),
-            std::time::Duration::from_secs(60 * 60),
-            // Signed as the instance actor, for peers in authorized-fetch mode.
-            |ctx: Ctx| async move {
-                crate::federation::fetch::instance_key(ctx.data())
-                    .await
-                    .map(Some)
-            },
         )
+        // Signed as the instance actor, for peers in authorized-fetch mode.
+        .key(|ctx: Ctx| async move {
+            Ok(Some(crate::federation::fetch::instance_key(ctx.data()).await?))
+        })
         .fetcher_for(|state: &AppState| state.fetcher.clone())
         .kv_for(|state: &AppState| state.federation_kv.clone())
         .known_key(|ctx: Ctx, key_id: String| async move { known_key(&ctx, &key_id).await })
@@ -324,25 +324,26 @@ pub fn federation() -> Federation<AppState> {
             if let Err(error) = super::inbox::store_key_fetched_actor(ctx.data(), actor).await {
                 tracing::debug!(actor = %id, %error, "account not stored from its key fetch");
             }
-        })
+        }))
         // A relayed activity's Linked Data Signature is checked over the
         // contexts its signer named, those ojak does not ship fetched and
         // cached as Mastodon's document loader fetches and caches them.
         .remote_contexts(ojak::contexts::Limits::default(), |ctx: Ctx, iri: String| async move {
-            crate::federation::json_ld_contexts::load(ctx.data(), &iri).await
+            Ok(crate::federation::json_ld_contexts::load(ctx.data(), &iri).await?)
         })
         // A relayed activity is taken on its Linked Data Signature before its
         // FEP-8b32 proof, as `ActivityPub::ProcessActivityService` checks
         // them, so that one carrying both is passed on with its signature
-        // (`forwardable`).
-        .linked_data_before_proof()
+        // (`forwardable`); and a request signed with a key on a blocked
+        // domain is refused in the body `require_actor_signature!` renders.
+        .like_mastodon()
         // A domain this instance does not federate with (`domain_not_allowed?`:
         // suspended, or off the allow list in limited federation mode): a
         // request signed with a key there is refused 403 before any key is
         // fetched, as `SignatureVerification#keypair_from_key_id` refuses it,
         // and an activity whose actor is there is dropped.
         .blocked(|ctx: Ctx, host: String| async move {
-            Ok::<_, AppError>(
+            Ok(
                 crate::federation::moderation::domain_not_allowed(ctx.data(), &host).await,
             )
         })
@@ -406,7 +407,8 @@ pub fn federation() -> Federation<AppState> {
                 delivered_to,
                 forwardable,
             )
-            .await
+            .await?;
+            Ok(())
         });
     // No `forward` hook: ojak would pass on an activity by whom it is
     // addressed to (ActivityPub §7.1.2). Mastodon forwards by what the
@@ -424,7 +426,7 @@ pub fn federation() -> Federation<AppState> {
                     &scheme.template(""),
                     move |ctx: Ctx, identifier: String| async move {
                         let Some(account) = scheme.account(&ctx, &identifier).await? else {
-                            return Ok::<_, AppError>(Found::NotFound);
+                            return Ok(Found::NotFound);
                         };
                         if !account_accepts_federation(&ctx, &account).await? {
                             return Ok(Found::Gone(None));
@@ -540,7 +542,7 @@ pub fn federation() -> Federation<AppState> {
                             .account(&ctx, values.single().unwrap_or_default())
                             .await?
                         else {
-                            return Ok::<_, AppError>(Found::NotFound);
+                            return Ok(Found::NotFound);
                         };
                         let Some(signer) = signer(&ctx).await else {
                             return Ok(Found::NotFound);
@@ -656,7 +658,7 @@ pub fn federation() -> Federation<AppState> {
             scheme.object_kind("followers_synchronization"),
             |ctx: Ctx, _| async move {
                 vary_by(&ctx, Vary::Signature).await;
-                Ok::<_, AppError>(match ctx.signing().await {
+                Ok(match ctx.signing().await {
                     Signing::Verified(_) => Access::Allow,
                     Signing::Blocked(_) => Access::Forbidden,
                     // Unsigned or invalid, and whatever a later ojak tells
@@ -670,7 +672,7 @@ pub fn federation() -> Federation<AppState> {
     // in authorized fetch mode has to fetch its key before it can sign.
     builder = builder.guard(INSTANCE, |ctx: Ctx, _| async move {
         vary_by(&ctx, Vary::Nothing).await;
-        Ok::<_, AppError>(Access::Allow)
+        Ok(Access::Allow)
     });
     for (kind, vary) in [
         ("collection", Vary::Page),
@@ -762,13 +764,18 @@ fn may_be_passed_on(state: &AppState, activity: &Value) -> bool {
 }
 
 /// The key eunha holds for `key_id`: the public key of the remote account
-/// whose actor the key ID names.
-async fn known_key(ctx: &Ctx, key_id: &str) -> AppResult<Option<ojak::federation::KnownKey>> {
-    // `Keypair.from_keyid`: a usable RSA key stored under this id…
+/// whose actor the key ID names. An RSA key verifies signatures, and an
+/// Ed25519 one RFC 9421 signatures and FEP-8b32 proofs, neither of them with a
+/// fetch. Of a key it holds that is revoked or has expired, eunha says nothing,
+/// and ojak asks its actor for another.
+async fn known_key(ctx: &Ctx, key_id: &str) -> Answer<Option<KnownKey>> {
+    use crate::federation::process_account::key_type;
+
+    // `Keypair.from_keyid`: a usable key stored under this id…
     let stored = sqlx::query!(
-        r#"SELECT k.public_key, a.uri AS "actor!"
+        r#"SELECT k.type AS kind, k.public_key, a.uri AS "actor!"
            FROM keypairs k JOIN accounts a ON a.id = k.account_id
-           WHERE k.uri = $1 AND k.type = 0 AND NOT k.revoked
+           WHERE k.uri = $1 AND NOT k.revoked
              AND (k.expires_at IS NULL OR k.expires_at > now())
              AND a.domain IS NOT NULL"#,
         key_id,
@@ -776,12 +783,17 @@ async fn known_key(ctx: &Ctx, key_id: &str) -> AppResult<Option<ojak::federation
     .fetch_optional(&ctx.data().db)
     .await?;
     if let Some(stored) = stored {
-        return Ok(Url::parse(&stored.actor)
-            .ok()
-            .map(|actor| ojak::federation::KnownKey {
-                pem: stored.public_key,
-                actor,
-            }));
+        let Ok(actor) = Url::parse(&stored.actor) else {
+            return Ok(None);
+        };
+        return Ok(match stored.kind {
+            key_type::RSA => Some(KnownKey::rsa(stored.public_key, actor)),
+            key_type::ED25519 => crate::fasp::keys::public_key_from_pem(&stored.public_key)
+                .ok()
+                .map(|key| KnownKey::ed25519(key, actor)),
+            // ojak verifies nothing with an ML-DSA-44 key handed to it.
+            _ => None,
+        });
     }
     // …or, the way RSA keys used to be stored, its owner's `public_key`.
     let owner = ojak::sig::verification::key_owner(key_id);
@@ -791,12 +803,7 @@ async fn known_key(ctx: &Ctx, key_id: &str) -> AppResult<Option<ojak::federation
     )
     .fetch_optional(&ctx.data().db)
     .await?;
-    Ok(pem.and_then(|pem| {
-        Some(ojak::federation::KnownKey {
-            pem,
-            actor: Url::parse(owner).ok()?,
-        })
-    }))
+    Ok(pem.and_then(|pem| Some(KnownKey::rsa(pem, Url::parse(owner).ok()?))))
 }
 
 /// The verified signer of the request, if it was signed.
@@ -813,12 +820,12 @@ fn number(value: &str) -> Option<i64> {
 }
 
 /// A document, or `NotFound` and `Gone` as ojak says them.
-fn found(result: AppResult<Value>) -> AppResult<Found<Value>> {
+fn found(result: AppResult<Value>) -> Answer<Found<Value>> {
     match result {
         Ok(document) => Ok(Found::Found(document)),
         Err(AppError::NotFound) => Ok(Found::NotFound),
         Err(AppError::Gone(_)) => Ok(Found::Gone(None)),
-        Err(error) => Err(error),
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -827,14 +834,14 @@ fn found(result: AppResult<Value>) -> AppResult<Found<Value>> {
 /// whose signature does not hold, is 401. Whatever the mode, one signed with a
 /// key on a domain this instance does not federate with is 403, its key never
 /// fetched (the `no-authorized-fetch` divergence).
-async fn require_signature(ctx: &Ctx) -> AppResult<Access> {
+async fn require_signature(ctx: &Ctx) -> Answer<Access> {
     require_signature_when(ctx, crate::settings::authorized_fetch_mode(ctx.data())).await
 }
 
 /// `require_account_signature!`, when asked for. When it is not, a fetch
 /// signed by a domain this instance does not federate with is still refused,
 /// and any other is served, its signature valid or not.
-async fn require_signature_when(ctx: &Ctx, required: bool) -> AppResult<Access> {
+async fn require_signature_when(ctx: &Ctx, required: bool) -> Answer<Access> {
     Ok(match ctx.signing().await {
         Signing::Blocked(_) => Access::Forbidden,
         Signing::Verified(_) => Access::Allow,
@@ -921,8 +928,8 @@ async fn cached_for_public(
     ctx: &Ctx,
     vary: Vary,
     seconds: u32,
-    document: AppResult<Found<Value>>,
-) -> AppResult<Found<Value>> {
+    document: Answer<Found<Value>>,
+) -> Answer<Found<Value>> {
     let document = document?;
     if matches!(document, Found::Found(_)) {
         let public = public_fetch_mode(ctx).await;
@@ -933,7 +940,7 @@ async fn cached_for_public(
 
 /// A post's replies, likes or shares: `expires_in 0, public:
 /// @status.distributable? && public_fetch_mode?`.
-async fn of_status(ctx: &Ctx, document: AppResult<(Value, bool)>) -> AppResult<Found<Value>> {
+async fn of_status(ctx: &Ctx, document: AppResult<(Value, bool)>) -> Answer<Found<Value>> {
     match document {
         Ok((document, distributable)) => {
             let public = distributable && public_fetch_mode(ctx).await;
@@ -946,15 +953,15 @@ async fn of_status(ctx: &Ctx, document: AppResult<(Value, bool)>) -> AppResult<F
 
 /// Who signed the request, as an account eunha knows
 /// (`signed_request_account`).
-async fn reader(ctx: &Ctx) -> AppResult<Option<super::objects::Reader>> {
+async fn reader(ctx: &Ctx) -> Answer<Option<super::objects::Reader>> {
     let signer = signer(ctx).await;
-    super::objects::reader(ctx.data(), signer.as_deref()).await
+    Ok(super::objects::reader(ctx.data(), signer.as_deref()).await?)
 }
 
 /// `CollectionsController#show` on a collection: cached for thirty
 /// seconds when it was updated in the last quarter hour and five minutes
 /// otherwise, publicly, in public fetch mode alone.
-async fn collection(ctx: &Ctx, owner: Option<i64>, id: i64) -> AppResult<Found<Value>> {
+async fn collection(ctx: &Ctx, owner: Option<i64>, id: i64) -> Answer<Found<Value>> {
     let signer = signer(ctx).await;
     match super::collections::collection_document(
         ctx.data(),
@@ -979,7 +986,7 @@ async fn collection(ctx: &Ctx, owner: Option<i64>, id: i64) -> AppResult<Found<V
 
 /// `ActivityPub::FeatureAuthorizationsController#show`: `expires_in
 /// 30.seconds, public: true if public_fetch_mode?`.
-async fn feature_authorization(ctx: &Ctx, who: AccountRef<'_>, id: i64) -> AppResult<Found<Value>> {
+async fn feature_authorization(ctx: &Ctx, who: AccountRef<'_>, id: i64) -> Answer<Found<Value>> {
     let signer = signer(ctx).await;
     let document = super::collections::feature_authorization_document(
         ctx.data(),
@@ -1000,7 +1007,7 @@ async fn feature_authorization(ctx: &Ctx, who: AccountRef<'_>, id: i64) -> AppRe
 /// blocks, or is on a domain it blocks: `AccountStatusesFilter#blocked?`, and
 /// the author half of `StatusPolicy#show?`. An unsigned request, and a signer
 /// with no account here, is blocked by nobody.
-async fn signer_blocked(ctx: &Ctx, owner_id: i64) -> AppResult<bool> {
+async fn signer_blocked(ctx: &Ctx, owner_id: i64) -> Answer<bool> {
     let Some(signer) = ctx.signer().await else {
         return Ok(false);
     };
@@ -1021,7 +1028,7 @@ async fn signer_blocked(ctx: &Ctx, owner_id: i64) -> AppResult<bool> {
 async fn recipient_account_id(
     ctx: &Ctx,
     recipient: &ojak::federation::ActorRef,
-) -> AppResult<Option<i64>> {
+) -> Answer<Option<i64>> {
     let scheme = [Scheme::Username, Scheme::Id]
         .into_iter()
         .find(|scheme| scheme.actor_kind() == recipient.kind);
@@ -1045,7 +1052,7 @@ enum Scheme {
 
 // Mastodon's `permanently_unavailable?` treats an unavailable account
 // with no reversible deletion as gone.
-async fn account_accepts_federation(ctx: &Ctx, account: &Account) -> AppResult<bool> {
+async fn account_accepts_federation(ctx: &Ctx, account: &Account) -> Answer<bool> {
     if !account.is_unavailable() {
         return Ok(true);
     }
@@ -1134,14 +1141,14 @@ impl Scheme {
     }
 
     /// The local account `identifier` names under this scheme.
-    async fn account(self, ctx: &Ctx, identifier: &str) -> AppResult<Option<Account>> {
+    async fn account(self, ctx: &Ctx, identifier: &str) -> Answer<Option<Account>> {
         let Some(who) = self.who(identifier) else {
             return Ok(None);
         };
         match load_local_account(ctx.data(), who).await {
             Ok(account) => Ok(Some(account)),
             Err(AppError::NotFound) => Ok(None),
-            Err(error) => Err(error),
+            Err(error) => Err(error.into()),
         }
     }
 
@@ -1166,7 +1173,7 @@ impl Scheme {
 
     /// The URI of `what` of the account `identifier` names under this scheme,
     /// named by the scheme the account uses, whichever it was asked under.
-    async fn own_uri(self, ctx: &Ctx, identifier: &str, what: Own) -> AppResult<Option<Url>> {
+    async fn own_uri(self, ctx: &Ctx, identifier: &str, what: Own) -> Answer<Option<Url>> {
         match self.account(ctx, identifier).await? {
             Some(account) => Ok(Some(AccountUris::of(&ctx.uris(), &account).uri(what)?)),
             None => Ok(None),
@@ -1335,7 +1342,7 @@ async fn status(
     scheme: Scheme,
     values: &Values,
     activity: bool,
-) -> AppResult<Found<Value>> {
+) -> Answer<Found<Value>> {
     let Some((who, status_id)) = scheme.status(values) else {
         return Ok(Found::NotFound);
     };
@@ -1482,7 +1489,7 @@ fn outbox_cursor(query: &str) -> Option<String> {
 /// signer: its public and unlisted posts and boosts, its followers-only
 /// ones too to a follower, and any that mention the signer, twenty to a
 /// page, newest first, each as the `Create` or `Announce` that posted it.
-async fn outbox_page(ctx: &Ctx, account_id: i64, cursor: Option<&str>) -> AppResult<Option<Page>> {
+async fn outbox_page(ctx: &Ctx, account_id: i64, cursor: Option<&str>) -> Answer<Option<Page>> {
     let Some(cursor) = OutboxCursor::parse(cursor.unwrap_or_default()) else {
         return Ok(None);
     };
@@ -1583,7 +1590,7 @@ async fn outbox_page(ctx: &Ctx, account_id: i64, cursor: Option<&str>) -> AppRes
 }
 
 /// How many statuses the local account `account_id` has.
-async fn statuses_count(ctx: &Ctx, account_id: i64) -> AppResult<u64> {
+async fn statuses_count(ctx: &Ctx, account_id: i64) -> Answer<u64> {
     let count = sqlx::query_scalar!(
         "SELECT COALESCE(statuses_count, 0) FROM account_stats WHERE account_id = $1",
         account_id,
@@ -1601,7 +1608,7 @@ async fn statuses_count(ctx: &Ctx, account_id: i64) -> AppResult<u64> {
 fn outbox_documents(collection: Collection<AppState>) -> Collection<AppState> {
     collection
         .page_query(outbox_query, outbox_cursor)
-        .last_cursor(|_, _| async { Ok::<_, AppError>(Some("min:0".to_owned())) })
+        .last_cursor(|_, _| async { Ok(Some("min:0".to_owned())) })
         .context(|items| {
             if items.is_empty() {
                 json!("https://www.w3.org/ns/activitystreams")
@@ -1624,20 +1631,20 @@ fn outbox(scheme: Scheme) -> Collection<AppState> {
         Collection::new(
             move |ctx: Ctx, identifier: String, cursor: Option<String>| async move {
                 let Some(account) = scheme.account(&ctx, &identifier).await? else {
-                    return Ok::<_, AppError>(None);
+                    return Ok(None);
                 };
                 outbox_page(&ctx, account.id, cursor.as_deref()).await
             },
         )
         .count(move |ctx: Ctx, identifier: String| async move {
             let Some(account) = scheme.account(&ctx, &identifier).await? else {
-                return Ok::<_, AppError>(None);
+                return Ok(None);
             };
             Ok(Some(statuses_count(&ctx, account.id).await?))
         })
         .first_cursor(move |ctx: Ctx, identifier: String| async move {
             match scheme.account(&ctx, &identifier).await? {
-                Some(_) => Ok::<_, AppError>(Some(outbox_first(&ctx).await)),
+                Some(_) => Ok(Some(outbox_first(&ctx).await)),
                 None => Ok(None),
             }
         })
@@ -1656,11 +1663,9 @@ fn instance_outbox() -> Collection<AppState> {
             outbox_page(&ctx, INSTANCE_ACTOR_ID, cursor.as_deref()).await
         })
         .count(|ctx: Ctx, _: String| async move {
-            Ok::<_, AppError>(Some(statuses_count(&ctx, INSTANCE_ACTOR_ID).await?))
+            Ok(Some(statuses_count(&ctx, INSTANCE_ACTOR_ID).await?))
         })
-        .first_cursor(|ctx: Ctx, _| async move {
-            Ok::<_, AppError>(Some(outbox_first(&ctx).await))
-        }),
+        .first_cursor(|ctx: Ctx, _| async move { Ok(Some(outbox_first(&ctx).await)) }),
     )
 }
 
@@ -1698,7 +1703,7 @@ fn relation_page_requested(ctx: &Ctx) -> bool {
 
 /// How many follow the account, or it follows (`followers_count`,
 /// `following_count`).
-async fn relation_count(ctx: &Ctx, account_id: i64, relation: Relation) -> AppResult<u64> {
+async fn relation_count(ctx: &Ctx, account_id: i64, relation: Relation) -> Answer<u64> {
     let counts = sqlx::query!(
         "SELECT followers_count, following_count FROM account_stats WHERE account_id = $1",
         account_id,
@@ -1721,7 +1726,7 @@ fn relation(scheme: Scheme, relation: Relation) -> Collection<AppState> {
     Collection::new(
         move |ctx: Ctx, identifier: String, cursor: Option<String>| async move {
             let Some(account) = scheme.account(&ctx, &identifier).await? else {
-                return Ok::<_, AppError>(None);
+                return Ok(None);
             };
             // `expires_in(page_requested? ? 0 : 3.minutes, public:
             // public_fetch_mode?)`.
@@ -1790,7 +1795,7 @@ fn relation(scheme: Scheme, relation: Relation) -> Collection<AppState> {
     )
     .count(move |ctx: Ctx, identifier: String| async move {
         let Some(account) = scheme.account(&ctx, &identifier).await? else {
-            return Ok::<_, AppError>(None);
+            return Ok(None);
         };
         Ok(Some(relation_count(&ctx, account.id, relation).await?))
     })
@@ -1798,7 +1803,7 @@ fn relation(scheme: Scheme, relation: Relation) -> Collection<AppState> {
     .first_cursor(move |ctx: Ctx, identifier: String| async move {
         let public = public_fetch_mode(&ctx).await;
         expires_in(&ctx, Vary::Page, 180, public).await;
-        Ok::<_, AppError>(scheme.account(&ctx, &identifier).await?.map(|account| {
+        Ok(scheme.account(&ctx, &identifier).await?.map(|account| {
             if account.hide_collections.unwrap_or(false) {
                 First::Hidden
             } else {
@@ -1814,7 +1819,7 @@ fn relation(scheme: Scheme, relation: Relation) -> Collection<AppState> {
 
 /// `protect_hidden_collections`: a page of an account's followers or
 /// following, when it hides them, is refused.
-async fn relation_guard(ctx: &Ctx, scheme: Scheme, values: &Values) -> AppResult<Access> {
+async fn relation_guard(ctx: &Ctx, scheme: Scheme, values: &Values) -> Answer<Access> {
     let access = require_signature(ctx).await?;
     if access != Access::Allow || !relation_page_requested(ctx) {
         return Ok(access);
@@ -1837,7 +1842,7 @@ fn featured(scheme: Scheme) -> Collection<AppState> {
     Collection::new(
         move |ctx: Ctx, identifier: String, _: Option<String>| async move {
             let Some(account) = scheme.account(&ctx, &identifier).await? else {
-                return Ok::<_, AppError>(None);
+                return Ok(None);
             };
             // `expires_in 3.minutes, public: public_fetch_mode?`, and public
             // only when unsigned: what a signer is shown may be emptied for
@@ -1902,7 +1907,7 @@ fn featured_tags(scheme: Scheme) -> Collection<AppState> {
     Collection::new(
         move |ctx: Ctx, identifier: String, _: Option<String>| async move {
             let Some(account) = scheme.account(&ctx, &identifier).await? else {
-                return Ok::<_, AppError>(None);
+                return Ok(None);
             };
             // Public only when unsigned, as for the featured posts.
             let public = public_fetch_mode(&ctx).await && ctx.signer().await.is_none();
@@ -1933,7 +1938,7 @@ fn featured_tags(scheme: Scheme) -> Collection<AppState> {
 
 /// The actor a WebFinger username names: a local account, under the scheme
 /// it uses, or the instance actor, whose username is the domain.
-async fn by_username(ctx: &Ctx, username: &str) -> AppResult<Option<ActorRef>> {
+async fn by_username(ctx: &Ctx, username: &str) -> Answer<Option<ActorRef>> {
     // `WebfingerResource#account_from_acct`: the local or the web domain
     // as a username names the instance actor.
     let instance = &ctx.data().instance;
@@ -1955,7 +1960,7 @@ async fn by_username(ctx: &Ctx, username: &str) -> AppResult<Option<ActorRef>> {
     }))
 }
 
-async fn nodeinfo(ctx: Ctx) -> AppResult<NodeInfo> {
+async fn nodeinfo(ctx: Ctx) -> Answer<NodeInfo> {
     let state = ctx.data();
     let (user_count, status_count) = tokio::try_join!(
         sqlx::query_scalar!(

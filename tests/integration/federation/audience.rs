@@ -582,3 +582,149 @@ async fn test_a_vote_counts_only_on_a_local_poll() {
         .unwrap();
     assert_eq!(stored, 1);
 }
+
+async fn follow(ctx: &TestContext, follower: &str, followed: i64) {
+    sqlx::query(
+        "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
+         VALUES ($1, $2, $3, now(), now())",
+    )
+    .bind(eunha::snowflake::next_id())
+    .bind(follower.parse::<i64>().unwrap())
+    .bind(followed)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+}
+
+/// Everywhere a reader could come across the status `id` by `author`, and
+/// whether it is there for them.
+async fn reaches(ctx: &TestContext, token: Option<&str>, id: i64, author: i64) -> Vec<String> {
+    let mut found = Vec::new();
+    for path in [
+        format!("/api/v1/statuses/{id}"),
+        format!("/api/v1/statuses/{id}/context"),
+        format!("/api/v1/statuses/{id}/source"),
+        format!("/api/v1/statuses/{id}/history"),
+        format!("/api/v1/statuses/{id}/favourited_by"),
+    ] {
+        if ctx.api.get(&path, token).await.status() == 200 {
+            found.push(path);
+        }
+    }
+    for path in [
+        "/api/v1/timelines/home".to_owned(),
+        "/api/v1/timelines/public".to_owned(),
+        "/api/v1/timelines/public?remote=true".to_owned(),
+        "/api/v1/timelines/tag/secret".to_owned(),
+        "/api/v1/notifications".to_owned(),
+        "/api/v1/conversations".to_owned(),
+        format!("/api/v1/accounts/{author}/statuses"),
+        "/api/v2/search?q=secret&type=statuses".to_owned(),
+    ] {
+        let resp = ctx.api.get(&path, token).await;
+        if resp.status() == 200 && resp.text().await.unwrap().contains(&format!("\"{id}\"")) {
+            found.push(path);
+        }
+    }
+    found
+}
+
+/// The shared inbox names nobody, so what arrives there is for whom it is
+/// addressed to and for nobody else here: a followers-only status for the
+/// author's followers, a direct one for whoever it mentions, a follower or
+/// not.
+#[tokio::test]
+async fn test_a_private_status_in_the_shared_inbox_reaches_only_its_audience() {
+    let ctx = TestContext::new("audience-shared-private").await;
+    let (remy_id, remy, key) = seed_remote(&ctx, "remy", "remote.invalid").await;
+    follow(&ctx, &ctx.alice_id, remy_id).await;
+    // Statuses are put only into the feeds of who has been here lately.
+    for token in [&ctx.alice_token, &ctx.bob_token] {
+        ctx.api.get("/api/v1/timelines/home", Some(token)).await;
+    }
+    let tag =
+        json!({"type": "Hashtag", "name": "#secret", "href": "https://remote.invalid/tags/secret"});
+
+    let private = format!("{remy}/statuses/80");
+    send_to(
+        &ctx,
+        "/inbox",
+        &remy,
+        &key,
+        &create(
+            &remy,
+            json!({
+                "id": private, "type": "Note", "attributedTo": remy,
+                "content": "<p>secret for followers</p>",
+                "to": [format!("{remy}/followers")],
+                "tag": [tag],
+            }),
+        ),
+    )
+    .await;
+    let (id, visibility, _) = status_row(&ctx, &private).await;
+    assert_eq!(visibility, 2);
+    let alice = reaches(&ctx, Some(&ctx.alice_token), id, remy_id).await;
+    for path in [
+        format!("/api/v1/statuses/{id}"),
+        "/api/v1/timelines/home".to_owned(),
+        format!("/api/v1/accounts/{remy_id}/statuses"),
+    ] {
+        assert!(
+            alice.contains(&path),
+            "a follower has it at {path}: {alice:?}"
+        );
+    }
+    for (who, token) in [("bob", Some(ctx.bob_token.as_str())), ("a visitor", None)] {
+        let found = reaches(&ctx, token, id, remy_id).await;
+        assert!(found.is_empty(), "{who} does not follow remy: {found:?}");
+    }
+    // Nor by acting on it, which would show it in the answer.
+    for action in ["favourite", "reblog", "bookmark"] {
+        let resp = ctx
+            .api
+            .post_json(
+                &format!("/api/v1/statuses/{id}/{action}"),
+                Some(&ctx.bob_token),
+                &json!({}),
+            )
+            .await;
+        assert_eq!(resp.status(), 404, "{action}");
+    }
+
+    // To bob, who does not follow remy, and not to alice, who does.
+    let direct = format!("{remy}/statuses/81");
+    send_to(
+        &ctx,
+        "/inbox",
+        &remy,
+        &key,
+        &create(
+            &remy,
+            json!({
+                "id": direct, "type": "Note", "attributedTo": remy,
+                "content": "<p>@bob secret for bob</p>",
+                "to": [local(&ctx, "bob")],
+                "tag": [{"type": "Mention", "href": local(&ctx, "bob")}, tag],
+            }),
+        ),
+    )
+    .await;
+    let (id, visibility, _) = status_row(&ctx, &direct).await;
+    assert_eq!(visibility, 3);
+    assert_eq!(
+        mentions(&ctx, id).await,
+        vec![(ctx.bob_id.parse::<i64>().unwrap(), false)],
+        "nobody else is made part of it"
+    );
+    let bob = reaches(&ctx, Some(&ctx.bob_token), id, remy_id).await;
+    assert!(bob.contains(&format!("/api/v1/statuses/{id}")), "{bob:?}");
+    for (who, token) in [
+        ("alice", Some(ctx.alice_token.as_str())),
+        ("a visitor", None),
+    ] {
+        let found = reaches(&ctx, token, id, remy_id).await;
+        assert!(found.is_empty(), "it is not for {who}: {found:?}");
+    }
+    assert_eq!(mention_notifications(&ctx, &ctx.alice_id).await, 0);
+}

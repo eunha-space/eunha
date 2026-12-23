@@ -58,7 +58,7 @@ const REFRESH_DEADLINE: Duration = Duration::from_secs(6 * 60 * 60);
 use crate::db::models::PROTOCOL_ACTIVITYPUB;
 
 /// `keypairs.type`: `rsa: 0, ed25519: 1, 'ml-dsa-44': 2`.
-mod key_type {
+pub(crate) mod key_type {
     pub const RSA: i32 = 0;
     pub const ED25519: i32 = 1;
     pub const ML_DSA_44: i32 = 2;

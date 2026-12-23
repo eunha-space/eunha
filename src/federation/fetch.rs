@@ -15,10 +15,10 @@ use crate::state::AppState;
 
 /// The instance actor's signing key, as ojak takes it.
 pub(crate) async fn instance_key(state: &AppState) -> anyhow::Result<ojak::sig::SenderKey> {
-    Ok(ojak::sig::SenderKey {
-        key_id: crate::federation::instance_actor::key_id(state.instance.web_domain()),
-        private_key: crate::federation::instance_actor::signing_key(state).await?,
-    })
+    Ok(ojak::sig::SenderKey::new(
+        crate::federation::instance_actor::key_id(state.instance.web_domain()),
+        crate::federation::instance_actor::signing_key(state).await?,
+    ))
 }
 
 fn parse(url: &str) -> anyhow::Result<url::Url> {

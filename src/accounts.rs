@@ -110,7 +110,7 @@ pub async fn create_local(
 
 /// What [`insert_local`] needs worked out before its transaction opens.
 pub struct PreparedLocal {
-    keys: Option<(String, String)>,
+    keys: Option<ojak::sig::RsaKeyPair>,
     age_verified: bool,
     reach_filter: bool,
 }
@@ -128,9 +128,7 @@ pub async fn prepare_local(
         // A 2048-bit key is on the order of a hundred milliseconds of CPU.
         Some(
             crate::tenants::spawn_blocking(|| {
-                ojak::sig::signature::generate_rsa_keypair(&mut rand::rand_core::UnwrapErr(
-                    rand::rngs::SysRng,
-                ))
+                ojak::sig::RsaKeyPair::generate(&mut rand::rand_core::UnwrapErr(rand::rngs::SysRng))
             })
             .await
             .context("generating a signing key did not finish")??,
@@ -175,14 +173,14 @@ pub async fn insert_local(
         .fetch_optional(&mut **tx)
         .await?
         .ok_or_else(|| anyhow!("the account to reattach is gone"))?,
-        (None, Some((private_key, public_key))) => {
+        (None, Some(keys)) => {
             let id = insert_local_account(
                 tx,
                 encryptor,
                 domain,
                 user.username,
-                &private_key,
-                &public_key,
+                &keys.private_pem,
+                &keys.public_pem,
             )
             .await?;
             if reach_filter {

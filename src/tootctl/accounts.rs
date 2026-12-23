@@ -367,14 +367,18 @@ async fn rotate_keys_for_account(
     let old = crate::federation::keypair::signing_key(state, account_id)
         .await
         .ok();
-    let (private_key, public_key) = crate::tenants::spawn_blocking(|| {
-        ojak::sig::signature::generate_rsa_keypair(&mut rand::rand_core::UnwrapErr(
-            rand::rngs::SysRng,
-        ))
+    let pair = crate::tenants::spawn_blocking(|| {
+        ojak::sig::RsaKeyPair::generate(&mut rand::rand_core::UnwrapErr(rand::rngs::SysRng))
     })
     .await?
     .map_err(|e| anyhow::anyhow!("generating a key: {e}"))?;
-    crate::federation::keypair::replace_local(state, account_id, &private_key, &public_key).await?;
+    crate::federation::keypair::replace_local(
+        state,
+        account_id,
+        &pair.private_pem,
+        &pair.public_pem,
+    )
+    .await?;
 
     let account = load(&state.db, account_id)
         .await?
@@ -395,7 +399,7 @@ async fn rotate_keys_for_account(
         let key_id: String = crate::api::ap::serving::AccountUris::of(&state.uris, &account)
             .key_id()?
             .into();
-        let signer = old.map_or(private_key, |old| old.private_key);
+        let signer = old.map_or(pair.private_pem, |old| old.private_key);
         activity = crate::federation::delivery::sign_linked_data_with(activity, &key_id, &signer);
     }
     crate::jobs::perform_in(

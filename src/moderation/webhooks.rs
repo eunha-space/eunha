@@ -269,7 +269,7 @@ async fn deliver(state: &AppState, url: &str, secret: &str, body: String) -> any
         .await?;
     let status = response.status();
     anyhow::ensure!(
-        status.is_success() || crate::federation::delivery::unsalvageable(status.as_u16()),
+        status.is_success() || crate::federation::json_ld::unsalvageable(status.as_u16()),
         "webhook answered {status}"
     );
     Ok(())

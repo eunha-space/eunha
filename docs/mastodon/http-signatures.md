@@ -2,8 +2,18 @@ HTTP signatures
 ===============
 
 eunha defaults to draft-cavage for outgoing federation requests, matching
-Mastodon 4.7. It can also send and verify RFC 9421 signatures. See Ojak's
+Mastodon. It can also send and verify RFC 9421 signatures. See Ojak's
 guides to [sending] and [the inbox] for signature negotiation and verification.
+
+A remote account's keys are verified with as they are stored in `keypairs`,
+without a fetch: an RSA key for HTTP signatures and Linked Data signatures, and
+an Ed25519 one, which an actor lists in its `assertionMethod`, for RFC 9421
+signatures and FEP-8b32 proofs. A key that is revoked, has expired or no longer
+verifies is asked for again from its actor, no more than once a minute, so that
+forged requests do not become fetches from the server they claim to be from.
+
+A request signed with a key on a server this instance does not federate with is
+refused 403 with Mastodon's body (ojak's `Builder::like_mastodon`).
 
 For personal inbox POSTs, eunha checks that the local account exists and
 can receive federation without rendering the actor or recording an actor

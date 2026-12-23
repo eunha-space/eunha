@@ -16,6 +16,27 @@ Forty-five checks, both directions: resolve the account, follow, deliver a
 status, favourite it, boost it, delete it, and see each land on the other side;
 then report an account on the other server with `forward`, and move an account.
 
+Before them, **a third server** sends both of them what Mastodon never does.
+*scripts/federation\_peer.rb* shares no code with either: it is a page of Ruby,
+run in the Mastodon image, which answers as `peer.test`. Its `pat` posts under
+an RSA signature, an Ed25519 one (RFC 9421), and an Ed25519 proof that someone
+else passes on (FEP-8b32), and each must arrive as a mention. Thirteen
+forgeries must not: bodies altered after they were signed, a signature that
+leaves the body out, that was made for another server or is two days old,
+other people's keys under `pat`'s name, a stranger's key whose document says it
+is `pat`'s, `mallory` signing honestly for what `pat` never said, and proofs of
+other words or by other keys. Mastodon is the control: it is sent the same
+requests and has to give the same answers, so a forgery that is merely
+malformed, or a genuine post that is not, shows on both sides. Last, `alice`
+posts to `pat`, who checks her proof against the key she publishes; the harness
+turns `sign_integrity_proofs` on for that.
+
+The proof is checked with the Linked Data `signature` taken out as well as the
+`proof`, and with the proof's own `@context` in place of the document's. eunha
+signs after it proves, which adds both the signature and a context for it.
+FEP-8b32 and the cryptosuite have a verifier undo that, as Mastodon does; one
+that does not finds every such proof broken.
+
 **A forwarded report** is a `Flag` from the reporting server's instance actor,
 and arrives as a report the receiving server's moderators see. Each side's
 admin API is asked for it by the comment it was sent with, which is why

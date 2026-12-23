@@ -37,8 +37,11 @@ with their attempt counts, translated statuses with the language list of
 the translation service, the JSON-LD contexts fetched to check Linked Data
 signatures (`jsonld:context:<url>`), what ojak remembers for the inbox (the
 activities already processed, `ojak:inbox:<origin>:<id>:<digest>`, for a day;
-and the remote keys
-eunha does not store in `accounts`, `ojak:key:<key id>`, for an hour), the
+the remote keys
+eunha does not store, `ojak:key:<key id>` and, for the keys integrity proofs
+name, `ojak:assertion:<actor>`, for an hour, and for a few minutes that a key
+was not found; and that a key or an actor's keys were just fetched again,
+`ojak:refreshed:<key id or actor>`, for a minute), the
 search index queues
 (`chewy:queue:<Index>`, see [search](./search)), the counts that limit how many
 new remote

@@ -143,47 +143,36 @@ fn parse_migrated_follow_tag(tag: &str) -> Option<(i64, i64)> {
     Some((follower.parse().ok()?, old_target.parse().ok()?))
 }
 
-/// Whether an inbox answering `status` is answering what will not change, as
-/// Mastodon's `response_error_unsalvageable?` has it: 501, and any 4xx but
-/// 401, 408 and 429. A 401 is final too when the sender is deleted or
-/// suspended for good (`unsalvageable_authorization_failure?`), which
-/// [`SigningKeys`] answers as `gone`.
-pub fn unsalvageable(status: u16) -> bool {
-    status == 501 || ((400..500).contains(&status) && !matches!(status, 401 | 408 | 429))
-}
-
-/// Mastodon's circuit breaker for deliveries (`STOPLIGHT_FAILURE_THRESHOLD`
-/// and `STOPLIGHT_COOL_OFF_TIME`), kept for each inbox as Mastodon keeps it,
-/// in Redis ([`RedisBreakers`]), so that every process delivering for an
-/// instance counts the same failures.
-pub const BREAKER: ojak::deliverer::CircuitBreaker = ojak::deliverer::CircuitBreaker {
-    threshold: 10,
-    cool_off: Duration::from_secs(60),
-    scope: ojak::deliverer::BreakerScope::Inbox,
-};
-
-/// Mastodon's retry schedule for deliveries: `retry: 16` in
-/// `ActivityPub::DeliveryWorker`, so seventeen attempts in all, each failure
-/// waited out as its `sidekiq_retry_in` and Sidekiq's own jitter have it. The
-/// last is tried about two and a half days after the first.
-pub const RETRY: ojak::queue::RetryPolicy = ojak::queue::RetryPolicy::custom(retry_in, 17);
-
-/// How long Mastodon waits after the `failed`-th failure of a delivery, one
-/// for the first. Sidekiq counts retries from nought, so `count` is one less:
-/// `count**4 + 15` seconds and up to half `count**4` more, which Mastodon's
-/// `sidekiq_retry_in` adds, truncated to whole seconds, and up to
-/// `10 * (count + 1)` more, which Sidekiq's `delay_for` adds to anything.
-pub fn retry_in(failed: u32) -> Duration {
-    use rand::RngExt as _;
-
-    let count = u64::from(failed.saturating_sub(1));
-    let base = count.saturating_pow(4);
-    let mut rng = rand::rng();
-    // `rand(0.5 * count**4)`: below one second when that is nought, as Ruby's
-    // `rand(0.0)` is, and truncated with the rest by `to_i`.
-    let mastodon = rng.random::<f64>() * (0.5 * base as f64).max(1.0);
-    let sidekiq = rng.random_range(0..10 * (count + 1));
-    Duration::from_secs(base + 15 + mastodon as u64 + sidekiq)
+/// How an instance's deliveries are sent, from its `[workers]` settings.
+///
+/// What is retried and when, what is given up on at once, and what the
+/// circuit breaker holds back are ojak's
+/// [`DelivererConfig::mastodon`](ojak::deliverer::DelivererConfig::mastodon):
+/// `ActivityPub::DeliveryWorker`'s `retry: 16` and `sidekiq_retry_in`, with
+/// Sidekiq's jitter and no regard for `Retry-After`;
+/// `response_error_unsalvageable?`, and `unsalvageable_authorization_failure?`,
+/// which [`SigningKeys`] answers as `gone`; and `STOPLIGHT_FAILURE_THRESHOLD`
+/// and `STOPLIGHT_COOL_OFF_TIME`, for each inbox. The breaker is kept in Redis
+/// ([`RedisBreakers`]), so that every process delivering for an instance
+/// counts the same failures.
+pub fn config(workers: &crate::config::WorkersConfig) -> ojak::deliverer::DelivererConfig {
+    let permits = delivery_permits();
+    ojak::deliverer::DelivererConfig {
+        batch: usize::try_from(workers.delivery_batch).unwrap_or(50).max(1),
+        concurrency: workers.delivery_concurrency.max(1),
+        // eunha limits deliveries per process, not per host.
+        per_host: workers.delivery_concurrency.max(1),
+        idle_poll: Duration::from_secs(workers.queue_idle_poll_seconds.max(1)),
+        shared_limit: Some(permits.shared),
+        shared_priority_limit: Some(permits.priority),
+        queue: QUEUE.to_owned(),
+        priority: Some(ojak::deliverer::Priority {
+            queue: PRIORITY_QUEUE.to_owned(),
+            max_inboxes: PRIORITY_MAX_INBOXES,
+        }),
+        low_priority: Some(LOW_PRIORITY_QUEUE.to_owned()),
+        ..ojak::deliverer::DelivererConfig::mastodon()
+    }
 }
 
 /// An instance's deliverer.
@@ -211,30 +200,6 @@ pub fn deliverer(
 ) -> anyhow::Result<Deliverer> {
     let queue = ojak_postgres::PostgresQueue::with_table(db.clone(), QUEUE_TABLE)
         .map_err(|e| anyhow::anyhow!("{e}"))?;
-    let permits = delivery_permits();
-    let config = ojak::deliverer::DelivererConfig {
-        batch: usize::try_from(workers.delivery_batch).unwrap_or(50).max(1),
-        concurrency: workers.delivery_concurrency.max(1),
-        // eunha limits deliveries per process, not per host.
-        per_host: workers.delivery_concurrency.max(1),
-        idle_poll: Duration::from_secs(workers.queue_idle_poll_seconds.max(1)),
-        shared_limit: Some(permits.shared),
-        shared_priority_limit: Some(permits.priority),
-        queue: QUEUE.to_owned(),
-        priority: Some(ojak::deliverer::Priority {
-            queue: PRIORITY_QUEUE.to_owned(),
-            max_inboxes: PRIORITY_MAX_INBOXES,
-        }),
-        breaker: Some(BREAKER),
-        low_priority: Some(LOW_PRIORITY_QUEUE.to_owned()),
-        permanent: unsalvageable,
-        permanent_if_sender_gone: |status| status == 401,
-        retry: RETRY,
-        // Sidekiq retries on its schedule whatever the server asked, and a
-        // delivery Stoplight held is retried like any other failure.
-        wait_as_asked: false,
-        ..ojak::deliverer::DelivererConfig::default()
-    };
     let attempts = tracker.clone();
     let settled_db = db.clone();
     let synchronization_db = db.clone();
@@ -246,7 +211,7 @@ pub fn deliverer(
         // own requests timed out. So a key is kept for a while once loaded.
         ojak::deliverer::CachingSenderKeys::new(SigningKeys { db, encryptor }, SIGNING_KEY_TTL),
         client,
-        config,
+        config(workers),
     )
     .metrics(vec![metrics::Label::new("tenant", tenant.to_owned())])
     .on_failure(move |failure| {
@@ -258,6 +223,7 @@ pub fn deliverer(
         );
     })
     .on_attempt(move |attempt| attempts.record(attempt))
+    .on_error(|error| tracing::error!(error = %format!("{error:#}"), "delivery queue"))
     .breaker_store(breakers)
     // `ActivityPub::MigratedFollowDeliveryWorker#unfollow_old_account!`, once
     // the `Follow` has been delivered or refused for good.
@@ -308,16 +274,12 @@ pub struct SigningKeys {
 const SIGNING_KEY_TTL: Duration = Duration::from_secs(300);
 
 impl ojak::deliverer::SenderKeys for SigningKeys {
-    async fn key(
-        &self,
-        key_id: &str,
-    ) -> Result<Option<ojak::sig::SenderKey>, ojak::queue::QueueError> {
-        let transient = |e: anyhow::Error| ojak::queue::QueueError::new(e.to_string());
+    async fn key(&self, key_id: &str) -> Result<Option<ojak::sig::SenderKey>, ojak::Error> {
         let account_id = match signing_account_id_in(&self.db, key_id).await {
             Ok(id) => id,
             // A database that did not answer is worth another try; an account
             // that is gone is not.
-            Err(e) if e.downcast_ref::<sqlx::Error>().is_some() => return Err(transient(e)),
+            Err(e) if e.downcast_ref::<sqlx::Error>().is_some() => return Err(e.into()),
             Err(_) => return Ok(None),
         };
         let pem = match crate::federation::keypair::signing_key_in(
@@ -328,17 +290,14 @@ impl ojak::deliverer::SenderKeys for SigningKeys {
         .await
         {
             Ok(key) => key.private_key,
-            Err(e) if e.downcast_ref::<sqlx::Error>().is_some() => return Err(transient(e)),
+            Err(e) if e.downcast_ref::<sqlx::Error>().is_some() => return Err(e.into()),
             Err(e) => {
                 tracing::error!(key_id, error = %e, "no usable signing key; the delivery fails");
                 return Ok(None);
             }
         };
-        match ojak::sig::PrivateKey::from_pem(&pem) {
-            Ok(private_key) => Ok(Some(ojak::sig::SenderKey {
-                key_id: key_id.to_owned(),
-                private_key: Arc::new(private_key),
-            })),
+        match ojak::sig::SenderKey::from_pem(key_id, &pem) {
+            Ok(key) => Ok(Some(key)),
             Err(e) => {
                 tracing::error!(key_id, error = %e, "signing key does not parse; the delivery fails");
                 Ok(None)

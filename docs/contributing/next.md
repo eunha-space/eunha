@@ -1,13 +1,12 @@
 Where to pick this up
 =====================
 
-State at handoff: `main` is deployed to seoul.earth and healthy. Schema matches
-Mastodon 4.7.0 across 974 constraints. 856 integration tests, 70 unit tests, CI
-green on eight gates — both live-Mastodon harnesses are among them now, and
-run clean against Mastodon 4.7.0. 857 integration tests. Verified by looking at
-the run, not by assuming: CI had in fact been red for at least two commits. The
-federation harness passes 24/24 from a clean checkout, both servers inside the
-container network.
+As of 23 December 2026, eunha tracks Mastodon 5.0.4. 1,686 integration tests
+pass, and 607 unit tests. Both live harnesses run against that release in CI,
+on every push: [differential](../mastodon/differential-testing.md) and
+[federation](../mastodon/federation-testing.md), whose forty-five checks
+between the two servers and thirty-seven with a third all pass. Look at the
+run rather than believe this paragraph; it has been wrong before (see the end).
 
 Three harnesses verify parity, described in
 [Mastodon compatibility](../mastodon/tracking.md) and in each script's header.
@@ -18,47 +17,21 @@ is the harness or the reference, not eunha.
 What is unfinished
 ------------------
 
-**Nothing the differential harness reports.** It runs clean: 56 endpoints, no
-differences. The nine `favourited` findings were the harness, not eunha and not
-the fixture — its Mastodon had no Sidekiq, so the rows `unfavourite` and
-`unreblog` hand to a worker were never deleted and every later request read them
-back. See [differential testing](../mastodon/differential-testing.md); the
-harness now refuses to compare without a live worker.
+What eunha leaves out of Mastodon on purpose, and what an operator should check
+before moving, is in [outstanding from 5.0.4](../mastodon/5.0.4.md); every
+difference that is known has an entry in *divergences.toml*
+([how it works](../mastodon/divergences.md)).
 
-**`/api/v1/timelines/home` answering 206 on one side and 200 on the other** is
-fixed. The first was the same dead worker — a feed with nothing to regenerate
-it stays `regenerating?` forever. The second, eunha 206 and Mastodon 200, was
-eunha's own: it regenerated any feed without an eunha-only `:populated` marker
-the first time it was read, so a new user's empty feed read as rebuilding. The
-feeds are now Mastodon's model throughout — no markers, nothing built on read,
-regenerated only for a returning user or held partial by a first follow — so
-both sides answer 200 for a new user.
+**A private post in the shared inbox** was the open question here. It reaches
+its audience and nobody else: the integration test looks for one everywhere a
+reader could come across it, as a follower, as someone who is not, and signed
+out.
 
-**The 503 on `/ap/users/:id/collections/featured` is fixed.** It was a missing
-route, not an error: under the numeric AP-ID scheme only `followers` and
-`following` had been mirrored, so the two collection URLs an actor advertises
-had no handler and fell through to the SPA — an HTML page where the frontend is
-built, a 503 where it is not. A regression test fetches exactly what the actor
-says it has.
-
-**Notification grouping agrees with Mastodon.** Compared end to end against a
-live 4.7.0 for the same fixture — three accounts favouriting one status and
-following one account — and both a group's `notifications_count` and the
-identity *and order* of its `sample_account_ids` match. See
-[differential testing](../mastodon/differential-testing.md).
-
-**`sharedInbox` works in both directions.** eunha delivers to
-`https://mastodon.test/inbox`, and Mastodon delivers to eunha's `/inbox` — four
-times in a run. The earlier note here, that Mastodon uses the per-actor inbox
-when a single recipient is on the far side, was wrong: it prefers the shared
-inbox for distributing a status whenever the peer advertises one, and keeps the
-personal inbox for directed activities like Follow and Accept. Measuring it is
-what showed that.
-
-What a single follower could not test is the point of a shared inbox — one
-delivery, addressed to nobody in particular, fanned out by the *receiving* side
-to every local account it concerns. A second eunha account now follows the same
-remote actor, and both see the status.
+**eunha needs ojak 0.2.0,** which is not released yet: *Cargo.toml* asks for it,
+and *src/api/ap/serving.rs* and *src/federation/delivery.rs* are written for its
+API. Until there is a release, build against the ojak repository with a
+`[patch.crates-io]`; after it, `cargo update` the `ojak` crates so that
+*Cargo.lock* names them.
 
 
 Where bugs have actually been
@@ -92,19 +65,17 @@ Things worth doing
 ------------------
 
 1.  **Run the harnesses against the deployed build**, not a local one. Nothing
-    has ever checked that production matches what the tests claim. Read the
-    warning below first: the differential harness *writes*.
-2.  **Fan a shared-inbox delivery out to more than two accounts.** Two proves
-    the mechanism; it does not prove the addressing scales, or that a follower
-    who should *not* receive something is left out. A private status delivered
-    to a shared inbox is the interesting case.
-3.  **Group more than three accounts.** `SAMPLE_ACCOUNTS_SIZE` is 8, and the
-    grouping fixture uses three — so the sample being *capped* at eight, and
+    checks that production matches what the tests claim. The differential
+    harness *writes*, so point it at an instance nobody uses.
+2.  **Group more than three accounts.** `SAMPLE_ACCOUNTS_SIZE` is 8, and no
+    fixture has more than three — so the sample being *capped* at eight, and
     what a group of twenty reports, is still untested.
-4.  **Decide whether the federation gate belongs on every push.** It is in CI
-    now, and it is the slowest gate by some way: a release build of eunha
-    inside Docker before Mastodon has even booted. If it starts hurting, a
-    schedule is the alternative, or caching the image layers.
+3.  **Make the federation gate cheaper.** It is the slowest job in CI at about
+    sixteen minutes, twice the next one, and most of that is a release build
+    of eunha inside Docker. Caching the image's layers would spare it.
+4.  **Federate live with something other than Mastodon.** ojak's own
+    *scripts/interop* does so with GoToSocial, Misskey and Lemmy, for a small
+    group rather than for eunha; its compose file is a place to start.
 
 
 How not to be fooled

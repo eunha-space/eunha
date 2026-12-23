@@ -47,7 +47,10 @@ pub fn raises(error: &FetchError, raise_on_error: RaiseOn) -> bool {
             RaiseOn::Temporary => !unsalvageable(*status),
             RaiseOn::All => true,
         },
-        FetchError::Request(_) | FetchError::Signing(_) | FetchError::Redirect(_) => true,
+        FetchError::Request(_)
+        | FetchError::Signing(_)
+        | FetchError::InvalidHeader { .. }
+        | FetchError::Redirect(_) => true,
         _ => false,
     }
 }
@@ -66,15 +69,15 @@ pub async fn signing_key(state: &AppState, on_behalf_of: Option<i64>) -> anyhow:
             let pem = crate::federation::keypair::signing_key(state, account.id)
                 .await?
                 .private_key;
-            return Ok(SenderKey {
-                key_id: crate::federation::tag::key_id(
+            return Ok(SenderKey::from_pem(
+                crate::federation::tag::key_id(
                     state.instance.web_domain(),
                     account.id,
                     account.id_scheme,
                     &account.username,
                 ),
-                private_key: std::sync::Arc::new(ojak::sig::PrivateKey::from_pem(&pem)?),
-            });
+                &pem,
+            )?);
         }
     }
     crate::federation::fetch::instance_key(state).await

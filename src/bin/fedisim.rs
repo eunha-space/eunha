@@ -264,17 +264,15 @@ async fn main() -> anyhow::Result<()> {
 
     let generating = (0..args.keys).map(|_| {
         eunha::tenants::spawn_blocking(|| {
-            ojak::sig::signature::generate_rsa_keypair(&mut rand::rand_core::UnwrapErr(
-                rand::rngs::SysRng,
-            ))
+            ojak::sig::RsaKeyPair::generate(&mut rand::rand_core::UnwrapErr(rand::rngs::SysRng))
         })
     });
     let mut keys = Vec::with_capacity(args.keys);
     for handle in generating {
-        let (private_pem, public_pem) = handle.await??;
+        let pair = handle.await??;
         keys.push(Key {
-            private_pem,
-            public_pem,
+            private_pem: pair.private_pem,
+            public_pem: pair.public_pem,
         });
     }
 

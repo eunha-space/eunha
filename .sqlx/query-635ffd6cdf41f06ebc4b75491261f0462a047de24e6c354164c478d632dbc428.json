@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT k.public_key, a.uri AS \"actor!\"\n           FROM keypairs k JOIN accounts a ON a.id = k.account_id\n           WHERE k.uri = $1 AND k.type = 0 AND NOT k.revoked\n             AND (k.expires_at IS NULL OR k.expires_at > now())\n             AND a.domain IS NOT NULL",
+  "query": "SELECT k.type AS kind, k.public_key, a.uri AS \"actor!\"\n           FROM keypairs k JOIN accounts a ON a.id = k.account_id\n           WHERE k.uri = $1 AND NOT k.revoked\n             AND (k.expires_at IS NULL OR k.expires_at > now())\n             AND a.domain IS NOT NULL",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "kind",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "keypairs",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "public_key",
         "type_info": "Varchar",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "actor!",
         "type_info": "Varchar",
         "origin": {
@@ -33,8 +44,9 @@
     },
     "nullable": [
       false,
+      false,
       true
     ]
   },
-  "hash": "333d5d6b952f098363a54f300c41b3c74164bca3d4b256fa624a159b11768132"
+  "hash": "635ffd6cdf41f06ebc4b75491261f0462a047de24e6c354164c478d632dbc428"
 }

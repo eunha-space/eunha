@@ -203,15 +203,19 @@ async fn a_server_that_delivers_to_us_is_available_again() {
 
 #[test]
 fn a_delivery_fails_for_good_on_what_mastodon_gives_up_on() {
-    use eunha::federation::delivery::unsalvageable;
-
+    let config = eunha::federation::delivery::config(&eunha::config::WorkersConfig::default());
     for status in [400, 403, 404, 410, 422, 501] {
-        assert!(unsalvageable(status), "{status}");
+        assert!((config.permanent)(status), "{status}");
     }
     for status in [401, 408, 429, 500, 502, 503, 504] {
-        assert!(!unsalvageable(status), "{status}");
+        assert!(!(config.permanent)(status), "{status}");
     }
-    let breaker = eunha::federation::delivery::BREAKER;
+    assert!(
+        (config.permanent_if_sender_gone)(401) && !(config.permanent_if_sender_gone)(500),
+        "a 401 is final for a sender that is gone"
+    );
+    assert!(!config.wait_as_asked);
+    let breaker = config.breaker.unwrap();
     assert_eq!(breaker.threshold, 10);
     assert_eq!(breaker.cool_off, Duration::from_secs(60));
     assert_eq!(breaker.scope, ojak::deliverer::BreakerScope::Inbox);
@@ -219,7 +223,7 @@ fn a_delivery_fails_for_good_on_what_mastodon_gives_up_on() {
 
 #[test]
 fn a_delivery_is_retried_on_mastodons_schedule() {
-    use eunha::federation::delivery::{retry_in, RETRY};
+    let retry = eunha::federation::delivery::config(&eunha::config::WorkersConfig::default()).retry;
 
     // After the n-th failure Sidekiq's count is n - 1, and the wait is
     // count**4 + 15, up to half count**4 more, and up to 10 * (count + 1)
@@ -229,13 +233,13 @@ fn a_delivery_is_retried_on_mastodons_schedule() {
         let least = count.pow(4) + 15;
         let most = least + (count.pow(4) / 2).max(1) + 10 * (count + 1);
         for _ in 0..50 {
-            let wait = retry_in(failed).as_secs();
+            let wait = retry.delay(failed).unwrap().as_secs();
             assert!((least..most).contains(&wait), "{failed}: {wait}");
         }
     }
-    assert!(RETRY.delay(16).is_some(), "retried sixteen times");
+    assert!(retry.delay(16).is_some(), "retried sixteen times");
     assert!(
-        RETRY.delay(17).is_none(),
+        retry.delay(17).is_none(),
         "and given up on at the seventeenth"
     );
     let floor: u64 = (1..=16u32)
@@ -252,9 +256,12 @@ fn a_delivery_is_retried_on_mastodons_schedule() {
 /// recovery lock.
 #[tokio::test]
 async fn test_the_delivery_breaker_is_shared_through_redis() {
-    use eunha::federation::delivery::{RedisBreakers, BREAKER};
+    use eunha::federation::delivery::RedisBreakers;
     use ojak::deliverer::{Admission, CircuitBreaker};
 
+    let config = eunha::federation::delivery::config(&eunha::config::WorkersConfig::default())
+        .breaker
+        .unwrap();
     let ctx = TestContext::new("breaker-shared").await;
     let inbox = format!("https://{}.invalid/inbox", ctx.domain);
     let one = RedisBreakers::new(
@@ -276,27 +283,27 @@ async fn test_the_delivery_breaker_is_shared_through_redis() {
     let pass = |admission: Admission| matches!(admission, Admission::Pass);
     let held = |admission: Admission| matches!(admission, Admission::Held(_));
 
-    for _ in 0..BREAKER.threshold - 1 {
-        one.record(&BREAKER, &inbox, true, None).await.unwrap();
+    for _ in 0..config.threshold - 1 {
+        one.record(&config, &inbox, true, None).await.unwrap();
     }
-    assert!(pass(another.admit(&BREAKER, &inbox).await));
-    another.record(&BREAKER, &inbox, true, None).await.unwrap();
-    let Admission::Held(left) = one.admit(&BREAKER, &inbox).await else {
+    assert!(pass(another.admit(&config, &inbox).await));
+    another.record(&config, &inbox, true, None).await.unwrap();
+    let Admission::Held(left) = one.admit(&config, &inbox).await else {
         panic!("open after ten");
     };
-    assert!(left <= BREAKER.cool_off && left > Duration::from_secs(55));
-    assert!(pass(elsewhere.admit(&BREAKER, &inbox).await));
+    assert!(left <= config.cool_off && left > Duration::from_secs(55));
+    assert!(pass(elsewhere.admit(&config, &inbox).await));
 
     // A success that is not a probe, sent before it opened, does not close
     // it.
-    another.record(&BREAKER, &inbox, false, None).await.unwrap();
-    assert!(held(one.admit(&BREAKER, &inbox).await));
+    another.record(&config, &inbox, false, None).await.unwrap();
+    assert!(held(one.admit(&config, &inbox).await));
 
     // The same breaker with a short cool-off, to watch it turn half-open.
     let inbox = format!("https://{}.invalid/other-inbox", ctx.domain);
     let breaker = CircuitBreaker {
         cool_off: Duration::from_millis(400),
-        ..BREAKER
+        ..config
     };
     for _ in 0..breaker.threshold {
         one.record(&breaker, &inbox, true, None).await.unwrap();
@@ -367,7 +374,9 @@ async fn a_401_is_final_only_for_a_sender_that_is_gone() {
         .unwrap();
     assert!(sender_gone(&ctx.db, &key_id).await, "nothing left to undo");
     assert!(
-        !eunha::federation::delivery::unsalvageable(401),
+        !(eunha::federation::delivery::config(&eunha::config::WorkersConfig::default()).permanent)(
+            401
+        ),
         "a 401 is final only through `sender_gone`"
     );
 }

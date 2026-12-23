@@ -183,6 +183,24 @@ services:
       default:
         aliases: [eunha.test]
 
+  # A third server, which sends both what Mastodon never does: Ed25519
+  # signatures, integrity proofs, and forgeries. The script runs it once, by
+  # name; `up` leaves it alone. The image is only for its Ruby.
+  peer:
+    image: ghcr.io/mastodon/mastodon:v5.0.4
+    profiles: [peer]
+    command: ruby /peer/federation_peer.rb
+    volumes:
+      - ./federation_peer.rb:/peer/federation_peer.rb:ro
+      - ./ca-bundle.crt:/certs/ca-bundle.crt:ro
+      - ./eunha.pem:/certs/eunha.pem:ro
+      - ./eunha-key.pem:/certs/eunha-key.pem:ro
+    environment:
+      SSL_CERT_FILE: /certs/ca-bundle.crt
+    networks:
+      default:
+        aliases: [peer.test, stranger.test]
+
   # TLS for Mastodon. Its own URIs are https, so a peer fetching an actor or an
   # object needs a certificate on the other end; plain HTTP is not an option
   # even locally.
