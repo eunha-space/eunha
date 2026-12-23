@@ -79,6 +79,10 @@ export function PullToRefresh() {
   // Written to the element rather than rendered, so following the finger
   // costs no React render; styles.css makes a transform and opacity of it.
   const draw = () => {
+    // Noted before the circle is in the page to be drawn, as it is not yet on
+    // the pull's first move.
+    const pulling = stageRef.current === 'pulling'
+    if (pulling && window.scrollY < 0) bouncing.current = true
     const el = circle.current
     if (!el) return
     // Where the page bounces (an iPhone), the circle stays still where it
@@ -87,8 +91,6 @@ export function PullToRefresh() {
     // no more than 60 frames a second, so a circle moved by the finger would
     // trail the list. It shows as the list clears it. Where nothing bounces,
     // the circle itself comes down with the finger.
-    const pulling = stageRef.current === 'pulling'
-    if (pulling && window.scrollY < 0) bouncing.current = true
     if (bouncing.current) {
       el.style.setProperty('--pull', `${REST}px`)
       // Hidden by the list as it springs back over it too (below).
