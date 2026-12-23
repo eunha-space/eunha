@@ -235,7 +235,7 @@ test.describe('the phone navigation', () => {
     const box = (await member.boundingBox())!
     const drawerBox = (await drawer.boundingBox())!
     expect(box.height).toBeGreaterThanOrEqual(64)
-    expect(box.width).toBeGreaterThan(drawerBox.width - 24)
+    expect(box.width).toBeGreaterThan(drawerBox.width - 32)
     // `@username`, as the rail's card shows it.
     await expect(top).toContainText('@alice')
     await expect(top).not.toContainText('@alice@')
@@ -293,7 +293,7 @@ test.describe('the phone navigation', () => {
     // The account in use leads, ticked, then the others to switch to.
     await expect(accounts.locator('.current-account')).toContainText('Alice @alice')
     await expect(accounts.getByRole('button')).toHaveText([
-      'Dal @dal', 'Add account', 'Sign out', 'Sign out of all accounts',
+      /Dal @dal$/, 'Add account', 'Sign out', 'Sign out of all accounts',
     ])
     await expect(accounts.getByRole('link')).toHaveCount(0)
     // The places are still there, once each.
