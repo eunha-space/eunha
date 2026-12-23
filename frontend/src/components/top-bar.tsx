@@ -399,8 +399,9 @@ export function useNav(
   }
 }
 
-// Clicking the row for the page already open reloads it in place.
-function useReclickRefresh() {
+// Clicking the row (or the timeline's tab) for the page already open reloads
+// it in place.
+export function useReclickRefresh() {
   const location = useLocation()
   return (to: string) => (event: MouseEvent) => {
     if (location.pathname !== to || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return

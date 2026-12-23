@@ -2,9 +2,10 @@ import { useEffect, useSyncExternalStore } from 'react'
 
 import { scrollToTop } from '@/lib/scroll-to-top.ts'
 
-// Clicking the rail's row for the page already open reloads that page, as
-// it does on X and in Mastodon's web client, and shows a thin bar
-// (`RefreshBar`) until the API requests that set off have all answered.
+// Clicking the rail's row, or the timeline's tab, for the page already open
+// reloads that page, as it does on X and in Mastodon's web client, and shows a
+// thin bar (`RefreshBar`) until the API requests that set off have all
+// answered.
 //
 // A page with a feed on it reloads in place: the feed hooks fetch their first
 // page again (`useRefreshFetch`) and keep showing what they hold until it

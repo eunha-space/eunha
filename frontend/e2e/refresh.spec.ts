@@ -86,6 +86,34 @@ test('clicking Home on Home reloads the timeline in place with a bar', async ({ 
   await expect(page).toHaveURL(/\/$/)
 })
 
+// The timeline's own tab does what the rail's row does, on each timeline.
+for (const { path, name, feed } of [
+  { path: '/', name: 'Following', feed: 'home' },
+  { path: '/local', name: 'This server', feed: 'public' },
+  { path: '/public', name: 'Other servers', feed: 'public' },
+]) {
+  test(`clicking ${name} on ${name} fetches its new posts with a bar`, async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 })
+    await signIn(page)
+    await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
+    let posts = [post]
+    await page.route(`**/api/v1/timelines/${feed}**`, (r) => r.fulfill({ json: posts }))
+    await page.goto(path)
+    await expect(page.getByText('still here')).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
+    const shown = await page.getByText('still here').elementHandle()
+    posts = [{ ...post, id: '11', uri: 'https://example.com/s/11', content: '<p>brand new</p>' }, post]
+    const tabs = page.getByRole('navigation', { name: 'Timelines' })
+    await tabs.getByRole('link', { name, exact: true }).click()
+    await expect(tabs.getByRole('progressbar', { name: 'Refreshing' })).toBeVisible()
+    await expect(page.getByText('brand new')).toBeVisible()
+    expect(await shown!.evaluate((el) => el.isConnected)).toBe(true)
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
+    await expect(page).toHaveURL((url) => url.pathname === path)
+  })
+}
+
 // A page with no feed is drawn again from scratch, and its header with it: the
 // bar is on that header's line, not along the top of the window.
 test('a page of its own reloads with the bar on its header', async ({ page }) => {

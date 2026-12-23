@@ -6,7 +6,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { getCachedInstance, getInstance } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { getMeAccount } from '../me.ts'
-import { liveFeedsFor } from '@/components/top-bar.tsx'
+import { liveFeedsFor, useReclickRefresh } from '@/components/top-bar.tsx'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
 import { landingPage } from '@/lib/server-meta.ts'
 import { motionReduced } from '@/lib/motion.ts'
@@ -55,7 +55,8 @@ export function useTimelines() {
  * across the feed brings in the one beside it (`TimelinePager`). Each timeline is
  * taken up where it was left (`resumeState`), and takes the place of the one
  * before it in the history: going back leaves the timelines, rather than going
- * over each one looked at.
+ * over each one looked at. The tab already open fetches its timeline again, as
+ * the navigation's row for the page already open does.
  *
  * `children`, what the timeline can do (Home's announcements), go at the end.
  */
@@ -64,6 +65,7 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
   const { pathname, key } = useLocation()
   useLayoutEffect(() => noteVisit(pathname, key), [pathname, key])
   const tabs = useTimelines()
+  const reclick = useReclickRefresh()
   const nav = useSwitchMotion(tabs.map((tab) => tab.to), pathname)
   return (
     <nav
@@ -76,8 +78,8 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
         <NavLink
           key={tab.to}
           to={tab.to}
-          // The tab already open starts its timeline over instead.
           state={tab.to === pathname ? undefined : resumeState(tab.to)}
+          onClick={reclick(tab.to)}
           replace
           end
           className={({ isActive }) =>
