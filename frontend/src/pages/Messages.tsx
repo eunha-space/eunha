@@ -145,8 +145,7 @@ function ConversationRow({
 }
 
 // In the column's title bar, at its end, for someone signed in. Opening with
-// `messageTo: null` starts an unaddressed message: the recipient is typed into
-// the text, as upstream does from this page.
+// `messageTo: null` starts an unaddressed message, whose To field comes first.
 export function NewMessageButton() {
   const { openCompose } = useComposeModal()
   if (!getToken()) return null

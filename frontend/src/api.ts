@@ -942,9 +942,11 @@ export async function searchAccounts(
   q: string,
   token: string,
   limit = 6,
+  // Whether to look a whole handle up on its own server. As one types, no:
+  // the accounts already known here answer at once.
+  resolve = false,
 ): Promise<mastodon.v1.Account[]> {
-  // Mention autocomplete: no WebFinger resolution (fast, local/known accounts).
-  return restClient(token).v1.accounts.search.list({ q, limit, resolve: false })
+  return restClient(token).v1.accounts.search.list({ q, limit, resolve })
 }
 
 export function getFollowRequests(

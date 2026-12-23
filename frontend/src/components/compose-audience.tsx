@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Newspaper } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { MoreHorizontal, Newspaper } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import {
@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog.tsx'
+import { Button } from '@/components/ui/button.tsx'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -115,6 +116,7 @@ export function ComposeAudience({
   meAcct,
   defaultVisibility,
   followersOnly,
+  recipients,
   disabled,
 }: {
   visibility: Visibility
@@ -125,6 +127,9 @@ export function ComposeAudience({
   defaultVisibility: Visibility
   // The account is protected, so nothing it posts goes further.
   followersOnly: boolean
+  // The field that chooses whom a new message goes to. It stands where the
+  // audience is named, and the menu is left with turning it into a post.
+  recipients?: ReactNode
   disabled?: boolean
 }) {
   const [confirmingPost, setConfirmingPost] = useState(false)
@@ -143,19 +148,34 @@ export function ComposeAudience({
           ? t({ id: 'eunha.compose_audience.to', defaultMessage: 'To:' })
           : t({ id: 'eunha.compose_audience.visible_to', defaultMessage: 'Visible to:' })}
       </span>
+      {recipients}
       <DropdownMenu>
-        <DropdownMenuTrigger
-          disabled={disabled}
-          aria-label={t({ id: 'eunha.compose_audience.who_can_see_this', defaultMessage: 'Who can see this' })}
-          className="bg-muted hover:bg-muted/70 data-[popup-open]:bg-foreground data-[popup-open]:text-background flex max-w-[16rem] items-center gap-1 rounded-full px-3 py-1 text-xs font-medium disabled:opacity-50"
-        >
-          <span className="truncate">
-            <Trigger visibility={visibility} people={people} replyTo={replyTo} />
-          </span>
-        </DropdownMenuTrigger>
+        {recipients ? (
+          <DropdownMenuTrigger
+            disabled={disabled}
+            aria-label={t({ id: 'eunha.navigation_bar.more', defaultMessage: 'More' })}
+            render={<Button type="button" variant="ghost" size="icon-sm" className="shrink-0" />}
+          >
+            <MoreHorizontal />
+          </DropdownMenuTrigger>
+        ) : (
+          <DropdownMenuTrigger
+            disabled={disabled}
+            aria-label={t({ id: 'eunha.compose_audience.who_can_see_this', defaultMessage: 'Who can see this' })}
+            className="bg-muted hover:bg-muted/70 data-[popup-open]:bg-foreground data-[popup-open]:text-background flex max-w-[16rem] items-center gap-1 rounded-full px-3 py-1 text-xs font-medium disabled:opacity-50"
+          >
+            <span className="truncate">
+              <Trigger visibility={visibility} people={people} replyTo={replyTo} />
+            </span>
+          </DropdownMenuTrigger>
+        )}
 
-        <DropdownMenuContent align="start" className="w-72">
-          {isMessage ? (
+        <DropdownMenuContent align={recipients ? 'end' : 'start'} className="w-72">
+          {recipients ? (
+            <DropdownMenuItem onClick={() => setConfirmingPost(true)}>
+              <Newspaper /> {t({ id: 'eunha.compose_audience.compose_a_post_instead', defaultMessage: 'Compose a post instead' })}
+            </DropdownMenuItem>
+          ) : isMessage ? (
             <>
               <DropdownMenuRadioGroup value="direct">
                 <DropdownMenuLabel>{t({ id: 'compose.visibility.title', defaultMessage: 'Visibility' })}</DropdownMenuLabel>

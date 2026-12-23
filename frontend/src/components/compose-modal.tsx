@@ -138,7 +138,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     const onKeyFirst = (event: KeyboardEvent) => {
       overlaid =
         event.key === 'Escape' &&
-        !!document.querySelector(':is([role="menu"], [role="listbox"], [role="alertdialog"]):not([data-closed])')
+        !!document.querySelector(':is([role="menu"], [role="listbox"], [role="alertdialog"], [data-slot="combobox-content"]):not([data-closed])')
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || overlaid) return

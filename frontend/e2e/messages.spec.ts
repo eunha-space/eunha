@@ -78,6 +78,14 @@ async function signedIn(page: import('@playwright/test').Page) {
   )
 }
 
+// The account search answers with whoever's handle has what was typed.
+async function searchable(page: import('@playwright/test').Page, accounts: (typeof bob)[]) {
+  await page.route('**/api/v1/accounts/search**', (r) => {
+    const q = new URL(r.request().url()).searchParams.get('q') ?? ''
+    return r.fulfill({ json: accounts.filter((a) => a.acct.includes(q)) })
+  })
+}
+
 // The server puts direct messages in the home timeline and on profiles.
 // Mastodon 5.0 takes them out of both, so the filtering is the client's job —
 // and the test has to hand it a timeline that actually contains one.
@@ -127,6 +135,7 @@ test('a message is sent as direct, not as the account default', async ({ page })
   await signedIn(page)
   await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
 
+  await searchable(page, [bob])
   let posted: Record<string, unknown> | null = null
   await page.route('**/api/v1/statuses', async (route) => {
     posted = route.request().postDataJSON()
@@ -137,16 +146,80 @@ test('a message is sent as direct, not as the account default', async ({ page })
   await page.getByRole('button', { name: 'New', exact: true }).click()
 
   await expect(page.getByRole('heading', { name: 'New message' })).toBeVisible()
-  // An unaddressed message has nobody in it yet; "Everyone mentioned" is what
-  // the audience menu says once opened.
-  await expect(page.getByRole('button', { name: 'Who can see this' })).toContainText(
-    'Nobody yet',
-  )
+  // Nobody is in it yet, so it cannot be sent, and it starts with who it is to.
+  const to = page.getByRole('combobox', { name: 'Recipients' })
+  await expect(to).toBeFocused()
+  const send = page.getByRole('button', { name: 'Send', exact: true })
+  await page.getByRole('textbox', { name: 'Write a message' }).fill('hello')
+  await expect(send).toBeDisabled()
 
-  await page.getByRole('textbox').fill('@bob hello')
+  await to.fill('bo')
+  await page.getByRole('option', { name: /Bob/ }).click()
+  await send.click()
+
+  await expect.poll(() => posted).toMatchObject({
+    status: '@bob hello', visibility: 'direct', only_mention: ['3'],
+  })
+})
+
+// A group is a message to several people. Only those in the To field are sent
+// it: a handle in the text is somebody written about.
+test('a new message goes to the people in its To field', async ({ page }) => {
+  await signedIn(page)
+  const carol = account('4', 'carol', 'Carol')
+  await searchable(page, [bob, carol])
+  await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+  const sent: Record<string, unknown>[] = []
+  const posted = { ...status('5', 'ask @dave', 'direct', me), mentions: [mention(bob), mention(carol)] }
+  await page.route('**/api/v1/statuses', async (r) => {
+    sent.push(r.request().postDataJSON())
+    await r.fulfill({ json: posted })
+  })
+  await page.route('**/api/v1/statuses/5/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
+  await page.route('**/api/v1/statuses/5', (r) => r.fulfill({ json: posted }))
+
+  await page.goto('/messages')
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  const to = page.getByRole('combobox', { name: 'Recipients' })
+  for (const name of ['Bob', 'Carol']) {
+    await to.pressSequentially(name.toLowerCase())
+    await expect(page.getByRole('option', { name: new RegExp(name) })).toBeVisible()
+    await to.press('Enter')
+    await expect(page.getByRole('button', { name: `Remove ${name}` })).toBeVisible()
+    await expect(to).toHaveValue('')
+  }
+
+  // Someone typed and not chosen is not left out without a word.
+  await page.getByRole('textbox', { name: 'Write a message' }).fill('ask @dave')
+  await to.pressSequentially('dav')
+  await expect(page.getByText('No one found')).toBeVisible()
   await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByText(/Choose “dav” from the list/)).toBeVisible()
+  expect(sent.length).toBe(0)
+  await to.fill('')
 
-  await expect.poll(() => posted).toMatchObject({ visibility: 'direct' })
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect.poll(() => sent.length).toBe(1)
+  expect(sent[0]).toMatchObject({ status: '@bob @carol ask @dave', only_mention: ['3', '4'] })
+  // It opens as the chat it starts.
+  await expect(page).toHaveURL(/\/@alice\/5$/)
+})
+
+// Escape is for the window, which asks before it loses anything; the field
+// does not clear whom was chosen.
+test('Escape in the To field keeps the people chosen', async ({ page }) => {
+  await signedIn(page)
+  await searchable(page, [bob])
+  await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/messages')
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  const to = page.getByRole('combobox', { name: 'Recipients' })
+  await to.fill('bob')
+  await page.getByRole('option', { name: /Bob/ }).click()
+  await expect(page.getByRole('option')).toHaveCount(0)
+  await to.press('Escape')
+  await page.getByRole('button', { name: 'Resume draft' }).click()
+  await expect(page.getByRole('button', { name: 'Remove Bob' })).toBeVisible()
 })
 
 // A message thread reads like a chat window: oldest at the top, newest at the

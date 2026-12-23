@@ -4024,7 +4024,9 @@ refuse such a post."""
 eunha = """
 `POST /api/v1/statuses` and `PUT /api/v1/statuses/:id` take `only_mention[]`, \
 the ids of the accounts to mention; anyone else the text names is plain text. \
-The web client's message box sends whom the chat is with. Without it, as from \
+The web client's message box sends whom the chat is with, and a new message \
+has a To field, where Mastodon's composer takes the recipients from the text. \
+Without it, as from \
 other apps, mentions are Mastodon's."""
 why = """
 In a chat, naming someone is talking about them. Sending them the message \

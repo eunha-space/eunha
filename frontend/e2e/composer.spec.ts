@@ -74,6 +74,10 @@ async function signedIn(page: import('@playwright/test').Page, timeline: unknown
 const audience = (page: import('@playwright/test').Page) =>
   page.getByRole('button', { name: 'Who can see this' })
 
+// A new message has its To field in place of that button, and a menu beside it.
+const messageMenu = (page: import('@playwright/test').Page) =>
+  page.locator('.compose-panel').getByRole('button', { name: 'More', exact: true })
+
 // The M shortcut opens the composer as a message.
 const newMessage = async (page: import('@playwright/test').Page) => {
   await expect(page.getByRole('button', { name: 'New post', exact: true })).toBeVisible()
@@ -176,7 +180,7 @@ test('switching a message back to a post asks first', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'New message' })).toBeVisible()
   await expect(page.getByText(/not end-to-end encrypted/)).toBeVisible()
 
-  await audience(page).click()
+  await messageMenu(page).click()
   await page.getByRole('menuitem', { name: 'Compose a post instead' }).click()
   await expect(page.getByText('Convert to post?')).toBeVisible()
 
@@ -186,7 +190,7 @@ test('switching a message back to a post asks first', async ({ page }) => {
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page.getByRole('heading', { name: 'New message' })).toBeVisible()
 
-  await audience(page).click()
+  await messageMenu(page).click()
   await page.getByRole('menuitem', { name: 'Compose a post instead' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
@@ -323,10 +327,7 @@ test('the placeholder tells a message writer where the recipients go', async ({
 
   await page.goto('/')
   await newMessage(page)
-  await expect(page.getByRole('textbox')).toHaveAttribute(
-    'placeholder',
-    'Add your recipients and your message.',
-  )
+  await expect(page.locator('.compose-panel textarea')).toHaveAttribute('placeholder', 'Write a message')
 })
 
 // The field draws no outline with the caret in it, and an empty field keeps

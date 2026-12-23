@@ -138,7 +138,13 @@ accounts a post may mention: the handle of anyone else in its text stays plain
 text, and they are neither notified nor sent it. Without the parameter, as from
 other apps, everyone named is mentioned. See [divergences](./divergences.md).
 
-The web client's message box sends it with whom the chat is with, when writing
+A new message in the web client has a To field, where people are found by name
+or handle; several make a group. A whole handle that no account here has is
+looked up on its own server. The message goes to those chosen, with their
+handles in front of the text as `only_mention[]` names them, and opens as the
+chat it starts.
+
+The message box in a chat sends it with whom the chat is with, when writing
 and when editing. The box starts each message with their handles, which other
 servers and apps expect, and the client leaves those out of what it shows. A
 chat shows the messages between the same people alone: a reply that takes a

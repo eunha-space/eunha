@@ -33,6 +33,7 @@ import { QuotedPost } from '@/components/quoted-post.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
 import { useLinkCard } from '@/hooks/use-link-card.ts'
 import { ComposeAudience } from '@/components/compose-audience.tsx'
+import { RecipientsField } from '@/components/recipients-field.tsx'
 import { ComposeHints } from '@/components/compose-hints.tsx'
 import { cn, errorMessage } from '@/lib/utils.ts'
 
@@ -145,8 +146,8 @@ export function Compose({
   token: string
   replyTo: mastodon.v1.Status | null
   quoteOf?: mastodon.v1.Status | null
-  // Opens the composer as a message: direct visibility, and the recipient's
-  // handle already typed if one was named. `undefined` means "not a message";
+  // Opens the composer as a message: direct visibility, and the recipient
+  // already in the To field if one was named. `undefined` means "not a message";
   // `null` means "a message to nobody in particular yet".
   messageTo?: mastodon.v1.Account | null
   // What the composer opens with, for a link that shares something here.
@@ -191,6 +192,14 @@ export function Compose({
   // Derived, not stored — turning a message into a post is only a change of
   // visibility, and a reply stays a reply either way.
   const isMessage = !replyTo && visibility === 'direct'
+  // Whom a message goes to, chosen in its To field, and what is typed there
+  // and not yet chosen. The server reads whom to send to from the text, so
+  // their handles go in front of it, as in a chat; anyone named in the text
+  // itself is only written about.
+  const [recipients, setRecipients] = useState<mastodon.v1.Account[]>(messageTo ? [messageTo] : [])
+  const [recipientQuery, setRecipientQuery] = useState('')
+  const recipientsRef = useRef<HTMLInputElement>(null)
+  const address = isMessage ? recipients.map((a) => `@${a.acct} `).join('') : ''
   const [attachments, setAttachments] = useState<mastodon.v1.MediaAttachment[]>([])
   const [busy, setBusy] = useState(false)
   // When to publish, as a `datetime-local` value; `''` publishes now.
@@ -214,7 +223,7 @@ export function Compose({
   const [language, setLanguage] = useState('')
   const [poll, setPoll] = useState<PollDraft>()
   const limits = getCachedInstance()?.configuration?.statuses
-  const postLength = countPostCharacters(text, warningOpen ? warning.trim() : '', limits?.charactersReservedPerUrl)
+  const postLength = countPostCharacters(address + text, warningOpen ? warning.trim() : '', limits?.charactersReservedPerUrl)
   const maxPostLength = limits?.maxCharacters ?? 500
 
   useEffect(() => {
@@ -272,17 +281,6 @@ export function Compose({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replyTo?.id])
 
-  // A message opened against a person starts with their handle, the same way a
-  // reply starts with the thread's. Upstream calls this `directCompose`.
-  useLayoutEffect(() => {
-    if (!messageTo) return
-    const seed = `@${messageTo.acct} `
-    setText(seed)
-    setCaret(seed.length)
-    focusAt(seed.length)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messageTo?.id])
-
   // A draft that starts with text, such as a mention from a profile, is
   // written after it. An empty one takes the caret too, so a post opened
   // with N (`KeyboardShortcuts`) or the New post button can be typed at
@@ -290,7 +288,12 @@ export function Compose({
   // which fills the screen anyway; an empty composer on a page (Share's)
   // does not, as the keyboard would come up over the page.
   useLayoutEffect(() => {
-    if (replyTo || messageTo) return
+    if (replyTo) return
+    // A message starts with whom it is to.
+    if (messageTo === null) {
+      recipientsRef.current?.focus({ preventScroll: true })
+      return
+    }
     if (!initialText && framed && window.matchMedia?.('(pointer: coarse)').matches) return
     focusAt(initialText.length)
     // Once, when the composer opens.
@@ -321,11 +324,12 @@ export function Compose({
   useEffect(() => {
     const seed = replyTo
       ? statusToTextMentions(replyTo, getMeId())
-      : messageTo ? `@${messageTo.acct} ` : initialText
+      : initialText
     // A warning carried over from the quoted post is the seed, not a change.
     const seedWarning = quoteOf?.spoilerText ?? ''
-    onDraftChange?.(text !== seed || warning !== seedWarning || !!poll || attachments.length > 0 || uploading || busy)
-  }, [onDraftChange, text, warning, poll, attachments.length, uploading, busy, replyTo, messageTo, initialText, quoteOf?.spoilerText])
+    const addressed = isMessage && (!!recipientQuery.trim() || recipients.some((a) => a.id !== messageTo?.id))
+    onDraftChange?.(addressed || text !== seed || warning !== seedWarning || !!poll || attachments.length > 0 || uploading || busy)
+  }, [onDraftChange, text, warning, poll, attachments.length, uploading, busy, replyTo, messageTo, isMessage, recipients, recipientQuery, initialText, quoteOf?.spoilerText])
 
   const onFiles = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
@@ -373,7 +377,7 @@ export function Compose({
   // counts — or media. A quote alone is a blank post, as upstream has it.
   const canPost =
     ((warningOpen ? warning : '') + text).trim().length > 0 || attachments.length > 0
-  const submittable = canPost && !uploading
+  const submittable = canPost && !uploading && (!isMessage || recipients.length > 0)
 
   // Turned on, the warning is what is typed next.
   const toggleWarning = (open: boolean) => {
@@ -383,6 +387,16 @@ export function Compose({
 
   const submit = async () => {
     if (!submittable || busy) return
+    if (isMessage && recipientQuery.trim()) {
+      setError(
+        t(
+          { id: 'eunha.recipients.unfinished', defaultMessage: 'Choose “{query}” from the list, or clear it, before sending.' },
+          { query: recipientQuery.trim() },
+        ),
+      )
+      recipientsRef.current?.focus()
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -393,8 +407,9 @@ export function Compose({
         return
       }
       const params = {
-        status: text,
+        status: address + text,
         visibility,
+        onlyMention: isMessage ? recipients.map((a) => a.id) : undefined,
         inReplyToId: replyTo?.id,
         quotedStatusId: quoteOf?.id,
         // Said outright, since another app may have set the account's default
@@ -438,6 +453,8 @@ export function Compose({
         onScheduled?.(scheduled)
       } else if (posted) {
         onPosted(posted)
+        // A message opens as the chat it starts, where the answer will be.
+        if (isMessage) navigate(`/@${posted.account.acct}/${posted.id}`)
       }
     } catch (e) {
       setError(errorMessage(e))
@@ -529,7 +546,7 @@ export function Compose({
             <QuotedPost status={quoteOf} linked={false} />
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={cn('flex items-center gap-2', !isMessage && 'flex-wrap')}>
           <ComposeAudience
             visibility={visibility}
             onVisibilityChange={setVisibility}
@@ -538,6 +555,22 @@ export function Compose({
             meAcct={getMeAccount()?.acct ?? null}
             defaultVisibility={getDefaultVisibility()}
             followersOnly={getMeAccount()?.protected ?? false}
+            recipients={
+              isMessage && (
+                <RecipientsField
+                  token={token}
+                  recipients={recipients}
+                  onRecipientsChange={setRecipients}
+                  query={recipientQuery}
+                  onQueryChange={(query) => {
+                    setRecipientQuery(query)
+                    setError(null)
+                  }}
+                  inputRef={recipientsRef}
+                  disabled={busy}
+                />
+              )
+            }
             disabled={busy}
           />
         </div>
@@ -573,12 +606,9 @@ export function Compose({
               'focus-visible:border-0 focus-visible:ring-0 focus:outline-none',
             )}
             rows={3}
-            // A message has no To: field — recipients are @-mentioned in the
-            // text itself, which is the one thing about a DM here nobody
-            // would guess. Upstream's placeholder says so; ours now does too.
             placeholder={
               isMessage
-                ? t({ id: 'compose.message.placeholder', defaultMessage: 'Add your recipients and your message.' })
+                ? t({ id: 'eunha.messages.write_a_message', defaultMessage: 'Write a message' })
                 : t({ id: 'compose.post.placeholder', defaultMessage: 'What would you like to say?' })
             }
             value={text}
