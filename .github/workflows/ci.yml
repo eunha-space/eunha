@@ -170,12 +170,13 @@ jobs:
       # for that, and it needs neither Ruby nor the network: it compares the
       # database the migrations build against a recorded reference. The tests
       # make databases of their own, so only this needs `eunha_test` migrated,
-      # and one runner does it.
+      # and one runner does it. `sqlx-toml`, because sqlx-cli refuses to run
+      # beside *sqlx.toml* without it.
       - name: Prepare the database
         if: matrix.partition == 1
         run: |
           psql "$DATABASE_URL" -c "CREATE SCHEMA IF NOT EXISTS eunha"
-          cargo install sqlx-cli --no-default-features --features postgres,rustls --locked
+          cargo install sqlx-cli --no-default-features --features postgres,rustls,sqlx-toml --locked
           DATABASE_URL="$DATABASE_URL?options=-c%20search_path%3Deunha,public" \
             cargo sqlx migrate run
 
