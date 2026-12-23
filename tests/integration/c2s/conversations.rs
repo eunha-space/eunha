@@ -123,7 +123,7 @@ async fn test_only_mention_keeps_others_out_of_a_conversation() {
             .map(|m| m["id"].as_str().unwrap().to_owned())
             .collect()
     };
-    assert_eq!(mentioned(&posted), [ctx.bob_id.clone()]);
+    assert_eq!(mentioned(&posted), [ctx.bob_id.as_str()]);
 
     let resp = ctx
         .api
@@ -137,7 +137,7 @@ async fn test_only_mention_keeps_others_out_of_a_conversation() {
         )
         .await;
     assert_eq!(resp.status(), StatusCode::OK);
-    assert_eq!(mentioned(&resp.json().await.unwrap()), [ctx.bob_id.clone()]);
+    assert_eq!(mentioned(&resp.json().await.unwrap()), [ctx.bob_id.as_str()]);
 
     let theirs = conversations(ctx.alice_token.clone()).await;
     assert_eq!(theirs.len(), 1);
