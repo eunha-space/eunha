@@ -213,13 +213,13 @@ their own, being tabs over the timeline Home opens, and Home stays marked
 while either is open. Under them, **Feeds** lists each of the member's lists
 and followed hashtags by name, at every window size, and is left out for a
 member who has neither; the open feed's row is square where the places above
-have a pill. Lists and Hashtags, the pages that manage them, have no links
-there: the command palette lists both, **G I** opens Lists, and a list's own
-page leads back to Lists. Search is a round button beside the server's name. No
+have a pill. Search is a round button beside the server's name. No
 rules divide the sidebar and there is no More menu: its parts are told apart by
 space. What is the server's rather than the member's, About, Invite people
 while there are invites to give and Administration for staff, is in the account
-menu that the card at the foot opens, under Settings and Install app. A window
+menu that the card at the foot opens, under Settings, Install app, and
+**Lists** and **Hashtags**, the pages that manage the feeds, which are there
+for a member who has none yet too. A window
 too short for all of it scrolls the sidebar, with the theme, the language and
 the account kept at its foot. Signed out, it lists This server, Other servers,
 Explore and About.
@@ -238,37 +238,35 @@ in the tab bar at the foot of the screen. The drawer opens with the member:
 their avatar, name and `@username`, as one button that opens the accounts
 under them, each as `@username`: the other accounts to switch to, Add
 account, then what the desktop sidebar's account menu holds, Settings, Install
-app, About, Invite people and Administration, and last Sign out and, while
-more than one account is signed in, Sign out of all accounts. Below are the
-tab bar's places again, with the same unread counts, then Search, Saved and
-Scheduled posts while there are any, in one run; then **Feeds**, with
-each of the member's lists and followed hashtags, as in the desktop sidebar.
-No rules divide them, and they scroll as one list; only the theme and the
-language stay at the foot. The two live feeds are only tabs over the
-timeline, as in the desktop sidebar. While the instance has no
-trends to show, Search is a tab in Explore's place and not among the drawer's
-other rows. A visitor has no tab bar, so their drawer lists every place. The
-browser's back
-gesture closes the drawer, the new-post window and the image viewer rather than
-leaving the page under them. The tab bar, the floating New post button and the
-drawer's foot keep clear of the home indicator on a phone that has one, as an
-installed app reaches the bottom of the screen. In the installed app, which has
-no reload button and no pull to refresh of the browser's, pulling the page down
-from its top reloads it in place, as clicking the navigation's row for the page
-already open does; the header and the tab bar stay where they are, and only
-the list under them comes down. A finger moved left or right across a
-timeline takes it along and brings in the one whose tab is beside it (Following,
-This server, Other servers), as X's app does. Let go past the middle, or with a
-flick, it goes there; let go sooner, or flicked back, it stays where it was. A
-swipe that starts at the screen's side is left to the system's back gesture. The
-bar under the current tab is its name's width and moves with the finger; a tap
-on a tab glides it to the new name while the feed comes in from that side. A
-timeline gone back to that way is where it was left, with the posts it had
-loaded; one left at its top loads its newest. Neither a swipe nor a tap on a
-tab adds to the history, so going back leaves the timelines. A list that has
-run out ends with **End**, one too short to scroll included. A tap on a post
-anywhere but its links, buttons and media opens it, as a click does in
-Mastodon's web client.
+app, Lists, Hashtags, About, Invite people and Administration, and last Sign
+out and, while more than one account is signed in, Sign out of all accounts.
+Below are the tab bar's places again, with the same unread counts, then Search,
+Saved and Scheduled posts while there are any, in one run; then **Feeds**, with
+each of the member's lists and followed hashtags, as in the desktop sidebar. No
+rules divide them, and they scroll as one list; only the theme and the language
+stay at the foot. The two live feeds are only tabs over the timeline, as in the
+desktop sidebar. While the instance has no trends to show, Search is a tab in
+Explore's place and not among the drawer's other rows. A visitor has no tab
+bar, so their drawer lists every place. The browser's back gesture closes the
+drawer, the new-post window and the image viewer rather than leaving the page
+under them. The tab bar, the floating New post button and the drawer's foot
+keep clear of the home indicator on a phone that has one, as an installed app
+reaches the bottom of the screen. In the installed app, which has no reload
+button and no pull to refresh of the browser's, pulling the page down from its
+top reloads it in place, as clicking the navigation's row for the page already
+open does; the header and the tab bar stay where they are, and only the list
+under them comes down. A finger moved left or right across a timeline takes it
+along and brings in the one whose tab is beside it (Following, This server,
+Other servers), as X's app does. Let go past the middle, or with a flick, it
+goes there; let go sooner, or flicked back, it stays where it was. A swipe that
+starts at the screen's side is left to the system's back gesture. The bar under
+the current tab is its name's width and moves with the finger; a tap on a tab
+glides it to the new name while the feed comes in from that side. A timeline
+gone back to that way is where it was left, with the posts it had loaded; one
+left at its top loads its newest. Neither a swipe nor a tap on a tab adds to
+the history, so going back leaves the timelines. A list that has run out ends
+with **End**, one too short to scroll included. A tap on a post anywhere but
+its links, buttons and media opens it, as a click does in Mastodon's web client.
 
 On a wider screen the account card at the foot of the sidebar shows the
 member's avatar, name and `@username`, with up and down arrows; the whole

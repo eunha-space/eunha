@@ -295,7 +295,7 @@ test.describe('the phone navigation', () => {
     await expect(accounts.getByRole('button')).toHaveText([
       /Dal @dal$/, 'Add account', 'Sign out', 'Sign out of all accounts',
     ])
-    await expect(accounts.getByRole('link')).toHaveText(['Settings', 'About'])
+    await expect(accounts.getByRole('link')).toHaveText(['Settings', 'Lists', 'Hashtags', 'About'])
     // Nothing is there twice.
     await expect(drawer.getByRole('link', { name: 'Settings' })).toHaveCount(1)
     await expect(drawer.getByRole('link', { name: 'About' })).toHaveCount(1)
@@ -386,7 +386,7 @@ test.describe('the phone navigation', () => {
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
     await expect(drawer.getByRole('link', { name: 'Friends' })).toHaveAttribute('href', '/lists/7')
     await expect(drawer.getByRole('link', { name: '#rust' })).toHaveAttribute('href', '/tags/rust')
-    // And nothing else: the pages that manage them have no links here.
+    // And nothing else: the pages that manage them are with the accounts.
     await expect(drawer.getByRole('group', { name: 'Feeds' }).getByRole('link')).toHaveText(['Friends', '#rust'])
 
     // Going where a row leads takes the drawer's place in the history: back
