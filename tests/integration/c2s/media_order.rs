@@ -239,3 +239,79 @@ async fn test_a_status_without_an_order_shows_its_media_by_id() {
         .unwrap();
     assert_eq!(ids(&history[0]), [first.to_string(), second.to_string()]);
 }
+
+/// A Mastodon database can hold a NULL among a status's ordered ids, which
+/// `Status#ordered_media_attachments` reads past, and a version's, where
+/// `StatusEdit#ordered_media_attachments` still counts it as a position for
+/// the descriptions. seoul.earth answered an account's posts with a 500 on
+/// one.
+#[tokio::test]
+async fn test_a_null_among_the_ordered_ids_is_skipped() {
+    let ctx = TestContext::new("media-order-null").await;
+    let status = ctx
+        .api
+        .post_status(&ctx.alice_token, "a gap in the order", "public")
+        .await;
+    let id = status["id"].as_str().unwrap().to_owned();
+    let status_id = id.parse::<i64>().unwrap();
+    let first = upload(&ctx, "first").await;
+    let second = upload(&ctx, "second").await;
+    sqlx::query("UPDATE media_attachments SET status_id = $1 WHERE id = ANY($2)")
+        .bind(status_id)
+        .bind(vec![first, second])
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE statuses SET ordered_media_attachment_ids = ARRAY[$2, NULL, $3]::bigint[]
+         WHERE id = $1",
+    )
+    .bind(status_id)
+    .bind(second)
+    .bind(first)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO status_edits (status_id, account_id, text, spoiler_text, ordered_media_attachment_ids, media_descriptions, created_at, updated_at)
+         VALUES ($1, $2, 'a gap in the order', '', ARRAY[NULL, $3]::bigint[], ARRAY['lost', 'first then'], now(), now())",
+    )
+    .bind(status_id)
+    .bind(ctx.alice_id.parse::<i64>().unwrap())
+    .bind(first)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let expected = [second.to_string(), first.to_string()];
+
+    for token in [None, Some(ctx.bob_token.as_str())] {
+        let resp = ctx
+            .api
+            .get(
+                &format!("/api/v1/accounts/{}/statuses", ctx.alice_id),
+                token,
+            )
+            .await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        let posts: Vec<Value> = resp.json().await.unwrap();
+        let post = posts.iter().find(|p| p["id"] == id.as_str()).unwrap();
+        assert_eq!(ids(post), expected);
+    }
+
+    let resp = ctx.api.get(&format!("/api/v1/statuses/{id}"), None).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let shown: Value = resp.json().await.unwrap();
+    assert_eq!(ids(&shown), expected);
+
+    let resp = ctx
+        .api
+        .get(&format!("/api/v1/statuses/{id}/history"), None)
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let history: Vec<Value> = resp.json().await.unwrap();
+    assert_eq!(ids(&history[0]), [first.to_string()]);
+    assert_eq!(
+        history[0]["media_attachments"][0]["description"],
+        "first then"
+    );
+}

@@ -249,6 +249,10 @@ order they are shown in. An edit keeps an attachment it still lists at its
 URL, updated in place, records the new order, and leaves one it no longer
 lists attached to the status, where the edit history can still show it.
 
+A Mastodon database can hold a NULL among those ids. It is skipped, as
+Mastodon skips it; in a version of the edit history it still takes a
+position, so each description stays with its attachment.
+
 An edit counts (`significant_changes?`) when it changes the text, the content
 warning, the attachments or their descriptions or thumbnails, or the poll's
 options or multiplicity. Only then is the status's `edited_at` moved to the

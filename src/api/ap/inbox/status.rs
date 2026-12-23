@@ -977,7 +977,7 @@ pub(super) async fn handle_update(
             )
             .fetch_one(&state.db)
             .await?
-            .unwrap_or_else(|| previous_media.iter().map(|m| m.id).collect());
+            .map_or_else(|| previous_media.iter().map(|m| m.id).collect(), Vec::from);
             let mut media_changed = false;
             let skip_download =
                 crate::federation::moderation::account_media_rejected(state, row.account_id).await;

@@ -11,6 +11,71 @@
 
 pub mod models;
 
+/// `statuses.ordered_media_attachment_ids` and
+/// `status_edits.ordered_media_attachment_ids`, as *sqlx.toml* has the query
+/// macros read them: the ids, without any NULL among them.
+///
+/// The column is a `bigint[]`, and nothing stops an element of it from being
+/// NULL. A Mastodon database can hold one (an attachment that was never
+/// saved, so had no id, when the post's order was recorded), and Mastodon
+/// reads past it: `Status#ordered_media_attachments` keeps only the ids that
+/// name an attachment. A `Vec<i64>` instead fails the whole row ("unexpected
+/// null"), which made seoul.earth answer an account's posts with a 500.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MediaIds(pub Vec<i64>);
+
+impl std::ops::Deref for MediaIds {
+    type Target = Vec<i64>;
+
+    fn deref(&self) -> &Vec<i64> {
+        &self.0
+    }
+}
+
+impl From<Vec<i64>> for MediaIds {
+    fn from(ids: Vec<i64>) -> Self {
+        Self(ids)
+    }
+}
+
+impl From<MediaIds> for Vec<i64> {
+    fn from(ids: MediaIds) -> Self {
+        ids.0
+    }
+}
+
+impl PartialEq<Vec<i64>> for MediaIds {
+    fn eq(&self, other: &Vec<i64>) -> bool {
+        &self.0 == other
+    }
+}
+
+impl sqlx::Type<sqlx::Postgres> for MediaIds {
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        <Vec<i64> as sqlx::Type<sqlx::Postgres>>::type_info()
+    }
+
+    fn compatible(ty: &sqlx::postgres::PgTypeInfo) -> bool {
+        <Vec<i64> as sqlx::Type<sqlx::Postgres>>::compatible(ty)
+    }
+}
+
+impl<'r> sqlx::Decode<'r, sqlx::Postgres> for MediaIds {
+    fn decode(value: sqlx::postgres::PgValueRef<'r>) -> Result<Self, sqlx::error::BoxDynError> {
+        let ids = <Vec<Option<i64>> as sqlx::Decode<sqlx::Postgres>>::decode(value)?;
+        Ok(Self(ids.into_iter().flatten().collect()))
+    }
+}
+
+impl sqlx::Encode<'_, sqlx::Postgres> for MediaIds {
+    fn encode_by_ref(
+        &self,
+        buf: &mut sqlx::postgres::PgArgumentBuffer,
+    ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        <Vec<i64> as sqlx::Encode<sqlx::Postgres>>::encode_by_ref(&self.0, buf)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     /// Where `sql` selects or returns every column of a row, outside any

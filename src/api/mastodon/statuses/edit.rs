@@ -273,7 +273,7 @@ pub async fn edit_status(
         || new_sensitive != status.sensitive
         || new_language != status.language
         || assigned_quote_policy != status.quote_approval_policy
-        || status.ordered_media_attachment_ids.as_ref() != Some(&next_media)
+        || status.ordered_media_attachment_ids.as_deref() != Some(&next_media)
         || media_changed
         || poll_changed;
 
@@ -570,7 +570,13 @@ pub(crate) async fn status_edits(
                 sensitive: Some(snapshot.sensitive),
                 created_at: at,
                 media_descriptions: Some(snapshot.media_descriptions),
-                ordered_media_attachment_ids: Some(snapshot.ordered_media_attachment_ids),
+                ordered_media_attachment_ids: Some(
+                    snapshot
+                        .ordered_media_attachment_ids
+                        .into_iter()
+                        .map(Some)
+                        .collect(),
+                ),
                 poll_options: snapshot.poll_options,
                 quote_id: snapshot.quote_id,
                 updated_at: at,
@@ -688,13 +694,13 @@ pub(crate) async fn status_edits(
     // Mastodon's `PreservedMediaAttachment` does: `descriptions[i]` for the
     // attachment at position `i`, none where it had none. An edit recorded
     // without them keeps each attachment's description as it is now.
-    let ordered_media = |ids: Option<&Vec<i64>>,
+    let ordered_media = |ids: Option<&Vec<Option<i64>>>,
                          descriptions: Option<&Vec<Option<String>>>|
      -> Vec<crate::api::mastodon::types::MediaAttachment> {
         ids.map(|list| {
             list.iter()
                 .enumerate()
-                .filter_map(|(position, id)| Some((position, media_map.get(id)?)))
+                .filter_map(|(position, id)| Some((position, media_map.get(id.as_ref()?)?)))
                 .map(|(position, m)| {
                     let mut media = crate::api::mastodon::convert::media_from_db(&state.urls, m);
                     if let Some(descriptions) = descriptions {

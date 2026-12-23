@@ -1,0 +1,12 @@
+# The Rust types the query macros give these columns, where sqlx's own would
+# fail on what a Mastodon database can hold.
+
+# `ordered_media_attachment_ids` can hold a NULL among its ids, which
+# Mastodon skips; a `Vec<i64>` fails to decode it. See `crate::db::MediaIds`.
+[macros.table-overrides.'statuses']
+'ordered_media_attachment_ids' = "crate::db::MediaIds"
+
+# A version's ids keep their NULLs: its `media_descriptions` go by position
+# in this list, NULLs counted (`StatusEdit#ordered_media_attachments`).
+[macros.table-overrides.'status_edits']
+'ordered_media_attachment_ids' = "::std::vec::Vec<::std::option::Option<i64>>"

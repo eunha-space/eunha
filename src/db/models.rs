@@ -182,7 +182,7 @@ pub struct Status {
     // Added in migration 065
     pub fetched_replies_at: Option<NaiveDateTime>,
     pub local: Option<bool>,
-    pub ordered_media_attachment_ids: Option<Vec<i64>>,
+    pub ordered_media_attachment_ids: Option<super::MediaIds>,
     pub poll_id: Option<i64>,
     pub quote_approval_policy: i32,
     pub trendable: Option<bool>,
@@ -331,7 +331,9 @@ pub struct StatusEdit {
     // `ordered_media_attachment_ids`, as it was described at that version;
     // Mastodon writes NULL for an attachment that had no description.
     pub media_descriptions: Option<Vec<Option<String>>>,
-    pub ordered_media_attachment_ids: Option<Vec<i64>>,
+    /// NULLs kept, so that each id stays at the position its description
+    /// has; see *sqlx.toml*.
+    pub ordered_media_attachment_ids: Option<Vec<Option<i64>>>,
     pub poll_options: Option<Vec<String>>,
     pub quote_id: Option<i64>,
     pub updated_at: NaiveDateTime,

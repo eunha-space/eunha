@@ -19,6 +19,7 @@ include = [
     "/build.rs",
     "/migrations/**/*",
     "/.sqlx/*.json",
+    "/sqlx.toml",
     "/mastodon/**/*",
     "/mastodon.toml",
     "/divergences.toml",
@@ -108,7 +109,8 @@ tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["io"] }
 
 # Database
-sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json", "migrate"] }
+# `sqlx-toml` reads *sqlx.toml*, which gives a few columns their own Rust type.
+sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json", "migrate", "sqlx-toml"] }
 
 # Serialization
 serde = { version = "1", features = ["derive"] }
