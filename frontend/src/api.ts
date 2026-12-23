@@ -105,8 +105,11 @@ export async function getHomeTimeline(
   token: string,
   maxId?: string,
 ): Promise<mastodon.v1.Status[]> {
+  // `with_above` is eunha's own, so masto's types do not know it: replies
+  // come with the posts drawn above them (`lib/posts-above.ts`).
+  const params = { limit: maxId ? 40 : 20, maxId, withAbove: true }
   // The paginator is awaitable and resolves to the first page.
-  return restClient(token).v1.timelines.home.list({ limit: maxId ? 40 : 20, maxId })
+  return restClient(token).v1.timelines.home.list(params)
 }
 
 // masto declares `QuoteApprovalPolicy` twice: the entity's — public,
@@ -563,8 +566,10 @@ export function getStatus(id: string, token?: string): Promise<mastodon.v1.Statu
 
 // Several statuses at once (`GET /api/v1/statuses?id[]=…`), at most 20, as
 // the server allows. Those the reader may not see are left out.
-export function getStatuses(ids: string[], token?: string): Promise<mastodon.v1.Status[]> {
-  return restClient(token).v1.statuses.fetch({ id: ids })
+/** Posts by id, a reply with the posts drawn above it in Home. */
+export function getStatusesWithAbove(ids: string[], token?: string): Promise<mastodon.v1.Status[]> {
+  const params = { id: ids, withAbove: true }
+  return restClient(token).v1.statuses.fetch(params)
 }
 
 /**
@@ -583,13 +588,6 @@ export async function getStatusContextWithRefresh(
     context: camelize(await res.json()) as mastodon.v1.Context,
     refresh: token ? parseAsyncRefresh(res.headers.get('Mastodon-Async-Refresh')) : null,
   }
-}
-
-export function getStatusContext(
-  id: string,
-  token?: string,
-): Promise<mastodon.v1.Context> {
-  return restClient(token).v1.statuses.$select(id).context.fetch()
 }
 
 export function deleteStatus(id: string, token: string): Promise<mastodon.v1.Status> {

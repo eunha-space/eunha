@@ -35,6 +35,7 @@ pub mod oauth_metadata;
 pub mod oauth_tokens;
 pub mod oembed;
 pub mod polls;
+pub mod posts_above;
 pub mod preview_cards;
 pub mod push;
 pub mod reports;

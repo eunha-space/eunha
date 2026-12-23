@@ -6,7 +6,7 @@ import { getHomeTimeline, getPublicTimeline } from '../api.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
 import { gatherThreads, THREAD_PREVIEW, threadHasMore, withoutMessages, type TimelineRow } from '../lib/statuses.ts'
-import { rowLead, usePostsAbove, withoutRepeats } from '../hooks/use-posts-above.ts'
+import { fetchAbove, postsAbove, rowLead, withoutRepeats } from '../lib/posts-above.ts'
 import { StatusCard } from '@/components/status-card.tsx'
 import { NewPostsButton } from '@/components/new-posts-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
@@ -69,6 +69,22 @@ export function StatusFeed({
     [kind],
   )
 
+  // Home draws a reply under the posts above it, so one that comes in by
+  // itself waits for them: put in later, they would move what is under them.
+  const prepare = useCallback(
+    (status: mastodon.v1.Status) => (kind === 'home' && token ? fetchAbove(status, token) : null),
+    [kind, token],
+  )
+  const { prepend: add } = feed
+  const prepend = useCallback(
+    (status: mastodon.v1.Status) => {
+      const ready = prepare(status)
+      if (ready) void ready.then(add)
+      else add(status)
+    },
+    [prepare, add],
+  )
+
   const peeking = useContext(PeekContext) !== null
   const top = useRef<HTMLDivElement>(null)
   const fresh = useStatusStreaming({
@@ -79,6 +95,7 @@ export function StatusFeed({
     feed,
     top,
     bogusQuotePolicy: kind !== 'home',
+    prepare,
   })
 
   // Messages are kept out of the home timeline; the public ones never carry
@@ -99,7 +116,7 @@ export function StatusFeed({
   )
   // Home shows a reply under the conversation's first post and the post it
   // answers, as X does; the other timelines show posts alone.
-  const above = usePostsAbove(kind === 'home' ? rows : null, token)
+  const above = useMemo(() => postsAbove(kind === 'home' && rows ? rows : []), [kind, rows])
   const { groupBoosts } = useReadingPreferences()
   const drawn = useMemo(() => rows && withoutRepeats(rows, above, groupBoosts), [rows, above, groupBoosts])
   // The feed's own copy of a post is the one streamed edits reach, so it is
@@ -112,7 +129,7 @@ export function StatusFeed({
       token={token ?? ''}
       filterContext={kind === 'home' ? 'home' : 'public'}
       boostedBy={s.reblog ? s.account : undefined}
-      onReply={onReply ? (status) => onReply(status, feed.prepend) : undefined}
+      onReply={onReply ? (status) => onReply(status, prepend) : undefined}
       threadLine={threadLine}
     />
   )

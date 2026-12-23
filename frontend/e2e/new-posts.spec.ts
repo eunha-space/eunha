@@ -182,3 +182,61 @@ test('a timeline gone back to fetches what came meanwhile', async ({ page }) => 
   await page.goBack()
   await expect(button(page)).toHaveText(/Show 1 new post$/, { timeout: 10_000 })
 })
+
+// The server's answer to what is above post 121, which replies to post 50,
+// let go by `answer`.
+async function replyAbove(page: Page) {
+  const reply = { ...post(121), in_reply_to_id: '50', in_reply_to_account_id: '3' }
+  let answer = () => {}
+  const gate = new Promise<void>((resolve) => { answer = resolve })
+  let asked = 0
+  await page.route((url) => url.pathname === '/api/v1/statuses', async (r) => {
+    expect(new URL(r.request().url()).searchParams.get('with_above')).toBe('true')
+    asked += 1
+    await gate
+    return r.fulfill({ json: [{ ...reply, above: { posts: [post(50, account('3', 'carol'))], skipped: [] } }] })
+  })
+  return { reply, answer: () => answer(), asked: () => asked }
+}
+
+test('a reply arriving is drawn once the posts above it are here', async ({ page }) => {
+  const above = await replyAbove(page)
+  const server = await serve(page, many(120, 20))
+  server.send('update', above.reply)
+  await expect.poll(above.asked).toBe(1)
+  // Posts with nothing to wait for do not wait for it.
+  server.send('update', post(122))
+  await expect(text(page, 122)).toBeVisible()
+  await expect(text(page, 121)).toHaveCount(0)
+  above.answer()
+  await expect(page.locator('[data-post]').first()).toContainText('post 50.')
+  await expect(page.locator('[data-post]').nth(1)).toContainText('post 121.')
+})
+
+test('a reply deleted while it waits is not drawn', async ({ page }) => {
+  const above = await replyAbove(page)
+  const server = await serve(page, many(120, 20))
+  server.send('update', above.reply)
+  await expect.poll(above.asked).toBe(1)
+  server.send('delete', '121')
+  server.send('update', post(122))
+  await expect(text(page, 122)).toBeVisible()
+  const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/statuses')
+  above.answer()
+  await answered
+  server.send('update', post(123))
+  await expect(text(page, 123)).toBeVisible()
+  await expect(text(page, 121)).toHaveCount(0)
+})
+
+test('a reply keeps the posts above it when it is edited', async ({ page }) => {
+  const above = await replyAbove(page)
+  above.answer()
+  const server = await serve(page, many(120, 20))
+  server.send('update', above.reply)
+  await expect(text(page, 50)).toBeVisible()
+  server.send('status.update', { ...above.reply, content: '<p>edited.</p>' })
+  await expect(page.getByText('edited.', { exact: true })).toBeVisible()
+  await expect(text(page, 50)).toBeVisible()
+  expect(above.asked()).toBe(1)
+})

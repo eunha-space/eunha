@@ -186,10 +186,20 @@ because nothing else on the timeline would show it. A boost of a post that a
 conversation further up has above its newest reply is left out too, unless the
 reader turned off *Group boosts in timelines*.
 
-The posts above come from `GET /api/v1/statuses`, twenty at a time, two levels
-up. Only a conversation that goes further up asks for the reply's context,
-because that has the server
-[walk a remote thread](../operating/remote-replies.md#when-a-thread-is-opened).
+The posts above come with the timeline, as X's do, so a row is drawn whole and
+nothing is put in above a post already on screen. The web client asks for them
+with `with_above=true` on `GET /api/v1/timelines/home`, and each reply then has
+an `above`: `posts`, the conversation's first post and the one the reply
+answers, and `skipped`, the ids of those between, all as far as the viewer may
+see them. A reply that continues its author's own post in the same page has
+none, since the two are one row. Without the parameter the response is
+Mastodon's. Only what the server already has is read; no
+[remote thread is walked](../operating/remote-replies.md#when-a-thread-is-opened).
+
+A reply that arrives over the stream, or that the reader has just written, is
+asked for by itself, from `GET /api/v1/statuses` with the same parameter, and
+drawn once the answer is here. After five seconds without one it is drawn on
+its own, and stays so until the timeline is next loaded.
 
 
 Context

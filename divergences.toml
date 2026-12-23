@@ -2771,8 +2771,8 @@ in whomever it answers. The web client's home timeline gathers the loaded \
 posts of a thread of one's own into one row, joined by a line between their \
 avatars as X joins them: the whole thread when it is three posts or fewer, \
 and otherwise its first post, a link to the posts between, and its newest \
-two. A row whose first post continues a thread fetches the thread's first \
-post and starts there."""
+two. A row whose first post continues a thread starts from the thread's first \
+post (`posts-above-sent-with-home`)."""
 why = "An author answering their own reply in someone else's conversation, or in a group's, put the middle of a conversation the follower is not part of into their home feed. X's Following timeline shows a reply only when it is addressed to the reader or continues a thread that is wholly its author's, and people expect that."
 evidence = "tests/integration/c2s/timelines.rs"
 since = "5.0.0"
@@ -3999,5 +3999,24 @@ X has the one choice, public or protected. Six switches on how a public \
 account is found ask a newcomer about things they have no reason to know, and \
 an account with some of them off is hard to find without its owner knowing."""
 evidence = "frontend/e2e/web-management.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "posts-above-sent-with-home"
+kind = "addition"
+summary = "`with_above` sends the posts above a reply with the home timeline"
+mastodon = """
+`GET /api/v1/timelines/home` and `GET /api/v1/statuses` send a reply alone; \
+what it answers takes requests of its own."""
+eunha = """
+With `with_above=true`, which only the web client sends, each reply also has \
+`above`: the conversation's first post, the post it answers, and the ids of \
+those between. Without it the responses are Mastodon's."""
+why = """
+Home shows a reply under those posts, as X does. Fetched after the reply was \
+drawn, they pushed down the posts under it. X's server sends a conversation \
+as one entry."""
+evidence = "tests/integration/c2s/timelines.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 
 import type { mastodon } from '../masto.ts'
 import { useStreamingSubscription } from './use-streaming-subscription.ts'
+import { keepAbove } from '@/lib/posts-above.ts'
 import { scrollerOf, scrollToTop } from '@/lib/scroll-to-top.ts'
 
 type StatusFeed = {
@@ -20,7 +21,7 @@ function mergeStatus(status: mastodon.v1.Status, updated: mastodon.v1.Status) {
   if (status.reblog?.id === updated.id) {
     return { ...status, reblog: keepQuoteApproval(updated, status.reblog) }
   }
-  if (status.id === updated.id) return keepQuoteApproval(updated, status)
+  if (status.id === updated.id) return keepAbove(keepQuoteApproval(updated, status), status)
   return status
 }
 
@@ -96,12 +97,16 @@ export function useStatusStreaming({
   feed,
   top,
   bogusQuotePolicy = false,
+  prepare,
 }: {
   enabled?: boolean
   token?: string
   // The stream is a public or hashtag one; see `withoutQuoteApproval`.
   bogusQuotePolicy?: boolean
   subscribe: (client: mastodon.streaming.Client) => mastodon.streaming.Subscription
+  // Fetches what a new post is drawn with, before it is; `null` when it needs
+  // nothing. It does not fail.
+  prepare?: (status: mastodon.v1.Status) => Promise<mastodon.v1.Status> | null
   feed: StatusFeed
   // The list of posts, whose place says whether the reader is at the top.
   top: RefObject<HTMLElement | null>
@@ -117,6 +122,11 @@ export function useStatusStreaming({
   }, [])
   const latest = useRef(feed)
   latest.current = feed
+  // Goes up when the timeline changes, so what was under way for the last one
+  // stops.
+  const run = useRef(0)
+  // Posts from the stream still being prepared, as they are now.
+  const preparing = useRef(new Map<string, mastodon.v1.Status>())
 
   const onEvent = useCallback(
     (event: mastodon.streaming.Event) => {
@@ -139,33 +149,52 @@ export function useStatusStreaming({
         // out of. Dropping it here rather than in the reducer keeps the feed's
         // pagination cursor on what the server sent.
         if (isMessage(status)) return
-        const { items } = latest.current
         // The first page, still on its way, has it.
-        if (!items) return
-        const has = (list: mastodon.v1.Status[]) => list.some((item) => hasStatusId(item, status.id))
-        const merged = (list: mastodon.v1.Status[]) => list.map((item) => mergeStatus(item, status))
-        if (has(items) || atTop(top.current)) {
-          mutate((list) => (has(list) ? merged(list) : [status, ...list]))
+        if (!latest.current.items) return
+        const add = (status: mastodon.v1.Status) => {
+          const has = (list: mastodon.v1.Status[]) => list.some((item) => hasStatusId(item, status.id))
+          const merged = (list: mastodon.v1.Status[]) => list.map((item) => mergeStatus(item, status))
+          if (has(latest.current.items ?? []) || atTop(top.current)) {
+            mutate((list) => (has(list) ? merged(list) : [status, ...list]))
+            return
+          }
+          hold((h) =>
+            has(h.live) || has(h.missed)
+              ? { ...h, live: merged(h.live), missed: merged(h.missed) }
+              : { ...h, live: [status, ...h.live] },
+          )
+        }
+        const ready = prepare?.(status)
+        if (!ready) {
+          add(status)
           return
         }
-        hold((h) =>
-          has(h.live) || has(h.missed)
-            ? { ...h, live: merged(h.live), missed: merged(h.missed) }
-            : { ...h, live: [status, ...h.live] },
-        )
+        const mine = run.current
+        const waiting = preparing.current
+        waiting.set(status.id, status)
+        void ready.then((prepared) => {
+          // Deleted meanwhile, it is not there; edited, it is the new one.
+          const now = waiting.get(status.id)
+          if (mine !== run.current || !now) return
+          waiting.delete(status.id)
+          add(keepAbove(now, prepared))
+        })
         return
       }
 
       if (event.event === 'status.update') {
+        const waiting = preparing.current.get(event.payload.id)
+        if (waiting) preparing.current.set(waiting.id, mergeStatus(waiting, event.payload))
         everywhere((items) => items.map((item) => mergeStatus(item, event.payload)))
         return
       }
 
       if (event.event === 'delete') {
+        preparing.current.delete(event.payload)
         everywhere((items) => items.filter((item) => !hasStatusId(item, event.payload)))
       }
     },
-    [mutate, hold, bogusQuotePolicy, top],
+    [mutate, hold, bogusQuotePolicy, top, prepare],
   )
 
   const take = useCallback(
@@ -177,11 +206,10 @@ export function useStatusStreaming({
     [mutate, reload, hold],
   )
 
-  // Goes up when the timeline changes, so a catch-up of the last one stops.
-  const run = useRef(0)
   useEffect(
     () => () => {
       run.current++
+      preparing.current.clear()
       hold(() => NONE)
     },
     [subscribe, token, hold],

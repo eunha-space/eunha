@@ -49,6 +49,7 @@ pub use post::post_status;
 pub(crate) use post::{process_status, validate_media, PostError, Posting};
 mod context;
 pub use context::get_status_context;
+pub(crate) use context::permitted_statuses;
 mod edit;
 pub(crate) use edit::status_edits;
 pub use edit::{edit_status, get_status_history, get_status_source};
@@ -288,6 +289,7 @@ pub(crate) fn poll_form<'de, D: serde::Deserializer<'de>>(
 pub async fn get_statuses_batch(
     state: AppState,
     RawQuery(qs): RawQuery,
+    Query(with_above): Query<super::posts_above::WithAbove>,
     auth: Option<Extension<AuthenticatedUser>>,
 ) -> AppResult<Json<Vec<Status>>> {
     let viewer_id = auth.as_ref().map(|Extension(a)| a.account_id);
@@ -406,6 +408,9 @@ pub async fn get_statuses_batch(
     indexed.sort_by_key(|(i, _)| *i);
     let mut out: Vec<Status> = indexed.into_iter().map(|(_, s)| s).collect();
     hydrate_status_stats(&state, out.iter_mut(), viewer_id).await;
+    if with_above.asked() {
+        super::posts_above::attach(&state, &mut out, viewer_id).await?;
+    }
     Ok(Json(out))
 }
 

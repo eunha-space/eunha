@@ -2809,3 +2809,98 @@ async fn test_min_id_page_is_the_one_just_past_the_anchor() {
         assert_eq!(got, vec![ids[2].as_str(), ids[1].as_str()], "{path}");
     }
 }
+
+/// `with_above` sends the posts the web client draws above a reply with the
+/// reply itself; without it the entity is Mastodon's.
+#[tokio::test]
+async fn test_home_timeline_with_above() {
+    let ctx = TestContext::new("home-with-above").await;
+    ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
+
+    // A thread of Bob's, oldest first.
+    let mut thread: Vec<String> = vec![];
+    for i in 0..5 {
+        let mut body = json!({ "status": format!("post {i}"), "visibility": "public" });
+        if let Some(parent) = thread.last() {
+            body["in_reply_to_id"] = json!(parent);
+        }
+        let post: Value = ctx
+            .api
+            .post_json("/api/v1/statuses", Some(&ctx.bob_token), &body)
+            .await
+            .json()
+            .await
+            .unwrap();
+        thread.push(post["id"].as_str().unwrap().to_owned());
+    }
+    let get = |path: String| {
+        let ctx = &ctx;
+        async move {
+            let posts: Vec<Value> = ctx
+                .api
+                .get(&path, Some(&ctx.alice_token))
+                .await
+                .json()
+                .await
+                .unwrap();
+            posts
+        }
+    };
+    let ids = |posts: &Value| -> Vec<String> {
+        let posts = posts.as_array().unwrap();
+        posts
+            .iter()
+            .map(|p| p["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    let plain = get("/api/v1/timelines/home?limit=2".into()).await;
+    assert!(plain.iter().all(|s| s.get("above").is_none()));
+
+    // The newest two: the older has the first post and its parent above it,
+    // and the newest continues a post already here.
+    let home = get("/api/v1/timelines/home?limit=2&with_above=true".into()).await;
+    assert_eq!(home[0]["id"], json!(thread[4]));
+    assert!(home[0].get("above").is_none());
+    assert_eq!(home[1]["id"], json!(thread[3]));
+    assert_eq!(
+        ids(&home[1]["above"]["posts"]),
+        [thread[0].clone(), thread[2].clone()]
+    );
+    assert_eq!(home[1]["above"]["skipped"], json!([thread[1]]));
+
+    // A post by itself, as the client asks for one that was streamed to it.
+    let alone = get(format!(
+        "/api/v1/statuses?id[]={}&with_above=true",
+        thread[1]
+    ))
+    .await;
+    assert_eq!(ids(&alone[0]["above"]["posts"]), [thread[0].clone()]);
+    assert_eq!(alone[0]["above"]["skipped"], json!([]));
+
+    // What the viewer may not see is not there, whoever answers it.
+    ctx.api
+        .post_json(
+            &format!("/api/v1/accounts/{}/mute", ctx.bob_id),
+            Some(&ctx.alice_token),
+            &json!({}),
+        )
+        .await;
+    let reply: Value = ctx
+        .api
+        .post_json(
+            "/api/v1/statuses",
+            Some(&ctx.alice_token),
+            &json!({ "status": "a reply", "in_reply_to_id": thread[4] }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let alone = get(format!(
+        "/api/v1/statuses?id[]={}&with_above=true",
+        reply["id"].as_str().unwrap()
+    ))
+    .await;
+    assert_eq!(alone[0]["above"], json!({ "posts": [], "skipped": [] }));
+}

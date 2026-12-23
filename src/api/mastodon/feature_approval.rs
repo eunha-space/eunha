@@ -94,6 +94,9 @@ fn collect_status(status: &Status, ids: &mut Vec<i64>) {
     {
         collect_status(quoted, ids);
     }
+    if let Some(above) = &status.above {
+        above.posts.iter().for_each(|s| collect_status(s, ids));
+    }
 }
 
 fn collect_account(account: &Account, ids: &mut Vec<i64>) {
@@ -120,6 +123,12 @@ fn apply_status(status: &mut Status, answers: &HashMap<i64, &'static str>) {
         .and_then(|q| q.quoted_status.as_deref_mut())
     {
         apply_status(quoted, answers);
+    }
+    if let Some(above) = &mut status.above {
+        above
+            .posts
+            .iter_mut()
+            .for_each(|s| apply_status(s, answers));
     }
 }
 

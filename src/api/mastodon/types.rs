@@ -238,6 +238,10 @@ pub struct Status {
     /// (`crate::reactions`); absent while the post has none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pleroma: Option<crate::reactions::StatusPleroma>,
+    /// The conversation above a reply, only where the web client asks for it
+    /// (`super::posts_above`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub above: Option<super::posts_above::PostsAbove>,
 }
 
 #[derive(Debug, Clone, Serialize)]

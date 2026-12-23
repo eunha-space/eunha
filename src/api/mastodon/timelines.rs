@@ -329,6 +329,7 @@ pub async fn home_timeline(
     req_headers: HeaderMap,
     Query(q): Query<PaginationParams>,
     Query(filters): Query<HomeFeedFilters>,
+    Query(with_above): Query<super::posts_above::WithAbove>,
     Extension(auth): Extension<AuthenticatedUser>,
 ) -> AppResult<impl IntoResponse> {
     auth.require_scope("read:statuses")?;
@@ -368,8 +369,12 @@ pub async fn home_timeline(
         feed_statuses(&state, &ids, auth.account_id).await?
     };
 
-    let mut resp =
-        render_timeline(&state, &req_headers, &uri, statuses, Some(auth.account_id)).await?;
+    let viewer_id = Some(auth.account_id);
+    let mut statuses = build_status_list_with_filters(&state, statuses, viewer_id).await?;
+    if with_above.asked() {
+        super::posts_above::attach(&state, &mut statuses, viewer_id).await?;
+    }
+    let mut resp = timeline_response(&state, &req_headers, &uri, statuses, viewer_id).await;
     // `add_async_refresh_header(account_home_feed.async_refresh, retry_seconds:
     // 5)`, and `206` while `regenerating?`.
     let refresh = crate::home_feed::async_refresh(&state, auth.account_id).await;
@@ -1060,7 +1065,18 @@ async fn render_timeline(
     statuses: Vec<DbStatus>,
     viewer_id: Option<i64>,
 ) -> AppResult<Response> {
-    let mut result = build_status_list_with_filters(state, statuses, viewer_id).await?;
+    let result = build_status_list_with_filters(state, statuses, viewer_id).await?;
+    Ok(timeline_response(state, req_headers, uri, result, viewer_id).await)
+}
+
+/// [`render_timeline`] once its statuses are built.
+async fn timeline_response(
+    state: &AppState,
+    req_headers: &HeaderMap,
+    uri: &Uri,
+    mut result: Vec<Status>,
+    viewer_id: Option<i64>,
+) -> Response {
     let hydrated = match viewer_id {
         Some(viewer) => {
             super::feature_approval::hydrate_statuses(state, viewer, &mut result).await;
@@ -1073,7 +1089,7 @@ async fn render_timeline(
         resp.extensions_mut()
             .insert(super::feature_approval::Hydrated);
     }
-    Ok(resp)
+    resp
 }
 
 fn with_pagination_link(

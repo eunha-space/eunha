@@ -19,12 +19,28 @@ const post = (id: string, inReplyTo: string | null, replies: number) => ({
   media_attachments: [], mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null,
 })
 
-async function home(page: Page, statuses: unknown[]) {
+type Post = Omit<ReturnType<typeof post>, 'reblog'> & { reblog: unknown }
+
+// `statuses` as the server sends them with `with_above`: each reply with the
+// first of the posts above it and the one it answers, from those it knows,
+// unless it continues its author's own post in the list.
+const withAbove = (statuses: Post[], known: Post[]) =>
+  statuses.map((s) => {
+    const find = (id: string | null) => [...known, ...statuses].find((p) => p.id === id && !p.reblog)
+    const parent = find(s.in_reply_to_id)
+    if (s.reblog || !s.in_reply_to_id) return s
+    if (statuses.some((p) => p === parent && p.account.id === s.account.id)) return s
+    const chain: Post[] = []
+    for (let p = parent; p; p = find(p.in_reply_to_id)) chain.unshift(p)
+    return { ...s, above: { posts: [...new Set([chain[0], chain.at(-1)])].filter(Boolean), skipped: chain.slice(1, -1).map((p) => p.id) } }
+  })
+
+async function home(page: Page, statuses: Post[], known: Post[] = []) {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '9', acct: 'me' } }]))
     localStorage.setItem('eunha:active-account', '9')
   })
-  await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({ json: statuses }))
+  await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({ json: withAbove(statuses, known) }))
   await page.goto('/')
   await expect(page.getByText('post 10')).toBeVisible()
 }
@@ -126,75 +142,55 @@ test('a reply comes under the post it answers', async ({ page }) => {
   const bob = { ...account, id: '2', username: 'bob', acct: 'bob', display_name: 'Bob' }
   const theirs = { ...post('20', null, 1), account: bob, content: '<p>the question</p>' }
   const reply = { ...post('10', '20', 0), in_reply_to_account_id: '2' }
-  await page.route((url) => url.pathname === '/api/v1/statuses', (r) => r.fulfill({ json: [theirs] }))
-  await home(page, [reply])
+  await home(page, [reply], [theirs])
   await expect(page.getByText('the question')).toBeVisible()
   await expect(page.locator('[data-post]').filter({ hasText: 'the question' }).locator('[data-thread-line]')).toHaveCount(1)
 })
 
-// The posts `GET /api/v1/statuses?id[]=…` knows, and the ids asked for.
-async function lookup(page: Page, known: ReturnType<typeof post>[]) {
-  await page.route((url) => url.pathname === '/api/v1/statuses', (r) => {
-    const ids = [...new URL(r.request().url()).searchParams.values()]
-    return r.fulfill({ json: known.filter((p) => ids.includes(p.id)) })
-  })
-}
-
 const bob = { ...account, id: '2', username: 'bob', acct: 'bob', display_name: 'Bob' }
 
 test('a conversation of three posts is shown whole', async ({ page }) => {
-  let contexts = 0
-  await page.route('**/context', (r) => {
-    contexts += 1
-    return r.fulfill({ json: { ancestors: [], descendants: [] } })
+  // All of it came with the timeline.
+  let asked = 0
+  await page.route((url) => /^\/api\/v1\/statuses(\/|$)/.test(url.pathname), (r) => {
+    asked += 1
+    return r.fulfill({ status: 404, json: {} })
   })
-  await lookup(page, [post('8', null, 1), { ...post('9', '8', 1), account: bob }])
-  await home(page, [{ ...post('10', '9', 0), in_reply_to_account_id: '2' }])
+  await home(page, [{ ...post('10', '9', 0), in_reply_to_account_id: '2' }], [post('8', null, 1), { ...post('9', '8', 1), account: bob }])
   await expect(page.locator('[data-post]')).toHaveText([/post 8/, /post 9/, /post 10/])
   await expect(page.locator('[data-thread-line]')).toHaveCount(2)
   await expect(page.getByRole('link', { name: /more post/ })).toHaveCount(0)
-  expect(contexts).toBe(0)
+  expect(asked).toBe(0)
 })
 
 test('a long conversation shows its first post, the one answered, and the reply', async ({ page }) => {
   const above = [post('6', null, 1), post('7', '6', 1), post('8', '7', 1), { ...post('9', '8', 1), account: bob }]
-  await lookup(page, above)
-  await page.route('**/api/v1/statuses/10/context', (r) =>
-    r.fulfill({ json: { ancestors: above, descendants: [] } }),
-  )
-  await home(page, [{ ...post('10', '9', 0), in_reply_to_account_id: '2' }])
+  await home(page, [{ ...post('10', '9', 0), in_reply_to_account_id: '2' }], above)
   await expect(page.locator('[data-post]')).toHaveText([/post 6/, /post 9/, /post 10/])
   await expect(page.getByRole('link', { name: 'Show 2 more posts in this thread' })).toHaveAttribute('href', /\/@alice\/10$/)
 })
 
 test('a thread whose start is not loaded starts from its first post', async ({ page }) => {
-  await lookup(page, [post('8', null, 1), post('9', '8', 1)])
-  await home(page, [post('10', '9', 0)])
+  await home(page, [post('10', '9', 0)], [post('8', null, 1), post('9', '8', 1)])
   await expect(page.locator('[data-post]')).toHaveText([/post 8/, /post 9/, /post 10/])
 })
 
 test('a post in a conversation is not listed again below it', async ({ page }) => {
   const root = post('8', null, 1)
   const answer = { ...post('9', '8', 1), account: bob }
-  await lookup(page, [root, answer])
-  await home(page, [{ ...post('10', '9', 0), in_reply_to_account_id: '2' }, answer, post('7', null, 0), root])
+  await home(page, [{ ...post('10', '9', 0), in_reply_to_account_id: '2' }, answer, post('7', null, 0), root], [root, answer])
   await expect(page.locator('[data-post]')).toHaveText([/post 8/, /post 9/, /post 10/, /post 7/])
 })
 
 test('a post behind the link to the rest is not listed again either', async ({ page }) => {
   const above = [post('6', null, 1), { ...post('7', '6', 1), account: bob }, post('8', '7', 1), { ...post('9', '8', 1), account: bob }]
-  await lookup(page, above)
-  await page.route('**/api/v1/statuses/10/context', (r) =>
-    r.fulfill({ json: { ancestors: above, descendants: [] } }),
-  )
-  await home(page, [{ ...post('10', '9', 0), in_reply_to_account_id: '2' }, { ...above[2], in_reply_to_account_id: '2' }])
+  await home(page, [{ ...post('10', '9', 0), in_reply_to_account_id: '2' }, { ...above[2], in_reply_to_account_id: '2' }], above)
   await expect(page.locator('[data-post]')).toHaveText([/post 6/, /post 9/, /post 10/])
 })
 
 test('two replies to one post are both shown', async ({ page }) => {
-  await lookup(page, [post('8', null, 2)])
   const reply = (id: string) => ({ ...post(id, '8', 0), account: bob })
-  await home(page, [reply('10'), reply('9'), post('8', null, 2)])
+  await home(page, [reply('10'), reply('9'), post('8', null, 2)], [post('8', null, 2)])
   await expect(page.locator('[data-post]')).toHaveText([/post 8/, /post 10/, /post 8/, /post 9/])
 })
 
@@ -202,10 +198,9 @@ test('a boost of a post a conversation above shows is left out, unless boosts ar
   const root = post('8', null, 1)
   const boost = { ...post('9', null, 0), account: bob, content: '', reblog: root }
   const reply = { ...post('10', '8', 0), account: bob }
-  await lookup(page, [root])
   let grouped = true
   await page.route('**/api/eunha/v1/preferences', (r) => r.fulfill({ json: { aggregate_reblogs: grouped, notification_emails: {} } }))
-  await home(page, [reply, boost])
+  await home(page, [reply, boost], [root])
   await expect(page.locator('[data-post]')).toHaveText([/post 8/, /post 10/])
   grouped = false
   await page.reload()
