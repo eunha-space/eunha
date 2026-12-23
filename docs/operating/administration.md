@@ -154,21 +154,23 @@ The web client keeps the last loaded instance branding while navigating,
 so the sidebar's domain, title and icon stay visible while it refreshes the
 instance details.
 
-The desktop sidebar and mobile drawer show the local timeline (`/local`) to
-whoever `local_live_feed_access` lets read it, and the federated timeline
-(`/public`) to whoever `remote_live_feed_access` does, as Mastodon's web
-client shows its live feeds: everyone when it is `public`, the signed in when
-it is `authenticated`, and otherwise only a role whose permissions carry the
-`view_feeds` bit. Like Mastodon's client, that last check reads the bit alone,
-so a role with only `administrator`, which the server lets read the feeds, is
-not shown the rows. Unlike Mastodon, Eunha defaults `remote_live_feed_access`
-to `authenticated`, so a visitor sees the local timeline and not the federated
-one until an administrator saves `public`. A visitor who opens `/public` while
-it is not `public` is sent to `/`. In limited federation mode, unlike Mastodon,
-nobody is offered the federated timeline, whatever `remote_live_feed_access`
-says: it is left out of the sidebar, the phone menu, the command palette and
-the advanced layout's columns, and `/public` sends everyone to `/`. The API
-still serves the feed to whoever the setting lets read it.
+The web client offers the local timeline (`/local`) to whoever
+`local_live_feed_access` lets read it, and the federated timeline (`/public`)
+to whoever `remote_live_feed_access` does, as tabs over the timeline and, for
+visitors, as rows in the desktop sidebar and mobile drawer. It does so as
+Mastodon's web client shows its live feeds: everyone when it is `public`, the
+signed in when it is `authenticated`, and otherwise only a role whose
+permissions carry the `view_feeds` bit. Like Mastodon's client, that last check
+reads the bit alone, so a role with only `administrator`, which the server lets
+read the feeds, is not offered them. Unlike Mastodon, Eunha defaults
+`remote_live_feed_access` to `authenticated`, so a visitor sees the local
+timeline and not the federated one until an administrator saves `public`. A
+visitor who opens `/public` while it is not `public` is sent to `/`. In limited
+federation mode, unlike Mastodon, nobody is offered the federated timeline,
+whatever `remote_live_feed_access` says: it is left out of the timeline's tabs,
+the sidebar, the phone menu, the command palette and the advanced layout's
+columns, and `/public` sends everyone to `/`. The API still serves the feed to
+whoever the setting lets read it.
 
 What a visitor finds at `/` is **Landing page for new visitors**
 (`landing_page`), on the Visitors page beside the feed access settings, which
@@ -206,9 +208,11 @@ already shows the rest; the API is unchanged.
 
 Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved
 and the member's Profile, then the **New post** button, so that a long list
-of feeds never scrolls it away. Under them, **Feeds** lists This server,
-Other servers, and each of the member's lists and followed hashtags by name,
-at every window size; the open feed's row is square where the places above
+of feeds never scrolls it away. This server and Other servers have no rows of
+their own, being tabs over the timeline Home opens, and Home stays marked
+while either is open. Under them, **Feeds** lists each of the member's lists
+and followed hashtags by name, at every window size, and is left out for a
+member who has neither; the open feed's row is square where the places above
 have a pill. Beside the Feeds heading are small links to **Lists** and
 **Hashtags**, the pages that manage them, each left out for a member who has
 none. Search is a round button beside the server's name. No rules divide the
@@ -237,12 +241,12 @@ account, then what the desktop sidebar's account menu holds, Settings, Install
 app, About, Invite people and Administration, and last Sign out and, while
 more than one account is signed in, Sign out of all accounts. Below are the
 tab bar's places again, with the same unread counts, then Search, Saved and
-Scheduled posts while there are any, in one run; then **Feeds**, with This
-server, Other servers and each of the member's lists and followed hashtags,
+Scheduled posts while there are any, in one run; then **Feeds**, with
+each of the member's lists and followed hashtags,
 and the Lists and Hashtags links beside its heading as in the desktop sidebar.
 No rules divide them, and they scroll as one list; only the theme and the
-language stay at the foot. The two live feeds are tabs over the timeline as
-well. While the instance has no
+language stay at the foot. The two live feeds are only tabs over the
+timeline, as in the desktop sidebar. While the instance has no
 trends to show, Search is a tab in Explore's place and not among the drawer's
 other rows. A visitor has no tab bar, so their drawer lists every place. The
 browser's back

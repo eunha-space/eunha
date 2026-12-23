@@ -299,14 +299,11 @@ export function useNav(
   const intl = useIntl()
   const t = intl.formatMessage
   const invitesAdmit = useInvitesAdmit()
-  // The rail lists the places you read. On Mastodon that middle section is
-  // custom feeds. eunha also links home and local timelines, which were a
-  // tab strip inside the column — a leftover
-  // from a thinner sidebar, and on a small invite-only server the local feed
-  // is the community rather than a curiosity. So they live here. Local and
-  // federated are shown as Mastodon shows its live feeds: to whoever the
-  // server's `local_live_feed_access` and `remote_live_feed_access` let read
-  // them.
+  // Local and federated are offered as Mastodon offers its live feeds: to
+  // whoever the server's `local_live_feed_access` and
+  // `remote_live_feed_access` let read them. A visitor has a row for each. A
+  // member has none: they are tabs over the timeline Home opens
+  // (`TimelineTabs`), and the command palette lists them.
   const access = liveFeedAccess()
   const local = canViewFeed(!!token, account, access.local)
   const federated: NavItem[] = canViewFederated(!!token, account)
@@ -357,7 +354,14 @@ export function useNav(
     // Where you go most, in the order you go there: your timeline, finding
     // things, what is waiting for you, and what is yours.
     rows: [
-      { to: '/', end: true, icon: Home, label: t(messages.home) },
+      // Home owns the other timelines too: they are tabs beside its own.
+      {
+        to: '/',
+        end: true,
+        icon: Home,
+        label: t(messages.home),
+        matchAlso: (p) => p === '/local' || p === '/public',
+      },
       explore,
       { to: '/notifications', icon: Bell, label: t(messages.notifications), badge: unread },
       { to: '/messages', icon: Mail, label: t(messages.messages), badge: unreadMessages },
@@ -381,7 +385,8 @@ export function useNav(
       ...moderation,
     ],
     // Searching and the other timelines. Search has a button of its own;
-    // the timelines are feeds.
+    // the timelines are for the command palette, with no row in the
+    // navigation.
     more: [
       ...(trends ? [{ to: '/search', icon: Search, label: t(messages.search) }] : []),
       ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),
@@ -928,11 +933,10 @@ function Preferences({ className }: { className?: string }) {
 const isFeed = (item: NavItem) => item.to === '/local' || item.to === '/public'
 
 // A member's feeds, as both the rail and the phone menu list them at every
-// size: This server and Other servers where the member may read them, then
-// each list and each followed hashtag by name (`empty-feeds-hidden`).
-function feedItems(more: NavItem[], shortcuts: FeedShortcuts): NavItem[] {
+// size: each list and each followed hashtag by name (`empty-feeds-hidden`).
+// This server and Other servers are tabs over the timeline instead.
+function feedItems(shortcuts: FeedShortcuts): NavItem[] {
   return [
-    ...more.filter(isFeed),
     ...shortcuts.lists.map((list) => ({ to: `/lists/${list.id}`, icon: List, label: list.title })),
     ...shortcuts.tags.map((tag) => ({ to: `/tags/${encodeURIComponent(tag.name)}`, icon: Hash, label: `#${tag.name}` })),
   ]
@@ -960,7 +964,7 @@ function DesktopRail({
   const reclick = useReclickRefresh()
   const intl = useIntl()
   // Signed out, This server and Other servers are rows of their own.
-  const feeds = token ? feedItems(more, shortcuts) : []
+  const feeds = token ? feedItems(shortcuts) : []
   // Search is a button beside the server's name while Explore holds its row.
   const search = more.find((item) => item.to === '/search')
   // A feed's row is square: the open one keeps its ground, without the
@@ -1102,9 +1106,9 @@ function FeedsHeading({
 //
 // Signed in, it opens with the tab bar's own places, Home, Explore,
 // Notifications, Messages and Profile, with the same unread counts, then
-// Search, Saved and Scheduled posts, in one run. Then Feeds, which name This
-// server, Other servers, every list and every followed hashtag, and say
-// nothing of lists or hashtags while there are none (`empty-feeds-hidden`).
+// Search, Saved and Scheduled posts, in one run. Then Feeds, which name every
+// list and every followed hashtag, and are left out while there are none
+// (`empty-feeds-hidden`).
 // Settings, installing and the server's pages (About, invites,
 // administration) open with the accounts under the header, as they are in
 // the rail's account menu. A visitor has no tab bar, so theirs lists every
@@ -1197,7 +1201,7 @@ function MobileDrawer({
       .sort((a, b) => Number(b.to === '/search') - Number(a.to === '/search')),
     ...(token && hasScheduled ? [{ to: '/scheduled', icon: Clock, label: t(messages.scheduled) }] : []),
   ]
-  const feeds: NavItem[] = token ? feedItems(more, shortcuts) : all.filter(isFeed)
+  const feeds: NavItem[] = token ? feedItems(shortcuts) : all.filter(isFeed)
 
   const menuRow = (item: NavItem, square = false) => (
     <SidebarMenuItem key={item.to}>

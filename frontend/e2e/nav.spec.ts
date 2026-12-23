@@ -51,10 +51,9 @@ test('the sidebar retains the server’s name while instance details refresh aft
   await expect(name).toBeVisible()
 })
 
-// The home and local timelines used to be a tab strip inside the column. They are rows
-// in the rail now, which is the whole point of the change — so the test is
-// that they navigate from there, and that the strip is gone.
-test('the rail carries the timelines, and no tab strip remains', async ({ page }) => {
+// A member's local and federated timelines are tabs over the timeline, not
+// rows in the rail, whose Home stays lit on each of them.
+test('signed in, the live feeds are tabs under Home and not rows in the rail', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
     localStorage.setItem('eunha:active-account', '1')
@@ -83,12 +82,16 @@ test('the rail carries the timelines, and no tab strip remains', async ({ page }
     await expect(rail.getByRole('link', { name: label })).toBeVisible()
   }
 
-  // The timelines other than home are rows under Feeds.
-  const feeds = rail.getByRole('group', { name: 'Feeds' })
-  await feeds.getByRole('link', { name: 'This server' }).click()
-  await expect(page).toHaveURL(/\/local$/)
-  await feeds.getByRole('link', { name: 'Other servers' }).click()
-  await expect(page).toHaveURL(/\/public$/)
+  const home = rail.getByRole('link', { name: 'Home' })
+  const tabs = page.getByRole('navigation', { name: 'Timelines' })
+  for (const [name, path] of [['This server', /\/local$/], ['Other servers', /\/public$/]] as const) {
+    await expect(rail.getByRole('link', { name })).toHaveCount(0)
+    await tabs.getByRole('link', { name }).click()
+    await expect(page).toHaveURL(path)
+    await expect(home).toHaveClass(/bg-muted /)
+  }
+  await page.goto('/bookmarks')
+  await expect(home).not.toHaveClass(/bg-muted /)
 })
 
 // Signed out, "/" *is* the local timeline, so that row has to own both paths
@@ -173,15 +176,15 @@ for (const [role, permissions, shown] of [
 
     const rail = page.locator('aside')
     await expect(rail.getByRole('link', { name: 'Home' })).toBeVisible()
-    await expect(rail.getByRole('link', { name: 'This server' })).toHaveCount(shown ? 1 : 0)
-    await expect(rail.getByRole('link', { name: 'Other servers' })).toHaveCount(shown ? 1 : 0)
+    const tabs = page.getByRole('navigation', { name: 'Timelines' })
+    await expect(tabs.getByRole('link')).toHaveText(shown ? ['Following', 'This server', 'Other servers'] : ['Following'])
     await expect(rail.getByRole('group', { name: 'Feeds' }).getByRole('link', { name: 'Lists', exact: true })).toBeVisible()
   })
 }
 
 // In limited federation mode the instance keeps to itself, so nobody is
 // offered the federated feed, whatever `remote_live_feed_access` says: not
-// in the rail at any size, the phone menu or the palette, and `/public`
+// in the timeline's tabs, the rail, the phone menu or the palette, and `/public`
 // goes home (`federated-row-hidden-in-limited-federation`).
 test('in limited federation mode, the federated feed is offered nowhere', async ({ page }) => {
   await page.addInitScript(() => {
@@ -203,9 +206,9 @@ test('in limited federation mode, the federated feed is offered nowhere', async 
   await page.goto('/')
 
   const rail = page.locator('aside.sidebar-frame')
-  await expect(rail.getByRole('link', { name: 'This server' })).toBeVisible()
+  const tabs = page.getByRole('navigation', { name: 'Timelines' })
+  await expect(tabs.getByRole('link')).toHaveText(['Following', 'This server'])
   await expect(rail.getByRole('link', { name: 'Other servers' })).toHaveCount(0)
-  await expect(rail.getByRole('group', { name: 'Feeds' }).getByRole('link')).toHaveText(['Lists', 'Hashtags', 'This server'])
 
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('dialog').getByRole('combobox').fill('Other servers')
@@ -218,18 +221,17 @@ test('in limited federation mode, the federated feed is offered nowhere', async 
 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
-  await expect(rail.getByRole('link', { name: 'This server' })).toBeVisible()
+  await expect(rail.getByRole('link', { name: 'Home' })).toBeVisible()
   await expect(rail.getByRole('link', { name: 'Other servers' })).toHaveCount(0)
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
   const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
-  await expect(drawer.getByRole('link', { name: 'This server' })).toBeVisible()
+  await expect(drawer.getByRole('link', { name: 'Home' })).toBeVisible()
   await expect(drawer.getByRole('link', { name: 'Other servers' })).toHaveCount(0)
   // Nor the timeline's tabs.
   await page.keyboard.press('Escape')
-  const tabs = page.getByRole('navigation', { name: 'Timelines' })
   await expect(tabs.getByRole('link')).toHaveText(['Following', 'This server'])
 })
 
@@ -238,7 +240,7 @@ test('in limited federation mode, the federated feed is offered nowhere', async 
 // is a button beside the server's name, the pages that manage lists and
 // hashtags are links by the Feeds heading, and About is in the account menu.
 // Scheduled posts follows New post only while one waits.
-test('signed in, the rail leads with your places and lists every feed', async ({ page }) => {
+test('signed in, the rail leads with your places and lists your feeds', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
     localStorage.setItem('eunha:active-account', '1')
@@ -251,12 +253,14 @@ test('signed in, the rail leads with your places and lists every feed', async ({
   } }))
   let scheduled: unknown[] = []
   await page.route('**/api/v1/scheduled_statuses**', (r) => r.fulfill({ json: scheduled }))
+  await page.route('**/api/v1/lists', (r) => r.fulfill({ json: [{ id: '7', title: 'Friends' }] }))
+  await page.route('**/api/v1/followed_tags**', (r) => r.fulfill({ json: [{ name: 'rust', url: '' }] }))
   await liveFeedAccess(page, 'public')
   await page.goto('/')
 
   const rail = page.locator('aside.sidebar-frame')
   await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
-    'Home', 'Explore', 'Notifications', 'Messages', 'Saved', 'Profile', 'Lists', 'Hashtags', 'This server', 'Other servers',
+    'Home', 'Explore', 'Notifications', 'Messages', 'Saved', 'Profile', 'Lists', 'Hashtags', 'Friends', '#rust',
   ])
   await expect(rail.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/@alice')
   await expect(rail.getByRole('link', { name: 'Search' })).toHaveAttribute('href', '/search')
@@ -271,14 +275,14 @@ test('signed in, the rail leads with your places and lists every feed', async ({
 
   // Short, tall and wide, beside the right sidebar, the feeds stay. In a
   // short window the rail scrolls, and the account stays at its foot.
-  const feed = rail.getByRole('group', { name: 'Feeds' }).getByRole('link', { name: 'Other servers' })
+  const feed = rail.getByRole('group', { name: 'Feeds' }).getByRole('link', { name: 'Friends' })
   for (const [width, height] of [[1024, 560], [1024, 1300], [1440, 900]]) {
     await page.setViewportSize({ width, height })
     await expect(feed).toBeVisible()
     await expect(rail.getByRole('button', { name: 'Account menu' })).toBeInViewport()
   }
   await feed.click()
-  await expect(page).toHaveURL(/\/public$/)
+  await expect(page).toHaveURL(/\/lists\/7$/)
   // Open, its row keeps the ground without the pill's rounding.
   await expect(feed).toHaveClass(/bg-muted /)
   await expect(feed).toHaveClass(/rounded-none/)
@@ -313,7 +317,7 @@ test('with trends off, Search takes the place of Explore in the rail', async ({ 
 
   const rail = page.locator('aside.sidebar-frame')
   await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
-    'Home', 'Search', 'Notifications', 'Messages', 'Saved', 'Profile', 'Lists', 'Hashtags', 'This server', 'Other servers',
+    'Home', 'Search', 'Notifications', 'Messages', 'Saved', 'Profile', 'Lists', 'Hashtags',
   ])
   await expect(rail.getByRole('link', { name: 'Search' })).toHaveCount(1)
 })

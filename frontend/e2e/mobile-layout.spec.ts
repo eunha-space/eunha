@@ -177,7 +177,8 @@ test.describe('the phone navigation', () => {
 
     await header.getByRole('button', { name: 'Open menu' }).click()
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
-    // The tab bar's places lead, in its order, and the feeds are listed too.
+    // The tab bar's places lead, in its order. The live feeds are
+    // tabs over the timeline, with no rows here.
     const tabs = await page.locator('nav.tab-bar a').allInnerTexts()
     expect(tabs).toHaveLength(5)
     const places = drawer.locator('[data-slot="sidebar-content"]').getByRole('link')
@@ -185,7 +186,7 @@ test.describe('the phone navigation', () => {
     expect((await places.allInnerTexts()).slice(0, 5)).toEqual(tabs)
     await expect(drawer.getByRole('link', { name: 'Search' })).toBeVisible()
     for (const name of ['This server', 'Other servers']) {
-      await expect(drawer.getByRole('link', { name, exact: true }), name).toBeVisible()
+      await expect(drawer.getByRole('link', { name, exact: true }), name).toHaveCount(0)
     }
     await expect(drawer.getByRole('link', { name: 'Lists' })).toHaveCount(0)
     await expect(drawer.getByRole('link', { name: 'Hashtags' })).toHaveCount(0)
@@ -245,12 +246,12 @@ test.describe('the phone navigation', () => {
     await expect(foot.getByRole('group', { name: 'Theme' })).toBeVisible()
     await expect(foot.getByRole('button', { name: 'Language' })).toHaveText('English')
     await expect(foot.getByRole('link')).toHaveCount(0)
-    // The tab bar's places lead, then Search and Saved in the same run, then
-    // the feeds, with no rules between them.
+    // The tab bar's places lead, then Search and Saved in the same run,
+    // with no rules between them, and no feeds while there are none.
     const places = drawer.locator('[data-slot="sidebar-content"]')
     await expect(places.getByRole('link')).toHaveText([
       'Home', 'Explore', 'Notifications', 'Messages', 'Profile',
-      'Search', 'Saved', 'This server', 'Other servers',
+      'Search', 'Saved',
     ])
     await expect(drawer.getByRole('separator')).toHaveCount(0)
     // Signing out is only among the accounts; signed in to one account,

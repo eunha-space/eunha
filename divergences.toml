@@ -3647,7 +3647,9 @@ feeds), each a column with its own heading."""
 eunha = """
 The web client names them This server and Other servers, and the home, local \
 and federated timelines are switched between by a row of tabs (Following, \
-This server, Other servers), which on a phone sit in the sticky top bar."""
+This server, Other servers), which on a phone sit in the sticky top bar. \
+Signed in, the navigation has no rows for the two live feeds, and Home is \
+marked while either is open; a visitor, who has no Home, has a row for each."""
 why = """
 User testing found Local and Federated meant nothing to people who had not \
 read about the fediverse. This server is the word Mastodon's own live feed \
