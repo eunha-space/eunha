@@ -73,11 +73,6 @@ first and then further and further apart, up to ten seconds, on a thread, a
 profile and a search alike. Refused with a `429`, it waits until the
 `X-RateLimit-Reset` given and goes on.
 
-Once a refresh finishes, the line that said the posts were being fetched, on a
-thread or a profile, gives way to a check, the one a search shows beside a
-finished step, which fades in and out again after a moment. Asked for less
-motion, the check is simply there for that moment.
-
 
 How a fetched post is stored
 ----------------------------

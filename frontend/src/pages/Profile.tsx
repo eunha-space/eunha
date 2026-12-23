@@ -80,7 +80,7 @@ import { StatusCard } from '@/components/status-card.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useInteractionDialog } from '@/components/interaction-dialog.tsx'
-import { InfiniteScroll, ListFetched, ListFetching, useFetchedMark } from '@/components/infinite-scroll.tsx'
+import { InfiniteScroll, ListFetching } from '@/components/infinite-scroll.tsx'
 import { RemoteHint } from '@/components/remote-hint.tsx'
 import { followRefresh } from '@/lib/follow-refresh.ts'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
@@ -1180,8 +1180,6 @@ function ActivityPane({
   // left behind by a switch still counts, so only a feed that is itself
   // waiting for a page says so.
   const [readingOn, setReadingOn] = useState(0)
-  // A checkmark in the fetching line's place, once a read finishes.
-  const [fetched, markFetched] = useFetchedMark()
   const feed = useInfiniteFeed<mastodon.v1.Status>(
     async (maxId) => {
       const filter = { excludeReplies: !replies, excludeReblogs: !boosts, tagged }
@@ -1204,13 +1202,13 @@ function ActivityPane({
         }
         setReadingOn((n) => n + 1)
         try {
-          if (await followRefresh(refresh, token, { patience: BACKFILL_PATIENCE_MS })) markFetched()
+          await followRefresh(refresh, token, { patience: BACKFILL_PATIENCE_MS })
         } finally {
           setReadingOn((n) => n - 1)
         }
       }
     },
-    [account.id, token, replies, boosts, tagged, markFetched],
+    [account.id, token, replies, boosts, tagged],
     `profile:${handle}`,
   )
   const statuses = withoutMessages(feed.items)
@@ -1230,10 +1228,7 @@ function ActivityPane({
       cancelled: () => cancelled,
       onLook: async (count, finished) => {
         // Read to the end, the feed starts over from what is complete.
-        if (finished) {
-          markFetched()
-          return reloadFeed()
-        }
+        if (finished) return reloadFeed()
         if (count <= shown) return
         const latest = await latestPosts()
         if (cancelled) return
@@ -1251,7 +1246,7 @@ function ActivityPane({
     return () => {
       cancelled = true
     }
-  }, [backfill, onBackfill, token, peeking, replies, boosts, tagged, account.id, latestPosts, mutateFeed, reloadFeed, markFetched])
+  }, [backfill, onBackfill, token, peeking, replies, boosts, tagged, account.id, latestPosts, mutateFeed, reloadFeed])
 
   // Upstream's `usePinnedStatusIds`: only the newest pin is shown until the
   // reader asks for the rest, so a profile with many pins does not push its
@@ -1334,7 +1329,6 @@ function ActivityPane({
               : t({ id: 'eunha.profile.fetching_older_posts', defaultMessage: 'Fetching older posts from {domain}' }, { domain: account.acct.split('@')[1] ?? '' })}
           </ListFetching>
         )}
-        {fetched && !backfill && !fetchingOlder && <ListFetched />}
         {statuses?.length === 0 && !backfill && (
           <p className="text-muted-foreground text-sm">{t({ id: 'eunha.profile.no_posts_yet', defaultMessage: 'No posts yet.' })}</p>
         )}

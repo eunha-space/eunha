@@ -1028,7 +1028,6 @@
   "eunha.import_export.overwrite_replace_current_records_with_the": "Overwrite — replace current records with the new ones",
   "eunha.import_export.some_of_your_filters_hide_specific": "Some of your filters hide specific posts that are not known by this server. These posts will not be automatically filtered if they are discovered later by the server.",
   "eunha.infinite_scroll.end": "End",
-  "eunha.infinite_scroll.fetched": "Fetched",
   "eunha.install.ios.add": "Add",
   "eunha.install.ios.add_to_home": "Add to Home Screen",
   "eunha.install.ios.message": "It opens full screen, as an app does, and can show notifications.",

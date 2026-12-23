@@ -3,7 +3,7 @@ import { useLocation, useNavigationType, useParams } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
 import { followRefresh } from '@/lib/follow-refresh.ts'
-import { ListFetched, ListFetching, useFetchedMark } from '@/components/infinite-scroll.tsx'
+import { ListFetching } from '@/components/infinite-scroll.tsx'
 import { getStatus, getStatusContextWithRefresh, type AsyncRefreshHeader } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
@@ -71,8 +71,6 @@ export default function StatusThread() {
   const [context, setContext] = useState<mastodon.v1.Context | null>(null)
   const [contextDone, setContextDone] = useState(false)
   const [refresh, setRefresh] = useState<AsyncRefreshHeader | null>(null)
-  // A checkmark in the fetching line's place, once the thread is all here.
-  const [fetched, markFetched] = useFetchedMark()
   const [error, setError] = useState<string | null>(null)
   // Bumped whenever the view should land on the newest message: on first load
   // and after the reader sends one.
@@ -119,9 +117,6 @@ export default function StatusThread() {
         setContext(context)
       },
     })
-      .then((finished) => {
-        if (finished && !cancelled) markFetched()
-      })
       .catch(() => {})
       .finally(() => {
         if (!cancelled) setRefresh(null)
@@ -129,7 +124,7 @@ export default function StatusThread() {
     return () => {
       cancelled = true
     }
-  }, [refresh, id, token, markFetched])
+  }, [refresh, id, token])
 
   // A direct message's thread reads as a chat: every message in the order it
   // was sent, oldest at the top, newest at the bottom, rather than the
@@ -300,7 +295,6 @@ export default function StatusThread() {
           {t({ id: 'eunha.status_thread.fetching_posts', defaultMessage: 'Fetching the rest of this thread from other servers' })}
         </ListFetching>
       )}
-      {fetched && !refresh && status && <ListFetched />}
     </div>
   )
 }

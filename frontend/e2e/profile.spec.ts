@@ -439,10 +439,6 @@ test("a remote profile takes in its latest posts as they are fetched", async ({ 
   await expect(fetching).toBeHidden()
   await expect(fetchingOlder).toBeHidden()
   expect(olderPolls).toBeGreaterThan(0)
-  // The older posts read, a checkmark takes the fetching line's place.
-  const fetched = page.getByRole('status').filter({ hasText: 'Fetched' })
-  await expect(fetched).toBeVisible()
-  await expect(fetched).toBeHidden()
 })
 
 // What another server has not sent is not known to be missing, so the end of

@@ -1071,31 +1071,6 @@ html:has(.profile-tabs) {
 @keyframes count-in-up { from { transform: translateY(100%); opacity: 0; } }
 @keyframes count-in-down { from { transform: translateY(-100%); opacity: 0; } }
 
-/* `ListFetched`: once a list has what another server sent, Search's plain
-   check takes the spinner's place. It fades in, holds, and fades out; its
-   1.8s is `FETCHED_SHOWN_MS`. Asked for less motion, it is simply there for
-   that long, rather than run at no length to its faded end. */
-.list-fetched {
-  animation: list-fetched 1800ms ease both;
-}
-
-@keyframes list-fetched {
-  0% { opacity: 0; }
-  12% { opacity: 1; }
-  82% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
-:root[data-reduce-motion] .list-fetched {
-  animation: none !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .list-fetched {
-    animation: none !important;
-  }
-}
-
 /* A poll's bars: drawn at their share, and grown to it from nothing when the
    reader has just voted or asked for the results. Later counts move them. */
 .poll-bar {
