@@ -434,5 +434,10 @@ test.describe('the desktop account card', () => {
     const current = page.locator('.account-menu .current-account')
     await expect(current).toContainText('@alice')
     await expect(page.locator('.account-menu')).not.toContainText('a-rather-long-community.example')
+
+    // The menu ends where the card does, clear of the reading column.
+    const right = (selector: string) =>
+      page.locator(selector).evaluate((el) => el.getBoundingClientRect().right)
+    expect(await right('.account-menu')).toBeCloseTo(await right('.account-card'), 0)
   })
 })

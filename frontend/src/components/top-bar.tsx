@@ -704,7 +704,7 @@ function AccountMenuItems({
       {getSavedAccounts().length > 1 && (
         <DropdownMenuItem variant="destructive" onClick={() => requestSignOut('all')}>
           <LogOut />
-          <span className="truncate">
+          <span>
             <FormattedMessage {...messages.signOutAll} />
           </span>
         </DropdownMenuItem>
@@ -757,7 +757,9 @@ function AccountCard({
         </span>
         <ChevronsUpDown className="text-muted-foreground size-4.5 shrink-0" aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" sideOffset={6} className="account-menu min-w-56">
+      {/* As wide as the card and no wider: a minimum of its own would carry it
+          past the rail to the edge of the reading column. */}
+      <DropdownMenuContent side="top" align="start" sideOffset={6} className="account-menu">
         <AccountMenuItems account={account} server={server} onNavigate={onNavigate} />
       </DropdownMenuContent>
     </DropdownMenu>
