@@ -4,9 +4,10 @@
 //! colour in each theme (`background_color`, `background_color_dark`), the
 //! font (`font_family`), and links of their own in the navigation
 //! (`sidebar_links`). The web app's page carries them: the colours and the
-//! font as a `<style>` in its head, the links as a `<meta>` it reads.
+//! font as a `<style>` in its head, the links as a `<meta>` it reads, and the
+//! background again as the `theme-color` an installed app's system bars take.
 //!
-//! Mastodon: none
+//! Mastodon: app/helpers/theme_helper.rb
 
 use crate::settings::{hex_colour, Snapshot};
 
@@ -109,6 +110,33 @@ fn custom_accent(settings: &Snapshot) -> Option<String> {
 fn colour(settings: &Snapshot, key: &str) -> Option<String> {
     let value = settings.string(key);
     hex_colour(value.trim()).then(|| value.trim().to_owned())
+}
+
+/// eunha's own grounds, `--brand-cream` and `--brand-navy` in styles.css, as
+/// hex for what cannot read `oklch()`.
+pub const CREAM: &str = "#f8f4eb";
+pub const NAVY: &str = "#00102a";
+
+/// The page's ground in the light and the dark theme: the administrator's
+/// `background_color` and `background_color_dark`, else eunha's cream and
+/// navy.
+pub fn grounds(settings: &Snapshot) -> (String, String) {
+    (
+        colour(settings, "background_color").unwrap_or_else(|| CREAM.to_owned()),
+        colour(settings, "background_color_dark").unwrap_or_else(|| NAVY.to_owned()),
+    )
+}
+
+/// Mastodon's `theme_color_tags`: a `theme-color` for each colour scheme,
+/// which an installed app's status bar takes on. Here they are the page's
+/// own ground rather than a fixed colour, so the bar runs into the page; the
+/// web app then keeps one tag in step with the theme the reader picked
+/// (frontend/src/lib/system-bars.ts).
+pub fn theme_color_tags(settings: &Snapshot) -> String {
+    let (light, dark) = grounds(settings);
+    format!(
+        r#"<meta name="theme-color" content="{light}" media="(prefers-color-scheme: light)" /><meta name="theme-color" content="{dark}" media="(prefers-color-scheme: dark)" />"#
+    )
 }
 
 /// The `<style>` the page's head carries for these settings, or nothing when

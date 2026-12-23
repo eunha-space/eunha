@@ -421,7 +421,9 @@ wants to look like itself rather than like every other eunha
     theme. Cards, panels, borders, fields and the sidebar are shaded from it,
     and in the dark theme are never darker than eunha's own, so they still
     show on pure black; the text keeps its colour, so the light theme wants
-    a light one and the dark a dark one.
+    a light one and the dark a dark one. The web client installed as an app
+    colours the phone's status bar with the same ground (the page's
+    `theme-color`), following the theme the member picked.
  -  `font_family` is `default` (the system's sans-serif), `serif`, `rounded`
     or `mono`. Each names fonts already on the reader's device, so no font
     file is fetched from anyone. A font of your own goes in `custom_css`,

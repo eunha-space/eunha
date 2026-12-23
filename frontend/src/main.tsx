@@ -112,6 +112,8 @@ import { loadReadingPreferences } from './reading-preferences.ts'
 import { NavigationScroll } from './components/navigation-scroll.tsx'
 import { NotificationsStream } from './components/notifications-stream.tsx'
 import './styles.css'
+// After the styles, so the page's ground can be read at once.
+import '@/lib/system-bars.ts'
 
 // Warm the current-user id cache for edit/delete controls, and fetch how the
 // account wants posts shown. Switching accounts reloads the page, so each

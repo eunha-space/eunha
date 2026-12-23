@@ -699,6 +699,7 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
         escape_html_attribute(&site_title)
     ));
     head.push_str(r#"<link rel="manifest" href="/manifest.json" />"#);
+    head.push_str(&crate::site_look::theme_color_tags(&settings));
     // The initial state's `trends_enabled` (`Setting.trends`): the rail shows
     // Explore while it is on, and Search in its place while it is off. Unlike
     // Mastodon, it also counts as off while nothing is allowed to trend, so a
