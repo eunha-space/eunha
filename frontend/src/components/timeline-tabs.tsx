@@ -92,7 +92,7 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
             <span data-slot="timeline-label" className="relative flex h-full max-w-full min-w-0 items-center px-2">
               <span className="truncate">{tab.label}</span>
               {isActive && (
-                <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 z-10 h-1 rounded-full" />
+                <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 z-10 h-1" />
               )}
             </span>
           )}
