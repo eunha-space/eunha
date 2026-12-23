@@ -137,7 +137,10 @@ async fn test_only_mention_keeps_others_out_of_a_conversation() {
         )
         .await;
     assert_eq!(resp.status(), StatusCode::OK);
-    assert_eq!(mentioned(&resp.json().await.unwrap()), [ctx.bob_id.as_str()]);
+    assert_eq!(
+        mentioned(&resp.json().await.unwrap()),
+        [ctx.bob_id.as_str()]
+    );
 
     let theirs = conversations(ctx.alice_token.clone()).await;
     assert_eq!(theirs.len(), 1);
