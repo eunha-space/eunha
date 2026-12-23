@@ -228,7 +228,7 @@ test.describe('the phone navigation', () => {
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
     const top = drawer.locator('[data-slot="sidebar-header"]')
     // The member, as one wide button that opens the accounts: no small
-    // arrow beside a link to the profile, which the tab bar has.
+    // arrow beside a link to the profile, which is a row below.
     const member = top.getByRole('button', { name: 'Account menu' })
     await expect(member).toContainText('Alice')
     await expect(top.getByRole('link')).toHaveCount(0)

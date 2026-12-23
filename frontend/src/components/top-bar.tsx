@@ -782,8 +782,8 @@ function AccountCard({
 
 // The top of the drawer: who you are, as one wide button that opens the
 // accounts under it. The whole of it answers a tap, not a small arrow beside
-// a link: the profile has a place of its own in the tab bar. `@username`
-// alone, as the rail's card shows it.
+// a link: the profile has a row of its own below, as in the tab bar.
+// `@username` alone, as the rail's card shows it.
 function DrawerProfile({
   account,
   accountsOpen,

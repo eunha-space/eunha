@@ -266,8 +266,8 @@ card opens the account menu. At the top of the phone's drawer the member's
 avatar and name are likewise one wide button, which opens the accounts in the
 drawer. Both list the accounts by name and `@username`, since every account
 there is this server's, with the one in use first and ticked. The menu then
-offers the profile, Settings and Install app, which the phone has in its tab
-bar and the drawer's rows.
+offers the profile, Settings and Install app, which the drawer has among its
+rows.
 
 The theme switch (Light, Dark, System) and the language button, which names
 the language the interface is in, stand at the foot of the sidebar, above
