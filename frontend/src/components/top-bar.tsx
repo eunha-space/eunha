@@ -601,8 +601,10 @@ function SignOutConfirm({ account }: { account: MeAccount | null }) {
   )
 }
 
-// One account as the menus list them: avatar, name and `@username`. Every
-// account there is of this server, so the domain is left off.
+// One account as the menus list them: avatar, name, and `@username` on a line
+// of its own, which wraps rather than being cut: it is what tells two accounts
+// of one name apart. Every account there is of this server, so the domain is
+// left off.
 function AccountLabel({ account, size }: { account: MeAccount; size: string }) {
   return (
     <>
@@ -610,12 +612,12 @@ function AccountLabel({ account, size }: { account: MeAccount; size: string }) {
         <AvatarImage src={account.avatarStatic ?? account.avatar} alt="" />
         <AvatarFallback className="text-[11px]">{account.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
       </Avatar>
-      <span className="min-w-0 flex-1 truncate">
+      <span className="min-w-0 flex-1 leading-tight">
         <DisplayName
           account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
-          className="font-semibold"
+          className="block truncate font-semibold"
         />{' '}
-        <span className="text-muted-foreground">@{account.acct}</span>
+        <span className="text-muted-foreground block text-[0.8125rem] whitespace-normal wrap-anywhere">@{account.acct}</span>
       </span>
     </>
   )
@@ -867,7 +869,7 @@ function DrawerAccounts({
           </SidebarMenuItem>
           {others.map(({ account: other }) => (
             <SidebarMenuItem key={other.id}>
-              <SidebarMenuButton className={cn(drawerRow, 'h-12')} onClick={() => switchAccount(other.id)}>
+              <SidebarMenuButton className={cn(drawerRow, 'h-auto min-h-12')} onClick={() => switchAccount(other.id)}>
                 <AccountLabel account={other} size="size-7" />
               </SidebarMenuButton>
             </SidebarMenuItem>
