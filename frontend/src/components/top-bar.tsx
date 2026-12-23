@@ -765,15 +765,19 @@ function AccountCard({
 // The top of the drawer: who you are, as one wide button that opens the
 // accounts under it. The whole of it answers a tap, not a small arrow beside
 // a link: the profile has a row of its own below, as in the tab bar.
-// `@username` alone, as the rail's card shows it.
+// `@username` alone, as the rail's card shows it. Under the avatar, outside
+// the button, how many the member follows and is followed by, each a link to
+// the list; left out until known, for an account cached before they were.
 function DrawerProfile({
   account,
   accountsOpen,
   onToggleAccounts,
+  follow,
 }: {
   account: MeAccount
   accountsOpen: boolean
   onToggleAccounts: () => void
+  follow: (to: string) => (event: MouseEvent) => void
 }) {
   const intl = useIntl()
   const avatar = useAnimatedImage(
@@ -781,6 +785,8 @@ function DrawerProfile({
     account.avatarStatic,
   )
   const username = account.acct.split('@')[0]
+  const following = `/@${account.acct}/following`
+  const followers = `/@${account.acct}/followers`
   return (
     <div className="px-1 pt-1">
       <Button
@@ -806,6 +812,24 @@ function DrawerProfile({
           className={cn('text-muted-foreground size-5! shrink-0 transition-transform motion-reduce:transition-none', accountsOpen && 'rotate-180')}
         />
       </Button>
+      {account.followingCount !== undefined && account.followersCount !== undefined && (
+        <div className="text-muted-foreground flex flex-wrap gap-x-4 px-2 text-sm">
+          <Link to={following} onClick={follow(following)} className="py-2 no-underline hover:underline">
+            <FormattedMessage
+              id='account.following_counter'
+              defaultMessage='{count, plural, one {{counter} following} other {{counter} following}}'
+              values={{ count: account.followingCount, counter: <b className="text-foreground">{account.followingCount}</b> }}
+            />
+          </Link>
+          <Link to={followers} onClick={follow(followers)} className="py-2 no-underline hover:underline">
+            <FormattedMessage
+              id='account.followers_counter'
+              defaultMessage='{count, plural, one {{counter} follower} other {{counter} followers}}'
+              values={{ count: account.followersCount, counter: <b className="text-foreground">{account.followersCount}</b> }}
+            />
+          </Link>
+        </div>
+      )}
     </div>
   )
 }
@@ -1076,11 +1100,10 @@ function FeedsHeading({ className }: { className?: string }) {
 // The small-screen drawer: the shadcn Sidebar component, which renders inside a
 // portaled Sheet that the header's avatar opens. Only rendered below `md`.
 //
-// Signed in, it opens with the tab bar's own places, Home, Explore,
-// Notifications, Messages and Profile, with the same unread counts, then
-// Search, Saved and Scheduled posts, in one run. Then Feeds, which name every
-// list and every followed hashtag, and are left out while there are none
-// (`empty-feeds-hidden`).
+// Signed in, it lists Profile, Home, Search, Messages and Saved, then
+// Scheduled posts while any wait, in one run. Explore and Notifications are
+// left to the tab bar. Then Feeds, which name every list and every followed
+// hashtag, and are left out while there are none (`empty-feeds-hidden`).
 // Settings, installing and the server's pages (About, invites,
 // administration) open with the accounts under the header, as they are in
 // the rail's account menu. A visitor has no tab bar, so theirs lists every
@@ -1161,18 +1184,18 @@ function MobileDrawer({
     close()
   }
 
-  const tabs = token ? tabBarItems(rows, account) : []
-  const all = [...rows, ...more].filter((item) => !tabs.includes(item))
-  // The places: the tab bar's, then Search, Saved and Scheduled posts, in
-  // one run. A visitor has no accounts to keep About behind, so it ends
-  // their run.
-  const main: NavItem[] = [
-    ...tabs,
-    ...all.filter((item) => !isFeed(item))
-      // Search, which people look for most, leads.
-      .sort((a, b) => Number(b.to === '/search') - Number(a.to === '/search')),
-    ...(token && hasScheduled ? [{ to: '/scheduled', icon: Clock, label: t(messages.scheduled) }] : []),
-  ]
+  // The places, in the drawer's own order rather than the tab bar's. Search
+  // is among `rows` or `more`, by whether the instance has trends. A visitor
+  // has every place, and no accounts to keep About behind, so it ends their
+  // run.
+  const all = [...rows, ...more]
+  const main: NavItem[] = token
+    ? [
+        ...[account && `/@${account.acct}`, '/', '/search', '/messages', '/bookmarks']
+          .flatMap((to) => all.find((item) => item.to === to) ?? []),
+        ...(hasScheduled ? [{ to: '/scheduled', icon: Clock, label: t(messages.scheduled) }] : []),
+      ]
+    : all.filter((item) => !isFeed(item))
   const feeds: NavItem[] = token ? feedItems(shortcuts) : all.filter(isFeed)
 
   const menuRow = (item: NavItem, square = false) => (
@@ -1219,6 +1242,7 @@ function MobileDrawer({
             account={account}
             accountsOpen={accountsOpen}
             onToggleAccounts={() => setAccountsOpen((open) => !open)}
+            follow={follow}
           />
         ) : (
           <ServerMark title={title} icon={icon} onNavigate={close} />
@@ -1307,9 +1331,9 @@ function tabBarItems(rows: NavItem[], account: MeAccount | null): NavItem[] {
 
 // A phone's tab bar, signed in: the places people go most, with the unread
 // counts on Notifications and Messages, so a new one shows without opening
-// the menu. Its rows are the rail's own (`useNav`); the rest — search, lists,
-// invites, administration, settings — are in the drawer behind the header's
-// button, which has none of these. Fixed to the foot of the screen; `--tab-bar-height` (styles.css)
+// the menu. Its rows are the rail's own (`useNav`); the rest — search, saved
+// posts, lists, invites, administration, settings — are in the drawer behind
+// the header's button. Fixed to the foot of the screen; `--tab-bar-height` (styles.css)
 // keeps the page, sticky composers and toasts clear of it.
 function TabBar({ token, account }: { token: string; account: MeAccount | null }) {
   const unread = useUnreadNotifications(token)

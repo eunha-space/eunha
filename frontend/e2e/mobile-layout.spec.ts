@@ -136,7 +136,7 @@ test.describe('on a wide screen', () => {
 })
 
 // The phone's navigation, after a round of user testing: the avatar opens a
-// drawer that hides nothing behind More, opens with the tab bar's own places,
+// drawer that hides nothing behind More, opens with the member's own places,
 // lists each list and followed hashtag, and has no rules between its
 // sections; the timelines switch from tabs in the top bar;
 // the back gesture closes the drawer.
@@ -154,6 +154,7 @@ test.describe('the phone navigation', () => {
     await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: {
       id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', avatar: '/icons/android-chrome-96x96.png',
       avatar_static: '/icons/android-chrome-96x96.png', source: { privacy: 'public' },
+      following_count: 12, followers_count: 1,
     } }))
     await page.route('**/api/v2/instance', (r) => r.fulfill({ json: {
       domain: 'community.example', title: 'Community', registrations: { enabled: false },
@@ -177,13 +178,8 @@ test.describe('the phone navigation', () => {
 
     await header.getByRole('button', { name: 'Open menu' }).click()
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
-    // The tab bar's places lead, in its order. The live feeds are
-    // tabs over the timeline, with no rows here.
-    const tabs = await page.locator('nav.tab-bar a').allInnerTexts()
-    expect(tabs).toHaveLength(5)
-    const places = drawer.locator('[data-slot="sidebar-content"]').getByRole('link')
-    await expect(places.first()).toHaveText(tabs[0])
-    expect((await places.allInnerTexts()).slice(0, 5)).toEqual(tabs)
+    // The live feeds are tabs over the timeline, with no rows here.
+    await expect(page.locator('nav.tab-bar a')).toHaveCount(5)
     await expect(drawer.getByRole('link', { name: 'Search' })).toBeVisible()
     for (const name of ['This server', 'Other servers']) {
       await expect(drawer.getByRole('link', { name, exact: true }), name).toHaveCount(0)
@@ -231,7 +227,15 @@ test.describe('the phone navigation', () => {
     // arrow beside a link to the profile, which is a row below.
     const member = top.getByRole('button', { name: 'Account menu' })
     await expect(member).toContainText('Alice')
-    await expect(top.getByRole('link')).toHaveCount(0)
+    // Under the avatar, who they follow and who follows them.
+    const counts = top.getByRole('link')
+    await expect(counts).toHaveText(['12 following', '1 follower'])
+    await expect(counts.first()).toHaveAttribute('href', '/@alice/following')
+    await expect(counts.last()).toHaveAttribute('href', '/@alice/followers')
+    const avatarBox = (await member.locator('[data-slot="avatar"]').boundingBox())!
+    const countBox = (await counts.first().boundingBox())!
+    expect(countBox.y).toBeGreaterThanOrEqual(avatarBox.y + avatarBox.height)
+    expect(Math.abs(countBox.x - avatarBox.x)).toBeLessThan(2)
     const box = (await member.boundingBox())!
     const drawerBox = (await drawer.boundingBox())!
     expect(box.height).toBeGreaterThanOrEqual(56)
@@ -246,12 +250,11 @@ test.describe('the phone navigation', () => {
     await expect(foot.getByRole('group', { name: 'Theme' })).toBeVisible()
     await expect(foot.getByRole('button', { name: 'Language' })).toHaveText('English')
     await expect(foot.getByRole('link')).toHaveCount(0)
-    // The tab bar's places lead, then Search and Saved in the same run,
-    // with no rules between them, and no feeds while there are none.
+    // The places in one run, with no rules between them, and no feeds while
+    // there are none. Explore and Notifications are the tab bar's alone.
     const places = drawer.locator('[data-slot="sidebar-content"]')
     await expect(places.getByRole('link')).toHaveText([
-      'Home', 'Explore', 'Notifications', 'Messages', 'Profile',
-      'Search', 'Saved',
+      'Profile', 'Home', 'Search', 'Messages', 'Saved',
     ])
     await expect(drawer.getByRole('separator')).toHaveCount(0)
     // Signing out is only among the accounts; signed in to one account,

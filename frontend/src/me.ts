@@ -35,6 +35,8 @@ export interface MeAccount {
   permissions?: number
   // How many people the member follows, when last asked.
   followingCount?: number
+  // And how many follow them.
+  followersCount?: number
 }
 
 let cachedId: string | null = localStorage.getItem(ID_KEY)
@@ -63,6 +65,7 @@ function readCachedAccount(): MeAccount | null {
           emojis: Array.isArray(parsed.emojis) ? parsed.emojis : [],
           permissions: parsed.permissions,
           followingCount: parsed.followingCount,
+          followersCount: parsed.followersCount,
         }
       : null
   } catch {
@@ -124,6 +127,7 @@ export async function loadMe(token: string, fresh = false): Promise<MeAccount | 
         (me as unknown as { role?: { permissions?: string } }).role?.permissions ?? 0,
       ),
       followingCount: me.followingCount,
+      followersCount: me.followersCount,
     }
     localStorage.setItem(ID_KEY, me.id)
     localStorage.setItem(ACCOUNT_KEY, JSON.stringify(cachedAccount))
