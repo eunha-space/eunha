@@ -7,6 +7,7 @@ import { getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { EmptyNote } from '@/components/page-notes.tsx'
+import { Handle } from '@/components/handle.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader, PageTabs } from '@/components/page-header.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
@@ -99,7 +100,7 @@ export default function AccountList() {
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={`@${handle}`} back={`/@${handle}`} rule={false} />
+      <PageHeader title={<Handle acct={account?.acct ?? handle} />} back={`/@${handle}`} rule={false} />
       <PageTabs>
         <NavLink to={`/@${handle}/followers`} className={cls}>
           {t({ id: 'account.followers', defaultMessage: 'Followers' })}

@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import type { mastodon } from '../masto.ts'
 import { searchAccounts } from '../api.ts'
 import { DisplayName } from '@/components/emoji.tsx'
+import { NameAndHandle } from '@/components/handle.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import {
   Combobox,
@@ -166,8 +167,7 @@ export function RecipientsField({
           {(a: mastodon.v1.Account) => (
             <ComboboxItem key={a.id} value={a}>
               <AccountAvatar account={a} className="size-6 shrink-0 rounded" />
-              <DisplayName account={a} className="truncate font-medium" />
-              <span className="text-muted-foreground truncate text-xs">{handle(a.acct)}</span>
+              <NameAndHandle account={a} handleClassName="text-xs" />
             </ComboboxItem>
           )}
         </ComboboxList>

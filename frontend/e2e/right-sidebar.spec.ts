@@ -65,17 +65,15 @@ test('a narrower window keeps Search and asks for no sidebar', async ({ page }) 
   expect(limits.filter((limit) => limit !== '40')).toEqual([])
 })
 
-// Beside a name and a follow button there is no room for a domain
-// (`full-handles` in divergences.toml).
-test('who to follow shows usernames without their domains', async ({ page }) => {
+// (`remote-handles` in divergences.toml).
+test('who to follow shows which server someone is on', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await signedIn(page)
   await page.goto('/')
   const suggestions = page
     .getByRole('complementary', { name: 'Sidebar' })
     .getByRole('region', { name: 'Who to follow' })
-  await expect(suggestions.getByText('@sohu', { exact: true })).toBeVisible()
-  await expect(suggestions.getByText('seoul.earth')).toHaveCount(0)
+  await expect(suggestions.getByText('@sohu@seoul.earth', { exact: true })).toBeVisible()
   await expect(suggestions.getByRole('link', { name: /Sohu/ })).toHaveAttribute('href', '/@sohu@seoul.earth')
 })
 

@@ -104,7 +104,7 @@ import { usePostShortcuts } from '@/lib/post-shortcuts.ts'
 import { useTagFollow } from '../hooks/use-tag-follow.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
-import { fullAcct, handle } from '@/lib/handle.ts'
+import { Handle } from '@/components/handle.tsx'
 
 function TagFollowItem({ name, token }: { name: string; token: string }) {
   const { following, disabled, toggle } = useTagFollow(name, token)
@@ -176,14 +176,14 @@ async function loadMenuRelationships(
 /** Says that an account is muted, with the way back: its posts go at once, and
  *  the menu it was muted from goes with them. */
 function toastMuted(account: mastodon.v1.Account, token: string) {
-  toast.success(t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: fullAcct(account.acct) }), {
+  toast.success(t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: account.acct }), {
     action: {
       label: t({ id: 'eunha.status_card.undo', defaultMessage: 'Undo' }),
       onClick: () => {
         setMute(account.id, token, false)
           .then((relationship) => {
             rememberRelationship(relationship)
-            toast.success(t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: fullAcct(account.acct) }))
+            toast.success(t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: account.acct }))
           })
           .catch((e: unknown) => toast.error(errorMessage(e)))
       },
@@ -227,7 +227,7 @@ function RelationshipItems({
     try {
       update(await setMute(author.id, token, muting))
       if (muting) toastMuted(author, token)
-      else toast.success(t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: fullAcct(author.acct) }))
+      else toast.success(t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: author.acct }))
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {
@@ -252,24 +252,28 @@ function RelationshipItems({
     <>
       <DropdownMenuSeparator />
       {boosterRel?.following && (
-        <DropdownMenuItem disabled={busy} closeOnClick={false} onClick={toggleReblogs}>
+        <DropdownMenuItem disabled={busy} closeOnClick={false} onClick={toggleReblogs} className={wrapsHandle}>
           <Repeat2 />{' '}
           {boosterRel.showingReblogs
-            ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute reposts from @{name}' }, { name: booster.username })
-            : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute reposts from @{name}' }, { name: booster.username })}
+            ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute reposts from @{name}' }, { name: booster.acct })
+            : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute reposts from @{name}' }, { name: booster.acct })}
         </DropdownMenuItem>
       )}
       {authorRel && (
-        <DropdownMenuItem disabled={busy} onClick={toggleMute}>
+        <DropdownMenuItem disabled={busy} onClick={toggleMute} className={wrapsHandle}>
           <VolumeX />{' '}
           {authorRel.muting
-            ? t({ id: 'account.unmute', defaultMessage: 'Unmute @{name}' }, { name: author.username })
-            : t({ id: 'account.mute', defaultMessage: 'Mute @{name}' }, { name: author.username })}
+            ? t({ id: 'account.unmute', defaultMessage: 'Unmute @{name}' }, { name: author.acct })
+            : t({ id: 'account.mute', defaultMessage: 'Mute @{name}' }, { name: author.acct })}
         </DropdownMenuItem>
       )}
     </>
   )
 }
+
+// A menu keeps its rows to one line each, but for one that names someone, whose
+// handle is not cut short (`Handle`).
+const wrapsHandle = 'whitespace-normal wrap-anywhere'
 
 // By the names the composer offers them under (`ComposeAudience`).
 const VISIBILITY: Record<
@@ -789,7 +793,7 @@ export function StatusCard({
     setBlocking(true)
     try {
       rememberRelationship(await setBlock(status.account.id, token, true))
-      toast.success(t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or', defaultMessage: 'Blocked @{acct}. They cannot follow you or see your posts, and any follow between you is undone.' }, { acct: fullAcct(status.account.acct) }))
+      toast.success(t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or', defaultMessage: 'Blocked @{acct}. They cannot follow you or see your posts, and any follow between you is undone.' }, { acct: status.account.acct }))
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {
@@ -932,32 +936,31 @@ export function StatusCard({
             <div className={cn('@container flex items-start gap-2 text-sm', detailed && 'min-h-10 items-center')}>
               {/* Name, handle and time read left to right, as on X, and the
                   pin badge and the menu sit apart at the right end. Name and
-                  handle share a line where there is room for one and stack
-                  where there is not: a pane in the advanced layout is 24rem
-                  wide, and so is little more than a phone held upright, too
-                  narrow for a long name, a remote handle and the time on one
-                  line. Stacked, the time follows the handle on its line. Both
-                  names truncate either way; the time never does. */}
+                  handle share a line where there is room for both and stack
+                  where there is not: always in a pane in the advanced layout,
+                  which is 24rem wide, and on a phone held upright, and
+                  elsewhere under a handle or a name too long for one line.
+                  The time follows the handle. The name is cut short where it
+                  is wider than a line of its own; the handle never is, and
+                  goes on to another line with the time after it. */}
               <div
                 className={cn(
                   'flex min-w-0 flex-col leading-tight',
                   // The focused post stacks them always, as X does.
-                  !detailed && '@[22rem]:flex-row @[22rem]:items-center @[22rem]:gap-2 @[22rem]:leading-normal',
+                  !detailed && '@[22rem]:flex-row @[22rem]:flex-wrap @[22rem]:items-baseline @[22rem]:gap-x-2 @[22rem]:leading-normal',
                 )}
               >
                 <AccountLink
                   account={status.account}
-                  className="truncate font-semibold no-underline hover:underline"
+                  className="max-w-full truncate font-semibold no-underline hover:underline"
                 >
                   <DisplayName account={status.account} />
                 </AccountLink>
-                {/* Short of room, the handle gives way before the name: it is
-                    shown in full, server and all, and runs the longer. */}
-                <div className="text-muted-foreground flex min-w-0 shrink-[4] items-center gap-1">
-                  <span className="truncate">{handle(status.account.acct)}</span>
+                <div className="text-muted-foreground max-w-full min-w-0">
+                  <Handle acct={status.account.acct} />
                   {/* The focused post gives its time in full under it. */}
                   {!detailed && (
-                    <span data-post-time="" className="flex shrink-0 items-center gap-1 text-xs">
+                    <span data-post-time="" className="ml-1 inline-flex items-center gap-1 text-xs whitespace-nowrap">
                       <span aria-hidden>·</span>
                       <VisibilityIcon v={status.visibility} />
                       <Link to={threadPath} className="text-muted-foreground no-underline hover:underline">
@@ -996,7 +999,7 @@ export function StatusCard({
                   >
                     <MoreHorizontal className="size-4" />
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
+                  <DropdownMenuContent align="end" className="w-auto max-w-(--available-width) whitespace-nowrap">
                     {/* In groups, each after a separator: your own post's edits,
                         the post's links, its hashtags, the people in it, and the
                         red rows last, as Mastodon's post menu puts them. */}
@@ -1069,8 +1072,8 @@ export function StatusCard({
                       </DropdownMenuItem>
                     )}
                     {canReport && !menuRelationships[status.account.id]?.blocking && (
-                      <DropdownMenuItem variant="destructive" onClick={() => setConfirmingBlock(true)}>
-                        <Ban /> {t({ id: 'account.block', defaultMessage: 'Block @{name}' }, { name: status.account.username })}
+                      <DropdownMenuItem variant="destructive" onClick={() => setConfirmingBlock(true)} className={wrapsHandle}>
+                        <Ban /> {t({ id: 'account.block', defaultMessage: 'Block @{name}' }, { name: status.account.acct })}
                       </DropdownMenuItem>
                     )}
                     {isOwn && (
@@ -1359,7 +1362,7 @@ export function StatusCard({
         <AlertDialog open onOpenChange={setConfirmingBlock}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>{t({ id: 'eunha.profile.block_title', defaultMessage: 'Block @{acct}?' }, { acct: fullAcct(status.account.acct) })}</AlertDialogTitle>
+              <AlertDialogTitle>{t({ id: 'eunha.profile.block_title', defaultMessage: 'Block @{acct}?' }, { acct: status.account.acct })}</AlertDialogTitle>
               <AlertDialogDescription>
                 {t({ id: 'eunha.profile.they_will_not_be_able_to', defaultMessage: 'They will not be able to follow you or see your posts, and you will not see theirs. Any follow between you is undone now, and unblocking later does not restore it.' })}
               </AlertDialogDescription>

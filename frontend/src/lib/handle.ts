@@ -2,23 +2,26 @@ import { getCachedInstance } from '../api.ts'
 import type { mastodon } from '../masto.ts'
 
 /**
- * An account's `acct` with its domain, a local account's too: `alice` reads
- * as `alice@community.example`. A handle is how someone is found from another
- * server, and the short form hid which server that was, so eunha shows every
- * handle in full outside the sidebars and moderation notifications
- * (`full-handles`). Until the instance has loaded, the page's own host stands
- * in for its domain.
+ * `@acct`, as a handle is shown, and what every handle on a page is: an
+ * account's `acct` is its username alone where it is of this server and
+ * `user@domain` where it is not, so a local account shows no domain and a
+ * remote one always shows its own (`remote-handles`). Where one is drawn
+ * rather than put in a sentence or a label, use `<Handle>`, which wraps it
+ * instead of letting it be cut short.
  */
-export function fullAcct(acct: string): string
-export function fullAcct(acct: string | null | undefined): string | undefined
-export function fullAcct(acct: string | null | undefined): string | undefined {
-  if (!acct) return acct ?? undefined
-  return acct.includes('@') ? acct : `${acct}@${getCachedInstance()?.domain ?? window.location.host}`
+export function handle(acct: string | null | undefined): string {
+  return `@${acct ?? ''}`
 }
 
-/** `@user@domain`, as a handle is shown. */
-export function handle(acct: string | null | undefined): string {
-  return `@${fullAcct(acct) ?? ''}`
+/**
+ * `user@domain`, a local account's too: what someone types on another server
+ * to find them. It is for a handle that leaves the page, as the profile's copy
+ * button takes it, and for saying what a local account's domain is; not for
+ * showing one. Until the instance has loaded, the page's own host stands in
+ * for its domain, which `web_domain` can make another one.
+ */
+export function fullAcct(acct: string): string {
+  return acct.includes('@') ? acct : `${acct}@${getCachedInstance()?.domain ?? window.location.host}`
 }
 
 /** A remote account's profile on its own server, named by the host that

@@ -34,6 +34,7 @@ import { groupNotifications, type NotificationGroup } from '@/lib/notification-g
 import { cn } from '@/lib/utils.ts'
 import { useTurnedOn } from '@/lib/motion.ts'
 import { DisplayName } from '@/components/emoji.tsx'
+import { Handle } from '@/components/handle.tsx'
 import { NotificationsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
@@ -289,12 +290,10 @@ function NotificationItem({
     <Card className="rounded-none border-0 py-3 shadow-none ring-0">
       <CardContent className="space-y-2 px-3 sm:px-4">
         <Header type={n.type} accounts={accounts} />
-        {/* Moderation notifications name a local account by its username
-            alone (`full-handles`); a remote `acct` has its domain. */}
         {n.type === 'admin.sign_up' && (
           <div className="flex flex-wrap gap-x-3 gap-y-1">
             {accounts.map((account) => (
-              <Link key={account.id} to={`/admin/accounts/${account.id}`} className="text-sm">
+              <Link key={account.id} to={`/admin/accounts/${account.id}`} className="text-sm wrap-anywhere">
                 {t({ id: 'eunha.notifications.review_account', defaultMessage: 'Review @{acct}' }, { acct: account.acct })}
               </Link>
             ))}
@@ -309,7 +308,7 @@ function NotificationItem({
               <FormattedMessage
                 id='eunha.notifications.report_on'
                 defaultMessage='Report on {target}'
-                values={{ target: <span className="font-medium">@{n.report.targetAccount.acct}</span> }}
+                values={{ target: <Handle acct={n.report.targetAccount.acct} className="font-medium" /> }}
               />
               {' · '}
               {CATEGORY_LABELS[n.report.category] ?? n.report.category}

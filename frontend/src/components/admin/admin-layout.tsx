@@ -106,11 +106,15 @@ export function useAdminSections(): AdminSection[] | null {
  */
 export function AdminLayout({
   title,
+  wrap = false,
   permission,
   actions,
   children,
 }: {
   title: string
+  /** The title names someone by handle, which is not cut short (`Handle`),
+   *  so it goes on to another line where others end in an ellipsis. */
+  wrap?: boolean
   permission: Permission
   /** Controls beside the title. */
   actions?: ReactNode
@@ -145,7 +149,7 @@ export function AdminLayout({
 
   return (
     <AdminShell title={title}>
-      <PageHeader title={title}>{actions}</PageHeader>
+      <PageHeader title={wrap ? <span className="whitespace-normal wrap-anywhere">{title}</span> : title}>{actions}</PageHeader>
       {body}
     </AdminShell>
   )

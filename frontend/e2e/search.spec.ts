@@ -143,7 +143,7 @@ test('people found can be followed and unfollowed from the results', async ({ pa
   let unfollowed = false
   page.on('request', (r) => { if (r.url().endsWith('/api/v1/accounts/3/unfollow')) unfollowed = true })
   await people.getByRole('button', { name: 'Following' }).click()
-  const confirm = page.getByRole('alertdialog', { name: /^Unfollow @carol@.+\?$/ })
+  const confirm = page.getByRole('alertdialog', { name: 'Unfollow @carol?' })
   await expect(confirm).toBeVisible()
   await confirm.getByRole('button', { name: 'Cancel' }).click()
   await expect(confirm).toBeHidden()
@@ -278,9 +278,8 @@ test('people on this server are listed before people elsewhere', async ({ page }
   await expect(people.getByRole('link', { name: /@bobo/ })).toBeVisible()
   const handles = (await people.locator('a[href^="/@"] .text-muted-foreground').allTextContents())
     .filter((text) => text.startsWith('@'))
-  // A local account's handle is shown in full too (`full-handles`).
-  const here = `@${new URL(page.url()).host}`
-  expect(handles).toEqual([`@bob${here}`, `@bobo${here}`, '@bobby@remote.example', '@bobcat@far.example'])
+  // Only a remote handle has a server in it (`remote-handles`).
+  expect(handles).toEqual(['@bob', '@bobo', '@bobby@remote.example', '@bobcat@far.example'])
 })
 
 test('search follows up on what the discovery providers find', async ({ page }) => {

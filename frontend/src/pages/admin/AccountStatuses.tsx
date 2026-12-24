@@ -68,6 +68,7 @@ export default function AccountStatuses() {
 
   return (
     <AdminLayout
+      wrap={!!acct}
       title={acct ? t({ id: 'eunha.admin.account_statuses.posts_by', defaultMessage: 'Posts by @{acct}' }, { acct }) : t({ id: 'account.posts', defaultMessage: 'Posts' })}
       permission="manage_users"
       actions={

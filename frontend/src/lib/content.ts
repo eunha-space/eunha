@@ -64,6 +64,11 @@ export interface LinkedTag {
  * Rewritten links lose `target="_blank"` and get `data-local`, whose clicks
  * `useContentLinks` keeps in the web client.
  *
+ * A listed mention that reads as the person's handle, short or not, reads as
+ * handles do everywhere (`lib/handle.ts`), since most servers write only the
+ * `@name` of someone whichever server they are on. One that reads otherwise,
+ * or that is not listed, whose handle is not known, is left as written.
+ *
  * A listed mention is the link whose address is the person's profile URL, or,
  * failing that, a `mention` link whose text is their handle. A hashtag is a
  * link reading `#name` that is one of the listed tags or is marked as a tag.
@@ -78,8 +83,10 @@ export function localizeLinks(
   template.innerHTML = html
   let changed = false
   for (const link of template.content.querySelectorAll('a')) {
-    const path = localPath(link, mentions ?? [], tags ?? [])
+    const mention = mentionOf(link, mentions ?? [], tags ?? [])
+    const path = mention ? `/@${mention.acct}` : localPath(link, tags ?? [])
     if (!path) continue
+    if (mention && readsAsHandle(link, mention)) link.textContent = `@${mention.acct}`
     link.setAttribute('href', path)
     link.removeAttribute('target')
     if (path.startsWith('/resolve?')) link.setAttribute('rel', 'nofollow')
@@ -89,29 +96,46 @@ export function localizeLinks(
   return changed ? template.innerHTML : html
 }
 
-function localPath(link: HTMLAnchorElement, mentions: readonly LinkedMention[], tags: readonly LinkedTag[]): string | null {
-  const href = link.getAttribute('href') ?? ''
+/** The name of the hashtag a link reads as, if it is one. */
+function hashtagOf(link: HTMLAnchorElement, tags: readonly LinkedTag[]): string | null {
   const text = (link.textContent ?? '').trim()
-  const tagged = link.classList.contains('hashtag') || link.relList.contains('tag')
-  if (/^#[^\s#]+$/u.test(text)) {
-    const name = text.slice(1)
-    const tag = tags.find((t) => t.name.toLowerCase() === name.toLowerCase())
-    if (tag || tagged || link.classList.contains('mention')) {
-      return `/tags/${encodeURIComponent(tag?.name ?? name)}`
-    }
-  }
-  if (tagged) return null
-  let mention = mentions.find((m) => m.url && sameUrl(m.url, href))
-  if (!mention && link.classList.contains('mention') && text.startsWith('@')) {
-    const handle = text.slice(1).toLowerCase()
-    mention = mentions.find((m) => m.acct.toLowerCase() === handle)
-    if (!mention && !handle.includes('@')) {
-      const named = mentions.filter((m) => m.username.toLowerCase() === handle)
-      if (named.length === 1) mention = named[0]
-    }
-  }
-  if (mention) return `/@${mention.acct}`
-  if (link.classList.contains('mention') && /^https?:\/\//i.test(href)) {
+  if (!/^#[^\s#]+$/u.test(text)) return null
+  const name = text.slice(1)
+  const tag = tags.find((t) => t.name.toLowerCase() === name.toLowerCase())
+  return tag || isTagLink(link) || link.classList.contains('mention') ? (tag?.name ?? name) : null
+}
+
+const isTagLink = (link: HTMLAnchorElement) => link.classList.contains('hashtag') || link.relList.contains('tag')
+
+/** Which of the listed mentions a link is. */
+function mentionOf(link: HTMLAnchorElement, mentions: readonly LinkedMention[], tags: readonly LinkedTag[]): LinkedMention | null {
+  if (isTagLink(link) || hashtagOf(link, tags) !== null) return null
+  const href = link.getAttribute('href') ?? ''
+  const mention = mentions.find((m) => m.url && sameUrl(m.url, href))
+  if (mention) return mention
+  const text = (link.textContent ?? '').trim()
+  if (!link.classList.contains('mention') || !text.startsWith('@')) return null
+  const handle = text.slice(1).toLowerCase()
+  const exact = mentions.find((m) => m.acct.toLowerCase() === handle)
+  if (exact || handle.includes('@')) return exact ?? null
+  const named = mentions.filter((m) => m.username.toLowerCase() === handle)
+  return named.length === 1 ? named[0] : null
+}
+
+/** `@name`, or `@name@` and a server: the person's own server may be written
+ *  another way than their handle has it, as the one its pages are on. */
+function readsAsHandle(link: HTMLAnchorElement, mention: LinkedMention): boolean {
+  const text = (link.textContent ?? '').trim().toLowerCase()
+  const name = `@${mention.username.toLowerCase()}`
+  return text === name || (text.startsWith(`${name}@`) && !/\s/.test(text))
+}
+
+/** Where a link that is no listed mention leads here, if anywhere. */
+function localPath(link: HTMLAnchorElement, tags: readonly LinkedTag[]): string | null {
+  const tag = hashtagOf(link, tags)
+  if (tag !== null) return `/tags/${encodeURIComponent(tag)}`
+  const href = link.getAttribute('href') ?? ''
+  if (!isTagLink(link) && link.classList.contains('mention') && /^https?:\/\//i.test(href)) {
     return `/resolve?uri=${encodeURIComponent(href)}`
   }
   return null

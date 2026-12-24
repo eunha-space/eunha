@@ -133,7 +133,7 @@ import { localizeLinks } from '@/lib/content.ts'
 import { FeedSkeleton, LinesSkeleton, ProfileSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
-import { fullAcct } from '@/lib/handle.ts'
+import { fullAcct, handle } from '@/lib/handle.ts'
 
 // Limits mirror Mastodon's server-side validations (app/models/account.rb,
 // app/models/featured_tag.rb): display name ≤ 40, note ≤ 500, at most 4 custom
@@ -227,52 +227,60 @@ function SortableFieldRow({
   )
 }
 
-// `@user@domain`, always with the domain, a local account's too: a handle is
-// how someone is found from another server, and a profile is where people
-// go to read it off. Breakable only before the domain's `@` and, failing
-// that, anywhere: a handle too long for its line splits into the user and
-// the server rather than mid-word.
+// The handle as everywhere, `@user` for an account of this server and
+// `@user@domain` for one of another (`lib/handle.ts`), breaking as `Handle`
+// does. The button beside it copies either in full, which is what finds the
+// account from another server.
 //
-// The server's half opens Mastodon's explanation of what a handle is, the part
-// of the page least like anything on X.
+// The server's half, or the whole of a handle that shows no server, opens
+// Mastodon's explanation of what a handle is, the part of the page least like
+// anything on X. It names the server either way.
 function HandleText({ acct, isSelf }: { acct: string; isSelf: boolean }) {
-  const full = fullAcct(acct)
-  const at = full.indexOf('@')
-  const username = full.slice(0, at)
-  const domain = full.slice(at + 1)
+  const [username, domain] = acct.split('@')
   return (
     <span className="min-w-0 wrap-anywhere">
-      @{full.slice(0, at)}<wbr />
+      {domain && <>@{username}<wbr /></>}
       <Popover>
         {/* A span, as a button's text does not break over lines. */}
         <PopoverTrigger
           nativeButton={false}
           render={<span />}
-          aria-label={t({ id: 'eunha.profile.about_handle', defaultMessage: '{domain}: what is this?' }, { domain })}
+          aria-label={t({ id: 'eunha.profile.about_handle', defaultMessage: '{domain}: what is this?' }, { domain: domain || handle(acct) })}
           className="decoration-muted-foreground/60 hover:text-foreground cursor-help underline decoration-dotted underline-offset-4"
         >
-          {full.slice(at)}
+          @{domain || username}
         </PopoverTrigger>
         <PopoverContent align="start" className="gap-2 p-3">
-          <PopoverTitle className="font-semibold">
-            {t({ id: 'account.name.help.header', defaultMessage: 'A handle is like an email address' })}
-          </PopoverTitle>
-          <p>
-            {isSelf
-              ? t({ id: 'account.name.help.username_self', defaultMessage: '{username} is your username on this server. Someone on another server might have the same username.' }, { username })
-              : t({ id: 'account.name.help.username', defaultMessage: '{username} is this account’s username on their server. Someone on another server might have the same username.' }, { username })}
-          </p>
-          <p>
-            {isSelf
-              ? t({ id: 'account.name.help.domain_self', defaultMessage: '{domain} is your server that hosts your profile and posts.' }, { domain })
-              : t({ id: 'account.name.help.domain', defaultMessage: '{domain} is the server that hosts the user’s profile and posts.' }, { domain })}
-          </p>
-          <p>
-            {t({ id: 'eunha.profile.handle_reach', defaultMessage: 'You can follow and talk with people whichever server they are on, just as email reaches people at any provider.' })}
-          </p>
+          <HandleExplanation acct={acct} isSelf={isSelf} />
         </PopoverContent>
       </Popover>
     </span>
+  )
+}
+
+// Drawn once it is open, by when the instance has said what a local account's
+// domain is.
+function HandleExplanation({ acct, isSelf }: { acct: string; isSelf: boolean }) {
+  const [username, domain] = fullAcct(acct).split('@')
+  return (
+    <>
+      <PopoverTitle className="font-semibold">
+        {t({ id: 'account.name.help.header', defaultMessage: 'A handle is like an email address' })}
+      </PopoverTitle>
+      <p>
+        {isSelf
+          ? t({ id: 'account.name.help.username_self', defaultMessage: '{username} is your username on this server. Someone on another server might have the same username.' }, { username })
+          : t({ id: 'account.name.help.username', defaultMessage: '{username} is this account’s username on their server. Someone on another server might have the same username.' }, { username })}
+      </p>
+      <p>
+        {isSelf
+          ? t({ id: 'account.name.help.domain_self', defaultMessage: '{domain} is your server that hosts your profile and posts.' }, { domain })
+          : t({ id: 'account.name.help.domain', defaultMessage: '{domain} is the server that hosts the user’s profile and posts.' }, { domain })}
+      </p>
+      <p>
+        {t({ id: 'eunha.profile.handle_reach', defaultMessage: 'You can follow and talk with people whichever server they are on, just as email reaches people at any provider.' })}
+      </p>
+    </>
   )
 }
 
@@ -283,10 +291,9 @@ function CopyHandleButton({ acct }: { acct: string }) {
     const timer = window.setTimeout(() => setCopied(false), 1500)
     return () => window.clearTimeout(timer)
   }, [copied])
-  const handle = `@${fullAcct(acct)}`
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(handle)
+      await navigator.clipboard.writeText(`@${fullAcct(acct)}`)
       setCopied(true)
     } catch (e) {
       toast.error(errorMessage(e))
@@ -311,7 +318,7 @@ function CopyHandleButton({ acct }: { acct: string }) {
       >
         {copied ? <Check /> : <Copy />}
       </TooltipTrigger>
-      <TooltipContent className="break-all">{handle}</TooltipContent>
+      <TooltipContent className="break-all">@{fullAcct(acct)}</TooltipContent>
     </Tooltip>
   )
 }
@@ -320,7 +327,7 @@ function CopyHandleButton({ acct }: { acct: string }) {
 // it. It sits by the handle, on every profile, so that it neither hides in the
 // menu nor takes room from the buttons beside the avatar on a phone.
 function ModerateButton({ account }: { account: mastodon.v1.Account }) {
-  const label = t({ id: 'status.admin_account', defaultMessage: 'Open moderation interface for @{name}' }, { name: fullAcct(account.acct) })
+  const label = t({ id: 'status.admin_account', defaultMessage: 'Open moderation interface for @{name}' }, { name: account.acct })
   return (
     <Tooltip>
       <TooltipTrigger
@@ -1560,8 +1567,8 @@ export default function Profile() {
       setRel(await setMute(account.id, token, muting))
       toast.success(
         muting
-          ? t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: fullAcct(account.acct) })
-          : t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: fullAcct(account.acct) }),
+          ? t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: account.acct })
+          : t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: account.acct }),
       )
     } catch (e) {
       toast.error(errorMessage(e))
@@ -1581,8 +1588,8 @@ export default function Profile() {
       setRel(await setBlock(account.id, token, blocking))
       toast.success(
         blocking
-          ? t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or', defaultMessage: 'Blocked @{acct}. They cannot follow you or see your posts, and any follow between you is undone.' }, { acct: fullAcct(account.acct) })
-          : t({ id: 'eunha.profile.unblocked', defaultMessage: 'Unblocked @{acct}.' }, { acct: fullAcct(account.acct) }),
+          ? t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or', defaultMessage: 'Blocked @{acct}. They cannot follow you or see your posts, and any follow between you is undone.' }, { acct: account.acct })
+          : t({ id: 'eunha.profile.unblocked', defaultMessage: 'Unblocked @{acct}.' }, { acct: account.acct }),
       )
     } catch (e) {
       toast.error(errorMessage(e))
@@ -1605,21 +1612,22 @@ export default function Profile() {
           <Button
             size="sm"
             variant="outline"
-            aria-label={t({ id: 'eunha.profile.more_actions_for', defaultMessage: 'More actions for @{acct}' }, { acct: fullAcct(account.acct) })}
+            aria-label={t({ id: 'eunha.profile.more_actions_for', defaultMessage: 'More actions for @{acct}' }, { acct: account.acct })}
           >
             <MoreHorizontal />
           </Button>
         }
       />
-      <DropdownMenuContent align="end" className="w-auto">
+      <DropdownMenuContent align="end" className="w-auto max-w-(--available-width)">
         {signedInOther && rel && (
           <>
             {rel.following && (
               <DropdownMenuItem
                 onClick={toggleReblogs}
                 disabled={relationshipBusy}
+                className="wrap-anywhere"
               >
-                <Repeat2 /> {rel.showingReblogs ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute reposts from @{name}' }, { name: account.username }) : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute reposts from @{name}' }, { name: account.username })}
+                <Repeat2 /> {rel.showingReblogs ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute reposts from @{name}' }, { name: account.acct }) : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute reposts from @{name}' }, { name: account.acct })}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onClick={() => setNoteDraft(rel.note ?? '')}>
@@ -1757,15 +1765,15 @@ export default function Profile() {
       {account?.suspended && (
         <div className="rounded-lg border p-6 text-center">
           <h2 className="font-semibold">{t({ id: 'empty_column.account_suspended', defaultMessage: 'Account suspended' })}</h2>
-          <p className="text-muted-foreground mt-1 text-sm">
-            {t({ id: 'eunha.profile.no_longer_available', defaultMessage: 'The profile of @{acct} is no longer available.' }, { acct: fullAcct(account.acct) })}
+          <p className="text-muted-foreground mt-1 text-sm wrap-anywhere">
+            {t({ id: 'eunha.profile.no_longer_available', defaultMessage: 'The profile of @{acct} is no longer available.' }, { acct: account.acct })}
           </p>
           {moderates && (
             <Link
               to={`/admin/accounts/${account.id}`}
-              className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'mt-4 no-underline')}
+              className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'mt-4 h-auto min-h-7 max-w-full shrink py-1 whitespace-normal wrap-anywhere no-underline')}
             >
-              <ShieldUser /> {t({ id: 'status.admin_account', defaultMessage: 'Open moderation interface for @{name}' }, { name: fullAcct(account.acct) })}
+              <ShieldUser /> {t({ id: 'status.admin_account', defaultMessage: 'Open moderation interface for @{name}' }, { name: account.acct })}
             </Link>
           )}
         </div>
@@ -1794,7 +1802,7 @@ export default function Profile() {
                 images={[{
                   id: account.id,
                   url: account.header,
-                  description: t({ id: 'eunha.profile.header_image_of', defaultMessage: 'Header image of @{acct}' }, { acct: fullAcct(account.acct) }),
+                  description: t({ id: 'eunha.profile.header_image_of', defaultMessage: 'Header image of @{acct}' }, { acct: account.acct }),
                 }]}
                 selected={viewing === 'header' ? 0 : null}
                 onSelect={() => {}}
@@ -1836,7 +1844,7 @@ export default function Profile() {
                 images={[{
                   id: account.id,
                   url: account.avatar,
-                  description: t({ id: 'eunha.profile.avatar_image_of', defaultMessage: 'Profile picture of @{acct}' }, { acct: fullAcct(account.acct) }),
+                  description: t({ id: 'eunha.profile.avatar_image_of', defaultMessage: 'Profile picture of @{acct}' }, { acct: account.acct }),
                 }]}
                 selected={viewing === 'avatar' ? 0 : null}
                 onSelect={() => {}}
@@ -2081,7 +2089,7 @@ export default function Profile() {
       <AlertDialog open={confirmingBlock} onOpenChange={setConfirmingBlock}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t({ id: 'eunha.profile.block_title', defaultMessage: 'Block @{acct}?' }, { acct: fullAcct(account?.acct) })}</AlertDialogTitle>
+            <AlertDialogTitle>{t({ id: 'eunha.profile.block_title', defaultMessage: 'Block @{acct}?' }, { acct: account?.acct })}</AlertDialogTitle>
             <AlertDialogDescription>
               {t({ id: 'eunha.profile.they_will_not_be_able_to', defaultMessage: 'They will not be able to follow you or see your posts, and you will not see theirs. Any follow between you is undone now, and unblocking later does not restore it.' })}
             </AlertDialogDescription>

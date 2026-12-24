@@ -96,6 +96,47 @@ test('the focused post of a thread is drawn whole', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Read more' })).toHaveCount(0)
 })
 
+test('a mention of someone on this server reads without its domain', async ({ page }) => {
+  await signIn(page)
+  const alice = { id: '1', username: 'alice', acct: 'alice', url: 'https://home.example/@alice' }
+  const link = (text: string) => `<a href="https://home.example/@alice" class="u-url mention">${text}</a>`
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [
+    status('14', `<p>${link('@alice@home.example')} and ${link('my page')}</p>`, { mentions: [alice] }),
+  ] }))
+  await page.goto('/')
+  // Words that are no handle stay as they were written.
+  await expect(page.locator('.status-content a.mention')).toHaveText(['@alice', 'my page'])
+})
+
+// A remote handle is never cut short: it takes more lines instead, and the
+// time and the menu keep their places in the card.
+for (const width of [320, 390, 1280]) {
+  test(`a long remote handle is whole in a post's header at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await signIn(page)
+    const acct = 'a_rather_long_username_for_anyone@social.a-very-long-subdomain.of-an-even-longer-domain.example'
+    const long = { ...account, acct, username: acct.split('@')[0], display_name: 'Bob of the Very Long Display Name Indeed' }
+    await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [status('15', '<p>hello</p>', { account: long })] }))
+    await page.goto('/')
+
+    const card = page.locator('[data-post]').first()
+    const handle = card.getByText(`@${acct}`, { exact: true })
+    await expect(handle).toBeVisible()
+    const cut = await handle.evaluate((el) => {
+      const lines = [...el.getClientRects()]
+      for (let up = el.parentElement; up; up = up.parentElement) {
+        const box = up.getBoundingClientRect()
+        if (getComputedStyle(up).overflowX !== 'visible' && lines.some((line) => line.right > box.right + 1)) return true
+      }
+      return lines.some((line) => line.right > window.innerWidth)
+    })
+    expect(cut).toBe(false)
+    await expect(card.locator('[data-post-time]')).toBeInViewport()
+    await expect(card.getByRole('button', { name: 'More', exact: true })).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+}
+
 test("a post's mentions and hashtags open here, not on the server it came from", async ({ page }) => {
   await signIn(page)
   const carol = { id: '3', username: 'carol', acct: 'carol@other.example', url: 'https://other.example/@carol' }
@@ -112,6 +153,8 @@ test("a post's mentions and hashtags open here, not on the server it came from",
   const mention = page.locator('.status-content a.mention:not(.hashtag)')
   await expect(mention).toHaveAttribute('href', '/@carol@other.example')
   await expect(mention).not.toHaveAttribute('target')
+  // It came as `@carol`, which hides which server that is (`remote-handles`).
+  await expect(mention).toHaveText('@carol@other.example')
   await expect(page.locator('.status-content a.hashtag')).toHaveAttribute('href', '/tags/birds')
   // A link to anything else is left as it came.
   await expect(page.getByRole('link', { name: 'a link' })).toHaveAttribute('href', 'https://example.com/x')

@@ -413,7 +413,7 @@ export default function ReportDetail() {
             </section>
           )}
 
-          <p className="text-sm">
+          <p className="text-sm wrap-anywhere">
             <Link
               to={`/admin/reports?target_account_id=${publicAccount(report.target_account).id}`}
             >

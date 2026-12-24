@@ -14,7 +14,6 @@ import { signUpThroughProviderOnly } from '@/lib/server-meta.ts'
 import { TextSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
-import { fullAcct } from '@/lib/handle.ts'
 
 // The server's banner (its thumbnail), as Mastodon's About page leads with
 // it, but only one its administrators uploaded. With none, the API names
@@ -62,8 +61,8 @@ export function Operator({ account }: { account: mastodon.v1.Account }) {
       </Avatar>
       <div className="min-w-0 flex-1">
         <DisplayName account={account} className="block truncate font-medium" />
-        <div className="text-muted-foreground truncate text-sm">
-          {t({ id: 'eunha.about.run_by_acct', defaultMessage: 'Run by · @{acct}' }, { acct: fullAcct(account.acct) })}
+        <div className="text-muted-foreground text-sm wrap-anywhere">
+          {t({ id: 'eunha.about.run_by_acct', defaultMessage: 'Run by · @{acct}' }, { acct: account.acct })}
         </div>
       </div>
       <ChevronRight className="text-muted-foreground size-4 shrink-0" />

@@ -40,7 +40,7 @@ import { dateTime } from '@/lib/date.ts'
 import { t } from '@/i18n.tsx'
 import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
 import { duration } from '@/lib/duration.ts'
-import { handle } from '@/lib/handle.ts'
+import { Handle } from '@/components/handle.tsx'
 
 const uses = (count: number) =>
   t({ id: 'eunha.invites.max_uses', defaultMessage: '{count, plural, one {# use} other {# uses}}' }, { count })
@@ -145,7 +145,7 @@ function JoinedThrough({ invite }: { invite: Invite }) {
         {accounts.map((account, i) => (
           <span key={account.id}>
             {i > 0 && ', '}
-            <Link to={`/@${account.acct}`}>{handle(account.acct)}</Link>
+            <Link to={`/@${account.acct}`}><Handle acct={account.acct} /></Link>
           </span>
         ))}
         {hidden > 0 && (accounts.length ? ', ' : '') + t({ id: 'eunha.invites.hidden_members', defaultMessage: '{count, plural, one {# member who hides} other {# members who hide}} their network' }, { count: hidden })}

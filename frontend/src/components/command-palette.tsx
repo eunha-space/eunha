@@ -7,7 +7,6 @@ import { search } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { getMeAccount } from '../me.ts'
 import { useNav, type NavItem } from '@/components/top-bar.tsx'
-import { DisplayName } from '@/components/emoji.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import {
   Command,
@@ -19,9 +18,10 @@ import {
   CommandList,
 } from '@/components/ui/command.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
+import { localizeLinks } from '@/lib/content.ts'
 import { shortcutKey } from '@/lib/shortcut-key.ts'
 import { t } from '@/i18n.tsx'
-import { handle } from '@/lib/handle.ts'
+import { Handle, NameAndHandle } from '@/components/handle.tsx'
 
 // The Cmd K palette (Ctrl K off Apple's systems): one box that jumps to a
 // page of the web client and, for a member, searches people, hashtags and
@@ -55,7 +55,7 @@ function plainText(html: string) {
 // What a post says in one line: its content warning if it has one, so that
 // the palette never shows what the author put behind it.
 function summary(status: mastodon.v1.Status) {
-  return status.spoilerText || plainText(status.content)
+  return status.spoilerText || plainText(localizeLinks(status.content, status.mentions))
 }
 
 const fold = (s: string) => s.toLocaleLowerCase()
@@ -245,8 +245,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                   <AvatarImage src={account.avatarStatic} alt="" />
                   <AvatarFallback>{(account.displayName || account.username).slice(0, 1).toUpperCase()}</AvatarFallback>
                 </Avatar>
-                <DisplayName account={account} className="truncate font-medium" />
-                <span className="text-muted-foreground min-w-0 truncate">{handle(account.acct)}</span>
+                <NameAndHandle account={account} />
               </CommandItem>
             ))}
           </CommandGroup>
@@ -275,9 +274,11 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                   <AvatarImage src={status.account.avatarStatic} alt="" />
                   <AvatarFallback>{status.account.username.slice(0, 1).toUpperCase()}</AvatarFallback>
                 </Avatar>
-                <span className="min-w-0 truncate">
-                  <span className="text-muted-foreground">{handle(status.account.acct)} </span>
-                  {summary(status)}
+                {/* What the post says goes under a handle that leaves it no
+                    room to be read beside. */}
+                <span className="flex min-w-0 flex-1 flex-wrap gap-x-1.5">
+                  <Handle acct={status.account.acct} className="text-muted-foreground max-w-full" />{' '}
+                  <span className="min-w-0 flex-1 basis-32 truncate">{summary(status)}</span>
                 </span>
               </CommandItem>
             ))}

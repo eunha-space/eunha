@@ -202,7 +202,7 @@ test.describe('the phone navigation', () => {
     await drawer.getByRole('button', { name: 'Sign out', exact: true }).click()
     // The drawer closes, and only the question is open over the page.
     await expect(drawer).toHaveCount(0)
-    await expect(page.getByRole('alertdialog')).toContainText(/Sign out @alice@/)
+    await expect(page.getByRole('alertdialog')).toContainText('Sign out @alice?')
     await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
   })

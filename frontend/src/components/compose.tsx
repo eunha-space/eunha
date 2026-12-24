@@ -24,7 +24,6 @@ import { useAnimatedImage } from '../hooks/use-animated-image.ts'
 import { useReadingPreferences } from '../reading-preferences.ts'
 import { EmojiPicker, type PickedEmoji } from '@/components/emoji-picker.tsx'
 import type { AnyEmoji } from '@/lib/emoji-search.ts'
-import { DisplayName } from '@/components/emoji.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { Input } from '@/components/ui/input.tsx'
@@ -43,7 +42,7 @@ import { ComposePoll, type PollDraft } from '@/components/compose-poll.tsx'
 import { countGraphemes, countPostCharacters } from '@/lib/post-length.ts'
 import { t } from '@/i18n.tsx'
 import { clearDraft, readDraft, saveDraft } from '@/lib/drafts.ts'
-import { fullAcct, handle } from '@/lib/handle.ts'
+import { NameAndHandle } from '@/components/handle.tsx'
 
 const MAX_ATTACHMENTS = 4
 
@@ -607,12 +606,12 @@ export function Compose({
         {/* The window says it in its title bar; a page has nowhere else. */}
         {framed && <PostingAs />}
         {replyTo && (
-          <div className="text-muted-foreground flex items-center justify-between text-xs">
-            <span>
-              {t({ id: 'eunha.compose.replying_to', defaultMessage: 'Replying to @{acct}' }, { acct: fullAcct(replyTo.account.acct) })}
+          <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
+            <span className="min-w-0 wrap-anywhere">
+              {t({ id: 'eunha.compose.replying_to', defaultMessage: 'Replying to @{acct}' }, { acct: replyTo.account.acct })}
             </span>
             {onCancelReply && (
-              <button className="underline" onClick={onCancelReply}>
+              <button className="shrink-0 underline" onClick={onCancelReply}>
                 {t({ id: 'eunha.compose.cancel', defaultMessage: 'cancel' })}
               </button>
             )}
@@ -739,10 +738,7 @@ export function Compose({
                     )}
                   >
                     <SuggestionAvatar account={a} />
-                    <DisplayName account={a} className="truncate font-medium" />
-                    <span className="text-muted-foreground truncate text-xs">
-                      {handle(a.acct)}
-                    </span>
+                    <NameAndHandle account={a} handleClassName="text-xs" />
                   </button>
                 </li>
               ))}

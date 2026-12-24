@@ -36,7 +36,7 @@ import {
 } from '@/components/ui/select.tsx'
 import { dateTime } from '@/lib/date.ts'
 import { t } from '@/i18n.tsx'
-import { handle } from '@/lib/handle.ts'
+import { Handle } from '@/components/handle.tsx'
 
 /**
  * A note on a setting or a page that limited federation mode changes: why it
@@ -99,7 +99,7 @@ export function AdminAccountLink({
       <span className="min-w-0">
         <span className="block truncate text-sm font-medium">{name}</span>
         {size === 'default' && (
-          <span className="text-muted-foreground block truncate text-xs">{handle(pub.acct)}</span>
+          <Handle acct={pub.acct} className="text-muted-foreground block text-xs" />
         )}
       </span>
     </Link>

@@ -19,7 +19,6 @@ import {
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
-import { fullAcct } from '@/lib/handle.ts'
 
 type Relationship = NonNullable<RelationshipFilters['relationship']>
 type Location = NonNullable<RelationshipFilters['location']> | 'all'
@@ -70,7 +69,8 @@ export default function Relationships() {
 
   return (
     <AdminLayout
-      title={account ? t({ id: 'eunha.admin.relationships.relationships_of', defaultMessage: 'Relationships of @{acct}' }, { acct: fullAcct(account.account.acct) }) : t({ id: 'navigation_bar.relationships', defaultMessage: 'Relationships' })}
+      wrap={!!account}
+      title={account ? t({ id: 'eunha.admin.relationships.relationships_of', defaultMessage: 'Relationships of @{acct}' }, { acct: account.account.acct }) : t({ id: 'navigation_bar.relationships', defaultMessage: 'Relationships' })}
       permission="manage_users"
       actions={
         <Button size="sm" variant="outline" render={<Link to={`/admin/accounts/${id}`} />}>

@@ -127,7 +127,7 @@ test('a profile can be muted, and says what a mute does', async ({ page }) => {
 
   // The confirmation names the limits of the mute rather than just reporting it.
   await expect(
-    page.getByText(/^Muted @bob@\S+\. .*still mention you and react to your posts/),
+    page.getByText(/^Muted @bob\. .*still mention you and react to your posts/),
   ).toBeVisible()
   expect(muteCalls).toBe(1)
 
@@ -218,7 +218,7 @@ test('blocking a profile asks first, and says what the block undoes', async ({
   expect(blockCalls).toBe(0)
 
   await page.getByRole('button', { name: 'Block', exact: true }).click()
-  await expect(page.getByText(/^Blocked @bob@\S+\./)).toBeVisible()
+  await expect(page.getByText(/^Blocked @bob\./)).toBeVisible()
   expect(blockCalls).toBe(1)
 
   await expect(
@@ -300,7 +300,7 @@ test('a pending follow request is withdrawn from the profile', async ({ page }) 
   await page.goto('/@bob')
   // Withdrawing asks first, as Mastodon does; cancelling keeps the request.
   await page.getByRole('button', { name: 'Requested' }).click()
-  const confirm = page.getByRole('alertdialog', { name: /^Withdraw request to follow @bob@.+\?$/ })
+  const confirm = page.getByRole('alertdialog', { name: 'Withdraw request to follow @bob?' })
   await expect(confirm).toBeVisible()
   await confirm.getByRole('button', { name: 'Cancel' }).click()
   await expect(confirm).toBeHidden()
@@ -501,6 +501,23 @@ test('the server in a handle explains itself', async ({ page }) => {
   await expect(page.getByText('A handle is like an email address')).toBeVisible()
 })
 
+// Its server is this one, so the handle leaves it out; the explanation and the
+// copy button, which is for people on other servers, still name it.
+test('a local handle shows no server, and is copied with it', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  // The handles' domain, which need not be the one the pages are on.
+  await page.route('**/api/v2/instance', (route) => route.fulfill({ json: { domain: 'handles.example', title: 'Community' } }))
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))
+  await page.route('**/api/v1/accounts/2/**', (route) => route.fulfill({ json: [] }))
+  await page.goto('/@bob')
+  const handle = page.getByRole('button', { name: '@bob: what is this?' })
+  await expect(handle).toHaveText('@bob')
+  await page.getByRole('button', { name: 'Copy handle' }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('@bob@handles.example')
+  await handle.click()
+  await expect(page.getByText('handles.example is the server that hosts')).toBeVisible()
+})
+
 test('a local profile has no original page to link to', async ({ page }) => {
   await page.route('**/api/v1/accounts/lookup**', (route) =>
     route.fulfill({ json: account }),
@@ -510,8 +527,7 @@ test('a local profile has no original page to link to', async ({ page }) => {
   )
 
   await page.goto('/@bob')
-  // In full once the server's domain is known, `@bob` until then.
-  await expect(page.getByText(/^@bob(@\S+)?$/)).toBeVisible()
+  await expect(page.getByText('@bob', { exact: true })).toBeVisible()
   await expect(
     page.getByRole('button', { name: 'More actions for @bob' }),
   ).toBeHidden()

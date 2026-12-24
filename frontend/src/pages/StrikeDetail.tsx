@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { appealStrike, can, decideAppeal, getStrike, type Strike } from '../admin-api.ts'
 import { getToken } from '../auth.ts'
 import { SignInNote } from '@/components/page-notes.tsx'
+import { Handle } from '@/components/handle.tsx'
 import { errorMessage } from '@/lib/utils.ts'
 import { useRolePermissions } from '@/components/admin/admin-layout.tsx'
 import { AdminStatus, formatDate } from '@/components/admin/admin-common.tsx'
@@ -136,10 +137,10 @@ export default function StrikeDetail() {
               {s.target_account &&
                 (staff ? (
                   <Link to={`/admin/accounts/${s.target_account.id}`}>
-                    {s.target_account.username}
+                    <Handle acct={s.target_account.acct} />
                   </Link>
                 ) : (
-                  <Link to={`/@${s.target_account.acct}`}>{s.target_account.username}</Link>
+                  <Link to={`/@${s.target_account.acct}`}><Handle acct={s.target_account.acct} /></Link>
                 ))}
             </Detail>
             <Detail label={t({ id: 'mastodon.disputes.strikes.action_taken', defaultMessage: 'Action taken' })}>

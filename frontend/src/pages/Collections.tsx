@@ -153,7 +153,7 @@ function CollectionDetail({ id, token, accountId }: { id: string; token: string 
     <>
       <PageHeader title={collection.name} back="/collections" />
       {error && <p role="alert">{t({ id: 'eunha.collections.could_not_refresh_this_collection', defaultMessage: 'Could not refresh this collection.' })}</p>}
-      {accounts[0] && <Link to={`/@${accounts[0].acct}`}>{t({ id: 'collections.by_account', defaultMessage: 'by {account_handle}' }, { account_handle: `@${accounts[0].acct}` })}</Link>}
+      {accounts[0] && <Link to={`/@${accounts[0].acct}`} className="wrap-anywhere">{t({ id: 'collections.by_account', defaultMessage: 'by {account_handle}' }, { account_handle: `@${accounts[0].acct}` })}</Link>}
       {collection.sensitive && !owner && !showSensitive ? (
         <Button variant="outline" onClick={() => setShowSensitive(true)}>{t({ id: 'eunha.collections.show_sensitive_collection', defaultMessage: 'Show sensitive collection' })}</Button>
       ) : (
@@ -163,7 +163,7 @@ function CollectionDetail({ id, token, accountId }: { id: string; token: string 
             const account = accounts.find(({ id: candidate }) => candidate === item.account_id)
             return (
               <div key={item.id} className="flex items-center justify-between gap-2 rounded-md border p-3">
-                <div>
+                <div className="min-w-0 wrap-anywhere">
                   {account ? <Link to={`/@${account.acct}`}>{account.display_name || handle(account.acct)}</Link>
                     : <span>{t({ id: 'eunha.collections.unavailable_account', defaultMessage: 'Unavailable account' })}</span>}
                   {item.state !== 'accepted' && <p className="text-muted-foreground text-xs">{item.state}</p>}

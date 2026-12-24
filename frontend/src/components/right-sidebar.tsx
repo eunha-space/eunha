@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils.ts'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
+import { Handle } from '@/components/handle.tsx'
 
 type Data = {
   trends: mastodon.v1.Tag[]
@@ -180,7 +181,7 @@ export function RightSidebar({ token }: { token: string | null }) {
                   </Avatar>
                   <span className="min-w-0 text-sm">
                     <DisplayName account={account} className="block truncate font-medium" />
-                    <span className="text-muted-foreground block truncate text-xs">@{account.username}</span>
+                    <Handle acct={account.acct} className="text-muted-foreground block text-xs" />
                   </span>
                 </Link>
                 {relationship && (

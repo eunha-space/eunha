@@ -6,6 +6,7 @@ import { getInviteTree, nestInviteTree, type InviteNode, type InviteTree } from 
 import { getInvitePermissions } from '../api.ts'
 import { getSavedAccounts, getToken } from '../auth.ts'
 import { SignInNote } from '@/components/page-notes.tsx'
+import { Handle } from '@/components/handle.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
@@ -17,7 +18,7 @@ import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { calendarDay } from '@/lib/date.ts'
 import { t } from '@/i18n.tsx'
 import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
-import { fullAcct, handle } from '@/lib/handle.ts'
+import { handle } from '@/lib/handle.ts'
 
 const ROOT_REASONS = {
   get no_recorded_inviter() { return t({ id: 'eunha.invite_tree.no_inviter_recorded', defaultMessage: 'No inviter recorded' }) },
@@ -131,7 +132,7 @@ function TreeNode(props: NodeProps) {
             </Avatar>
             <div className="min-w-0">
               <div className="truncate font-medium">{name}{node.id === me && <span className="text-muted-foreground text-xs"> {t({ id: 'eunha.invite_tree.you', defaultMessage: '(you)' })}</span>}</div>
-              <div className="text-muted-foreground truncate text-sm">{handle(node.acct)}</div>
+              <Handle acct={node.acct} className="text-muted-foreground block text-sm" />
             </div>
           </Link> : <div className="text-muted-foreground flex min-w-0 flex-1 items-center gap-2">
             <span className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-full"><UserRound className="size-4" /></span>
@@ -144,7 +145,7 @@ function TreeNode(props: NodeProps) {
           {node.joined_at && <time dateTime={node.joined_at}>{t({ id: 'eunha.invite_tree.joined_on', defaultMessage: 'Joined {date}' }, { date: calendarDay(node.joined_at) })}</time>}
           {node.root_reason && <span>{ROOT_REASONS[node.root_reason]}</span>}
           {canGrant && isMember && <Link to={`/admin/invites?grant_to=${encodeURIComponent(node.id)}`} className="underline"
-            tabIndex={active === node.id ? 0 : -1} aria-label={t({ id: 'eunha.invite_tree.hand_out_invites_to', defaultMessage: 'Hand out invites to @{acct}' }, { acct: fullAcct(node.acct) })}>{t({ id: 'eunha.invite_tree.hand_out_invites', defaultMessage: 'Hand out invites' })}</Link>}
+            tabIndex={active === node.id ? 0 : -1} aria-label={t({ id: 'eunha.invite_tree.hand_out_invites_to', defaultMessage: 'Hand out invites to @{acct}' }, { acct: node.acct })}>{t({ id: 'eunha.invite_tree.hand_out_invites', defaultMessage: 'Hand out invites' })}</Link>}
         </div>
       </div>
       {node.children.length > 0 && open && (

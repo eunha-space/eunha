@@ -15,7 +15,6 @@ export interface UnfollowQuestion {
 }
 
 function title({ acct, requested }: UnfollowQuestion) {
-  // In full, as every handle outside the sidebars is (`full-handles`).
   const name = handle(acct)
   return requested
     ? t({ id: 'confirmations.withdraw_request.title', defaultMessage: 'Withdraw request to follow {name}?' }, { name })

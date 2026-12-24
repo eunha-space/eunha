@@ -27,7 +27,7 @@ import { discardChanges, useConfirm } from '@/components/confirm.tsx'
 import { DeletePostDialog } from '@/components/delete-post-dialog.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
-import { stripQuoteFallback } from '@/lib/content.ts'
+import { localizeLinks, stripQuoteFallback } from '@/lib/content.ts'
 import { useIsDeleted } from '@/lib/deleted-posts.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
@@ -427,7 +427,7 @@ const RUN_GAP_MS = 5 * 60_000
 /** A message in one line of plain text; one that is only media, by its description. */
 export function excerpt(status: mastodon.v1.Status): string {
   const el = document.createElement('div')
-  el.innerHTML = messageContent(status)
+  el.innerHTML = localizeLinks(messageContent(status), status.mentions)
   const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim()
   if (text || status.spoilerText) return text || status.spoilerText
   const media = status.mediaAttachments[0]

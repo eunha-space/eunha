@@ -20,7 +20,7 @@ import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { useReadingPreferences } from '../reading-preferences.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
-import { handle } from '@/lib/handle.ts'
+import { NameAndHandle } from '@/components/handle.tsx'
 
 // A quote that isn't accepted shows a status message in place of the embedded
 // post. Copy mirrors Mastodon's web client (quote.tsx): pending quotes stay
@@ -256,7 +256,7 @@ function NestedQuote({ quote, token }: { quote: Quote; token?: string }) {
     return <QuotePlaceholder quote={quote} />
   }
   return (
-    <p className="text-muted-foreground mt-1 text-xs">
+    <p className="text-muted-foreground mt-1 text-xs wrap-anywhere">
       {t({ id: 'eunha.status.quote_post_author', defaultMessage: 'Quoted a post by @{name}' }, { name: quoted.account.acct })}
     </p>
   )
@@ -459,22 +459,16 @@ export function QuotedPost({
           : 'rounded-md border p-2'
       }
     >
-      <div className="flex min-w-0 items-center gap-1.5 text-xs">
+      <div className="flex min-w-0 items-start gap-1.5 text-xs">
         <Avatar className="size-4" {...avatar.hover}>
           <AvatarImage src={avatar.src} alt="" />
           <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
         </Avatar>
-        <DisplayName
-          account={status.account}
-          className="text-foreground truncate font-semibold"
-        />
-        <span className="text-muted-foreground truncate">
-          {handle(status.account.acct)}
-        </span>
+        <NameAndHandle account={status.account} className="gap-x-1.5" nameClassName="text-foreground font-semibold" />
         {linked && (
           <Link
             to={threadPath}
-            className="text-muted-foreground ml-auto shrink-0 no-underline hover:underline"
+            className="text-muted-foreground shrink-0 no-underline hover:underline"
           >
             <RelativeTime value={status.createdAt} />
           </Link>

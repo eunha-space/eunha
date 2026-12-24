@@ -43,7 +43,7 @@ test('switching resets the profile and sign-out removes only the selected accoun
   // Signing out asks first, and cancelling keeps the account.
   await page.getByRole('menuitem', { name: 'Sign out @bob', exact: true }).click()
   const confirm = page.getByRole('alertdialog')
-  await expect(confirm).toContainText(/Sign out @bob@/)
+  await expect(confirm).toContainText('Sign out @bob?')
   await confirm.getByRole('button', { name: 'Cancel' }).click()
   await expect(confirm).toHaveCount(0)
   expect(revoked).toEqual([])

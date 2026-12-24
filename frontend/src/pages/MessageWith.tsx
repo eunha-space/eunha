@@ -8,6 +8,7 @@ import { SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
+import { Handle } from '@/components/handle.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -68,7 +69,7 @@ export default function MessageWith() {
   return (
     <div className="page-frame flex flex-col pb-(--tab-bar-height)">
       <TopBar compose={false} />
-      <PageHeader title={account ? <DisplayName account={account} /> : name} back="/messages" />
+      <PageHeader title={account ? <DisplayName account={account} /> : <Handle acct={handle} />} back="/messages" />
       {!token ? (
         <SignInNote>
           {t({ id: 'eunha.messages.sign_in_to_read_your_messages', defaultMessage: 'Sign in to read your messages.' })}

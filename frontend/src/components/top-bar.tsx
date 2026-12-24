@@ -97,7 +97,6 @@ import { PERMISSION } from '../admin-api.ts'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { DisplayName } from '@/components/emoji.tsx'
 import { RightSidebar, useRightSidebar } from '@/components/right-sidebar.tsx'
-import { fullAcct } from '@/lib/handle.ts'
 
 // Roomier rows and a full-width pill for the current one, matching the weight
 // 5.0 gives the rail now that it carries fewer things.
@@ -574,7 +573,7 @@ function SignOutConfirm({ account }: { account: MeAccount | null }) {
           <AlertDialogTitle>
             {kind === 'all'
               ? t(messages.signOutAllTitle)
-              : t(messages.signOutTitle, { acct: fullAcct(account?.acct ?? '') })}
+              : t(messages.signOutTitle, { acct: account?.acct ?? '' })}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {kind === 'all' ? t(messages.signOutAllMessage, { count }) : t(messages.signOutMessage)}

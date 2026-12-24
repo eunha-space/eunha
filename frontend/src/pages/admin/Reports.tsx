@@ -12,7 +12,6 @@ import { Badge } from '@/components/ui/badge.tsx'
 import { cn } from '@/lib/utils.ts'
 import { RowsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
-import { fullAcct } from '@/lib/handle.ts'
 
 export const CATEGORY_LABELS: Record<AdminReport['category'], string> = {
   get spam() { return t({ id: 'report.categories.spam', defaultMessage: 'Spam' }) },
@@ -53,8 +52,8 @@ function ReportRow({ report }: { report: AdminReport }) {
             </Badge>
           )}
           {report.action_taken && <Badge variant="outline">{t({ id: 'mastodon.admin.reports.resolved', defaultMessage: 'Resolved' })}</Badge>}
-          <span className="text-muted-foreground text-xs">
-            {t({ id: 'eunha.admin.reports.by_reporter', defaultMessage: 'by @{acct}' }, { acct: fullAcct(reporter.acct) })}
+          <span className="text-muted-foreground text-xs wrap-anywhere">
+            {t({ id: 'eunha.admin.reports.by_reporter', defaultMessage: 'by @{acct}' }, { acct: reporter.acct })}
             {report.assigned_account &&
               ` · ${t({ id: 'eunha.admin.reports.assigned_to', defaultMessage: 'assigned to @{acct}' }, { acct: publicAccount(report.assigned_account).acct })}`}
           </span>
@@ -62,7 +61,7 @@ function ReportRow({ report }: { report: AdminReport }) {
         {report.comment && (
           <p className="text-foreground line-clamp-2 text-sm">{report.comment}</p>
         )}
-        <span className="sr-only">{t({ id: 'eunha.admin.reports.open_report_on', defaultMessage: 'Open report on @{acct}' }, { acct: fullAcct(target.acct) })}</span>
+        <span className="sr-only">{t({ id: 'eunha.admin.reports.open_report_on', defaultMessage: 'Open report on @{acct}' }, { acct: target.acct })}</span>
       </Link>
     </div>
   )

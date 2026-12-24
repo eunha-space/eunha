@@ -21,6 +21,7 @@ import {
 import { getToken } from '../../auth.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { AdminError, AdminLayout, useRolePermissions } from '@/components/admin/admin-layout.tsx'
+import { Handle } from '@/components/handle.tsx'
 import {
   AccountStateBadges,
   AdminAvatar,
@@ -33,7 +34,7 @@ import { UserManagement } from '@/components/admin/user-management.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { DetailSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
-import { fullAcct, handle } from '@/lib/handle.ts'
+import { handle } from '@/lib/handle.ts'
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -116,7 +117,11 @@ export default function AccountDetail() {
     : []
 
   return (
-    <AdminLayout title={pub ? handle(pub.acct) : t({ id: 'mastodon.admin.email_subscriptions.accounts.account', defaultMessage: 'Account' })} permission="manage_users">
+    <AdminLayout
+      wrap={!!pub}
+      title={pub ? handle(pub.acct) : t({ id: 'mastodon.admin.email_subscriptions.accounts.account', defaultMessage: 'Account' })}
+      permission="manage_users"
+    >
       <AdminError error={error} />
       {!a && !error && <DetailSkeleton />}
       {a && pub && token && (
@@ -125,7 +130,7 @@ export default function AccountDetail() {
             <AdminAvatar account={pub} className="size-14" />
             <div className="min-w-0 flex-1 space-y-1">
               <div className="truncate font-semibold">{pub.display_name || pub.username}</div>
-              <div className="text-muted-foreground truncate text-sm">{handle(pub.acct)}</div>
+              <Handle acct={pub.acct} className="text-muted-foreground block text-sm" />
               <AccountStateBadges account={a} />
             </div>
           </section>
@@ -151,7 +156,7 @@ export default function AccountDetail() {
             ))}
             {pending && (
               <ConfirmButton
-                title={t({ id: 'eunha.admin.account_detail.reject', defaultMessage: 'Reject @{acct}?' }, { acct: fullAcct(pub.acct) })}
+                title={t({ id: 'eunha.admin.account_detail.reject', defaultMessage: 'Reject @{acct}?' }, { acct: pub.acct })}
                 description={t({ id: 'eunha.admin.account_detail.rejecting_a_sign_up_deletes_the', defaultMessage: 'Rejecting a sign-up deletes the account. The username and email can be used again.' })}
                 confirmLabel={t({ id: 'follow_request.reject', defaultMessage: 'Reject' })}
                 onConfirm={async () => {
@@ -170,7 +175,7 @@ export default function AccountDetail() {
                 and only for a role that may delete user data. */}
             {a.suspended && can(permissions, 'delete_user_data') && (
               <ConfirmButton
-                title={t({ id: 'eunha.admin.account_detail.delete_permanently', defaultMessage: 'Delete @{acct} permanently?' }, { acct: fullAcct(pub.acct) })}
+                title={t({ id: 'eunha.admin.account_detail.delete_permanently', defaultMessage: 'Delete @{acct} permanently?' }, { acct: pub.acct })}
                 description={t({ id: 'eunha.admin.account_detail.everything_the_account_has_posted_and', defaultMessage: 'Everything the account has posted and stored is deleted. This cannot be undone, and the suspension can no longer be lifted.' })}
                 confirmLabel={t({ id: 'eunha.admin.account_detail.delete_permanently_2', defaultMessage: 'Delete permanently' })}
                 onConfirm={async () => {
