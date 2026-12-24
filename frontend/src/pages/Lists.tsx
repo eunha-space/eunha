@@ -148,7 +148,9 @@ function ListDetail({ id, token }: { id: string; token: string }) {
             } />
           ))}
           {members.items && !members.done && !members.error && (
-            <LoadMoreButton disabled={members.loadingMore} onClick={members.loadMore}>{t({ id: 'eunha.lists.load_more_members', defaultMessage: 'Load more members' })}</LoadMoreButton>
+            <LoadMoreButton disabled={members.loadingMore} onClick={() => void members.loadMore().then((loaded) => {
+              if (loaded === false) toast.error(t({ id: 'eunha.infinite_scroll.failed', defaultMessage: 'Could not load more.' }))
+            })}>{t({ id: 'eunha.lists.load_more_members', defaultMessage: 'Load more members' })}</LoadMoreButton>
           )}
           {members.done && !!members.items?.length && <ListEnd />}
           {confirmDelete ? (

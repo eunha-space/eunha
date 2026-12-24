@@ -4060,6 +4060,25 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "keep-poll-parameter"
+kind = "addition"
+summary = "An edit can leave a post's poll alone"
+mastodon = """
+An edit that sends no `poll` deletes the one the post has. Its web client \
+sends the poll again, which makes it end that long from the edit."""
+eunha = """
+`PUT /api/v1/statuses/:id` takes `keep_poll`: with it, and no `poll`, the \
+poll stays as it is, with its votes and its end. The web client, whose \
+editor has no poll in it, always sends it. Without it, as from other apps, \
+an edit is Mastodon's."""
+why = """
+Correcting a word in a post is no reason to lose its votes, nor to open again \
+a poll that has ended."""
+evidence = "tests/integration/c2s/polls.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "chats-by-people"
 kind = "addition"
 summary = "A chat is every direct message between the same people"

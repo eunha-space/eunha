@@ -21,10 +21,10 @@ const day = (value: string) => new Date(value).toLocaleDateString(currentLocale(
 
 // `login_activities.authentication_methods.*`.
 const METHODS: Record<string, string> = {
-  otp: 'two-factor authentication app',
-  password: 'password',
-  sign_in_token: 'email security code',
-  webauthn: 'security keys',
+  get otp() { return t({ id: 'eunha.sessions_settings.method_otp', defaultMessage: 'two-factor authentication app' }) },
+  get password() { return t({ id: 'eunha.sessions_settings.method_password', defaultMessage: 'password' }) },
+  get sign_in_token() { return t({ id: 'eunha.sessions_settings.method_sign_in_token', defaultMessage: 'email security code' }) },
+  get webauthn() { return t({ id: 'eunha.sessions_settings.method_webauthn', defaultMessage: 'security keys' }) },
 }
 
 /** Mastodon's sessions list: the browsers signed in to the account pages. */

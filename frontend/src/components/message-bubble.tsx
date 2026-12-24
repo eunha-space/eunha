@@ -163,6 +163,8 @@ export function MessageBubble({
           status: editText,
           spoilerText: editSpoiler,
           mediaIds: status.mediaAttachments.map((m) => m.id),
+          sensitive: status.sensitive,
+          keepPoll: true,
           onlyMention: status.mentions.map((m) => m.id),
         },
         token,
@@ -261,7 +263,7 @@ export function MessageBubble({
           <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
             {t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}
           </Button>
-          <Button type="submit" size="sm" disabled={saving || !editText.trim()}>
+          <Button type="submit" size="sm" disabled={saving || (!editText.trim() && status.mediaAttachments.length === 0)}>
             {t({ id: 'lists.save', defaultMessage: 'Save' })}
           </Button>
         </div>

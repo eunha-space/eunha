@@ -121,6 +121,18 @@ the files attached to a post can be opened by anyone given their address, as on
 Mastodon.
 
 
+Editing a post with a poll
+--------------------------
+
+An edit says what the post now is, whole, so on Mastodon one that sends no
+`poll` deletes the poll the post had, and its votes. `keep_poll`, a parameter of
+Eunha's on `PUT /api/v1/statuses/:id`, leaves the poll as it is: its votes stay,
+it ends when it was going to, and nobody is notified of it again. A `poll` sent
+as well wins. The web client's editor changes a post's text and content warning
+alone, so it sends `keep_poll`, and the post's `sensitive` as it was. See
+[divergences](./divergences.md).
+
+
 Mentions
 --------
 

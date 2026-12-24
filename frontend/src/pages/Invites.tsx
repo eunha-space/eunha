@@ -36,25 +36,28 @@ import {
 import { SectionSkeleton } from '@/components/skeletons.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
 import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
+import { duration } from '@/lib/duration.ts'
 import { handle } from '@/lib/handle.ts'
 
+const uses = (count: number) =>
+  t({ id: 'eunha.invites.max_uses', defaultMessage: '{count, plural, one {# use} other {# uses}}' }, { count })
 const MAX_USES = {
   get '0'() { return t({ id: 'eunha.invites.unlimited_uses', defaultMessage: 'Unlimited uses' }) },
-  '1': '1 use',
-  '5': '5 uses',
-  '10': '10 uses',
-  '25': '25 uses',
-  '50': '50 uses',
-  '100': '100 uses',
+  get '1'() { return uses(1) },
+  get '5'() { return uses(5) },
+  get '10'() { return uses(10) },
+  get '25'() { return uses(25) },
+  get '50'() { return uses(50) },
+  get '100'() { return uses(100) },
 }
 const EXPIRES_IN = {
   get '0'() { return t({ id: 'eunha.invites.never_expires', defaultMessage: 'Never expires' }) },
-  '1800': '30 minutes',
-  '3600': '1 hour',
-  '21600': '6 hours',
-  '43200': '12 hours',
-  '86400': '1 day',
-  '604800': '1 week',
+  get '1800'() { return duration(30, 'minute') },
+  get '3600'() { return duration(1, 'hour') },
+  get '21600'() { return duration(6, 'hour') },
+  get '43200'() { return duration(12, 'hour') },
+  get '86400'() { return duration(1, 'day') },
+  get '604800'() { return duration(1, 'week') },
 }
 function approval(invite: Invite) {
   return invite.bypass_approval

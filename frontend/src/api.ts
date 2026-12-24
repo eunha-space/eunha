@@ -626,10 +626,11 @@ export function getStatusSource(
 }
 
 // An edit says what the post now is, whole: attachments left out of `mediaIds`
-// are taken off it.
+// are taken off it, media left without `sensitive` is no longer hidden, and a
+// poll neither sent nor kept (`keepPoll`, Eunha's) is deleted with its votes.
 export function updateStatus(
   id: string,
-  params: { status: string; spoilerText?: string; mediaIds: string[]; onlyMention?: string[] },
+  params: { status: string; spoilerText?: string; mediaIds: string[]; sensitive: boolean; keepPoll: boolean; onlyMention?: string[] },
   token: string,
 ): Promise<mastodon.v1.Status> {
   return restClient(token).v1.statuses.$select(id).update(params)

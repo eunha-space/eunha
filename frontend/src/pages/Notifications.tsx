@@ -189,7 +189,10 @@ const WARNING_TEXT: Record<mastodon.v1.AccountWarningAction, string> = {
 
 // Mastodon's `notification.relationships_severance_event.*`.
 function severanceText(event: mastodon.v1.RelationshipSeveranceEvent): string {
-  const lost = `${event.followersCount} of your followers and ${event.followingCount} accounts you follow`
+  const lost = t(
+    { id: 'eunha.notifications.lost_relationships', defaultMessage: '{followers} of your followers and {following, plural, one {# account} other {# accounts}} you follow' },
+    { followers: event.followersCount, following: event.followingCount },
+  )
   switch (event.type) {
     case 'account_suspension':
       return t({ id: 'eunha.notifications.a_moderator_has_suspended_so_you', defaultMessage: 'A moderator has suspended {targetName}, so you can no longer receive updates from them or interact with them.' }, { targetName: event.targetName })
@@ -338,7 +341,9 @@ export function NotificationsFeed() {
     [token],
     'notifications',
   )
-  const { mutate } = feed
+  const { mutate, peek, reload } = feed
+  const latest = useRef(feed)
+  latest.current = feed
 
   // Moving the notifications marker to the newest item on screen is what makes
   // the nav badge clear — the server counts everything after it. Only ever
@@ -347,12 +352,20 @@ export function NotificationsFeed() {
   const newestId = feed.items?.[0]?.id
   const markedRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!token || !newestId || markedRef.current === newestId) return
-    // Ids are numeric strings of no fixed width, so compare them as numbers:
-    // "9" sorts after "10" as text, which would move the marker backwards.
-    if (markedRef.current && BigInt(newestId) <= BigInt(markedRef.current)) return
-    markedRef.current = newestId
-    markNotificationsRead(token, newestId).catch(() => {})
+    if (!token || !newestId) return
+    const mark = () => {
+      // One that comes in while the page is out of sight is read on coming
+      // back to it.
+      if (document.visibilityState !== 'visible') return
+      // Ids are numeric strings of no fixed width, so compare them as numbers:
+      // "9" sorts after "10" as text, which would move the marker backwards.
+      if (markedRef.current && BigInt(newestId) <= BigInt(markedRef.current)) return
+      markedRef.current = newestId
+      markNotificationsRead(token, newestId).catch(() => {})
+    }
+    mark()
+    document.addEventListener('visibilitychange', mark)
+    return () => document.removeEventListener('visibilitychange', mark)
   }, [token, newestId])
   const handleReply = useCallback(
     (status: mastodon.v1.Status) => openCompose({ replyTo: status }),
@@ -404,11 +417,44 @@ export function NotificationsFeed() {
     [mutate],
   )
 
+  // What came while the connection was down is gone from the stream, so each
+  // time it is made again the newest page is fetched, as `useStatusStreaming`
+  // does for a timeline.
+  const catchUp = useRef(0)
+  useEffect(() => () => clearTimeout(catchUp.current), [])
+  const handleOpen = useCallback(
+    (again: boolean) => {
+      const newest = latest.current.items?.[0]?.id
+      if (!latest.current.items || !(again || latest.current.restored)) return
+      clearTimeout(catchUp.current)
+      // Once the subscription has been made too, so nothing falls between the
+      // page and the stream; and not all at once when a server comes back.
+      catchUp.current = window.setTimeout(() => {
+        peek()
+          .then((page) => {
+            const missed = page.filter((item) => !newest || BigInt(item.id) > BigInt(newest))
+            if (missed.length === 0) return
+            // More came than a page holds.
+            if (newest && missed.length === page.length) return reload()
+            mutate((items) => {
+              const known = new Set(items.map((item) => item.id))
+              return [...missed.filter((item) => !known.has(item.id)), ...items].sort((a, b) =>
+                BigInt(a.id) < BigInt(b.id) ? 1 : -1,
+              )
+            })
+          })
+          .catch(() => {})
+      }, 1000 + Math.random() * 2000)
+    },
+    [mutate, peek, reload],
+  )
+
   useStreamingSubscription({
     enabled: !!token,
     token: token ?? undefined,
     subscribe: subscribeNotifications,
     onEvent: handleStreamingEvent,
+    onOpen: handleOpen,
   })
   const items = feed.items
   const groups = useMemo(() => (items ? groupNotifications(items) : []), [items])

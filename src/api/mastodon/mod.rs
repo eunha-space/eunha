@@ -1555,7 +1555,7 @@ pub fn streaming_router() -> Router {
         .route("/api/v1/streaming/{*path}", get(streaming::handler))
 }
 
-async fn require_auth(
+pub(crate) async fn require_auth(
     auth: Option<axum::extract::Extension<mw::AuthenticatedUser>>,
     req: axum::extract::Request,
     next: axum::middleware::Next,

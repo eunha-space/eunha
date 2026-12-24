@@ -8,10 +8,11 @@ import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { ChoiceSelect } from '@/components/admin/admin-common.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
+import { duration } from '@/lib/duration.ts'
 import { t } from '@/i18n.tsx'
 import { handle } from '@/lib/handle.ts'
 
-const EXPIRIES = { '604800': '7 days', '86400': '1 day', get '0'() { return t({ id: 'mastodon.invites.expires_in_prompt', defaultMessage: 'Never' }) } }
+const EXPIRIES = { get '604800'() { return duration(7, 'day') }, get '86400'() { return duration(1, 'day') }, get '0'() { return t({ id: 'mastodon.invites.expires_in_prompt', defaultMessage: 'Never' }) } }
 
 export function InviteGrantForm({ onGranted }: { onGranted?: () => void }) {
   const token = getToken()

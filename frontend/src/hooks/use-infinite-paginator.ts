@@ -53,6 +53,10 @@ export function useInfinitePaginator<T>(
   const openRef = useRef(open)
   openRef.current = open
   const iterRef = useRef<AsyncIterator<T[]> | null>(null)
+  // How many pages the list holds, and whether the paginator failed on the
+  // next: it has then ended, and another has to be walked back to that page.
+  const pagesRef = useRef(0)
+  const brokenRef = useRef(false)
   const busyRef = useRef(false)
   // Bumped on every reset so a page still in flight from a previous run is
   // discarded rather than appended to the new list.
@@ -73,11 +77,14 @@ export function useInfinitePaginator<T>(
     busyRef.current = true
     const iter = openRef.current()[Symbol.asyncIterator]()
     iterRef.current = iter
+    pagesRef.current = 0
+    brokenRef.current = false
     iter
       .next()
       .then(({ value, done: exhausted }) => {
         if (run !== runRef.current) return
         const page = exhausted ? [] : (value ?? [])
+        pagesRef.current = 1
         setItems(page)
         setLanded((n) => n + 1)
         setDone(exhausted === true || page.length === 0)
@@ -96,25 +103,36 @@ export function useInfinitePaginator<T>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, recentKey, refresh])
 
-  const loadMore = useCallback(async () => {
-    const iter = iterRef.current
-    if (busyRef.current || done || !iter) return
+  /** `false` when the page could not be fetched, for the list to say so where
+   *  it goes on (`InfiniteScroll`); `error` is the first page's. */
+  const loadMore = useCallback(async (): Promise<boolean | void> => {
+    if (busyRef.current || done || !iterRef.current) return
     const run = runRef.current
     busyRef.current = true
     setLoadingMore(true)
     try {
-      const { value, done: exhausted } = await iter.next()
+      if (brokenRef.current) {
+        const again = openRef.current()[Symbol.asyncIterator]()
+        for (let i = 0; i < pagesRef.current; i++) await again.next()
+        if (run !== runRef.current) return
+        iterRef.current = again
+        brokenRef.current = false
+      }
+      const { value, done: exhausted } = await iterRef.current.next()
       if (run !== runRef.current) return
       const page = exhausted ? [] : (value ?? [])
       // The server stops sending a `next` link once a page comes back empty,
       // so an empty page and an exhausted iterator both mean the end.
       if (page.length === 0) setDone(true)
       else {
+        pagesRef.current++
         setItems((prev) => [...(prev ?? []), ...page])
         setLanded((n) => n + 1)
       }
-    } catch (e) {
-      if (run === runRef.current) setError(errorMessage(e))
+    } catch {
+      if (run !== runRef.current) return
+      brokenRef.current = true
+      return false
     } finally {
       if (run === runRef.current) {
         busyRef.current = false

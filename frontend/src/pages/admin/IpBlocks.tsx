@@ -29,6 +29,7 @@ import {
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { RowsSkeleton } from '@/components/skeletons.tsx'
+import { duration } from '@/lib/duration.ts'
 import { t } from '@/i18n.tsx'
 
 // Mastodon's labels for `IpBlock#severity`.
@@ -42,12 +43,12 @@ export const IP_SEVERITIES: Record<IpBlockSeverity, string> = {
 // 30.436875 days); "0" is never, and is omitted from the request.
 const EXPIRES_IN: Record<string, string> = {
   get '0'() { return t({ id: 'mastodon.invites.expires_in_prompt', defaultMessage: 'Never' }) },
-  '86400': '1 day',
-  '1209600': '2 weeks',
-  '2629746': '1 month',
-  '15778476': '6 months',
-  '31556952': '1 year',
-  '94670856': '3 years',
+  get '86400'() { return duration(1, 'day') },
+  get '1209600'() { return duration(2, 'week') },
+  get '2629746'() { return duration(1, 'month') },
+  get '15778476'() { return duration(6, 'month') },
+  get '31556952'() { return duration(1, 'year') },
+  get '94670856'() { return duration(3, 'year') },
 }
 
 function IpBlockDialog({

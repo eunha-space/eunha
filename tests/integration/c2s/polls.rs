@@ -252,6 +252,50 @@ async fn test_poll_multiple_choice_vote() {
     assert_eq!(poll["votes_count"].as_i64(), Some(2));
 }
 
+/// `keep_poll`: an edit that names no poll leaves the post's as it is, votes
+/// and end included; without it the poll goes, as on Mastodon.
+#[tokio::test]
+async fn test_an_edit_can_keep_the_poll() {
+    let ctx = TestContext::new("poll-kept").await;
+    let status: Value = post_poll_status(&ctx).await;
+    let id = status["id"].as_str().unwrap();
+    let poll_id = status["poll"]["id"].as_str().unwrap();
+    let resp = ctx
+        .api
+        .post_json(
+            &format!("/api/v1/polls/{poll_id}/votes"),
+            Some(&ctx.bob_token),
+            &json!({ "choices": [1] }),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    let edit = |body: Value| {
+        let ctx = &ctx;
+        async move {
+            let resp = ctx
+                .api
+                .put_json(
+                    &format!("/api/v1/statuses/{id}"),
+                    Some(&ctx.alice_token),
+                    &body,
+                )
+                .await;
+            assert_eq!(resp.status(), StatusCode::OK);
+            resp.json::<Value>().await.unwrap()
+        }
+    };
+
+    let kept = edit(json!({ "status": "Which do you like?", "keep_poll": true })).await;
+    assert!(kept["content"].as_str().unwrap().contains("like"));
+    assert_eq!(kept["poll"]["id"], status["poll"]["id"]);
+    assert_eq!(kept["poll"]["expires_at"], status["poll"]["expires_at"]);
+    assert_eq!(kept["poll"]["votes_count"].as_i64(), Some(1));
+
+    let gone = edit(json!({ "status": "Never mind" })).await;
+    assert!(gone["poll"].is_null());
+}
+
 /// Creating a status with a poll requires at least 2 options.
 #[tokio::test]
 async fn test_poll_create_requires_two_options() {

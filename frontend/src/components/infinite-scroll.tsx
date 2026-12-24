@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { LinesSkeleton } from '@/components/skeletons.tsx'
+import { Button } from '@/components/ui/button.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
 import { t } from '@/i18n.tsx'
 
@@ -31,36 +32,54 @@ export function ListFetching({ children }: { children: ReactNode }) {
 // first page was still out, and the list would neither go on nor end. The
 // feed hooks give `loadMore` a new identity with each page that lands, so
 // watching again then asks whether the list now reaches past the window. A
-// page that failed changes nothing, so it is not asked for in a loop.
+// page that failed changes nothing, so it is not asked for in a loop: the
+// reader is offered another try, in the place the list stopped.
 export function InfiniteScroll({
   onLoadMore,
   loading,
   done,
   hasItems,
 }: {
-  onLoadMore: () => void
+  /** Answers `false` when the page could not be fetched. */
+  onLoadMore: () => void | Promise<boolean | void>
   loading: boolean
   done: boolean
   hasItems: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  // The `onLoadMore` that failed, as another list, or a page landing, has
+  // another.
+  const [failedOn, setFailedOn] = useState<(() => unknown) | null>(null)
+  const load = useCallback(async () => {
+    setFailedOn(null)
+    if ((await onLoadMore()) === false) setFailedOn(() => onLoadMore)
+  }, [onLoadMore])
+  const failed = failedOn === onLoadMore && !loading && !done
 
   useEffect(() => {
     const el = ref.current
     if (!el) return
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) onLoadMore()
+        if (entries[0]?.isIntersecting) void load()
       },
       { rootMargin: '400px' },
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [onLoadMore])
+  }, [load])
 
   return (
     <div ref={ref} className="text-muted-foreground py-4 text-center text-sm">
       {loading ? <LinesSkeleton count={2} className="px-3 sm:px-4" /> : done && hasItems ? t({ id: 'eunha.infinite_scroll.end', defaultMessage: 'End' }) : ''}
+      {failed && (
+        <div role="alert" className="flex items-center justify-center gap-3">
+          <span>{t({ id: 'eunha.infinite_scroll.failed', defaultMessage: 'Could not load more.' })}</span>
+          <Button variant="outline" size="sm" onClick={() => void load()}>
+            {t({ id: 'status.context.retry', defaultMessage: 'Retry' })}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

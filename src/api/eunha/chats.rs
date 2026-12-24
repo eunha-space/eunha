@@ -46,6 +46,11 @@ pub fn routes() -> Router {
         .route("/api/eunha/v1/chats/{id}", axum::routing::delete(remove))
         .route("/api/eunha/v1/chats/{id}/read", post(read))
         .route("/api/eunha/v1/chat_messages", get(messages))
+        // Without it, a request with no token, or one no longer taken, finds
+        // no `AuthenticatedUser` to extract and fails as a server error.
+        .layer(axum::middleware::from_fn(
+            crate::api::mastodon::require_auth,
+        ))
 }
 
 #[derive(Debug, Deserialize)]

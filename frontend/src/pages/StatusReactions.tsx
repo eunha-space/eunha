@@ -31,11 +31,19 @@ export default function StatusReactions() {
   const [statusError, setStatusError] = useState<string | null>(null)
 
   useEffect(() => {
+    let cancelled = false
     setStatus(null)
     setStatusError(null)
     getStatus(id, token ?? undefined)
-      .then(setStatus)
-      .catch((e) => setStatusError(errorMessage(e)))
+      .then((found) => {
+        if (!cancelled) setStatus(found)
+      })
+      .catch((e) => {
+        if (!cancelled) setStatusError(errorMessage(e))
+      })
+    return () => {
+      cancelled = true
+    }
   }, [id, token])
 
   const feed = useInfinitePaginator<mastodon.v1.Account>(

@@ -113,15 +113,28 @@ export default function StatusThread() {
   const [pin, setPin] = useState(navigationType === 'POP' && location.key !== 'default' ? 0 : 1)
   const pinned = useRef(0)
 
+  // An answer about the post before this one is not shown in its place.
+  const loads = useRef(0)
   const load = useCallback(() => {
-    getStatus(id, token ?? undefined).then(setStatus).catch((e) => setError(errorMessage(e)))
+    const mine = ++loads.current
+    const current = () => mine === loads.current
+    getStatus(id, token ?? undefined)
+      .then((status) => {
+        if (current()) setStatus(status)
+      })
+      .catch((e) => {
+        if (current()) setError(errorMessage(e))
+      })
     getStatusContextWithRefresh(id, token ?? undefined)
       .then(({ context, refresh }) => {
+        if (!current()) return
         setContext(context)
         setRefresh((held) => (held && held.id === refresh?.id ? held : refresh))
       })
       .catch(() => {})
-      .finally(() => setContextDone(true))
+      .finally(() => {
+        if (current()) setContextDone(true)
+      })
   }, [id, token])
 
   useEffect(() => {

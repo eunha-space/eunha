@@ -21,7 +21,10 @@ const tab =
 const cls = ({ isActive }: { isActive: boolean }) =>
   cn(tab, isActive && 'border-primary text-foreground')
 
-async function* emptyPages<T>(): AsyncIterable<T[]> {}
+// The list of an account still being looked up: not known, rather than empty.
+async function* unknownPages<T>(): AsyncIterable<T[]> {
+  await new Promise(() => {})
+}
 
 export default function AccountList() {
   const { acct = '' } = useParams()
@@ -30,14 +33,22 @@ export default function AccountList() {
   const token = getToken()
 
   const [account, setAccount] = useState<mastodon.v1.Account | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [lookupError, setLookupError] = useState<string | null>(null)
 
   useEffect(() => {
+    let cancelled = false
     setAccount(null)
-    setError(null)
+    setLookupError(null)
     lookupAccount(handle, token ?? undefined)
-      .then(setAccount)
-      .catch((e) => setError(errorMessage(e)))
+      .then((found) => {
+        if (!cancelled) setAccount(found)
+      })
+      .catch((e) => {
+        if (!cancelled) setLookupError(errorMessage(e))
+      })
+    return () => {
+      cancelled = true
+    }
   }, [handle, token])
 
   // Followers and following are ordered by relationship IDs, not account IDs.
@@ -48,10 +59,11 @@ export default function AccountList() {
         ? following
           ? getFollowing(account.id, token ?? undefined)
           : getFollowers(account.id, token ?? undefined)
-        : emptyPages<mastodon.v1.Account>(),
+        : unknownPages<mastodon.v1.Account>(),
     [account?.id, following, token],
   )
   const accounts = feed.items
+  const error = lookupError ?? feed.error
   // masto types it only on `source`. The member's own lists are shown to them.
   const hidden =
     !!(account as { hideCollections?: boolean | null } | null)?.hideCollections && account?.id !== getMeId()

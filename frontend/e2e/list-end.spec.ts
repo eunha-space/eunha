@@ -61,6 +61,33 @@ test('a page that fails is not asked for in a loop', async ({ page }) => {
   await expect(end(page)).toHaveCount(0)
 })
 
+// The pages before it are walked again, as a paginator that failed has ended,
+// and nothing of them is drawn twice.
+test('a page that failed can be asked for again, where the list stopped', async ({ page }) => {
+  await signedIn(page)
+  let down = true
+  await page.route(/\/api\/eunha\/v1\/chats(\?|$)/, (r) => {
+    const url = new URL(r.request().url())
+    const max = url.searchParams.get('max_id')
+    if (max === '1') return r.fulfill({ json: [] })
+    if (max === '2' && down) return r.fulfill({ status: 422, json: { error: 'No' } })
+    const id = max === '2' ? '1' : '2'
+    url.searchParams.set('max_id', id)
+    return r.fulfill({
+      json: [{ id, unread: false, accounts: [{ ...bob, id: `3${id}`, display_name: `Bob ${id}`, acct: `bob${id}` }], last_status: null }],
+      headers: { Link: `<${url}>; rel="next"` },
+    })
+  })
+  await page.goto('/messages')
+  await expect(page.getByText('Could not load more.')).toBeVisible()
+  down = false
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByText('Bob 1')).toBeVisible()
+  await expect(page.getByText('Bob 2')).toHaveCount(1)
+  await expect(end(page)).toBeVisible()
+  await expect(page.getByText('Could not load more.')).toHaveCount(0)
+})
+
 test('an empty list has no end to speak of', async ({ page }) => {
   await signedIn(page)
   await page.goto('/messages')

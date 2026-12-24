@@ -881,6 +881,19 @@ async fn test_conversations_need_a_valid_token() {
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
 }
 
+/// Signed out, or with a token no longer taken, chats are refused as Mastodon
+/// refuses its own endpoints, which is what tells the web client to say so.
+#[tokio::test]
+async fn test_chats_need_a_sign_in() {
+    let ctx = TestContext::new("conv-chats-auth").await;
+    for path in ["/api/eunha/v1/chats", "/api/eunha/v1/chat_messages"] {
+        for token in [None, Some("no-such-token")] {
+            let resp = ctx.api.get(path, token).await;
+            assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "{path}");
+        }
+    }
+}
+
 /// `/api/eunha/v1/chats` and `chat_messages`: one chat for each set of people,
 /// whichever threads their messages are in, where `/api/v1/conversations` has
 /// one conversation for each thread.

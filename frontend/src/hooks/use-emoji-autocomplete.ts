@@ -9,6 +9,7 @@ import {
 } from 'react'
 
 import { useCustomEmojis } from './use-custom-emojis.ts'
+import { usePlaceCaret } from './use-place-caret.ts'
 import { useUnicodeEmojis } from './use-unicode-emojis.ts'
 import { searchEmojis, type AnyEmoji } from '@/lib/emoji-search.ts'
 import { recordEmojiUse } from '@/lib/frequent-emoji.ts'
@@ -65,6 +66,7 @@ export function useEmojiAutocomplete({
 
   const open = token != null && dismissed !== query && suggestions.length > 0
 
+  const placeCaret = usePlaceCaret(textareaRef)
   const select = useCallback(
     (emoji: AnyEmoji) => {
       if (!token) return
@@ -76,15 +78,9 @@ export function useEmojiAutocomplete({
       const nextCaret = token.start + insert.length
       setText(next)
       setCaret(nextCaret)
-      requestAnimationFrame(() => {
-        const el = textareaRef.current
-        if (el) {
-          el.focus()
-          el.setSelectionRange(nextCaret, nextCaret)
-        }
-      })
+      placeCaret(nextCaret)
     },
-    [token, text, caret, setText, setCaret, textareaRef],
+    [token, text, caret, setText, setCaret, placeCaret],
   )
 
   const onKeyDown = useCallback(

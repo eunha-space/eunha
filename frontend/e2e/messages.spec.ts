@@ -431,6 +431,8 @@ test('a message bubble can be edited', async ({ page }) => {
   await expect(bubble).toContainText('(edited)')
   // The edit keeps the picture, and whom the message is with.
   expect(sent).toMatchObject({ status: '@bob see you at 4', media_ids: ['9'], only_mention: ['3'] })
+  // Nor does it lose a poll, or uncover what was hidden.
+  expect(sent).toMatchObject({ keep_poll: true, sensitive: false })
   // Left out, so that the server keeps the one it has; there is no picker.
   expect(sent).not.toHaveProperty('language')
 })

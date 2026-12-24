@@ -90,6 +90,10 @@ pub struct EditStatusForm {
     /// `poll`, absent and `null` alike meaning the post has no poll now.
     #[serde(default, deserialize_with = "double_option")]
     pub poll: Option<Option<PollForm>>,
+    /// Eunha's own (`keep-poll-parameter` in the divergences): with no `poll`,
+    /// the post keeps the one it has, votes and all.
+    #[serde(default, deserialize_with = "rails::opt_bool")]
+    pub keep_poll: Option<bool>,
     /// `update_options[:quote_approval_policy] = quote_approval_policy if
     /// status_params[:quote_approval_policy].present?`
     #[serde(default, deserialize_with = "rails::opt_string")]
@@ -232,6 +236,8 @@ pub async fn edit_status(
     // poll the post had. Either changes the poll (`@poll_changed`), since a
     // poll given again ends `expires_in` from now.
     let given_poll = form.poll.as_ref().and_then(Option::as_ref);
+    // Unless it says to keep the poll (`keep_poll`), which leaves it alone.
+    let keep_poll = given_poll.is_none() && form.keep_poll == Some(true);
     let prepared_poll = match given_poll {
         Some(pf) => Some(validate_poll_form(pf)?),
         None => None,
@@ -242,7 +248,7 @@ pub async fn edit_status(
     )
     .fetch_optional(&state.db)
     .await?;
-    let poll_changed = given_poll.is_some() || existing_poll.is_some();
+    let poll_changed = given_poll.is_some() || (existing_poll.is_some() && !keep_poll);
 
     // `@status.quote_approval_policy = @options[:quote_approval_policy] if
     // @options[:quote_approval_policy].present?`, then `downgrade_quote_policy`
@@ -418,6 +424,7 @@ pub async fn edit_status(
                 }
             }
         }
+        _ if keep_poll => {}
         _ => {
             // `previous_poll.destroy`, its votes and notifications with it.
             if let Some(ep) = &existing_poll {
@@ -450,17 +457,19 @@ pub async fn edit_status(
         crate::preview_card::crawl(&state, id).await;
     }
     // `queue_poll_notifications!`, with the poll's end before the edit
-    // (`@previous_expires_at`).
-    let previous_expires_at = existing_poll.as_ref().and_then(|p| p.expires_at);
-    if let Err(error) = crate::api::mastodon::polls::queue_poll_notifications(
-        &state,
-        id,
-        previous_expires_at,
-        false,
-    )
-    .await
-    {
-        tracing::error!(status_id = id, %error, "could not queue a poll's expiration notice");
+    // (`@previous_expires_at`). A poll that was kept has its notice queued.
+    if !keep_poll {
+        let previous_expires_at = existing_poll.as_ref().and_then(|p| p.expires_at);
+        if let Err(error) = crate::api::mastodon::polls::queue_poll_notifications(
+            &state,
+            id,
+            previous_expires_at,
+            false,
+        )
+        .await
+        {
+            tracing::error!(status_id = id, %error, "could not queue a poll's expiration notice");
+        }
     }
 
     // `broadcast_updates!`: `DistributionWorker` with `update`, which tells

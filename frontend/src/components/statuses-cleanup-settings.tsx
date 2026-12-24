@@ -19,20 +19,21 @@ import {
 } from '@/components/ui/select.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { SectionSkeleton } from '@/components/skeletons.tsx'
+import { duration } from '@/lib/duration.ts'
 import { t } from '@/i18n.tsx'
 import type { MessageDescriptor } from 'react-intl'
 import { defineMessage } from 'react-intl'
 
 // `statuses_cleanup.min_age`, by `ALLOWED_MIN_STATUS_AGE`.
 const AGES = [
-  { value: 604800, label: '1 week' },
-  { value: 1209600, label: '2 weeks' },
-  { value: 2629746, label: '1 month' },
-  { value: 5259492, label: '2 months' },
-  { value: 7889238, label: '3 months' },
-  { value: 15778476, label: '6 months' },
-  { value: 31556952, label: '1 year' },
-  { value: 63113904, label: '2 years' },
+  { value: 604800, get label() { return duration(1, 'week') } },
+  { value: 1209600, get label() { return duration(2, 'week') } },
+  { value: 2629746, get label() { return duration(1, 'month') } },
+  { value: 5259492, get label() { return duration(2, 'month') } },
+  { value: 7889238, get label() { return duration(3, 'month') } },
+  { value: 15778476, get label() { return duration(6, 'month') } },
+  { value: 31556952, get label() { return duration(1, 'year') } },
+  { value: 63113904, get label() { return duration(2, 'year') } },
 ]
 
 type KeepField =

@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react'
+import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
 import { votePoll } from '../api.ts'
@@ -6,6 +7,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
 import { useTurnedOn } from '@/lib/motion.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
+import { errorMessage } from '@/lib/utils.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 
 export function Poll({
@@ -31,7 +33,9 @@ export function Poll({
   // Bars grow from nothing when the results have just been asked for, by a
   // vote, and are drawn at their share when the poll is first shown.
   const grow = useTurnedOn(showResults) > 0
-  const total = poll.votesCount || 0
+  // Out of the people who voted, as in Mastodon: where several options can be
+  // chosen there are more votes than people.
+  const total = poll.votersCount || poll.votesCount || 0
   // The poll's own emoji, which Mastodon's `Poll` draws its options with;
   // masto.js does not model them.
   const pollEmojis = (poll as { emojis?: mastodon.v1.CustomEmoji[] }).emojis
@@ -55,8 +59,8 @@ export function Poll({
     setBusy(true)
     try {
       setPoll(await votePoll(poll.id, choices, token))
-    } catch {
-      // ignore
+    } catch (e) {
+      toast.error(errorMessage(e))
     } finally {
       setBusy(false)
     }

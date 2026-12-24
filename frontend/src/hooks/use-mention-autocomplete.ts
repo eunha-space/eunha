@@ -11,6 +11,7 @@ import {
 
 import type { mastodon } from '../masto.ts'
 import { searchAccounts } from '../api.ts'
+import { usePlaceCaret } from './use-place-caret.ts'
 
 // The `@mention` token immediately to the left of the caret, if any. `start`
 // points at the leading `@`; `query` is the handle typed so far (may be empty).
@@ -68,6 +69,8 @@ export function useMentionAutocomplete({
 
   useEffect(() => {
     if (!token || query == null || query.length < 1) {
+      // Nor is a search still out for what was typed before.
+      reqId.current++
       setSuggestions([])
       return
     }
@@ -87,6 +90,7 @@ export function useMentionAutocomplete({
   const open =
     !dismissed && mention != null && (query?.length ?? 0) >= 1 && suggestions.length > 0
 
+  const placeCaret = usePlaceCaret(textareaRef)
   const select = useCallback(
     (account: mastodon.v1.Account) => {
       if (!mention) return
@@ -96,16 +100,9 @@ export function useMentionAutocomplete({
       setText(next)
       setCaret(nextCaret)
       setSuggestions([])
-      // Restore focus and drop the caret after the inserted mention.
-      requestAnimationFrame(() => {
-        const el = textareaRef.current
-        if (el) {
-          el.focus()
-          el.setSelectionRange(nextCaret, nextCaret)
-        }
-      })
+      placeCaret(nextCaret)
     },
-    [mention, text, caret, setText, setCaret, textareaRef],
+    [mention, text, caret, setText, setCaret, placeCaret],
   )
 
   const onKeyDown = useCallback(

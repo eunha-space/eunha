@@ -746,7 +746,8 @@ function ProfileEditModal({
                       disabled={tagBusy}
                       onChange={(event) => setNewTag(event.currentTarget.value)}
                       onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
+                        // The Enter that finishes a Hangul syllable adds nothing.
+                        if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) {
                           event.preventDefault()
                           void addTag(newTag)
                         }
@@ -1306,7 +1307,8 @@ function ActivityPane({
               </TimelineStack>
             </section>
           )}
-          {statuses === null && <FeedSkeleton />}
+          {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
+          {statuses === null && !feed.error && <FeedSkeleton />}
           {!!pinned?.length && !!timeline?.length && <Separator className="frame-bleed h-px" />}
           {!!timeline?.length && (
             <TimelineStack>
@@ -1442,6 +1444,8 @@ export default function Profile() {
   }, [account?.noindex])
 
   useEffect(() => {
+    // An answer about the profile before this one is not shown in its place.
+    let cancelled = false
     setAccount(null)
     setBackfill(null)
     setRel(null)
@@ -1449,12 +1453,19 @@ export default function Profile() {
     setError(null)
     lookupAccount(handle, token ?? undefined)
       .then((acc) => {
+        if (cancelled) return
         setAccount(acc)
         if (token) {
-          getRelationship(acc.id, token).then((r) => setRel(r ?? null)).catch(() => {})
+          getRelationship(acc.id, token)
+            .then((r) => {
+              if (!cancelled) setRel(r ?? null)
+            })
+            .catch(() => {})
         }
       })
-      .catch((e) => setError(errorMessage(e)))
+      .catch((e) => {
+        if (!cancelled) setError(errorMessage(e))
+      })
     if (token) {
       getCurrentAccount(token)
         .then((me) => {
@@ -1470,6 +1481,9 @@ export default function Profile() {
         })
         .catch(() => {})
     }
+    return () => {
+      cancelled = true
+    }
   }, [handle, token])
 
   const toggleFollow = async () => {
@@ -1483,6 +1497,8 @@ export default function Profile() {
       // as upstream's `UnfollowService` does. Following again would only
       // send the request once more.
       setRel(await setFollow(account.id, token, !on))
+    } catch (e) {
+      toast.error(errorMessage(e))
     } finally {
       setRelationshipBusy(false)
       setFollowBusy(false)

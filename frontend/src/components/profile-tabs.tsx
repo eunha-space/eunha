@@ -369,7 +369,8 @@ export function MediaGrid({ account, token }: { account: mastodon.v1.Account; to
 
   return (
     <div className="space-y-2">
-      {feed.items === null && <GridSkeleton count={9} className="grid-cols-3 gap-1" />}
+      {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
+      {feed.items === null && !feed.error && <GridSkeleton count={9} className="grid-cols-3 gap-1" />}
       {tiles.length > 0 && (
         <ul className="grid grid-cols-3 gap-1" aria-label={t({ id: 'account.media', defaultMessage: 'Media' })}>
           {tiles.map(({ status, media }) => (
@@ -568,7 +569,7 @@ function CollectionList({ collections }: { collections: AccountCollection[] }) {
           <Link className="text-sm font-medium" to={`/collections/${c.id}`}>{c.name}</Link>
           {c.description && <p className="text-muted-foreground text-xs">{c.description}</p>}
           <p className="text-muted-foreground text-xs">
-            {c.item_count === 1 ? '1 account' : t({ id: 'eunha.profile_tabs.accounts', defaultMessage: '{item_count} accounts' }, { item_count: c.item_count })}
+            {t({ id: 'eunha.profile_tabs.accounts', defaultMessage: '{item_count, plural, one {# account} other {# accounts}}' }, { item_count: c.item_count })}
           </p>
         </li>
       ))}

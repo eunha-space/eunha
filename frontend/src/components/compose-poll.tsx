@@ -3,16 +3,17 @@ import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
+import { duration } from '@/lib/duration.ts'
 import { t } from '@/i18n.tsx'
 
 const DURATIONS = {
-  '300': '5 minutes',
-  '1800': '30 minutes',
-  '3600': '1 hour',
-  '21600': '6 hours',
-  '86400': '1 day',
-  '259200': '3 days',
-  '604800': '7 days',
+  get '300'() { return duration(5, 'minute') },
+  get '1800'() { return duration(30, 'minute') },
+  get '3600'() { return duration(1, 'hour') },
+  get '21600'() { return duration(6, 'hour') },
+  get '86400'() { return duration(1, 'day') },
+  get '259200'() { return duration(3, 'day') },
+  get '604800'() { return duration(7, 'day') },
 }
 
 export type PollDraft = { options: string[]; expiresIn: number; multiple: boolean }

@@ -200,8 +200,8 @@ function EmailSubscriptions({ token }: { token: string }) {
       </p>
       {(own.subscribers > 0 || own.enabled) && (
         <p className="text-sm">
-          {own.enabled ? t({ id: 'mastodon.email_subscriptions.active', defaultMessage: 'Active' }) : t({ id: 'mastodon.email_subscriptions.inactive', defaultMessage: 'Inactive' })} · {own.subscribers}{' '}
-          {own.subscribers === 1 ? 'subscriber' : 'subscribers'}
+          {own.enabled ? t({ id: 'mastodon.email_subscriptions.active', defaultMessage: 'Active' }) : t({ id: 'mastodon.email_subscriptions.inactive', defaultMessage: 'Inactive' })} ·{' '}
+          {t({ id: 'eunha.settings.subscribers', defaultMessage: '{count, plural, one {# subscriber} other {# subscribers}}' }, { count: own.subscribers })}
         </p>
       )}
       <Label className="text-sm font-normal">

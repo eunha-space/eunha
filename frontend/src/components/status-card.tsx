@@ -577,8 +577,8 @@ export function StatusCard({
       setEditText(src.text)
       setEditSpoiler(src.spoilerText)
       setEditing(true)
-    } catch {
-      // ignore
+    } catch (e) {
+      toast.error(errorMessage(e))
     }
   }
 
@@ -592,14 +592,16 @@ export function StatusCard({
           status: editText,
           spoilerText: editSpoiler,
           mediaIds: status.mediaAttachments.map((m) => m.id),
+          sensitive: status.sensitive,
+          keepPoll: true,
         },
         token,
       )
       setStatus(updated)
       setExpanded(expandSpoilers || !updated.spoilerText)
       setEditing(false)
-    } catch {
-      // ignore
+    } catch (e) {
+      toast.error(errorMessage(e))
     } finally {
       setSaving(false)
     }
@@ -685,6 +687,8 @@ export function StatusCard({
     try {
       const res = await fn()
       setStatus(res.reblog ?? res)
+    } catch (e) {
+      toast.error(errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -1040,7 +1044,7 @@ export function StatusCard({
                   className="resize-y"
                 />
                 <div className="flex gap-2">
-                  <Button size="sm" disabled={saving || !editText.trim()} onClick={saveEdit}>
+                  <Button size="sm" disabled={saving || (!editText.trim() && status.mediaAttachments.length === 0)} onClick={saveEdit}>
                     {t({ id: 'lists.save', defaultMessage: 'Save' })}
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>

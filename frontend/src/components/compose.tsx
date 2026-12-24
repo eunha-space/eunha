@@ -188,6 +188,7 @@ export function Compose({
       ? 'direct'
       : morePrivate(quoteFloor, morePrivate(replyTo?.visibility, getDefaultVisibility())),
   )
+  const audienceChosen = useRef(false)
   // Derived, not stored — turning a message into a post is only a change of
   // visibility, and a reply stays a reply either way.
   const isMessage = !replyTo && visibility === 'direct'
@@ -248,7 +249,8 @@ export function Compose({
         // respect the parent's visibility rather than overwrite it.
         if (!cancelled && me) {
           setDefaultSensitive(me.defaultSensitive ?? false)
-          if (messageTo === undefined) {
+          // An audience the reader has picked meanwhile is theirs to keep.
+          if (messageTo === undefined && !audienceChosen.current) {
             setVisibility(morePrivate(quoteFloor, morePrivate(replyTo?.visibility, me.defaultVisibility)))
           }
         }
@@ -372,6 +374,26 @@ export function Compose({
       prev.map((a) => (a.id === id ? { ...a, description } : a)),
     )
 
+  // Each file's caption as last sent, and the request that sent it. It is sent
+  // on leaving its field, and the post waits for it, sending one its field
+  // still holds: a caption can no longer be given once the post has the file.
+  const captions = useRef(new Map<string, { text: string | null; saved: Promise<unknown> }>())
+  const saveCaption = (a: mastodon.v1.MediaAttachment) => {
+    const text = a.description ?? ''
+    const last = captions.current.get(a.id)
+    if (last ? last.text === text : !text) return last?.saved
+    const saved = Promise.resolve(last?.saved.catch(() => {}))
+      .then(() => updateMediaDescription(a.id, text, token))
+    captions.current.set(a.id, { text, saved })
+    // One that did not get there is sent again.
+    saved.catch(() => {
+      if (captions.current.get(a.id)?.saved === saved) {
+        captions.current.set(a.id, { text: null, saved: Promise.resolve() })
+      }
+    })
+    return saved
+  }
+
   // Mastodon's `submitCompose`: a post needs text — its content warning
   // counts — or media. A quote alone is a blank post, as upstream has it.
   const canPost =
@@ -405,6 +427,7 @@ export function Compose({
         setError(t({ id: 'eunha.compose.enter_2_4_distinct_poll_options', defaultMessage: 'Enter 2–4 distinct poll options, each at most 50 characters.' }))
         return
       }
+      await Promise.all(attachments.map(saveCaption))
       // A message to people the reader already has a chat with goes on with
       // it, as an answer to its newest message. It is in that chat here
       // whatever it answers (`getChatMessages`), so failing to find it out
@@ -557,7 +580,10 @@ export function Compose({
         <div className={cn('flex items-center gap-2', !isMessage && 'flex-wrap')}>
           <ComposeAudience
             visibility={visibility}
-            onVisibilityChange={setVisibility}
+            onVisibilityChange={(chosen) => {
+              audienceChosen.current = true
+              setVisibility(chosen)
+            }}
             text={text}
             replyTo={replyTo}
             meAcct={getMeAccount()?.acct ?? null}
@@ -725,11 +751,7 @@ export function Compose({
                 <Input
                   value={a.description ?? ''}
                   onChange={(e) => setAlt(a.id, e.target.value)}
-                  onBlur={() =>
-                    updateMediaDescription(a.id, a.description ?? '', token).catch(
-                      () => {},
-                    )
-                  }
+                  onBlur={() => void saveCaption(a)}
                   placeholder={t({ id: 'eunha.compose.describe_for_the_visually_impaired', defaultMessage: 'Describe for the visually impaired' })}
                   className="mt-1 h-7 text-xs"
                 />

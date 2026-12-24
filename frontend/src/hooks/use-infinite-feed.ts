@@ -147,7 +147,9 @@ export function useInfiniteFeed<T extends { id: string }>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, cacheKey, recentKey, refreshes])
 
-  const loadMore = useCallback(async () => {
+  /** `false` when the page could not be fetched, for the list to say so where
+   *  it goes on (`InfiniteScroll`); `error` is the first page's. */
+  const loadMore = useCallback(async (): Promise<boolean | void> => {
     const cur = itemsRef.current
     if (busyRef.current || done || !cur || cur.length === 0) return
     const run = runRef.current
@@ -170,8 +172,8 @@ export function useInfiniteFeed<T extends { id: string }>(
           return [...(prev ?? []), ...fresh.filter((item) => !shown.has(item.id))]
         })
       }
-    } catch (e) {
-      if (run === runRef.current) setError(errorMessage(e))
+    } catch {
+      if (run === runRef.current) return false
     } finally {
       if (run === runRef.current) {
         busyRef.current = false

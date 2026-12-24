@@ -231,7 +231,7 @@ export function ReportDialog({
                         {s.spoilerText ? `CW: ${s.spoilerText}` : plainText(s.content) ||
                           (s.mediaAttachments.length > 0
                             ? t({ id: 'eunha.report_dialog.attachment_s', defaultMessage: '{length} attachment(s)' }, { length: s.mediaAttachments.length })
-                            : '(empty)')}
+                            : t({ id: 'eunha.report_dialog.empty_post', defaultMessage: '(empty)' }))}
                       </span>
                       <span className="text-muted-foreground block text-xs">
                         {new Date(s.createdAt).toLocaleString(currentLocale())}

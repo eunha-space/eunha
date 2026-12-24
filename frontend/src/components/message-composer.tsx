@@ -102,8 +102,9 @@ export function MessageComposer({
         quoteApprovalPolicy: 'nobody',
         onlyMention: recipients,
       })
-      setText('')
-      setAttachments([])
+      // Only what was sent: the field takes the next message meanwhile.
+      setText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now))
+      setAttachments((now) => now.filter((a) => !attachments.includes(a)))
       onPosted(posted)
       textareaRef.current?.focus()
     } catch (e) {
