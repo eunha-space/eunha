@@ -374,17 +374,6 @@ export function audienceKey(status: mastodon.v1.Status): string {
     .join(',')
 }
 
-/** Everyone a message is between but the reader. */
-export function peopleOf(status: mastodon.v1.Status): { id: string; acct: string; name: string }[] {
-  const { account } = status
-  const people = new Map([[account.id, { id: account.id, acct: account.acct, name: account.displayName || account.username }]])
-  for (const m of status.mentions) {
-    if (!people.has(m.id)) people.set(m.id, { id: m.id, acct: m.acct, name: m.username })
-  }
-  people.delete(readerId() ?? '')
-  return [...people.values()]
-}
-
 function SenderAvatar({ account }: { account: mastodon.v1.Account }) {
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
   const name = account.displayName || account.username
@@ -417,14 +406,6 @@ function dayLabel(iso: string): string {
 const timeLabel = (iso: string) =>
   new Intl.DateTimeFormat(currentLocale(), { timeStyle: 'short' }).format(new Date(iso))
 
-// Who added whom to a group; `by` is null for the reader.
-function addedLabel(by: string | null, added: string[]): string {
-  const people = added.join(', ')
-  return by === null
-    ? t({ id: 'eunha.messages.you_added', defaultMessage: 'You added {people}' }, { people })
-    : t({ id: 'eunha.messages.someone_added', defaultMessage: '{name} added {people}' }, { name: by, people })
-}
-
 // Messages from one person a few minutes apart sit together as one run, with
 // one name above and one avatar and time below, as chat windows draw them.
 const RUN_GAP_MS = 5 * 60_000
@@ -442,10 +423,8 @@ export function excerpt(status: mastodon.v1.Status): string {
 
 /**
  * A private-mention thread as a chat: oldest at the top, runs of bubbles by
- * sender, a line where the day changes. A line also says where somebody was
- * added, as they did not see what is above it: apart from that every message
- * must be between the same people (`audienceKey`), because bubbles claim that
- * everyone saw them all.
+ * sender, a line where the day changes. Every message must be between the same
+ * people (`audienceKey`), because bubbles claim that everyone saw them all.
  */
 export function MessageList({
   messages,
@@ -462,8 +441,6 @@ export function MessageList({
   // Names above runs only help when more than one other person talks.
   const group = audienceKey(messages[0]!).includes(',')
   const byId = new Map(messages.map((m) => [m.id, m]))
-  // By display name, for those who have said something.
-  const names = new Map(messages.map((m) => [m.account.id, m.account.displayName || m.account.username]))
 
   return (
     <div className="space-y-0.5">
@@ -476,9 +453,7 @@ export function MessageList({
           a.account.id === b.account.id &&
           dayKey(a.createdAt) === dayKey(b.createdAt) &&
           Math.abs(Date.parse(b.createdAt) - Date.parse(a.createdAt)) < RUN_GAP_MS
-        const before = prev && new Set(audienceKey(prev).split(','))
-        const added = before ? peopleOf(m).filter((a) => !before.has(a.id)) : []
-        const runStart = newDay || added.length > 0 || !sameRun(prev, m)
+        const runStart = newDay || !sameRun(prev, m)
         const runEnd = !sameRun(m, next) || (!!next && dayKey(next.createdAt) !== dayKey(m.createdAt))
         const mine = m.account.id === me
         // A reply to something other than the message just above it says
@@ -490,11 +465,6 @@ export function MessageList({
             {newDay && (
               <p className="text-muted-foreground py-3 text-center text-xs first-letter:uppercase">
                 {dayLabel(m.createdAt)}
-              </p>
-            )}
-            {added.length > 0 && (
-              <p className="text-muted-foreground py-3 text-center text-xs">
-                {addedLabel(mine ? null : names.get(m.account.id)!, added.map((a) => names.get(a.id) ?? a.name))}
               </p>
             )}
             {runStart && group && !mine && (

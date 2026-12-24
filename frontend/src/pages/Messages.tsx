@@ -146,12 +146,12 @@ function ConversationRow({
 }
 
 // In the column's title bar, at its end, for someone signed in. Opening with
-// `messageTo: null` starts an unaddressed message, whose To field comes first.
+// `messageTo: []` starts an unaddressed message, whose To field comes first.
 export function NewMessageButton() {
   const { openCompose } = useComposeModal()
   if (!getToken()) return null
   return (
-    <Button size="xs" onClick={() => openCompose({ messageTo: null })}>
+    <Button size="xs" onClick={() => openCompose({ messageTo: [] })}>
       <Plus /> {t({ id: 'messages.new', defaultMessage: 'New' })}
     </Button>
   )

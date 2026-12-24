@@ -4045,10 +4045,9 @@ people have one for each thread, listed and opened apart."""
 eunha = """
 `GET /api/eunha/v1/chats` and `GET /api/eunha/v1/chat_messages` gather the \
 conversations with the same people, and the web client shows them as one chat, \
-which a new message to those people goes on with. A group whose message \
-somebody answers to more people goes on as one chat with them, and keeps what \
-was said before for those who were in it. `GET /api/v1/conversations` is \
-Mastodon's, for other apps."""
+which a new message to those people goes on with. With anybody more it is \
+another chat, started by a message that answers nothing. `GET /api/v1/conversations` \
+is Mastodon's, for other apps."""
 why = """
 Writing to somebody again is going on with a chat, not starting another, and \
 an app that starts a thread with each message should not split it."""

@@ -146,10 +146,9 @@ export function Compose({
   token: string
   replyTo: mastodon.v1.Status | null
   quoteOf?: mastodon.v1.Status | null
-  // Opens the composer as a message: direct visibility, and the recipient
-  // already in the To field if one was named. `undefined` means "not a message";
-  // `null` means "a message to nobody in particular yet".
-  messageTo?: mastodon.v1.Account | null
+  // Opens the composer as a message: direct visibility, with these people
+  // already in the To field, or nobody yet. `undefined` means "not a message".
+  messageTo?: mastodon.v1.Account[]
   // What the composer opens with, for a link that shares something here.
   initialText?: string
   onCancelReply?: () => void
@@ -196,7 +195,7 @@ export function Compose({
   // and not yet chosen. The server reads whom to send to from the text, so
   // their handles go in front of it, as in a chat; anyone named in the text
   // itself is only written about.
-  const [recipients, setRecipients] = useState<mastodon.v1.Account[]>(messageTo ? [messageTo] : [])
+  const [recipients, setRecipients] = useState<mastodon.v1.Account[]>(messageTo ?? [])
   const [recipientQuery, setRecipientQuery] = useState('')
   const recipientsRef = useRef<HTMLInputElement>(null)
   const address = isMessage ? recipients.map((a) => `@${a.acct} `).join('') : ''
@@ -290,7 +289,7 @@ export function Compose({
   useLayoutEffect(() => {
     if (replyTo) return
     // A message starts with whom it is to.
-    if (messageTo === null) {
+    if (messageTo !== undefined) {
       recipientsRef.current?.focus({ preventScroll: true })
       return
     }
@@ -327,7 +326,7 @@ export function Compose({
       : initialText
     // A warning carried over from the quoted post is the seed, not a change.
     const seedWarning = quoteOf?.spoilerText ?? ''
-    const addressed = isMessage && (!!recipientQuery.trim() || recipients.some((a) => a.id !== messageTo?.id))
+    const addressed = isMessage && (!!recipientQuery.trim() || recipients.map((a) => a.id).join() !== (messageTo ?? []).map((a) => a.id).join())
     onDraftChange?.(addressed || text !== seed || warning !== seedWarning || !!poll || attachments.length > 0 || uploading || busy)
   }, [onDraftChange, text, warning, poll, attachments.length, uploading, busy, replyTo, messageTo, isMessage, recipients, recipientQuery, initialText, quoteOf?.spoilerText])
 

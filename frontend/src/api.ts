@@ -323,6 +323,10 @@ export function lookupAccount(
   return restClient(token).v1.accounts.lookup({ acct })
 }
 
+export function getAccounts(ids: string[], token: string): Promise<mastodon.v1.Account[]> {
+  return restClient(token).v1.accounts.fetch({ id: ids })
+}
+
 // What a profile's tabs ask for: the activity tab's filters and featured
 // hashtag (`tagged`), or the media tab's `onlyMedia`.
 export interface AccountStatusesFilter {
@@ -752,12 +756,11 @@ export async function getPublicTimeline(
 async function chatPage<T>(
   path: string,
   token: string,
-  { accountIds = [], maxId, limit, continued }: { accountIds?: string[]; maxId?: string; limit?: number; continued?: boolean },
+  { accountIds = [], maxId, limit }: { accountIds?: string[]; maxId?: string; limit?: number },
 ): Promise<{ items: T[]; next: string | null }> {
   const params = new URLSearchParams(accountIds.map((id) => ['account_ids[]', id]))
   if (maxId) params.set('max_id', maxId)
   if (limit) params.set('limit', String(limit))
-  if (continued) params.set('continued', 'true')
   const res = await fetch(`${window.location.origin}${path}?${params}`, {
     headers: { Authorization: `Bearer ${token}` },
   })
@@ -789,20 +792,8 @@ export async function findChatWith(
 }
 
 /**
- * The chat that the group chat with `accountIds` goes on in, after somebody
- * was added to it: with none added, that chat itself.
- */
-export async function findContinuedChat(
-  token: string,
-  accountIds: string[],
-): Promise<mastodon.v1.Conversation | null> {
-  const { items } = await chatPage<mastodon.v1.Conversation>('/api/eunha/v1/chats', token, { accountIds, limit: 1, continued: true })
-  return items[0] ?? null
-}
-
-/**
  * The messages of the chat with exactly `accountIds`, who may include the
- * reader, and of the groups it goes on from, newest first; `next` is the `maxId` of the page before, if any.
+ * reader, newest first; `next` is the `maxId` of the page before, if any.
  */
 export function getChatMessages(token: string, accountIds: string[], maxId?: string) {
   return chatPage<mastodon.v1.Status>('/api/eunha/v1/chat_messages', token, { accountIds, maxId })

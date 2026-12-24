@@ -4,6 +4,8 @@ import { Paperclip, Reply, SendHorizontal, X } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { getCachedInstance, getDefaultPostLanguage, getInstance, postStatus, uploadMedia } from '../api.ts'
+import { getMeId } from '../me.ts'
+import { statusToTextMentions } from '@/components/compose.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { countPostCharacters } from '@/lib/post-length.ts'
@@ -12,24 +14,18 @@ import { t } from '@/i18n.tsx'
 
 const MAX_ATTACHMENTS = 4
 
-/** What is written in the box and not sent. */
-export interface MessageDraft {
-  text: string
-  attachments: mastodon.v1.MediaAttachment[]
-}
-
 /**
  * The box at the foot of a message thread, as a chat has one: write and send
  * without opening the composer.
  *
  * A message goes to whom it mentions, so each one is sent with the handles of
- * the people in the chat, `to`, in front, as a reply from the composer starts
- * — but they are not shown here, where they would only repeat the thread's
- * header, just as the bubbles leave them off. Naming anyone else in the
- * message does not send it to them. It is always a direct message, and it
- * answers `replyTo`: the newest message, unless the reader picked another with
- * a bubble's Reply. Whom that one went to makes no difference, as a group may
- * have grown since. Without `replyTo`, the message starts a conversation.
+ * the message it answers in front, as a reply from the composer starts — but
+ * they are not shown here, where they would only repeat the thread's header,
+ * just as the bubbles leave them off. Naming anyone else in the message does
+ * not send it to them: the chat stays between the people it is with. It is
+ * always a direct message, and it answers `replyTo`: the newest message,
+ * unless the reader picked another with a bubble's Reply. With `to` in its place, there is nothing to answer
+ * yet: the message starts a conversation with that account.
  *
  * What a post can carry beyond words and media — a content warning, a poll,
  * a schedule, a different audience — is left to the full composer.
@@ -38,29 +34,21 @@ export function MessageComposer({
   token,
   replyTo,
   to,
-  autoFocus,
-  draft,
-  onDraftChange,
   quoting,
   onCancelQuoting,
   onPosted,
 }: {
   token: string
   replyTo?: mastodon.v1.Status
-  // Everyone in the chat but the reader.
-  to: Pick<mastodon.v1.Account, 'id' | 'acct'>[]
-  autoFocus?: boolean
-  // What the box opens with.
-  draft?: MessageDraft
-  onDraftChange?: (draft: MessageDraft) => void
+  to?: mastodon.v1.Account
   // Set when the reader chose to answer a message other than the newest; the
   // box then says which, with a way back.
   quoting?: string
   onCancelQuoting?: () => void
   onPosted: (status: mastodon.v1.Status) => void
 }) {
-  const [text, setText] = useState(draft?.text ?? '')
-  const [attachments, setAttachments] = useState<mastodon.v1.MediaAttachment[]>(draft?.attachments ?? [])
+  const [text, setText] = useState('')
+  const [attachments, setAttachments] = useState<mastodon.v1.MediaAttachment[]>([])
   const [uploading, setUploading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [language, setLanguage] = useState<string>()
@@ -86,14 +74,15 @@ export function MessageComposer({
 
   // Starting a conversation is why the reader came, so the cursor waits here.
   useEffect(() => {
-    if (autoFocus) textareaRef.current?.focus()
-  }, [autoFocus])
+    if (to) textareaRef.current?.focus()
+  }, [to?.id])
 
-  useEffect(() => {
-    onDraftChange?.({ text, attachments })
-  }, [onDraftChange, text, attachments])
-
-  const mentions = to.map((a) => `@${a.acct} `).join('')
+  const mentions = replyTo
+    ? statusToTextMentions(replyTo, getMeId())
+    : to ? `@${to.acct} ` : ''
+  const recipients = replyTo
+    ? [replyTo.account.id, ...replyTo.mentions.map((m) => m.id)].filter((id) => id !== getMeId())
+    : to ? [to.id] : []
   const limits = getCachedInstance()?.configuration?.statuses
   const maxLength = limits?.maxCharacters ?? 500
   const length = countPostCharacters(mentions + text, '', limits?.charactersReservedPerUrl)
@@ -111,7 +100,7 @@ export function MessageComposer({
         mediaIds: attachments.map((a) => a.id),
         language,
         quoteApprovalPolicy: 'nobody',
-        onlyMention: to.map((a) => a.id),
+        onlyMention: recipients,
       })
       setText('')
       setAttachments([])

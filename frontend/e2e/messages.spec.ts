@@ -730,9 +730,9 @@ test('the Messages list moves a chat to the top when a message arrives', async (
   await expect(names.first()).toHaveAccessibleName('Delete conversation with Bob')
 })
 
-// A group takes people in with a message, as nothing else tells anyone there
-// is a group. It is the same chat afterwards, with a line saying who joined.
-test('people are added to a group with the next message', async ({ page }) => {
+// Other people are another chat: writing to more of them from a group starts
+// a conversation, and answers nothing said in the group.
+test('a chat with more people is a new conversation', async ({ page }) => {
   await signedIn(page)
   const carol = account('4', 'carol', 'Carol')
   const dave = account('5', 'dave', 'Dave')
@@ -742,16 +742,17 @@ test('people are added to a group with the next message', async ({ page }) => {
     mentions: [mention(me), mention(carol)],
   }
   const posted = {
-    ...status('2', 'welcome', 'direct', me), created_at: '2026-01-01T09:01:00.000Z', in_reply_to_id: '1',
+    ...status('2', 'welcome', 'direct', me), created_at: '2026-01-01T09:01:00.000Z',
     mentions: [mention(bob), mention(carol), mention(dave)],
   }
+  await page.route('**/api/v1/accounts?**', (r) => r.fulfill({ json: [carol, bob] }))
   await page.route('**/api/eunha/v1/chats?**', (r) => {
     const ids = new URL(r.request().url()).searchParams.getAll('account_ids[]')
     return r.fulfill({ json: ids.includes('5') ? [] : [{ id: '7', unread: false, accounts: [bob, carol], last_status: old }] })
   })
   await page.route('**/api/eunha/v1/chat_messages**', (r) => {
     const ids = new URL(r.request().url()).searchParams.getAll('account_ids[]')
-    return r.fulfill({ json: ids.includes('5') ? [posted, old] : [old] })
+    return r.fulfill({ json: ids.includes('5') ? [posted] : [old] })
   })
   for (const s of [old, posted]) {
     await page.route(`**/api/v1/statuses/${s.id}/context`, (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
@@ -764,95 +765,16 @@ test('people are added to a group with the next message', async ({ page }) => {
   })
 
   await page.goto('/@bob/1')
-  await page.getByRole('button', { name: 'Add people' }).click()
-  const to = page.getByRole('combobox', { name: 'Recipients' })
-  // Those in the group are not offered again.
-  await to.fill('carol')
-  await expect(page.getByText('No one found')).toBeVisible()
-  await to.fill('dave')
+  await page.getByRole('button', { name: 'Start a new chat with more people' }).click()
+  const composer = page.getByRole('region', { name: 'New message' })
+  await expect(composer.getByRole('button', { name: /^Remove/ })).toHaveCount(2)
+  await composer.getByRole('combobox', { name: 'Recipients' }).fill('dave')
   await page.getByRole('option', { name: /Dave/ }).click()
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(page.getByText(/^Dave will join with your next message/)).toBeVisible()
-  expect(sent).toHaveLength(0)
-
-  const box = page.getByRole('textbox', { name: 'Write a message' })
-  await box.fill('welcome')
-  await box.press('Enter')
+  await composer.getByRole('textbox', { name: 'Write a message' }).fill('welcome')
+  await composer.getByRole('button', { name: 'Send', exact: true }).click()
   await expect.poll(() => sent.length).toBe(1)
-  expect(sent[0]).toMatchObject({
-    status: '@bob @carol @dave welcome', in_reply_to_id: '1', only_mention: ['3', '4', '5'],
-  })
+  expect(sent[0]).toMatchObject({ status: '@bob @carol @dave welcome', only_mention: ['3', '4', '5'] })
+  expect(sent[0].in_reply_to_id).toBeUndefined()
   await expect(page).toHaveURL(/\/@alice\/2$/)
-  await expect(page.locator('[data-message]')).toHaveText(['just us three', 'welcome'])
-  await expect(page.getByText('You added dave')).toBeVisible()
-
-  // An answer to something from before still goes to everyone there is now.
-  await page.locator('[data-message="1"]').hover()
-  await page.getByRole('button', { name: 'Reply', exact: true }).first().click()
-  await box.fill('as you said')
-  await box.press('Enter')
-  await expect.poll(() => sent.length).toBe(2)
-  expect(sent[1]).toMatchObject({ in_reply_to_id: '1', only_mention: ['3', '4', '5'] })
-})
-
-test('a chat with one person offers nobody to add', async ({ page }) => {
-  await signedIn(page)
-  const only = { ...status('1', 'just us', 'direct', bob), mentions: [mention(me)] }
-  await page.route('**/api/v1/statuses/1/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
-  await page.route('**/api/v1/statuses/1', (r) => r.fulfill({ json: only }))
-  await page.goto('/@bob/1')
-  await expect(page.getByText('just us', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Add people' })).toHaveCount(0)
-})
-
-// What the reader is writing was for those in the group, so they are told of
-// somebody joining and go on with them themself.
-test('a group somebody else adds to says where it goes on', async ({ page }) => {
-  await signedIn(page)
-  const carol = account('4', 'carol', 'Carol')
-  const dave = account('5', 'dave', 'Dave')
-  const old = {
-    ...status('1', 'just us three', 'direct', bob), created_at: '2026-01-01T09:00:00.000Z',
-    mentions: [mention(me), mention(carol)],
-  }
-  const added = {
-    ...status('2', 'dave is here', 'direct', bob), created_at: '2026-01-01T09:01:00.000Z', in_reply_to_id: '1',
-    mentions: [mention(me), mention(carol), mention(dave)],
-  }
-  const before = { id: '7', unread: false, accounts: [bob, carol], last_status: old }
-  const after = { id: '8', unread: true, accounts: [bob, carol, dave], last_status: added }
-  let now: typeof before = before
-  await page.route('**/api/eunha/v1/chats?**', (r) => r.fulfill({ json: [now] }))
-  await page.route('**/api/eunha/v1/chats/8/read', (r) => r.fulfill({ json: {} }))
-  await page.route('**/api/eunha/v1/chat_messages**', (r) => {
-    const ids = new URL(r.request().url()).searchParams.getAll('account_ids[]')
-    return r.fulfill({ json: ids.includes('5') ? [added, old] : [old] })
-  })
-  for (const s of [old, added]) {
-    await page.route(`**/api/v1/statuses/${s.id}/context`, (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
-    await page.route(`**/api/v1/statuses/${s.id}`, (r) => r.fulfill({ json: s }))
-  }
-  const sockets: WebSocketRoute[] = []
-  await page.routeWebSocket(/\/api\/v1\/streaming/, (ws) => {
-    ws.onMessage((message) => {
-      const data = JSON.parse(String(message))
-      if (data.type === 'subscribe' && data.stream === 'direct') sockets.push(ws)
-    })
-  })
-
-  await page.goto('/@bob/1')
-  const box = page.getByRole('textbox', { name: 'Write a message' })
-  await box.fill('half a thou')
-  await expect.poll(() => sockets.length).toBeGreaterThan(0)
-  now = after
-  for (const ws of sockets) {
-    ws.send(JSON.stringify({ stream: ['direct'], event: 'conversation', payload: JSON.stringify(after) }))
-  }
-  await expect(page.getByText(/^This group now includes Dave\./)).toBeVisible()
-  await expect(box).toHaveValue('half a thou')
-  await page.getByRole('button', { name: 'Open', exact: true }).click()
-  await expect(page).toHaveURL(/\/@bob\/2$/)
-  await expect(page.locator('[data-message]')).toHaveText(['just us three', 'dave is here'])
-  await expect(page.getByText('Bob added dave')).toBeVisible()
-  await expect(box).toHaveValue('half a thou')
+  await expect(page.locator('[data-message]')).toHaveText(['welcome'])
 })

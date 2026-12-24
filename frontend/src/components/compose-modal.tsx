@@ -36,10 +36,9 @@ import { t } from '@/i18n.tsx'
 type ComposeOptions = {
   replyTo?: mastodon.v1.Status | null
   quoteOf?: mastodon.v1.Status | null
-  // Open as a message. Pass an account to address it, or `null` to open an
-  // unaddressed one — the distinction Mastodon 5.0 draws between messaging a
-  // person from their profile and starting one from the Messages page.
-  messageTo?: mastodon.v1.Account | null
+  // Open as a message, with these people in its To field: those of a chat it
+  // starts from, or nobody yet, as from the Messages page.
+  messageTo?: mastodon.v1.Account[]
   // Open a post that starts with this account's handle: Mastodon's
   // `mentionCompose`, the profile menu's Mention.
   mention?: mastodon.v1.Account
@@ -63,9 +62,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   const closeTimer = useRef<number | undefined>(undefined)
   const [replyTo, setReplyTo] = useState<mastodon.v1.Status | null>(null)
   const [quoteOf, setQuoteOf] = useState<mastodon.v1.Status | null>(null)
-  const [messageTo, setMessageTo] = useState<mastodon.v1.Account | null | undefined>(
-    undefined,
-  )
+  const [messageTo, setMessageTo] = useState<mastodon.v1.Account[] | undefined>(undefined)
   const [mention, setMention] = useState<mastodon.v1.Account | null>(null)
   // The composer decides its own mode now — picking Direct in the audience menu
   // turns a post into a message without the modal being told twice.
@@ -157,21 +154,20 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   const begin = useCallback((options?: ComposeOptions) => {
     window.clearTimeout(closeTimer.current)
     setClosing(false)
-    const nextMessage = 'messageTo' in (options ?? {}) ? (options?.messageTo ?? null) : undefined
     setDraftVersion((version) => version + 1)
     setReplyTo(options?.replyTo ?? null)
     setQuoteOf(options?.quoteOf ?? null)
-    setMessageTo(nextMessage)
+    setMessageTo(options?.messageTo)
     setMention(options?.mention ?? null)
     setOnPosted(() => options?.onPosted ?? null)
     setOpen(true)
   }, [])
 
   const start = useCallback((options?: ComposeOptions) => {
-    const nextMessage = 'messageTo' in (options ?? {}) ? (options?.messageTo ?? null) : undefined
+    const people = (accounts?: mastodon.v1.Account[]) => accounts?.map((a) => a.id).join()
     if (drafting) {
       if (replyTo?.id !== options?.replyTo?.id || quoteOf?.id !== options?.quoteOf?.id
-          || messageTo?.id !== nextMessage?.id || (messageTo === undefined) !== (nextMessage === undefined)
+          || people(messageTo) !== people(options?.messageTo)
           || mention?.id !== options?.mention?.id) {
         toast.info(t({ id: 'eunha.compose_modal.finish_or_close_your_current_draft', defaultMessage: 'Finish or close your current draft to start another.' }))
       }

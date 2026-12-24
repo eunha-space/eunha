@@ -146,7 +146,7 @@ export function KeyboardShortcuts() {
         if (member) {
           switch (key) {
             case 'n': openCompose(); return true
-            case 'm': openCompose({ messageTo: null }); return true
+            case 'm': openCompose({ messageTo: [] }); return true
             case 'i': navigate('/messages'); return true
             case '/': {
               const box = Array.from(document.querySelectorAll<HTMLInputElement>('.right-sidebar input[type="search"]'))

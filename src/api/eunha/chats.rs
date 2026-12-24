@@ -12,17 +12,6 @@
 //!  -  `GET /api/eunha/v1/chat_messages`: the messages of the chat with
 //!     exactly `account_ids[]`, newest first.
 //!
-//! A group can take more people in, and goes on as one chat. Mastodon has no
-//! group to add them to, only messages to more people, so a group is taken to
-//! go on in another chat when that one is with everyone in it and more, and
-//! they share a thread: when somebody answered it to more people. Its messages
-//! from before then come with the other chat's, and it leaves the list, unless
-//! something is said in it afterwards. A chat between two never goes on so:
-//! telling a third person is starting a group.
-//!
-//! `continued=true` with `account_ids[]` asks for the chat that one goes on
-//! in, itself if it does not.
-//!
 //! The member may be among `account_ids[]`, and makes no difference to it: a
 //! chat with nobody else is their notes to themself.
 //!
@@ -62,7 +51,6 @@ pub fn routes() -> Router {
 #[derive(Debug, Deserialize)]
 pub struct ChatParams {
     account_ids: Option<FlexIds>,
-    continued: Option<String>,
     max_id: Option<FlexId>,
     limit: Option<RubyInt>,
 }
@@ -91,48 +79,22 @@ async fn index(
     Params(params): Params<ChatParams>,
 ) -> AppResult<impl IntoResponse> {
     auth.require_scope("read:statuses")?;
-    let mut with = params
+    let with = params
         .account_ids
         .as_ref()
         .map(|ids| participants(ids, auth.account_id));
-    if params.continued.as_deref() == Some("true") {
-        with = match with {
-            Some(people) => Some(continued(&state, auth.account_id, people).await?),
-            None => None,
-        };
-    }
     let rows = sqlx::query_as!(
         ConvRow,
-        r#"WITH chats AS (
-               SELECT (array_agg(id ORDER BY last_status_id DESC NULLS LAST, id DESC))[1] AS id,
-                      bool_or(unread) AS unread,
-                      participant_account_ids,
-                      min((SELECT min(s) FROM unnest(status_ids) AS s)) AS first_status_id,
-                      max(last_status_id) AS last_status_id
-               FROM account_conversations
-               WHERE account_id = $1
-                 AND ($2::bigint[] IS NULL OR participant_account_ids = $2)
-               GROUP BY participant_account_ids
-           )
-           SELECT id AS "id!", unread AS "unread!",
-                  participant_account_ids AS "participant_account_ids!",
-                  last_status_id
-           FROM chats
-           WHERE ($3::bigint IS NULL OR last_status_id < $3)
-             -- A group that goes on in another chat is that chat.
-             AND ($2 IS NOT NULL OR NOT EXISTS (
-                 SELECT 1
-                 FROM account_conversations old
-                 JOIN account_conversations new USING (account_id, conversation_id)
-                 JOIN chats next ON next.participant_account_ids = new.participant_account_ids
-                 WHERE account_id = $1
-                   AND old.participant_account_ids = chats.participant_account_ids
-                   AND cardinality(old.participant_account_ids) > 1
-                   AND new.participant_account_ids @> old.participant_account_ids
-                   AND new.participant_account_ids <> old.participant_account_ids
-                   AND next.first_status_id > chats.last_status_id
-             ))
-           ORDER BY last_status_id DESC NULLS LAST
+        r#"SELECT (array_agg(id ORDER BY last_status_id DESC NULLS LAST, id DESC))[1] AS "id!",
+                  bool_or(unread) AS "unread!",
+                  participant_account_ids,
+                  max(last_status_id) AS last_status_id
+           FROM account_conversations
+           WHERE account_id = $1
+             AND ($2::bigint[] IS NULL OR participant_account_ids = $2)
+           GROUP BY participant_account_ids
+           HAVING $3::bigint IS NULL OR max(last_status_id) < $3
+           ORDER BY max(last_status_id) DESC NULLS LAST
            LIMIT $4"#,
         auth.account_id,
         with.as_deref(),
@@ -166,31 +128,9 @@ async fn messages(
         .unwrap_or_default();
     let limit = params.limit(40);
     let ids: Vec<i64> = sqlx::query_scalar!(
-        r#"WITH RECURSIVE parts (people, before) AS (
-               SELECT $2::bigint[], NULL::bigint
-               UNION
-               -- The groups it goes on from, until it began.
-               SELECT old.participant_account_ids,
-                      LEAST(parts.before, (
-                          SELECT min(s)
-                          FROM account_conversations c, unnest(c.status_ids) AS s
-                          WHERE c.account_id = $1 AND c.participant_account_ids = parts.people
-                      ))
-               FROM parts
-               JOIN account_conversations new
-                 ON new.account_id = $1 AND new.participant_account_ids = parts.people
-               JOIN account_conversations old
-                 ON old.account_id = $1 AND old.conversation_id = new.conversation_id
-                AND cardinality(old.participant_account_ids) > 1
-                AND new.participant_account_ids @> old.participant_account_ids
-                AND new.participant_account_ids <> old.participant_account_ids
-           )
-           SELECT DISTINCT status_id AS "status_id!"
-           FROM parts
-           JOIN account_conversations c
-             ON c.account_id = $1 AND c.participant_account_ids = parts.people,
-                unnest(c.status_ids) AS status_id
-           WHERE (parts.before IS NULL OR status_id < parts.before)
+        r#"SELECT DISTINCT status_id AS "status_id!"
+           FROM account_conversations, unnest(status_ids) AS status_id
+           WHERE account_id = $1 AND participant_account_ids = $2
              AND ($3::bigint IS NULL OR status_id < $3)
            ORDER BY 1 DESC
            LIMIT $4"#,
@@ -214,72 +154,16 @@ async fn messages(
     Ok((links, Json(statuses)))
 }
 
-/// Whom the chat with `people` is with now: they, or everyone in the chat it
-/// goes on in.
-async fn continued(state: &AppState, viewer: i64, mut people: Vec<i64>) -> AppResult<Vec<i64>> {
-    // Each has more people in it than the one before, so this ends.
-    while let Some(next) = sqlx::query_scalar!(
-        r#"SELECT new.participant_account_ids
-           FROM account_conversations old
-           JOIN account_conversations new USING (account_id, conversation_id)
-           WHERE account_id = $1
-             AND old.participant_account_ids = $2
-             AND cardinality(old.participant_account_ids) > 1
-             AND new.participant_account_ids @> old.participant_account_ids
-             AND new.participant_account_ids <> old.participant_account_ids
-             AND (SELECT min(s) FROM account_conversations c, unnest(c.status_ids) AS s
-                  WHERE c.account_id = $1
-                    AND c.participant_account_ids = new.participant_account_ids)
-               > (SELECT max(last_status_id) FROM account_conversations c
-                  WHERE c.account_id = $1 AND c.participant_account_ids = $2)
-           ORDER BY new.last_status_id DESC NULLS LAST
-           LIMIT 1"#,
-        viewer,
-        &people,
-    )
-    .fetch_optional(&state.db)
-    .await?
-    {
-        people = next;
-    }
-    Ok(people)
-}
-
-/// The member's conversations in the chat that their conversation `id` is in,
-/// with those of the groups it goes on from, which are not on the list.
-async fn conversations_of(state: &AppState, id: i64, viewer: i64) -> AppResult<Vec<i64>> {
-    let rows = sqlx::query_scalar!(
-        r#"WITH RECURSIVE parts (people) AS (
-               SELECT participant_account_ids FROM account_conversations
-               WHERE id = $1 AND account_id = $2
-               UNION
-               SELECT old.participant_account_ids
-               FROM parts
-               JOIN account_conversations new
-                 ON new.account_id = $2 AND new.participant_account_ids = parts.people
-               JOIN account_conversations old
-                 ON old.account_id = $2 AND old.conversation_id = new.conversation_id
-                AND cardinality(old.participant_account_ids) > 1
-                AND new.participant_account_ids @> old.participant_account_ids
-                AND new.participant_account_ids <> old.participant_account_ids
-               WHERE (SELECT min(s) FROM account_conversations c, unnest(c.status_ids) AS s
-                      WHERE c.account_id = $2 AND c.participant_account_ids = parts.people)
-                   > (SELECT max(last_status_id) FROM account_conversations c
-                      WHERE c.account_id = $2
-                        AND c.participant_account_ids = old.participant_account_ids)
-           )
-           SELECT c.id FROM parts
-           JOIN account_conversations c
-             ON c.account_id = $2 AND c.participant_account_ids = parts.people"#,
+/// Whom the member's conversation `id` is with.
+async fn chat_of(state: &AppState, id: i64, viewer: i64) -> AppResult<Vec<i64>> {
+    sqlx::query_scalar!(
+        "SELECT participant_account_ids FROM account_conversations WHERE id = $1 AND account_id = $2",
         id,
         viewer,
     )
-    .fetch_all(&state.db)
-    .await?;
-    if rows.is_empty() {
-        return Err(AppError::NotFound);
-    }
-    Ok(rows)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(AppError::NotFound)
 }
 
 /// `POST /api/eunha/v1/chats/:id/read`
@@ -289,12 +173,13 @@ async fn read(
     Extension(auth): Extension<AuthenticatedUser>,
 ) -> AppResult<Json<serde_json::Value>> {
     auth.require_scope("write:conversations")?;
-    let rows = conversations_of(&state, id, auth.account_id).await?;
+    let with = chat_of(&state, id, auth.account_id).await?;
     let read = sqlx::query_scalar!(
         "UPDATE account_conversations SET unread = false
-         WHERE id = ANY($1) AND unread
+         WHERE account_id = $1 AND participant_account_ids = $2 AND unread
          RETURNING id",
-        &rows,
+        auth.account_id,
+        &with,
     )
     .fetch_all(&state.db)
     .await?;
@@ -312,10 +197,12 @@ async fn remove(
     Extension(auth): Extension<AuthenticatedUser>,
 ) -> AppResult<Json<serde_json::Value>> {
     auth.require_scope("write:conversations")?;
-    let rows = conversations_of(&state, id, auth.account_id).await?;
+    let with = chat_of(&state, id, auth.account_id).await?;
     sqlx::query!(
-        "DELETE FROM account_conversations WHERE id = ANY($1)",
-        &rows
+        "DELETE FROM account_conversations
+         WHERE account_id = $1 AND participant_account_ids = $2",
+        auth.account_id,
+        &with,
     )
     .execute(&state.db)
     .await?;
