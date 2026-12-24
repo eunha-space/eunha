@@ -1396,8 +1396,9 @@ export default function Profile() {
   const [backfill, setBackfill] = useState<AsyncRefreshHeader | null>(null)
   const featured = useFeatured(account, token ?? undefined)
   const avatar = useAnimatedImage(account?.avatar, account?.avatarStatic)
-  const [viewingAvatar, setViewingAvatar] = useState(false)
+  const [viewing, setViewing] = useState<ImageKind | null>(null)
   const avatarButton = useRef<HTMLButtonElement>(null)
+  const headerButton = useRef<HTMLButtonElement>(null)
   const headerSrc = useAnimatedHeader(account?.header, account?.headerStatic)
 
   // Pins come back in one response (five at most for a local account, however
@@ -1733,10 +1734,29 @@ export default function Profile() {
           <AnimateEmoji>
           {hasCustomHeader(account.header) && (
             <div className="frame-bleed frame-bleed-top relative">
-              <img
-                src={headerSrc}
-                alt=""
-                className="h-auto max-h-80 w-full object-cover"
+              <button
+                ref={headerButton}
+                type="button"
+                className="block w-full cursor-zoom-in outline-none focus-visible:after:ring-ring focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset"
+                aria-label={t({ id: 'eunha.profile.view_header_image', defaultMessage: 'View header image' })}
+                onClick={() => setViewing('header')}
+              >
+                <img
+                  src={headerSrc}
+                  alt=""
+                  className="h-auto max-h-80 w-full object-cover"
+                />
+              </button>
+              <ImageViewer
+                images={[{
+                  id: account.id,
+                  url: account.header,
+                  description: t({ id: 'eunha.profile.header_image_of', defaultMessage: 'Header image of @{acct}' }, { acct: fullAcct(account.acct) }),
+                }]}
+                selected={viewing === 'header' ? 0 : null}
+                onSelect={() => {}}
+                onClose={() => setViewing(null)}
+                returnFocus={headerButton}
               />
             </div>
           )}
@@ -1758,7 +1778,7 @@ export default function Profile() {
                     type="button"
                     className="focus-visible:ring-ring cursor-zoom-in outline-none focus-visible:ring-2"
                     aria-label={t({ id: 'eunha.profile.view_avatar_image', defaultMessage: 'View profile picture' })}
-                    onClick={() => setViewingAvatar(true)}
+                    onClick={() => setViewing('avatar')}
                   />
                 ),
               })}
@@ -1775,9 +1795,9 @@ export default function Profile() {
                   url: account.avatar,
                   description: t({ id: 'eunha.profile.avatar_image_of', defaultMessage: 'Profile picture of @{acct}' }, { acct: fullAcct(account.acct) }),
                 }]}
-                selected={viewingAvatar ? 0 : null}
+                selected={viewing === 'avatar' ? 0 : null}
                 onSelect={() => {}}
-                onClose={() => setViewingAvatar(false)}
+                onClose={() => setViewing(null)}
                 returnFocus={avatarButton}
               />
             )}

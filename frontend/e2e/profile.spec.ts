@@ -836,13 +836,34 @@ test('tapping the profile picture shows it full size', async ({ page }) => {
   await expect(page).toHaveURL(/\/@bob$/)
 })
 
-test('the default profile picture does not open', async ({ page }) => {
+test('tapping the header image shows it full size', async ({ page }) => {
+  await page.route('**/media/bob*.svg', (route) => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="500"><rect width="1500" height="500" fill="#4b915e" /></svg>',
+  }))
   await page.route('**/api/v1/accounts/lookup**', (route) =>
-    route.fulfill({ json: { ...account, avatar: '/avatars/original/missing.png', avatar_static: '/avatars/original/missing.png' } }),
+    route.fulfill({ json: { ...account, header: '/media/bob.svg', header_static: '/media/bob-still.svg' } }),
+  )
+  await page.route('**/api/v1/accounts/2/**', (route) => route.fulfill({ json: [] }))
+
+  await page.goto('/@bob')
+  const header = page.getByRole('button', { name: 'View header image' })
+  await header.click()
+  const viewer = page.getByRole('dialog')
+  await expect(viewer.getByRole('img', { name: /^Header image of @bob/ })).toHaveAttribute('src', '/media/bob.svg')
+  await page.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+  await expect(header).toBeFocused()
+})
+
+test('the default profile picture and header do not open', async ({ page }) => {
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: { ...account, avatar: '/avatars/original/missing.png', avatar_static: '/avatars/original/missing.png', header: '/headers/original/missing.png', header_static: '/headers/original/missing.png' } }),
   )
   await page.route('**/api/v1/accounts/2/**', (route) => route.fulfill({ json: [] }))
 
   await page.goto('/@bob')
   await expect(page.getByRole('heading', { name: 'Bob' }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'View profile picture' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'View header image' })).toHaveCount(0)
 })
