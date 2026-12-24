@@ -138,16 +138,16 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
               onSize={size => setZoomed(size && { id: image.id, zoom: size })} onClose={dismiss} />
           </div>
         </div>
-        <footer className="shrink-0 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {images.length > 1 && <div className="mb-2 flex items-center justify-center gap-4">
+        {(images.length > 1 || image.description) && <footer className="flex shrink-0 flex-col gap-2 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {images.length > 1 && <div className="flex items-center justify-center gap-4">
             <Button size="sm" variant="ghost" aria-label={t({ id: 'eunha.image_viewer.previous_image', defaultMessage: 'Previous image' })} disabled={index === 0} onClick={() => change(index - 1)}><ChevronLeft /> {t({ id: 'lightbox.previous', defaultMessage: 'Previous' })}</Button>
             <span aria-live="polite" className="text-xs tabular-nums">{index + 1} / {images.length}</span>
             <Button size="sm" variant="ghost" aria-label={t({ id: 'eunha.image_viewer.next_image', defaultMessage: 'Next image' })} disabled={index === images.length - 1} onClick={() => change(index + 1)}>{t({ id: 'lightbox.next', defaultMessage: 'Next' })} <ChevronRight /></Button>
           </div>}
-          <DialogDescription className="max-h-[20dvh] overflow-auto whitespace-pre-wrap text-center text-sm">
-            {image.description || t({ id: 'eunha.image_viewer.no_image_description_provided', defaultMessage: 'No image description provided.' })}
-          </DialogDescription>
-        </footer>
+          {image.description && <DialogDescription className="max-h-[20dvh] overflow-auto whitespace-pre-wrap text-center text-sm">
+            {image.description}
+          </DialogDescription>}
+        </footer>}
       </DialogContent>
     </Dialog>
   )

@@ -107,9 +107,21 @@ test('single image handles a missing description and failed original', async ({ 
   await page.getByRole('button', { name: 'View image attachment' }).click()
   const viewer = page.getByRole('dialog')
   await expect(viewer.getByRole('alert')).toContainText('Could not load this image')
-  await expect(viewer.getByText('No image description provided.')).toBeVisible()
+  // Nothing under the picture: no caption, and no other pictures to go to.
+  await expect(viewer.locator('footer')).toHaveCount(0)
   await expect(viewer.getByRole('button', { name: 'Next image' })).toHaveCount(0)
   await expect(viewer.getByRole('link', { name: 'Open original image in a new tab' })).toHaveAttribute('href', '/media/1.svg')
+})
+
+test('a picture with no description says nothing in its place', async ({ page }) => {
+  await setup(page, { media_attachments: [image('1', null), image('2', 'A green landscape')] })
+  await page.getByRole('button', { name: 'View image attachment' }).click()
+  const viewer = page.getByRole('dialog')
+  const caption = viewer.locator('[data-slot=dialog-description]')
+  await expect(viewer.getByRole('img', { name: 'Image attachment' })).toBeVisible()
+  await expect(caption).toHaveCount(0)
+  await viewer.getByRole('button', { name: 'Next image' }).click()
+  await expect(caption).toHaveText('A green landscape')
 })
 
 test('mobile viewer fits tall images, swipes between images and supports original size', async ({ page }, testInfo) => {

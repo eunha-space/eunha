@@ -883,7 +883,6 @@
   "eunha.image_viewer.image_attachment": "첨부 이미지",
   "eunha.image_viewer.loading_image": "이미지 불러오는 중",
   "eunha.image_viewer.next_image": "다음 이미지",
-  "eunha.image_viewer.no_image_description_provided": "이미지 설명이 없습니다.",
   "eunha.image_viewer.open_original_image_in_a_new": "원본 이미지를 새 탭에서 열기",
   "eunha.image_viewer.position": "이미지 {total}개 중 {number}번째",
   "eunha.image_viewer.previous_image": "이전 이미지",
