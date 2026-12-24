@@ -860,7 +860,7 @@ async fn batch_build_relationships(
             blocking: blocks_out.contains(&target_id),
             blocked_by: blocks_in.contains(&target_id),
             muting: mute.is_some(),
-            muting_notifications: mute.is_some_and(|m| m.hide_notifications),
+            muting_notifications: follow.is_none() && mute.is_some_and(|m| m.hide_notifications),
             muting_expires_at: mute
                 .and_then(|m| m.expires_at)
                 .map(super::convert::mastodon_date),
@@ -988,7 +988,7 @@ pub(super) async fn build_relationship(
         blocking,
         blocked_by,
         muting: muting.is_some(),
-        muting_notifications: muting.is_some_and(|m| m.hide_notifications),
+        muting_notifications: follow.is_none() && muting.is_some_and(|m| m.hide_notifications),
         muting_expires_at,
         requested,
         requested_by,

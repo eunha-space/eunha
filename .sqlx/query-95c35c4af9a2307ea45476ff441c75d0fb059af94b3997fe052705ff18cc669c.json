@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT 1 FROM mutes\n           WHERE account_id = $1 AND target_account_id = $2 AND hide_notifications = true\n             AND NOT EXISTS (\n               SELECT 1 FROM follows\n               WHERE account_id = $1 AND target_account_id = $2\n             )",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "?column?",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "95c35c4af9a2307ea45476ff441c75d0fb059af94b3997fe052705ff18cc669c"
+}

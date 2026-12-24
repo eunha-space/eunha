@@ -403,11 +403,13 @@ def compare_interactions(args, findings):
             compare(verb, shape(e_body), shape(m_body), findings)
             compare_values(verb, e_body, m_body, findings)
 
-    # And the verbs that act on an account.
+    # And the verbs that act on an account. The mute comes before the follow:
+    # muting an account you follow keeps its notifications on eunha, the
+    # `mute-keeps-notifications-from-followed` divergence.
     account_verbs = [
-        ("follow", "/api/v1/accounts/{id}/follow"),
         ("mute", "/api/v1/accounts/{id}/mute"),
         ("unmute", "/api/v1/accounts/{id}/unmute"),
+        ("follow", "/api/v1/accounts/{id}/follow"),
         ("block", "/api/v1/accounts/{id}/block"),
         ("unblock", "/api/v1/accounts/{id}/unblock"),
         ("unfollow", "/api/v1/accounts/{id}/unfollow"),

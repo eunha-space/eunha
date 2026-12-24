@@ -87,6 +87,7 @@ import { useInteractionDialog } from '@/components/interaction-dialog.tsx'
 import { InfiniteScroll, ListFetching } from '@/components/infinite-scroll.tsx'
 import { RemoteHint } from '@/components/remote-hint.tsx'
 import { followRefresh } from '@/lib/follow-refresh.ts'
+import { mutedMessage } from '@/lib/mute.ts'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { EmailSubscriptionForm } from '@/components/email-subscription-form.tsx'
@@ -1567,19 +1568,16 @@ export default function Profile() {
     }
   }
 
-  // Muting is about the timeline, not about the person: eunha keeps letting a
-  // muted account mention you and react to your posts (the
-  // `mute-does-not-silence-replies-to-me` divergence), so the copy here says
-  // what the mute will and will not do rather than leaving it to be discovered.
   const toggleMute = async () => {
     if (!account || !token || !rel || relationshipBusy) return
     const muting = !rel.muting
     setRelationshipBusy(true)
     try {
-      setRel(await setMute(account.id, token, muting))
+      const relationship = await setMute(account.id, token, muting)
+      setRel(relationship)
       toast.success(
         muting
-          ? t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: account.acct })
+          ? mutedMessage(account.acct, relationship)
           : t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: account.acct }),
       )
     } catch (e) {
@@ -1971,7 +1969,9 @@ export default function Profile() {
           </div>
           {signedInOther && rel?.muting && (
             <p className="text-muted-foreground mt-2 text-xs">
-              {t({ id: 'eunha.profile.muted_their_posts_are_hidden_from_2', defaultMessage: 'Muted — their posts are hidden from your timelines. They can still mention you and react to your posts.' })}
+              {rel.mutingNotifications
+                ? t({ id: 'eunha.mute.on_with_notifications', defaultMessage: 'Muted. Their posts and reposts are hidden from your timelines, and you get no notifications from them.' })
+                : t({ id: 'eunha.mute.on', defaultMessage: 'Muted. Their posts and reposts are hidden from your timelines, but you still get notifications from them.' })}
             </p>
           )}
           {signedInOther && rel?.blocking && (

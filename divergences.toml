@@ -4114,3 +4114,27 @@ an app that starts a thread with each message should not split it."""
 evidence = "tests/integration/c2s/conversations.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "mute-keeps-notifications-from-followed"
+kind = "behaviour"
+summary = "Muting someone you follow does not mute their notifications"
+mastodon = """
+A mute hides the account's notifications too unless `notifications` is false, \
+whether or not you follow it, and deletes those it already caused."""
+eunha = """
+A mute of an account you follow is about its posts and boosts alone: they \
+leave your timelines, and its mentions, replies, likes and other \
+notifications still arrive, whatever `notifications` says. A mute of an \
+account you do not follow is Mastodon's. Which of the two holds is decided as \
+each notification is made, so following or unfollowing a muted account \
+changes it, and a relationship's `muting_notifications` is false while you \
+follow the account."""
+why = """
+Someone mutes an account they follow to quiet its posts without unfollowing \
+it; that is no reason to miss what it says to them. An account they do not \
+follow reaches them only through notifications, so there a mute that kept \
+those would do nearly nothing."""
+evidence = "tests/integration/surfaces/mute_reach.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

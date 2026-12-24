@@ -92,6 +92,7 @@ import { stripQuoteFallback } from '@/lib/content.ts'
 import { useIsDeleted } from '@/lib/deleted-posts.ts'
 import { useIsAccountHidden } from '@/lib/hidden-accounts.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
+import { mutedMessage } from '@/lib/mute.ts'
 import { boostItemState, quoteItemState } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AccountLink } from '@/components/account-hover-card.tsx'
@@ -173,10 +174,11 @@ async function loadMenuRelationships(
   }
 }
 
-/** Says that an account is muted, with the way back: its posts go at once, and
- *  the menu it was muted from goes with them. */
-function toastMuted(account: mastodon.v1.Account, token: string) {
-  toast.success(t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: account.acct }), {
+/** Says that an account is muted, and whether its notifications are too, with
+ *  the way back: its posts go at once, and the menu it was muted from goes with
+ *  them. */
+function toastMuted(account: mastodon.v1.Account, relationship: mastodon.v1.Relationship, token: string) {
+  toast.success(mutedMessage(account.acct, relationship), {
     action: {
       label: t({ id: 'eunha.status_card.undo', defaultMessage: 'Undo' }),
       onClick: () => {
@@ -216,17 +218,14 @@ function RelationshipItems({
     setRelationships((current) => ({ ...current, [relationship.id]: relationship }))
   }
 
-  // Muting is about the timeline, not the person: a muted account can still
-  // mention you and react to your posts (the
-  // `mute-does-not-silence-replies-to-me` divergence), so the toast says so,
-  // as the profile's does.
   const toggleMute = async () => {
     if (!authorRel) return
     const muting = !authorRel.muting
     setBusy(true)
     try {
-      update(await setMute(author.id, token, muting))
-      if (muting) toastMuted(author, token)
+      const relationship = await setMute(author.id, token, muting)
+      update(relationship)
+      if (muting) toastMuted(author, relationship, token)
       else toast.success(t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: author.acct }))
     } catch (e) {
       toast.error(errorMessage(e))
@@ -782,8 +781,9 @@ export function StatusCard({
   const muteAuthor = async () => {
     if (!token || isOwn) return
     try {
-      rememberRelationship(await setMute(status.account.id, token, true))
-      toastMuted(status.account, token)
+      const relationship = await setMute(status.account.id, token, true)
+      rememberRelationship(relationship)
+      toastMuted(status.account, relationship, token)
     } catch (e) {
       toast.error(errorMessage(e))
     }

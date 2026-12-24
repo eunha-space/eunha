@@ -65,6 +65,10 @@ pub async fn mute_account(
 /// Mastodon's `MuteService`: `account_id` mutes `target_id`, its
 /// notifications too when `hide_notifications`, for `duration` seconds or,
 /// at 0, until unmuted.
+///
+/// The choice about notifications is kept as it was made, and counts only
+/// while `account_id` does not follow `target_id` (the
+/// `mute-keeps-notifications-from-followed` divergence).
 pub async fn mute(
     state: &AppState,
     account_id: i64,
@@ -93,9 +97,9 @@ pub async fn mute(
     )
     .fetch_one(&state.db)
     .await?;
-    // `BlockWorker` when the notifications are muted too, `MuteWorker`
-    // otherwise.
-    if hide_notifications {
+    // `BlockWorker`, which deletes the notifications there already, when they
+    // are muted too, `MuteWorker` otherwise.
+    if hide_notifications && !follows(state, account_id, target_id).await? {
         queue_block_worker(state, account_id, target_id).await;
     } else {
         queue_mute_worker(state, account_id, target_id).await;
@@ -106,6 +110,17 @@ pub async fn mute(
         crate::jobs::push_in(state, delay, DeleteMuteWorker { mute_id }).await;
     }
     Ok(())
+}
+
+async fn follows(state: &AppState, account_id: i64, target_id: i64) -> sqlx::Result<bool> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM follows
+                              WHERE account_id = $1 AND target_account_id = $2) AS "e!""#,
+        account_id,
+        target_id,
+    )
+    .fetch_one(&state.db)
+    .await
 }
 
 /// `DeleteMuteWorker`, queued for when a timed mute expires: the mute is
@@ -185,15 +200,7 @@ pub async fn unmute(state: &AppState, account_id: i64, target_id: i64) -> AppRes
     // `MergeWorker`s into the home feed and the lists holding the account,
     // when it is followed.
     if unmuted.rows_affected() > 0 {
-        let following = sqlx::query_scalar!(
-            r#"SELECT EXISTS (SELECT 1 FROM follows
-                              WHERE account_id = $1 AND target_account_id = $2) AS "e!""#,
-            account_id,
-            target_id,
-        )
-        .fetch_one(&state.db)
-        .await?;
-        if following {
+        if follows(state, account_id, target_id).await? {
             crate::home_feed::merge_into_home_and_lists(state, target_id, account_id).await;
         }
     }
@@ -227,20 +234,10 @@ pub async fn block(state: &AppState, account_id: i64, target_id: i64) -> AppResu
     }
 
     // `handle_following_relationships`.
-    let follows = |a: i64, b: i64| async move {
-        sqlx::query_scalar!(
-            r#"SELECT EXISTS (SELECT 1 FROM follows
-                              WHERE account_id = $1 AND target_account_id = $2) AS "e!""#,
-            a,
-            b,
-        )
-        .fetch_one(&state.db)
-        .await
-    };
-    if follows(account_id, target_id).await? {
+    if follows(state, account_id, target_id).await? {
         super::unfollow(state, account_id, target_id, false).await?;
     }
-    if follows(target_id, account_id).await? {
+    if follows(state, target_id, account_id).await? {
         super::unfollow(state, target_id, account_id, false).await?;
     }
     super::reject_follow(state, target_id, account_id).await?;

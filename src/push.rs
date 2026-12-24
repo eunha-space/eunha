@@ -1105,10 +1105,16 @@ async fn notify(
 
     // `@recipient.muting_notifications?(@sender)`: a mute that hides
     // notifications drops every one from the muted account, a mention of the
-    // recipient and a favourite of their post among them.
+    // recipient and a favourite of their post among them. Not from an account
+    // the recipient follows, whose mute is about its posts and boosts alone
+    // (the `mute-keeps-notifications-from-followed` divergence).
     let notifications_hidden = sqlx::query_scalar!(
         r#"SELECT 1 FROM mutes
-           WHERE account_id = $1 AND target_account_id = $2 AND hide_notifications = true"#,
+           WHERE account_id = $1 AND target_account_id = $2 AND hide_notifications = true
+             AND NOT EXISTS (
+               SELECT 1 FROM follows
+               WHERE account_id = $1 AND target_account_id = $2
+             )"#,
         recipient_id,
         from_account_id,
     )
@@ -1125,7 +1131,7 @@ async fn notify(
     // mention is dropped when the status mentions, or replies to, an account the
     // recipient blocks, or mutes with its notifications hidden
     // (`blocks_or_mutes?` in the `:mentions` context), even though the sender
-    // is neither.
+    // is neither. As above, a mute of an account they follow hides none.
     if notification_type == "mention" && !staff_message {
         if let Some(sid) = status_id {
             let drags_in_blocked = sqlx::query_scalar!(
@@ -1146,6 +1152,10 @@ async fn notify(
                            SELECT 1 FROM mutes mu
                            WHERE mu.account_id = $1 AND mu.target_account_id = involved.account_id
                              AND mu.hide_notifications
+                             AND NOT EXISTS (
+                               SELECT 1 FROM follows f
+                               WHERE f.account_id = $1 AND f.target_account_id = involved.account_id
+                             )
                          ))
                      )"#,
                 recipient_id,
@@ -1390,7 +1400,8 @@ pub async fn notify_local(
         // The rest of `DropCondition#drop?` that applies to a type about no
         // post: the recipient unavailable, the sender's domain blocked by a
         // recipient not following them, the sender blocked, or muted with
-        // their notifications. None of these types is filterable.
+        // their notifications and not followed. None of these types is
+        // filterable.
         let dropped = sqlx::query_scalar!(
             r#"SELECT
                  NOT EXISTS (
@@ -1413,6 +1424,9 @@ pub async fn notify_local(
                  OR EXISTS (
                    SELECT 1 FROM mutes
                    WHERE account_id = $1 AND target_account_id = $2 AND hide_notifications
+                     AND NOT EXISTS (
+                       SELECT 1 FROM follows WHERE account_id = $1 AND target_account_id = $2
+                     )
                  ) AS "dropped!""#,
             recipient_id,
             from_account_id,

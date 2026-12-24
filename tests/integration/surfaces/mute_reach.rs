@@ -1,4 +1,5 @@
-//! How far a mute reaches, as Mastodon's does.
+//! How far a mute reaches: as Mastodon's does, but for the notifications of
+//! an account the viewer follows, which still arrive.
 //!
 //! `FeedManager#filter_from_home` drops every status whose author the viewer
 //! mutes, or that boosts or mentions someone they mute, and
@@ -327,10 +328,143 @@ async fn test_a_mute_still_hides_a_follow_notification() {
     );
 }
 
-/// And a post of their own I subscribed to.
+/// Those already there go too: a mute that hides notifications queues
+/// `BlockWorker`, whose `AfterBlockService` deletes them.
 #[tokio::test]
-async fn test_a_mute_still_hides_an_ordinary_post_from_notifications() {
-    let ctx = TestContext::new("mute-reach-not-ordinary").await;
+async fn test_a_mute_deletes_the_notifications_already_there() {
+    let ctx = TestContext::new("mute-reach-earlier").await;
+
+    ctx.api
+        .post_status(&ctx.bob_token, "@alice before the mute", "public")
+        .await;
+    assert_eq!(notifications_from_bob(&ctx, "mention").await, 1);
+
+    alice_mutes_bob(&ctx).await;
+    assert_eq!(notifications_from_bob(&ctx, "mention").await, 0);
+}
+
+// ── someone I follow ──────────────────────────────────────────────────────
+
+/// The `muting_notifications` of Alice's relationship to Bob.
+async fn muting_notifications(ctx: &TestContext) -> bool {
+    let body: serde_json::Value = ctx
+        .api
+        .get(
+            &format!("/api/v1/accounts/relationships?id[]={}", ctx.bob_id),
+            Some(&ctx.alice_token),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(body[0]["muting"], true, "{body}");
+    body[0]["muting_notifications"].as_bool().unwrap()
+}
+
+/// Muting an account I follow is about its posts and boosts: its mention,
+/// favourite and boost of my post still notify me, and what was there stays.
+#[tokio::test]
+async fn test_a_mute_of_someone_i_follow_keeps_their_notifications() {
+    let ctx = TestContext::new("mute-reach-followed").await;
+
+    ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
+    ctx.api
+        .post_status(&ctx.bob_token, "@alice before the mute", "public")
+        .await;
+    assert_eq!(notifications_from_bob(&ctx, "mention").await, 1);
+
+    alice_mutes_bob(&ctx).await;
+    assert_eq!(
+        notifications_from_bob(&ctx, "mention").await,
+        1,
+        "muting someone I follow deletes no notification"
+    );
+    assert!(!muting_notifications(&ctx).await);
+
+    ctx.api
+        .post_status(&ctx.bob_token, "@alice after it", "public")
+        .await;
+    let mine = ctx
+        .api
+        .post_status(&ctx.alice_token, "alice says something", "public")
+        .await;
+    for verb in ["favourite", "reblog"] {
+        let resp = ctx
+            .api
+            .post_json(
+                &format!("/api/v1/statuses/{}/{verb}", mine["id"].as_str().unwrap()),
+                Some(&ctx.bob_token),
+                &serde_json::json!({}),
+            )
+            .await;
+        assert_eq!(resp.status().as_u16(), 200);
+    }
+
+    assert_eq!(notifications_from_bob(&ctx, "mention").await, 2);
+    assert_eq!(notifications_from_bob(&ctx, "favourite").await, 1);
+    assert_eq!(notifications_from_bob(&ctx, "reblog").await, 1);
+}
+
+/// It is the follow at the time of the notification that counts, so a muted
+/// account I unfollow no longer reaches me, and does once I follow it again.
+#[tokio::test]
+async fn test_unfollowing_a_muted_account_mutes_its_notifications() {
+    let ctx = TestContext::new("mute-reach-unfollowed").await;
+
+    ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
+    alice_mutes_bob(&ctx).await;
+    let resp = ctx
+        .api
+        .post_json(
+            &format!("/api/v1/accounts/{}/unfollow", ctx.bob_id),
+            Some(&ctx.alice_token),
+            &serde_json::json!({}),
+        )
+        .await;
+    assert_eq!(resp.status().as_u16(), 200);
+    assert!(muting_notifications(&ctx).await);
+    ctx.api
+        .post_status(&ctx.bob_token, "@alice are you there?", "public")
+        .await;
+    assert_eq!(notifications_from_bob(&ctx, "mention").await, 0);
+
+    ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
+    assert!(!muting_notifications(&ctx).await);
+    ctx.api
+        .post_status(&ctx.bob_token, "@alice and now?", "public")
+        .await;
+    assert_eq!(notifications_from_bob(&ctx, "mention").await, 1);
+}
+
+/// Nor is a mention from someone else dropped for mentioning a muted account
+/// I follow.
+#[tokio::test]
+async fn test_a_mention_beside_a_muted_account_i_follow_notifies() {
+    let ctx = TestContext::new("mute-third-party-followed").await;
+    let (carol_id, carol_token) =
+        crate::helpers::seed_account_and_token(&ctx.db, &ctx.domain, "carol", "carol@example.test")
+            .await;
+    ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
+    alice_mutes_bob(&ctx).await;
+    ctx.api
+        .post_status(&carol_token, "@alice @bob both of you", "public")
+        .await;
+    let from_carol: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM notifications WHERE account_id = $1 AND from_account_id = $2",
+    )
+    .bind(ctx.alice_id.parse::<i64>().unwrap())
+    .bind(carol_id)
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    assert_eq!(from_carol, 1);
+}
+
+/// The bell on someone I follow goes on ringing: I asked for those
+/// notifications, and a mute leaves them.
+#[tokio::test]
+async fn test_a_mute_keeps_the_bell_of_someone_i_follow() {
+    let ctx = TestContext::new("mute-reach-bell").await;
 
     // Alice subscribes to Bob's posts — the "bell" — which is what produces a
     // `status` notification.
@@ -353,17 +487,10 @@ async fn test_a_mute_still_hides_an_ordinary_post_from_notifications() {
         "the bell should notify before any mute"
     );
 
-    // A mute that hides notifications queues `BlockWorker`, whose
-    // `AfterBlockService` deletes the notifications Bob already caused.
     alice_mutes_bob(&ctx).await;
-    assert_eq!(notifications_from_bob(&ctx, "status").await, 0);
     ctx.api
         .post_status(&ctx.bob_token, "bob talking to nobody", "public")
         .await;
 
-    assert_eq!(
-        notifications_from_bob(&ctx, "status").await,
-        0,
-        "a muted account's own post must not notify me"
-    );
+    assert_eq!(notifications_from_bob(&ctx, "status").await, 2);
 }

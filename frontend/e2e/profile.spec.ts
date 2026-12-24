@@ -47,9 +47,8 @@ test('a suspended account shows a tombstone instead of a profile', async ({
   await expect(page.getByRole('button', { name: 'Follow' })).toBeHidden()
 })
 
-// Muting from a profile. eunha's mute is narrower than Mastodon's — a muted
-// account can still mention you and react to your posts — so the page has to
-// say so, or the button promises something it does not do.
+// Muting from a profile. Muting someone you follow keeps their notifications,
+// which it does not for anyone else, so the page has to say which it did.
 const account = {
   id: '2',
   username: 'bob',
@@ -75,24 +74,24 @@ const account = {
   indexable: true,
 }
 
-const relationship = (muting: boolean, blocking = false) => ({
+const relationship = (muting: boolean, blocking = false, following = !blocking) => ({
   id: '2',
   // Blocking severs the follow, so a blocked account is not also followed.
-  following: !blocking,
+  following,
   showing_reblogs: true,
   notifying: false,
   followed_by: false,
   blocking,
   blocked_by: false,
   muting,
-  muting_notifications: muting,
+  muting_notifications: muting && !following,
   requested: false,
   domain_blocking: false,
   endorsed: false,
   note: '',
 })
 
-test('a profile can be muted, and says what a mute does', async ({ page }) => {
+for (const following of [true, false]) test(`a profile ${following ? 'you follow' : 'you do not follow'} can be muted, and says what the mute does`, async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
     localStorage.setItem('eunha:active-account', '1')
@@ -108,7 +107,7 @@ test('a profile can be muted, and says what a mute does', async ({ page }) => {
     route.fulfill({ json: { ...account, id: '1', username: 'alice', acct: 'alice' } }),
   )
   await page.route('**/api/v1/accounts/relationships**', (route) =>
-    route.fulfill({ json: [relationship(muted)] }),
+    route.fulfill({ json: [relationship(muted, false, following)] }),
   )
   await page.route('**/api/v1/accounts/2/statuses**', (route) =>
     route.fulfill({ json: [] }),
@@ -116,24 +115,25 @@ test('a profile can be muted, and says what a mute does', async ({ page }) => {
   await page.route('**/api/v1/accounts/2/mute', async (route) => {
     muteCalls += 1
     muted = true
-    await route.fulfill({ json: relationship(true) })
+    await route.fulfill({ json: relationship(true, false, following) })
   })
 
   await page.goto('/@bob')
-  await expect(page.getByRole('button', { name: 'Following' })).toBeVisible()
+  await expect(page.getByRole('button', { name: following ? 'Following' : 'Follow', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'More actions for @bob' }).click()
   await page.getByRole('menuitem', { name: 'Mute', exact: true }).click()
 
-  // The confirmation names the limits of the mute rather than just reporting it.
+  // The confirmation says whether notifications still come.
+  const notifications = following ? 'but you still get notifications from them' : 'and you get no notifications from them'
   await expect(
-    page.getByText(/^Muted @bob\. .*still mention you and react to your posts/),
+    page.getByText(new RegExp(`^Muted @bob\\. .*${notifications}`)),
   ).toBeVisible()
   expect(muteCalls).toBe(1)
 
   // And the profile keeps saying so, for anyone arriving later.
   await expect(
-    page.getByText(/Muted — their posts are hidden from your timelines/),
+    page.getByText(new RegExp(`^Muted\\. .*${notifications}`)),
   ).toBeVisible()
   await page.getByRole('button', { name: 'More actions for @bob' }).click()
   await expect(page.getByRole('menuitem', { name: 'Unmute', exact: true })).toBeVisible()

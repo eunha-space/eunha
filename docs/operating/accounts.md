@@ -1075,6 +1075,13 @@ and every list (`MuteWorker`); blocking it, or muting its notifications too,
 does that and also deletes its notifications, notification requests and the
 conversations it is in (`BlockWorker`).
 
+A mute hides the account's notifications too, unless the app that made it said
+otherwise, but only from a member who does not follow the account. Muting an
+account you follow is about its posts and boosts alone: its notifications still
+arrive, and those already there are kept. This is decided as each notification
+is made, so following or unfollowing a muted account changes it, and
+`muting_notifications` in the API says which holds.
+
 A mute for a while is lifted when it expires by the `DeleteMuteWorker` queued
 with it, which unmutes as above. Until that job has run the mute stands:
 nothing that reads mutes looks at `expires_at`, as nothing in Mastodon does.
