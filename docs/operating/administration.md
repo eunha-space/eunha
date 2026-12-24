@@ -997,6 +997,13 @@ Mastodon's similar-profiles source needs Elasticsearch, which Eunha does not
 have; its FASP source (`fasp`) joins the others while the `fasp` experimental
 feature is on and a provider recommends accounts (see [FASP](./fasp)).
 
+Every source but `featured` also leaves out an account with nothing to read,
+however many followers it has (`empty-accounts-not-suggested`): one without a
+public or quiet public post of its own, boosts and replies to others aside. An
+account on another server is kept if its server says it has posts, since they
+are fetched when its profile is opened. The accounts an administrator named are
+suggested whatever they have posted.
+
 Every source but `featured` suggests remote accounts as readily as local ones:
 a remote account followed by someone the member follows is a friend of a
 friend, and one enough local members follow, or whose posts they boost and

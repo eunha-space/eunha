@@ -11,7 +11,8 @@
 //! With eunha's `local_suggestions_only` setting on, the sources that pick
 //! accounts by themselves (all but `featured`, whose accounts an administrator
 //! named) suggest only local accounts (divergences.toml,
-//! `local-suggestions-only`).
+//! `local-suggestions-only`). Those sources also leave out accounts with
+//! nothing to read (`empty-accounts-not-suggested`).
 //!
 //! Mastodon: app/models/account_suggestions.rb, app/models/account_suggestions/
 //! Mastodon: app/workers/scheduler/follow_recommendations_scheduler.rb
@@ -48,6 +49,20 @@ const BASE_SCOPE: &str = r#"
     AND a.id <> $1
     AND NOT EXISTS (SELECT 1 FROM follow_recommendation_mutes r
                     WHERE r.target_account_id = a.id AND r.account_id = $1)"#;
+
+/// Whether an account's profile has something to read, as SQL over
+/// `accounts a`: a post of its own that anyone can see, boosts and replies to
+/// others aside, since a profile opens on neither. Another server's account
+/// counts by its own server's word too, as its posts are fetched when its
+/// profile is opened (divergences.toml, `empty-accounts-not-suggested`).
+const HAS_POSTS: &str = r#"(
+    EXISTS (SELECT 1 FROM statuses p
+            WHERE p.account_id = a.id AND p.deleted_at IS NULL
+              AND p.visibility IN (0, 1) AND p.reblog_of_id IS NULL
+              AND (NOT p.reply OR p.in_reply_to_account_id = a.id))
+    OR (a.domain IS NOT NULL AND EXISTS (
+            SELECT 1 FROM account_stats e
+            WHERE e.account_id = a.id AND e.statuses_count > 0)))"#;
 
 /// eunha's `local_suggestions_only`, as SQL over `accounts a`: with `$local`
 /// true, only local accounts.
@@ -137,6 +152,7 @@ async fn friends_of_friends(
              AND a.memorial = FALSE
              AND follow_recommendation_mutes.target_account_id IS NULL
              AND {local}
+             AND {HAS_POSTS}
            GROUP BY a.id, account_stats.id
            ORDER BY COUNT(*) DESC, account_stats.followers_count ASC
            LIMIT $2"#
@@ -167,6 +183,7 @@ async fn global(
                            WHERE x.account_id = g.account_id)
            AND {BASE_SCOPE}
            AND {local}
+           AND {HAS_POSTS}
          ORDER BY (s.language IS NOT DISTINCT FROM $2) DESC, g.rank DESC
          LIMIT $3"
     );
@@ -192,6 +209,7 @@ async fn fasp(state: &AppState, viewer: i64, local_only: bool) -> anyhow::Result
                          WHERE r.requesting_account_id = $1)
            AND {BASE_SCOPE}
            AND {local}
+           AND {HAS_POSTS}
          LIMIT $2"
     );
     Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))

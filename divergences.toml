@@ -3582,6 +3582,26 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "empty-accounts-not-suggested"
+kind = "behaviour"
+summary = "Follow suggestions leave out accounts with nothing to read"
+mastodon = """
+Suggests a friend of a friend, or an account a FASP recommends, whether or not \
+it has ever posted."""
+eunha = """
+Suggests only accounts with a public or quiet public post of their own, boosts \
+and replies to others aside, or, on another server, with posts by that \
+server's count. The accounts `bootstrap_timeline_accounts` names are suggested \
+whatever they have posted: an administrator named each of them."""
+why = """
+A newcomer follows from these lists before knowing anyone. Someone well followed \
+who has posted nothing adds nothing to their timeline, and an empty profile \
+makes the server look abandoned."""
+evidence = "tests/integration/c2s/server_admin/follow_recommendations.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "local-suggestions-only"
 kind = "addition"
 summary = "Let an administrator keep remote accounts out of follow suggestions"

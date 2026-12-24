@@ -53,6 +53,14 @@ async fn test_follow_recommendations() {
     ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
     ctx.api.follow(&ctx.bob_token, &carol.to_string()).await;
     let carol_id = carol.to_string();
+    // Until she has written something anyone can read, there is nothing to
+    // follow her for (`empty-accounts-not-suggested`).
+    assert!(find(&suggested(&ctx).await, &carol_id).is_none());
+    ctx.api
+        .post_status(&carol_token, "for followers", "private")
+        .await;
+    assert!(find(&suggested(&ctx).await, &carol_id).is_none());
+    ctx.api.post_status(&carol_token, "hello", "public").await;
     let found = suggested(&ctx).await;
     let carol_suggestion = find(&found, &carol_id).expect("carol is suggested");
     assert_eq!(carol_suggestion["sources"], json!(["friends_of_friends"]));
@@ -129,7 +137,6 @@ async fn test_follow_recommendations() {
     )
     .await;
     assert!(find(&suggested(&ctx).await, &dave_id).is_some());
-    let _ = carol_token;
     assert!(logs(&ctx).await.is_empty());
 }
 
@@ -147,7 +154,8 @@ async fn remote_account(ctx: &TestContext, username: &str) -> i64 {
     .await
     .unwrap();
     sqlx::query(
-        "INSERT INTO account_stats (account_id, created_at, updated_at) VALUES ($1, now(), now())",
+        "INSERT INTO account_stats (account_id, statuses_count, created_at, updated_at)
+         VALUES ($1, 1, now(), now())",
     )
     .bind(id)
     .execute(&ctx.db)
@@ -163,9 +171,10 @@ async fn remote_account(ctx: &TestContext, username: &str) -> i64 {
 #[tokio::test]
 async fn test_local_suggestions_only() {
     let ctx = TestContext::new("srv-follow-recs-local").await;
-    let (carol, _) =
+    let (carol, carol_token) =
         crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
     discoverable(&ctx, carol).await;
+    ctx.api.post_status(&carol_token, "hello", "public").await;
     let remy = remote_account(&ctx, "remy").await;
     let rita = remote_account(&ctx, "rita").await;
     let rex = remote_account(&ctx, "rex").await;
@@ -239,4 +248,50 @@ async fn test_local_suggestions_only() {
         .collect();
     assert!(!v1_ids.contains(&remy.to_string().as_str()));
     assert!(!v1_ids.contains(&rita.to_string().as_str()));
+}
+
+/// Followers do not make an empty profile worth suggesting: a remote account
+/// whose own server counts no posts is left out, and one named by the
+/// administrator is suggested whatever it has.
+#[tokio::test]
+async fn test_empty_accounts_not_suggested() {
+    let ctx = TestContext::new("srv-follow-recs-empty").await;
+    let empty = remote_account(&ctx, "empty").await;
+    let writer = remote_account(&ctx, "writer").await;
+    let named = remote_account(&ctx, "named").await;
+    for account in [empty, named] {
+        sqlx::query("UPDATE account_stats SET statuses_count = 0 WHERE account_id = $1")
+            .bind(account)
+            .execute(&ctx.db)
+            .await
+            .unwrap();
+    }
+    for account in [empty, writer] {
+        sqlx::query(
+            "INSERT INTO account_summaries (account_id, language, sensitive) VALUES ($1, 'en', false)",
+        )
+        .bind(account)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO global_follow_recommendations (account_id, rank, reason)
+             VALUES ($1, 1, ARRAY['most_followed'])",
+        )
+        .bind(account)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    }
+    crate::helpers::set_setting(
+        &ctx.db,
+        "bootstrap_timeline_accounts",
+        "named@remote.example",
+    )
+    .await;
+
+    let found = suggested(&ctx).await;
+    assert!(find(&found, &empty.to_string()).is_none());
+    assert!(find(&found, &writer.to_string()).is_some());
+    assert!(find(&found, &named.to_string()).is_some());
 }

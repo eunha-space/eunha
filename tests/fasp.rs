@@ -1036,6 +1036,16 @@ async fn test_fasp_follow_recommendations() {
             .await
             .unwrap();
     assert_eq!(discoverable, Some(true));
+    // And her server says she has posts, without which she would not be.
+    sqlx::query(
+        "INSERT INTO account_stats (account_id, statuses_count, created_at, updated_at)
+         VALUES ($1, 1, now(), now())
+         ON CONFLICT (account_id) DO UPDATE SET statuses_count = 1",
+    )
+    .bind(eve_id)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
     let suggestions: Value = ctx
         .api
         .http
