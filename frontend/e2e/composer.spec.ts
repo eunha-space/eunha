@@ -483,6 +483,10 @@ test('post menus update hashtag follows, boost preferences and mutes', async ({ 
     sageRelationship.muting = true
     return route.fulfill({ json: sageRelationship })
   })
+  await page.route('**/api/v1/accounts/3/unmute', (route) => {
+    sageRelationship.muting = false
+    return route.fulfill({ json: sageRelationship })
+  })
   await page.route('**/api/v1/accounts/3/follow', (route) => {
     expect(route.request().postDataJSON()).toMatchObject({ reblogs: false })
     sageRelationship.showing_reblogs = false
@@ -495,8 +499,11 @@ test('post menus update hashtag follows, boost preferences and mutes', async ({ 
   await expect(page.getByRole('menuitem', { name: /^Unmute reposts from @/ })).toBeVisible()
   await page.getByRole('menuitem', { name: /^Mute @/ }).click()
   await expect(page.getByText(/^Muted @.*still mention you and react to your posts/)).toBeVisible()
+  // The post is gone with its menu, so the way back is on the message.
+  await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
   await page.getByRole('button', { name: 'More', exact: true }).click()
-  await expect(page.getByRole('menuitem', { name: /^Unmute @/ })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: /^Mute @/ })).toBeVisible()
 
   await page.getByRole('menuitem', { name: 'Follow hashtags' }).hover()
   await page.getByRole('menuitem', { name: 'Follow #eunha', exact: true }).click()

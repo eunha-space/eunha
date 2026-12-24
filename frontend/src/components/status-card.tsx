@@ -173,6 +173,24 @@ async function loadMenuRelationships(
   }
 }
 
+/** Says that an account is muted, with the way back: its posts go at once, and
+ *  the menu it was muted from goes with them. */
+function toastMuted(account: mastodon.v1.Account, token: string) {
+  toast.success(t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: fullAcct(account.acct) }), {
+    action: {
+      label: t({ id: 'eunha.status_card.undo', defaultMessage: 'Undo' }),
+      onClick: () => {
+        setMute(account.id, token, false)
+          .then((relationship) => {
+            rememberRelationship(relationship)
+            toast.success(t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: fullAcct(account.acct) }))
+          })
+          .catch((e: unknown) => toast.error(errorMessage(e)))
+      },
+    },
+  })
+}
+
 // The author's and the booster's relationships, fetched when the menu opens:
 // muting is offered for the post's author, and hiding boosts for the account
 // whose boost put the post here (the author, when it is not a boost) if the
@@ -208,11 +226,8 @@ function RelationshipItems({
     setBusy(true)
     try {
       update(await setMute(author.id, token, muting))
-      toast.success(
-        muting
-          ? t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: fullAcct(author.acct) })
-          : t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: fullAcct(author.acct) }),
-      )
+      if (muting) toastMuted(author, token)
+      else toast.success(t({ id: 'eunha.profile.unmuted', defaultMessage: 'Unmuted @{acct}.' }, { acct: fullAcct(author.acct) }))
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {
@@ -764,7 +779,7 @@ export function StatusCard({
     if (!token || isOwn) return
     try {
       rememberRelationship(await setMute(status.account.id, token, true))
-      toast.success(t({ id: 'eunha.profile.muted_their_posts_are_hidden_from', defaultMessage: 'Muted @{acct}. Their posts are hidden from your timelines; they can still mention you and react to your posts.' }, { acct: fullAcct(status.account.acct) }))
+      toastMuted(status.account, token)
     } catch (e) {
       toast.error(errorMessage(e))
     }
