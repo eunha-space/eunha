@@ -519,7 +519,10 @@ test('a local handle shows no server, and is copied with it', async ({ page, con
   await page.getByRole('button', { name: 'Copy handle' }).click()
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('@bob@handles.example')
   await handle.click()
-  await expect(page.getByText('handles.example is the server that hosts')).toBeVisible()
+  await expect(page.getByText('On this server, @bob is enough')).toBeVisible()
+  await expect(page.getByText('need the whole handle, @bob@handles.example.')).toBeVisible()
+  // The comparison is for a handle that has a server in it.
+  await expect(page.getByText('A handle is like an email address')).toHaveCount(0)
 })
 
 test('a local profile has no original page to link to', async ({ page }) => {

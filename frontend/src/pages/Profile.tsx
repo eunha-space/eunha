@@ -233,9 +233,9 @@ function SortableFieldRow({
 // account from another server.
 //
 // The server's half, or the whole of a handle that shows no server, opens
-// Mastodon's explanation of what a handle is, the part of the page least like
-// anything on X. It names the server either way.
-function HandleText({ acct, isSelf }: { acct: string; isSelf: boolean }) {
+// an explanation of it, the part of the page least like anything on X. A remote
+// handle's is Mastodon's.
+function HandleText({ acct }: { acct: string }) {
   const [username, domain] = acct.split('@')
   return (
     <span className="min-w-0 wrap-anywhere">
@@ -250,32 +250,44 @@ function HandleText({ acct, isSelf }: { acct: string; isSelf: boolean }) {
         >
           @{domain || username}
         </PopoverTrigger>
-        <PopoverContent align="start" className="gap-2 p-3">
-          <HandleExplanation acct={acct} isSelf={isSelf} />
+        <PopoverContent align="start" className="gap-2 p-3 wrap-anywhere">
+          <HandleExplanation acct={acct} />
         </PopoverContent>
       </Popover>
     </span>
   )
 }
 
-// Drawn once it is open, by when the instance has said what a local account's
-// domain is.
-function HandleExplanation({ acct, isSelf }: { acct: string; isSelf: boolean }) {
-  const [username, domain] = fullAcct(acct).split('@')
+// A handle with no server in it is not like an email address, so a local one
+// says instead where the name alone is enough and what it is elsewhere. Drawn
+// once it is open, by when the instance has said what its domain is.
+function HandleExplanation({ acct }: { acct: string }) {
+  const [username, domain] = acct.split('@')
+  if (!domain) {
+    return (
+      <>
+        <PopoverTitle className="font-semibold">
+          {t({ id: 'eunha.profile.local_handle', defaultMessage: 'An account on this server' })}
+        </PopoverTitle>
+        <p>
+          {t({ id: 'eunha.profile.local_handle_here', defaultMessage: 'On this server, {handle} is enough to find or mention this account.' }, { handle: handle(acct) })}
+        </p>
+        <p>
+          {t({ id: 'eunha.profile.local_handle_elsewhere', defaultMessage: 'People on other servers need the whole handle, {handle}. The copy button copies it.' }, { handle: handle(fullAcct(acct)) })}
+        </p>
+      </>
+    )
+  }
   return (
     <>
       <PopoverTitle className="font-semibold">
         {t({ id: 'account.name.help.header', defaultMessage: 'A handle is like an email address' })}
       </PopoverTitle>
       <p>
-        {isSelf
-          ? t({ id: 'account.name.help.username_self', defaultMessage: '{username} is your username on this server. Someone on another server might have the same username.' }, { username })
-          : t({ id: 'account.name.help.username', defaultMessage: '{username} is this account’s username on their server. Someone on another server might have the same username.' }, { username })}
+        {t({ id: 'account.name.help.username', defaultMessage: '{username} is this account’s username on their server. Someone on another server might have the same username.' }, { username })}
       </p>
       <p>
-        {isSelf
-          ? t({ id: 'account.name.help.domain_self', defaultMessage: '{domain} is your server that hosts your profile and posts.' }, { domain })
-          : t({ id: 'account.name.help.domain', defaultMessage: '{domain} is the server that hosts the user’s profile and posts.' }, { domain })}
+        {t({ id: 'account.name.help.domain', defaultMessage: '{domain} is the server that hosts the user’s profile and posts.' }, { domain })}
       </p>
       <p>
         {t({ id: 'eunha.profile.handle_reach', defaultMessage: 'You can follow and talk with people whichever server they are on, just as email reaches people at any provider.' })}
@@ -1945,7 +1957,7 @@ export default function Profile() {
               )}
             </div>
             <div className="text-muted-foreground flex items-center gap-0.5 text-sm">
-              <HandleText acct={account.acct} isSelf={isSelf} />
+              <HandleText acct={account.acct} />
               <CopyHandleButton acct={account.acct} />
               {moderates && <ModerateButton account={account} />}
               {/* As Mastodon and X show it, beside the handle. Neither side

@@ -297,18 +297,19 @@ the manifest at `/manifest.json`, whose name and icons are the server's.
 The web client shows a local account's handle as `@alice` and a remote one's in
 full, `@alice@community.example`, going on to another line rather than cutting
 it short, in the text of a post too (`remote-handles`). On a profile, the
-server's half of the handle, or all of a local one, opens an explanation of
-what a handle is, and the button beside it copies the handle with its domain, a
-local account's too: that is how someone is found from another server. As in Mastodon's, the posts, media, followers and follows of
-an account on another server end by saying that some may be missing, with a link
-to its own server. The web client, mail and push use X's words, Repost, Like and
-Post, where Mastodon says Boost, Favourite and Publish, and 재게시 in Korean
-rather than 부스트 (`words-from-x`). A post's menu mutes its conversation, on
-your own posts and those that mention you, so that it notifies you no more. It
-shows Mastodon's grouped notifications the same way the server would group
-them: favourites and boosts of one post, follows, and sign-ups that arrive
-within twelve hours of each other read as one entry, even with other
-notifications between them.
+server's half of the handle, or all of a local one, opens an explanation of it:
+what a handle is, as Mastodon's says, or for a local one that the name alone is
+enough here and what the whole handle is elsewhere. The button beside it copies
+the handle with its domain, a local account's too. As in Mastodon's, the posts,
+media, followers and follows of an account on another server end by saying that
+some may be missing, with a link to its own server. The web client, mail and
+push use X's words, Repost, Like and Post, where Mastodon says Boost, Favourite
+and Publish, and 재게시 in Korean rather than 부스트 (`words-from-x`). A post's
+menu mutes its conversation, on your own posts and those that mention you, so
+that it notifies you no more. It shows Mastodon's grouped notifications the same
+way the server would group them: favourites and boosts of one post, follows, and
+sign-ups that arrive within twelve hours of each other read as one entry, even
+with other notifications between them.
 
 Explore shows the instance's [trends](./moderation#trends), so, as in
 Mastodon's web client, the sidebar shows it only while the `trends` setting is
