@@ -1312,6 +1312,7 @@ pub fn router() -> Router {
             "/api/v1/conversations/{id}/unread",
             post(conversations::mark_conversation_unread),
         )
+        .route("/api/v1/endorsements", get(accounts::get_my_endorsements))
         .layer(middleware::from_fn(require_auth));
 
     // File-upload routes carry the body limit their largest upload needs.
@@ -1409,7 +1410,6 @@ pub fn router() -> Router {
             "/api/v1/accounts/{id}/endorsements",
             get(accounts::get_endorsements),
         )
-        .route("/api/v1/endorsements", get(accounts::get_my_endorsements))
         // Collections (public read)
         .route(
             "/api/v1/accounts/{id}/collections",

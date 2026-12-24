@@ -847,9 +847,9 @@ async fn test_conversation_last_status_is_a_full_status() {
     assert_eq!(bob["statuses_count"], 1);
 }
 
-/// Without a token, or with one that was revoked, the conversations and
-/// announcement routes answer 401, as every route that needs a signed-in
-/// user does, rather than failing with a 500.
+/// Without a token, or with one that was revoked, the conversations,
+/// announcement and endorsements routes answer 401, as every route that needs
+/// a signed-in user does, rather than failing with a 500.
 #[tokio::test]
 async fn test_conversations_need_a_valid_token() {
     let ctx = TestContext::new("conv-unauth").await;
@@ -877,6 +877,12 @@ async fn test_conversations_need_a_valid_token() {
             Some(&ctx.bob_token),
             &json!({}),
         )
+        .await;
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+
+    let resp = ctx
+        .api
+        .get("/api/v1/endorsements", Some(&ctx.bob_token))
         .await;
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
 }
