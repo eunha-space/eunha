@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE account_conversations SET unread = false\n         WHERE account_id = $1 AND participant_account_ids = $2 AND unread\n         RETURNING id",
+  "query": "UPDATE account_conversations SET unread = false\n         WHERE id = ANY($1) AND unread\n         RETURNING id",
   "describe": {
     "columns": [
       {
@@ -17,7 +17,6 @@
     ],
     "parameters": {
       "Left": [
-        "Int8",
         "Int8Array"
       ]
     },
@@ -25,5 +24,5 @@
       false
     ]
   },
-  "hash": "3fb9f6429d71eb1341749abaab70b0c8cfaae5365800a182e97cd3f9f16ff3db"
+  "hash": "78a7875e41d910a2f2ee500c3be332436da6d5c2bdbf5b63d96e8193e4f75927"
 }

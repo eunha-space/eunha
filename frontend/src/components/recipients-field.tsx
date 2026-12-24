@@ -46,6 +46,7 @@ export function RecipientsField({
   onRecipientsChange,
   query,
   onQueryChange,
+  exclude,
   inputRef,
   disabled,
 }: {
@@ -54,6 +55,8 @@ export function RecipientsField({
   onRecipientsChange: (accounts: mastodon.v1.Account[]) => void
   query: string
   onQueryChange: (query: string) => void
+  /** Ids of people not to offer, such as those already in the chat. */
+  exclude?: string[]
   inputRef?: Ref<HTMLInputElement>
   disabled?: boolean
 }) {
@@ -86,6 +89,7 @@ export function RecipientsField({
   const suggestions = found.accounts.filter(
     (a) =>
       !recipients.some((r) => r.id === a.id) &&
+      !exclude?.includes(a.id) &&
       (!searching || a.acct.toLowerCase().includes(typed) || a.displayName.toLowerCase().includes(typed)),
   )
 

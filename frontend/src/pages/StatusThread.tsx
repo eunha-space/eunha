@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { useLocation, useNavigationType, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { UserPlus, X } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { useStreamingSubscription } from '../hooks/use-streaming-subscription.ts'
@@ -9,7 +10,7 @@ import { useChatChanges } from '@/lib/chat-changes.ts'
 import { markDeleted, useDeletedPosts } from '@/lib/deleted-posts.ts'
 import { followRefresh } from '@/lib/follow-refresh.ts'
 import { ListFetching } from '@/components/infinite-scroll.tsx'
-import { getChatMessages, getStatus, getStatusContextWithRefresh, markChatRead, type AsyncRefreshHeader } from '../api.ts'
+import { findContinuedChat, getChatMessages, getStatus, getStatusContextWithRefresh, markChatRead, type AsyncRefreshHeader } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
@@ -17,8 +18,9 @@ import { AnimateEmoji, EmojiText, type EmojiList } from '@/components/emoji.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { audienceKey, excerpt, MessageList, readerId } from '@/components/message-bubble.tsx'
-import { MessageComposer } from '@/components/message-composer.tsx'
+import { audienceKey, excerpt, MessageList, peopleOf, readerId } from '@/components/message-bubble.tsx'
+import { AddPeopleDialog } from '@/components/add-people-dialog.tsx'
+import { MessageComposer, type MessageDraft } from '@/components/message-composer.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { cn, errorMessage } from '@/lib/utils.ts'
@@ -97,6 +99,7 @@ export default function StatusThread() {
   const token = getToken()
   const navigationType = useNavigationType()
   const location = useLocation()
+  const navigate = useNavigate()
   const { openCompose } = useComposeModal()
 
   const [status, setStatus] = useState<mastodon.v1.Status | null>(null)
@@ -163,7 +166,9 @@ export default function StatusThread() {
   // bottom, rather than the focused post with its ancestors above and its
   // reply tree below. The thread may hold messages to other people, as when
   // somebody takes a chat to a group: those are another chat, with a row of its
-  // own in Messages, and are left out. Its posts that are not messages, such as
+  // own in Messages, and are left out. A group that took more people in has
+  // the messages from before they joined, which the server puts in
+  // (`chats.rs`). Its posts that are not messages, such as
   // a public one answered in private, go above the chat.
   const direct = status?.visibility === 'direct'
   const accountIds = direct
@@ -245,10 +250,10 @@ export default function StatusThread() {
       a.createdAt.localeCompare(b.createdAt)
     // A chat the reader took off their list has no messages to give, and a
     // link to one of them still opens its thread.
-    const found = chat?.messages.length ? chat.messages : thread
+    const found = chat?.messages.length ? chat.messages : thread.filter((m) => audienceKey(m) === audience)
     return {
       messages: byId([status, ...sent, ...found])
-        .filter((m) => m.visibility === 'direct' && audienceKey(m) === audience && !deleted.has(m.id))
+        .filter((m) => m.visibility === 'direct' && !deleted.has(m.id))
         .sort(oldestFirst),
       posts: thread.filter((m) => m.visibility !== 'direct').sort(oldestFirst),
     }
@@ -258,6 +263,57 @@ export default function StatusThread() {
   // a bubble's Reply; otherwise the newest.
   const [answeringId, setAnsweringId] = useState<string | null>(null)
   const answering = messages.find((m) => m.id === answeringId)
+
+  // Whom the box writes to: everyone in the chat, and anyone being added to it,
+  // who joins with the message.
+  const members = useMemo(() => (direct && status ? peopleOf(status) : []), [direct, status])
+  const isGroup = members.length > 1
+  const [addOpen, setAddOpen] = useState(false)
+  const [adding, setAdding] = useState<mastodon.v1.Account[]>([])
+  // A chat gone to from this one opens at its newest message.
+  const landing = useRef<string | null>(null)
+  useEffect(() => {
+    setAddOpen(false)
+    setAdding([])
+    setAnsweringId(null)
+    if (landing.current === id) setPin((n) => n + 1)
+    landing.current = null
+  }, [id])
+  // What is in the box goes along to the chat this one goes on in.
+  const draft = useRef<MessageDraft | undefined>(undefined)
+  const keepDraft = useCallback((d: MessageDraft) => {
+    draft.current = d
+  }, [])
+  const carried = useRef<{ id: string; draft?: MessageDraft } | null>(null)
+  const goTo = (next: mastodon.v1.Conversation) => {
+    const last = next.lastStatus
+    if (!token || !last) return
+    if (next.unread) markChatRead(token, next.id).catch(() => {})
+    carried.current = { id: last.id, draft: draft.current }
+    landing.current = last.id
+    navigate(`/@${last.account.acct}/${last.id}`, { replace: true })
+  }
+
+  // Somebody added people to this group, which goes on in another chat. The
+  // reader goes there themself: what they are writing was for those here.
+  const [continued, setContinued] = useState<mastodon.v1.Conversation | null>(null)
+  const [grown, setGrown] = useState(0)
+  useEffect(() => {
+    setContinued(null)
+  }, [id])
+  useEffect(() => {
+    if (!token || !accountIds || !isGroup) return
+    let cancelled = false
+    const here = new Set(accountIds.split(','))
+    findContinuedChat(token, [...here])
+      .then((next) => {
+        if (!cancelled) setContinued(next?.lastStatus && next.accounts.some((a) => !here.has(a.id)) ? next : null)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [token, accountIds, isGroup, id, changes, grown])
 
   const ready = contextDone && (chatDone || !token)
   useEffect(() => {
@@ -290,7 +346,12 @@ export default function StatusThread() {
   useChatChanges((conversation) => {
     if (chatPeople === null) return
     const people = conversation?.accounts.map((a) => a.id).sort().join(',')
-    if (conversation && people !== chatPeople) return
+    if (conversation && people !== chatPeople) {
+      // One with everyone here and more may be where this group goes on.
+      const there = new Set(conversation.accounts.map((a) => a.id))
+      if (isGroup && members.every((a) => there.has(a.id))) setGrown((n) => n + 1)
+      return
+    }
     const seen = seesNewest()
     follow.current ||= atNewest()
     setChanges((n) => n + 1)
@@ -374,7 +435,32 @@ export default function StatusThread() {
             </AnimateEmoji>
           }
           back="/messages"
-        />
+        >
+          {token && isGroup && !continued && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t({ id: 'eunha.add_people.title', defaultMessage: 'Add people' })}
+              title={t({ id: 'eunha.add_people.title', defaultMessage: 'Add people' })}
+              onClick={() => setAddOpen(true)}
+            >
+              <UserPlus />
+            </Button>
+          )}
+        </PageHeader>
+        {token && isGroup && (
+          <AddPeopleDialog
+            token={token}
+            members={[...members, ...adding].map((a) => a.id).concat(readerId() ?? [])}
+            open={addOpen}
+            onOpenChange={setAddOpen}
+            onAdd={(people) => setAdding((held) => [...held, ...people])}
+            onExisting={(existing) => {
+              toast.info(t({ id: 'eunha.add_people.existing', defaultMessage: 'You already have a chat with these people.' }))
+              goTo(existing)
+            }}
+          />
+        )}
 
         {!ready ? (
           <FeedSkeleton count={3} />
@@ -409,8 +495,48 @@ export default function StatusThread() {
           // drops its own bottom padding for it (above), so the gap under
           // the box is the same scrolled to the end as anywhere else.
           <div className="bg-background sticky bottom-(--tab-bar-height) z-20 mt-auto pt-3 pb-3">
+            {continued && (
+              <div role="status" className="bg-muted mb-2 flex items-center gap-2 rounded-lg px-3 py-2 text-sm">
+                <span className="min-w-0 flex-1">
+                  {t(
+                    { id: 'eunha.messages.continued', defaultMessage: 'This group now includes {people}. What you send here will not reach them.' },
+                    {
+                      people: continued.accounts
+                        .filter((a) => !members.some((m) => m.id === a.id))
+                        .map((a) => a.displayName || a.username)
+                        .join(', '),
+                    },
+                  )}
+                </span>
+                <Button size="sm" variant="outline" onClick={() => goTo(continued)}>
+                  {t({ id: 'eunha.messages.open_continued', defaultMessage: 'Open' })}
+                </Button>
+              </div>
+            )}
+            {adding.length > 0 && (
+              <div role="status" className="text-muted-foreground mb-2 flex items-center gap-1 text-xs">
+                <UserPlus className="size-3 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  {t(
+                    { id: 'eunha.add_people.pending', defaultMessage: '{people} will join with your next message, and will not see earlier ones.' },
+                    { people: adding.map((a) => a.displayName || a.username).join(', ') },
+                  )}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t({ id: 'eunha.add_people.cancel', defaultMessage: 'Do not add them' })}
+                  onClick={() => setAdding([])}
+                >
+                  <X />
+                </Button>
+              </div>
+            )}
             <MessageComposer
               token={token}
+              to={[...members, ...adding]}
+              draft={carried.current?.id === id ? carried.current.draft : undefined}
+              onDraftChange={keepDraft}
               replyTo={answering ?? latest}
               quoting={
                 answering
@@ -423,7 +549,14 @@ export default function StatusThread() {
               }
               onCancelQuoting={() => setAnsweringId(null)}
               onPosted={(posted) => {
+                carried.current = null
                 setAnsweringId(null)
+                // With people added, it is in the chat with them.
+                if (adding.length > 0) {
+                  landing.current = posted.id
+                  navigate(`/@${posted.account.acct}/${posted.id}`, { replace: true })
+                  return
+                }
                 setSent((held) => [...held, posted])
                 reloadAndPin()
               }}

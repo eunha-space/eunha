@@ -95,7 +95,8 @@ export default function MessageWith() {
           <div className="bg-background sticky bottom-(--tab-bar-height) z-20 mt-auto pt-3 pb-3">
             <MessageComposer
               token={token}
-              to={account}
+              to={[account]}
+              autoFocus
               onPosted={(posted) => navigate(`/@${posted.account.acct}/${posted.id}`, { replace: true })}
             />
           </div>

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT new.participant_account_ids\n           FROM account_conversations old\n           JOIN account_conversations new USING (account_id, conversation_id)\n           WHERE account_id = $1\n             AND old.participant_account_ids = $2\n             AND cardinality(old.participant_account_ids) > 1\n             AND new.participant_account_ids @> old.participant_account_ids\n             AND new.participant_account_ids <> old.participant_account_ids\n             AND (SELECT min(s) FROM account_conversations c, unnest(c.status_ids) AS s\n                  WHERE c.account_id = $1\n                    AND c.participant_account_ids = new.participant_account_ids)\n               > (SELECT max(last_status_id) FROM account_conversations c\n                  WHERE c.account_id = $1 AND c.participant_account_ids = $2)\n           ORDER BY new.last_status_id DESC NULLS LAST\n           LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "participant_account_ids",
+        "type_info": "Int8Array",
+        "origin": {
+          "Table": {
+            "table": "account_conversations",
+            "name": "participant_account_ids"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "065a56e20cceb33c0d7391a85530188714b09a5d823eac3487c5c42e94c6a4e2"
+}

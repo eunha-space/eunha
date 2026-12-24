@@ -163,6 +163,20 @@ uses Eunha's own endpoints, which gather them by whom they are with
  -  `POST /api/eunha/v1/chats/:id/read` and `DELETE /api/eunha/v1/chats/:id`
     read, or take off the list, every conversation of the chat.
 
+People can be added to a group from its header in the web client. Mastodon has
+no group to add them to, so nothing is sent until the next message, which goes
+to everyone in the group and to those added, and answers the group's newest
+message. When there is already a chat with all of them, that opens instead.
+
+A group goes on in a chat with everyone in it and more people when the two
+share a thread, whichever app or server the answer came from. It then leaves
+the list, and its messages from before the other chat began come with that
+chat's. Those added never had them, and still do not. A message sent to the
+smaller group afterwards puts it back on the list as a chat of its own. A chat
+between two never goes on this way: answering it to a third person starts a
+group. `GET /api/eunha/v1/chats?continued=true` with `account_ids[]` gives the
+chat a group goes on in, which a client with the group open uses to say so.
+
 The two lists take `limit` and `max_id`, and page by the `Link` header. A reply
 that takes a thread of messages to other people is in the chat with those
 people. Posts in the thread that are not direct messages are shown above the
