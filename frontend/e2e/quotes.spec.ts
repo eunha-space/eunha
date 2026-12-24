@@ -327,7 +327,7 @@ test('a pending quote explains itself on Learn more', async ({ page }) => {
   await homeWith(page, [status('10', bob, { quote: { state: 'pending', quoted_status: null } })])
   await expect(page.getByText('Post pending')).toBeVisible()
   await page.getByRole('button', { name: 'Learn more' }).click()
-  await expect(page.getByText(/This post is pending while we're getting the original author's approval/)).toBeVisible()
+  await expect(page.getByText(/has not approved this quote yet/)).toBeVisible()
 })
 
 test('a quote needs something said, its content warning included', async ({ page }) => {

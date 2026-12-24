@@ -1221,7 +1221,7 @@
   "eunha.push_prompt.show_steps": "방법 보기",
   "eunha.push_prompt.turn_on": "알림 켜기",
   "eunha.push_prompt.turned_on": "알림을 켰습니다",
-  "eunha.quoted_post.pending_approval": "누가 인용할 수 있는지는 원 게시물의 작성자가 정합니다. 이 인용은 작성자의 승인을 기다리고 있습니다.",
+  "eunha.quoted_post.pending_approval": "누가 인용할 수 있는지는 원 게시물의 작성자가 정하며, 아직 이 인용을 승인하지 않았습니다.",
   "eunha.reactions.chip": "{emoji}, 리액션 {count, plural, other {#개}}",
   "eunha.reactions.label": "리액션",
   "eunha.reactions.react": "리액션",

@@ -1343,7 +1343,7 @@
   "eunha.push_prompt.show_steps": "Show me how",
   "eunha.push_prompt.turn_on": "Turn on notifications",
   "eunha.push_prompt.turned_on": "Notifications are on",
-  "eunha.quoted_post.pending_approval": "The author of the original post decides who can quote it. This one is waiting for their approval.",
+  "eunha.quoted_post.pending_approval": "The author of the original post decides who can quote it, and has not approved this quote yet.",
   "eunha.reactions.chip": "{emoji}, {count, plural, one {# reaction} other {# reactions}}",
   "eunha.reactions.label": "Reactions",
   "eunha.reactions.react": "React",

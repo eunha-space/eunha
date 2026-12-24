@@ -103,7 +103,7 @@ function PendingInfo() {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-56 text-xs">
         <p>
-          {t({ id: 'eunha.quoted_post.pending_approval', defaultMessage: 'The author of the original post decides who can quote it. This one is waiting for their approval.' })}
+          {t({ id: 'eunha.quoted_post.pending_approval', defaultMessage: 'The author of the original post decides who can quote it, and has not approved this quote yet.' })}
         </p>
       </PopoverContent>
     </Popover>
