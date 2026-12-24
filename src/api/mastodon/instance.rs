@@ -125,15 +125,6 @@ fn public_domain(domain: &str) -> String {
         .collect()
 }
 
-#[cfg(test)]
-mod public_domain_tests {
-    #[test]
-    fn stars_the_middle_like_mastodon() {
-        // `'example.com'`: length 11, visible ratio 2.
-        assert_eq!(super::public_domain("example.com"), "exa****.*om");
-    }
-}
-
 // ── GET /api/v1/instance/rules ────────────────────────────────────────────
 
 /// `Rule.ordered`.
@@ -743,4 +734,13 @@ async fn fetch_contact_account(
     });
     super::accounts::apply_account_stats(state, &mut api, account.id).await;
     Some(api)
+}
+
+#[cfg(test)]
+mod public_domain_tests {
+    #[test]
+    fn stars_the_middle_like_mastodon() {
+        // `'example.com'`: length 11, visible ratio 2.
+        assert_eq!(super::public_domain("example.com"), "exa****.*om");
+    }
 }
