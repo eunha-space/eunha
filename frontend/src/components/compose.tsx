@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
+import { PostingAs } from '@/components/posting-as.tsx'
 import { QuotedPost } from '@/components/quoted-post.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
 import { useLinkCard } from '@/hooks/use-link-card.ts'
@@ -41,6 +42,7 @@ import { ComposeSchedule, scheduledTime, scheduleProblem } from '@/components/co
 import { ComposePoll, type PollDraft } from '@/components/compose-poll.tsx'
 import { countGraphemes, countPostCharacters } from '@/lib/post-length.ts'
 import { t } from '@/i18n.tsx'
+import { clearDraft, readDraft, saveDraft } from '@/lib/drafts.ts'
 import { fullAcct, handle } from '@/lib/handle.ts'
 
 const MAX_ATTACHMENTS = 4
@@ -135,7 +137,9 @@ export function Compose({
   quoteOf,
   messageTo,
   initialText = '',
+  draftKey,
   onCancelReply,
+  onCancelQuote,
   onPosted,
   onScheduled,
   onTypeChange,
@@ -151,7 +155,11 @@ export function Compose({
   messageTo?: mastodon.v1.Account[]
   // What the composer opens with, for a link that shares something here.
   initialText?: string
+  // What this browser keeps the draft under until it is sent, so that a page
+  // reloaded in the middle of it goes on with it.
+  draftKey?: string
   onCancelReply?: () => void
+  onCancelQuote?: () => void
   onPosted: (status: mastodon.v1.Status) => void
   // A post scheduled rather than published: there is no status yet.
   onScheduled?: (scheduled: mastodon.v1.ScheduledStatus) => void
@@ -164,8 +172,10 @@ export function Compose({
   onDraftInfo?: (info: DraftInfo) => void
   framed?: boolean
 }) {
-  const [text, setText] = useState(initialText)
-  const [caret, setCaret] = useState(initialText.length)
+  const [restored] = useState(() => (draftKey ? readDraft(draftKey) : null))
+  const startText = restored?.text ?? initialText
+  const [text, setText] = useState(startText)
+  const [caret, setCaret] = useState(startText.length)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   // Puts the caret in the field at `at`. The focus is given at once, while
   // the tap that opened the composer is still being handled, as a phone
@@ -184,11 +194,11 @@ export function Compose({
   // own) keeps the quote among the same followers.
   const quoteFloor = quoteOf?.visibility === 'private' ? 'private' : undefined
   const [visibility, setVisibility] = useState<mastodon.v1.StatusVisibility>(() =>
-    messageTo !== undefined
+    restored?.visibility ?? (messageTo !== undefined
       ? 'direct'
-      : morePrivate(quoteFloor, morePrivate(replyTo?.visibility, getDefaultVisibility())),
+      : morePrivate(quoteFloor, morePrivate(replyTo?.visibility, getDefaultVisibility()))),
   )
-  const audienceChosen = useRef(false)
+  const audienceChosen = useRef(!!restored?.visibility)
   // Derived, not stored — turning a message into a post is only a change of
   // visibility, and a reply stays a reply either way.
   const isMessage = !replyTo && visibility === 'direct'
@@ -196,19 +206,19 @@ export function Compose({
   // and not yet chosen. The server reads whom to send to from the text, so
   // their handles go in front of it, as in a chat; anyone named in the text
   // itself is only written about.
-  const [recipients, setRecipients] = useState<mastodon.v1.Account[]>(messageTo ?? [])
+  const [recipients, setRecipients] = useState<mastodon.v1.Account[]>(restored?.recipients ?? messageTo ?? [])
   const [recipientQuery, setRecipientQuery] = useState('')
   const recipientsRef = useRef<HTMLInputElement>(null)
   const address = isMessage ? recipients.map((a) => `@${a.acct} `).join('') : ''
   const [attachments, setAttachments] = useState<mastodon.v1.MediaAttachment[]>([])
   const [busy, setBusy] = useState(false)
   // When to publish, as a `datetime-local` value; `''` publishes now.
-  const [scheduledAt, setScheduledAt] = useState('')
+  const [scheduledAt, setScheduledAt] = useState(restored?.scheduledAt ?? '')
   const navigate = useNavigate()
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [warningOpen, setWarningOpen] = useState(false)
-  const [warning, setWarning] = useState('')
+  const [warningOpen, setWarningOpen] = useState(restored?.warning !== undefined)
+  const [warning, setWarning] = useState(restored?.warning ?? '')
   const [sensitive, setSensitive] = useState<boolean>()
   const [defaultSensitive, setDefaultSensitive] = useState(getMeAccount()?.defaultSensitive ?? false)
   // The card the post will get, shown as it is written. A post with media or
@@ -221,7 +231,7 @@ export function Compose({
   // The account's default: the composer has no choice of language
   // (`no-posting-defaults-page`).
   const [language, setLanguage] = useState('')
-  const [poll, setPoll] = useState<PollDraft>()
+  const [poll, setPoll] = useState<PollDraft | undefined>(restored?.poll)
   const limits = getCachedInstance()?.configuration?.statuses
   const postLength = countPostCharacters(address + text, warningOpen ? warning.trim() : '', limits?.charactersReservedPerUrl)
   const maxPostLength = limits?.maxCharacters ?? 500
@@ -274,7 +284,7 @@ export function Compose({
   // the user types their message after the mentions.
   useLayoutEffect(() => {
     if (!replyTo) return
-    const seed = statusToTextMentions(replyTo, getMeId())
+    const seed = restored?.text ?? statusToTextMentions(replyTo, getMeId())
     setText(seed)
     setCaret(seed.length)
     focusAt(seed.length)
@@ -295,8 +305,8 @@ export function Compose({
       recipientsRef.current?.focus({ preventScroll: true })
       return
     }
-    if (!initialText && framed && window.matchMedia?.('(pointer: coarse)').matches) return
-    focusAt(initialText.length)
+    if (!startText && framed && window.matchMedia?.('(pointer: coarse)').matches) return
+    focusAt(startText.length)
     // Once, when the composer opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -331,6 +341,40 @@ export function Compose({
     const addressed = isMessage && (!!recipientQuery.trim() || recipients.map((a) => a.id).join() !== (messageTo ?? []).map((a) => a.id).join())
     onDraftChange?.(addressed || text !== seed || warning !== seedWarning || !!poll || attachments.length > 0 || uploading || busy)
   }, [onDraftChange, text, warning, poll, attachments.length, uploading, busy, replyTo, messageTo, isMessage, recipients, recipientQuery, initialText, quoteOf?.spoilerText])
+
+  // The draft as this browser keeps it. Only what was typed: an empty draft
+  // with a warning turned on, or somebody in its To field, is quicker to make
+  // again than to come upon.
+  const sent = useRef(false)
+  useEffect(() => {
+    if (!draftKey || sent.current) return
+    const seed = replyTo ? statusToTextMentions(replyTo, getMeId()) : initialText
+    const written =
+      (!!text.trim() && text !== seed) ||
+      (warned && warning !== (quoteOf?.spoilerText ?? '')) ||
+      !!poll?.options.some((option) => option.trim())
+    if (!written) {
+      clearDraft(draftKey)
+      return
+    }
+    saveDraft(draftKey, {
+      text,
+      warning: warningOpen ? warning : undefined,
+      visibility,
+      recipients: isMessage ? recipients : undefined,
+      poll,
+      scheduledAt: scheduledAt || undefined,
+    })
+  }, [draftKey, text, warningOpen, warned, warning, visibility, isMessage, recipients, poll, scheduledAt, replyTo, initialText, quoteOf?.spoilerText])
+
+  // The quoted post's warning goes with the quote, unless it was changed.
+  const cancelQuote = () => {
+    if (quoteOf?.spoilerText && warning === quoteOf.spoilerText) {
+      setWarning('')
+      setWarningOpen(false)
+    }
+    onCancelQuote?.()
+  }
 
   const onFiles = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
@@ -418,6 +462,12 @@ export function Compose({
       recipientsRef.current?.focus()
       return
     }
+    // A warning turned on and left empty would post with none at all.
+    if (warningOpen && !warning.trim()) {
+      setError(t({ id: 'eunha.compose.warning_empty', defaultMessage: 'Write the content warning, or turn it off, before posting.' }))
+      warningRef.current?.focus()
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -465,6 +515,8 @@ export function Compose({
       } else {
         posted = await postStatus(token, params)
       }
+      sent.current = true
+      if (draftKey) clearDraft(draftKey)
       setText('')
       setWarning('')
       setWarningOpen(false)
@@ -552,6 +604,8 @@ export function Compose({
     // A column that fills whatever it is given, so the textarea below can take
     // the slack. Everything else here is its natural height.
     <CardContent className="flex flex-1 flex-col space-y-2 px-4">
+        {/* The window says it in its title bar; a page has nowhere else. */}
+        {framed && <PostingAs />}
         {replyTo && (
           <div className="text-muted-foreground flex items-center justify-between text-xs">
             <span>
@@ -568,9 +622,9 @@ export function Compose({
           <div className="space-y-1">
             <div className="text-muted-foreground flex items-center justify-between text-xs">
               <span>{t({ id: 'eunha.compose.quoting_this_post', defaultMessage: 'Quoting this post' })}</span>
-              {onCancelReply && (
-                <button className="underline" onClick={onCancelReply}>
-                  {t({ id: 'eunha.compose.cancel', defaultMessage: 'cancel' })}
+              {onCancelQuote && (
+                <button className="underline" onClick={cancelQuote}>
+                  {t({ id: 'eunha.compose.remove_quote', defaultMessage: 'Remove quote' })}
                 </button>
               )}
             </div>
@@ -622,7 +676,10 @@ export function Compose({
             aria-label={t({ id: 'collections.content_warning', defaultMessage: 'Content warning' })}
             placeholder={t({ id: 'collections.content_warning', defaultMessage: 'Content warning' })}
             value={warning}
-            onChange={(event) => setWarning(event.target.value)}
+            onChange={(event) => {
+              setWarning(event.target.value)
+              setError(null)
+            }}
           />
         )}
         <div className="relative flex flex-col">

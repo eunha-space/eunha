@@ -2,6 +2,7 @@
 // eunha's own endpoints, with PKCE.
 import { restClient } from './masto.ts'
 import { disableBrowserPush } from './lib/browser-push.ts'
+import { forgetDrafts } from './lib/drafts.ts'
 import { clearMe, loadMe, type MeAccount } from './me.ts'
 import { fetchAccountLocale, keepAccountLocale, t } from '@/i18n.tsx'
 
@@ -139,6 +140,7 @@ export async function logoutAll() {
 
 async function signOutOf(id: string | null, token: string | null) {
   if (id && token) await disableBrowserPush(id, token).catch(() => {})
+  if (id) forgetDrafts(id)
 
   // Mastodon's `logOut` signs the browser out of the server too
   // (`DELETE /auth/sign_out`), which ends the session and its token. Without

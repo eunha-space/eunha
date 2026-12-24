@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/page-header.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
+import { useConfirm } from '@/components/confirm.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
@@ -40,6 +41,7 @@ function ConversationRow({
   onRemoved: (id: string) => void
 }) {
   const [busy, setBusy] = useState(false)
+  const confirm = useConfirm()
   const last = conversation.lastStatus
   const accounts = conversation.accounts
   const lead = accounts[0]
@@ -60,6 +62,14 @@ function ConversationRow({
 
   const remove = async () => {
     if (busy) return
+    const sure = await confirm({
+      title: t({ id: 'eunha.messages.delete_title', defaultMessage: 'Delete your conversation with {name}?' }, { name }),
+      // The server takes it off the list and leaves the messages where they are.
+      description: t({ id: 'eunha.messages.delete_description', defaultMessage: 'It leaves your list only. The people in it keep their messages.' }),
+      confirm: t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' }),
+      destructive: true,
+    })
+    if (!sure) return
     setBusy(true)
     try {
       await deleteChat(token, conversation.id)

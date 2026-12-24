@@ -98,7 +98,14 @@ export function ComposeSchedule({
               type="datetime-local"
               value={draft}
               min={toLocalInput(new Date(Date.now() + MINIMUM_OFFSET_MS))}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                setDraft(event.target.value)
+                // Kept as it is picked: closing the popover any other way
+                // than with its button would drop the time, and the post
+                // would go out at once. One too soon is kept as well, and
+                // refused when the post is sent.
+                if (event.target.value) onChange(event.target.value)
+              }}
               aria-invalid={!!problem}
               data-testid="schedule-at"
             />

@@ -4,11 +4,13 @@ import { Paperclip, Reply, SendHorizontal, X } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { getCachedInstance, getDefaultPostLanguage, getInstance, postStatus, uploadMedia } from '../api.ts'
+import { getActiveAccountId } from '../auth.ts'
 import { getMeId } from '../me.ts'
 import { statusToTextMentions } from '@/components/compose.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { countPostCharacters } from '@/lib/post-length.ts'
+import { chatDraftKey, clearDraft, readDraft, saveDraft } from '@/lib/drafts.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
@@ -47,13 +49,30 @@ export function MessageComposer({
   onCancelQuoting?: () => void
   onPosted: (status: mastodon.v1.Status) => void
 }) {
-  const [text, setText] = useState('')
+  // Whom the chat is with, which is what its unsent message is kept under
+  // until the reader comes back to it.
+  const draftKey = chatDraftKey(
+    (replyTo ? [replyTo.account.id, ...replyTo.mentions.map((m) => m.id)] : to ? [to.id] : [])
+      .filter((id) => id !== getActiveAccountId()),
+  )
+  const [draftOf, setDraftOf] = useState(draftKey)
+  const [text, setText] = useState(() => readDraft(draftKey)?.text ?? '')
+  // The page of one chat can turn into another's.
+  if (draftOf !== draftKey) {
+    setDraftOf(draftKey)
+    setText(readDraft(draftKey)?.text ?? '')
+  }
   const [attachments, setAttachments] = useState<mastodon.v1.MediaAttachment[]>([])
   const [uploading, setUploading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [language, setLanguage] = useState<string>()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (text.trim()) saveDraft(draftOf, { text })
+    else clearDraft(draftOf)
+  }, [draftOf, text])
 
   useEffect(() => {
     let active = true
@@ -102,6 +121,8 @@ export function MessageComposer({
         quoteApprovalPolicy: 'nobody',
         onlyMention: recipients,
       })
+      // Before the page moves on to the chat this starts, which would find it.
+      clearDraft(draftOf)
       // Only what was sent: the field takes the next message meanwhile.
       setText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now))
       setAttachments((now) => now.filter((a) => !attachments.includes(a)))

@@ -1070,6 +1070,23 @@ since = "5.0.0-rc.3"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "drafts-outlast-the-page"
+kind = "addition"
+summary = "What is typed and not sent outlasts a reload"
+mastodon = "Keeps a draft in the page alone, so a reload or a closed tab loses it."
+eunha = """
+The browser keeps what is typed in the composer, with its warning, audience, \
+poll and time, and in a chat's box, per account and per what is being written, \
+for two weeks or until it is sent or discarded. Signing out forgets the \
+account's. Attached files are not kept."""
+why = """
+An iPhone reloads a page it has put away, and leaving a chat took its box with \
+it: either lost a message halfway through, without a word."""
+evidence = "frontend/e2e/composer.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "composer-link-card"
 kind = "addition"
 summary = "The composer previews the link card a post will get"

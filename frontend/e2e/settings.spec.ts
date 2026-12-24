@@ -126,6 +126,16 @@ test('automated post deletion saves as one form, and can be turned off', async (
   await expect.poll(() => saves.length).toBe(1)
   expect(saves[0].enabled).toBe(false)
   expect(saves[0].min_favs).toBe(3)
+
+  // Turning it on deletes posts for good, so it asks.
+  await section.getByRole('switch', { name: 'Automatically delete old posts' }).click()
+  await section.getByRole('button', { name: 'Save changes' }).click()
+  const question = page.getByRole('alertdialog', { name: 'Delete your old posts automatically?' })
+  await expect(question).toContainText('1 week')
+  expect(saves).toHaveLength(1)
+  await question.getByRole('button', { name: 'Delete automatically' }).click()
+  await expect.poll(() => saves.length).toBe(2)
+  expect(saves[1].enabled).toBe(true)
 })
 
 // `/settings`, which emails link, lists the settings pages; each opens on its

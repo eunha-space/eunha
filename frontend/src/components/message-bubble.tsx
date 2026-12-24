@@ -23,6 +23,7 @@ import { MediaAttachments } from '@/components/media-attachments.tsx'
 import { Poll } from '@/components/poll.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
 import { QuotedStatus } from '@/components/quoted-post.tsx'
+import { discardChanges, useConfirm } from '@/components/confirm.tsx'
 import { DeletePostDialog } from '@/components/delete-post-dialog.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
@@ -112,6 +113,9 @@ export function MessageBubble({
   const [editing, setEditing] = useState(false)
   const [editText, setEditText] = useState('')
   const [editSpoiler, setEditSpoiler] = useState('')
+  // What the edit started from.
+  const [editFrom, setEditFrom] = useState({ text: '', spoiler: '' })
+  const confirm = useConfirm()
   const [saving, setSaving] = useState(false)
   const [statusBefore, setStatusBefore] = useState(initial)
   if (statusBefore !== initial) {
@@ -147,10 +151,18 @@ export function MessageBubble({
       const src = await getStatusSource(status.id, token)
       setEditText(src.text)
       setEditSpoiler(src.spoilerText)
+      setEditFrom({ text: src.text, spoiler: src.spoilerText })
       setEditing(true)
     } catch (e) {
       toast.error(errorMessage(e))
     }
+  }
+
+  // Cancelling an edit asks first when there is one to lose.
+  const cancelEdit = async () => {
+    const changed = editText !== editFrom.text || editSpoiler !== editFrom.spoiler
+    if (changed && !(await confirm(discardChanges()))) return
+    setEditing(false)
   }
 
   const saveEdit = async () => {
@@ -260,7 +272,7 @@ export function MessageBubble({
           autoFocus
         />
         <div className="flex justify-end gap-2">
-          <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+          <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => void cancelEdit()}>
             {t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}
           </Button>
           <Button type="submit" size="sm" disabled={saving || (!editText.trim() && status.mediaAttachments.length === 0)}>

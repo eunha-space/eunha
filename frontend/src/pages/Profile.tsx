@@ -56,6 +56,7 @@ import { withoutMessages } from '../lib/statuses.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
 import { FollowButtonIcon, FollowButtonSpinner, FollowLabel } from '@/components/follow-button.tsx'
+import { ConfirmDialog, discardChanges } from '@/components/confirm.tsx'
 import { useConfirmUnfollow } from '@/components/confirm-unfollow.tsx'
 import { useWidthGlide } from '@/lib/motion.ts'
 import { can } from '../admin-api.ts'
@@ -396,6 +397,7 @@ function ProfileEditModal({
   const [headerChange, setHeaderChange] = useState<ImageChange>(null)
   const [avatarChange, setAvatarChange] = useState<ImageChange>(null)
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
+  const [discarding, setDiscarding] = useState(false)
   const avatarInputRef = useRef<HTMLInputElement>(null)
   const headerInputRef = useRef<HTMLInputElement>(null)
 
@@ -473,6 +475,21 @@ function ProfileEditModal({
   const removeField = (id: number) =>
     setFields((cur) => cur.filter((f) => f.id !== id))
 
+  const asRows = (rows: EditField[]) => JSON.stringify(rows.map(({ name, value }) => [name, value]))
+  const changed =
+    displayName !== initialDisplayName ||
+    note !== initialNote ||
+    asRows(fields) !== asRows(initialFields.slice(0, FIELD_MAX)) ||
+    avatarChange !== null ||
+    headerChange !== null
+  // The close button, the page behind and Escape alike: straight away when
+  // there is nothing to lose, else once the member says to.
+  const requestClose = () => {
+    if (busy) return
+    if (changed) setDiscarding(true)
+    else onCancel()
+  }
+
   const save = async () => {
     setBusy(true)
     setError(null)
@@ -544,7 +561,7 @@ function ProfileEditModal({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy) onCancel()
+        if (!open) requestClose()
       }}
     >
       <DialogContent
@@ -801,6 +818,14 @@ function ProfileEditModal({
             }}
           />
         )}
+        <ConfirmDialog
+          question={discardChanges()}
+          open={discarding}
+          onAnswer={(discard) => {
+            setDiscarding(false)
+            if (discard) onCancel()
+          }}
+        />
       </DialogContent>
     </Dialog>
   )

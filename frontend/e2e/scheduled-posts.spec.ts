@@ -67,6 +67,20 @@ test('a post scheduled from the composer is sent with its time, not published', 
   await expect(page.getByText(/^Scheduled for /)).toBeVisible()
 })
 
+// Only the button used to keep the time, and the post then went out at once.
+test('a time that was picked stays when its popover is closed', async ({ page }) => {
+  await signedIn(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await page.getByRole('textbox').fill('later')
+  await page.getByRole('button', { name: 'Schedule post' }).click()
+  await page.getByTestId('schedule-at').fill(local(new Date(Date.now() + 2 * 60 * 60 * 1000)))
+  await page.getByRole('heading', { name: 'New post' }).click()
+  await expect(page.getByTestId('schedule-at')).toHaveCount(0)
+  await expect(page.getByTestId('compose-scheduled')).toContainText('Will be posted')
+  await expect(page.getByRole('button', { name: 'Schedule', exact: true })).toBeVisible()
+})
+
 test('a scheduled post can be moved to another time or cancelled', async ({ page }) => {
   await signedIn(page)
   const soon = new Date(Date.now() + 60 * 60 * 1000)

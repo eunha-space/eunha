@@ -674,3 +674,65 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeInViewport({ ratio: 1 })
   })
 })
+
+const writing = 'What would you like to say?'
+
+test('a content warning left empty holds the post back', async ({ page }) => {
+  await signedIn(page)
+  const posted: Record<string, unknown>[] = []
+  await page.route('**/api/v1/statuses', async (route) => {
+    posted.push(route.request().postDataJSON())
+    await route.fulfill({ json: { ...privateStatus, id: '9' } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await page.getByPlaceholder(writing).fill('the ending')
+  await page.getByRole('button', { name: 'Content warning', exact: true }).click()
+  await page.getByRole('button', { name: 'Post', exact: true }).click()
+  await expect(page.getByText(/Write the content warning/)).toBeVisible()
+  expect(posted).toHaveLength(0)
+
+  await page.getByRole('textbox', { name: 'Content warning' }).fill('Spoilers')
+  await page.getByRole('button', { name: 'Post', exact: true }).click()
+  await expect.poll(() => posted).toMatchObject([{ spoiler_text: 'Spoilers' }])
+})
+
+// A phone reloads a page it has put away, and a draft has to outlast that.
+test('a draft is still there after a reload, for the audience it had', async ({ page }) => {
+  await signedIn(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await audience(page).click()
+  await page.getByRole('menuitemradio', { name: 'Followers' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByPlaceholder(writing).fill('half a thought')
+
+  await page.reload()
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await expect(page.getByPlaceholder(writing)).toHaveValue('half a thought')
+  await expect(audience(page)).toContainText('Your followers')
+
+  // Thrown away, it stays away.
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Discard and continue' }).click()
+  await expect(page.getByRole('textbox')).toHaveCount(0)
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await expect(page.getByPlaceholder(writing)).toHaveValue('')
+})
+
+test('cancelling a reply asks before its draft goes', async ({ page }) => {
+  await signedIn(page, [privateStatus])
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Reply' }).first().click()
+  await page.getByRole('textbox').fill('@sage an answer worth keeping')
+  await page.getByRole('button', { name: 'cancel', exact: true }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Resume draft' }).click()
+  await expect(page.getByRole('textbox')).toHaveValue('@sage an answer worth keeping')
+})
+
+test('the composer says which account is posting', async ({ page }) => {
+  await signedIn(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await expect(page.getByTestId('posting-as')).toContainText('@alice@')
+})

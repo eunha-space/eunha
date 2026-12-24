@@ -700,6 +700,30 @@ test('an open chat shows messages as they arrive', async ({ page }) => {
   await expect(page.locator('[data-message="32"]')).toHaveCount(0)
 })
 
+test('deleting a chat asks first', async ({ page }) => {
+  await signedIn(page)
+  await page.route('**/api/eunha/v1/chats?**', (r) =>
+    r.fulfill({ json: [{ id: '7', unread: false, accounts: [bob], last_status: status('1', 'from bob', 'direct') }] }),
+  )
+  let deleted = 0
+  await page.route('**/api/eunha/v1/chats/7', (r) => {
+    deleted++
+    return r.fulfill({ json: {} })
+  })
+  await page.goto('/messages')
+  const row = page.getByRole('button', { name: 'Delete conversation with Bob' })
+  await row.click()
+  const question = page.getByRole('alertdialog', { name: 'Delete your conversation with Bob?' })
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(question).toHaveCount(0)
+  expect(deleted).toBe(0)
+
+  await row.click()
+  await question.getByRole('button', { name: 'Delete' }).click()
+  await expect(row).toHaveCount(0)
+  expect(deleted).toBe(1)
+})
+
 test('the Messages list moves a chat to the top when a message arrives', async ({ page }) => {
   await signedIn(page)
   const carol = account('4', 'carol', 'Carol')

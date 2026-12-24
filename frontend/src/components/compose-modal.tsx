@@ -27,8 +27,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog.tsx'
+import { PostingAs } from '@/components/posting-as.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { dismiss, isDismissed } from '@/lib/dismissed.ts'
+import { clearDraft } from '@/lib/drafts.ts'
 import { cn } from '@/lib/utils.ts'
 import { mayQuote } from '@/lib/statuses.ts'
 import { t } from '@/i18n.tsx'
@@ -45,6 +47,16 @@ type ComposeOptions = {
   onPosted?: (status: mastodon.v1.Status) => void
 }
 
+// What this browser keeps the draft under: what the composer was opened for.
+// A quote that joins a draft already open leaves it where it is.
+function draftKeyOf(options?: ComposeOptions): string {
+  if (options?.replyTo) return `reply:${options.replyTo.id}`
+  if (options?.quoteOf) return `quote:${options.quoteOf.id}`
+  if (options?.messageTo) return `message:${options.messageTo.map((a) => a.id).sort().join(',')}`
+  if (options?.mention) return `mention:${options.mention.id}`
+  return 'post'
+}
+
 // Mastodon's dismissed_banners id for `CONFIRM_QUIET_QUOTE`.
 const QUIET_POST_HINT = 'quote/quiet_post_hint'
 
@@ -57,6 +69,7 @@ const ComposeModalContext = createContext<ComposeModalContextValue | null>(null)
 export function ComposeModalProvider({ children }: { children: ReactNode }) {
   const headingId = useId()
   const [draftVersion, setDraftVersion] = useState(0)
+  const [draftKey, setDraftKey] = useState('post')
   const [open, setOpen] = useState(false)
   const [dirty, setDirty] = useState(false)
   const closeTimer = useRef<number | undefined>(undefined)
@@ -155,6 +168,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     window.clearTimeout(closeTimer.current)
     setClosing(false)
     setDraftVersion((version) => version + 1)
+    setDraftKey(draftKeyOf(options))
     setReplyTo(options?.replyTo ?? null)
     setQuoteOf(options?.quoteOf ?? null)
     setMessageTo(options?.messageTo)
@@ -284,6 +298,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
               variant="destructive"
               onClick={() => {
                 setConfirmingDiscard(false)
+                clearDraft(draftKey)
                 close()
               }}
             >
@@ -319,6 +334,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
               variant="destructive"
               onClick={() => {
                 setDraftQuote(null)
+                clearDraft(draftKey)
                 if (draftQuote) begin(draftQuote)
               }}
             >
@@ -365,10 +381,10 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
             >
               <div
                 className={cn(
-                  'flex shrink-0 items-center justify-between border-b px-4 py-2',
+                  'flex shrink-0 items-center gap-3 border-b px-4 py-2',
                 )}
               >
-                <h2 id={headingId} className="text-sm font-semibold">
+                <h2 id={headingId} className="shrink-0 text-sm font-semibold">
                   {type === 'reply'
                     ? t({ id: 'status.reply', defaultMessage: 'Reply' })
                     : isMessage
@@ -377,9 +393,11 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                         ? t({ id: 'keyboard_shortcuts.quote', defaultMessage: 'Quote post' })
                         : t({ id: 'compose.post.title.new', defaultMessage: 'New post' })}
                 </h2>
+                <PostingAs className="ml-auto" />
                 <Button
                   variant="ghost"
                   size="icon"
+                  className="shrink-0"
                   aria-label={t({ id: 'lightbox.close', defaultMessage: 'Close' })}
                   onClick={requestClose}
                 >
@@ -397,7 +415,14 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                   onTypeChange={setType}
                   onDraftChange={setDirty}
                   onDraftInfo={onDraftInfo}
-                  onCancelReply={replyTo || quoteOf ? close : undefined}
+                  draftKey={draftKey}
+                  onCancelReply={requestClose}
+                  // Only the quote goes: what was written stays, as a post
+                  // of its own. With nothing written, neither does the window.
+                  onCancelQuote={() => {
+                    if (dirty || replyTo) setQuoteOf(null)
+                    else close()
+                  }}
                   onPosted={(status) => {
                     onPosted?.(status)
                     close()

@@ -6,6 +6,7 @@ import {
   updateStatusesCleanup,
   type StatusesCleanupPolicy,
 } from '../security-api.ts'
+import { useConfirm } from '@/components/confirm.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
@@ -64,6 +65,7 @@ export function StatusesCleanupSettings({ token }: { token: string }) {
   const [minFavs, setMinFavs] = useState('')
   const [minReblogs, setMinReblogs] = useState('')
   const [busy, setBusy] = useState(false)
+  const confirm = useConfirm()
 
   const load = (saved: StatusesCleanupPolicy) => {
     setPolicy(saved)
@@ -84,6 +86,19 @@ export function StatusesCleanupSettings({ token }: { token: string }) {
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
+    if (policy.enabled) {
+      const age = AGES.find(({ value }) => value === policy.min_status_age)?.label ?? ''
+      const sure = await confirm({
+        title: t({ id: 'eunha.statuses_cleanup_settings.confirm_title', defaultMessage: 'Delete your old posts automatically?' }),
+        description: t(
+          { id: 'eunha.statuses_cleanup_settings.confirm_description', defaultMessage: 'Posts older than {age} are deleted, the ones you already have included, unless an exception keeps them. Deleted posts cannot be brought back.' },
+          { age },
+        ),
+        confirm: t({ id: 'eunha.statuses_cleanup_settings.confirm', defaultMessage: 'Delete automatically' }),
+        destructive: true,
+      })
+      if (!sure) return
+    }
     setBusy(true)
     try {
       load(

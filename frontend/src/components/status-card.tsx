@@ -85,6 +85,7 @@ import { PreviewCard } from '@/components/preview-card.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useInteractionDialog, type InteractionIntent } from '@/components/interaction-dialog.tsx'
 import { DeletePostDialog } from '@/components/delete-post-dialog.tsx'
+import { discardChanges, useConfirm } from '@/components/confirm.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { stripQuoteFallback } from '@/lib/content.ts'
 import { useIsDeleted } from '@/lib/deleted-posts.ts'
@@ -476,6 +477,9 @@ export function StatusCard({
   const [editing, setEditing] = useState(false)
   const [editText, setEditText] = useState('')
   const [editSpoiler, setEditSpoiler] = useState('')
+  // What the edit started from.
+  const [editFrom, setEditFrom] = useState({ text: '', spoiler: '' })
+  const confirm = useConfirm()
   const [saving, setSaving] = useState(false)
   const [reporting, setReporting] = useState(false)
   const [confirmingBlock, setConfirmingBlock] = useState(false)
@@ -576,10 +580,18 @@ export function StatusCard({
       const src = await getStatusSource(status.id, token)
       setEditText(src.text)
       setEditSpoiler(src.spoilerText)
+      setEditFrom({ text: src.text, spoiler: src.spoilerText })
       setEditing(true)
     } catch (e) {
       toast.error(errorMessage(e))
     }
+  }
+
+  // Cancelling an edit asks first when there is one to lose.
+  const cancelEdit = async () => {
+    const changed = editText !== editFrom.text || editSpoiler !== editFrom.spoiler
+    if (changed && !(await confirm(discardChanges()))) return
+    setEditing(false)
   }
 
   const saveEdit = async () => {
@@ -1047,7 +1059,7 @@ export function StatusCard({
                   <Button size="sm" disabled={saving || (!editText.trim() && status.mediaAttachments.length === 0)} onClick={saveEdit}>
                     {t({ id: 'lists.save', defaultMessage: 'Save' })}
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                  <Button size="sm" variant="ghost" disabled={saving} onClick={() => void cancelEdit()}>
                     {t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}
                   </Button>
                 </div>
