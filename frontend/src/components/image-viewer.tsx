@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useBackDismiss } from '@/hooks/use-back-dismiss.ts'
+import { usePinchZoom, type ZoomSize } from '@/hooks/use-pinch-zoom.ts'
 import { ChevronLeft, ChevronRight, ExternalLink, Minimize, X, ZoomIn } from 'lucide-react'
 
 import { Button } from '@/components/ui/button.tsx'
@@ -13,21 +14,33 @@ export interface ViewerImage {
   description?: string | null
 }
 
-function ImageSlide({ image, original }: { image: ViewerImage; original: boolean }) {
+// `original` is the picture's own size, from its top left corner; a size is
+// what two fingers left it at. Both scroll. Null fits the screen.
+type Zoom = 'original' | ZoomSize | null
+
+function ImageSlide({ image, zoom, stage, onPinch }: {
+  image: ViewerImage
+  zoom: Zoom
+  stage: RefObject<HTMLDivElement | null>
+  onPinch: (size: ZoomSize | null) => void
+}) {
+  const picture = useRef<HTMLImageElement>(null)
+  usePinchZoom(stage, picture, onPinch)
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   return (
-    <>
+    <div className={zoom === null || failed ? 'flex size-full items-center justify-center' : zoom === 'original' ? 'w-max' : 'm-auto shrink-0'}
+      style={zoom === null || zoom === 'original' ? undefined : zoom}>
       {!loaded && !failed && (
         <Skeleton role="status" aria-label={t({ id: 'eunha.image_viewer.loading_image', defaultMessage: 'Loading image' })} className="pointer-events-none absolute aspect-[4/3] w-[min(80vw,40rem)] max-h-[70vh]" />
       )}
       {failed ? <p role="alert" className="p-6 text-center text-sm">{t({ id: 'eunha.image_viewer.could_not_load_this_image_you', defaultMessage: 'Could not load this image. You can try opening the original.' })}</p> : (
-        <img src={image.url} alt={image.description || t({ id: 'eunha.image_viewer.image_attachment', defaultMessage: 'Image attachment' })}
+        <img ref={picture} src={image.url} alt={image.description || t({ id: 'eunha.image_viewer.image_attachment', defaultMessage: 'Image attachment' })}
           draggable={false} onLoad={() => setLoaded(true)} onError={() => setFailed(true)}
-          className={original ? 'block max-w-none shrink-0' : 'block max-h-full max-w-full object-contain'}
+          className={`block origin-top-left will-change-transform ${zoom === null ? 'max-h-full max-w-full object-contain' : zoom === 'original' ? 'max-w-none' : 'size-full max-w-none'}`}
           style={{ opacity: loaded ? 1 : 0 }} />
       )}
-    </>
+    </div>
   )
 }
 
@@ -39,7 +52,7 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
   onClose: () => void
   returnFocus: RefObject<HTMLElement | null>
 }) {
-  const [originalFor, setOriginalFor] = useState<string | null>(null)
+  const [zoomed, setZoomed] = useState<{ id: string; zoom: Zoom } | null>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const stage = useRef<HTMLDivElement>(null)
   const close = useRef<HTMLButtonElement>(null)
@@ -53,7 +66,7 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
       event.stopPropagation()
       const next = selected + (event.key === 'ArrowRight' ? 1 : -1)
       if (next < 0 || next >= images.length) return
-      setOriginalFor(null)
+      setZoomed(null)
       stage.current?.scrollTo(0, 0)
       onSelect(next)
     }
@@ -61,13 +74,13 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
     return () => document.removeEventListener('keydown', navigate, true)
   }, [selected, images.length, onSelect])
   // A back swipe closes the viewer, not the page under it.
-  useBackDismiss(selected !== null, () => { setOriginalFor(null); onClose() })
+  useBackDismiss(selected !== null, () => { setZoomed(null); onClose() })
   if (!image) return null
-  const original = originalFor === image.id
-  const dismiss = () => { setOriginalFor(null); onClose() }
+  const zoom = zoomed?.id === image.id ? zoomed.zoom : null
+  const dismiss = () => { setZoomed(null); onClose() }
   const change = (next: number) => {
     if (next < 0 || next >= images.length) return
-    setOriginalFor(null)
+    setZoomed(null)
     if (stage.current) stage.current.scrollTo(0, 0)
     onSelect(next)
   }
@@ -85,11 +98,11 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
           </DialogTitle>
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="icon"
-              aria-label={original ? t({ id: 'eunha.image_viewer.fit_image_to_screen', defaultMessage: 'Fit image to screen' }) : t({ id: 'eunha.image_viewer.view_image_at_original_size', defaultMessage: 'View image at original size' })}
+              aria-label={zoom ? t({ id: 'eunha.image_viewer.fit_image_to_screen', defaultMessage: 'Fit image to screen' }) : t({ id: 'eunha.image_viewer.view_image_at_original_size', defaultMessage: 'View image at original size' })}
               onClick={() => {
-                setOriginalFor(original ? null : image.id)
+                setZoomed(zoom ? null : { id: image.id, zoom: 'original' })
                 stage.current?.scrollTo(0, 0)
-              }}>{original ? <Minimize /> : <ZoomIn />}</Button>
+              }}>{zoom ? <Minimize /> : <ZoomIn />}</Button>
             <Button variant="ghost" size="icon"
               aria-label={t({ id: 'eunha.image_viewer.open_original_image_in_a_new', defaultMessage: 'Open original image in a new tab' })}
               render={<a href={image.url} target="_blank" rel="noopener noreferrer" />}><ExternalLink /></Button>
@@ -97,7 +110,9 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
           </div>
         </header>
         <div className="relative min-h-0 flex-1">
-          <div ref={stage} className={`absolute inset-0 overflow-auto overscroll-contain ${original ? '' : 'flex items-center justify-center p-2 sm:p-4'}`}
+          {/* The browser never zooms the page from here: two fingers zoom the
+              picture (`usePinchZoom`), and one scrolls it once it is zoomed. */}
+          <div ref={stage} className={`absolute inset-0 overscroll-contain ${zoom ? 'touch-pan-x touch-pan-y overflow-auto' : 'touch-none overflow-hidden'} ${zoom === 'original' ? '' : 'flex p-2 sm:p-4'}`}
             onClick={event => {
               // The picture fills the screen, so the space around it stands in for a backdrop.
               if (!(event.target instanceof HTMLImageElement)) dismiss()
@@ -111,11 +126,12 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
               const point = event.changedTouches[0]
               const start = touch.current
               touch.current = null
-              if (original || !point || !start) return
+              if (zoom || !point || !start) return
               const dx = point.clientX - start.x
               if (Math.abs(dx) > 60 && Math.abs(point.clientY - start.y) < Math.abs(dx) / 2) change(index + (dx < 0 ? 1 : -1))
             }}>
-            <ImageSlide key={image.id} image={image} original={original} />
+            <ImageSlide key={image.id} image={image} zoom={zoom} stage={stage}
+              onPinch={size => setZoomed(size && { id: image.id, zoom: size })} />
           </div>
         </div>
         <footer className="shrink-0 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

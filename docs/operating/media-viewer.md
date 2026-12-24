@@ -10,9 +10,14 @@ For posts with several images, use **Previous** and **Next**, the left and right
 arrow keys, or swipe horizontally on a phone. Video, animated video and audio
 attachments retain their inline players and are not included in the image
 sequence. **View image at original size** shows the full-resolution image in a
-scrollable area; **Fit image to screen** returns to the fitted view. Swiping
-between images is disabled while viewing original size so scrolling can pan the
-picture.
+scrollable area; **Fit image to screen** returns to the fitted view.
+
+On a touch screen, two fingers zoom the picture around the point between them,
+up to four times its fitted size, or to its original size where that is larger.
+One finger then moves it around. Pinching it back to its fitted size, or **Fit
+image to screen**, returns to the fitted view. Swiping between images is
+disabled while the picture is zoomed or at its original size, so that scrolling
+can pan it.
 
 Close the viewer with its close button, Escape, or by clicking anywhere around
 the picture; clicking the picture itself keeps it open. The viewer always uses
