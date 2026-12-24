@@ -4124,9 +4124,10 @@ A mute hides the account's notifications too unless `notifications` is false, \
 whether or not you follow it, and deletes those it already caused."""
 eunha = """
 A mute of an account you follow is about its posts and boosts alone: they \
-leave your timelines, and its mentions, replies, likes and other \
-notifications still arrive, whatever `notifications` says. A mute of an \
-account you do not follow is Mastodon's. Which of the two holds is decided as \
+leave your timelines, and those of its posts you asked to be notified of no \
+longer notify you, but its mentions, replies, likes and other notifications \
+still arrive, whatever `notifications` says. A mute of an account you do not \
+follow is Mastodon's. Which of the two holds is decided as \
 each notification is made, so following or unfollowing a muted account \
 changes it, and a relationship's `muting_notifications` is false while you \
 follow the account."""

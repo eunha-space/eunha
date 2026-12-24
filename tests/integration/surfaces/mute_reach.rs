@@ -460,10 +460,10 @@ async fn test_a_mention_beside_a_muted_account_i_follow_notifies() {
     assert_eq!(from_carol, 1);
 }
 
-/// The bell on someone I follow goes on ringing: I asked for those
-/// notifications, and a mute leaves them.
+/// The bell on someone I follow says that they posted, so a mute silences it
+/// with their posts. What it said before stays.
 #[tokio::test]
-async fn test_a_mute_keeps_the_bell_of_someone_i_follow() {
+async fn test_a_mute_silences_the_bell_of_someone_i_follow() {
     let ctx = TestContext::new("mute-reach-bell").await;
 
     // Alice subscribes to Bob's posts — the "bell" — which is what produces a
@@ -492,5 +492,9 @@ async fn test_a_mute_keeps_the_bell_of_someone_i_follow() {
         .post_status(&ctx.bob_token, "bob talking to nobody", "public")
         .await;
 
-    assert_eq!(notifications_from_bob(&ctx, "status").await, 2);
+    assert_eq!(
+        notifications_from_bob(&ctx, "status").await,
+        1,
+        "a muted account's ordinary post must not notify me"
+    );
 }

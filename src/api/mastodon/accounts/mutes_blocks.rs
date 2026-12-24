@@ -199,10 +199,8 @@ pub async fn unmute(state: &AppState, account_id: i64, target_id: i64) -> AppRes
     .await?;
     // `MergeWorker`s into the home feed and the lists holding the account,
     // when it is followed.
-    if unmuted.rows_affected() > 0 {
-        if follows(state, account_id, target_id).await? {
-            crate::home_feed::merge_into_home_and_lists(state, target_id, account_id).await;
-        }
+    if unmuted.rows_affected() > 0 && follows(state, account_id, target_id).await? {
+        crate::home_feed::merge_into_home_and_lists(state, target_id, account_id).await;
     }
     Ok(())
 }

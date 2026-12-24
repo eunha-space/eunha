@@ -498,7 +498,7 @@ test('post menus update hashtag follows, boost preferences and mutes', async ({ 
   await page.getByRole('menuitem', { name: /^Mute reposts from @/ }).click()
   await expect(page.getByRole('menuitem', { name: /^Unmute reposts from @/ })).toBeVisible()
   await page.getByRole('menuitem', { name: /^Mute @/ }).click()
-  await expect(page.getByText(/^Muted @.*still mention you and react to your posts/)).toBeVisible()
+  await expect(page.getByText(/^Muted @.*but you still get notifications from them/)).toBeVisible()
   // The post is gone with its menu, so the way back is on the message.
   await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
