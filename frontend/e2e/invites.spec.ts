@@ -84,6 +84,7 @@ test('personal invites retain revoked history and distinguish fully used links',
   await page.getByText('Manage links', { exact: false }).click()
   await expect(page.getByRole('button', { name: 'Revoke invite' })).toHaveCount(1)
   await page.getByRole('button', { name: 'Revoke invite' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Revoke' }).click()
   await page.getByRole('button', { name: 'Expired', exact: true }).click()
   await expect(page.getByLabel('Invite link', { exact: true })).toHaveCount(1)
   await page.getByRole('button', { name: 'Fully used', exact: true }).click()

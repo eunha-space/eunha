@@ -1,3 +1,4 @@
+import { EmptyNote } from '@/components/page-notes.tsx'
 import { PageHeader, PageTabs } from '@/components/page-header.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
@@ -52,7 +53,7 @@ function Pane<T>({
       {feed.items === null && !feed.error && skeleton}
       {!!feed.items?.length && children(feed.items)}
       {feed.items?.length === 0 && (
-        <p className="text-muted-foreground text-sm">{empty}</p>
+        <EmptyNote>{empty}</EmptyNote>
       )}
       <InfiniteScroll
         onLoadMore={feed.loadMore}

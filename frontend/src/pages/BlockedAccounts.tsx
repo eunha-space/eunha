@@ -4,14 +4,14 @@ import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
 import { getBlocks, getMutes, setBlock, setMute } from '../api.ts'
-import { beginLogin, getToken } from '../auth.ts'
+import { getToken } from '../auth.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
+import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader, PageTabs } from '@/components/page-header.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { Card, CardContent } from '@/components/ui/card.tsx'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -53,14 +53,9 @@ export default function BlockedAccounts() {
     return (
       <div className="page-frame">
         <TopBar />
-        <Card>
-          <CardContent className="space-y-3 py-6 text-center">
-            <p className="text-muted-foreground text-sm">
-              {t({ id: 'eunha.blocked_accounts.sign_in_to_see_the_accounts', defaultMessage: 'Sign in to see the accounts you have blocked or muted.' })}
-            </p>
-            <Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>
-          </CardContent>
-        </Card>
+        <SignInNote>
+          {t({ id: 'eunha.blocked_accounts.sign_in_to_see_the_accounts', defaultMessage: 'Sign in to see the accounts you have blocked or muted.' })}
+        </SignInNote>
       </div>
     )
   }
@@ -100,9 +95,9 @@ export default function BlockedAccounts() {
           />
         ))}
         {accounts?.length === 0 && (
-          <p className="text-muted-foreground text-sm">
+          <EmptyNote>
             {muted ? t({ id: 'eunha.blocked_accounts.you_have_not_muted_anyone', defaultMessage: 'You have not muted anyone.' }) : t({ id: 'eunha.blocked_accounts.you_have_not_blocked_anyone', defaultMessage: 'You have not blocked anyone.' })}
-          </p>
+          </EmptyNote>
         )}
         <InfiniteScroll
           onLoadMore={feed.loadMore}

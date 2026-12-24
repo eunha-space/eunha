@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
 import { fileReport, getAccountStatuses, getInstanceRules, type InstanceRule } from '../api.ts'
+import { dateTime } from '@/lib/date.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
@@ -26,7 +27,7 @@ import {
 } from '@/components/ui/select.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
-import { currentLocale, t } from '@/i18n.tsx'
+import { t } from '@/i18n.tsx'
 import { fullAcct } from '@/lib/handle.ts'
 
 type Category = mastodon.v1.ReportCategory
@@ -234,7 +235,7 @@ export function ReportDialog({
                             : t({ id: 'eunha.report_dialog.empty_post', defaultMessage: '(empty)' }))}
                       </span>
                       <span className="text-muted-foreground block text-xs">
-                        {new Date(s.createdAt).toLocaleString(currentLocale())}
+                        {dateTime(s.createdAt)}
                       </span>
                     </span>
                   </Label>

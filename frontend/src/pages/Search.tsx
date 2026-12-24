@@ -12,6 +12,7 @@ import {
   type AsyncRefreshHeader,
 } from '../api.ts'
 import { ApiError } from '../eunha-api.ts'
+import { EmptyNote } from '@/components/page-notes.tsx'
 import { followRefresh } from '@/lib/follow-refresh.ts'
 import { beginLogin, getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
@@ -415,7 +416,7 @@ export default function Search() {
         )}
 
         {empty && (
-          <p className="text-muted-foreground text-sm">{t({ id: 'eunha.search.no_results_for', defaultMessage: 'No results for “{q}”.' }, { q })}</p>
+          <EmptyNote>{t({ id: 'eunha.search.no_results_for', defaultMessage: 'No results for “{q}”.' }, { q })}</EmptyNote>
         )}
       </div>
     </div>

@@ -4,7 +4,8 @@ import { ChevronDown, ChevronRight, UserRound } from 'lucide-react'
 
 import { getInviteTree, nestInviteTree, type InviteNode, type InviteTree } from '../eunha-api.ts'
 import { getInvitePermissions } from '../api.ts'
-import { beginLogin, getSavedAccounts, getToken } from '../auth.ts'
+import { getSavedAccounts, getToken } from '../auth.ts'
+import { SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
@@ -13,7 +14,8 @@ import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
-import { currentLocale, t } from '@/i18n.tsx'
+import { calendarDay } from '@/lib/date.ts'
+import { t } from '@/i18n.tsx'
 import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
 import { fullAcct, handle } from '@/lib/handle.ts'
 
@@ -139,7 +141,7 @@ function TreeNode(props: NodeProps) {
         <div className="text-muted-foreground ml-9 mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
           <span>{t({ id: 'eunha.invite_tree.direct_invitees', defaultMessage: '{count, plural, one {# direct invitee} other {# direct invitees}}' }, { count: count.direct })}
             {count.total > count.direct && t({ id: 'eunha.invite_tree.in_all', defaultMessage: ', {count} in all' }, { count: count.total })}</span>
-          {node.joined_at && <time dateTime={node.joined_at}>{t({ id: 'eunha.invite_tree.joined_on', defaultMessage: 'Joined {date}' }, { date: new Date(node.joined_at).toLocaleDateString(currentLocale()) })}</time>}
+          {node.joined_at && <time dateTime={node.joined_at}>{t({ id: 'eunha.invite_tree.joined_on', defaultMessage: 'Joined {date}' }, { date: calendarDay(node.joined_at) })}</time>}
           {node.root_reason && <span>{ROOT_REASONS[node.root_reason]}</span>}
           {canGrant && isMember && <Link to={`/admin/invites?grant_to=${encodeURIComponent(node.id)}`} className="underline"
             tabIndex={active === node.id ? 0 : -1} aria-label={t({ id: 'eunha.invite_tree.hand_out_invites_to', defaultMessage: 'Hand out invites to @{acct}' }, { acct: fullAcct(node.acct) })}>{t({ id: 'eunha.invite_tree.hand_out_invites', defaultMessage: 'Hand out invites' })}</Link>}
@@ -302,7 +304,7 @@ function InviteTreePage() {
         <Button variant="outline" size="sm" render={<Link to="/invites" />}>{t({ id: 'eunha.invite_tree.your_invites', defaultMessage: 'Your invites' })}</Button>
       </PageHeader>
       <p className="text-muted-foreground mb-4 text-sm">{t({ id: 'eunha.invite_tree.who_joined_through_whose_invite_a', defaultMessage: 'Who joined through whose invite. A former member stands in for an inviter no longer here, and members who hide their network appear without their name.' })}</p>
-      {!token ? <div className="space-y-2"><p className="text-sm">{t({ id: 'eunha.invite_tree.sign_in_to_view_the_invite', defaultMessage: 'Sign in to view the invite tree.' })}</p><Button onClick={() => beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button></div> : <>
+      {!token ? <SignInNote>{t({ id: 'eunha.invite_tree.sign_in_to_view_the_invite', defaultMessage: 'Sign in to view the invite tree.' })}</SignInNote> : <>
         {error && <div role="alert" className="text-destructive mb-3 text-sm">{error} <Button size="sm" variant="outline" onClick={() => setReload(n => n + 1)}>{t({ id: 'bundle_column_error.retry', defaultMessage: 'Try again' })}</Button></div>}
         {!tree && !error && <AccountListSkeleton count={6} />}
         {tree && <>

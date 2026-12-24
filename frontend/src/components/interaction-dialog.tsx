@@ -274,17 +274,17 @@ export function InteractionDialogProvider({ children }: { children: ReactNode })
                   {request.intent === 'follow'
                     ? t(
                         {
-                          id: 'interaction_modal.action_follow',
+                          id: 'eunha.interaction_dialog.follow',
                           defaultMessage:
-                            'To follow {name}, you need to sign into your account on whatever Mastodon server you use.',
+                            'To follow {name}, sign in to your account on the server you use.',
                         },
                         { name: request.name },
                       )
                     : t(
                         {
-                          id: 'interaction_modal.action',
+                          id: 'eunha.interaction_dialog.post',
                           defaultMessage:
-                            "To interact with {name}'s post, you need to sign into your account on whatever Mastodon server you use.",
+                            'To interact with this post by {name}, sign in to your account on the server you use.',
                         },
                         { name: request.name },
                       )}

@@ -34,7 +34,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select.tsx'
-import { currentLocale, t } from '@/i18n.tsx'
+import { dateTime } from '@/lib/date.ts'
+import { t } from '@/i18n.tsx'
 import { handle } from '@/lib/handle.ts'
 
 /**
@@ -52,9 +53,7 @@ export function LimitedFederationNote({ children, className }: { children: React
 }
 
 export function formatDate(value: string | null | undefined): string {
-  if (!value) return ''
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(currentLocale())
+  return value ? dateTime(value) : ''
 }
 
 /**

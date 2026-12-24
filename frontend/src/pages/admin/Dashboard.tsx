@@ -31,6 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table.tsx'
+import { calendarDay } from '@/lib/date.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { errorMessage } from '@/lib/utils.ts'
 
@@ -101,7 +102,7 @@ function Sparkline({ data, label }: { data: Measure['data']; label: string }) {
           fill="transparent"
         >
           <title>
-            {new Date(d.date).toLocaleDateString(currentLocale())}: {d.value}
+            {calendarDay(d.date)}: {d.value}
           </title>
         </rect>
       ))}

@@ -5,10 +5,11 @@ import { useState } from 'react'
 import { Image } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { beginLogin, getToken } from '../auth.ts'
+import { getToken } from '../auth.ts'
 import { cancelScheduledStatus, listScheduledStatuses, rescheduleStatus } from '../api.ts'
 import type { mastodon } from '../masto.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
+import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Input } from '@/components/ui/input.tsx'
@@ -171,12 +172,12 @@ function ManageScheduled({ token }: { token: string }) {
       )}
       {!feed.items && !feed.error && <RowsSkeleton />}
       {feed.items?.length === 0 && (
-        <p className="text-muted-foreground">
+        <EmptyNote>
           {t({
             id: 'eunha.scheduled.none',
             defaultMessage: 'No posts are waiting. Schedule one with the clock in the composer.',
           })}
-        </p>
+        </EmptyNote>
       )}
       {feed.items
         ?.slice()
@@ -209,9 +210,7 @@ export default function ScheduledStatuses() {
       {token ? (
         <ManageScheduled token={token} />
       ) : (
-        <Button onClick={() => void beginLogin()}>
-          {t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}
-        </Button>
+        <SignInNote />
       )}
     </div>
   )

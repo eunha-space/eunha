@@ -16,11 +16,13 @@ import {
   type OtpSetup,
   type TwoFactorStatus,
 } from '../security-api.ts'
+import { useConfirm } from '@/components/confirm.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { SectionSkeleton } from '@/components/skeletons.tsx'
-import { currentLocale, t } from '@/i18n.tsx'
+import { calendarDay } from '@/lib/date.ts'
+import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
 
 const message = (e: unknown, fallback: string) =>
@@ -54,6 +56,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
  * first of them brings.
  */
 export function TwoFactorSettings({ token }: { token: string }) {
+  const confirm = useConfirm()
   const [status, setStatus] = useState<TwoFactorStatus | null>(null)
   const [failed, setFailed] = useState(false)
   const [password, setPassword] = useState('')
@@ -105,7 +108,7 @@ export function TwoFactorSettings({ token }: { token: string }) {
         {status.required && !enabled && (
           <p className="text-destructive text-sm">
             {t(
-              { id: 'mastodon.two_factor_authentication.role_requirement', defaultMessage: '{domain} requires you to set up Two-Factor Authentication before you can use Mastodon.' },
+              { id: 'eunha.two_factor_settings.required', defaultMessage: '{domain} requires you to set up two-factor authentication before you can use it.' },
               { domain: window.location.hostname },
             )}
           </p>
@@ -190,8 +193,13 @@ export function TwoFactorSettings({ token }: { token: string }) {
                 size="sm"
                 variant="secondary"
                 disabled={busy || !password}
-                onClick={() => {
-                  if (!window.confirm(t({ id: 'mastodon.otp_authentication.delete_confirmation', defaultMessage: 'Are you sure you want to delete your authenticator app from your two-factor authentication methods?' }))) return
+                onClick={async () => {
+                  const sure = await confirm({
+                    title: t({ id: 'mastodon.otp_authentication.delete_confirmation', defaultMessage: 'Are you sure you want to delete your authenticator app from your two-factor authentication methods?' }),
+                    confirm: t({ id: 'mastodon.otp_authentication.delete', defaultMessage: 'Delete' }),
+                    destructive: true,
+                  })
+                  if (!sure) return
                   void run(async () => {
                     const next = await removeOtp(token, password)
                     setStatus(next)
@@ -242,7 +250,7 @@ export function TwoFactorSettings({ token }: { token: string }) {
                       <span className="text-muted-foreground">
                         {' '}
                         ·{' '}
-                        {t({ id: 'mastodon.webauthn_credentials.registered_on', defaultMessage: 'Registered on {date}' }, { date: new Date(key.created_at).toLocaleDateString(currentLocale()) })}
+                        {t({ id: 'mastodon.webauthn_credentials.registered_on', defaultMessage: 'Registered on {date}' }, { date: calendarDay(key.created_at) })}
                       </span>
                     </span>
                     <Button
@@ -250,12 +258,19 @@ export function TwoFactorSettings({ token }: { token: string }) {
                       variant="ghost"
                       aria-label={t({ id: 'eunha.two_factor_settings.delete', defaultMessage: 'Delete {nickname}' }, { nickname: key.nickname })}
                       disabled={busy || !password}
-                      onClick={() =>
+                      onClick={async () => {
+                        const sure = await confirm({
+                          title: t({ id: 'eunha.two_factor_settings.delete_key_title', defaultMessage: 'Delete the security key {nickname}?' }, { nickname: key.nickname }),
+                          description: t({ id: 'eunha.two_factor_settings.delete_key_description', defaultMessage: 'It can no longer be used to sign in to your account.' }),
+                          confirm: t({ id: 'mastodon.otp_authentication.delete', defaultMessage: 'Delete' }),
+                          destructive: true,
+                        })
+                        if (!sure) return
                         void run(async () => {
                           setStatus(await removeSecurityKey(token, key.id, password))
                           toast.success(t({ id: 'mastodon.webauthn_credentials.destroy.success', defaultMessage: 'Your security key was successfully deleted.' }))
                         }, t({ id: 'mastodon.webauthn_credentials.destroy.error', defaultMessage: 'There was a problem deleting you security key. Please try again.' }))
-                      }
+                      }}
                     >
                       <Trash2 />
                     </Button>
@@ -315,14 +330,20 @@ export function TwoFactorSettings({ token }: { token: string }) {
                 size="sm"
                 variant="secondary"
                 disabled={busy || !password}
-                onClick={() =>
+                onClick={async () => {
+                  const sure = await confirm({
+                    title: t({ id: 'eunha.two_factor_settings.regenerate_title', defaultMessage: 'Generate new recovery codes?' }),
+                    description: t({ id: 'eunha.two_factor_settings.regenerate_description', defaultMessage: 'The recovery codes you have now stop working.' }),
+                    confirm: t({ id: 'mastodon.two_factor_authentication.generate_recovery_codes', defaultMessage: 'Generate recovery codes' }),
+                  })
+                  if (!sure) return
                   void run(async () => {
                     const result = await regenerateRecoveryCodes(token, password)
                     toast.success(t({ id: 'mastodon.two_factor_authentication.recovery_codes_regenerated', defaultMessage: 'Recovery codes successfully regenerated' }))
                     setPassword('')
                     setCodes(result.recovery_codes)
                   }, t({ id: 'eunha.two_factor_settings.could_not_generate_recovery_codes', defaultMessage: 'Could not generate recovery codes' }))
-                }
+                }}
               >
                 {t({ id: 'mastodon.two_factor_authentication.generate_recovery_codes', defaultMessage: 'Generate recovery codes' })}
               </Button>
@@ -334,13 +355,20 @@ export function TwoFactorSettings({ token }: { token: string }) {
               size="sm"
               variant="destructive"
               disabled={busy || !password}
-              onClick={() =>
+              onClick={async () => {
+                const sure = await confirm({
+                  title: t({ id: 'eunha.two_factor_settings.disable_title', defaultMessage: 'Turn off two-factor authentication?' }),
+                  description: t({ id: 'eunha.two_factor_settings.disable_description', defaultMessage: 'Your password alone will be enough to sign in. Your authenticator app, security keys and recovery codes are removed.' }),
+                  confirm: t({ id: 'mastodon.two_factor_authentication.disable', defaultMessage: 'Disable 2FA' }),
+                  destructive: true,
+                })
+                if (!sure) return
                 void run(async () => {
                   setStatus(await disableTwoFactor(token, password))
                   setPassword('')
                   toast.success(t({ id: 'mastodon.two_factor_authentication.disabled_success', defaultMessage: 'Two-factor authentication successfully disabled' }))
                 }, t({ id: 'eunha.two_factor_settings.could_not_disable_two_factor_authentication', defaultMessage: 'Could not disable two-factor authentication' }))
-              }
+              }}
             >
               {t({ id: 'mastodon.two_factor_authentication.disable', defaultMessage: 'Disable 2FA' })}
             </Button>

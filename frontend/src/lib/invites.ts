@@ -1,5 +1,6 @@
 import type { Invite } from '../eunha-api.ts'
-import { currentLocale, t } from '@/i18n.tsx'
+import { dateTime } from '@/lib/date.ts'
+import { t } from '@/i18n.tsx'
 
 export function inviteDate(value: string): Date {
   return new Date(/[Z+]|-\d\d:\d\d$/.test(value) ? value : `${value}Z`)
@@ -34,7 +35,7 @@ export function inviteStatusLabel(status: InviteStatus): string {
 
 export function inviteExpiry(invite: Invite): string {
   if (!invite.expires_at) return t({ id: 'eunha.invites.never_expires', defaultMessage: 'Never expires' })
-  const date = inviteDate(invite.expires_at).toLocaleString(currentLocale())
+  const date = dateTime(inviteDate(invite.expires_at))
   return inviteStatus(invite) === 'Expired'
     ? t({ id: 'eunha.invites.expired_on', defaultMessage: 'Expired {date}' }, { date })
     : t({ id: 'eunha.invites.expires_on', defaultMessage: 'Expires {date}' }, { date })

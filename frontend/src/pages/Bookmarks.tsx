@@ -1,15 +1,14 @@
+import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import type { mastodon } from '../masto.ts'
 import { getBookmarks } from '../api.ts'
-import { beginLogin, getToken } from '../auth.ts'
+import { getToken } from '../auth.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { useTurnedOn } from '@/lib/motion.ts'
-import { Button } from '@/components/ui/button.tsx'
-import { Card, CardContent } from '@/components/ui/card.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
@@ -31,14 +30,9 @@ export default function Bookmarks() {
     return (
       <div className="page-frame">
         <TopBar />
-        <Card>
-          <CardContent className="space-y-3 py-6 text-center">
-            <p className="text-muted-foreground text-sm">
-              {t({ id: 'eunha.bookmarks.sign_in_to_see_the_posts', defaultMessage: 'Sign in to see the posts you have bookmarked.' })}
-            </p>
-            <Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>
-          </CardContent>
-        </Card>
+        <SignInNote>
+          {t({ id: 'eunha.bookmarks.sign_in_to_see_the_posts', defaultMessage: 'Sign in to see the posts you have bookmarked.' })}
+        </SignInNote>
       </div>
     )
   }
@@ -65,9 +59,9 @@ export default function Bookmarks() {
           </TimelineStack>
         )}
         {statuses?.length === 0 && (
-          <p className="text-muted-foreground text-sm">
+          <EmptyNote>
             {t({ id: 'eunha.bookmarks.nothing_bookmarked_yet_the_bookmark_button', defaultMessage: 'Nothing bookmarked yet. The bookmark button on a post saves it here.' })}
-          </p>
+          </EmptyNote>
         )}
         <InfiniteScroll
           onLoadMore={feed.loadMore}

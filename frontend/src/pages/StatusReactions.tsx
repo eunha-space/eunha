@@ -5,6 +5,7 @@ import type { mastodon } from '../masto.ts'
 import { getFavouritedBy, getRebloggedBy, getStatus } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { getReactionAccounts, type EmojiReaction } from '../eunha-api.ts'
+import { EmptyNote } from '@/components/page-notes.tsx'
 import { ReactionEmoji } from '@/components/reactions.tsx'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
@@ -117,9 +118,9 @@ export default function StatusReactions() {
           />
         ))}
         {accounts?.length === 0 && (
-          <p className="text-muted-foreground text-sm">
+          <EmptyNote>
             {boosts ? t({ id: 'eunha.status_reactions.nobody_has_boosted_this_yet', defaultMessage: 'Nobody has reposted this yet.' }) : t({ id: 'eunha.status_reactions.nobody_has_favourited_this_yet', defaultMessage: 'Nobody has liked this yet.' })}
-          </p>
+          </EmptyNote>
         )}
         <InfiniteScroll
           onLoadMore={feed.loadMore}

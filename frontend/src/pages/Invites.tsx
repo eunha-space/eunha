@@ -10,7 +10,7 @@ import {
   type Invite,
 } from '../eunha-api.ts'
 import { getInvitePermissions } from '../api.ts'
-import { beginLogin, getToken } from '../auth.ts'
+import { getToken } from '../auth.ts'
 import {
   inviteDate,
   inviteExpiry,
@@ -18,6 +18,8 @@ import {
   availableInviteCount,
   inviteStatusLabel,
 } from '../lib/invites.ts'
+import { useConfirm } from '@/components/confirm.tsx'
+import { SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -34,7 +36,8 @@ import {
   SelectValue,
 } from '@/components/ui/select.tsx'
 import { SectionSkeleton } from '@/components/skeletons.tsx'
-import { currentLocale, t } from '@/i18n.tsx'
+import { dateTime } from '@/lib/date.ts'
+import { t } from '@/i18n.tsx'
 import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
 import { duration } from '@/lib/duration.ts'
 import { handle } from '@/lib/handle.ts'
@@ -65,7 +68,7 @@ function approval(invite: Invite) {
     : t({ id: 'eunha.invites.follows_instance_approval_rules', defaultMessage: 'Follows instance approval rules' })
 }
 function grantLabel(invite: Invite) {
-  return `${invite.grant?.granted_by ? t({ id: 'eunha.invites.from', defaultMessage: 'From @{granted_by}' }, { granted_by: invite.grant.granted_by }) : t({ id: 'eunha.invites.from_staff', defaultMessage: 'From staff' })} · ${inviteDate(invite.grant?.created_at ?? invite.created_at).toLocaleString(currentLocale())}`
+  return `${invite.grant?.granted_by ? t({ id: 'eunha.invites.from', defaultMessage: 'From @{granted_by}' }, { granted_by: invite.grant.granted_by }) : t({ id: 'eunha.invites.from_staff', defaultMessage: 'From staff' })} · ${dateTime(inviteDate(invite.grant?.created_at ?? invite.created_at))}`
 }
 function InviteRow({
   invite,
@@ -154,6 +157,7 @@ function JoinedThrough({ invite }: { invite: Invite }) {
 
 function InvitesPage() {
   const token = getToken()
+  const confirm = useConfirm()
   const [invites, setInvites] = useState<Invite[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [perms, setPerms] = useState({ canInvite: false, canGrant: false })
@@ -285,6 +289,13 @@ function InvitesPage() {
   }
   const revoke = async (id: string) => {
     if (!token || revoking.has(id)) return
+    const sure = await confirm({
+      title: t({ id: 'eunha.invites.revoke_title', defaultMessage: 'Revoke this invite link?' }),
+      description: t({ id: 'eunha.invites.revoke_description', defaultMessage: 'Nobody can join through it any more, whoever you sent it to.' }),
+      confirm: t({ id: 'mastodon.sessions.revoke', defaultMessage: 'Revoke' }),
+      destructive: true,
+    })
+    if (!sure) return
     setRevoking((s) => new Set(s).add(id))
     try {
       await deleteInvite(token, id)
@@ -324,12 +335,7 @@ function InvitesPage() {
         {t({ id: 'eunha.invites.bring_someone_you_would_like_to', defaultMessage: 'Bring someone you would like to see here.' })}
       </p>
       {!token ? (
-        <div className="space-y-2">
-          <p className="text-muted-foreground text-sm">
-            {t({ id: 'eunha.invites.sign_in_to_view_your_invites', defaultMessage: 'Sign in to view your invites.' })}
-          </p>
-          <Button onClick={() => beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>
-        </div>
+        <SignInNote>{t({ id: 'eunha.invites.sign_in_to_view_your_invites', defaultMessage: 'Sign in to view your invites.' })}</SignInNote>
       ) : (
         <>
           {permissionError && (

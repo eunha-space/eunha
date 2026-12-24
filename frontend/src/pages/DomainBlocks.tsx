@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { beginLogin, getToken } from '../auth.ts'
+import { getToken } from '../auth.ts'
 import { restClient } from '../masto.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
+import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Input } from '@/components/ui/input.tsx'
@@ -55,7 +56,7 @@ function ManageDomainBlocks({ token }: { token: string }) {
       </form>
       {feed.error && <p role="alert" className="text-destructive">{feed.error}</p>}
       {!feed.items && !feed.error && <RowsSkeleton action />}
-      {feed.items?.length === 0 && <p>{t({ id: 'eunha.domain_blocks.no_blocked_domains', defaultMessage: 'No blocked domains.' })}</p>}
+      {feed.items?.length === 0 && <EmptyNote>{t({ id: 'eunha.domain_blocks.no_blocked_domains', defaultMessage: 'No blocked domains.' })}</EmptyNote>}
       {feed.items?.map((item) => (
         <div key={item} className="flex items-center justify-between gap-2 rounded-md border p-3">
           <span className="break-all">{item}</span>
@@ -94,7 +95,7 @@ export default function DomainBlocks() {
       <PageHeader title={t({ id: 'column.domain_blocks', defaultMessage: 'Blocked domains' })}>
         <Button variant="outline" size="sm" render={<Link to="/blocked" />}>{t({ id: 'column.blocked_accounts', defaultMessage: 'Blocked accounts' })}</Button>
       </PageHeader>
-      {token ? <ManageDomainBlocks token={token} /> : <Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>}
+      {token ? <ManageDomainBlocks token={token} /> : <SignInNote />}
     </div>
   )
 }

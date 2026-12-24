@@ -11,13 +11,15 @@ import {
   type LoginActivity,
   type Session,
 } from '../security-api.ts'
+import { useConfirm } from '@/components/confirm.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { SectionSkeleton } from '@/components/skeletons.tsx'
-import { currentLocale, t } from '@/i18n.tsx'
+import { calendarDay, dateTime } from '@/lib/date.ts'
+import { t } from '@/i18n.tsx'
 import { defineMessage } from 'react-intl'
 
-const date = (value: string | null) => (value ? new Date(value).toLocaleString(currentLocale()) : '')
-const day = (value: string) => new Date(value).toLocaleDateString(currentLocale())
+const date = (value: string | null) => (value ? dateTime(value) : '')
+const day = (value: string) => calendarDay(value)
 
 // `login_activities.authentication_methods.*`.
 const METHODS: Record<string, string> = {
@@ -29,6 +31,7 @@ const METHODS: Record<string, string> = {
 
 /** Mastodon's sessions list: the browsers signed in to the account pages. */
 function Sessions({ token }: { token: string }) {
+  const confirm = useConfirm()
   const [sessions, setSessions] = useState<Session[] | null>(null)
   const [failed, setFailed] = useState(false)
   const reload = useCallback(() => {
@@ -65,14 +68,21 @@ function Sessions({ token }: { token: string }) {
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() =>
+                  onClick={async () => {
+                    const sure = await confirm({
+                      title: t({ id: 'eunha.sessions_settings.revoke_session_title', defaultMessage: 'Sign out {session}?' }, { session: session.description }),
+                      description: t({ id: 'eunha.sessions_settings.revoke_session_description', defaultMessage: 'That browser has to sign in again to use your account.' }),
+                      confirm: t({ id: 'mastodon.sessions.revoke', defaultMessage: 'Revoke' }),
+                      destructive: true,
+                    })
+                    if (!sure) return
                     revokeSession(token, session.id)
                       .then(() => {
                         toast.success(t({ id: 'mastodon.sessions.revoke_success', defaultMessage: 'Session successfully revoked' }))
                         reload()
                       })
                       .catch(() => toast.error(t({ id: 'eunha.sessions_settings.could_not_revoke_the_session', defaultMessage: 'Could not revoke the session' })))
-                  }
+                  }}
                 >
                   {t({ id: 'mastodon.sessions.revoke', defaultMessage: 'Revoke' })}
                 </Button>
@@ -87,6 +97,7 @@ function Sessions({ token }: { token: string }) {
 
 /** `OAuth::AuthorizedApplicationsController#index`. */
 function AuthorizedApplications({ token }: { token: string }) {
+  const confirm = useConfirm()
   const [apps, setApps] = useState<AuthorizedApplication[] | null>(null)
   const [failed, setFailed] = useState(false)
   const reload = useCallback(() => {
@@ -129,8 +140,14 @@ function AuthorizedApplications({ token }: { token: string }) {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => {
-                  if (!window.confirm(t({ id: 'mastodon.admin.accounts.are_you_sure', defaultMessage: 'Are you sure?' }))) return
+                onClick={async () => {
+                  const sure = await confirm({
+                    title: t({ id: 'eunha.sessions_settings.revoke_app_title', defaultMessage: 'Revoke access for {app}?' }, { app: app.name }),
+                    description: t({ id: 'eunha.sessions_settings.revoke_app_description', defaultMessage: 'The app can no longer use your account until you sign in to it again.' }),
+                    confirm: t({ id: 'mastodon.sessions.revoke', defaultMessage: 'Revoke' }),
+                    destructive: true,
+                  })
+                  if (!sure) return
                   revokeAuthorizedApplication(token, app.id)
                     .then(() => {
                       toast.success(t({ id: 'eunha.sessions_settings.revoked', defaultMessage: 'Revoked' }))

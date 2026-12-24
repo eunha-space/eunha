@@ -103,7 +103,7 @@ export function MailPreferences({ token }: { token: string }) {
           {t({ id: 'mastodon.simple_form.labels.defaults.setting_always_send_emails', defaultMessage: 'Always send e-mail notifications' })}
         </Label>
         <p className="text-muted-foreground pl-10 text-xs">
-          {t({ id: 'mastodon.simple_form.hints.defaults.setting_always_send_emails', defaultMessage: 'Normally e-mail notifications won\'\'t be sent when you are actively using Mastodon' })}
+          {t({ id: 'eunha.mail_preferences.always_send_hint', defaultMessage: 'Normally, e-mail notifications are not sent while you are actively using Eunha.' })}
         </p>
       </div>
       <h3 className="text-sm font-semibold">{t({ id: 'mastodon.simple_form.labels.user.time_zone', defaultMessage: 'Time zone' })}</h3>

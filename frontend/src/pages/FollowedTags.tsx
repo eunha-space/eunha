@@ -4,8 +4,9 @@ import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
 import { getFollowedTags, setTagFollow } from '../api.ts'
-import { beginLogin, getActiveAccountId, getToken } from '../auth.ts'
+import { getActiveAccountId, getToken } from '../auth.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
+import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -70,9 +71,9 @@ function FollowedTagList({ token }: { token: string }) {
       )}
       {items === null && !error && <TagsSkeleton />}
       {items?.length === 0 && done && (
-        <p className="text-muted-foreground text-sm">
+        <EmptyNote>
           {t({ id: 'eunha.followed_tags.you_aren_t_following_any_hashtags', defaultMessage: 'You aren’t following any hashtags. Follow one from a post or a hashtag timeline.' })}
-        </p>
+        </EmptyNote>
       )}
       {!!items?.length && (
         <ul className="divide-y rounded-lg border">
@@ -104,10 +105,7 @@ export default function FollowedTags() {
       {token ? (
         <FollowedTagList key={getActiveAccountId()} token={token} />
       ) : (
-        <div className="space-y-3">
-          <p className="text-muted-foreground text-sm">{t({ id: 'eunha.followed_tags.sign_in_to_manage_the_hashtags', defaultMessage: 'Sign in to manage the hashtags you follow.' })}</p>
-          <Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>
-        </div>
+        <SignInNote>{t({ id: 'eunha.followed_tags.sign_in_to_manage_the_hashtags', defaultMessage: 'Sign in to manage the hashtags you follow.' })}</SignInNote>
       )}
     </div>
   )

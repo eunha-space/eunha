@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { beginLogin, getToken } from '../auth.ts'
+import { getToken } from '../auth.ts'
 import { restClient, type mastodon } from '../masto.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
+import { useConfirm } from '@/components/confirm.tsx'
+import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { ListEnd } from '@/components/infinite-scroll.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
@@ -126,17 +128,22 @@ function FilterForm({ token, filter, onSaved, onCancel }: {
 function ManageFilters({ token, heading }: { token: string; heading: string }) {
   const [revision, setRevision] = useState(0)
   const [editing, setEditing] = useState<mastodon.v2.Filter | 'new'>()
-  const [deleting, setDeleting] = useState<string>()
+  const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
   const resource = restClient(token).v2.filters
   const feed = useInfinitePaginator(() => resource.list(), [token, revision])
 
-  const remove = async (id: string) => {
+  const remove = async ({ id, title }: mastodon.v2.Filter) => {
+    const sure = await confirm({
+      title: t({ id: 'eunha.filters.delete_title', defaultMessage: 'Delete the filter {title}?' }, { title }),
+      confirm: t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' }),
+      destructive: true,
+    })
+    if (!sure) return
     setBusy(true)
     try {
       await resource.$select(id).remove()
       feed.mutate((filters) => filters.filter((filter) => filter.id !== id))
-      setDeleting(undefined)
     } catch (error) {
       toast.error(errorMessage(error))
     } finally {
@@ -160,22 +167,15 @@ function ManageFilters({ token, heading }: { token: string; heading: string }) {
       </PageHeader>
       {feed.error && <p role="alert">{feed.error}</p>}
       {!feed.items && !feed.error && <RowsSkeleton count={3} />}
-      {feed.items?.length === 0 && <p>{t({ id: 'eunha.filters.no_filters_yet', defaultMessage: 'No filters yet.' })}</p>}
+      {feed.items?.length === 0 && <EmptyNote>{t({ id: 'eunha.filters.no_filters_yet', defaultMessage: 'No filters yet.' })}</EmptyNote>}
       {feed.items?.map((filter) => (
         <div key={filter.id} className="space-y-2 rounded-md border p-3">
           <h2 className="font-medium">{filter.title}</h2>
           <p className="text-muted-foreground text-sm">{filter.keywords.map(({ keyword }) => keyword).join(', ')}</p>
-          {deleting === filter.id ? (
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="destructive" disabled={busy} onClick={() => void remove(filter.id)}>{t({ id: 'eunha.filters.confirm_delete', defaultMessage: 'Confirm delete' })}</Button>
-              <Button size="sm" variant="ghost" onClick={() => setDeleting(undefined)}>{t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}</Button>
-            </div>
-          ) : (
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => setEditing(filter)}>{t({ id: 'status.edit', defaultMessage: 'Edit' })}</Button>
-              <Button size="sm" variant="ghost" onClick={() => setDeleting(filter.id)}>{t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}</Button>
-            </div>
-          )}
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => setEditing(filter)}>{t({ id: 'status.edit', defaultMessage: 'Edit' })}</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(filter)}>{t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}</Button>
+          </div>
         </div>
       ))}
       {/* The server sends every filter at once. */}
@@ -190,7 +190,7 @@ export default function Filters() {
   return (
     <div className="page-frame space-y-3">
       <TopBar />
-      {token ? <ManageFilters token={token} heading={heading} /> : <><PageHeader title={heading} /><Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button></>}
+      {token ? <ManageFilters token={token} heading={heading} /> : <><PageHeader title={heading} /><SignInNote /></>}
     </div>
   )
 }

@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { beginLogin, getToken } from '../auth.ts'
+import { getToken } from '../auth.ts'
 import { restClient, type mastodon } from '../masto.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
+import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
@@ -102,7 +103,7 @@ function RequestList({ token }: { token: string }) {
       <h2 className="font-semibold">{t({ id: 'eunha.notification_requests.pending_requests', defaultMessage: 'Pending requests' })}</h2>
       {feed.error && <p role="alert">{feed.error}</p>}
       {!feed.items && !feed.error && <AccountListSkeleton count={3} />}
-      {feed.items?.length === 0 && <p>{t({ id: 'eunha.notification_requests.no_pending_requests', defaultMessage: 'No pending requests.' })}</p>}
+      {feed.items?.length === 0 && <EmptyNote>{t({ id: 'eunha.notification_requests.no_pending_requests', defaultMessage: 'No pending requests.' })}</EmptyNote>}
       {feed.items?.map((request) => (
         <div key={request.id} className="space-y-2 rounded-md border p-3">
           <AccountRow account={request.account} />
@@ -131,7 +132,7 @@ export default function NotificationRequests() {
         <Button variant="outline" size="sm" render={<Link to="/notifications" />}>{t({ id: 'column.notifications', defaultMessage: 'Notifications' })}</Button>
       </PageHeader>
       {token ? <><RequestList token={token} /><NotificationPolicy token={token} /></>
-        : <Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>}
+        : <SignInNote />}
     </div>
   )
 }

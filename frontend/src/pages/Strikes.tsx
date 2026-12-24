@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 
 import { listStrikes, type Strike } from '../admin-api.ts'
-import { beginLogin, getToken } from '../auth.ts'
+import { getToken } from '../auth.ts'
+import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { errorMessage } from '@/lib/utils.ts'
 import { StrikeCard } from '@/components/admin/strike-card.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
-import { Button } from '@/components/ui/button.tsx'
 import { RowsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
@@ -38,14 +38,14 @@ export default function Strikes() {
         )}
       </p>
       {!token && (
-        <Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>
+        <SignInNote />
       )}
       {error && <p className="text-destructive text-sm">{error}</p>}
       {token && strikes === null && !error && (
         <RowsSkeleton count={2} />
       )}
       {strikes?.length === 0 && (
-        <p className="text-muted-foreground text-sm">{t({ id: 'eunha.strikes.your_account_is_in_good_standing', defaultMessage: 'Your account is in good standing.' })}</p>
+        <EmptyNote>{t({ id: 'eunha.strikes.your_account_is_in_good_standing', defaultMessage: 'Your account is in good standing.' })}</EmptyNote>
       )}
       <div className="space-y-2">
         {strikes?.map((s) => <StrikeCard key={s.id} strike={s} />)}

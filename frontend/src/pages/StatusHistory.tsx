@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import type { mastodon } from '../masto.ts'
 import { getStatusHistory } from '../api.ts'
 import { getToken } from '../auth.ts'
+import { EmptyNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { MediaAttachments } from '@/components/media-attachments.tsx'
@@ -151,9 +152,9 @@ export default function StatusHistory() {
         </ol>
       )}
       {newestFirst?.length === 0 && (
-        <p className="text-muted-foreground text-sm">
+        <EmptyNote>
           {t({ id: 'eunha.status_history.this_post_has_no_recorded_history', defaultMessage: 'This post has no recorded history.' })}
-        </p>
+        </EmptyNote>
       )}
     </div>
   )

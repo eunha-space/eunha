@@ -6,6 +6,7 @@ import { getFollowers, getFollowing, getRelationships, lookupAccount } from '../
 import { getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
+import { EmptyNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader, PageTabs } from '@/components/page-header.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
@@ -129,11 +130,11 @@ export default function AccountList() {
           />
         ))}
         {accounts?.length === 0 && (
-          <p className="text-muted-foreground text-sm">
+          <EmptyNote>
             {hidden
               ? t({ id: 'empty_column.account_hides_collections', defaultMessage: 'This user has chosen to not make this information available' })
               : t({ id: 'eunha.account_list.nobody_here_yet', defaultMessage: 'Nobody here yet.' })}
-          </p>
+          </EmptyNote>
         )}
         <InfiniteScroll
           onLoadMore={feed.loadMore}

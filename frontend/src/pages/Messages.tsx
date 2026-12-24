@@ -5,9 +5,10 @@ import { Plus, Trash2 } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { deleteChat, getChats, markChatRead } from '../api.ts'
-import { beginLogin, getToken } from '../auth.ts'
+import { getToken } from '../auth.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { useAnimatedImage } from '../hooks/use-animated-image.ts'
+import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
@@ -16,7 +17,6 @@ import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useConfirm } from '@/components/confirm.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { Card, CardContent } from '@/components/ui/card.tsx'
 import { useChatChanges } from '@/lib/chat-changes.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
@@ -202,14 +202,9 @@ export function MessagesFeed() {
 
   if (!token) {
     return (
-      <Card>
-          <CardContent className="space-y-3 py-6 text-center">
-            <p className="text-muted-foreground text-sm">
-              {t({ id: 'eunha.messages.sign_in_to_read_your_messages', defaultMessage: 'Sign in to read your messages.' })}
-            </p>
-          <Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>
-        </CardContent>
-      </Card>
+      <SignInNote>
+        {t({ id: 'eunha.messages.sign_in_to_read_your_messages', defaultMessage: 'Sign in to read your messages.' })}
+      </SignInNote>
     )
   }
 
@@ -234,9 +229,9 @@ export function MessagesFeed() {
           />
         ))}
         {conversations?.length === 0 && (
-          <p className="text-muted-foreground text-sm">
+          <EmptyNote>
             {t({ id: 'eunha.messages.no_messages_yet_a_message_you', defaultMessage: 'No messages yet. A message you send or receive shows up here.' })}
-          </p>
+          </EmptyNote>
         )}
         <InfiniteScroll
           onLoadMore={feed.loadMore}

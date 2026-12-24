@@ -7,7 +7,8 @@ import { Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover.tsx'
-import { currentLocale, t } from '@/i18n.tsx'
+import { dateTime } from '@/lib/date.ts'
+import { t } from '@/i18n.tsx'
 
 /** `ScheduledStatus::MINIMUM_OFFSET`: a post is scheduled at least five
  *  minutes ahead. */
@@ -37,10 +38,7 @@ export function scheduleProblem(value: string, now = Date.now()): string | null 
 
 /** When a scheduled post goes out, in words. */
 export function scheduledTime(value: string | Date): string {
-  return new Date(value).toLocaleString(currentLocale(), {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
+  return dateTime(value)
 }
 
 export function ComposeSchedule({

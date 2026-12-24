@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { appealStrike, can, decideAppeal, getStrike, type Strike } from '../admin-api.ts'
-import { beginLogin, getToken } from '../auth.ts'
+import { getToken } from '../auth.ts'
+import { SignInNote } from '@/components/page-notes.tsx'
 import { errorMessage } from '@/lib/utils.ts'
 import { useRolePermissions } from '@/components/admin/admin-layout.tsx'
 import { AdminStatus, formatDate } from '@/components/admin/admin-common.tsx'
@@ -114,7 +115,7 @@ export default function StrikeDetail() {
           </>
         )}
       </PageHeader>
-      {!token && <Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>}
+      {!token && <SignInNote />}
       {error && <p className="text-destructive text-sm">{error}</p>}
       {token && !s && !error && <DetailSkeleton />}
       {s && (

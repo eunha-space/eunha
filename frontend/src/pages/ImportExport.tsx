@@ -39,6 +39,7 @@ import {
   TableRow,
 } from '@/components/ui/table.tsx'
 import { SectionSkeleton } from '@/components/skeletons.tsx'
+import { dateTime } from '@/lib/date.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
 
@@ -309,7 +310,7 @@ function Exports({ token }: { token: string }) {
           <TableBody>
             {summary.backups.map((backup) => (
               <TableRow key={backup.id}>
-                <TableCell>{new Date(backup.created_at).toLocaleString(currentLocale())}</TableCell>
+                <TableCell>{dateTime(backup.created_at)}</TableCell>
                 {backup.processed ? (
                   <>
                     <TableCell>{humanSize(backup.dump_file_size ?? 0)}</TableCell>
@@ -494,7 +495,7 @@ function Imports({ token }: { token: string }) {
                   <TableCell>
                     <Badge variant="secondary">{STATES[r.state]}</Badge>
                   </TableCell>
-                  <TableCell>{new Date(r.created_at).toLocaleString(currentLocale())}</TableCell>
+                  <TableCell>{dateTime(r.created_at)}</TableCell>
                   <TableCell>
                     {r.imported_items} / {r.total_items}
                   </TableCell>

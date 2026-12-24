@@ -6,6 +6,7 @@ import { getTagTimeline } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
+import { EmptyNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
@@ -78,7 +79,7 @@ export default function TagTimeline() {
           </TimelineStack>
         )}
         {statuses?.length === 0 && (
-          <p className="text-muted-foreground text-sm">{t({ id: 'eunha.tag_timeline.no_posts_yet', defaultMessage: 'No posts yet.' })}</p>
+          <EmptyNote>{t({ id: 'eunha.tag_timeline.no_posts_yet', defaultMessage: 'No posts yet.' })}</EmptyNote>
         )}
         <InfiniteScroll
           onLoadMore={feed.loadMore}

@@ -3,14 +3,13 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
 import { findChatWith, lookupAccount, markChatRead } from '../api.ts'
-import { beginLogin, getToken } from '../auth.ts'
+import { getToken } from '../auth.ts'
+import { SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
-import { Button } from '@/components/ui/button.tsx'
-import { Card, CardContent } from '@/components/ui/card.tsx'
 import { t } from '@/i18n.tsx'
 import { errorMessage } from '@/lib/utils.ts'
 
@@ -71,14 +70,9 @@ export default function MessageWith() {
       <TopBar compose={false} />
       <PageHeader title={account ? <DisplayName account={account} /> : name} back="/messages" />
       {!token ? (
-        <Card>
-          <CardContent className="space-y-3 py-6 text-center">
-            <p className="text-muted-foreground text-sm">
-              {t({ id: 'eunha.messages.sign_in_to_read_your_messages', defaultMessage: 'Sign in to read your messages.' })}
-            </p>
-            <Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>
-          </CardContent>
-        </Card>
+        <SignInNote>
+          {t({ id: 'eunha.messages.sign_in_to_read_your_messages', defaultMessage: 'Sign in to read your messages.' })}
+        </SignInNote>
       ) : error ? (
         <p className="text-destructive text-sm">{error}</p>
       ) : !fresh || !account ? (

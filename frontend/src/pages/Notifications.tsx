@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { AccountLink } from '@/components/account-hover-card.tsx'
 import {
   AtSign,
@@ -15,7 +16,7 @@ import {
 
 import type { mastodon } from '../masto.ts'
 import { getNotifications, markNotificationsRead } from '../api.ts'
-import { beginLogin, getToken } from '../auth.ts'
+import { getToken } from '../auth.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStreamingSubscription } from '../hooks/use-streaming-subscription.ts'
 import { TopBar } from '@/components/top-bar.tsx'
@@ -463,14 +464,9 @@ export function NotificationsFeed() {
 
   if (!token) {
     return (
-      <div className="space-y-2">
-        <p className="text-muted-foreground text-sm">
-          {t({ id: 'eunha.notifications.sign_in_to_see_your_notifications', defaultMessage: 'Sign in to see your notifications.' })}
-        </p>
-        <Button size="sm" onClick={() => beginLogin()}>
-          {t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}
-        </Button>
-      </div>
+      <SignInNote>
+        {t({ id: 'eunha.notifications.sign_in_to_see_your_notifications', defaultMessage: 'Sign in to see your notifications.' })}
+      </SignInNote>
     )
   }
 
@@ -494,7 +490,7 @@ export function NotificationsFeed() {
             </TimelineStack>
           )}
           {items?.length === 0 && (
-            <p className="text-muted-foreground py-4 text-center text-sm">{t({ id: 'eunha.notifications.no_notifications_yet', defaultMessage: 'No notifications yet.' })}</p>
+            <EmptyNote>{t({ id: 'eunha.notifications.no_notifications_yet', defaultMessage: 'No notifications yet.' })}</EmptyNote>
           )}
           <InfiniteScroll
             onLoadMore={feed.loadMore}

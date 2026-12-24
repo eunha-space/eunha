@@ -7,6 +7,8 @@ import {
   type InviteGrantSummary,
 } from '../eunha-api.ts'
 import { getToken } from '../auth.ts'
+import { EmptyNote } from '@/components/page-notes.tsx'
+import { dateTime } from '@/lib/date.ts'
 import { inviteDate } from '@/lib/invites.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { ConfirmButton } from '@/components/admin/admin-common.tsx'
@@ -15,7 +17,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { ListEnd } from '@/components/infinite-scroll.tsx'
 import { LoadMoreButton } from '@/components/load-more-button.tsx'
 import { RowsSkeleton } from '@/components/skeletons.tsx'
-import { currentLocale, t } from '@/i18n.tsx'
+import { t } from '@/i18n.tsx'
 
 /**
  * Every staff handout, newest first: who gave it, to whom, and what became of
@@ -63,7 +65,7 @@ export function InviteGrantHistory({ refresh = 0 }: { refresh?: number }) {
         </p>
       )}
       {grants === null && !error && <RowsSkeleton count={2} />}
-      {grants?.length === 0 && <p className="text-muted-foreground text-sm">{t({ id: 'eunha.invite_grant_history.no_invites_handed_out_yet', defaultMessage: 'No invites handed out yet.' })}</p>}
+      {grants?.length === 0 && <EmptyNote>{t({ id: 'eunha.invite_grant_history.no_invites_handed_out_yet', defaultMessage: 'No invites handed out yet.' })}</EmptyNote>}
       {grants?.map((grant) => (
         <div key={grant.id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
           <div className="min-w-0 flex-1 space-y-1">
@@ -83,7 +85,7 @@ export function InviteGrantHistory({ refresh = 0 }: { refresh?: number }) {
                 {grant.granted_by
                   ? t({ id: 'eunha.invite_grant_history.by', defaultMessage: 'By @{acct}' }, { acct: grant.granted_by })
                   : t({ id: 'eunha.invite_grant_history.by_former_staff', defaultMessage: 'By former staff' })} ·{' '}
-                {inviteDate(grant.created_at).toLocaleString(currentLocale())}
+                {dateTime(inviteDate(grant.created_at))}
               </span>
               <span>
                 {t(
@@ -95,7 +97,7 @@ export function InviteGrantHistory({ refresh = 0 }: { refresh?: number }) {
                 <span>
                   {t(
                     { id: 'eunha.invites.expires_on', defaultMessage: 'Expires {date}' },
-                    { date: inviteDate(grant.expires_at).toLocaleString(currentLocale()) },
+                    { date: dateTime(inviteDate(grant.expires_at)) },
                   )}
                 </span>
               )}
@@ -104,11 +106,11 @@ export function InviteGrantHistory({ refresh = 0 }: { refresh?: number }) {
                   {grant.revoked_by
                     ? t(
                         { id: 'eunha.invite_grant_history.revoked_by', defaultMessage: 'Revoked by @{acct} {date}' },
-                        { acct: grant.revoked_by, date: inviteDate(grant.revoked_at).toLocaleString(currentLocale()) },
+                        { acct: grant.revoked_by, date: dateTime(inviteDate(grant.revoked_at)) },
                       )
                     : t(
                         { id: 'eunha.invite_grant_history.revoked', defaultMessage: 'Revoked {date}' },
-                        { date: inviteDate(grant.revoked_at).toLocaleString(currentLocale()) },
+                        { date: dateTime(inviteDate(grant.revoked_at)) },
                       )}
                 </Badge>
               )}

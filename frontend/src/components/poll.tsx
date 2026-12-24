@@ -5,10 +5,11 @@ import type { mastodon } from '../masto.ts'
 import { votePoll } from '../api.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
+import { dateTime } from '@/lib/date.ts'
 import { useTurnedOn } from '@/lib/motion.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
 import { errorMessage } from '@/lib/utils.ts'
-import { currentLocale, t } from '@/i18n.tsx'
+import { t } from '@/i18n.tsx'
 
 export function Poll({
   poll: initial,
@@ -119,7 +120,7 @@ export function Poll({
             : poll.expiresAt
               ? t(
                   { id: 'eunha.poll.ends', defaultMessage: ' · ends {date}' },
-                  { date: new Date(poll.expiresAt).toLocaleString(currentLocale()) },
+                  { date: dateTime(poll.expiresAt) },
                 )
               : ''}
         </span>

@@ -11,6 +11,7 @@ import {
 } from '../api.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useResponsiveImage } from '../hooks/use-responsive-image.ts'
+import { EmptyNote } from '@/components/page-notes.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { Blurhash } from '@/components/blurhash.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
@@ -380,7 +381,7 @@ export function MediaGrid({ account, token }: { account: mastodon.v1.Account; to
           ))}
         </ul>
       )}
-      {feed.items?.length === 0 && <p className="text-muted-foreground text-sm">{t({ id: 'eunha.profile_tabs.no_media_yet', defaultMessage: 'No media yet.' })}</p>}
+      {feed.items?.length === 0 && <EmptyNote>{t({ id: 'eunha.profile_tabs.no_media_yet', defaultMessage: 'No media yet.' })}</EmptyNote>}
       <InfiniteScroll
         onLoadMore={feed.loadMore}
         loading={feed.loadingMore}

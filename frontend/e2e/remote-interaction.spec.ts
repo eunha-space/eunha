@@ -81,7 +81,7 @@ test('a visitor follows from their own server, by its FEP-3b86 handler', async (
 
   await page.getByRole('button', { name: 'Follow', exact: true }).click()
   const dialog = page.getByTestId('interaction-dialog')
-  await expect(dialog.getByText('To follow Bob, you need to sign into your account')).toBeVisible()
+  await expect(dialog.getByText('To follow Bob, sign in to your account')).toBeVisible()
   await dialog.getByTestId('interaction-server').fill('me@home.example')
   await dialog.getByRole('button', { name: 'Go' }).click()
 
@@ -105,7 +105,7 @@ test('a visitor favourites from a server that has no handler, on its authorize p
 
   await page.getByRole('button', { name: 'Like', exact: true }).click()
   const dialog = page.getByTestId('interaction-dialog')
-  await expect(dialog.getByText("To interact with Bob's post")).toBeVisible()
+  await expect(dialog.getByText('To interact with this post by Bob')).toBeVisible()
   await dialog.getByTestId('interaction-server').fill('home.example')
   await dialog.getByRole('button', { name: 'Go' }).click()
 

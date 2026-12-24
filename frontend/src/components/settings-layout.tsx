@@ -4,10 +4,10 @@ import {
   ArrowLeftRight, Bell, ChevronLeft, ChevronRight, EyeOff, Hash, History, KeyRound, List, Palette,
 } from 'lucide-react'
 
-import { beginLogin, getToken } from '../auth.ts'
+import { getToken } from '../auth.ts'
+import { SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
-import { Button } from '@/components/ui/button.tsx'
 import {
   Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle,
 } from '@/components/ui/item.tsx'
@@ -84,14 +84,9 @@ const FEED_PAGES: PageLink[] = [
 
 function SignIn() {
   return (
-    <div className="space-y-2">
-      <p className="text-muted-foreground text-sm">
-        {t({ id: 'eunha.settings.sign_in_to_manage_your_account', defaultMessage: 'Sign in to manage your account.' })}
-      </p>
-      <Button size="sm" onClick={() => beginLogin()}>
-        {t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}
-      </Button>
-    </div>
+    <SignInNote>
+      {t({ id: 'eunha.settings.sign_in_to_manage_your_account', defaultMessage: 'Sign in to manage your account.' })}
+    </SignInNote>
   )
 }
 

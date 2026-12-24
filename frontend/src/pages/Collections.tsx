@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { lookupAccount, type AccountCollection } from '../api.ts'
-import { beginLogin, getActiveAccountId, getToken } from '../auth.ts'
+import { getActiveAccountId, getToken } from '../auth.ts'
+import { useConfirm } from '@/components/confirm.tsx'
+import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -98,6 +100,7 @@ function CollectionIndex({ token, accountId }: { token: string; accountId: strin
       <CollectionEditor token={token} onSaved={(id) => navigate(`/collections/${id}`)} />
       {error && <p role="alert">{t({ id: 'eunha.collections.could_not_load_collections', defaultMessage: 'Could not load collections.' })}</p>}
       {!items && !error && <RowsSkeleton count={3} />}
+      {items?.length === 0 && <EmptyNote>{t({ id: 'eunha.collections.none', defaultMessage: 'You haven’t made any collections.' })}</EmptyNote>}
       {items?.map((collection) => (
         <Link key={collection.id} to={`/collections/${collection.id}`} className="block rounded-md border p-3">
           {collection.name}
@@ -114,7 +117,7 @@ function CollectionDetail({ id, token, accountId }: { id: string; token: string 
   const [error, setError] = useState(false)
   const [acct, setAcct] = useState('')
   const [busy, setBusy] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const confirm = useConfirm()
   const [showSensitive, setShowSensitive] = useState(false)
 
   useEffect(() => {
@@ -187,15 +190,17 @@ function CollectionDetail({ id, token, accountId }: { id: string; token: string 
               onChange={(event) => setAcct(event.target.value)} />
             <Button type="submit" disabled={busy || !acct.trim()}>{t({ id: 'eunha.collections.add_account', defaultMessage: 'Add account' })}</Button>
           </form>
-          {confirmDelete ? (
-            <div className="flex gap-2">
-              <Button variant="destructive" disabled={busy} onClick={() => void run(async () => {
-                await request(`/collections/${id}`, token, 'DELETE')
-                navigate('/collections')
-              })}>{t({ id: 'eunha.collections.confirm_delete_collection', defaultMessage: 'Confirm delete collection' })}</Button>
-              <Button variant="outline" onClick={() => setConfirmDelete(false)}>{t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}</Button>
-            </div>
-          ) : <Button variant="outline" onClick={() => setConfirmDelete(true)}>{t({ id: 'collections.delete_collection', defaultMessage: 'Delete collection' })}</Button>}
+          <Button variant="outline" disabled={busy} onClick={async () => {
+            const sure = await confirm({
+              title: t({ id: 'eunha.collections.delete_title', defaultMessage: 'Delete the collection {name}?' }, { name: collection.name }),
+              confirm: t({ id: 'collections.delete_collection', defaultMessage: 'Delete collection' }),
+              destructive: true,
+            })
+            if (sure) void run(async () => {
+              await request(`/collections/${id}`, token, 'DELETE')
+              navigate('/collections')
+            })
+          }}>{t({ id: 'collections.delete_collection', defaultMessage: 'Delete collection' })}</Button>
         </>
       )}
     </>
@@ -213,7 +218,7 @@ export default function Collections() {
         ? <CollectionDetail key={id} id={id} token={token} accountId={accountId} />
         : <p>{t({ id: 'eunha.collections.collection_unavailable', defaultMessage: 'Collection unavailable.' })}</p>
         : token && accountId ? <CollectionIndex token={token} accountId={accountId} />
-          : <Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>}
+          : <SignInNote />}
     </div>
   )
 }

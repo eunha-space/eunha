@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { lookupAccount } from '../api.ts'
-import { beginLogin, getToken } from '../auth.ts'
+import { getToken } from '../auth.ts'
 import { restClient, type mastodon } from '../masto.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
+import { useConfirm } from '@/components/confirm.tsx'
+import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { InfiniteScroll, ListEnd } from '@/components/infinite-scroll.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
@@ -51,7 +53,7 @@ function ListIndex({ token }: { token: string }) {
       </form>
       {feed.error && <p role="alert">{feed.error}</p>}
       {!feed.items && !feed.error && <RowsSkeleton count={3} />}
-      {feed.items?.length === 0 && <p>{t({ id: 'eunha.lists.you_haven_t_created_any_lists', defaultMessage: 'You haven’t created any lists.' })}</p>}
+      {feed.items?.length === 0 && <EmptyNote>{t({ id: 'eunha.lists.you_haven_t_created_any_lists', defaultMessage: 'You haven’t created any lists.' })}</EmptyNote>}
       {feed.items?.map((list) => (
         <Link key={list.id} to={`/lists/${list.id}`} className="block rounded-md border p-3">{list.title}</Link>
       ))}
@@ -69,7 +71,7 @@ function ListDetail({ id, token }: { id: string; token: string }) {
   const [error, setError] = useState(false)
   const [manage, setManage] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const confirm = useConfirm()
   const [acct, setAcct] = useState('')
   const [revision, setRevision] = useState(0)
   const members = useInfinitePaginator(() => resource.accounts.list({ limit: 40 }), [id, token, revision])
@@ -153,22 +155,23 @@ function ListDetail({ id, token }: { id: string; token: string }) {
             })}>{t({ id: 'eunha.lists.load_more_members', defaultMessage: 'Load more members' })}</LoadMoreButton>
           )}
           {members.done && !!members.items?.length && <ListEnd />}
-          {confirmDelete ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span>{t({ id: 'eunha.lists.delete_this_list', defaultMessage: 'Delete this list?' })}</span>
-              <Button variant="destructive" disabled={busy} onClick={() => void run(async () => {
-                await resource.remove()
-                navigate('/lists')
-              })}>{t({ id: 'eunha.lists.confirm_delete', defaultMessage: 'Confirm delete' })}</Button>
-              <Button variant="outline" onClick={() => setConfirmDelete(false)}>{t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}</Button>
-            </div>
-          ) : <Button variant="outline" onClick={() => setConfirmDelete(true)}>{t({ id: 'lists.delete', defaultMessage: 'Delete list' })}</Button>}
+          <Button variant="outline" disabled={busy} onClick={async () => {
+            const sure = await confirm({
+              title: t({ id: 'eunha.lists.delete_this_list', defaultMessage: 'Delete this list?' }),
+              confirm: t({ id: 'lists.delete', defaultMessage: 'Delete list' }),
+              destructive: true,
+            })
+            if (sure) void run(async () => {
+              await resource.remove()
+              navigate('/lists')
+            })
+          }}>{t({ id: 'lists.delete', defaultMessage: 'Delete list' })}</Button>
         </>
       ) : (
         <>
           {posts.error && <p role="alert">{posts.error}</p>}
           {!posts.items && !posts.error && <FeedSkeleton />}
-          {posts.items?.length === 0 && <p>{t({ id: 'eunha.lists.no_posts_in_this_list_yet', defaultMessage: 'No posts in this list yet.' })}</p>}
+          {posts.items?.length === 0 && <EmptyNote>{t({ id: 'eunha.lists.no_posts_in_this_list_yet', defaultMessage: 'No posts in this list yet.' })}</EmptyNote>}
           {posts.items?.map((post) => (
             <StatusCard key={post.id} status={post.reblog ?? post} token={token}
               boostedBy={post.reblog ? post.account : undefined} filterContext="home" />
@@ -191,7 +194,7 @@ export default function Lists() {
       <TopBar />
       {id && <Link to="/lists">{t({ id: 'eunha.lists.all_lists', defaultMessage: 'All lists' })}</Link>}
       {token ? id ? <ListDetail key={id} id={id} token={token} /> : <ListIndex token={token} />
-        : <Button onClick={() => void beginLogin()}>{t({ id: 'mastodon.user_mailer.welcome.sign_in_action', defaultMessage: 'Sign in' })}</Button>}
+        : <SignInNote />}
     </div>
   )
 }

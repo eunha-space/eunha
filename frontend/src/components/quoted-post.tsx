@@ -103,7 +103,7 @@ function PendingInfo() {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-56 text-xs">
         <p>
-          {t({ id: 'status.quote_error.pending_approval_popout.body', defaultMessage: 'On Mastodon, you can control whether someone can quote you. This post is pending while we\'\'re getting the original author\'\'s approval.' })}
+          {t({ id: 'eunha.quoted_post.pending_approval', defaultMessage: 'The author of the original post decides who can quote it. This one is waiting for their approval.' })}
         </p>
       </PopoverContent>
     </Popover>

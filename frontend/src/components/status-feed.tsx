@@ -7,6 +7,7 @@ import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
 import { gatherThreads, THREAD_PREVIEW, threadHasMore, withoutMessages, type TimelineRow } from '../lib/statuses.ts'
 import { fetchAbove, postsAbove, rowLead, withoutRepeats } from '../lib/posts-above.ts'
+import { EmptyNote } from '@/components/page-notes.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { NewPostsButton } from '@/components/new-posts-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
@@ -214,7 +215,7 @@ export function StatusFeed({
         ) : kind === 'home' && token ? (
           <HomeWelcome token={token} onShowPosts={feed.reload} />
         ) : (
-          <p className="text-muted-foreground py-4 text-center text-sm">{EMPTY[kind]}</p>
+          <EmptyNote>{EMPTY[kind]}</EmptyNote>
         ))}
       <InfiniteScroll
         onLoadMore={feed.loadMore}

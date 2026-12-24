@@ -55,9 +55,11 @@ import { loadMe } from '../me.ts'
 import { withoutMessages } from '../lib/statuses.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
+import { EmptyNote } from '@/components/page-notes.tsx'
 import { FollowButtonIcon, FollowButtonSpinner, FollowLabel } from '@/components/follow-button.tsx'
 import { ConfirmDialog, discardChanges } from '@/components/confirm.tsx'
 import { useConfirmUnfollow } from '@/components/confirm-unfollow.tsx'
+import { calendarDay } from '@/lib/date.ts'
 import { useWidthGlide } from '@/lib/motion.ts'
 import { can } from '../admin-api.ts'
 import { useRolePermissions } from '@/components/admin/admin-layout.tsx'
@@ -129,7 +131,7 @@ import { isIos } from '@/lib/install.ts'
 import { PeekContext } from '@/lib/resume.ts'
 import { localizeLinks } from '@/lib/content.ts'
 import { FeedSkeleton, LinesSkeleton, ProfileSkeleton } from '@/components/skeletons.tsx'
-import { currentLocale, t } from '@/i18n.tsx'
+import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
 import { fullAcct } from '@/lib/handle.ts'
 
@@ -1358,7 +1360,7 @@ function ActivityPane({
           </ListFetching>
         )}
         {statuses?.length === 0 && !backfill && (
-          <p className="text-muted-foreground text-sm">{t({ id: 'eunha.profile.no_posts_yet', defaultMessage: 'No posts yet.' })}</p>
+          <EmptyNote>{t({ id: 'eunha.profile.no_posts_yet', defaultMessage: 'No posts yet.' })}</EmptyNote>
         )}
         {/* Older posts wait for the latest: asked for now, they would only
             follow the same refresh a second time. */}
@@ -2000,7 +2002,7 @@ export default function Profile() {
                     {field.verifiedAt && (
                       <CheckCircle2
                         className="text-primary mt-0.5 size-4 shrink-0"
-                        aria-label={t({ id: 'eunha.profile.verified_on', defaultMessage: 'Verified {date}' }, { date: new Date(field.verifiedAt).toLocaleDateString(currentLocale()) })}
+                        aria-label={t({ id: 'eunha.profile.verified_on', defaultMessage: 'Verified {date}' }, { date: calendarDay(field.verifiedAt) })}
                       />
                     )}
                   </dd>
