@@ -3,7 +3,7 @@
 import { restClient } from './masto.ts'
 import { disableBrowserPush } from './lib/browser-push.ts'
 import { clearMe, loadMe, type MeAccount } from './me.ts'
-import { t } from '@/i18n.tsx'
+import { fetchAccountLocale, keepAccountLocale, t } from '@/i18n.tsx'
 
 // `admin:read` and `admin:write` are what the moderation pages call the admin
 // API with. Every account asks for them, as Mastodon's own web client does: the
@@ -305,6 +305,8 @@ export async function completeLogin(code: string): Promise<void> {
   const res = await fetch('/oauth/token', { method: 'POST', body })
   if (!res.ok) throw new Error(t({ id: 'eunha.auth.token_exchange_failed', defaultMessage: 'token exchange failed: {status}' }, { status: res.status }))
   const token = { accessToken: ((await res.json()) as { access_token: string }).access_token }
+  // Asked for while the account is verified, so it adds no wait of its own.
+  const locale = fetchAccountLocale(token.accessToken)
   // Verify before replacing the active session, so a failed login preserves it.
   const me = await restClient(token.accessToken).v1.accounts.verifyCredentials()
   const account: MeAccount = {
@@ -312,6 +314,7 @@ export async function completeLogin(code: string): Promise<void> {
     avatar: me.avatar, avatarStatic: me.avatarStatic, emojis: me.emojis,
     defaultVisibility: me.source.privacy ?? 'public',
   }
+  keepAccountLocale(account.id, await locale)
   rememberAccount(token.accessToken, account)
   sessionStorage.removeItem(SIGNED_OUT_KEY)
   clearMe()

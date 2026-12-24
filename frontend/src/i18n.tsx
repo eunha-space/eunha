@@ -82,6 +82,23 @@ export function initialLocale(): Locale {
   return fromBrowser() ?? 'en'
 }
 
+/**
+ * The language of the account signing in with `token`, for `keepAccountLocale`,
+ * or null: none set, or no answer within a second, as a sign-in never waits
+ * longer for it. `LocaleProvider` asks again on the page after.
+ */
+export function fetchAccountLocale(token: string): Promise<Locale | null> {
+  return Promise.race([
+    getPreferences(token).then(({ locale }) => (isLocale(locale) ? locale : null)).catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 1_000)),
+  ])
+}
+
+/** Keeps an account's language, so that its first page paints in it. */
+export function keepAccountLocale(accountId: string, locale: Locale | null) {
+  if (locale) write(accountKey(accountId), locale)
+}
+
 const catalogs = import.meta.glob<{ default: Messages }>('./locales/*.json')
 const mastodonCatalogs = import.meta.glob<{ default: Messages }>('./locales/mastodon/*.json')
 
