@@ -184,12 +184,11 @@ export function cancelScheduledStatus(token: string, id: string) {
   return restClient(token).v1.scheduledStatuses.$select(id).remove().then(scheduledChanged)
 }
 
-export function uploadMedia(
-  file: File,
-  token: string,
-  description?: string,
-): Promise<mastodon.v1.MediaAttachment> {
-  return restClient(token).v2.media.create({ file, description })
+// Leave out what there is no value for: masto.js sends an upload as form data,
+// where an `undefined` description arrives as the word "undefined". The caption
+// is saved afterwards, by `updateMediaDescription`.
+export function uploadMedia(file: File, token: string): Promise<mastodon.v1.MediaAttachment> {
+  return restClient(token).v2.media.create({ file })
 }
 
 export function updateMediaDescription(

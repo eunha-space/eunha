@@ -282,6 +282,32 @@ test('the composer posts its content warning and sensitivity', async ({ page }) 
   })
 })
 
+// Form data has no `undefined`: a caption passed as one was saved, and posted,
+// as the word "undefined".
+test('an attached image starts with no caption', async ({ page }) => {
+  await signedIn(page)
+  let upload = ''
+  const media = {
+    id: 'm1', type: 'image', url: 'https://example.invalid/m1.png', preview_url: 'https://example.invalid/m1.png',
+    remote_url: null, meta: null, description: null as string | null, blurhash: null,
+  }
+  // The server keeps the caption it is sent, whatever it says.
+  await page.route('**/api/v2/media', (route) => {
+    upload = route.request().postDataBuffer()?.toString('latin1') ?? ''
+    media.description = /name="description"\r\n\r\n(.*)\r\n/.exec(upload)?.[1] ?? null
+    return route.fulfill({ json: media })
+  })
+  await page.route('**/api/v1/media/m1', (route) => route.fulfill({ json: media }))
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'm1.png', mimeType: 'image/png', buffer: Buffer.from('png') })
+
+  await expect(page.getByPlaceholder('Describe for the visually impaired')).toHaveValue('')
+  expect(upload).toContain('name="file"')
+  expect(upload).not.toContain('name="description"')
+})
+
 test('the sidebar button opens a post directly, with no corner button', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')
