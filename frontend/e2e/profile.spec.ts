@@ -506,10 +506,14 @@ test('the server in a handle explains itself', async ({ page }) => {
 test('a local handle shows no server, and is copied with it', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   // The handles' domain, which need not be the one the pages are on.
-  await page.route('**/api/v2/instance', (route) => route.fulfill({ json: { domain: 'handles.example', title: 'Community' } }))
+  await page.route('**/api/v2/instance', (route) => route.fulfill({ json: {
+    domain: 'handles.example', title: 'Community', registrations: { enabled: false },
+  } }))
   await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))
   await page.route('**/api/v1/accounts/2/**', (route) => route.fulfill({ json: [] }))
+  const instance = page.waitForResponse('**/api/v2/instance')
   await page.goto('/@bob')
+  await instance
   const handle = page.getByRole('button', { name: '@bob: what is this?' })
   await expect(handle).toHaveText('@bob')
   await page.getByRole('button', { name: 'Copy handle' }).click()
