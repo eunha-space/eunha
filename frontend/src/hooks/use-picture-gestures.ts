@@ -13,6 +13,23 @@ const GIVE = 0.3
 // Let go this near its fitted size, it fits.
 const NEARLY = 1.03
 const SETTLE_MS = 240
+// How many times its fitted size two taps zoom it to.
+const TAPPED = 2.5
+// A tap is no longer than this and moves no further than `SLOP`; the second
+// of two follows the first this soon and this near.
+const TAP_MS = 250
+const AGAIN_MS = 300
+const AGAIN_NEAR = 40
+// A finger that has moved less than this has not chosen a direction yet.
+const SLOP = 10
+// How far down the picture is let go to close the viewer, or, flicked, how
+// far at least and how fast, in pixels a millisecond, over the last `RECENT`.
+const CLOSE = 110
+const FLICK = 30
+const FLICK_SPEED = 0.5
+const RECENT = 100
+// How much smaller it gets on its way down the stage.
+const SHRINK = 0.3
 
 interface Point { x: number; y: number }
 interface Box { left: number; top: number; width: number }
@@ -20,6 +37,15 @@ interface Box { left: number; top: number; width: number }
 const boxOf = (element: Element): Box => {
   const { left, top, width } = element.getBoundingClientRect()
   return { left, top, width }
+}
+
+export interface PictureGestures {
+  /** Whether the picture is laid out to fit, neither zoomed nor at its own size. */
+  fitted: boolean
+  /** The size it was left at; null for fitted. */
+  onSize: (size: ZoomSize | null) => void
+  /** It was pulled down and let go. */
+  onClose: () => void
 }
 
 /**
@@ -31,16 +57,19 @@ const boxOf = (element: Element): Box => {
  * full rate, with its momentum and its bounce, which script on an iPhone
  * cannot match.
  *
+ * Two taps on it zoom it there, or fit it again. While it fits, one finger
+ * pulls it down to close the viewer.
+ *
  * `picture` sits in an element of its own, which has the picture's laid-out
  * size and is never transformed: it is what keeps the scrolled area.
  */
-export function usePinchZoom(
+export function usePictureGestures(
   stage: RefObject<HTMLElement | null>,
   picture: RefObject<HTMLImageElement | null>,
-  onSize: (size: ZoomSize | null) => void,
+  gestures: PictureGestures,
 ) {
-  const latest = useRef(onSize)
-  latest.current = onSize
+  const latest = useRef(gestures)
+  latest.current = gestures
 
   useEffect(() => {
     const area = stage.current
@@ -56,6 +85,11 @@ export function usePinchZoom(
     let now: Box = home
     let middle: Point = { x: 0, y: 0 }
     let settling: Animation | null = null
+    // One finger, until it moves off or a second comes down; and the last tap.
+    let press: (Point & { at: number }) | null = null
+    let tapped: (Point & { at: number }) | null = null
+    // The picture on its way down, from where the finger chose to pull it.
+    let pull: { from: Point; box: Box; trail: { y: number; at: number }[] } | null = null
 
     const bent = (width: number, power: number) => {
       const limit = Math.min(most, Math.max(least, width))
@@ -104,14 +138,16 @@ export function usePinchZoom(
       most = Math.max(least * MOST, element.naturalWidth)
     }
 
-    const settle = () => {
+    // Lays the picture out at `wanted`, or the nearest it goes to, around
+    // `middle`, and lets it glide there from where it is drawn.
+    const settle = (wanted = now.width) => {
       grip = null
       const element = image!
       const from = now
-      const width = Math.min(most, Math.max(least, from.width))
+      const width = Math.min(most, Math.max(least, wanted))
       const fits = width < least * NEARLY
       flushSync(() =>
-        latest.current(fits ? null : { width, height: (width * element.naturalHeight) / element.naturalWidth }),
+        latest.current.onSize(fits ? null : { width, height: (width * element.naturalHeight) / element.naturalWidth }),
       )
       element.style.transform = ''
       if (fits) {
@@ -146,7 +182,11 @@ export function usePinchZoom(
 
     const onStart = (event: TouchEvent) => {
       const points = fingers(event)
-      if (!grip && points.length < 2) return
+      if (!grip && points.length < 2) {
+        press = points.length ? { ...points[0], at: event.timeStamp } : null
+        return
+      }
+      press = tapped = pull = null
       take(event)
       if (grip) return hold(points)
       const element = picture.current
@@ -156,8 +196,76 @@ export function usePinchZoom(
       draw()
     }
 
+    const onPull = (event: TouchEvent) => {
+      const [point] = fingers(event)
+      if (!point) return
+      if (press && !pull) {
+        const across = Math.abs(point.x - press.x)
+        const down = point.y - press.y
+        if (Math.max(across, Math.abs(down)) < SLOP) return
+        press = tapped = null
+        const element = picture.current
+        if (!latest.current.fitted || down <= across || !element?.naturalWidth) return
+        begin(element)
+        pull = { from: point, box: now, trail: [] }
+      }
+      if (!pull) return
+      take(event)
+      const { from, box, trail } = pull
+      pull.trail = [...trail.filter((p) => event.timeStamp - p.at < RECENT), { y: point.y, at: event.timeStamp }]
+      const down = Math.max(0, point.y - from.y)
+      const by = 1 - SHRINK * Math.min(1, down / area.clientHeight)
+      now = {
+        left: point.x - (from.x - box.left) * by,
+        top: from.y + down - (from.y - box.top) * by,
+        width: box.width * by,
+      }
+      draw()
+    }
+
+    // Let go: closed where it is, fading with the viewer, or back to its place.
+    const onLetGo = (event: TouchEvent) => {
+      const { from, trail } = pull!
+      pull = null
+      take(event)
+      // Not a swipe to the next picture as well, however far across it went.
+      event.stopPropagation()
+      const last = trail[trail.length - 1]
+      const recent = trail.filter((p) => event.timeStamp - p.at < RECENT)
+      const speed = recent.length > 1 ? (last.y - recent[0].y) / Math.max(1, last.at - recent[0].at) : 0
+      const down = last.y - from.y
+      if ((down > CLOSE && speed > -FLICK_SPEED / 2) || (down > FLICK && speed > FLICK_SPEED)) {
+        latest.current.onClose()
+      } else {
+        settle()
+      }
+    }
+
+    // The second tap of two, on the picture itself: one around it closes the
+    // viewer.
+    const onTap = (event: TouchEvent) => {
+      const tap = press
+      press = null
+      const element = picture.current
+      if (!tap || event.timeStamp - tap.at > TAP_MS || !element?.naturalWidth || event.target !== element) {
+        tapped = null
+        return
+      }
+      const again =
+        tapped && tap.at - tapped.at < AGAIN_MS && Math.hypot(tap.x - tapped.x, tap.y - tapped.y) < AGAIN_NEAR
+      if (!again) {
+        tapped = { x: tap.x, y: tap.y, at: event.timeStamp }
+        return
+      }
+      tapped = null
+      take(event)
+      begin(element)
+      middle = { x: tap.x, y: tap.y }
+      settle(latest.current.fitted ? least * TAPPED : least)
+    }
+
     const onMove = (event: TouchEvent) => {
-      if (!grip) return
+      if (!grip) return onPull(event)
       take(event)
       const points = fingers(event)
       if (points.length !== grip.points.length) return
@@ -173,7 +281,7 @@ export function usePinchZoom(
     }
 
     const onEnd = (event: TouchEvent) => {
-      if (!grip) return
+      if (!grip) return pull ? onLetGo(event) : onTap(event)
       take(event)
       // One finger left down goes on moving the picture.
       const points = fingers(event)
@@ -182,7 +290,10 @@ export function usePinchZoom(
     }
 
     const onCancel = () => {
-      if (grip) settle()
+      press = tapped = null
+      if (!grip && !pull) return
+      pull = null
+      settle()
     }
 
     // By hand, not in JSX: React's own touch listeners are passive, which

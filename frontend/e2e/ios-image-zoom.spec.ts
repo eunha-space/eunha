@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-// Two fingers on a picture in the viewer (`usePinchZoom`), in the phone's own
+// Two fingers on a picture in the viewer (`usePictureGestures`), in the phone's own
 // engine as well as Chromium.
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })

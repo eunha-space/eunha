@@ -14,14 +14,15 @@ scrollable area; **Fit image to screen** returns to the fitted view.
 
 On a touch screen, two fingers zoom the picture around the point between them,
 up to four times its fitted size, or to its original size where that is larger.
-One finger then moves it around. Pinching it back to its fitted size, or **Fit
-image to screen**, returns to the fitted view. Swiping between images is
-disabled while the picture is zoomed or at its original size, so that scrolling
-can pan it.
+Two taps on it zoom in on that spot. One finger then moves it around. Pinching
+it back to its fitted size, two more taps, or **Fit image to screen**, returns
+to the fitted view. Swiping between images is disabled while the picture is
+zoomed or at its original size, so that scrolling can pan it.
 
 Close the viewer with its close button, Escape, or by clicking anywhere around
-the picture; clicking the picture itself keeps it open. The viewer always uses
-Eunha's dark navy and cream colours, whichever theme the rest of the client is
-in, so pictures are shown against a dark surround. Keyboard focus returns to the
+the picture; clicking the picture itself keeps it open. On a touch screen,
+pulling the fitted picture down closes it too. The viewer always uses Eunha's
+dark navy and cream colours, whichever theme the rest of the client is in, so
+pictures are shown against a dark surround. Keyboard focus returns to the
 image that opened it. **Open original image in a new tab** remains an explicit
 action, including when an image fails to load.

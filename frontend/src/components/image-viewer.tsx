@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useBackDismiss } from '@/hooks/use-back-dismiss.ts'
-import { usePinchZoom, type ZoomSize } from '@/hooks/use-pinch-zoom.ts'
+import { usePictureGestures, type ZoomSize } from '@/hooks/use-picture-gestures.ts'
 import { ChevronLeft, ChevronRight, ExternalLink, Minimize, X, ZoomIn } from 'lucide-react'
 
 import { Button } from '@/components/ui/button.tsx'
@@ -15,17 +15,18 @@ export interface ViewerImage {
 }
 
 // `original` is the picture's own size, from its top left corner; a size is
-// what two fingers left it at. Both scroll. Null fits the screen.
+// what two fingers or two taps left it at. Both scroll. Null fits the screen.
 type Zoom = 'original' | ZoomSize | null
 
-function ImageSlide({ image, zoom, stage, onPinch }: {
+function ImageSlide({ image, zoom, stage, onSize, onClose }: {
   image: ViewerImage
   zoom: Zoom
   stage: RefObject<HTMLDivElement | null>
-  onPinch: (size: ZoomSize | null) => void
+  onSize: (size: ZoomSize | null) => void
+  onClose: () => void
 }) {
   const picture = useRef<HTMLImageElement>(null)
-  usePinchZoom(stage, picture, onPinch)
+  usePictureGestures(stage, picture, { fitted: zoom === null, onSize, onClose })
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   return (
@@ -56,7 +57,10 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
   const touch = useRef<{ x: number; y: number } | null>(null)
   const stage = useRef<HTMLDivElement>(null)
   const close = useRef<HTMLButtonElement>(null)
-  const index = Math.min(selected ?? 0, images.length - 1)
+  // The picture stays the one it was while the viewer fades away.
+  const shown = useRef(0)
+  if (selected !== null) shown.current = selected
+  const index = Math.min(shown.current, images.length - 1)
   const image = images[index]
   useEffect(() => {
     if (selected === null) return
@@ -111,7 +115,7 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
         </header>
         <div className="relative min-h-0 flex-1">
           {/* The browser never zooms the page from here: two fingers zoom the
-              picture (`usePinchZoom`), and one scrolls it once it is zoomed. */}
+              picture (`usePictureGestures`), and one scrolls it once it is zoomed. */}
           <div ref={stage} className={`absolute inset-0 overscroll-contain ${zoom ? 'touch-pan-x touch-pan-y overflow-auto' : 'touch-none overflow-hidden'} ${zoom === 'original' ? '' : 'flex p-2 sm:p-4'}`}
             onClick={event => {
               // The picture fills the screen, so the space around it stands in for a backdrop.
@@ -131,7 +135,7 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
               if (Math.abs(dx) > 60 && Math.abs(point.clientY - start.y) < Math.abs(dx) / 2) change(index + (dx < 0 ? 1 : -1))
             }}>
             <ImageSlide key={image.id} image={image} zoom={zoom} stage={stage}
-              onPinch={size => setZoomed(size && { id: image.id, zoom: size })} />
+              onSize={size => setZoomed(size && { id: image.id, zoom: size })} onClose={dismiss} />
           </div>
         </div>
         <footer className="shrink-0 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
