@@ -61,6 +61,7 @@ import { useWidthGlide } from '@/lib/motion.ts'
 import { can } from '../admin-api.ts'
 import { useRolePermissions } from '@/components/admin/admin-layout.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
+import { ImageViewer } from '@/components/image-viewer.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import {
   ActivitySwitches,
@@ -1395,6 +1396,8 @@ export default function Profile() {
   const [backfill, setBackfill] = useState<AsyncRefreshHeader | null>(null)
   const featured = useFeatured(account, token ?? undefined)
   const avatar = useAnimatedImage(account?.avatar, account?.avatarStatic)
+  const [viewingAvatar, setViewingAvatar] = useState(false)
+  const avatarButton = useRef<HTMLButtonElement>(null)
   const headerSrc = useAnimatedHeader(account?.header, account?.headerStatic)
 
   // Pins come back in one response (five at most for a local account, however
@@ -1744,12 +1747,40 @@ export default function Profile() {
               wrapped under it, they took a row of their own and left most of
               it empty. The avatar's row has room for them at every width. */}
           <div className="mt-4 flex items-center justify-between gap-4">
-            <Avatar className="size-16 shrink-0" {...avatar.hover}>
+            <Avatar
+              className="size-16 shrink-0"
+              {...avatar.hover}
+              // The default picture has nothing more to show.
+              {...(hasCustomAvatar(account.avatar) && {
+                render: (
+                  <button
+                    ref={avatarButton}
+                    type="button"
+                    className="focus-visible:ring-ring cursor-zoom-in outline-none focus-visible:ring-2"
+                    aria-label={t({ id: 'eunha.profile.view_avatar_image', defaultMessage: 'View profile picture' })}
+                    onClick={() => setViewingAvatar(true)}
+                  />
+                ),
+              })}
+            >
               <AvatarImage src={avatar.src} alt="" />
               <AvatarFallback>
                 {(account.displayName || account.username).slice(0, 1).toUpperCase()}
               </AvatarFallback>
             </Avatar>
+            {hasCustomAvatar(account.avatar) && (
+              <ImageViewer
+                images={[{
+                  id: account.id,
+                  url: account.avatar,
+                  description: t({ id: 'eunha.profile.avatar_image_of', defaultMessage: 'Profile picture of @{acct}' }, { acct: fullAcct(account.acct) }),
+                }]}
+                selected={viewingAvatar ? 0 : null}
+                onSelect={() => {}}
+                onClose={() => setViewingAvatar(false)}
+                returnFocus={avatarButton}
+              />
+            )}
             {(isSelf || !token || !!actionsMenu || signedInOther) && (
               <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                 {isSelf && (

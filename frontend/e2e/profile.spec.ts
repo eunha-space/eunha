@@ -813,3 +813,36 @@ test('a long profile field wraps, and is read in full', async ({ page }) => {
   )
   expect(cut).toBe(0)
 })
+
+test('tapping the profile picture shows it full size', async ({ page }) => {
+  await page.route('**/media/bob*.svg', (route) => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="#287da8" /></svg>',
+  }))
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: { ...account, avatar: '/media/bob.svg', avatar_static: '/media/bob-still.svg' } }),
+  )
+  await page.route('**/api/v1/accounts/2/**', (route) => route.fulfill({ json: [] }))
+
+  await page.goto('/@bob')
+  const picture = page.getByRole('button', { name: 'View profile picture' })
+  await picture.click()
+  const viewer = page.getByRole('dialog')
+  // The animated file, not the still one the header may be showing.
+  await expect(viewer.getByRole('img', { name: /^Profile picture of @bob/ })).toHaveAttribute('src', '/media/bob.svg')
+  await page.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+  await expect(picture).toBeFocused()
+  await expect(page).toHaveURL(/\/@bob$/)
+})
+
+test('the default profile picture does not open', async ({ page }) => {
+  await page.route('**/api/v1/accounts/lookup**', (route) =>
+    route.fulfill({ json: { ...account, avatar: '/avatars/original/missing.png', avatar_static: '/avatars/original/missing.png' } }),
+  )
+  await page.route('**/api/v1/accounts/2/**', (route) => route.fulfill({ json: [] }))
+
+  await page.goto('/@bob')
+  await expect(page.getByRole('heading', { name: 'Bob' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'View profile picture' })).toHaveCount(0)
+})
