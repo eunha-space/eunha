@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   AtSign,
+  Ban,
   Bell,
   BellOff,
   Bookmark,
@@ -89,6 +90,7 @@ import { discardChanges, useConfirm } from '@/components/confirm.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { stripQuoteFallback } from '@/lib/content.ts'
 import { useIsDeleted } from '@/lib/deleted-posts.ts'
+import { useIsAccountHidden } from '@/lib/hidden-accounts.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
 import { boostItemState, quoteItemState } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
@@ -254,14 +256,15 @@ function RelationshipItems({
   )
 }
 
+// By the names the composer offers them under (`ComposeAudience`).
 const VISIBILITY: Record<
   string,
   { Icon: typeof Globe; label: string }
 > = {
   public: { Icon: Globe, get label() { return t({ id: 'privacy.public.short', defaultMessage: 'Public' }) } },
-  unlisted: { Icon: LockOpen, get label() { return t({ id: 'collections.visibility_unlisted', defaultMessage: 'Unlisted' }) } },
-  private: { Icon: Lock, get label() { return t({ id: 'mastodon.statuses.quote_policies.followers', defaultMessage: 'Followers only' }) } },
-  direct: { Icon: AtSign, get label() { return t({ id: 'eunha.status_card.direct_message', defaultMessage: 'Direct message' }) } },
+  unlisted: { Icon: LockOpen, get label() { return t({ id: 'privacy.unlisted.short', defaultMessage: 'Quiet public' }) } },
+  private: { Icon: Lock, get label() { return t({ id: 'account.followers', defaultMessage: 'Followers' }) } },
+  direct: { Icon: AtSign, get label() { return t({ id: 'eunha.status_card.direct_message', defaultMessage: 'Message' }) } },
 }
 
 // "6:24 PM · Dec 14, 2026", as X dates the post a page is about.
@@ -472,6 +475,7 @@ export function StatusCard({
   }
   const avatar = useAnimatedImage(status.account.avatar, status.account.avatarStatic)
   const deleted = useIsDeleted(status.id)
+  const authorHidden = useIsAccountHidden(status.account.id, boostedBy?.id)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const goBack = useGoBack('/')
   const [editing, setEditing] = useState(false)
@@ -730,12 +734,25 @@ export function StatusCard({
   const boostPops = useTurnedOn(status.reblogged ?? false)
   const boostMenuLabel = boostMenuDisabled ? t({ id: 'status.all_disabled', defaultMessage: 'Reposts and quotes are disabled' }) : t({ id: 'status.reblog_or_quote', defaultMessage: 'Repost or quote' })
 
-  const reply = () =>
-    !token
-      ? interactRemotely('reply')
-      : onReply
-        ? onReply(status)
-        : navigate(threadPath)
+  // A page with somewhere to show the reply says what to do with it
+  // (`onReply`). Anywhere else the post counts it, and the way to it is given.
+  const reply = () => {
+    if (!token) interactRemotely('reply')
+    else if (onReply) onReply(status)
+    else
+      openCompose({
+        replyTo: status,
+        onPosted: (posted) => {
+          setStatus((now) => ({ ...now, repliesCount: now.repliesCount + 1 }))
+          toast.success(t({ id: 'eunha.status_card.reply_posted', defaultMessage: 'Reply posted.' }), {
+            action: {
+              label: t({ id: 'eunha.compose.view_scheduled', defaultMessage: 'View' }),
+              onClick: () => navigate(`/@${posted.account.acct}/${posted.id}`),
+            },
+          })
+        },
+      })
+  }
   const favourite = () =>
     token
       ? void act(() => setFavourite(token, status.id, !status.favourited))
@@ -802,6 +819,9 @@ export function StatusCard({
   }
 
   if (deleted) return null
+  // Muted or blocked a moment ago: gone from the timelines, not from their own
+  // profile or a thread, where the server still answers with them.
+  if (authorHidden && (filterContext === 'home' || filterContext === 'public')) return null
 
   const filterMatches = filterContext
     ? (status.filtered ?? []).filter((r) => r.filter.context.includes(filterContext))
@@ -1031,6 +1051,11 @@ export function StatusCard({
                         onClick={() => setReporting(true)}
                       >
                         <Flag /> {t({ id: 'eunha.status_card.report_post', defaultMessage: 'Report post' })}
+                      </DropdownMenuItem>
+                    )}
+                    {canReport && !menuRelationships[status.account.id]?.blocking && (
+                      <DropdownMenuItem variant="destructive" onClick={() => setConfirmingBlock(true)}>
+                        <Ban /> {t({ id: 'account.block', defaultMessage: 'Block @{name}' }, { name: status.account.username })}
                       </DropdownMenuItem>
                     )}
                     {isOwn && (

@@ -736,3 +736,37 @@ test('the composer says which account is posting', async ({ page }) => {
   await page.getByRole('button', { name: 'New post', exact: true }).click()
   await expect(page.getByTestId('posting-as')).toContainText('@alice@')
 })
+
+// It used to open the post instead, everywhere but Home and Notifications.
+test('Reply opens the composer from any timeline', async ({ page }) => {
+  await signedIn(page)
+  const open = { ...privateStatus, visibility: 'public', content: '<p>out in the open</p>' }
+  await page.route('**/api/v1/timelines/public**', (r) => r.fulfill({ json: [open] }))
+  await page.route('**/api/v1/statuses', (r) =>
+    r.fulfill({ json: { ...privateStatus, id: '9', account: me, in_reply_to_id: '7' } }))
+  await page.goto('/local')
+  await page.getByRole('button', { name: 'Reply' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Reply' })).toBeVisible()
+  await page.getByRole('textbox').fill('@sage so it is')
+  await page.getByRole('textbox').press('ControlOrMeta+Enter')
+  await expect(page.getByText('Reply posted.')).toBeVisible()
+  await expect(page).toHaveURL(/\/local$/)
+})
+
+test('muting someone takes their posts off the timeline at once', async ({ page }) => {
+  await signedIn(page, [privateStatus])
+  const relationship = {
+    id: '3', following: true, showing_reblogs: true, notifying: false, followed_by: false, blocking: false,
+    blocked_by: false, muting: false, muting_notifications: false, requested: false, domain_blocking: false,
+    endorsed: false, note: '', languages: null,
+  }
+  await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [relationship] }))
+  await page.route('**/api/v1/accounts/3/mute', (r) => r.fulfill({ json: { ...relationship, muting: true } }))
+  await page.goto('/')
+  await expect(page.getByText('a followers-only thought')).toBeVisible()
+  await page.getByRole('button', { name: 'More', exact: true }).first().click()
+  // Blocking is offered beside it.
+  await expect(page.getByRole('menuitem', { name: 'Block @sage' })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Mute @sage' }).click()
+  await expect(page.getByText('a followers-only thought')).toHaveCount(0)
+})

@@ -4,6 +4,7 @@ import { restClient, type mastodon } from './masto.ts'
 import { t } from '@/i18n.tsx'
 import { sharedRequest } from '@/lib/shared-request.ts'
 import { camelize } from '@/lib/camelize.ts'
+import { setAccountHidden } from '@/lib/hidden-accounts.ts'
 import { responseError } from './eunha-api.ts'
 import type { BackgroundOptions } from './lib/site-background.ts'
 
@@ -674,14 +675,21 @@ export function setMute(
   params?: { notifications?: boolean; duration?: number },
 ) {
   const a = restClient(token).v1.accounts.$select(id)
-  return on ? a.mute(params) : a.unmute()
+  return (on ? a.mute(params) : a.unmute()).then(noteHidden)
 }
 
 // Blocking severs follows in both directions and drops pending requests, which
 // unblocking does not put back — the confirmation before this says so.
 export function setBlock(id: string, token: string, on: boolean) {
   const a = restClient(token).v1.accounts.$select(id)
-  return on ? a.block() : a.unblock()
+  return (on ? a.block() : a.unblock()).then(noteHidden)
+}
+
+// Takes the account's posts off the timelines already on screen, or puts them
+// back.
+function noteHidden(relationship: mastodon.v1.Relationship) {
+  setAccountHidden(relationship.id, relationship.muting || relationship.blocking)
+  return relationship
 }
 
 // Blocks, mutes and bookmarks all paginate by the id of the block, mute or
