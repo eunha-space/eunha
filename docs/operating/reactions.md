@@ -62,14 +62,14 @@ In the web client
 A post draws each reaction as a small chip with its count: a Unicode emoji as
 text, a custom emoji as its image. The chips sit under the post's buttons, not
 above them, so the buttons stay where they are when a post gets its first
-reaction. A post's **Favourites** list shows, beside each person who reacted,
+reaction. A post's **Likes** list shows, beside each person who reacted,
 the emoji they reacted with.
 
 With the member's `show_remote_reactions` off (`web.show_remote_reactions`; on
 unless turned off through `PATCH /api/eunha/v1/preferences`, as the settings
 page has no switch for it), other servers' custom emoji are not drawn. Those
 reactions are then counted together under one star, as Mastodon shows
-every reaction as a favourite, and the **Favourites** list shows a star for
+every reaction as a favourite, and the **Likes** list shows a star for
 them. Unicode emoji and this instance's custom emoji are still shown.
 
 

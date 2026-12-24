@@ -1576,7 +1576,7 @@ export default function Profile() {
                 onClick={toggleReblogs}
                 disabled={relationshipBusy}
               >
-                <Repeat2 /> {rel.showingReblogs ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute boosts from @{name}' }, { name: account.username }) : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute boosts from @{name}' }, { name: account.username })}
+                <Repeat2 /> {rel.showingReblogs ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute reposts from @{name}' }, { name: account.username }) : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute reposts from @{name}' }, { name: account.username })}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onClick={() => setNoteDraft(rel.note ?? '')}>

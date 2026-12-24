@@ -314,7 +314,7 @@ export function Compose({
     onDraftInfo?.({ direct: visibility === 'direct', poll: !!poll, media: attachments.length > 0 || uploading })
   }, [onDraftInfo, visibility, poll, attachments.length, uploading])
 
-  const label = scheduledAt ? t({ id: 'eunha.compose.schedule', defaultMessage: 'Schedule' }) : replyTo ? t({ id: 'status.reply', defaultMessage: 'Reply' }) : isMessage ? t({ id: 'compose.message.publish', defaultMessage: 'Send' }) : quoteOf ? t({ id: 'status.quote', defaultMessage: 'Quote' }) : t({ id: 'compose.publish', defaultMessage: 'Publish' })
+  const label = scheduledAt ? t({ id: 'eunha.compose.schedule', defaultMessage: 'Schedule' }) : replyTo ? t({ id: 'status.reply', defaultMessage: 'Reply' }) : isMessage ? t({ id: 'compose.message.publish', defaultMessage: 'Send' }) : quoteOf ? t({ id: 'status.quote', defaultMessage: 'Quote' }) : t({ id: 'compose.publish', defaultMessage: 'Post' })
 
   useEffect(() => {
     onTypeChange?.(replyTo ? 'reply' : isMessage ? 'message' : 'post')

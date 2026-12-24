@@ -46,7 +46,7 @@ type KeepField =
 const EXCEPTIONS: [KeepField, MessageDescriptor][] = [
   ['keep_pinned', defineMessage({ id: 'mastodon.statuses_cleanup.keep_pinned', defaultMessage: 'Keep pinned posts' })],
   ['keep_direct', defineMessage({ id: 'mastodon.statuses_cleanup.keep_direct', defaultMessage: 'Keep direct messages' })],
-  ['keep_self_fav', defineMessage({ id: 'mastodon.statuses_cleanup.keep_self_fav', defaultMessage: 'Keep posts you favorited' })],
+  ['keep_self_fav', defineMessage({ id: 'mastodon.statuses_cleanup.keep_self_fav', defaultMessage: 'Keep posts you liked' })],
   ['keep_self_bookmark', defineMessage({ id: 'mastodon.statuses_cleanup.keep_self_bookmark', defaultMessage: 'Keep posts you bookmarked' })],
   ['keep_polls', defineMessage({ id: 'mastodon.statuses_cleanup.keep_polls', defaultMessage: 'Keep polls' })],
   ['keep_media', defineMessage({ id: 'mastodon.statuses_cleanup.keep_media', defaultMessage: 'Keep posts with media attachments' })],
@@ -164,13 +164,13 @@ export function StatusesCleanupSettings({ token }: { token: string }) {
           <h3 className="text-sm font-semibold">{t({ id: 'mastodon.statuses_cleanup.interaction_exceptions', defaultMessage: 'Exceptions based on interactions' })}</h3>
           <div className="space-y-1">
             <Label htmlFor="cleanup-favs" className="text-sm font-normal">
-              {t({ id: 'mastodon.statuses_cleanup.min_favs', defaultMessage: 'Keep posts favorited at least' })}
+              {t({ id: 'mastodon.statuses_cleanup.min_favs', defaultMessage: 'Keep posts liked at least' })}
             </Label>
             <Input
               id="cleanup-favs"
               type="number"
               min={1}
-              placeholder={t({ id: 'mastodon.statuses_cleanup.ignore_favs', defaultMessage: 'Ignore favorites' })}
+              placeholder={t({ id: 'mastodon.statuses_cleanup.ignore_favs', defaultMessage: 'Ignore likes' })}
               value={minFavs}
               disabled={off}
               onChange={(event) => setMinFavs(event.target.value)}
@@ -178,20 +178,20 @@ export function StatusesCleanupSettings({ token }: { token: string }) {
           </div>
           <div className="space-y-1">
             <Label htmlFor="cleanup-reblogs" className="text-sm font-normal">
-              {t({ id: 'mastodon.statuses_cleanup.min_reblogs', defaultMessage: 'Keep posts boosted at least' })}
+              {t({ id: 'mastodon.statuses_cleanup.min_reblogs', defaultMessage: 'Keep posts reposted at least' })}
             </Label>
             <Input
               id="cleanup-reblogs"
               type="number"
               min={1}
-              placeholder={t({ id: 'mastodon.statuses_cleanup.ignore_reblogs', defaultMessage: 'Ignore boosts' })}
+              placeholder={t({ id: 'mastodon.statuses_cleanup.ignore_reblogs', defaultMessage: 'Ignore reposts' })}
               value={minReblogs}
               disabled={off}
               onChange={(event) => setMinReblogs(event.target.value)}
             />
           </div>
           <p className="text-muted-foreground text-xs">
-            {t({ id: 'eunha.statuses_cleanup_settings.leave_blank_to_delete_posts_whatever', defaultMessage: 'Leave blank to delete posts whatever their number of favorites or boosts. A post that briefly passes the number may be kept even if it later falls below.' })}
+            {t({ id: 'eunha.statuses_cleanup_settings.leave_blank_to_delete_posts_whatever', defaultMessage: 'Leave blank to delete posts whatever their number of likes or reposts. A post that briefly passes the number may be kept even if it later falls below.' })}
           </p>
         </div>
 

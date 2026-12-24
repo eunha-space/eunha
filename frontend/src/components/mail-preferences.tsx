@@ -31,10 +31,10 @@ const NOTIFICATION_EMAILS: [string, MessageDescriptor][] = [
     'follow_request',
     defineMessage({ id: 'mastodon.simple_form.labels.notification_emails.follow_request', defaultMessage: 'Someone requested to follow you' }),
   ],
-  ['reblog', defineMessage({ id: 'mastodon.simple_form.labels.notification_emails.reblog', defaultMessage: 'Someone boosted your post' })],
+  ['reblog', defineMessage({ id: 'mastodon.simple_form.labels.notification_emails.reblog', defaultMessage: 'Someone reposted your post' })],
   [
     'favourite',
-    defineMessage({ id: 'mastodon.simple_form.labels.notification_emails.favourite', defaultMessage: 'Someone favourited your post' }),
+    defineMessage({ id: 'mastodon.simple_form.labels.notification_emails.favourite', defaultMessage: 'Someone liked your post' }),
   ],
   ['mention', defineMessage({ id: 'mastodon.simple_form.labels.notification_emails.mention', defaultMessage: 'Someone mentioned you' })],
   ['quote', defineMessage({ id: 'mastodon.simple_form.labels.notification_emails.quote', defaultMessage: 'Someone quoted you' })],

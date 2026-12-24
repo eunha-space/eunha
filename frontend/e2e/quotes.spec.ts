@@ -143,7 +143,7 @@ test('quoting a post opens the composer with the post in it', async ({ page }) =
   await page.route('**/api/v1/statuses/10', (r) => r.fulfill({ json: post }))
   await page.route('**/api/v1/statuses/10/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
   await page.goto('/@bob/10')
-  await page.getByRole('button', { name: 'Boost or quote' }).first().click()
+  await page.getByRole('button', { name: 'Repost or quote' }).first().click()
   await page.getByRole('menuitem', { name: 'Quote' }).click()
   await expect(page.getByRole('heading', { name: 'Quote post' })).toBeVisible()
   await expect(page.getByText('Quoting this post')).toBeVisible()
@@ -156,7 +156,7 @@ async function openPost(page: Page, post: Record<string, unknown>) {
   await page.route(`**/api/v1/statuses/${post.id}`, (r) => r.fulfill({ json: post }))
   await page.route(`**/api/v1/statuses/${post.id}/context`, (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
   await page.goto(`/@${(post.account as { acct: string }).acct}/${post.id}`)
-  await page.getByRole('button', { name: 'Boost or quote' }).first().click()
+  await page.getByRole('button', { name: 'Repost or quote' }).first().click()
 }
 
 test('a post the reader may not quote says why, and cannot be chosen', async ({ page }) => {
@@ -182,7 +182,7 @@ test('a post without a quote policy for the reader fetches one when the menu ope
   })
   await page.route('**/api/v1/statuses/10/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
   await page.goto('/@bob/10')
-  await page.getByRole('button', { name: 'Boost or quote' }).first().click()
+  await page.getByRole('button', { name: 'Repost or quote' }).first().click()
   await expect(page.getByRole('menuitem', { name: 'Quote' })).not.toHaveAttribute('aria-disabled', 'true')
   expect(fetches).toBe(2)
 })
@@ -213,8 +213,8 @@ test('your own followers-only post can be boosted to your followers again', asyn
     return r.fulfill({ json: status('12', alice, { reblog: status('10', alice, { visibility: 'private', reblogged: true, reblogs_count: 1 }) }) })
   })
   await page.goto('/@alice/10')
-  await page.getByRole('button', { name: 'Boost or quote' }).click()
-  const boost = page.getByRole('menuitem', { name: /Boost/ })
+  await page.getByRole('button', { name: 'Repost or quote' }).click()
+  const boost = page.getByRole('menuitem', { name: /Repost/ })
   await expect(boost).toContainText('Share again with your followers')
   await boost.click()
   await expect.poll(() => boosted).toBe(true)
@@ -226,7 +226,7 @@ test('someone else’s followers-only post can be neither boosted nor quoted', a
   await page.route('**/api/v1/statuses/10/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
   await page.goto('/@bob/10')
   // The menu has nothing to offer, so it cannot be opened: Mastodon's `isMenuDisabled`.
-  const menu = page.getByRole('button', { name: 'Boosts and quotes are disabled' })
+  const menu = page.getByRole('button', { name: 'Reposts and quotes are disabled' })
   await expect(menu).toBeDisabled()
 })
 
@@ -376,13 +376,13 @@ test('quoting a quiet public post says what that does first', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'Quote post' })).toBeVisible()
   await page.getByRole('button', { name: 'Close' }).click()
 
-  await page.getByRole('button', { name: 'Boost or quote' }).first().click()
+  await page.getByRole('button', { name: 'Repost or quote' }).first().click()
   await page.getByRole('menuitem', { name: 'Quote' }).click()
   await page.getByRole('button', { name: "Don't remind me again" }).click()
   await expect(page.getByRole('heading', { name: 'Quote post' })).toBeVisible()
   await page.getByRole('button', { name: 'Close' }).click()
 
-  await page.getByRole('button', { name: 'Boost or quote' }).first().click()
+  await page.getByRole('button', { name: 'Repost or quote' }).first().click()
   await page.getByRole('menuitem', { name: 'Quote' }).click()
   await expect(page.getByRole('heading', { name: 'Quote post' })).toBeVisible()
   await expect(page.getByText('Quoting quiet public posts')).toHaveCount(0)
@@ -397,8 +397,8 @@ test('signed out, Boost asks for the visitor’s own server, and Quote is not of
   await page.route('**/api/v1/statuses/10', (r) => r.fulfill({ json: status('10', bob, { quote_approval: approval('denied') }) }))
   await page.route('**/api/v1/statuses/10/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
   await page.goto('/@bob/10')
-  await expect(page.getByRole('button', { name: 'Boost or quote' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Boost' }).click()
+  await expect(page.getByRole('button', { name: 'Repost or quote' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Repost' }).click()
   await expect(page.getByTestId('interaction-dialog')).toBeVisible()
 })
 

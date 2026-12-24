@@ -3922,16 +3922,20 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
-id = "korean-boosts-are-reposts"
+id = "words-from-x"
 kind = "behaviour"
-summary = "In Korean, a boost is called 재게시"
-mastodon = "Calls it 부스트, the English word, in the web client, mail and push."
+summary = "Boosts are reposts and favourites are likes, in what people read"
+mastodon = """
+Calls them boosts and favourites (favorites in mail and push), and 부스트 in \
+Korean, and its button to send a post says Publish."""
 eunha = """
-Calls it 재게시, as X does, in the web client, notification mail and web push. \
-The English is Mastodon's boost, and the API's names are unchanged."""
+Says Repost, Like and Post in English, and 재게시 and 좋아요 in Korean, in the \
+web client, notification mail and web push. The API's names, the CSV headings \
+and what is sent to other servers are unchanged."""
 why = """
-부스트 means nothing to someone who has not used Mastodon, and suggests paying \
-for reach. 재게시 says what it does, beside 인용 and 좋아요, which X has too."""
+They are the words people already know from X. Boost means nothing to someone \
+who has not used Mastodon, and suggests paying for reach. Other servers and \
+apps go on using their own words for the same things."""
 evidence = "tests/integration/c2s/notification_emails.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"

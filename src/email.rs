@@ -325,9 +325,9 @@ impl EmailSender {
                 "프로필 보기",
             ),
             ("favourite", false) => (
-                format!("{name} favorited your post"),
-                "New favorite",
-                format!("Your post was favorited by {name}:"),
+                format!("{name} liked your post"),
+                "New like",
+                format!("Your post was liked by {name}:"),
                 "View post",
             ),
             ("favourite", true) => (
@@ -337,9 +337,9 @@ impl EmailSender {
                 "게시물 보기",
             ),
             ("reblog", false) => (
-                format!("{name} boosted your post"),
-                "New boost",
-                format!("Your post was boosted by {name}:"),
+                format!("{name} reposted your post"),
+                "New repost",
+                format!("Your post was reposted by {name}:"),
                 "View post",
             ),
             ("reblog", true) => (

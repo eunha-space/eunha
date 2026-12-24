@@ -115,11 +115,11 @@ test('automated post deletion saves as one form, and can be turned off', async (
   const section = page.locator('section', {
     has: page.getByRole('heading', { name: 'Automated post deletion' }),
   })
-  await expect(section.getByLabel('Keep posts favorited at least')).toHaveValue('3')
+  await expect(section.getByLabel('Keep posts liked at least')).toHaveValue('3')
 
   // Nothing is saved until the form is.
   await section.getByRole('switch', { name: 'Automatically delete old posts' }).click()
-  await expect(section.getByLabel('Keep posts favorited at least')).toBeDisabled()
+  await expect(section.getByLabel('Keep posts liked at least')).toBeDisabled()
   expect(saves).toHaveLength(0)
 
   await section.getByRole('button', { name: 'Save changes' }).click()

@@ -151,7 +151,7 @@ test('the activity tab hides replies and shows boosts until switched', async ({ 
   expect(asked.at(-1)?.get('exclude_reblogs')).toBe('false')
 
   await page.getByRole('switch', { name: 'Replies' }).click()
-  await page.getByRole('switch', { name: 'Boosts' }).click()
+  await page.getByRole('switch', { name: 'Reposts' }).click()
   // Each switch asks again, so the first answer may have only the first of them.
   await expect
     .poll(() => {
@@ -163,7 +163,7 @@ test('the activity tab hides replies and shows boosts until switched', async ({ 
   // The choice is kept for the next profile, as Mastodon keeps it.
   await page.reload()
   await expect(page.getByRole('switch', { name: 'Replies' })).toBeChecked()
-  await expect(page.getByRole('switch', { name: 'Boosts' })).not.toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Reposts' })).not.toBeChecked()
 })
 
 test('with_replies shows replies whatever the switch says', async ({ page }) => {

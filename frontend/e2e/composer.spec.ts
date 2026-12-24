@@ -274,7 +274,7 @@ test('the composer posts its content warning and sensitivity', async ({ page }) 
   await page.route('**/api/v1/media/m1', (route) => route.fulfill({ json: media }))
   await page.locator('input[type=file]').setInputFiles({ name: 'm1.png', mimeType: 'image/png', buffer: Buffer.from('png') })
   await sensitive.click()
-  await page.getByRole('button', { name: 'Publish' }).click()
+  await page.getByRole('button', { name: 'Post', exact: true }).click()
   await expect.poll(() => posted).toMatchObject({
     status: 'The ending',
     spoiler_text: 'Plot details',
@@ -289,7 +289,7 @@ test('the sidebar button opens a post directly, with no corner button', async ({
   await page.getByRole('button', { name: 'New post', exact: true }).click()
 
   await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Publish' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeVisible()
 })
 
 test('the composer on a phone has nothing dimmed behind it', async ({ page }) => {
@@ -407,6 +407,39 @@ test('the composer rejects an oversized attachment before uploading', async ({ p
   expect(uploads).toBe(0)
 })
 
+test('a conversation that notifies the member can be muted from a post’s menu', async ({ page }) => {
+  let muted = false
+  const reply = { ...privateStatus, mentions: [{ id: '1', username: 'alice', acct: 'alice', url: 'https://example.invalid/@alice' }] }
+  await signedIn(page, [reply])
+  await page.route('**/api/v1/accounts/relationships?*', (route) => route.fulfill({ json: [] }))
+  for (const on of [true, false]) {
+    await page.route(`**/api/v1/statuses/${reply.id}/${on ? 'mute' : 'unmute'}`, (route) => {
+      muted = on
+      return route.fulfill({ json: { ...reply, muted } })
+    })
+  }
+
+  await page.goto('/')
+  const more = page.getByRole('button', { name: 'More', exact: true })
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Mute conversation', exact: true }).click()
+  await expect(page.getByText('Conversation muted.')).toBeVisible()
+  expect(muted).toBe(true)
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Unmute conversation', exact: true }).click()
+  await expect(page.getByText('Conversation unmuted.')).toBeVisible()
+  expect(muted).toBe(false)
+})
+
+test('someone else’s conversation offers no mute', async ({ page }) => {
+  await signedIn(page, [{ ...privateStatus, mentions: [] }])
+  await page.route('**/api/v1/accounts/relationships?*', (route) => route.fulfill({ json: [] }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Copy original link' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Mute conversation' })).toHaveCount(0)
+})
+
 test('post menus update hashtag follows, boost preferences and mutes', async ({ page }) => {
   await signedIn(page, [{ ...privateStatus, tags: [{ name: 'eunha', url: '/tags/eunha' }] }])
   let followingTag = false
@@ -432,8 +465,8 @@ test('post menus update hashtag follows, boost preferences and mutes', async ({ 
 
   await page.goto('/')
   await page.getByRole('button', { name: 'More', exact: true }).click()
-  await page.getByRole('menuitem', { name: /^Mute boosts from @/ }).click()
-  await expect(page.getByRole('menuitem', { name: /^Unmute boosts from @/ })).toBeVisible()
+  await page.getByRole('menuitem', { name: /^Mute reposts from @/ }).click()
+  await expect(page.getByRole('menuitem', { name: /^Unmute reposts from @/ })).toBeVisible()
   await page.getByRole('menuitem', { name: /^Mute @/ }).click()
   await expect(page.getByText(/^Muted @.*still mention you and react to your posts/)).toBeVisible()
   await page.getByRole('button', { name: 'More', exact: true }).click()
@@ -471,7 +504,7 @@ test('the composer publishes a poll in the account’s language, with no choice 
   await page.getByRole('textbox', { name: 'Poll option 1' }).fill('산책')
   await page.getByRole('textbox', { name: 'Poll option 2' }).fill('독서')
   await page.getByRole('switch', { name: 'Allow multiple choices' }).click()
-  await page.getByRole('button', { name: 'Publish' }).click()
+  await page.getByRole('button', { name: 'Post', exact: true }).click()
   await expect.poll(() => posted).toMatchObject({
     language: 'ko',
     poll: { options: ['산책', '독서'], expires_in: 86400, multiple: true },
@@ -489,7 +522,7 @@ test('the composer does not keep the audience last used', async ({ page }) => {
   const publish = async (text: string) => {
     const posted = page.waitForRequest((r) => r.url().endsWith('/api/v1/statuses') && r.method() === 'POST')
     await page.getByPlaceholder('What would you like to say?').fill(text)
-    await page.getByRole('button', { name: 'Publish' }).click()
+    await page.getByRole('button', { name: 'Post', exact: true }).click()
     return (await posted).postDataJSON()
   }
   const newPost = () => page.getByRole('button', { name: 'New post', exact: true }).click()
@@ -529,14 +562,14 @@ test('a public post can be quoted by anyone, and one for followers by nobody', a
   await page.goto('/')
   await page.getByRole('button', { name: 'New post', exact: true }).click()
   await page.getByPlaceholder('What would you like to say?').fill('for all')
-  await page.getByRole('button', { name: 'Publish' }).click()
+  await page.getByRole('button', { name: 'Post', exact: true }).click()
   await expect.poll(() => posted).toHaveLength(1)
   await page.getByRole('button', { name: 'New post', exact: true }).click()
   await audience(page).click()
   await page.getByLabel('Visibility').getByRole('menuitemradio', { name: 'Followers' }).click()
   await page.keyboard.press('Escape')
   await page.getByPlaceholder('What would you like to say?').fill('for followers')
-  await page.getByRole('button', { name: 'Publish' }).click()
+  await page.getByRole('button', { name: 'Post', exact: true }).click()
   await expect.poll(() => posted).toMatchObject([
     { visibility: 'public', quote_approval_policy: 'public' },
     { visibility: 'private', quote_approval_policy: 'nobody' },
@@ -612,6 +645,6 @@ test.describe('on a phone', () => {
     const count = page.getByLabel('Post character count')
     await expect(count).toHaveText('1234/500')
     await expect(count).toBeInViewport({ ratio: 1 })
-    await expect(page.getByRole('button', { name: 'Publish' })).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeInViewport({ ratio: 1 })
   })
 })

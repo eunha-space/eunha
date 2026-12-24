@@ -103,7 +103,7 @@ test('a visitor favourites from a server that has no handler, on its authorize p
   )
   await visitBob(page)
 
-  await page.getByRole('button', { name: 'Favourite' }).click()
+  await page.getByRole('button', { name: 'Like', exact: true }).click()
   const dialog = page.getByTestId('interaction-dialog')
   await expect(dialog.getByText("To interact with Bob's post")).toBeVisible()
   await dialog.getByTestId('interaction-server').fill('home.example')
@@ -121,7 +121,7 @@ test('a visitor whose server is this one is asked to sign in here', async ({ pag
   await page.route('**/oauth/authorize**', (r) => r.fulfill({ body: 'sign in', contentType: 'text/html' }))
   await visitBob(page)
 
-  await page.getByRole('button', { name: 'Boost' }).click()
+  await page.getByRole('button', { name: 'Repost' }).click()
   const host = new URL(page.url()).host
   await page.getByTestId('interaction-server').fill(`me@${host}`)
   await page.getByRole('button', { name: 'Go' }).click()

@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   AtSign,
+  Bell,
+  BellOff,
   Bookmark,
   Link as LinkIcon,
   ExternalLink,
@@ -35,6 +37,7 @@ import {
   getTranslationLanguages,
   translateStatus,
   setBookmark,
+  setConversationMute,
   setFavourite,
   setPin,
   setReblog,
@@ -219,7 +222,7 @@ function RelationshipItems({
     try {
       update(await setFollow(booster.id, token, true, { reblogs: !boosterRel.showingReblogs }))
     } catch {
-      toast.error(t({ id: 'eunha.status_card.could_not_update_boost_preference', defaultMessage: 'Could not update boost preference' }))
+      toast.error(t({ id: 'eunha.status_card.could_not_update_boost_preference', defaultMessage: 'Could not update repost preference' }))
     } finally {
       setBusy(false)
     }
@@ -234,8 +237,8 @@ function RelationshipItems({
         <DropdownMenuItem disabled={busy} closeOnClick={false} onClick={toggleReblogs}>
           <Repeat2 />{' '}
           {boosterRel.showingReblogs
-            ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute boosts from @{name}' }, { name: booster.username })
-            : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute boosts from @{name}' }, { name: booster.username })}
+            ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute reposts from @{name}' }, { name: booster.username })
+            : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute reposts from @{name}' }, { name: booster.username })}
         </DropdownMenuItem>
       )}
       {authorRel && (
@@ -652,6 +655,28 @@ export function StatusCard({
     }
   }
 
+  // Offered where the conversation notifies the member: on their own posts and
+  // on those that mention them, and on any other while it is muted.
+  const canMuteConversation =
+    isOwn || !!status.muted || status.mentions?.some((mention) => mention.id === getMeId())
+  const toggleConversationMute = async () => {
+    if (busy || !token) return
+    const muting = !status.muted
+    setBusy(true)
+    try {
+      setStatus(await setConversationMute(token, status.id, muting))
+      toast.success(
+        muting
+          ? t({ id: 'eunha.status_card.conversation_muted', defaultMessage: 'Conversation muted. You will not be notified about it.' })
+          : t({ id: 'eunha.status_card.conversation_unmuted', defaultMessage: 'Conversation unmuted.' }),
+      )
+    } catch (e) {
+      toast.error(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   // Boosting a status returns a reblog wrapper around the original; normalize
   // back to the underlying status so counts/flags stay on the displayed entity.
   const act = async (fn: () => Promise<mastodon.v1.Status>) => {
@@ -675,11 +700,11 @@ export function StatusCard({
   const counter = (count: number) => count.toLocaleString(currentLocale())
   const reblogsList = {
     to: `${threadPath}/reblogs`,
-    label: t({ id: 'status.reblogs_count', defaultMessage: '{count, plural, one {{counter} boost} other {{counter} boosts}}' }, { count: status.reblogsCount, counter: counter(status.reblogsCount) }),
+    label: t({ id: 'status.reblogs_count', defaultMessage: '{count, plural, one {{counter} repost} other {{counter} reposts}}' }, { count: status.reblogsCount, counter: counter(status.reblogsCount) }),
   }
   const favouritesList = {
     to: `${threadPath}/favourites`,
-    label: t({ id: 'eunha.status_card.favourites_count', defaultMessage: '{count, plural, one {{counter} favourite} other {{counter} favourites}}' }, { count: status.favouritesCount, counter: counter(status.favouritesCount) }),
+    label: t({ id: 'eunha.status_card.favourites_count', defaultMessage: '{count, plural, one {{counter} like} other {{counter} likes}}' }, { count: status.favouritesCount, counter: counter(status.favouritesCount) }),
   }
   // Public and unlisted posts can be boosted, and your own followers-only
   // ones, to your followers again (Mastodon's `boostItemState`).
@@ -687,7 +712,7 @@ export function StatusCard({
   // Mastodon's `isMenuDisabled`: nothing in the menu can be chosen.
   const boostMenuDisabled = boostItem.disabled && quoteItem.disabled
   const boostPops = useTurnedOn(status.reblogged ?? false)
-  const boostMenuLabel = boostMenuDisabled ? t({ id: 'status.all_disabled', defaultMessage: 'Boosts and quotes are disabled' }) : t({ id: 'status.reblog_or_quote', defaultMessage: 'Boost or quote' })
+  const boostMenuLabel = boostMenuDisabled ? t({ id: 'status.all_disabled', defaultMessage: 'Reposts and quotes are disabled' }) : t({ id: 'status.reblog_or_quote', defaultMessage: 'Repost or quote' })
 
   const reply = () =>
     !token
@@ -805,7 +830,7 @@ export function StatusCard({
             <span className="min-w-0">
               <FormattedMessage
                 id='status.reblogged_by'
-                defaultMessage='{name} boosted'
+                defaultMessage='{name} reposted'
                 values={{
                   name: (
                     <AccountLink
@@ -953,6 +978,14 @@ export function StatusCard({
                     <DropdownMenuItem onClick={() => void copyOriginalLink()}>
                       <LinkIcon /> {t({ id: 'eunha.status_card.copy_original_link', defaultMessage: 'Copy original link' })}
                     </DropdownMenuItem>
+                    {token && canMuteConversation && (
+                      <DropdownMenuItem onClick={() => void toggleConversationMute()} disabled={busy}>
+                        {status.muted ? <Bell /> : <BellOff />}
+                        {status.muted
+                          ? t({ id: 'status.unmute_conversation', defaultMessage: 'Unmute conversation' })
+                          : t({ id: 'status.mute_conversation', defaultMessage: 'Mute conversation' })}
+                      </DropdownMenuItem>
+                    )}
                     {token && !!status.tags?.length && (
                       <>
                         <DropdownMenuSeparator />
@@ -1149,7 +1182,7 @@ export function StatusCard({
                   count={counted ? status.reblogsCount : undefined}
                   active={status.reblogged ?? false}
                   activeClass="text-primary"
-                  label={t({ id: 'status.reblog', defaultMessage: 'Boost' })}
+                  label={t({ id: 'status.reblog', defaultMessage: 'Repost' })}
                   list={reblogsList}
                   onClick={() => interactRemotely('reblog')}
                 />
@@ -1220,7 +1253,7 @@ export function StatusCard({
                 active={status.favourited ?? false}
                 activeClass="text-yellow-500"
                 disabled={busy}
-                label={t({ id: 'eunha.status_card.favourite', defaultMessage: 'Favourite' })}
+                label={t({ id: 'eunha.status_card.favourite', defaultMessage: 'Like' })}
                 list={favouritesList}
                 onClick={() =>
                   token

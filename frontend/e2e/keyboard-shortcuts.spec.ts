@@ -64,7 +64,7 @@ test('J and K move between posts, and keys act on the selected one', async ({ pa
 
   // T opens the boost menu, as the button does.
   await page.keyboard.press('t')
-  await expect(page.getByRole('menuitem', { name: /Boost/ })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: /Repost/ })).toBeVisible()
   await page.keyboard.press('Escape')
 
   // X asks before blocking.

@@ -101,7 +101,7 @@ async fn test_favourites_are_mailed_only_when_asked_for() {
 
     // `notification_emails.favourite` is off unless chosen.
     favourite(ctx.bob_token.clone()).await;
-    assert!(nothing_mailed(&ctx, "favorited your post").await);
+    assert!(nothing_mailed(&ctx, "liked your post").await);
 
     set_preferences(
         &ctx,
@@ -111,7 +111,7 @@ async fn test_favourites_are_mailed_only_when_asked_for() {
     let (_, carol_token) = seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
     favourite(carol_token).await;
     let mail = ctx
-        .mail_to(ALICE, "carol favorited your post")
+        .mail_to(ALICE, "carol liked your post")
         .await
         .expect("a favourite mail");
     assert!(mail.html.contains("a post worth a star"));

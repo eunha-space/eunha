@@ -162,7 +162,7 @@ impl Locale {
             (Self::Ko, "scope_title_collections") => "컬렉션",
             (Self::En, "scope_title_conversations") => "Conversations",
             (Self::Ko, "scope_title_conversations") => "대화",
-            (Self::En, "scope_title_favourites") => "Favorites",
+            (Self::En, "scope_title_favourites") => "Likes",
             (Self::Ko, "scope_title_favourites") => "좋아요",
             (Self::En, "scope_title_filters") => "Filters",
             (Self::Ko, "scope_title_filters") => "필터",
@@ -632,7 +632,7 @@ impl Locale {
             (Self::Ko, "notification_mailer.admin.report.subject") => "%{name} 님이 신고를 제출했습니다",
             (Self::En, "notification_mailer.admin.sign_up.subject") => "%{name} signed up",
             (Self::Ko, "notification_mailer.admin.sign_up.subject") => "%{name} 님이 가입했습니다",
-            (Self::En, "notification_mailer.favourite.subject") => "%{name} favorited your post",
+            (Self::En, "notification_mailer.favourite.subject") => "%{name} liked your post",
             (Self::Ko, "notification_mailer.favourite.subject") => {
                 "%{name} 님이 내 게시물을 마음에 들어했습니다"
             }
@@ -661,7 +661,7 @@ impl Locale {
             (Self::Ko, "notification_mailer.quoted_update.subject") => {
                 "%{name} 님이 내가 인용한 게시물을 수정했습니다"
             }
-            (Self::En, "notification_mailer.reblog.subject") => "%{name} boosted your post",
+            (Self::En, "notification_mailer.reblog.subject") => "%{name} reposted your post",
             (Self::Ko, "notification_mailer.reblog.subject") => {
                 "%{name} 님이 내 게시물을 재게시했습니다"
             }

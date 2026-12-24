@@ -224,7 +224,7 @@ export function ActivitySwitches({
           checked={filters.boosts}
           onCheckedChange={(boosts) => onChange({ ...filters, boosts })}
         />
-        {t({ id: 'notifications.filter.boosts', defaultMessage: 'Boosts' })}
+        {t({ id: 'notifications.filter.boosts', defaultMessage: 'Reposts' })}
       </Label>
       <Label className="text-muted-foreground text-[13px] font-normal">
         <Switch

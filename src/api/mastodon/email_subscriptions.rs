@@ -442,11 +442,11 @@ async fn user_page(
     let ko = locale == Locale::Ko;
     // `unsubscriptions.notification_emails.<type>`
     let label = match (*kind, ko) {
-        ("favourite", false) => "favorite notification emails",
+        ("favourite", false) => "like notification emails",
         ("follow", false) => "follow notification emails",
         ("follow_request", false) => "follow request emails",
         ("mention", false) => "mention notification emails",
-        ("reblog", false) => "boost notification emails",
+        ("reblog", false) => "repost notification emails",
         ("quote", false) => "quote notification emails",
         ("favourite", true) => "좋아요 알림 이메일",
         ("follow", true) => "팔로우 알림 이메일",

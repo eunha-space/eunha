@@ -217,6 +217,13 @@ export function setBookmark(token: string, id: string, on: boolean) {
   return on ? s.bookmark() : s.unbookmark()
 }
 
+// Mutes the whole conversation a post is in: nothing said in it notifies the
+// member again.
+export function setConversationMute(token: string, id: string, on: boolean) {
+  const s = restClient(token).v1.statuses.$select(id)
+  return on ? s.mute() : s.unmute()
+}
+
 export async function getDefaultPostLanguage(token: string) {
   const preferences = await restClient(token).v1.preferences.fetch()
   return preferences['posting:default:language']

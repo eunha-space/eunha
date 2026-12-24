@@ -5,8 +5,8 @@ export const pushAlertLabels = {
   get mention() { return t({ id: 'notifications.filter.mentions', defaultMessage: 'Mentions' }) },
   get follow() { return t({ id: 'eunha.browser_push.new_followers', defaultMessage: 'New followers' }) },
   get follow_request() { return t({ id: 'column.follow_requests', defaultMessage: 'Follow requests' }) },
-  get favourite() { return t({ id: 'eunha.browser_push.favourites', defaultMessage: 'Favourites' }) },
-  get reblog() { return t({ id: 'notifications.filter.boosts', defaultMessage: 'Boosts' }) },
+  get favourite() { return t({ id: 'eunha.browser_push.favourites', defaultMessage: 'Likes' }) },
+  get reblog() { return t({ id: 'notifications.filter.boosts', defaultMessage: 'Reposts' }) },
   get poll() { return t({ id: 'notifications.filter.polls', defaultMessage: 'Poll results' }) },
   get quote() { return t({ id: 'mastodon.admin.statuses.quotes', defaultMessage: 'Quotes' }) },
 }

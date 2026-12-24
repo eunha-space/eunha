@@ -120,10 +120,10 @@ test('neighbouring notifications of a kind are merged into one', async ({ page }
   await page.route('**/api/v1/notifications/unread_count**', r => r.fulfill({ json: { count: 0 } }))
 
   await page.goto('/notifications')
-  await expect(page.getByText('Carol and Bob boosted your post')).toBeVisible()
+  await expect(page.getByText('Carol and Bob reposted your post')).toBeVisible()
   await expect(page.getByText('Boosted twice')).toHaveCount(1)
   // Another post's boost stays apart.
-  await expect(page.getByText('Erin boosted your post')).toBeVisible()
+  await expect(page.getByText('Erin reposted your post')).toBeVisible()
   await expect(page.getByText('Dave and 2 others followed you')).toBeVisible()
   // The read marker still goes to the newest notification.
   await expect.poll(() => marked).toEqual({ notifications: { last_read_id: '60' } })

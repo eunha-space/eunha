@@ -196,7 +196,7 @@ export function MessageBubble({
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label={t({ id: 'eunha.status_card.favourite', defaultMessage: 'Favourite' })}
+        aria-label={t({ id: 'eunha.status_card.favourite', defaultMessage: 'Like' })}
         aria-pressed={status.favourited ?? false}
         disabled={busy}
         onClick={() => void favourite()}

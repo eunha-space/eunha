@@ -1566,7 +1566,7 @@ mod tests {
     fn push_titles_are_the_mailers_subjects() {
         assert_eq!(
             push_title("en", "favourite", "Alice"),
-            "Alice favorited your post"
+            "Alice liked your post"
         );
         assert_eq!(
             push_title("ko", "admin.report", "Alice"),

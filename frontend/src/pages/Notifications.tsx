@@ -82,9 +82,9 @@ function Sentence({ type, accounts }: { type: string; accounts: mastodon.v1.Acco
     const values = { name, second: <AccountName account={accounts[1]} />, others: accounts.length - 1 }
     switch (type) {
       case 'reblog':
-        return <FormattedMessage id='eunha.notifications.group.reblog' defaultMessage='{others, plural, =1 {{name} and {second} boosted your post} other {{name} and # others boosted your post}}' values={values} />
+        return <FormattedMessage id='eunha.notifications.group.reblog' defaultMessage='{others, plural, =1 {{name} and {second} reposted your post} other {{name} and # others reposted your post}}' values={values} />
       case 'favourite':
-        return <FormattedMessage id='eunha.notifications.group.favourite' defaultMessage='{others, plural, =1 {{name} and {second} favourited your post} other {{name} and # others favourited your post}}' values={values} />
+        return <FormattedMessage id='eunha.notifications.group.favourite' defaultMessage='{others, plural, =1 {{name} and {second} liked your post} other {{name} and # others liked your post}}' values={values} />
       case 'follow':
         return <FormattedMessage id='eunha.notifications.group.follow' defaultMessage='{others, plural, =1 {{name} and {second} followed you} other {{name} and # others followed you}}' values={values} />
       case 'admin.sign_up':
@@ -95,11 +95,11 @@ function Sentence({ type, accounts }: { type: string; accounts: mastodon.v1.Acco
     case 'mention':
       return <FormattedMessage id='notification.mentioned_you' defaultMessage='{name} mentioned you' values={{ name }} />
     case 'reblog':
-      return <FormattedMessage id='notification.reblog' defaultMessage='{name} boosted your post' values={{ name }} />
+      return <FormattedMessage id='notification.reblog' defaultMessage='{name} reposted your post' values={{ name }} />
     case 'quote':
       return <FormattedMessage id='notification.label.quote' defaultMessage='{name} quoted your post' values={{ name }} />
     case 'favourite':
-      return <FormattedMessage id='notification.favourite' defaultMessage='{name} favourited your post' values={{ name }} />
+      return <FormattedMessage id='notification.favourite' defaultMessage='{name} liked your post' values={{ name }} />
     case 'follow':
       return <FormattedMessage id='notification.follow' defaultMessage='{name} followed you' values={{ name }} />
     case 'follow_request':

@@ -250,10 +250,10 @@ export function AdminTermsOfServiceDraft() {
               disabled={busy}
               title={t({ id: 'eunha.admin.terms_of_service.publish_these_terms_of_service', defaultMessage: 'Publish these terms of service?' })}
               description={t({ id: 'eunha.admin.terms_of_service.published_terms_cannot_be_edited_they', defaultMessage: 'Published terms cannot be edited. They become the current terms on their effective date.' })}
-              confirmLabel={t({ id: 'compose.publish', defaultMessage: 'Publish' })}
+              confirmLabel={t({ id: 'eunha.admin.publish', defaultMessage: 'Publish' })}
               onConfirm={() => save('publish')}
             >
-              {t({ id: 'compose.publish', defaultMessage: 'Publish' })}
+              {t({ id: 'eunha.admin.publish', defaultMessage: 'Publish' })}
             </ConfirmButton>
           </div>
         </form>

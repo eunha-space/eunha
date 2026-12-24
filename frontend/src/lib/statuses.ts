@@ -97,12 +97,12 @@ export function boostItemState(
   const isPublic = status.visibility === 'public' || status.visibility === 'unlisted'
   const isPrivateReblog =
     !!meId && status.account.id === meId && status.visibility === 'private'
-  if (status.reblogged) return { title: t({ id: 'status.cancel_reblog_private', defaultMessage: 'Unboost' }), disabled: false }
+  if (status.reblogged) return { title: t({ id: 'status.cancel_reblog_private', defaultMessage: 'Undo repost' }), disabled: false }
   if (isPrivateReblog) {
-    return { title: t({ id: 'status.reblog', defaultMessage: 'Boost' }), meta: t({ id: 'status.reblog_private', defaultMessage: 'Share again with your followers' }), disabled: false }
+    return { title: t({ id: 'status.reblog', defaultMessage: 'Repost' }), meta: t({ id: 'status.reblog_private', defaultMessage: 'Share again with your followers' }), disabled: false }
   }
-  if (!isPublic) return { title: t({ id: 'status.reblog', defaultMessage: 'Boost' }), meta: t({ id: 'status.cannot_reblog', defaultMessage: 'This post cannot be boosted' }), disabled: true }
-  return { title: t({ id: 'status.reblog', defaultMessage: 'Boost' }), disabled: false }
+  if (!isPublic) return { title: t({ id: 'status.reblog', defaultMessage: 'Repost' }), meta: t({ id: 'status.cannot_reblog', defaultMessage: 'This post cannot be reposted' }), disabled: true }
+  return { title: t({ id: 'status.reblog', defaultMessage: 'Repost' }), disabled: false }
 }
 
 /**

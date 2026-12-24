@@ -223,9 +223,9 @@ function ShortcutsHelp({ open, onOpenChange }: { open: boolean; onOpenChange: (o
     {
       title: t({ id: 'eunha.shortcuts.selected_post', defaultMessage: 'Selected post' }),
       rows: [
-        [['l'], t({ id: 'eunha.shortcuts.like', defaultMessage: 'Favourite' })],
+        [['l'], t({ id: 'eunha.shortcuts.like', defaultMessage: 'Like' })],
         [['r'], t({ id: 'eunha.shortcuts.reply', defaultMessage: 'Reply' })],
-        [['t'], t({ id: 'eunha.shortcuts.repost', defaultMessage: 'Boost or quote' })],
+        [['t'], t({ id: 'eunha.shortcuts.repost', defaultMessage: 'Repost or quote' })],
         [['s'], t({ id: 'eunha.shortcuts.share', defaultMessage: 'Copy link' })],
         [['b'], t({ id: 'eunha.shortcuts.bookmark', defaultMessage: 'Bookmark' })],
         [['u'], t({ id: 'eunha.shortcuts.mute', defaultMessage: 'Mute the author' })],

@@ -53,11 +53,11 @@ test('favouriting swells the star once and rolls the count up', async ({ page })
   await page.route('**/api/v1/statuses/10/favourite', (r) =>
     r.fulfill({ json: status('10', { favourited: true, favourites_count: 5 }) }),
   )
-  const favourite = page.getByRole('button', { name: 'Favourite' })
+  const favourite = page.getByRole('button', { name: 'Like', exact: true })
   await favourite.click()
   await expect(favourite.locator('.motion-pop')).toHaveCount(1)
   // The count is not on the button but beside it, a link to who favourited.
-  const count = page.getByRole('link', { name: '5 favourites' })
+  const count = page.getByRole('link', { name: '5 likes' })
   await expect(count.locator('.count-roll')).not.toHaveAttribute('data-down')
   await expect(count.locator('.count-roll > :not([data-leaving])')).toHaveText('5')
 })
@@ -75,11 +75,11 @@ test('favouriting a post moves nothing else on it', async ({ page }) => {
   ]
   const boxes = async () => [await post.boundingBox(), ...(await Promise.all(after.map((b) => b.boundingBox())))]
   const before = await boxes()
-  await post.getByRole('button', { name: 'Favourite' }).click()
-  await expect(post.getByRole('link', { name: '1 favourite' })).toBeVisible()
+  await post.getByRole('button', { name: 'Like', exact: true }).click()
+  await expect(post.getByRole('link', { name: '1 like' })).toBeVisible()
   expect(await boxes()).toEqual(before)
   // The star is filled, not only coloured, so it reads as on at a glance.
-  await expect(post.getByRole('button', { name: 'Favourite' }).locator('svg')).toHaveClass(/fill-current/)
+  await expect(post.getByRole('button', { name: 'Like', exact: true }).locator('svg')).toHaveClass(/fill-current/)
 })
 
 test('a vote grows the bars from nothing', async ({ page }) => {

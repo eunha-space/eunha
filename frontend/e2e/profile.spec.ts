@@ -167,14 +167,14 @@ test("a followed profile's boosts are muted from its menu", async ({ page }) => 
   await page.goto('/@bob')
   await expect(page.getByRole('button', { name: 'Following' })).toBeVisible()
   // The setting is in the menu, not a switch beside the follow button.
-  await expect(page.getByRole('switch', { name: 'Show boosts' })).toHaveCount(0)
+  await expect(page.getByRole('switch', { name: 'Show reposts' })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'More actions for @bob' }).click()
-  await page.getByRole('menuitem', { name: 'Mute boosts from @bob' }).click()
+  await page.getByRole('menuitem', { name: 'Mute reposts from @bob' }).click()
   expect(showingReblogs).toBe(false)
 
   await page.getByRole('button', { name: 'More actions for @bob' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Unmute boosts from @bob' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Unmute reposts from @bob' })).toBeVisible()
 })
 
 test('blocking a profile asks first, and says what the block undoes', async ({

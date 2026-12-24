@@ -80,9 +80,9 @@ The selected post
 
 | Key   | Does                                          |
 | ----- | --------------------------------------------- |
-| **L** | Favourites it, or takes the favourite back    |
+| **L** | Likes it, or takes the like back              |
 | **R** | Replies, as the post's Reply button does      |
-| **T** | Opens its Boost or quote menu                 |
+| **T** | Opens its Repost or quote menu                |
 | **S** | Copies the link to the post on its own server |
 | **B** | Bookmarks it, or takes the bookmark back      |
 | **U** | Mutes its author                              |

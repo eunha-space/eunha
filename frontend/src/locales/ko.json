@@ -437,6 +437,7 @@
   "eunha.admin.moderation_subscriptions.url": "URL",
   "eunha.admin.moderation_subscriptions.whether_to_allow_retracting_or_downgrading": "구독에서 해당 항목이 빠졌을 때 정책 변경을 철회하거나 완화할 수 있게 할지 정합니다.",
   "eunha.admin.moderation_subscriptions.you_are_about_to_downgrade_the": "{target_key}과 그 하위 도메인에 대한 기존 차단을 완화하려고 합니다.",
+  "eunha.admin.publish": "게시",
   "eunha.admin.relationships.back_to_account": "계정으로 돌아가기",
   "eunha.admin.relationships.most_active": "가장 활발함",
   "eunha.admin.relationships.no_accounts": "계정이 없습니다.",
@@ -1340,6 +1341,8 @@
   "eunha.status.quote_error.filtered": "필터에 의해 가려짐",
   "eunha.status.quote_post_author": "인용된 @{name} 님의 게시물",
   "eunha.status_card.content_warning_optional": "열람 주의 (선택)",
+  "eunha.status_card.conversation_muted": "대화를 뮤트했습니다. 이 대화의 알림을 받지 않습니다.",
+  "eunha.status_card.conversation_unmuted": "대화 뮤트를 풀었습니다.",
   "eunha.status_card.copy_original_link": "원본 링크 복사",
   "eunha.status_card.could_not_update_boost_preference": "재게시 설정을 바꾸지 못했습니다",
   "eunha.status_card.delete_this_post": "이 게시물을 삭제할까요?",
@@ -1482,5 +1485,6 @@
   "status.reblog_or_quote": "재게시 또는 인용",
   "status.reblogged_by": "{name} 님이 재게시했습니다",
   "status.reblogs_count": "{count, plural, other {{counter}}} 재게시",
+  "status.unmute_conversation": "대화 뮤트 해제",
   "status.version_history": "수정 내역"
 }

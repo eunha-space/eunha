@@ -270,7 +270,7 @@ export default function Announcements() {
                     )
                   }
                 >
-                  {a.published ? t({ id: 'mastodon.admin.announcements.unpublish', defaultMessage: 'Unpublish' }) : t({ id: 'compose.publish', defaultMessage: 'Publish' })}
+                  {a.published ? t({ id: 'mastodon.admin.announcements.unpublish', defaultMessage: 'Unpublish' }) : t({ id: 'eunha.admin.publish', defaultMessage: 'Publish' })}
                 </Button>
                 {mayDistribute && a.published && !a.notification_sent_at && (
                   <>
