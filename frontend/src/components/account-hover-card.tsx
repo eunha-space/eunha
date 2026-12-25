@@ -44,7 +44,12 @@ export function AccountLink({
       >
         {children}
       </HoverCardTrigger>
-      <HoverCardContent align="start" className="w-72 p-3">
+      {/* As wide as what it says, within limits, so that a short bio stays
+          on one line in a wide font too. */}
+      <HoverCardContent
+        align="start"
+        className="w-max max-w-[min(24rem,var(--available-width))] min-w-[min(18rem,var(--available-width))] p-3"
+      >
         <AccountCard account={account} />
       </HoverCardContent>
     </HoverCard>
@@ -135,7 +140,7 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
         />
       )}
       {translation.line('text-xs')}
-      <div className="text-muted-foreground flex gap-3">
+      <div className="text-muted-foreground flex flex-wrap gap-x-3">
         <Link to={`/@${account.acct}/following`} className="no-underline hover:underline">
           <FormattedMessage
             id='account.following_counter'
@@ -156,11 +161,15 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
           href={remote.href}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 border-t pt-2 no-underline"
+          className="text-muted-foreground hover:text-foreground flex flex-wrap items-center justify-between gap-x-3 border-t pt-2 no-underline"
         >
-          <ExternalLink className="size-3.5 shrink-0" aria-hidden />
-          <span className="hover:underline">{t({ id: 'account.open_original_page', defaultMessage: 'Open original page' })}</span>
-          <span className="ml-auto truncate text-xs">{remote.host}</span>
+          {/* The host goes under the words where the two do not fit on a line,
+              rather than both being squeezed into it. */}
+          <span className="flex max-w-full items-center gap-1.5">
+            <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+            <span className="hover:underline">{t({ id: 'account.open_original_page', defaultMessage: 'Open original page' })}</span>
+          </span>
+          <span className="max-w-full truncate text-xs">{remote.host}</span>
         </a>
       )}
     </div>

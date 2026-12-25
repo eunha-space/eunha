@@ -159,3 +159,23 @@ test("a remote account's hover card links to its profile on its own server", asy
   await expect(card).toBeVisible()
   await expect(card.getByRole('link', { name: /Open original page/ })).toHaveCount(0)
 })
+
+test("a hover card shows a long server's address in full, under the words it does not fit beside", async ({ page }) => {
+  await stub(page)
+  const host = 'social.community.long-domain.example'
+  const remote = person('2', 'bob@troll.example', { url: `https://${host}/@bob` })
+  await page.unroute('**/api/v1/timelines/**')
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [{
+    id: '20', account: remote, content: '<p>Hello</p>', created_at: '2026-01-01T00:00:00Z', sensitive: false,
+    spoiler_text: '', visibility: 'public', language: 'en', uri: 'https://example.invalid/statuses/20',
+    url: null, replies_count: 0, reblogs_count: 0, favourites_count: 0, edited_at: null,
+    media_attachments: [], mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null,
+  }] }))
+  await page.goto('/')
+
+  await page.getByRole('link', { name: 'bob', exact: true }).hover()
+  const address = page.locator('[data-slot="hover-card-content"]').getByText(host, { exact: true })
+  await expect(address).toBeVisible()
+  // Cut to an ellipsis, it would be wider than the room it is given.
+  expect(await address.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+})
