@@ -40,19 +40,30 @@ export function DraftsDialog({
   /** Once it is gone from the page, and the focus is free. */
   onClosed: () => void
 }) {
+  // A draft chosen takes the focus to the composer, not back to the button
+  // that opened this window.
+  const chosen = useRef(false)
+  const dismiss = (next: boolean) => {
+    chosen.current = false
+    onOpenChange(next)
+  }
   return (
     <Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={dismiss}
       onOpenChangeComplete={(next) => {
         if (!next) onClosed()
       }}
     >
       <DialogContent
         showCloseButton={false}
+        finalFocus={() => !chosen.current}
         className="flex h-[min(40rem,85dvh)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"
       >
-        <Unsent token={token} onBack={() => onOpenChange(false)} onChoose={onChoose} />
+        <Unsent token={token} onBack={() => dismiss(false)} onChoose={async (draft) => {
+            chosen.current = true
+            await onChoose(draft)
+          }} />
       </DialogContent>
     </Dialog>
   )

@@ -398,7 +398,9 @@ export function Compose({
     attachments.map((a) => a.id).join() !== saved.mediaAttachments.map((a) => a.id).join()
   )
 
-  useEffect(() => {
+  // Before anything else can happen: Escape right after a letter has to find
+  // the letter written.
+  useLayoutEffect(() => {
     if (saved) {
       onDraftChange?.(edited || uploading || busy)
       return

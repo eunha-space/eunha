@@ -79,7 +79,13 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   const [draftVersion, setDraftVersion] = useState(0)
   const [draftKey, setDraftKey] = useState('post')
   const [open, setOpen] = useState(false)
-  const [dirty, setDirty] = useState(false)
+  const [dirty, setDirtyState] = useState(false)
+  // The same at once, for a key pressed before the window is drawn again.
+  const dirtyNow = useRef(false)
+  const setDirty = useCallback((dirty: boolean) => {
+    dirtyNow.current = dirty
+    setDirtyState(dirty)
+  }, [])
   const closeTimer = useRef<number | undefined>(undefined)
   const [replyTo, setReplyTo] = useState<mastodon.v1.Status | null>(null)
   const [quoteOf, setQuoteOf] = useState<mastodon.v1.Status | null>(null)
@@ -125,7 +131,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     setType('post')
     setConfirmingDiscard(false)
     setOnPosted(null)
-  }, [])
+  }, [setDirty])
 
   const close = useCallback(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -143,16 +149,16 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   // when there is a draft to lose.
   useBackDismiss(open, () => {
     setDraftsOpen(false)
-    if (dirty) setConfirmingDiscard(true)
+    if (dirtyNow.current) setConfirmingDiscard(true)
     else close()
   })
 
   // The close button, the dimmed page and Escape: straight away when there
   // is nothing to lose, else once the writer says to discard it.
   const requestClose = useCallback(() => {
-    if (dirty) setConfirmingDiscard(true)
+    if (dirtyNow.current) setConfirmingDiscard(true)
     else close()
-  }, [dirty, close])
+  }, [close])
 
   useEffect(() => {
     if (!open || closing) return
