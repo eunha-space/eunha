@@ -4325,3 +4325,21 @@ why = "Each one is paid for, and nothing else kept one member from asking for th
 evidence = "tests/integration/c2s/translations.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "notifications-read-position"
+kind = "addition"
+summary = "A token for notifications alone can read and move the read position"
+mastodon = """
+Keeps it as the `notifications` marker at `/api/v1/markers`, for a token with \
+`read:statuses` or `write:statuses`."""
+eunha = """
+Also serves it at `/api/eunha/v1/notifications/read`: `GET` with \
+`read:notifications`, and `POST` (`last_read_id`) with `write:notifications`, \
+which only moves it forward and never past the newest notification."""
+why = """
+A service that shows a member's notifications elsewhere (the Naru app) should \
+not have to ask to post as them to say which were read."""
+evidence = "tests/integration/c2s/markers.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

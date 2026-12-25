@@ -134,6 +134,14 @@ the number of unread conversations instead. It asks with Pleroma's
 mentions in posts of the visibilities named. A client that does not pass it
 gets Mastodon's notifications.
 
+How far a member has read is Mastodon's `notifications` marker. A service that
+shows the same notifications somewhere else can keep in step with it through
+`/api/eunha/v1/notifications/read`, without a scope that lets it post: `GET`
+(`read:notifications`) answers `{ "last_read_id": "…" }`, null when none was
+read, and `POST` with `last_read_id` (`write:notifications`) moves it forward.
+An id behind the marker changes nothing, and one past the member's newest
+notification stops there.
+
 
 Replies passed on
 -----------------

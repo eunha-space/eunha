@@ -1,7 +1,7 @@
 use reqwest::StatusCode;
 use serde_json::Value;
 
-use crate::helpers::TestContext;
+use crate::helpers::{seed_token_with_scopes, TestContext};
 
 /// Set the home marker and get it back.
 #[tokio::test]
@@ -210,4 +210,74 @@ async fn test_markers_accept_a_numeric_json_id() {
         body["home"]["last_read_id"].as_str(),
         Some(id.to_string().as_str())
     );
+}
+
+/// `/api/eunha/v1/notifications/read` is the notifications marker for a token
+/// that may only see notifications: it moves forward, to the newest at most.
+#[tokio::test]
+async fn test_notifications_read_position() {
+    const PATH: &str = "/api/eunha/v1/notifications/read";
+    let ctx = TestContext::new("notifs-read").await;
+    let bob_id = ctx.bob_id.parse::<i64>().unwrap();
+    let reader = seed_token_with_scopes(&ctx.db, bob_id, "read:notifications").await;
+    let writer = seed_token_with_scopes(&ctx.db, bob_id, "write:notifications").await;
+    let position = async |resp: reqwest::Response| {
+        assert_eq!(resp.status(), StatusCode::OK);
+        resp.json::<Value>().await.unwrap()["last_read_id"].clone()
+    };
+    let mark = async |id: &str| {
+        let body = serde_json::json!({ "last_read_id": id });
+        ctx.api.post_json(PATH, Some(&writer), &body).await
+    };
+
+    // Nothing to read yet, so nothing to have read.
+    assert_eq!(position(mark("5").await).await, Value::Null);
+
+    ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
+    let status = ctx
+        .api
+        .post_status(&ctx.bob_token, "read me", "public")
+        .await;
+    let favourite = format!(
+        "/api/v1/statuses/{}/favourite",
+        status["id"].as_str().unwrap()
+    );
+    ctx.api
+        .post_form(&favourite, Some(&ctx.alice_token), &[])
+        .await;
+    let notifs: Vec<Value> = ctx
+        .api
+        .get("/api/v1/notifications", Some(&ctx.bob_token))
+        .await
+        .json()
+        .await
+        .unwrap();
+    let newest = notifs[0]["id"].as_str().unwrap();
+    let older = notifs[1]["id"].as_str().unwrap();
+
+    assert_eq!(position(mark(older).await).await, older);
+    let count: Value = ctx
+        .api
+        .get("/api/v1/notifications/unread_count", Some(&reader))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(count["count"], 1);
+    assert_eq!(position(mark("9000000000000000000").await).await, newest);
+    assert_eq!(position(mark(older).await).await, newest);
+    assert_eq!(
+        position(ctx.api.get(PATH, Some(&reader)).await).await,
+        newest
+    );
+
+    assert_eq!(
+        mark("nonsense").await.status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let body = serde_json::json!({ "last_read_id": newest });
+    let refused = ctx.api.post_json(PATH, Some(&reader), &body).await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    let refused = ctx.api.get(PATH, Some(&writer)).await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
 }

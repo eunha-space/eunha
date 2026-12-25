@@ -12,6 +12,7 @@ pub mod instance;
 pub mod invite_grants;
 pub mod invite_tree;
 pub mod link_card;
+pub mod notifications_read;
 pub mod portability;
 pub mod preferences;
 pub mod profile_translation;
@@ -40,6 +41,7 @@ pub fn router() -> Router {
         )
         .merge(invite_grants::routes())
         .merge(email_subscriptions::routes())
+        .merge(notifications_read::routes())
         .merge(portability::routes())
         .merge(two_factor::routes())
         .merge(sessions::routes())
