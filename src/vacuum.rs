@@ -218,7 +218,8 @@ pub async fn vacuum_media_attachments(state: &AppState, days: Option<i64>) -> an
     loop {
         let rows = sqlx::query!(
             // eunha keeps a scheduled post's media in its `params` rather
-            // than in `scheduled_status_id`, so those count as attached too.
+            // than in `scheduled_status_id`, so those count as attached too,
+            // as do a saved draft's.
             r#"SELECT m.id, m.file_file_name FROM media_attachments m
                WHERE m.status_id IS NULL AND m.scheduled_status_id IS NULL
                  AND m.created_at < now() - make_interval(days => $1)
@@ -229,6 +230,9 @@ pub async fn vacuum_media_attachments(state: &AppState, days: Option<i64>) -> an
                             THEN ss.params::jsonb -> 'media_ids' ELSE '[]'::jsonb END
                      ) e
                    WHERE e = m.id::text
+                 )
+                 AND NOT EXISTS (
+                   SELECT 1 FROM eunha.drafts d WHERE d.media_ids @> ARRAY[m.id]
                  )
                ORDER BY m.id LIMIT $2"#,
             ORPHAN_TTL_DAYS as i32,

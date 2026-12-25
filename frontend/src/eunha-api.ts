@@ -590,3 +590,77 @@ export async function setReaction(
   )
   return camelize(await res.json()) as mastodon.v1.Status
 }
+
+/** A post saved to finish later (`/api/eunha/v1/drafts`), kept with the
+ *  account rather than in one browser. */
+export interface SavedDraft {
+  id: string
+  text: string
+  spoilerText: string | null
+  visibility: mastodon.v1.StatusVisibility | null
+  sensitive: boolean | null
+  poll: { options: string[]; expiresIn: number; multiple: boolean } | null
+  scheduledAt: string | null
+  // The posts it answers and quotes, which may be gone by now.
+  inReplyToId: string | null
+  quotedStatusId: string | null
+  mediaAttachments: mastodon.v1.MediaAttachment[]
+  updatedAt: string
+}
+
+export interface DraftParams {
+  text: string
+  spoilerText?: string
+  visibility?: mastodon.v1.StatusVisibility
+  sensitive?: boolean
+  poll?: { options: string[]; expiresIn: number; multiple: boolean }
+  scheduledAt?: string
+  inReplyToId?: string
+  quotedStatusId?: string
+  mediaIds: string[]
+}
+
+/** All of the member's drafts, the last saved first. */
+export async function listDrafts(token: string): Promise<SavedDraft[]> {
+  const res = await eunhaFetch('/api/eunha/v1/drafts', token)
+  return camelize(await res.json()) as SavedDraft[]
+}
+
+/** Saves a draft: a new one, or over the one with `id`, which is saved as a
+ *  new one if it was deleted meanwhile. */
+export async function putDraft(token: string, draft: DraftParams, id?: string): Promise<SavedDraft> {
+  const body = JSON.stringify({
+    text: draft.text,
+    spoiler_text: draft.spoilerText,
+    visibility: draft.visibility,
+    sensitive: draft.sensitive,
+    poll: draft.poll && {
+      options: draft.poll.options,
+      expires_in: draft.poll.expiresIn,
+      multiple: draft.poll.multiple,
+    },
+    scheduled_at: draft.scheduledAt,
+    in_reply_to_id: draft.inReplyToId,
+    quoted_status_id: draft.quotedStatusId,
+    media_ids: draft.mediaIds,
+  })
+  try {
+    const res = await eunhaFetch(`/api/eunha/v1/drafts${id ? `/${id}` : ''}`, token, {
+      method: id ? 'PUT' : 'POST',
+      body,
+    })
+    return camelize(await res.json()) as SavedDraft
+  } catch (error) {
+    if (id && error instanceof ApiError && error.status === 404) return putDraft(token, draft)
+    throw error
+  }
+}
+
+/** Throws a draft away. One already gone is as good as deleted. */
+export async function deleteDraft(token: string, id: string): Promise<void> {
+  try {
+    await eunhaFetch(`/api/eunha/v1/drafts/${id}`, token, { method: 'DELETE' })
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 404)) throw error
+  }
+}

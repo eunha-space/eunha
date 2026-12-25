@@ -95,6 +95,7 @@ Running an instance:
     counted, and the ads API.
  -  *docs/operating/long-posts.md*: how much of a post's text the web client
     draws before **Read more**, everywhere a post appears.
+ -  *docs/operating/drafts.md*: posts saved to finish later, and their API.
  -  *docs/operating/keyboard-shortcuts.md*: the web client's keyboard
     shortcuts, X's rather than Mastodon's.
  -  *docs/operating/remote-replies.md*: fetching remote threads' replies,

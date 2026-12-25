@@ -1114,6 +1114,25 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "saved-drafts"
+kind = "addition"
+summary = "A post can be saved to finish later, on any device"
+mastodon = """
+Has no drafts. Closing the web composer discards what is in it, and each app \
+keeps drafts of its own."""
+eunha = """
+Closing the web composer offers to save the post. Drafts are kept with the \
+account in `eunha.drafts`, over `/api/eunha/v1/drafts`, with their files, \
+poll, time and the posts they answer and quote, and are listed from the \
+composer. The media vacuums spare a draft's uploads."""
+why = """
+A post begun on a phone is often finished on a computer, and members coming \
+from X expect to find their drafts where the composer is."""
+evidence = "tests/integration/surfaces/drafts.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "composer-link-card"
 kind = "addition"
 summary = "The composer previews the link card a post will get"

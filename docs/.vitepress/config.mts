@@ -67,6 +67,7 @@ export default defineConfig({
           { text: "Media", link: "/operating/media" },
           { text: "Media viewer", link: "/operating/media-viewer" },
           { text: "Long posts", link: "/operating/long-posts" },
+          { text: "Drafts", link: "/operating/drafts" },
           { text: "Keyboard shortcuts", link: "/operating/keyboard-shortcuts" },
           { text: "Preview cards", link: "/operating/preview-cards" },
           { text: "Emoji reactions", link: "/operating/reactions" },

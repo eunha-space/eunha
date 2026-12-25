@@ -1,10 +1,12 @@
 import {
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
   type KeyboardEvent,
+  type Ref,
   type SyntheticEvent,
 } from 'react'
 import { ChartBar, Clock, LockOpen, Paperclip, TriangleAlert, X } from 'lucide-react'
@@ -38,11 +40,12 @@ import { RecipientsField } from '@/components/recipients-field.tsx'
 import { ComposeHints } from '@/components/compose-hints.tsx'
 import { cn, errorMessage } from '@/lib/utils.ts'
 
-import { ComposeSchedule, scheduledTime, scheduleProblem } from '@/components/compose-schedule.tsx'
+import { ComposeSchedule, scheduledTime, scheduleProblem, toLocalInput } from '@/components/compose-schedule.tsx'
 import { ComposePoll, type PollDraft } from '@/components/compose-poll.tsx'
 import { countGraphemes, countPostCharacters } from '@/lib/post-length.ts'
 import { t } from '@/i18n.tsx'
-import { clearDraft, readDraft, saveDraft } from '@/lib/drafts.ts'
+import { clearDraft, readDraft, saveDraft, type Draft } from '@/lib/drafts.ts'
+import { deleteDraft, putDraft, type SavedDraft } from '../eunha-api.ts'
 import { addOwnPost } from '@/lib/own-posts.ts'
 import { NameAndHandle } from '@/components/handle.tsx'
 
@@ -141,6 +144,23 @@ export interface DraftInfo {
   poll: boolean
 }
 
+export interface ComposeHandle {
+  /** Saves what is written to the account's drafts, over the one it was
+   *  opened from. */
+  saveToDrafts: () => Promise<void>
+}
+
+// A draft from the account's drafts, as this browser keeps its own.
+function fromSaved(saved: SavedDraft): Draft {
+  return {
+    text: saved.text,
+    warning: saved.spoilerText ?? undefined,
+    visibility: saved.visibility ?? undefined,
+    poll: saved.poll ?? undefined,
+    scheduledAt: saved.scheduledAt ? toLocalInput(new Date(saved.scheduledAt)) : undefined,
+  }
+}
+
 export function Compose({
   token,
   replyTo,
@@ -148,6 +168,8 @@ export function Compose({
   messageTo,
   initialText = '',
   draftKey,
+  saved,
+  handle,
   onCancelReply,
   onCancelQuote,
   onPosted,
@@ -169,6 +191,10 @@ export function Compose({
   // What this browser keeps the draft under until it is sent, so that a page
   // reloaded in the middle of it goes on with it.
   draftKey?: string
+  // The draft it was opened from, of those kept with the account. It goes once
+  // the post is made.
+  saved?: SavedDraft | null
+  handle?: Ref<ComposeHandle>
   // For a composer with no close button of its own: the window has one.
   onCancelReply?: () => void
   onCancelQuote?: () => void
@@ -185,7 +211,11 @@ export function Compose({
   onDraftInfo?: (info: DraftInfo) => void
   framed?: boolean
 }) {
-  const [restored] = useState(() => (draftKey ? readDraft(draftKey) : null))
+  const [opened] = useState(() => (saved ? fromSaved(saved) : null))
+  // Changes to a saved draft that this browser still has, not saved over it,
+  // are newer than the draft.
+  const [restored] = useState(() => (draftKey ? readDraft(draftKey) : null) ?? opened)
+  const [openedQuote] = useState(quoteOf?.id)
   const startText = restored?.text ?? initialText
   const [text, setText] = useState(startText)
   const [caret, setCaret] = useState(startText.length)
@@ -227,7 +257,7 @@ export function Compose({
   const [recipientQuery, setRecipientQuery] = useState('')
   const recipientsRef = useRef<HTMLInputElement>(null)
   const address = isMessage ? recipients.map((a) => `@${a.acct} `).join('') : ''
-  const [attachments, setAttachments] = useState<mastodon.v1.MediaAttachment[]>([])
+  const [attachments, setAttachments] = useState<mastodon.v1.MediaAttachment[]>(saved?.mediaAttachments ?? [])
   const [busy, setBusy] = useState(false)
   // When to publish, as a `datetime-local` value; `''` publishes now.
   const [scheduledAt, setScheduledAt] = useState(restored?.scheduledAt ?? '')
@@ -237,7 +267,7 @@ export function Compose({
   const [error, setError] = useState<string | null>(null)
   const [warningOpen, setWarningOpen] = useState(restored?.warning !== undefined)
   const [warning, setWarning] = useState(restored?.warning ?? '')
-  const [sensitive, setSensitive] = useState<boolean>()
+  const [sensitive, setSensitive] = useState<boolean | undefined>(saved?.sensitive ?? undefined)
   const [defaultSensitive, setDefaultSensitive] = useState(getMeAccount()?.defaultSensitive ?? false)
   // The card the post will get, shown as it is written. A post with media or
   // a quote gets none (`FetchLinkCardService`), and one with a content
@@ -357,7 +387,22 @@ export function Compose({
     onTypeChange?.(replyTo ? 'reply' : isMessage ? 'message' : 'post')
   }, [replyTo, isMessage, onTypeChange])
 
+  // Whether a draft opened from the account's drafts is no longer as saved.
+  const edited = !!saved && !!opened && (
+    text !== opened.text ||
+    (warningOpen ? warning : undefined) !== opened.warning ||
+    JSON.stringify(poll) !== JSON.stringify(opened.poll) ||
+    (scheduledAt || undefined) !== opened.scheduledAt ||
+    quoteOf?.id !== openedQuote ||
+    sensitive !== (saved.sensitive ?? undefined) ||
+    attachments.map((a) => a.id).join() !== saved.mediaAttachments.map((a) => a.id).join()
+  )
+
   useEffect(() => {
+    if (saved) {
+      onDraftChange?.(edited || uploading || busy)
+      return
+    }
     const seed = replyTo
       ? statusToTextMentions(replyTo, getMeId())
       : initialText
@@ -365,7 +410,7 @@ export function Compose({
     const seedWarning = quoteOf?.spoilerText ?? ''
     const addressed = isMessage && (!!recipientQuery.trim() || recipients.map((a) => a.id).join() !== (messageTo ?? []).map((a) => a.id).join())
     onDraftChange?.(addressed || text !== seed || warning !== seedWarning || !!poll || attachments.length > 0 || uploading || busy)
-  }, [onDraftChange, text, warning, poll, attachments.length, uploading, busy, replyTo, messageTo, isMessage, recipients, recipientQuery, initialText, quoteOf?.spoilerText])
+  }, [onDraftChange, saved, edited, text, warning, poll, attachments.length, uploading, busy, replyTo, messageTo, isMessage, recipients, recipientQuery, initialText, quoteOf?.spoilerText])
 
   // The draft as this browser keeps it. Only what was typed: an empty draft
   // with a warning turned on, or somebody in its To field, is quicker to make
@@ -374,10 +419,11 @@ export function Compose({
   useEffect(() => {
     if (!draftKey || sent.current) return
     const seed = replyTo ? statusToTextMentions(replyTo, getMeId()) : initialText
-    const written =
-      (!!text.trim() && text !== seed) ||
-      (warned && warning !== (quoteOf?.spoilerText ?? '')) ||
-      !!poll?.options.some((option) => option.trim())
+    const written = saved
+      ? edited
+      : (!!text.trim() && text !== seed) ||
+        (warned && warning !== (quoteOf?.spoilerText ?? '')) ||
+        !!poll?.options.some((option) => option.trim())
     if (!written) {
       clearDraft(draftKey)
       return
@@ -390,7 +436,7 @@ export function Compose({
       poll,
       scheduledAt: scheduledAt || undefined,
     })
-  }, [draftKey, text, warningOpen, warned, warning, visibility, isMessage, recipients, poll, scheduledAt, replyTo, initialText, quoteOf?.spoilerText])
+  }, [draftKey, saved, edited, text, warningOpen, warned, warning, visibility, isMessage, recipients, poll, scheduledAt, replyTo, initialText, quoteOf?.spoilerText])
 
   // The quoted post's warning goes with the quote, unless it was changed.
   const cancelQuote = () => {
@@ -462,6 +508,35 @@ export function Compose({
     })
     return saved
   }
+
+  useImperativeHandle(handle, () => ({
+    saveToDrafts: async () => {
+      if (uploading) {
+        throw new Error(t({ id: 'eunha.drafts.still_uploading', defaultMessage: 'A file is still uploading. Try again once it is done.' }))
+      }
+      // Emptied, there is nothing left to keep.
+      if (saved && !text.trim() && !(warningOpen && warning.trim()) && !poll && attachments.length === 0) {
+        await deleteDraft(token, saved.id)
+      } else {
+        await Promise.all(attachments.map(saveCaption))
+        const at = scheduledAt ? new Date(scheduledAt) : null
+        await putDraft(token, {
+          text,
+          spoilerText: warningOpen ? warning : undefined,
+          visibility,
+          sensitive,
+          poll,
+          scheduledAt: at && !Number.isNaN(at.getTime()) ? at.toISOString() : undefined,
+          inReplyToId: replyTo?.id,
+          quotedStatusId: quoteOf?.id,
+          mediaIds: attachments.map((a) => a.id),
+        }, saved?.id)
+      }
+      // Kept with the account now, and no longer here.
+      sent.current = true
+      if (draftKey) clearDraft(draftKey)
+    },
+  }))
 
   // Mastodon's `submitCompose`: a post needs text — its content warning
   // counts — or media. A quote alone is a blank post, as upstream has it.
@@ -563,6 +638,7 @@ export function Compose({
       }
       sent.current = true
       if (draftKey) clearDraft(draftKey)
+      if (saved) deleteDraft(token, saved.id).catch(() => {})
       setText('')
       setWarning('')
       setWarningOpen(false)

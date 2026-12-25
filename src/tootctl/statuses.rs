@@ -211,7 +211,7 @@ async fn remove_statuses(
 /// `MediaAttachment.unattached.created_before(options[:days].pred.days.ago)`,
 /// each destroyed with its files. eunha keeps a scheduled post's media in the
 /// post's `params` rather than in `scheduled_status_id`, so those count as
-/// attached too, as the daily vacuum counts them.
+/// attached too, and a saved draft's, as the daily vacuum counts them.
 async fn remove_orphan_media(
     state: &AppState,
     options: &RemoveOptions,
@@ -235,6 +235,9 @@ async fn remove_orphan_media(
                             THEN ss.params::jsonb -> 'media_ids' ELSE '[]'::jsonb END
                      ) e
                    WHERE e = m.id::text
+                 )
+                 AND NOT EXISTS (
+                   SELECT 1 FROM eunha.drafts d WHERE d.media_ids @> ARRAY[m.id]
                  )
                  AND m.id > $2
                ORDER BY m.id LIMIT $3"#,

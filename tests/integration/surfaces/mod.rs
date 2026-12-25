@@ -5,6 +5,7 @@ mod ads;
 mod auth_pages;
 mod counter_semantics;
 mod divergences;
+mod drafts;
 mod email_change;
 mod email_codes;
 mod entity_parity;

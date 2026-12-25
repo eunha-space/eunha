@@ -236,7 +236,7 @@ test('a reply to your own followers-only post says only who sees the reply', asy
 // reason to have the state at all, so the draft is what the test checks.
 // Closing a draft asks first, as x.com does: from the close button, the
 // dimmed page or Escape. An empty one closes at once.
-test('closing a draft asks before discarding it', async ({ page }) => {
+test('closing a post asks whether to save it', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')
   await page.getByRole('button', { name: 'New post', exact: true }).click()
@@ -246,14 +246,14 @@ test('closing a draft asks before discarding it', async ({ page }) => {
   await page.getByRole('button', { name: 'New post', exact: true }).click()
   await page.getByRole('textbox').fill('a draft worth keeping')
   await page.locator('.compose-backdrop').click({ position: { x: 5, y: 5 } })
-  const prompt = page.getByRole('alertdialog', { name: 'Discard your draft post?' })
+  const prompt = page.getByRole('alertdialog', { name: 'Save this post?' })
   await expect(prompt).toBeVisible()
   await prompt.getByRole('button', { name: 'Resume draft' }).click()
   await expect(page.getByRole('textbox')).toHaveValue('a draft worth keeping')
 
   await page.keyboard.press('Escape')
   await expect(prompt).toBeVisible()
-  await prompt.getByRole('button', { name: 'Discard and continue' }).click()
+  await prompt.getByRole('button', { name: 'Discard' }).click()
   await expect(page.getByRole('textbox')).toHaveCount(0)
   await expect(page.locator('.compose-backdrop')).toHaveCount(0)
 })
@@ -701,7 +701,7 @@ test('a draft is still there after a reload', async ({ page }) => {
 
   // Thrown away, it stays away.
   await page.getByRole('button', { name: 'Close' }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Discard and continue' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click()
   await expect(page.getByRole('textbox')).toHaveCount(0)
   await page.getByRole('button', { name: 'New post', exact: true }).click()
   await expect(page.getByPlaceholder(writing)).toHaveValue('')

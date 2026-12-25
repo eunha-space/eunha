@@ -1346,6 +1346,7 @@ async fn purge_associations(state: &AppState, account_id: i64, options: &Options
         "DELETE FROM follows WHERE target_account_id = $1", // passive_relationships
         "DELETE FROM report_notes WHERE account_id = $1",
         "DELETE FROM scheduled_statuses WHERE account_id = $1",
+        "DELETE FROM eunha.drafts WHERE account_id = $1", // eunha's own
         "DELETE FROM status_pins WHERE account_id = $1",
         "DELETE FROM tag_follows WHERE account_id = $1",
         // Mastodon 4.7.2 (#40394).

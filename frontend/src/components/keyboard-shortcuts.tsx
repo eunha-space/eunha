@@ -104,7 +104,7 @@ const GO_TO: Record<string, (acct: string) => string> = {
 
 export function KeyboardShortcuts() {
   const navigate = useNavigate()
-  const { openCompose } = useComposeModal()
+  const { openCompose, openDrafts } = useComposeModal()
   const [help, setHelp] = useState(false)
   const [goToUser, setGoToUser] = useState(false)
   const chord = useRef(0)
@@ -121,6 +121,10 @@ export function KeyboardShortcuts() {
           if (!member) return false
           if (key === 'u') {
             setGoToUser(true)
+            return true
+          }
+          if (key === 'f') {
+            openDrafts()
             return true
           }
           const to = GO_TO[key]
@@ -169,7 +173,7 @@ export function KeyboardShortcuts() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [navigate, openCompose])
+  }, [navigate, openCompose, openDrafts])
 
   return (
     <>
@@ -245,6 +249,7 @@ function ShortcutsHelp({ open, onOpenChange }: { open: boolean; onOpenChange: (o
         [['g', 'm'], t({ id: 'eunha.shortcuts.messages', defaultMessage: 'Messages' })],
         [['g', 'b'], t({ id: 'eunha.shortcuts.bookmarks', defaultMessage: 'Bookmarks' })],
         [['g', 'l'], t({ id: 'eunha.likes.title', defaultMessage: 'Likes' })],
+        [['g', 'f'], t({ id: 'eunha.drafts.title', defaultMessage: 'Drafts' })],
         [['g', 't'], t({ id: 'eunha.shortcuts.scheduled', defaultMessage: 'Scheduled posts' })],
         [['g', 's'], t({ id: 'eunha.shortcuts.settings', defaultMessage: 'Settings' })],
         [['g', 'd'], t({ id: 'eunha.shortcuts.display', defaultMessage: 'Appearance settings' })],

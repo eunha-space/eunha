@@ -16,7 +16,10 @@ import { X } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { getActiveAccountId, getToken } from '../auth.ts'
-import { Compose, type DraftInfo } from '@/components/compose.tsx'
+import { getStatus } from '../api.ts'
+import { ApiError, type SavedDraft } from '../eunha-api.ts'
+import { Compose, type ComposeHandle, type DraftInfo } from '@/components/compose.tsx'
+import { DraftsDialog } from '@/components/drafts-dialog.tsx'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,7 +34,7 @@ import { PostingAs } from '@/components/posting-as.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { dismiss, isDismissed } from '@/lib/dismissed.ts'
 import { clearDraft } from '@/lib/drafts.ts'
-import { cn } from '@/lib/utils.ts'
+import { cn, errorMessage } from '@/lib/utils.ts'
 import { mayQuote } from '@/lib/statuses.ts'
 import { t } from '@/i18n.tsx'
 
@@ -45,11 +48,14 @@ type ComposeOptions = {
   // `mentionCompose`, the profile menu's Mention.
   mention?: mastodon.v1.Account
   onPosted?: (status: mastodon.v1.Status) => void
+  // Go on with a draft kept with the account.
+  saved?: SavedDraft
 }
 
 // What this browser keeps the draft under: what the composer was opened for.
 // A quote that joins a draft already open leaves it where it is.
 function draftKeyOf(options?: ComposeOptions): string {
+  if (options?.saved) return `saved:${options.saved.id}`
   if (options?.replyTo) return `reply:${options.replyTo.id}`
   if (options?.quoteOf) return `quote:${options.quoteOf.id}`
   if (options?.messageTo) return `message:${options.messageTo.map((a) => a.id).sort().join(',')}`
@@ -62,6 +68,8 @@ const QUIET_POST_HINT = 'quote/quiet_post_hint'
 
 type ComposeModalContextValue = {
   openCompose: (options?: ComposeOptions) => void
+  /** The window of the account's drafts, over the composer or the page. */
+  openDrafts: () => void
 }
 
 const ComposeModalContext = createContext<ComposeModalContextValue | null>(null)
@@ -83,6 +91,13 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   // Closing a draft with something in it asks first, as x.com does, rather
   // than setting it aside: the window is the one place a post is written.
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
+  const [saved, setSaved] = useState<SavedDraft | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [draftsOpen, setDraftsOpen] = useState(false)
+  // The draft chosen, opened once the window it was chosen in is gone, so
+  // that the composer has the focus.
+  const chosen = useRef<ComposeOptions | null>(null)
+  const composer = useRef<ComposeHandle>(null)
   // Closing is a state rather than an unmount so the panel can animate out.
   // Without it the composer would vanish on the frame the button is pressed,
   // which is the one moment the motion is actually worth having.
@@ -106,6 +121,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     setQuoteOf(null)
     setMessageTo(undefined)
     setMention(null)
+    setSaved(null)
     setType('post')
     setConfirmingDiscard(false)
     setOnPosted(null)
@@ -126,6 +142,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   // A back swipe closes the window as its close button would, asking first
   // when there is a draft to lose.
   useBackDismiss(open, () => {
+    setDraftsOpen(false)
     if (dirty) setConfirmingDiscard(true)
     else close()
   })
@@ -149,7 +166,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     const onKeyFirst = (event: KeyboardEvent) => {
       overlaid =
         event.key === 'Escape' &&
-        !!document.querySelector(':is([role="menu"], [role="listbox"], [role="alertdialog"], [data-slot="combobox-content"]):not([data-closed], [data-closed] *)')
+        !!document.querySelector(':is([role="menu"], [role="listbox"], [role="alertdialog"], [data-slot="combobox-content"], [data-slot="dialog-content"]):not([data-closed], [data-closed] *)')
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || overlaid) return
@@ -173,6 +190,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     setQuoteOf(options?.quoteOf ?? null)
     setMessageTo(options?.messageTo)
     setMention(options?.mention ?? null)
+    setSaved(options?.saved ?? null)
     setOnPosted(() => options?.onPosted ?? null)
     setOpen(true)
   }, [])
@@ -189,6 +207,53 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     }
     begin(options)
   }, [drafting, replyTo, quoteOf, messageTo, mention, begin])
+
+  const openDrafts = useCallback(() => setDraftsOpen(true), [])
+
+  // The posts it answers and quotes are asked for again. One that is gone is
+  // left out, and said to be; the draft goes no wider than it was going.
+  const chooseDraft = useCallback(async (draft: SavedDraft) => {
+    let gone = false
+    const find = (id: string | null) =>
+      id
+        ? getStatus(id, getToken() ?? undefined).catch((error: unknown) => {
+            const status = error instanceof ApiError ? error.status : (error as { statusCode?: number }).statusCode
+            if (status !== 404) throw error
+            gone = true
+            return null
+          })
+        : null
+    try {
+      const [replyTo, quoteOf] = await Promise.all([find(draft.inReplyToId), find(draft.quotedStatusId)])
+      if (gone) {
+        toast.info(t({ id: 'eunha.drafts.post_gone', defaultMessage: 'The post this draft answers or quotes is no longer available.' }))
+      }
+      chosen.current = { replyTo, quoteOf, saved: draft }
+      setDraftsOpen(false)
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
+  }, [])
+
+  const saveToDrafts = async () => {
+    setSaving(true)
+    try {
+      await composer.current?.saveToDrafts()
+      setConfirmingDiscard(false)
+      close()
+      toast.success(t({ id: 'eunha.drafts.saved', defaultMessage: 'Saved to your drafts.' }), {
+        action: { label: t({ id: 'eunha.compose.view_scheduled', defaultMessage: 'View' }), onClick: openDrafts },
+      })
+    } catch (error) {
+      // The composer stays as it was, with everything in it.
+      setConfirmingDiscard(false)
+      toast.error(t({ id: 'eunha.drafts.could_not_save', defaultMessage: 'Could not save the draft.' }), {
+        description: errorMessage(error),
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
 
   // Mastodon's `quoteCompose`: a quote joins the draft being written, or
   // starts one.
@@ -239,7 +304,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     addQuote(options)
   }, [start, drafting, quoteOf, replyTo, addQuote])
 
-  const value = useMemo(() => ({ openCompose }), [openCompose])
+  const value = useMemo(() => ({ openCompose, openDrafts }), [openCompose, openDrafts])
   const token = getToken()
   // A reply is a reply even when it is private, matching upstream's
   // `selectComposeType` — reply wins over message.
@@ -281,8 +346,58 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      {/* Mastodon's `ConfirmDiscardDraftModal`, as x.com asks it on close. */}
-      <AlertDialog open={confirmingDiscard} onOpenChange={setConfirmingDiscard}>
+      {/* As x.com asks on closing a post: save it to the drafts, or not. */}
+      <AlertDialog open={confirmingDiscard && !isMessage} onOpenChange={(next) => { if (!saving) setConfirmingDiscard(next) }}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {saved
+                ? t({ id: 'eunha.drafts.save_changes_title', defaultMessage: 'Save your changes?' })
+                : t({ id: 'eunha.drafts.save_title', defaultMessage: 'Save this post?' })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {saved
+                ? t({ id: 'eunha.drafts.save_changes_description', defaultMessage: 'If you discard them, the draft stays as you last saved it.' })
+                : t({ id: 'eunha.drafts.save_description', defaultMessage: 'Save it to your drafts to finish and post later.' })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="flex flex-col gap-2">
+            <Button disabled={saving} onClick={() => void saveToDrafts()}>
+              {t({ id: 'lists.save', defaultMessage: 'Save' })}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={saving}
+              onClick={() => {
+                setConfirmingDiscard(false)
+                clearDraft(draftKey)
+                close()
+              }}
+            >
+              {t({ id: 'eunha.confirm.discard', defaultMessage: 'Discard' })}
+            </Button>
+            <AlertDialogCancel variant="ghost" disabled={saving}>
+              {t({ id: 'confirmations.discard_draft.post.cancel', defaultMessage: 'Resume draft' })}
+            </AlertDialogCancel>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
+      {token && (
+        <DraftsDialog
+          token={token}
+          open={draftsOpen}
+          onOpenChange={setDraftsOpen}
+          onChoose={chooseDraft}
+          onClosed={() => {
+            const options = chosen.current
+            chosen.current = null
+            if (options) begin(options)
+          }}
+        />
+      )}
+      {/* Mastodon's `ConfirmDiscardDraftModal`, for a message, which has no
+          place among the drafts. */}
+      <AlertDialog open={confirmingDiscard && isMessage} onOpenChange={setConfirmingDiscard}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t({ id: 'confirmations.discard_draft.post.title', defaultMessage: 'Discard your draft post?' })}</AlertDialogTitle>
@@ -392,6 +507,12 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                         : t({ id: 'compose.post.title.new', defaultMessage: 'New post' })}
                 </h2>
                 <PostingAs className="ml-auto" />
+                {/* Only while there is nothing here to lose to another. */}
+                {!isMessage && !dirty && (
+                  <Button variant="ghost" size="sm" className="shrink-0" onClick={openDrafts}>
+                    {t({ id: 'eunha.drafts.title', defaultMessage: 'Drafts' })}
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="icon"
@@ -414,6 +535,8 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                   onDraftChange={setDirty}
                   onDraftInfo={onDraftInfo}
                   draftKey={draftKey}
+                  saved={saved}
+                  handle={composer}
                   // Only the quote goes: what was written stays, as a post
                   // of its own. With nothing written, neither does the window.
                   onCancelQuote={() => {
@@ -447,12 +570,15 @@ export function ComposeModalAfter({ leave, children }: {
   leave: (then: () => void) => void
   children: ReactNode
 }) {
-  const { openCompose } = useComposeModal()
+  const { openCompose, openDrafts } = useComposeModal()
   const latest = useRef(leave)
   latest.current = leave
   const value = useMemo(
-    () => ({ openCompose: (options?: ComposeOptions) => latest.current(() => openCompose(options)) }),
-    [openCompose],
+    () => ({
+      openCompose: (options?: ComposeOptions) => latest.current(() => openCompose(options)),
+      openDrafts: () => latest.current(openDrafts),
+    }),
+    [openCompose, openDrafts],
   )
   return <ComposeModalContext.Provider value={value}>{children}</ComposeModalContext.Provider>
 }

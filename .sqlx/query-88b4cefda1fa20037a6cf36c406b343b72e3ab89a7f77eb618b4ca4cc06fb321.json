@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT m.id, m.file_file_name, m.thumbnail_file_name FROM media_attachments m\n               WHERE m.status_id IS NULL AND m.scheduled_status_id IS NULL\n                 AND m.created_at < now() - make_interval(days => $1)\n                 AND NOT EXISTS (\n                   SELECT 1 FROM scheduled_statuses ss,\n                     jsonb_array_elements_text(\n                       CASE WHEN jsonb_typeof(ss.params::jsonb -> 'media_ids') = 'array'\n                            THEN ss.params::jsonb -> 'media_ids' ELSE '[]'::jsonb END\n                     ) e\n                   WHERE e = m.id::text\n                 )\n                 AND m.id > $2\n               ORDER BY m.id LIMIT $3",
+  "query": "SELECT m.id, m.file_file_name, m.thumbnail_file_name FROM media_attachments m\n               WHERE m.status_id IS NULL AND m.scheduled_status_id IS NULL\n                 AND m.created_at < now() - make_interval(days => $1)\n                 AND NOT EXISTS (\n                   SELECT 1 FROM scheduled_statuses ss,\n                     jsonb_array_elements_text(\n                       CASE WHEN jsonb_typeof(ss.params::jsonb -> 'media_ids') = 'array'\n                            THEN ss.params::jsonb -> 'media_ids' ELSE '[]'::jsonb END\n                     ) e\n                   WHERE e = m.id::text\n                 )\n                 AND NOT EXISTS (\n                   SELECT 1 FROM eunha.drafts d WHERE d.media_ids @> ARRAY[m.id]\n                 )\n                 AND m.id > $2\n               ORDER BY m.id LIMIT $3",
   "describe": {
     "columns": [
       {
@@ -50,5 +50,5 @@
       true
     ]
   },
-  "hash": "1701fd2339aa2d79c8b1c59a47ab5c0bc042db34d90ccf9d1685f94d5ff6cc94"
+  "hash": "88b4cefda1fa20037a6cf36c406b343b72e3ab89a7f77eb618b4ca4cc06fb321"
 }
