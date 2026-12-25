@@ -120,19 +120,22 @@ the answer is a 503. What Claude refuses, a revoked key included, is in the
 log as a warning.
 
 
-Translating a bio
------------------
+Translating a profile
+---------------------
 
 `POST /api/eunha/v1/accounts/:id/translate` is Eunha's own, as Mastodon
 translates posts only. It needs a signed-in user and the `read:accounts`
-scope, takes `lang`, and answers with `content`, `language`,
-`detected_source_language` and `provider`. The target, the cache and the errors
-are those of a post, and an account with no bio, or a suspended one, is a 404.
-Profile fields and the display name are not translated.
+scope, takes `lang`, and answers with the bio as `content`, the profile fields
+as `fields`, each with its `name` and `value`, and `language`,
+`detected_source_language` and `provider`. What has no words, such as a field
+that is only a link, is not sent to the service and is answered as it is. The
+target, the cache and the errors are those of a post, and a profile with
+nothing to translate, or a suspended one, is a 404. The display name is not
+translated.
 
 On an instance that translates, `/api/v1/accounts/:id` and
 `/api/v1/accounts/lookup` carry `detected_language`, the language of the bio,
-when there is enough text to tell.
+or of the fields when the bio has no words, when there is enough text to tell.
 
 
 The web client
@@ -147,7 +150,9 @@ what, beside *Show original*, which puts them back. A post of only links,
 mentions, hashtags and emoji is not offered one, unless it has a content
 warning or a poll.
 
-A profile offers *Translate bio* under the bio in the same way.
+A profile offers *Translate profile* under the bio in the same way, for the bio
+and the fields together. So does the card shown over a name, which asks for the
+account when it opens to learn the language.
 
 When the language of a post or bio is unknown, a translation is offered only if
 the text is not in the script of the interface's language, so that a few

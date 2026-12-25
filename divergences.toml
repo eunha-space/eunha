@@ -4278,13 +4278,14 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "bio-translation"
 kind = "addition"
-summary = "A profile's bio can be translated"
+summary = "A profile's bio and fields can be translated"
 mastodon = "Translates posts only."
 eunha = """
-Translates an account's bio at `POST /api/eunha/v1/accounts/:id/translate`, \
+Translates an account's bio and profile fields at `POST /api/eunha/v1/accounts/:id/translate`, \
 with the service and cache posts use. On an instance that translates, one \
-account asked for carries `detected_language`, the language of its bio, which \
-the web client goes by to offer *Translate bio* on the profile."""
+account asked for carries `detected_language`, the language of its \
+profile, which the web client goes by to offer *Translate profile* there and \
+on the card shown over a name."""
 why = """
 Whether to follow someone is decided on the bio, and it is as likely to be in \
 another language as their posts are."""

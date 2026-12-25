@@ -50,9 +50,7 @@ import {
   updateAccountImages,
   updateAccountProfile,
   type AsyncRefreshHeader,
-  translateBio,
 } from '../api.ts'
-import { bioLanguageOf } from '../eunha-api.ts'
 import { getToken } from '../auth.ts'
 import { loadMe } from '../me.ts'
 import { withoutMessages } from '../lib/statuses.ts'
@@ -85,7 +83,7 @@ import {
   viewPath,
   type ProfileView,
 } from '@/components/profile-tabs.tsx'
-import { isTranslatable, readerLanguage, TranslationLine, useTranslation, useTranslationLanguages } from '@/components/translation.tsx'
+import { useProfileTranslation } from '@/components/translation.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
@@ -1416,11 +1414,9 @@ export default function Profile() {
 
   const [account, setAccount] = useState<mastodon.v1.Account | null>(null)
   // Its bio's mentions and hashtags open here (`localizeLinks`).
-  const translationLanguages = useTranslationLanguages(!!token)
-  const bioTranslation = useTranslation(`${account?.id} ${account?.note}`, () =>
-    translateBio(account!.id, token!, readerLanguage()),
-  )
-  const bio = bioTranslation.shown?.content ?? account?.note ?? ''
+  const profileTranslation = useProfileTranslation(account, token)
+  const translated = profileTranslation.shown
+  const bio = translated?.content ?? account?.note ?? ''
   const note = useMemo(() => localizeLinks(bio), [bio])
   const [rel, setRel] = useState<mastodon.v1.Relationship | null>(null)
   const [selfId, setSelfId] = useState<string | null>(null)
@@ -2027,16 +2023,7 @@ export default function Profile() {
               onClick={onLinkClick}
             />
           )}
-          {token && isTranslatable(translationLanguages, bioLanguageOf(account), account.note) && (
-            <TranslationLine
-              className="mt-1 text-sm"
-              shown={bioTranslation.shown}
-              language={bioLanguageOf(account)}
-              busy={bioTranslation.busy}
-              onToggle={bioTranslation.toggle}
-              label={t({ id: 'eunha.profile.translate_bio', defaultMessage: 'Translate bio' })}
-            />
-          )}
+          {profileTranslation.line('mt-1 text-sm')}
           {account.fields.length > 0 && (
             <dl className="mt-4 divide-y overflow-hidden rounded-lg border text-sm">
               {account.fields.map((field, index) => (
@@ -2050,13 +2037,13 @@ export default function Profile() {
                   {/* A field's name is plain text, a remote account's as it
                       arrived: Mastodon escapes it, and so does React. */}
                   <dt className="text-muted-foreground min-w-0 wrap-anywhere">
-                    <EmojiText text={field.name} emojis={account.emojis} />
+                    <EmojiText text={translated?.fields[index]?.name ?? field.name} emojis={account.emojis} />
                   </dt>
                   <dd className="flex min-w-0 items-start gap-1">
                     <EmojiHtml
                       as="span"
                       className="[&_a]:text-primary min-w-0 wrap-anywhere [&_a]:underline"
-                      html={localizeLinks(field.value)}
+                      html={localizeLinks(translated?.fields[index]?.value ?? field.value)}
                       emojis={account.emojis}
                       onClick={onLinkClick}
                     />

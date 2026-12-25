@@ -6,17 +6,18 @@ import { FormattedMessage } from 'react-intl'
 import { ExternalLink } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
-import { getRelationship } from '../api.ts'
+import { getAccount, getRelationship } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card.tsx'
 import { DisplayName, EmojiHtml } from '@/components/emoji.tsx'
 import { Handle } from '@/components/handle.tsx'
+import { useProfileTranslation, useTranslationLanguages } from '@/components/translation.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { useContentLinks } from '@/hooks/use-content-links.ts'
-import { localizeLinks } from '@/lib/content.ts'
+import { hasWords, localizeLinks } from '@/lib/content.ts'
 import { t } from '@/i18n.tsx'
 import { originalPage } from '@/lib/handle.ts'
 
@@ -56,7 +57,13 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
   const token = getToken()
   const isSelf = account.id === getMeId()
   const onLinkClick = useContentLinks()
-  const note = useMemo(() => localizeLinks(account.note), [account.note])
+  // An account that came with a post does not say what language its profile is
+  // in, so it is asked for where there may be a translation to offer.
+  const translates = Object.keys(useTranslationLanguages(!!token)).length > 0
+  const [profile, setProfile] = useState<mastodon.v1.Account | null>(null)
+  const translation = useProfileTranslation(profile, token)
+  const bio = translation.shown?.content ?? account.note
+  const note = useMemo(() => localizeLinks(bio), [bio])
   const [relationship, setRelationship] = useState<mastodon.v1.Relationship | null>(null)
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
   const name = account.displayName || account.username
@@ -77,6 +84,20 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
       cancelled = true
     }
   }, [account.id, token, isSelf])
+
+  useEffect(() => {
+    setProfile(null)
+    if (!token || !translates || !hasWords(account.note)) return
+    let cancelled = false
+    getAccount(account.id, token)
+      .then((a) => {
+        if (!cancelled) setProfile(a)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [account.id, account.note, token, translates])
 
   return (
     <div className="space-y-2">
@@ -113,6 +134,7 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
           className={cn('prose-sm line-clamp-4 break-words [&_p]:m-0', koreanBreaks(note))}
         />
       )}
+      {translation.line('text-xs')}
       <div className="text-muted-foreground flex gap-3">
         <Link to={`/@${account.acct}/following`} className="no-underline hover:underline">
           <FormattedMessage

@@ -33,6 +33,31 @@ pub fn differing_from_tag(html: &str, tag: Option<&str>) -> Option<&'static str>
     (!same).then_some(detected)
 }
 
+/// The language a profile is in: its bio, or its fields when the bio has no
+/// words. None when that is hard to tell.
+pub fn of_profile(account: &crate::api::mastodon::types::Account) -> Option<&'static str> {
+    if has_prose(&account.note) {
+        return differing_from_tag(&account.note, None);
+    }
+    let fields: Vec<String> = account
+        .fields
+        .iter()
+        .flat_map(|field| {
+            [
+                crate::translation::html_escape(&field.name),
+                field.value.clone(),
+            ]
+        })
+        .collect();
+    differing_from_tag(&fields.join("<br>"), None)
+}
+
+/// Whether `html` has any words, rather than only links, mentions, hashtags
+/// and emoji.
+pub fn has_prose(html: &str) -> bool {
+    prose(html).chars().any(char::is_alphabetic)
+}
+
 fn primary(tag: &str) -> &str {
     tag.split(['-', '_']).next().unwrap_or(tag)
 }

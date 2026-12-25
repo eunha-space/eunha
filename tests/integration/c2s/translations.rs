@@ -365,7 +365,7 @@ async fn a_post_in_another_language_than_its_tag_says_so() {
 }
 
 #[tokio::test]
-async fn a_bio_is_translated() {
+async fn a_profile_is_translated() {
     let (ctx, fake) = libre_context("translate-bio").await;
     let path = format!("/api/eunha/v1/accounts/{}/translate", ctx.alice_id);
     let ask = |token: Option<String>, lang: &'static str| {
@@ -385,7 +385,13 @@ async fn a_bio_is_translated() {
         .patch_json(
             "/api/v1/accounts/update_credentials",
             Some(&ctx.alice_token),
-            &json!({"note": "I love this song so much"}),
+            &json!({
+                "note": "I love this song so much",
+                "fields_attributes": [
+                    {"name": "Favourite <food>", "value": "Noodles"},
+                    {"name": "Site", "value": "https://alice.example"},
+                ],
+            }),
         )
         .await;
     assert_eq!(resp.status(), StatusCode::OK);
@@ -401,14 +407,23 @@ async fn a_bio_is_translated() {
     let resp = ask(bob.clone(), "de").await;
     assert_eq!(resp.status(), StatusCode::OK);
     let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["detected_source_language"], "fr");
+    assert_eq!(body["language"], "de");
+    assert_eq!(body["provider"], "LibreTranslate");
+    assert_eq!(body["content"], "[de] <p>I love this song so much</p>");
     assert_eq!(
-        body,
-        json!({
-            "detected_source_language": "fr",
-            "language": "de",
-            "provider": "LibreTranslate",
-            "content": "[de] <p>I love this song so much</p>",
-        })
+        body["fields"][0],
+        json!({"name": "[de] Favourite <food>", "value": "[de] Noodles"})
+    );
+    // A link is not sent, and comes back as it is on the profile.
+    assert_eq!(body["fields"][1]["name"], "[de] Site");
+    assert_eq!(body["fields"][1]["value"], account["fields"][1]["value"]);
+    assert_eq!(
+        fake.last_request.lock().unwrap()["q"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
     );
     let again: Value = ask(bob.clone(), "de").await.json().await.unwrap();
     assert_eq!(again, body);

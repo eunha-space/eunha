@@ -534,8 +534,8 @@ export function languageOf(status: mastodon.v1.Status): string {
   return (status as { detectedLanguage?: string }).detectedLanguage || status.language || 'und'
 }
 
-/** The language an account's bio is in, `und` when the server cannot tell. */
-export function bioLanguageOf(account: mastodon.v1.Account): string {
+/** The language an account's profile is in, `und` when the server cannot tell. */
+export function profileLanguageOf(account: mastodon.v1.Account): string {
   return (account as { detectedLanguage?: string }).detectedLanguage || 'und'
 }
 

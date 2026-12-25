@@ -1313,7 +1313,7 @@
   "eunha.profile.tell_people_about_yourself": "Tell people about yourself",
   "eunha.profile.they_will_not_be_able_to": "They will not be able to follow you or see your posts, and you will not see theirs. Any follow between you is undone now, and unblocking later does not restore it.",
   "eunha.profile.this_account_has_blocked_you": "This account has blocked you.",
-  "eunha.profile.translate_bio": "Translate bio",
+  "eunha.profile.translate_profile": "Translate profile",
   "eunha.profile.unblocked": "Unblocked @{acct}.",
   "eunha.profile.unmuted": "Unmuted @{acct}.",
   "eunha.profile.upload_avatar_image": "Upload avatar image",

@@ -5,7 +5,6 @@
 use axum::{routing::get, Router};
 
 pub mod account_email;
-pub mod bio_translation;
 pub mod chats;
 pub mod email_subscriptions;
 pub mod health;
@@ -15,6 +14,7 @@ pub mod invite_tree;
 pub mod link_card;
 pub mod portability;
 pub mod preferences;
+pub mod profile_translation;
 pub mod reactions;
 pub mod relay_preferences;
 pub mod sessions;
@@ -48,7 +48,7 @@ pub fn router() -> Router {
         .merge(statuses_cleanup::routes())
         .merge(account_email::routes())
         .merge(link_card::routes())
-        .merge(bio_translation::routes())
+        .merge(profile_translation::routes())
         .merge(reactions::routes())
         .merge(chats::routes())
 }

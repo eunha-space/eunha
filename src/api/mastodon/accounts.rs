@@ -232,8 +232,7 @@ pub(crate) async fn render_account(state: &AppState, account: &Account) -> ApiAc
     apply_account_stats(state, &mut api_account, account.id).await;
     api_account.email_subscriptions = crate::email_subscriptions::serialized(state, account).await;
     if state.instance.translation.configured() {
-        api_account.detected_language =
-            crate::language_detection::differing_from_tag(&api_account.note, None);
+        api_account.detected_language = crate::language_detection::of_profile(&api_account);
     }
     if let Some(moved_account_id) = account.moved_to_account_id {
         if let Ok(Some(moved)) = sqlx::query_as!(

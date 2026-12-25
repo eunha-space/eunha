@@ -2,7 +2,9 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
-import { getTranslationLanguages, type TranslationLanguages } from '../api.ts'
+import type { mastodon } from '../masto.ts'
+import { getTranslationLanguages, translateProfile, type TranslationLanguages } from '../api.ts'
+import { profileLanguageOf } from '../eunha-api.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
 import { hasWords } from '@/lib/content.ts'
@@ -49,10 +51,6 @@ export function isForeign(languages: TranslationLanguages, language: string, htm
   if (!(languages[language] ?? []).includes(reader)) return false
   return language !== 'und' || !SCRIPTS[reader]?.test(html.replace(/<[^>]*>|&\w+;/g, ''))
 }
-
-/** `isForeign`, of something with words to translate. */
-export const isTranslatable = (languages: TranslationLanguages, language: string, html: string) =>
-  isForeign(languages, language, html) && hasWords(html)
 
 /**
  * A translation asked for with `request` when first shown, and kept until
@@ -136,4 +134,36 @@ export function TranslationLine({
       </Button>
     </div>
   )
+}
+
+/**
+ * The translation of an account's bio and fields, `null` while they are shown
+ * as written, and the line that offers it, `null` when there is none to offer.
+ */
+export function useProfileTranslation(account: mastodon.v1.Account | null, token: string | null) {
+  const languages = useTranslationLanguages(!!token)
+  const { shown, busy, toggle } = useTranslation(
+    JSON.stringify([account?.id, account?.note, account?.fields]),
+    () => translateProfile(account!.id, token!, readerLanguage()),
+  )
+  const language = account ? profileLanguageOf(account) : 'und'
+  // Fields alone are often a word or two, such as "GitHub", so they are
+  // offered only in a language that is known.
+  const offered =
+    !!token &&
+    !!account &&
+    isForeign(languages, language, account.note) &&
+    (hasWords(account.note) || language !== 'und')
+  const line = (className: string) =>
+    offered ? (
+      <TranslationLine
+        className={className}
+        shown={shown}
+        language={language}
+        busy={busy}
+        onToggle={toggle}
+        label={t({ id: 'eunha.profile.translate_profile', defaultMessage: 'Translate profile' })}
+      />
+    ) : null
+  return { shown, line }
 }

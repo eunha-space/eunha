@@ -88,16 +88,18 @@ test('a post that is only a link offers no translation', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Translate post' })).toHaveCount(1)
 })
 
-test('a bio in another language is translated in place, and put back', async ({ page }) => {
+test('a profile in another language is translated in place, and put back', async ({ page }) => {
   await open(page)
-  const bio = { ...person('2', 'Bob'), note: '<p>고양이를 좋아합니다</p>', detected_language: 'ko' }
+  const bio = { ...person('2', 'Bob'), note: '<p>고양이를 좋아합니다</p>', detected_language: 'ko', fields: [{ name: '사는 곳', value: '서울', verified_at: null }] }
   await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: bio }))
   await page.route('**/api/eunha/v1/accounts/2/translate', (r) => r.fulfill({ json: {
-    detected_source_language: 'ko', language: 'en', provider: 'Claude', content: '<p>I like cats</p>',
+    detected_source_language: 'ko', language: 'en', provider: 'Claude', content: '<p>I like cats</p>', fields: [{ name: 'Lives in', value: 'Seoul' }],
   } }))
   await page.goto('/@bob')
-  await page.getByRole('button', { name: 'Translate bio' }).click()
+  await page.getByRole('button', { name: 'Translate profile' }).click()
   await expect(page.getByText('I like cats')).toBeVisible()
+  await expect(page.getByText('Lives in')).toBeVisible()
+  await expect(page.getByText('Seoul')).toBeVisible()
   await expect(page.getByText('고양이를 좋아합니다')).toHaveCount(0)
   await page.getByRole('button', { name: 'Show original' }).click()
   await expect(page.getByText('고양이를 좋아합니다')).toBeVisible()
@@ -111,5 +113,20 @@ test('a bio in the reader’s language, or that may be, offers no translation', 
   await page.goto('/@bob')
   await listed
   await expect(page.getByText('cats, coffee')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Translate bio' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Translate profile' })).toHaveCount(0)
+})
+
+test('the card shown over a name translates the bio', async ({ page }) => {
+  await open(page)
+  const bob = { ...person('2', 'Bob'), note: '<p>고양이를 좋아합니다</p>' }
+  await page.route('**/api/v1/favourites**', (r) => r.fulfill({ json: [{ ...english, account: bob }] }))
+  // Only an account asked for by itself says what language it is in.
+  await page.route('**/api/v1/accounts/2', (r) => r.fulfill({ json: { ...bob, detected_language: 'ko' } }))
+  await page.route('**/api/eunha/v1/accounts/2/translate', (r) => r.fulfill({ json: {
+    detected_source_language: 'ko', language: 'en', provider: 'Claude', content: '<p>I like cats</p>', fields: [],
+  } }))
+  await page.reload()
+  await page.locator('[data-post]').getByRole('link', { name: 'Bob' }).first().hover()
+  await page.getByRole('button', { name: 'Translate profile' }).click()
+  await expect(page.getByText('I like cats')).toBeVisible()
 })

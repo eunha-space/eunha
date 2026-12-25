@@ -532,12 +532,18 @@ export function translateStatus(id: string, token: string, lang: string): Promis
   return translate(`/api/v1/statuses/${id}/translate`, token, lang)
 }
 
-/** An account's bio, translated as a post's content is; Eunha's own. */
-export function translateBio(
-  id: string,
-  token: string,
-  lang: string,
-): Promise<Pick<StatusTranslation, 'content' | 'detected_source_language' | 'language' | 'provider'>> {
+/** An account's bio and fields, every one in its place; Eunha's own. */
+export interface ProfileTranslation
+  extends Pick<StatusTranslation, 'content' | 'detected_source_language' | 'language' | 'provider'> {
+  fields: { name: string; value: string }[]
+}
+
+/** An account as it is now, with the language its profile is in. */
+export function getAccount(id: string, token: string): Promise<mastodon.v1.Account> {
+  return restClient(token).v1.accounts.$select(id).fetch()
+}
+
+export function translateProfile(id: string, token: string, lang: string): Promise<ProfileTranslation> {
   return translate(`/api/eunha/v1/accounts/${id}/translate`, token, lang)
 }
 

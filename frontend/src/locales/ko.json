@@ -1193,7 +1193,7 @@
   "eunha.profile.tell_people_about_yourself": "나를 소개해 주세요",
   "eunha.profile.they_will_not_be_able_to": "나를 팔로우하거나 내 게시물을 볼 수 없고, 나도 그 게시물을 보지 않습니다. 서로의 팔로우는 지금 해제되며, 나중에 차단을 풀어도 복구되지 않습니다.",
   "eunha.profile.this_account_has_blocked_you": "이 계정이 나를 차단했습니다.",
-  "eunha.profile.translate_bio": "자기소개 번역하기",
+  "eunha.profile.translate_profile": "프로필 번역하기",
   "eunha.profile.unblocked": "@{acct} 님 차단을 풀었습니다.",
   "eunha.profile.unmuted": "@{acct} 님 뮤트를 풀었습니다.",
   "eunha.profile.upload_avatar_image": "프로필 사진 업로드",
