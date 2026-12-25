@@ -4381,3 +4381,21 @@ not have to ask to post as them to say which were read."""
 evidence = "tests/integration/c2s/markers.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "admin-profile-links"
+kind = "addition"
+summary = "The admin API can put a link among a member's profile fields"
+mastodon = "Lets nobody but the member edit their profile's fields."
+eunha = """
+`PUT /api/v1/admin/accounts/:id/profile_link` puts a named link on top of a \
+local account's fields, for a moderator with `manage_users`, or moves and \
+renames the field that has it already. With `previous_url` it only changes the \
+address of the link given before, and adds nothing for a member who removed it."""
+why = """
+A single sign-on provider whose members have pages there (Naru's sites) can \
+link to them without asking each member to. The field is the member's own \
+once it is there."""
+evidence = "tests/integration/c2s/moderation_tools.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

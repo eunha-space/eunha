@@ -1594,3 +1594,76 @@ async fn test_account_details_and_their_controls() {
         .await;
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 }
+
+/// A link put on a member's profile by the service that signs them in, an
+/// eunha addition: on top once, then the member's own.
+#[tokio::test]
+async fn test_admin_profile_link() {
+    let ctx = TestContext::new("tools-profile-link").await;
+    make_admin(&ctx).await;
+    let put = async |token: &str, id: &str, body: Value| {
+        ctx.api
+            .put_json(
+                &format!("/api/v1/admin/accounts/{id}/profile_link"),
+                Some(token),
+                &body,
+            )
+            .await
+    };
+    let fields = async |id: &str| {
+        let account = json_ok(ctx.api.get(&format!("/api/v1/accounts/{id}"), None).await).await;
+        account["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|field| field["name"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let home = json!({"name": "Home", "url": "https://bob.example"});
+
+    let refused = put(&ctx.bob_token, &ctx.bob_id, home.clone()).await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    let not_a_link = json!({"name": "Home", "url": "javascript:alert(1)"});
+    let refused = put(&ctx.alice_token, &ctx.bob_id, not_a_link).await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    let edit = json!({"fields_attributes": {"0": {"name": "Blog", "value": "words"}}});
+    json_ok(
+        ctx.api
+            .patch_json(
+                "/api/v1/accounts/update_credentials",
+                Some(&ctx.bob_token),
+                &edit,
+            )
+            .await,
+    )
+    .await;
+    let first = json_ok(put(&ctx.alice_token, &ctx.bob_id, home.clone()).await).await;
+    assert_eq!(first["changed"], true);
+    assert_eq!(fields(&ctx.bob_id).await, ["Home", "Blog"]);
+    let again = json_ok(put(&ctx.alice_token, &ctx.bob_id, home.clone()).await).await;
+    assert_eq!(again["changed"], false);
+
+    // Removed by the member, a new address does not bring it back.
+    json_ok(
+        ctx.api
+            .patch_json(
+                "/api/v1/accounts/update_credentials",
+                Some(&ctx.bob_token),
+                &edit,
+            )
+            .await,
+    )
+    .await;
+    let moved = json!({
+        "name": "Home", "url": "https://bobby.example", "previous_url": "https://bob.example"
+    });
+    let gone = json_ok(put(&ctx.alice_token, &ctx.bob_id, moved).await).await;
+    assert_eq!(gone["changed"], false);
+    assert_eq!(fields(&ctx.bob_id).await, ["Blog"]);
+
+    // The administrator's own profile takes one too.
+    let own = json!({"name": "Home", "url": "https://alice.example"});
+    json_ok(put(&ctx.alice_token, &ctx.alice_id, own).await).await;
+    assert_eq!(fields(&ctx.alice_id).await, ["Home"]);
+}

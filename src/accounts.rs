@@ -454,9 +454,13 @@ pub async fn rename_local(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
+    profile_changed(state, account_id).await?;
+    Ok(true)
+}
 
-    // What a profile change sets off (`Account#update`'s callbacks and
-    // `ActivityPub::UpdateDistributionWorker`).
+/// What a profile change made for a local account sets off (`Account#update`'s
+/// callbacks and `ActivityPub::UpdateDistributionWorker`).
+pub(crate) async fn profile_changed(state: &crate::state::AppState, account_id: i64) -> Result<()> {
     crate::search::elasticsearch::indexing::account(state, account_id).await;
     crate::moderation::webhooks::account_updated(state, account_id).await;
     crate::fasp::events::account_updated(state, account_id, false).await;
@@ -467,9 +471,9 @@ pub async fn rename_local(
             .await?;
     if let Err(error) = distribute_profile(state, state.instance.web_domain(), &account, None).await
     {
-        tracing::warn!(%error, "failed to enqueue the renamed account's Update");
+        tracing::warn!(%error, "failed to enqueue the changed account's Update");
     }
-    Ok(true)
+    Ok(())
 }
 
 /// `tootctl accounts create`: make a local account outside the sign-up flow.

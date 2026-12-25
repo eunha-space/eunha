@@ -195,3 +195,25 @@ with `ERR_TAKEN`. With `dry_run=true` the same checks answer and nothing
 changes, so the provider can ask before it renames on its own side.
 Mastodon's admin API renames nothing (`admin-account-renames` in
 `divergences.toml`).
+
+
+A link to the provider
+----------------------
+
+A provider that gives its members a page of their own can link to it from their
+profiles here: `PUT /api/v1/admin/accounts/:id/profile_link` with `name` and
+`url`, by a moderator with `manage_users`, for their own account or one they
+outrank, through a token with `admin:write:accounts`. It answers
+`{ "changed": true }`, or `false` when the profile stays as it was.
+
+The link goes on top of the profile's fields. A field that has the same address
+already is moved there and takes `name`, so it isn't shown twice. A profile
+with four fields already has no room, which is a 422. An `Update` tells the
+servers that know the account.
+
+From then on it is an ordinary field, which the member can rename, move or
+remove. When the page's address changes, the provider sends the new one with the
+one before it as `previous_url`: that field's address is changed where it is,
+under the name it has, and nothing is added for a member who removed it.
+Mastodon's admin API edits no profile (`admin-profile-links` in
+`divergences.toml`).

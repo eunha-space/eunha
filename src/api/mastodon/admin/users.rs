@@ -448,6 +448,68 @@ pub async fn set_translation_grant(
     })))
 }
 
+// ── PUT /api/v1/admin/accounts/:id/profile_link ───────────────────────────
+
+#[derive(Debug, Deserialize)]
+pub struct ProfileLinkForm {
+    pub name: Option<String>,
+    pub url: Option<String>,
+    /// The `url` last given for the account, when there was one.
+    #[serde(default)]
+    pub previous_url: Option<String>,
+}
+
+/// Put a link to the member's page at the service that signs them in among
+/// their profile fields, an eunha addition (`admin-profile-links` in
+/// divergences.toml, [`crate::profile_link`]). The administrator whose token
+/// the service holds may be one of those members, so it takes an account of
+/// lower rank or one's own.
+pub async fn set_profile_link(
+    state: AppState,
+    Extension(auth): Extension<AuthenticatedUser>,
+    Path(id): Path<i64>,
+    Params(form): Params<ProfileLinkForm>,
+) -> AppResult<Json<serde_json::Value>> {
+    require_scope(&auth)?;
+    let s = subject(&state, &auth, id).await?;
+    authorize(
+        s.acting.can(&[flag::MANAGE_USERS])
+            && (id == auth.account_id || s.acting.overrides(s.role.as_ref())),
+    )?;
+    let given = |value: &Option<String>| {
+        value
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+    };
+    let missing = |param: &str| {
+        AppError::BadRequest(format!("param is missing or the value is empty: {param}"))
+    };
+    let name = given(&form.name).ok_or_else(|| missing("name"))?;
+    let url = given(&form.url).ok_or_else(|| missing("url"))?;
+    // `Account::Field::MAX_CHARACTERS_LOCAL`: what is longer is cut when read.
+    if name.chars().count() > 255 || url.chars().count() > 255 {
+        return Err(AppError::Unprocessable(
+            "name and url take up to 255 characters".into(),
+        ));
+    }
+    if !url::Url::parse(&url).is_ok_and(|url| matches!(url.scheme(), "http" | "https")) {
+        return Err(AppError::Unprocessable("url is not a web address".into()));
+    }
+    let changed = crate::profile_link::set(
+        &state,
+        id,
+        &crate::profile_link::ProfileLink {
+            name: &name,
+            url: &url,
+            previous_url: given(&form.previous_url).as_deref(),
+        },
+    )
+    .await?;
+    Ok(Json(serde_json::json!({ "changed": changed })))
+}
+
 // ── POST /api/v1/admin/accounts/:id/confirmation ──────────────────────────
 
 /// `Admin::ConfirmationsController#create`: `UserPolicy#confirm?` (only an

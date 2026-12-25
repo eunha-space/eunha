@@ -58,6 +58,7 @@ pub mod palettes;
 pub mod portability;
 pub mod preview_card;
 pub mod privacy_policy;
+pub mod profile_link;
 pub mod protected;
 pub mod push;
 pub mod quotes;

@@ -883,6 +883,10 @@ pub fn router() -> Router {
             put(admin::set_translation_grant),
         )
         .route(
+            "/api/v1/admin/accounts/{id}/profile_link",
+            put(admin::set_profile_link),
+        )
+        .route(
             "/api/v1/admin/accounts/{id}/confirmation",
             post(admin::confirm_user),
         )

@@ -574,14 +574,17 @@ For a local account:
  -  `PUT …/translation_grant`, an Eunha addition, says whether the user may have
     posts translated anew where that is
     [restricted](./translation.md#keeping-it-for-some-members).
+ -  `PUT …/profile_link`, an Eunha addition, puts a link among the user's
+    profile fields; see
+    [Single sign-on](single-sign-on.md#a-link-to-the-provider).
  -  `PUT …/username`, an Eunha addition, renames the account (`username`),
     or with `dry_run` only checks that it could be renamed; see
     [Single sign-on](single-sign-on.md#renaming-from-the-admin-api).
 
-All but the role change, the translation grant and the rename need
-`manage_user_access`; those last two need `manage_users`. All but confirming and
-the translation grant need the moderator to outrank the user. Each but the
-translation grant is logged.
+All but the role change, the translation grant, the profile link and the rename
+need `manage_user_access`; those last three need `manage_users`. All but
+confirming and the translation grant need the moderator to outrank the user.
+Each but the translation grant is logged.
 
 
 Changes from earlier versions
