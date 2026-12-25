@@ -6,6 +6,8 @@
   "account.view_profile": "프로필 보기",
   "column.domain_blocks": "차단한 도메인",
   "compose.cancel_modal.body": "이미 작성 중인 초안이 있습니다. 어떻게 할까요?",
+  "confirmations.discard_draft.confirm": "그만 작성하기",
+  "confirmations.discard_draft.post.cancel": "계속 작성하기",
   "content_warning.hide_post": "게시물 숨기기",
   "email_subscriptions.form.bottom": "계정을 만들지 않고도 게시물을 이메일로 받아 볼 수 있습니다. 언제든지 구독을 해지할 수 있습니다. 자세한 내용은 <a>개인정보처리방침</a>을 참고하세요.",
   "email_subscriptions.form.title": "{name} 님의 이메일 소식 받기",
