@@ -543,6 +543,15 @@ test('each tab goes on to the end, with nothing twice and nothing left out', asy
 test('a tab just opened stays where it is scrolled to as more arrives', async ({ page }) => {
   await signedIn(page)
   await plenty(page)
+  // The first page's end is near enough to the window that the second is asked
+  // for at once. It is held until the reader has scrolled, or the end they
+  // scroll to may already be the second's.
+  let arrive = () => {}
+  const scrolled = new Promise<void>((resolve) => { arrive = resolve })
+  await page.route(/\/api\/v2\/search\?(?=.*type=hashtags)(?=.*offset=20)/, async (r) => {
+    await scrolled
+    await r.fallback()
+  })
   await page.goto('/search?q=bird&type=accounts')
   await toEnd(page)
   await tabs(page).getByRole('link', { name: 'Hashtags' }).click()
@@ -550,6 +559,9 @@ test('a tab just opened stays where it is scrolled to as more arrives', async ({
   const tag = (i: number) => page.locator(`.timeline-pager a[href="/tags/bird${i}"]`)
   await expect(tag(19)).toBeAttached()
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(tag(19)).toBeInViewport()
+  await expect(tag(39)).toHaveCount(0)
+  arrive()
   await expect(tag(39)).toBeAttached()
   await expect(tag(19)).toBeInViewport()
 })
