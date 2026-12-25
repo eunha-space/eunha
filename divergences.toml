@@ -2774,9 +2774,11 @@ eunha = """
 A post that replies to nothing and opens with a mention of someone other than \
 its author is treated as a reply to that account in the timelines: a follower's \
 home feed and lists take it only if they would take a reply to that account, \
-and the public timelines and their streams leave it out. A profile in the web \
-client has it in Replies and not in Posts, which it asks for with \
-`exclude_leading_mentions=true`, a parameter of Eunha's on \
+and the public timelines and their streams leave it out. When another server's \
+post opens by mentioning an account that could not be fetched, nobody here \
+follows that account, so no follower gets the post, unless it mentions them \
+too. A profile in the web client has it in Replies and not in Posts, which it \
+asks for with `exclude_leading_mentions=true`, a parameter of Eunha's on \
 `/api/v1/accounts/:id/statuses`; without it the list is Mastodon's. Anything before the \
 `@`, such as `.@someone`, makes it an ordinary post again. The post itself is \
 unchanged: it is no reply in the API or in ActivityPub, so other servers show \

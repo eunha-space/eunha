@@ -11,6 +11,10 @@
 //! only look at the start of the text, so a long post costs no more than a
 //! short one. A post that opens by mentioning its own author is no one's.
 //!
+//! A post from another server can open with a mention of an account this one
+//! could not fetch, or not yet ([`LeadingMention::Unknown`]). Nobody here
+//! follows that account, so no follower's feed takes the post.
+//!
 //! Mastodon: none
 
 use std::collections::HashMap;
@@ -61,17 +65,46 @@ pub fn opening_link(html: &str) -> Option<&str> {
         .map(|m| m.as_str())
 }
 
+/// What the link a remote post's HTML opens with says, when it is marked as a
+/// mention (`class="mention"`) and is no hashtag, which Mastodon marks as
+/// `mention hashtag`.
+fn opening_mention_text(html: &str) -> Option<String> {
+    static OPENING_MENTION: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r#"^\s*(?:<p[^>]*>\s*)?(?:<span[^>]*>\s*)?<a\s[^>]*class="[^"]*\bmention\b[^>]*>"#,
+        )
+        .expect("valid pattern")
+    });
+    static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<[^>]*>").expect("valid pattern"));
+    let inside = &html[OPENING_MENTION.find(html)?.end()..];
+    let inside = inside.split("</a>").next().unwrap_or(inside);
+    let said = TAG.replace_all(inside, "").trim().to_owned();
+    (!said.starts_with(['#', '＃'])).then_some(said)
+}
+
+/// Whom a status opens by mentioning.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LeadingMention {
+    Account(i64),
+    /// An account that is not among the status's mentions here: a remote one
+    /// that could not be fetched, or is gone.
+    Unknown,
+}
+
 /// Whom a status in a feed is addressed to: the account it replies to, or,
-/// when it replies to nothing, the one it opens by mentioning.
+/// when it replies to nothing, the one it opens by mentioning, if known.
 pub fn addressed_to(
     reply: bool,
     in_reply_to_account_id: Option<i64>,
-    leading_mention: Option<i64>,
+    leading_mention: Option<LeadingMention>,
 ) -> Option<i64> {
     if reply {
         in_reply_to_account_id
     } else {
-        leading_mention
+        match leading_mention {
+            Some(LeadingMention::Account(id)) => Some(id),
+            Some(LeadingMention::Unknown) | None => None,
+        }
     }
 }
 
@@ -94,11 +127,68 @@ struct Mentioned {
     uri: String,
 }
 
-/// Whom each of `statuses` that replies to nothing opens by mentioning, among
-/// its active mentions, other than its author; by status id.
-pub async fn leading_mentions(db: &PgPool, statuses: &[Opening<'_>]) -> HashMap<i64, i64> {
+/// Which of `accounts`, those a status mentions, a handle names.
+fn by_handle<'a>(
+    accounts: &'a [Mentioned],
+    username: &str,
+    domain: Option<&str>,
+) -> Option<&'a Mentioned> {
+    let named = |a: &&Mentioned| a.username.eq_ignore_ascii_case(username);
+    // `@bob@this.instance` names the local `bob`, whose domain is empty;
+    // only the status's own mentions are looked at.
+    accounts
+        .iter()
+        .filter(named)
+        .find(|a| match (domain, &a.domain) {
+            (None, None) => true,
+            (Some(d), Some(ad)) => d.eq_ignore_ascii_case(ad),
+            _ => false,
+        })
+        .or_else(|| domain.and_then(|_| accounts.iter().filter(named).find(|a| a.domain.is_none())))
+}
+
+/// Which of `accounts`, those a remote status mentions, the link its HTML
+/// opens with leads to: by its address, or, where that is not one this server
+/// has for the account, by the handle it shows, which may leave out the
+/// domain. [`LeadingMention::Unknown`] when it is marked as a mention and
+/// leads to none of them.
+fn by_link(accounts: &[Mentioned], html: &str) -> Option<LeadingMention> {
+    let href = opening_link(html)?;
+    let linked = accounts.iter().find(|a| match a.domain {
+        Some(_) => a.url.as_deref() == Some(href) || a.uri == href,
+        // A local account's links are this instance's:
+        // `/@username`, `/users/username` or `/ap/users/id`.
+        None => {
+            href.ends_with(&format!("/@{}", a.username))
+                || href.ends_with(&format!("/users/{}", a.username))
+                || href.ends_with(&format!("/ap/users/{}", a.id))
+        }
+    });
+    if let Some(account) = linked {
+        return Some(LeadingMention::Account(account.id));
+    }
+    let said = opening_mention_text(html)?;
+    let shown = opening_handle(&said).and_then(|(username, domain)| match domain {
+        Some(domain) => by_handle(accounts, &username, Some(&domain)),
+        None => {
+            let mut named = accounts
+                .iter()
+                .filter(|a| a.username.eq_ignore_ascii_case(&username));
+            named.next().filter(|_| named.next().is_none())
+        }
+    });
+    Some(shown.map_or(LeadingMention::Unknown, |a| LeadingMention::Account(a.id)))
+}
+
+/// Whom each of `statuses` that replies to nothing opens by mentioning, other
+/// than its author; by status id.
+pub async fn leading_mentions(
+    db: &PgPool,
+    statuses: &[Opening<'_>],
+) -> HashMap<i64, LeadingMention> {
     enum Open<'a> {
         Handle(String, Option<String>),
+        /// The HTML that opens with a link.
         Link(&'a str),
     }
     let opening: Vec<(&Opening, Open)> = statuses
@@ -108,7 +198,7 @@ pub async fn leading_mentions(db: &PgPool, statuses: &[Opening<'_>]) -> HashMap<
             let open = if s.local {
                 opening_handle(s.text).map(|(u, d)| Open::Handle(u, d))
             } else {
-                opening_link(s.text).map(Open::Link)
+                opening_link(s.text).map(|_| Open::Link(s.text))
             };
             open.map(|o| (s, o))
         })
@@ -145,41 +235,16 @@ pub async fn leading_mentions(db: &PgPool, statuses: &[Opening<'_>]) -> HashMap<
 
     let mut found = HashMap::new();
     for (status, open) in opening {
-        let Some(accounts) = mentioned.get(&status.id) else {
-            continue;
+        let accounts = mentioned.get(&status.id).map_or(&[][..], Vec::as_slice);
+        let leading = match open {
+            // Text that names none of the accounts it mentions is only text.
+            Open::Handle(username, domain) => by_handle(accounts, &username, domain.as_deref())
+                .map(|a| LeadingMention::Account(a.id)),
+            Open::Link(html) => by_link(accounts, html),
         };
-        let account = match open {
-            Open::Handle(username, domain) => {
-                let named = |a: &&Mentioned| a.username.eq_ignore_ascii_case(&username);
-                // `@bob@this.instance` names the local `bob`, whose domain
-                // is empty; only the status's own mentions are looked at.
-                accounts
-                    .iter()
-                    .filter(named)
-                    .find(|a| match (&domain, &a.domain) {
-                        (None, None) => true,
-                        (Some(d), Some(ad)) => d.eq_ignore_ascii_case(ad),
-                        _ => false,
-                    })
-                    .or_else(|| {
-                        domain.as_ref().and_then(|_| {
-                            accounts.iter().filter(named).find(|a| a.domain.is_none())
-                        })
-                    })
-            }
-            Open::Link(href) => accounts.iter().find(|a| match a.domain {
-                Some(_) => a.url.as_deref() == Some(href) || a.uri == href,
-                // A local account's links are this instance's:
-                // `/@username`, `/users/username` or `/ap/users/id`.
-                None => {
-                    href.ends_with(&format!("/@{}", a.username))
-                        || href.ends_with(&format!("/users/{}", a.username))
-                        || href.ends_with(&format!("/ap/users/{}", a.id))
-                }
-            }),
-        };
-        if let Some(account) = account.filter(|a| a.id != status.account_id) {
-            found.insert(status.id, account.id);
+        if let Some(leading) = leading.filter(|&l| l != LeadingMention::Account(status.account_id))
+        {
+            found.insert(status.id, leading);
         }
     }
     found
@@ -233,8 +298,70 @@ mod tests {
     #[test]
     fn a_reply_is_addressed_to_whom_it_replies_to() {
         assert_eq!(addressed_to(true, Some(1), None), Some(1));
-        assert_eq!(addressed_to(true, Some(1), Some(2)), Some(1));
-        assert_eq!(addressed_to(false, None, Some(2)), Some(2));
+        let bob = Some(LeadingMention::Account(2));
+        assert_eq!(addressed_to(true, Some(1), bob), Some(1));
+        assert_eq!(addressed_to(false, None, bob), Some(2));
+        assert_eq!(
+            addressed_to(false, None, Some(LeadingMention::Unknown)),
+            None
+        );
         assert_eq!(addressed_to(false, None, None), None);
+    }
+
+    fn mentioned(id: i64, username: &str, domain: Option<&str>) -> Mentioned {
+        let at = domain.unwrap_or("local.example");
+        Mentioned {
+            id,
+            username: username.into(),
+            domain: domain.map(str::to_owned),
+            url: Some(format!("https://{at}/@{username}")),
+            uri: format!("https://{at}/users/{username}"),
+        }
+    }
+
+    #[test]
+    fn an_opening_link_leads_to_an_account_the_post_mentions() {
+        let accounts = [
+            mentioned(1, "carol", Some("x.example")),
+            mentioned(2, "bob", None),
+        ];
+        let opening = |href: &str, said: &str| {
+            by_link(
+                &accounts,
+                &format!(
+                    r#"<p><span class="h-card"><a href="{href}" class="u-url mention">@<span>{said}</span></a></span> hi</p>"#
+                ),
+            )
+        };
+        let carol = Some(LeadingMention::Account(1));
+        assert_eq!(opening("https://x.example/@carol", "carol"), carol);
+        assert_eq!(opening("https://x.example/users/carol", "carol"), carol);
+        assert_eq!(
+            opening("https://local.example/@bob", "bob"),
+            Some(LeadingMention::Account(2))
+        );
+        // An address this server does not have for her, by what it shows.
+        assert_eq!(opening("https://x.example/u/7", "carol"), carol);
+        assert_eq!(opening("https://x.example/u/7", "carol@x.example"), carol);
+    }
+
+    #[test]
+    fn an_opening_mention_of_an_account_not_known_here_is_still_one() {
+        let accounts = [mentioned(1, "carol", Some("x.example"))];
+        let dave = r#"<p><a href="https://gone.example/@dave" class="u-url mention">@<span>dave</span></a> hi</p>"#;
+        assert_eq!(by_link(&accounts, dave), Some(LeadingMention::Unknown));
+        assert_eq!(by_link(&[], dave), Some(LeadingMention::Unknown));
+    }
+
+    #[test]
+    fn an_opening_hashtag_or_link_is_no_mention() {
+        let accounts = [mentioned(1, "carol", Some("x.example"))];
+        for html in [
+            r#"<p><a href="https://x.example/tags/carol" class="mention hashtag" rel="tag">#<span>carol</span></a> hi</p>"#,
+            r#"<p><a href="https://news.example/@carol/1">news.example</a> hi</p>"#,
+            "<p>hi</p>",
+        ] {
+            assert_eq!(by_link(&accounts, html), None, "{html}");
+        }
     }
 }

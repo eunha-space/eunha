@@ -403,7 +403,7 @@ struct Candidate {
     /// The boosted status, when it is kept: its author and their domain.
     reblog: Option<(i64, Option<String>)>,
     /// Whom the status opens by mentioning (`crate::leading_mention`).
-    leading_mention: Option<i64>,
+    leading_mention: Option<crate::leading_mention::LeadingMention>,
     /// For a reply to its author's own post, the thread above it
     /// ([`self_threads`]).
     self_thread: Option<SelfThread>,
@@ -416,7 +416,8 @@ impl Candidate {
         self.reply || self.leading_mention.is_some()
     }
 
-    /// Whom it replies to, or whom it opens by mentioning.
+    /// Whom it replies to, or whom it opens by mentioning; `None` when that
+    /// account is not known here.
     fn addressee(&self) -> Option<i64> {
         crate::leading_mention::addressed_to(
             self.reply,
@@ -985,12 +986,11 @@ fn filtered_after_lists(status: &Candidate, receiver_id: i64, crutches: &Crutche
         // eunha, after X: a reply that mentions the receiver reaches them,
         // and a reply to oneself only as the continuation of a thread of
         // one's own ([`SelfThread`]).
-        (Some(_), _)
-            if status.addressed()
-                && crutches
-                    .active_mentions
-                    .get(&status.id)
-                    .is_some_and(|m| m.contains(&receiver_id)) =>
+        _ if status.addressed()
+            && crutches
+                .active_mentions
+                .get(&status.id)
+                .is_some_and(|m| m.contains(&receiver_id)) =>
         {
             false
         }
@@ -1003,6 +1003,9 @@ fn filtered_after_lists(status: &Candidate, receiver_id: i64, crutches: &Crutche
                 && receiver_id != in_reply_to
                 && status.account_id != in_reply_to
         }
+        // It opens by mentioning an account that is not known here, whom
+        // nobody here follows.
+        (None, _) if status.addressed() => true,
         (_, Some((reblog_account_id, reblog_domain))) => {
             crutches.hiding_reblogs.contains(&status.account_id)
                 || crutches.blocked_by.contains(reblog_account_id)
@@ -2963,6 +2966,7 @@ pub async fn vacuum_inactive_feeds(
 #[cfg(test)]
 mod tests {
     use super::{displays_own, filter_from_home, id_at, Candidate, Crutches, Receiver, SelfThread};
+    use crate::leading_mention::LeadingMention;
 
     /// The `own-boosts-in-home-feed` divergence: a member who never chose
     /// sees their own boosts in their home feed, as well as their own posts;
@@ -3122,7 +3126,7 @@ mod tests {
     #[test]
     fn a_post_opening_with_a_mention_goes_where_a_reply_would() {
         let mut opening = post(10, 2);
-        opening.leading_mention = Some(3);
+        opening.leading_mention = Some(LeadingMention::Account(3));
         let crutches = Crutches::default();
         assert!(filter_from_home(&opening, 1, &crutches, Receiver::Home));
         let following = Crutches {
@@ -3132,6 +3136,22 @@ mod tests {
         assert!(!filter_from_home(&opening, 1, &following, Receiver::Home));
         // The account it mentions, and its author, see it.
         assert!(!filter_from_home(&opening, 3, &crutches, Receiver::Home));
+        assert!(!filter_from_home(&opening, 2, &crutches, Receiver::Home));
+
+        // Nobody follows an account this server does not know, so only those
+        // the post also mentions see it.
+        opening.leading_mention = Some(LeadingMention::Unknown);
+        assert!(filter_from_home(&opening, 1, &following, Receiver::Home));
+        let list = Receiver::List {
+            id: 5,
+            replies_policy: crate::db::models::replies::FOLLOWED,
+        };
+        assert!(filter_from_home(&opening, 1, &following, list));
+        let mentioning = Crutches {
+            active_mentions: [(10, vec![1])].into(),
+            ..Default::default()
+        };
+        assert!(!filter_from_home(&opening, 1, &mentioning, Receiver::Home));
         assert!(!filter_from_home(&opening, 2, &crutches, Receiver::Home));
     }
 

@@ -43,7 +43,7 @@ struct Subject {
     tag_names: Vec<String>,
     tag_ids: Vec<i64>,
     /// Whom the status opens by mentioning (`crate::leading_mention`).
-    leading_mention: Option<i64>,
+    leading_mention: Option<crate::leading_mention::LeadingMention>,
     /// For a reply to its author's own post, the thread above it.
     self_thread: Option<crate::feed::SelfThread>,
 }
@@ -54,7 +54,8 @@ impl Subject {
         self.status.reply || self.status.in_reply_to_id.is_some() || self.leading_mention.is_some()
     }
 
-    /// Whom it replies to, or whom it opens by mentioning.
+    /// Whom it replies to, or whom it opens by mentioning; `None` when that
+    /// account is not known here.
     fn addressee(&self) -> Option<i64> {
         let st = &self.status;
         crate::leading_mention::addressed_to(
@@ -683,10 +684,7 @@ async fn filter_from_home(
     if blocked_by(state, receiver, st.account_id).await? {
         return Ok(Some(Filtered::Filter));
     }
-    let should_filter = if s.addressed()
-        && s.addressee().is_some()
-        && s.mentions.contains(&receiver)
-    {
+    let should_filter = if s.addressed() && s.mentions.contains(&receiver) {
         // eunha, after X: a reply that mentions the receiver reaches them.
         false
     } else if s.addressed() && s.self_reply() {
@@ -723,6 +721,10 @@ async fn filter_from_home(
             }
         };
         !following && receiver != reply_to && st.account_id != reply_to
+    } else if s.addressed() {
+        // It opens by mentioning an account that is not known here, whom
+        // nobody here follows.
+        true
     } else if let Some((reblog_author, reblog_domain)) = &s.reblog {
         let hiding_reblogs = sqlx::query_scalar!(
             r#"SELECT EXISTS (

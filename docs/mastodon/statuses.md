@@ -200,7 +200,11 @@ ordinary post. It stays an ordinary post in the API and in ActivityPub, so
 other servers show it to everyone. Nothing about it is stored: the start of the
 post's text is read when a timeline is, so older and imported posts are read
 the same way. A post that opens by mentioning its own author is an ordinary
-post. See [divergences](./divergences.md).
+post. When a post from another server opens by mentioning an account this one
+could not fetch, no follower's home feed or lists take it, since nobody here
+follows that account; whom it also mentions still gets it. Where the post opens
+with several mentions, the first one decides. See
+[divergences](./divergences.md).
 
 
 Replies in the home feed

@@ -741,3 +741,83 @@ async fn test_times_without_seconds_are_read() {
             .unwrap();
     assert_eq!(expires_at, Some(at("2099-01-02 03:04:00")));
 }
+
+/// A post from another server that opens with a mention reaches a follower's
+/// home feed only when they follow the account it mentions
+/// (`eunha::leading_mention`), whether or not that account could be fetched,
+/// and whatever address the link gives for it.
+#[tokio::test]
+async fn test_a_remote_post_opening_with_a_mention_needs_that_account_followed() {
+    let ctx = TestContext::new("inbound-opening-mention").await;
+    let (remy_id, remy, key) = seed_remote(&ctx, "remy", "remote.invalid").await;
+    let (carol_id, carol, _) = seed_remote(&ctx, "carol", "elsewhere.invalid").await;
+    let alice_id: i64 = ctx.alice_id.parse().unwrap();
+    let follow = async |target: i64| {
+        sqlx::query(
+            "INSERT INTO follows (account_id, target_account_id, created_at, updated_at)
+             VALUES ($1, $2, now(), now())",
+        )
+        .bind(alice_id)
+        .bind(target)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    };
+    let home = async || -> Vec<String> {
+        let body: Value = ctx
+            .api
+            .get("/api/v1/timelines/home", Some(&ctx.alice_token))
+            .await
+            .json()
+            .await
+            .unwrap();
+        body.as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["uri"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let post = async |n: u32, content: String, mentions: &str| -> String {
+        let note_uri = format!("{remy}/statuses/{n}");
+        let note = json!({
+            "id": note_uri, "type": "Note", "attributedTo": remy,
+            "content": content, "to": [PUBLIC], "cc": [format!("{remy}/followers")],
+            "published": chrono::Utc::now().to_rfc3339(),
+            "tag": [{"type": "Mention", "href": mentions, "name": "@someone"}],
+        });
+        send(&ctx, &remy, &key, &create(&remy, note)).await;
+        assert!(status_id(&ctx, &note_uri).await.is_some());
+        note_uri
+    };
+    let link = |href: &str, name: &str| {
+        format!(
+            r#"<span class="h-card"><a href="{href}" class="u-url mention">@<span>{name}</span></a></span>"#
+        )
+    };
+    follow(remy_id).await;
+    // Build alice's feed, as a signed-in user's is.
+    home().await;
+
+    // An account whose server does not answer.
+    let dave = "https://gone.invalid/users/dave";
+    let to_dave = post(1, format!("<p>{} hi</p>", link(dave, "dave")), dave).await;
+    let of_dave = post(2, format!("<p>hi {}</p>", link(dave, "dave")), dave).await;
+    // One known here, by an address this server does not have for it.
+    let profile = "https://elsewhere.invalid/profile/7";
+    let to_carol = post(3, format!("<p>{} hi</p>", link(profile, "carol")), &carol).await;
+    let seen = home().await;
+    assert!(!seen.contains(&to_dave), "{seen:?}");
+    assert!(seen.contains(&of_dave), "{seen:?}");
+    assert!(!seen.contains(&to_carol), "{seen:?}");
+
+    // Once alice follows carol, the next one reaches her.
+    follow(carol_id).await;
+    let again = post(
+        4,
+        format!("<p>{} again</p>", link(profile, "carol")),
+        &carol,
+    )
+    .await;
+    let seen = home().await;
+    assert!(seen.contains(&again), "{seen:?}");
+}
