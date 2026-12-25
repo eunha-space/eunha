@@ -984,20 +984,19 @@ for (const count of [0, 1, 2, 4]) test(`a profile says which ${count} of those y
   await page.goto('/@bob')
   expect(new URL((await asked).url()).searchParams.getAll('id[]')).toEqual(['2'])
 
-  const main = page.locator('main')
   if (count === 0) {
-    await expect(main.getByRole('button', { name: 'Following', exact: true })).toBeVisible()
-    await expect(main.getByText('Followed by')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Following', exact: true })).toBeVisible()
+    await expect(page.getByText('Followed by')).toHaveCount(0)
     return
   }
-  await expect(main.getByText('Followed by')).toHaveText(
+  await expect(page.getByText('Followed by')).toHaveText(
     { 1: 'Followed by Carol', 2: 'Followed by Carol and Dave', 4: 'Followed by Carol, Dave, and 2 others you know' }[count]!,
   )
-  await expect(main.getByRole('link', { name: 'Carol', exact: true })).toHaveAttribute('href', '/@carol')
+  await expect(page.getByRole('link', { name: 'Carol', exact: true })).toHaveAttribute('href', '/@carol')
   if (count < 3) return
 
   // The others are counted there, and named in the list.
-  await main.getByRole('button', { name: '2 others you know' }).click()
+  await page.getByRole('button', { name: '2 others you know' }).click()
   const list = page.getByRole('dialog', { name: 'Followers you know' })
   await expect(list.getByRole('link')).toHaveCount(4)
   await expect(list.getByRole('link', { name: 'Frank' })).toHaveAttribute('href', '/@frank')
