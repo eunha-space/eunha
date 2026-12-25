@@ -88,6 +88,29 @@ test('reduced motion and contrast are saved to the account', async ({ page }) =>
   expect(transition).toBe('0s')
 })
 
+// Held still, a spinner would say that nothing is happening.
+for (const asked of ['the account', 'the system'] as const) {
+  test(`a spinner turns with motion reduced by ${asked}`, async ({ page }) => {
+    if (asked === 'the system') await page.emulateMedia({ reducedMotion: 'reduce' })
+    await signedIn(page, { reduce_motion: asked === 'the account' })
+    await page.goto('/settings/preferences/appearance')
+    if (asked === 'the account') await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', '')
+
+    const [spinner, other] = await page.evaluate(() =>
+      ['animate-spin', 'animate-pulse'].map((name) => {
+        const probe = document.createElement('div')
+        probe.className = name
+        document.body.appendChild(probe)
+        const { animationDuration, animationIterationCount } = getComputedStyle(probe)
+        probe.remove()
+        return [animationDuration, animationIterationCount]
+      }),
+    )
+    expect(spinner).toEqual(['1s', 'infinite'])
+    expect(other).toEqual(['0s', '1'])
+  })
+}
+
 test("another browser takes the account's reduced motion and contrast when it loads", async ({ page }) => {
   await signedIn(page, { reduce_motion: true, contrast: 'high' })
   await page.goto('/')

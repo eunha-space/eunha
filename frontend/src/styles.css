@@ -212,8 +212,9 @@
 }
 
 /* `web.reduce_motion`, and the system's own request for the same: nothing
-   slides, fades or spins, it is simply there. */
-:root[data-reduce-motion] *,
+   slides or fades, it is simply there. Only a spinner goes on turning: held
+   still it says nothing is happening, and it turns in its place. */
+:root[data-reduce-motion] *:not(.animate-spin),
 :root[data-reduce-motion] *::before,
 :root[data-reduce-motion] *::after {
   animation-duration: 0s !important;
@@ -225,7 +226,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not(.animate-spin),
   *::before,
   *::after {
     animation-duration: 0s !important;
