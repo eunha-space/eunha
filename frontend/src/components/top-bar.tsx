@@ -1087,7 +1087,7 @@ function DesktopRail({
           all, rather than an empty one over the background. */}
       {(token ? account : true) && (
         <div className="rail-account mt-auto flex shrink-0 flex-col gap-2.5 pt-4">
-          <Preferences />
+          <Preferences className="justify-center" />
           {token && account && <AccountCard account={account} server={server} />}
         </div>
       )}
