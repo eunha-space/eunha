@@ -874,3 +874,71 @@ async fn test_a_remote_post_opening_with_a_mention_needs_that_account_followed()
     let seen = home().await;
     assert!(seen.contains(&again), "{seen:?}");
 }
+
+/// Mastodon marks a hashtag's link `class="mention hashtag"`: a post from
+/// another server that opens with one and mentions someone later is an
+/// ordinary post, on the federated timeline and in its author's Posts, where
+/// one that opens with the mention is neither
+/// (`eunha.opens_with_mention`).
+#[tokio::test]
+async fn test_a_remote_post_opening_with_a_hashtag_is_no_reply() {
+    let ctx = TestContext::new("inbound-opening-hashtag").await;
+    let (remy_id, remy, key) = seed_remote(&ctx, "remy", "remote.invalid").await;
+    let (_, carol, _) = seed_remote(&ctx, "carol", "elsewhere.invalid").await;
+    sqlx::query(
+        "INSERT INTO follows (account_id, target_account_id, created_at, updated_at)
+         VALUES ($1, $2, now(), now())",
+    )
+    .bind(ctx.alice_id.parse::<i64>().unwrap())
+    .bind(remy_id)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let hashtag = r#"<a href="https://remote.invalid/tags/cats" class="mention hashtag" rel="tag">#<span>cats</span></a>"#;
+    let mention = format!(
+        r#"<span class="h-card" translate="no"><a href="{carol}" class="u-url mention">@<span>carol</span></a></span>"#
+    );
+    let mut uris = Vec::new();
+    for (n, content) in [
+        format!("<p>{hashtag} for {mention}</p>"),
+        format!("<p>{mention} {hashtag}</p>"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let note_uri = format!("{remy}/statuses/{n}");
+        let note = json!({
+            "id": note_uri, "type": "Note", "attributedTo": remy,
+            "content": content, "to": [PUBLIC], "cc": [format!("{remy}/followers")],
+            "published": chrono::Utc::now().to_rfc3339(),
+            "tag": [
+                {"type": "Mention", "href": carol, "name": "@carol@elsewhere.invalid"},
+                {"type": "Hashtag", "href": "https://remote.invalid/tags/cats", "name": "#cats"},
+            ],
+        });
+        send(&ctx, &remy, &key, &create(&remy, note)).await;
+        assert!(status_id(&ctx, &note_uri).await.is_some());
+        uris.push(note_uri);
+    }
+    for path in [
+        "/api/v1/timelines/public".to_owned(),
+        format!(
+            "/api/v1/accounts/{remy_id}/statuses?exclude_replies=true&exclude_leading_mentions=true"
+        ),
+    ] {
+        let body: Value = ctx
+            .api
+            .get(&path, Some(&ctx.alice_token))
+            .await
+            .json()
+            .await
+            .unwrap();
+        let listed: Vec<&str> = body
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["uri"].as_str().unwrap())
+            .collect();
+        assert_eq!(listed, uris[..1], "{path}");
+    }
+}
