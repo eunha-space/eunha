@@ -657,6 +657,7 @@ function OtherAccounts({ current }: { current: string }) {
 // The account menu that the rail's card opens. The accounts lead, the one in
 // use ticked, as the drawer's accounts do; then settings and the server's own
 // pages, which stand here rather than as rows of the rail; signing out last.
+// Signing out is not in red: it asks before it does anything.
 // The profile is a row of the rail, so it is not repeated here.
 function AccountMenuItems({
   account,
@@ -695,14 +696,14 @@ function AccountMenuItems({
         </DropdownMenuItem>
       ))}
       <DropdownMenuSeparator />
-      <DropdownMenuItem variant="destructive" onClick={() => requestSignOut('one')}>
+      <DropdownMenuItem onClick={() => requestSignOut('one')}>
         <LogOut />
         <span className="truncate">
           <FormattedMessage {...messages.signOutOf} values={{ acct: account.acct }} />
         </span>
       </DropdownMenuItem>
       {getSavedAccounts().length > 1 && (
-        <DropdownMenuItem variant="destructive" onClick={() => requestSignOut('all')}>
+        <DropdownMenuItem onClick={() => requestSignOut('all')}>
           <LogOut />
           <span className="truncate">
             <FormattedMessage {...messages.signOutAll} />
@@ -715,8 +716,9 @@ function AccountMenuItems({
 
 // The signed-in person at the foot of the rail, as a pill like the rail's
 // rows: avatar, name and `@username`, and up and down arrows that say it
-// opens a menu. The whole card is the menu's button, and the panel it
-// stands in grows upward to hold the menu (`.account-menu` in styles.css).
+// opens a menu. The whole card is the menu's button. The menu is a raised
+// card over it or, over the instance's background, the panel it stands in
+// grown upward (`.account-menu` in styles.css).
 function AccountCard({
   account,
   server,
