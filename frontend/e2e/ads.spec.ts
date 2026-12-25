@@ -1,0 +1,95 @@
+import { expect, test } from '@playwright/test'
+
+// The server's ads go between a timeline's posts where its staff set them:
+// labelled first, with no buttons of a post, and a menu to hide one, which
+// leaves a line to undo it.
+const acct = (id: string, username: string, name: string) => ({
+  id, username, acct: username, display_name: name, note: '',
+  url: `https://example.invalid/@${username}`, uri: `https://example.invalid/users/${username}`,
+  avatar: '', avatar_static: '', header: '', header_static: '', emojis: [], fields: [],
+  followers_count: 3, following_count: 9, statuses_count: 1,
+  created_at: '2026-01-01T00:00:00Z', locked: false, bot: false, group: false,
+})
+const post = (id: string, text: string) => ({
+  id, account: acct('6', 'mira', 'Mira'), content: `<p>${text}</p>`, created_at: '2026-01-01T00:00:00Z',
+  in_reply_to_id: null, in_reply_to_account_id: null, sensitive: false, spoiler_text: '',
+  visibility: 'public', language: 'en', uri: `https://example.invalid/${id}`, url: `https://example.invalid/@mira/${id}`,
+  replies_count: 0, reblogs_count: 0, favourites_count: 0, edited_at: null,
+  media_attachments: [], mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null,
+})
+
+const ad = {
+  id: '7',
+  advertiser: 'Hanbit Coffee',
+  domain: 'hanbitcoffee.kr',
+  text: '20% off your first bag of beans.',
+  link: { url: 'https://hanbitcoffee.kr/beans', title: 'Browse beans', description: '' },
+  image: null,
+  daily_per_member: 2,
+}
+
+test('an ad sits after the posts its staff set, and can be hidden and brought back', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({ json: { ...acct('1', 'alice', 'Alice'), source: { privacy: 'public' } } }))
+  await page.route('**/api/v1/timelines/home**', (r) =>
+    r.fulfill({
+      json: new URL(r.request().url()).searchParams.get('max_id')
+        ? []
+        : Array.from({ length: 4 }, (_, i) => post(String(100 - i), `post number ${i + 1}.`)),
+    }))
+  await page.route((url) => url.pathname === '/api/eunha/v1/ads', (r) => r.fulfill({ json: { first_after: 2, every: 10, ads: [ad] } }))
+  const impressions: string[] = []
+  await page.route('**/api/eunha/v1/ads/7/impressions', (r) => {
+    impressions.push(r.request().url())
+    return r.fulfill({ status: 204 })
+  })
+  let hidden = 0
+  await page.route('**/api/eunha/v1/ads/7/hide', (r) => {
+    hidden += r.request().method() === 'PUT' ? 1 : -1
+    return r.fulfill({ status: 204 })
+  })
+
+  await page.goto('/')
+  const card = page.getByRole('article', { name: 'Ad: Hanbit Coffee' })
+  await expect(card).toBeVisible()
+  await expect(card.getByText('Ad', { exact: true })).toBeVisible()
+  await expect(card.getByRole('link', { name: /Browse beans/ })).toHaveAttribute('rel', /sponsored/)
+  // Not a post: nothing to reply to, repost or like.
+  await expect(card.getByRole('button', { name: /Reply|Repost|Like/ })).toHaveCount(0)
+
+  // After the second post, before the third.
+  const order = await page.locator('[data-post], [data-ad]').evaluateAll((els) =>
+    els.map((el) => (el.hasAttribute('data-ad') ? 'ad' : el.textContent?.match(/post number \d/)?.[0] ?? '')),
+  )
+  expect(order.slice(0, 4)).toEqual(['post number 1', 'post number 2', 'ad', 'post number 3'])
+  await expect.poll(() => impressions.length).toBe(1)
+
+  await card.getByRole('button', { name: 'Ad options' }).click()
+  await page.getByRole('menuitem', { name: 'Hide this ad' }).click()
+  await expect(card).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: 'Ad hidden' })).toBeVisible()
+  await expect.poll(() => hidden).toBe(1)
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('article', { name: 'Ad: Hanbit Coffee' })).toBeVisible()
+  await expect.poll(() => hidden).toBe(0)
+})
+
+test('no ads come between posts when the server has none', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({ json: { ...acct('1', 'alice', 'Alice'), source: { privacy: 'public' } } }))
+  await page.route('**/api/v1/timelines/home**', (r) =>
+    r.fulfill({ json: new URL(r.request().url()).searchParams.get('max_id') ? [] : [post('100', 'only post.')] }))
+  await page.route((url) => url.pathname === '/api/eunha/v1/ads', (r) => r.fulfill({ json: { first_after: 5, every: 15, ads: [] } }))
+  await page.goto('/')
+  await expect(page.getByText('only post.')).toBeVisible()
+  await expect(page.locator('[data-ad]')).toHaveCount(0)
+})

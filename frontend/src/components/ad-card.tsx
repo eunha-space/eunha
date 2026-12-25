@@ -1,0 +1,328 @@
+// An ad between a timeline's posts (`crate::ads`), as the admin's Ads page
+// places it: the label first, saying what it is and who placed it, then the
+// advertiser, their words, and a link drawn as a post's link preview is.
+//
+// It is not a post, so it has no replies, reposts or likes: its menu says
+// why it is shown, hides it, or reports it to the staff. How many times this
+// browser showed an ad today is counted here, not on the server.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { EyeOff, Flag, Info, Megaphone, MoreHorizontal } from 'lucide-react'
+
+import { countAd, getAds, hideAd, reportAd, unhideAd, type Ad, type AdPlacement, type AdTimeline } from '../ads-api.ts'
+import { Blurhash } from '@/components/blurhash.tsx'
+import { Button } from '@/components/ui/button.tsx'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog.tsx'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu.tsx'
+import { currentLocale, t } from '@/i18n.tsx'
+import { cn } from '@/lib/utils.ts'
+
+const SHOWN_KEY = 'eunha:ads:shown'
+const HIDDEN_KEY = 'eunha:ads:hidden'
+
+/** Today, in this browser's time zone, as `YYYY-MM-DD`. */
+function today(): string {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+function readJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+/** How many times this browser showed each ad today. */
+function shownToday(): Record<string, number> {
+  const stored = readJson<{ day?: string; counts?: Record<string, number> }>(SHOWN_KEY, {})
+  return stored.day === today() ? (stored.counts ?? {}) : {}
+}
+
+function recordShown(id: string) {
+  const counts = shownToday()
+  counts[id] = (counts[id] ?? 0) + 1
+  try {
+    localStorage.setItem(SHOWN_KEY, JSON.stringify({ day: today(), counts }))
+  } catch {
+    // Private browsing may refuse; the ad is still counted on the server.
+  }
+}
+
+/** What a visitor who is not signed in hid, which only this browser keeps. */
+function hiddenHere(): string[] {
+  return readJson<string[]>(HIDDEN_KEY, [])
+}
+
+function setHiddenHere(ids: string[]) {
+  try {
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids))
+  } catch {
+    // As above.
+  }
+}
+
+/**
+ * A timeline's ads, in the order its slots take them: each ad as many times
+ * as this browser may still show it today, taking turns.
+ */
+export function useTimelineAds(kind: AdTimeline, token: string | null) {
+  const [placement, setPlacement] = useState<AdPlacement | null>(null)
+  useEffect(() => {
+    let live = true
+    getAds(kind, currentLocale())
+      .then((p) => live && setPlacement(p))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [kind, token])
+
+  return useMemo(() => {
+    if (!placement || placement.ads.length === 0) return null
+    const shown = shownToday()
+    const hidden = token ? [] : hiddenHere()
+    const left = new Map(
+      placement.ads
+        .filter((ad) => !hidden.includes(ad.id))
+        .map((ad) => [ad.id, Math.max(0, ad.daily_per_member - (shown[ad.id] ?? 0))]),
+    )
+    const queue: Ad[] = []
+    for (let round = 0; ; round++) {
+      const turn = placement.ads.filter((ad) => (left.get(ad.id) ?? 0) > round)
+      if (turn.length === 0) break
+      queue.push(...turn)
+    }
+    if (queue.length === 0) return null
+    return { firstAfter: placement.first_after, every: placement.every, queue }
+  }, [placement, token])
+}
+
+/** The slot after the timeline's `row`th row (from 0), or none. */
+export function adSlotAfter(row: number, firstAfter: number, every: number): number | null {
+  const first = firstAfter - 1
+  if (first < 0 || every <= 0 || row < first || (row - first) % every !== 0) return null
+  return (row - first) / every
+}
+
+/** An ad's slot: the ad, or the line left where it was hidden. */
+export function AdSlot({ ad, token }: { ad: Ad; token: string | null }) {
+  const [hidden, setHidden] = useState(false)
+
+  const hide = async () => {
+    setHidden(true)
+    if (!token) {
+      setHiddenHere([...hiddenHere(), ad.id])
+      return
+    }
+    try {
+      await hideAd(ad.id)
+    } catch {
+      setHidden(false)
+      toast.error(t({ id: 'eunha.ads.could_not_hide', defaultMessage: 'Could not hide the ad. Try again.' }))
+    }
+  }
+  const undo = async () => {
+    setHidden(false)
+    if (!token) {
+      setHiddenHere(hiddenHere().filter((id) => id !== ad.id))
+      return
+    }
+    try {
+      await unhideAd(ad.id)
+    } catch {
+      setHidden(true)
+    }
+  }
+
+  if (hidden) {
+    return (
+      <div role="status" data-ad-hidden="" className="text-muted-foreground flex items-center gap-3 px-3 py-2 text-sm sm:px-4">
+        <span className="flex w-10 shrink-0 justify-end">
+          <EyeOff className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          {t({ id: 'eunha.ads.hidden', defaultMessage: 'Ad hidden. You won’t see this one from {advertiser} again.' }, { advertiser: ad.advertiser })}
+        </span>
+        <Button variant="ghost" size="sm" className="text-primary font-semibold" onClick={() => void undo()}>
+          {t({ id: 'eunha.ads.undo', defaultMessage: 'Undo' })}
+        </Button>
+      </div>
+    )
+  }
+  return <AdCard ad={ad} signedIn={!!token} onHide={() => void hide()} />
+}
+
+/** The card itself, also drawn as the admin's preview. */
+export function AdCard({
+  ad,
+  signedIn,
+  onHide,
+  preview = false,
+  className,
+}: {
+  ad: Ad
+  signedIn: boolean
+  onHide?: () => void
+  /** The admin's preview: nothing is counted or sent. */
+  preview?: boolean
+  className?: string
+}) {
+  const [why, setWhy] = useState(false)
+  const article = useRef<HTMLElement>(null)
+
+  // Counted once, when half of it has been on screen.
+  useEffect(() => {
+    const el = article.current
+    if (preview || !el || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          observer.disconnect()
+          recordShown(ad.id)
+          countAd(ad.id, 'impressions')
+        }
+      },
+      { threshold: 0.5 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ad.id, preview])
+
+  const report = async () => {
+    try {
+      await reportAd(ad.id)
+      toast.success(t({ id: 'eunha.ads.reported', defaultMessage: 'Reported to this server’s staff.' }))
+    } catch {
+      toast.error(t({ id: 'eunha.ads.could_not_report', defaultMessage: 'Could not report the ad. Try again.' }))
+    }
+  }
+
+  const label = t({ id: 'eunha.ads.label', defaultMessage: 'Ad' })
+  return (
+    <article
+      ref={article}
+      data-ad=""
+      aria-label={t({ id: 'eunha.ads.aria_label', defaultMessage: 'Ad: {advertiser}' }, { advertiser: ad.advertiser })}
+      className={cn('px-3 py-3 sm:px-4', className)}
+    >
+      <p className="text-muted-foreground mb-1.5 flex items-center gap-3 text-xs">
+        <span className="flex w-10 shrink-0 justify-end">
+          <Megaphone className="size-3.5" />
+        </span>
+        <span className="min-w-0">
+          <strong className="text-foreground font-semibold">{label}</strong>
+          {' · '}
+          {t({ id: 'eunha.ads.placed_by_staff', defaultMessage: 'From staff' })}
+        </span>
+      </p>
+      <div className="flex gap-3">
+        <div
+          aria-hidden
+          className="bg-foreground text-background flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+        >
+          {Array.from(ad.advertiser.trim())[0]?.toUpperCase() ?? ''}
+        </div>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex items-start gap-2 text-sm">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 leading-tight">
+              <span className="truncate font-semibold">{ad.advertiser}</span>
+              {ad.domain && <span className="text-muted-foreground truncate">{ad.domain}</span>}
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label={t({ id: 'eunha.ads.menu', defaultMessage: 'Ad options' })}
+                className="text-muted-foreground hover:text-foreground ml-auto shrink-0"
+              >
+                <MoreHorizontal className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
+                <DropdownMenuItem onClick={() => setWhy(true)}>
+                  <Info />
+                  {t({ id: 'eunha.ads.why', defaultMessage: 'Why am I seeing this ad?' })}
+                </DropdownMenuItem>
+                {!preview && (
+                  <>
+                    <DropdownMenuItem onClick={onHide}>
+                      <EyeOff />
+                      {t({ id: 'eunha.ads.hide', defaultMessage: 'Hide this ad' })}
+                    </DropdownMenuItem>
+                    {signedIn && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem variant="destructive" onClick={() => void report()}>
+                          <Flag />
+                          {t({ id: 'eunha.ads.report', defaultMessage: 'Report this ad' })}
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          {ad.text && <p className="text-[0.9375rem] leading-normal break-words whitespace-pre-line">{ad.text}</p>}
+          <a
+            href={preview ? undefined : ad.link.url}
+            target="_blank"
+            rel="sponsored noopener noreferrer"
+            onClick={preview ? (e) => e.preventDefault() : () => countAd(ad.id, 'clicks')}
+            className="mt-2 flex flex-col overflow-hidden rounded-xl border no-underline"
+          >
+            {ad.image && (
+              <span className="bg-muted relative block aspect-[1.91/1] w-full overflow-hidden">
+                {ad.image.blurhash && <Blurhash hash={ad.image.blurhash} className="absolute inset-0 h-full w-full" />}
+                <img
+                  src={ad.image.url}
+                  alt={ad.image.description}
+                  loading="lazy"
+                  className="relative h-full w-full object-cover"
+                />
+              </span>
+            )}
+            <span className="hover:bg-muted/40 flex min-w-0 flex-col gap-0.5 p-3 text-sm">
+              <span className="text-muted-foreground truncate text-xs">{ad.domain}</span>
+              <strong className="text-foreground line-clamp-2 font-semibold">{ad.link.title}</strong>
+              {ad.link.description && (
+                <span className="text-muted-foreground line-clamp-2 text-xs">{ad.link.description}</span>
+              )}
+            </span>
+          </a>
+        </div>
+      </div>
+      <Dialog open={why} onOpenChange={setWhy}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t({ id: 'eunha.ads.why', defaultMessage: 'Why am I seeing this ad?' })}</DialogTitle>
+            <DialogDescription>
+              {t({
+                id: 'eunha.ads.why_explained',
+                defaultMessage:
+                  'This server’s staff placed it for everyone reading this timeline in your language. It was not chosen from what you read, like or follow, and nothing about you is sent to the advertiser.',
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button onClick={() => setWhy(false)}>{t({ id: 'eunha.ads.got_it', defaultMessage: 'Got it' })}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </article>
+  )
+}

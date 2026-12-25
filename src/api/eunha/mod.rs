@@ -5,6 +5,7 @@
 use axum::{routing::get, Router};
 
 pub mod account_email;
+pub mod ads;
 pub mod chats;
 pub mod email_subscriptions;
 pub mod health;
@@ -53,4 +54,5 @@ pub fn router() -> Router {
         .merge(profile_translation::routes())
         .merge(reactions::routes())
         .merge(chats::routes())
+        .merge(ads::routes())
 }

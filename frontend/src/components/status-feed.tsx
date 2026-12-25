@@ -15,6 +15,7 @@ import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { HomeSuggestions, HomeWelcome } from '@/components/home-welcome.tsx'
+import { AdSlot, adSlotAfter, useTimelineAds } from '@/components/ad-card.tsx'
 import { scrollerOf } from '@/lib/glide.ts'
 import { PeekContext } from '@/lib/resume.ts'
 import { useArrivedIds, useTurnedOn } from '@/lib/motion.ts'
@@ -142,6 +143,8 @@ export function StatusFeed({
   // answers, as X does; the other timelines show posts alone.
   const above = useMemo(() => postsAbove(kind === 'home' && rows ? rows : []), [kind, rows])
   const { groupBoosts } = useReadingPreferences()
+  // The server's ads, between the posts where its staff set them to go.
+  const ads = useTimelineAds(kind, token)
   const drawn = useMemo(() => rows && withoutRepeats(rows, above, groupBoosts), [rows, above, groupBoosts])
   // The feed's own copy of a post is the one streamed edits reach, so it is
   // drawn above a reply too, now that its own row may be left out.
@@ -225,9 +228,13 @@ export function StatusFeed({
         <TimelineStack ref={top} className={settle ? 'motion-settle' : undefined}>
           {drawn!.flatMap((row, i) => {
             const post = drawRow(row)
-            return kind === 'home' && token && i === Math.min(SUGGESTIONS_AFTER, drawn!.length) - 1
+            const out = kind === 'home' && token && i === Math.min(SUGGESTIONS_AFTER, drawn!.length) - 1
               ? [post, <HomeSuggestions key="suggestions" token={token} />]
               : [post]
+            const slot = ads && adSlotAfter(i, ads.firstAfter, ads.every)
+            const ad = slot != null ? ads?.queue[slot] : undefined
+            if (ad) out.push(<AdSlot key={`ad-${slot}-${ad.id}`} ad={ad} token={token} />)
+            return out
           })}
         </TimelineStack>
       )}

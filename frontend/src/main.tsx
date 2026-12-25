@@ -76,6 +76,8 @@ import AdminSettings from './pages/admin/Settings.tsx'
 import AdminRules from './pages/admin/Rules.tsx'
 import AdminRoles from './pages/admin/Roles.tsx'
 import AdminAnnouncements from './pages/admin/Announcements.tsx'
+import AdminAds from './pages/admin/Ads.tsx'
+import AdminAdEdit from './pages/admin/AdEdit.tsx'
 import AdminInstances from './pages/admin/Instances.tsx'
 import AdminInstanceDetail from './pages/admin/InstanceDetail.tsx'
 import AdminRelays from './pages/admin/Relays.tsx'
@@ -243,6 +245,9 @@ const routes = [
   { path: '/admin/rules', element: <AdminRules /> },
   { path: '/admin/roles', element: <AdminRoles /> },
   { path: '/admin/announcements', element: <AdminAnnouncements /> },
+  { path: '/admin/ads', element: <AdminAds /> },
+  { path: '/admin/ads/new', element: <AdminAdEdit /> },
+  { path: '/admin/ads/:id/edit', element: <AdminAdEdit /> },
   { path: '/admin/instances', element: <AdminInstances /> },
   { path: '/admin/instances/:domain', element: <AdminInstanceDetail /> },
   { path: '/admin/relays', element: <AdminRelays /> },

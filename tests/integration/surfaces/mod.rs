@@ -1,6 +1,7 @@
 //! Other public API surfaces beyond the Mastodon C2S REST API.
 
 mod accounts_commands;
+mod ads;
 mod auth_pages;
 mod counter_semantics;
 mod divergences;

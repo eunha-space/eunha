@@ -1,0 +1,305 @@
+//! Ads in the web client's timelines — eunha's own, which Mastodon has no
+//! equivalent of (`crate::ads`).
+
+use reqwest::StatusCode;
+use serde_json::{json, Value};
+
+use crate::helpers::{make_admin, tiny_png, TestContext};
+
+async fn placement(ctx: &TestContext, query: &str, token: Option<&str>) -> Value {
+    ctx.api
+        .get(&format!("/api/eunha/v1/ads?{query}"), token)
+        .await
+        .json()
+        .await
+        .unwrap()
+}
+
+fn ids(placement: &Value) -> Vec<String> {
+    placement["ads"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|ad| ad["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+async fn create(ctx: &TestContext, body: Value) -> Value {
+    let response = ctx
+        .api
+        .post_json("/api/eunha/v1/admin/ads", Some(&ctx.alice_token), &body)
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    response.json().await.unwrap()
+}
+
+async fn turn_on(ctx: &TestContext) {
+    let response = ctx
+        .api
+        .put_json(
+            "/api/eunha/v1/admin/ads/settings",
+            Some(&ctx.alice_token),
+            &json!({"enabled": true, "first_after": 3, "every": 10}),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let settings: Value = response.json().await.unwrap();
+    assert_eq!(settings["enabled"], true);
+    assert_eq!(settings["first_after"], 3);
+}
+
+fn coffee() -> Value {
+    json!({
+        "advertiser": "Hanbit Coffee",
+        "text": "20% off your first bag",
+        "link_url": "https://www.hanbitcoffee.kr/beans",
+        "link_title": "Browse beans",
+        "timelines": ["home", "local"],
+    })
+}
+
+/// An ad is shown only once ads are on, in the timelines it was set for, and
+/// to members only unless it says visitors may see it.
+#[tokio::test]
+async fn test_ads_are_shown_where_they_were_placed() {
+    let ctx = TestContext::new("ads-placed").await;
+    make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    let ad = create(&ctx, coffee()).await;
+    let id = ad["id"].as_str().unwrap().to_owned();
+    assert_eq!(ad["domain"], "hanbitcoffee.kr");
+    assert_eq!(ad["status"], "running");
+
+    // Off until an administrator turns ads on.
+    assert!(ids(&placement(&ctx, "timeline=home", Some(&ctx.bob_token)).await).is_empty());
+
+    turn_on(&ctx).await;
+    let home = placement(&ctx, "timeline=home&language=ko", Some(&ctx.bob_token)).await;
+    assert_eq!(ids(&home), vec![id.clone()]);
+    assert_eq!(home["first_after"], 3);
+    assert_eq!(home["every"], 10);
+    assert!(ids(&placement(&ctx, "timeline=public", Some(&ctx.bob_token)).await).is_empty());
+    // Visitors who are not signed in see only an ad that says they may.
+    assert!(ids(&placement(&ctx, "timeline=local", None).await).is_empty());
+    ctx.api
+        .put_json(
+            &format!("/api/eunha/v1/admin/ads/{id}"),
+            Some(&ctx.alice_token),
+            &json!({"signed_out": true}),
+        )
+        .await;
+    assert_eq!(
+        ids(&placement(&ctx, "timeline=local", None).await),
+        vec![id.clone()]
+    );
+
+    // An ad for one language is not shown in another.
+    ctx.api
+        .put_json(
+            &format!("/api/eunha/v1/admin/ads/{id}"),
+            Some(&ctx.alice_token),
+            &json!({"language": "ko"}),
+        )
+        .await;
+    assert_eq!(
+        ids(&placement(&ctx, "timeline=home&language=ko-KR", Some(&ctx.bob_token)).await),
+        vec![id.clone()]
+    );
+    assert!(
+        ids(&placement(&ctx, "timeline=home&language=en", Some(&ctx.bob_token)).await).is_empty()
+    );
+
+    // Paused, it is not shown; resumed, it is.
+    ctx.api
+        .post_json(
+            &format!("/api/eunha/v1/admin/ads/{id}/pause"),
+            Some(&ctx.alice_token),
+            &json!({}),
+        )
+        .await;
+    assert!(
+        ids(&placement(&ctx, "timeline=home&language=ko", Some(&ctx.bob_token)).await).is_empty()
+    );
+}
+
+/// Only daily totals are kept; an ad stops once it has been shown as many
+/// times as it was meant to be, and a member's hide holds until they undo it.
+#[tokio::test]
+async fn test_counts_limits_and_hides() {
+    let ctx = TestContext::new("ads-counts").await;
+    make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    turn_on(&ctx).await;
+    let mut body = coffee();
+    body["max_impressions"] = json!("2");
+    let ad = create(&ctx, body).await;
+    let id = ad["id"].as_str().unwrap().to_owned();
+
+    let post = |path: String| {
+        let ctx = &ctx;
+        async move { ctx.api.post_json(&path, None, &json!({})).await.status() }
+    };
+    assert_eq!(
+        post(format!("/api/eunha/v1/ads/{id}/clicks")).await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        post("/api/eunha/v1/ads/999999/impressions".into()).await,
+        StatusCode::NOT_FOUND
+    );
+
+    // A hide needs a member, and holds until they undo it.
+    assert_eq!(
+        ctx.api
+            .put_json(&format!("/api/eunha/v1/ads/{id}/hide"), None, &json!({}))
+            .await
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    ctx.api
+        .put_json(
+            &format!("/api/eunha/v1/ads/{id}/hide"),
+            Some(&ctx.bob_token),
+            &json!({}),
+        )
+        .await;
+    assert!(ids(&placement(&ctx, "timeline=home", Some(&ctx.bob_token)).await).is_empty());
+    assert_eq!(
+        ids(&placement(&ctx, "timeline=home", Some(&ctx.alice_token)).await),
+        vec![id.clone()]
+    );
+    ctx.api
+        .delete(&format!("/api/eunha/v1/ads/{id}/hide"), &ctx.bob_token)
+        .await;
+    assert_eq!(
+        ids(&placement(&ctx, "timeline=home", Some(&ctx.bob_token)).await),
+        vec![id.clone()]
+    );
+
+    ctx.api
+        .post_json(
+            &format!("/api/eunha/v1/ads/{id}/report"),
+            Some(&ctx.bob_token),
+            &json!({}),
+        )
+        .await;
+    for _ in 0..2 {
+        assert_eq!(
+            post(format!("/api/eunha/v1/ads/{id}/impressions")).await,
+            StatusCode::NO_CONTENT
+        );
+    }
+    // Shown twice of two: done.
+    assert!(ids(&placement(&ctx, "timeline=home", Some(&ctx.bob_token)).await).is_empty());
+
+    let index: Value = ctx
+        .api
+        .get("/api/eunha/v1/admin/ads", Some(&ctx.alice_token))
+        .await
+        .json()
+        .await
+        .unwrap();
+    let listed = &index["ads"][0];
+    assert_eq!(listed["status"], "finished");
+    assert_eq!(listed["totals"]["shown"], 2);
+    assert_eq!(listed["totals"]["clicked"], 1);
+    assert_eq!(listed["totals"]["hidden"], 0, "the hide was undone");
+    assert_eq!(listed["totals"]["reported"], 1);
+
+    // Nothing in the database says who.
+    let hides: i64 = sqlx::query_scalar("SELECT count(*) FROM eunha.ad_hides")
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(hides, 0);
+}
+
+/// Members of a role the staff exempted see no ads, and only staff with
+/// `manage_settings` may write them.
+#[tokio::test]
+async fn test_exempt_roles_and_permissions() {
+    let ctx = TestContext::new("ads-roles").await;
+    make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    turn_on(&ctx).await;
+    let id = create(&ctx, coffee()).await["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    assert_eq!(
+        ctx.api
+            .post_json("/api/eunha/v1/admin/ads", Some(&ctx.bob_token), &coffee())
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+
+    let role: i64 = sqlx::query_scalar("SELECT role_id FROM users WHERE account_id = $1")
+        .bind(ctx.alice_id.parse::<i64>().unwrap())
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(
+        ids(&placement(&ctx, "timeline=home", Some(&ctx.alice_token)).await),
+        vec![id.clone()]
+    );
+    ctx.api
+        .put_json(
+            "/api/eunha/v1/admin/ads/settings",
+            Some(&ctx.alice_token),
+            &json!({"exempt_role_ids": [role.to_string()]}),
+        )
+        .await;
+    assert!(ids(&placement(&ctx, "timeline=home", Some(&ctx.alice_token)).await).is_empty());
+    assert_eq!(
+        ids(&placement(&ctx, "timeline=home", Some(&ctx.bob_token)).await),
+        vec![id]
+    );
+}
+
+/// A link that is not a web address, or an ad with no timeline, is refused
+/// with Mastodon's validation errors; a picture is cut to a link preview's
+/// shape.
+#[tokio::test]
+async fn test_validation_and_picture() {
+    let ctx = TestContext::new("ads-validation").await;
+    make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+
+    let mut bad = coffee();
+    bad["link_url"] = json!("javascript:alert(1)");
+    bad["timelines"] = json!([]);
+    let response = ctx
+        .api
+        .post_json("/api/eunha/v1/admin/ads", Some(&ctx.alice_token), &bad)
+        .await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body: Value = response.json().await.unwrap();
+    assert!(body["details"]["link_url"].is_array());
+    assert!(body["details"]["timelines"].is_array());
+
+    let id = create(&ctx, coffee()).await["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let part = reqwest::multipart::Part::bytes(tiny_png())
+        .file_name("ad.png")
+        .mime_str("image/png")
+        .unwrap();
+    let response = ctx
+        .api
+        .http
+        .put(ctx.api.url(&format!("/api/eunha/v1/admin/ads/{id}/image")))
+        .header("host", &ctx.api.host)
+        .bearer_auth(&ctx.alice_token)
+        .multipart(reqwest::multipart::Form::new().part("image", part))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let ad: Value = response.json().await.unwrap();
+    assert!(ad["image"]["url"].as_str().unwrap().contains("/eunha/ads/"));
+
+    let response = ctx
+        .api
+        .delete(&format!("/api/eunha/v1/admin/ads/{id}"), &ctx.alice_token)
+        .await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+}

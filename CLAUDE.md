@@ -91,6 +91,8 @@ Running an instance:
     they take, how they are processed, and where their files are kept.
  -  *docs/operating/reactions.md*: emoji reactions to posts, which are
     favourites with an emoji, how they federate, and Pleroma's API for them.
+ -  *docs/operating/ads.md*: ads in the web client's timelines, what is
+    counted, and the ads API.
  -  *docs/operating/long-posts.md*: how much of a post's text the web client
     draws before **Read more**, everywhere a post appears.
  -  *docs/operating/keyboard-shortcuts.md*: the web client's keyboard

@@ -1,6 +1,6 @@
 import { can, type Permission } from '../admin-api.ts'
 import {
-  Archive, AtSign, Ban, Bot, Compass, DoorOpen, Download, FileClock, Flag, Gavel, Globe, Hash, HeartPulse, History,
+  Archive, AtSign, Ban, BadgeDollarSign, Bot, Compass, DoorOpen, Download, FileClock, Flag, Gavel, Globe, Hash, HeartPulse, History,
   Info, LayoutDashboard, Lightbulb, Link2, ListChecks, Mail, Megaphone, MessageSquareWarning, Newspaper,
   Paintbrush, Palette, Plug, RadioTower, Rss, ScrollText, Server, ShieldCheck, SlidersHorizontal, Smile, Ticket, TrendingUp,
   UserCog, UserPlus, UserX, Users, Webhook, type LucideIcon,
@@ -74,6 +74,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   { to: '/admin/rules', icon: ListChecks, group: 'community', get label() { return t({ id: 'about.rules', defaultMessage: 'Server rules' }) }, permission: 'manage_rules' },
   { to: '/admin/terms_of_service', icon: ScrollText, group: 'community', get label() { return t({ id: 'footer.terms_of_service', defaultMessage: 'Terms of service' }) }, permission: 'manage_settings' },
   { to: '/admin/announcements', icon: Megaphone, group: 'community', get label() { return t({ id: 'mastodon.admin.announcements.title', defaultMessage: 'Announcements' }) }, permission: 'manage_announcements' },
+  { to: '/admin/ads', icon: BadgeDollarSign, group: 'community', get label() { return t({ id: 'eunha.admin.ads.title', defaultMessage: 'Ads' }) }, permission: 'manage_settings' },
   { to: '/admin/email_subscriptions', icon: Mail, group: 'community', get label() { return t({ id: 'mastodon.admin.email_subscriptions.index.title', defaultMessage: 'Email newsletters' }) }, permission: 'manage_settings' },
   { to: '/admin/custom_emojis', icon: Smile, group: 'community', get label() { return t({ id: 'eunha.admin_sections.custom_emoji', defaultMessage: 'Custom emoji' }) }, permission: 'manage_custom_emojis' },
 
