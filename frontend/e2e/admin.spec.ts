@@ -340,6 +340,43 @@ test('moderation notifications shorten only local handles', async ({ page }) => 
   await expect(page.getByRole('link', { name: /Report on @erin@remote\.example ·/ })).toBeVisible()
 })
 
+test('Notifications has a Moderation tab of reports and sign-ups for staff', async ({ page }) => {
+  await signIn(page, MANAGE_REPORTS)
+  const marked: unknown[] = []
+  await page.route('**/api/v1/markers**', async (r) => {
+    if (r.request().method() === 'POST') marked.push(r.request().postDataJSON())
+    await r.fulfill({ json: {} })
+  })
+  const signUp = { id: '200', type: 'admin.sign_up', created_at: '2026-09-30T00:00:00.000Z', account: account('4', 'dave') }
+  const follow = { id: '201', type: 'follow', created_at: '2026-09-30T00:00:00.000Z', account: account('5', 'erin') }
+  await page.route('**/api/v1/notifications?**', (r) => {
+    const types = new URL(r.request().url()).searchParams.getAll('types[]')
+    if (types.length) expect(types).toEqual(['admin.report', 'admin.sign_up'])
+    return r.fulfill({ json: types.length ? [signUp] : [follow, signUp] })
+  })
+  await page.goto('/notifications/moderation')
+  await expect(page.getByRole('link', { name: 'Review @dave', exact: true })).toBeVisible()
+  await expect(page.getByText('followed you')).toHaveCount(0)
+  // It says nothing of what else has come, so it leaves that unread.
+  expect(marked).toEqual([])
+
+  const frame = page.locator('.page-frame')
+  await frame.getByRole('link', { name: 'All', exact: true }).click()
+  await expect(page.getByText('followed you')).toBeVisible()
+  await expect(frame.getByRole('link', { name: 'Moderation', exact: true })).toBeVisible()
+})
+
+test('Notifications has no Moderation tab for anyone else', async ({ page }) => {
+  await signIn(page, 1 << 16) // invite_users alone
+  await page.route('**/api/v1/markers**', (r) => r.fulfill({ json: {} }))
+  await page.route('**/api/v1/notifications?**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/notifications/moderation')
+  await expect(page).toHaveURL(/\/notifications$/)
+  const frame = page.locator('.page-frame')
+  await expect(frame.getByRole('link', { name: 'Mentions', exact: true })).toBeVisible()
+  await expect(frame.getByRole('link', { name: 'Moderation', exact: true })).toHaveCount(0)
+})
+
 test('the audit log words each entry and links its target', async ({ page }) => {
   await signIn(page, ADMINISTRATOR)
   await page.route('**/api/v1/admin/action_logs/filters', (r) =>

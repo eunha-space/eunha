@@ -1370,6 +1370,7 @@
   "eunha.notifications.group.sign_up": "{others, plural, =1 {{name} and {second} signed up} other {{name} and # others signed up}}",
   "eunha.notifications.lost_relationships": "{followers} of your followers and {following, plural, one {# account} other {# accounts}} you follow",
   "eunha.notifications.no_mentions_yet": "No mentions yet.",
+  "eunha.notifications.no_moderation_yet": "No reports or sign-ups yet.",
   "eunha.notifications.no_notifications_yet": "No notifications yet.",
   "eunha.notifications.notification_requests_and_policy": "Notification requests and policy",
   "eunha.notifications.poll_ended": "{name} ran a poll that ended",

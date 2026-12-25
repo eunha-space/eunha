@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { AccountLink } from '@/components/account-hover-card.tsx'
 import {
@@ -17,6 +17,8 @@ import {
 import type { mastodon } from '../masto.ts'
 import { getNotifications, markNotificationsRead } from '../api.ts'
 import { getToken } from '../auth.ts'
+import { can } from '../admin-api.ts'
+import { useMyPermissions } from '../hooks/use-my-permissions.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStreamingSubscription } from '../hooks/use-streaming-subscription.ts'
 import { TopBar } from '@/components/top-bar.tsx'
@@ -340,14 +342,35 @@ function NotificationItem({
 
 // What the Mentions tab holds: what people say to the member, as X's does,
 // replies and quotes included. A reply comes as a mention.
-const MENTIONS = ['mention', 'quote'] as const
+//
+// Moderation holds what staff are told of: reports, which go to those who
+// manage them, and sign-ups, which go to those who manage users. A warning the
+// member was given is about them, not their work, so it is not there.
+const ONLY = {
+  mentions: ['mention', 'quote'],
+  moderation: ['admin.report', 'admin.sign_up'],
+} as const satisfies Record<string, readonly mastodon.v1.NotificationType[]>
 
-export function NotificationsFeed({ mentions = false }: { mentions?: boolean }) {
+type Only = keyof typeof ONLY
+
+function emptyText(only: Only | undefined): string {
+  switch (only) {
+    case 'mentions':
+      return t({ id: 'eunha.notifications.no_mentions_yet', defaultMessage: 'No mentions yet.' })
+    case 'moderation':
+      return t({ id: 'eunha.notifications.no_moderation_yet', defaultMessage: 'No reports or sign-ups yet.' })
+    default:
+      return t({ id: 'eunha.notifications.no_notifications_yet', defaultMessage: 'No notifications yet.' })
+  }
+}
+
+/** The member's notifications: all of them, or `only` those of one tab. */
+export function NotificationsFeed({ only }: { only?: Only }) {
   const token = getToken()
   const { openCompose } = useComposeModal()
   const feed = useInfiniteFeed<mastodon.v1.Notification>(
-    (maxId) => (token ? getNotifications(token, maxId, mentions ? MENTIONS : undefined) : Promise.resolve([])),
-    [token, mentions],
+    (maxId) => (token ? getNotifications(token, maxId, only && ONLY[only]) : Promise.resolve([])),
+    [token, only],
     'notifications',
   )
   const { mutate, peek, reload } = feed
@@ -360,11 +383,12 @@ export function NotificationsFeed({ mentions = false }: { mentions?: boolean }) 
   // the nav badge clear — the server counts everything after it. Only ever
   // forward: a reader who scrolls back through older pages has not unread
   // them, and `useInfiniteFeed` appends, so `items[0]` stays the newest. Not
-  // from Mentions, whose newest says nothing of the likes and follows under it.
+  // from the other tabs, whose newest says nothing of the likes and follows
+  // under it.
   const newestId = feed.items?.[0]?.id
   const markedRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!token || !newestId || mentions || peeking) return
+    if (!token || !newestId || only || peeking) return
     const mark = () => {
       // One that comes in while the page is out of sight is read on coming
       // back to it.
@@ -378,7 +402,7 @@ export function NotificationsFeed({ mentions = false }: { mentions?: boolean }) 
     mark()
     document.addEventListener('visibilitychange', mark)
     return () => document.removeEventListener('visibilitychange', mark)
-  }, [token, newestId, mentions, peeking])
+  }, [token, newestId, only, peeking])
   const handleReply = useCallback(
     (status: mastodon.v1.Status) => openCompose({ replyTo: status }),
     [openCompose],
@@ -398,7 +422,7 @@ export function NotificationsFeed({ mentions = false }: { mentions?: boolean }) 
         if (event.payload.type === 'mention' && event.payload.status?.visibility === 'direct') {
           return
         }
-        if (mentions && !(MENTIONS as readonly string[]).includes(event.payload.type)) return
+        if (only && !(ONLY[only] as readonly string[]).includes(event.payload.type)) return
         mutate((items) =>
           items.some((item) => item.id === event.payload.id)
             ? items
@@ -427,7 +451,7 @@ export function NotificationsFeed({ mentions = false }: { mentions?: boolean }) 
         )
       }
     },
-    [mutate, mentions],
+    [mutate, only],
   )
 
   // What came while the connection was down is gone from the stream, so each
@@ -502,11 +526,7 @@ export function NotificationsFeed({ mentions = false }: { mentions?: boolean }) 
             </TimelineStack>
           )}
           {items?.length === 0 && (
-            <EmptyNote>
-              {mentions
-                ? t({ id: 'eunha.notifications.no_mentions_yet', defaultMessage: 'No mentions yet.' })
-                : t({ id: 'eunha.notifications.no_notifications_yet', defaultMessage: 'No notifications yet.' })}
-            </EmptyNote>
+            <EmptyNote>{emptyText(only)}</EmptyNote>
           )}
           <InfiniteScroll
             onLoadMore={feed.loadMore}
@@ -531,11 +551,13 @@ export function NotificationRequestsButton() {
 // The tabs, and the page of each.
 const ALL = '/notifications'
 const MENTIONED = '/notifications/mentions'
-const PATHS = [ALL, MENTIONED]
+const MODERATION = '/notifications/moderation'
 
-const drawFeed = (path: string) => <NotificationsFeed mentions={path === MENTIONED} />
+const drawFeed = (path: string) => (
+  <NotificationsFeed only={path === MENTIONED ? 'mentions' : path === MODERATION ? 'moderation' : undefined} />
+)
 
-// One page for both tabs, so that on iPhone and iPad the row they are swiped
+// One page for all the tabs, so that on iPhone and iPad the row they are swiped
 // along stays the same element as the page goes from one to the other (`Home`).
 export default function Notifications() {
   const token = getToken()
@@ -543,6 +565,17 @@ export default function Notifications() {
   const mark = useRef<HTMLDivElement>(null)
   const floor = useCallback(() => tabsFloor(mark.current), [])
   const title = t({ id: 'column.notifications', defaultMessage: 'Notifications' })
+  const { permissions, known } = useMyPermissions(token)
+  const moderates = can(permissions, 'manage_reports') || can(permissions, 'manage_users')
+  if (token && pathname === MODERATION && known && !moderates) return <Navigate to={ALL} replace />
+  const tabs = [
+    { to: ALL, label: t({ id: 'notifications.filter.all', defaultMessage: 'All' }) },
+    { to: MENTIONED, label: t({ id: 'notifications.filter.mentions', defaultMessage: 'Mentions' }) },
+  ]
+  // On its own page before the role is known, so that the row has it.
+  if (moderates || pathname === MODERATION) {
+    tabs.push({ to: MODERATION, label: t({ id: 'navigation_bar.moderation', defaultMessage: 'Moderation' }) })
+  }
   return (
     <div className="page-frame">
       <TopBar />
@@ -556,14 +589,11 @@ export default function Notifications() {
           <HeadingTabs
             mark={mark}
             label={title}
-            tabs={[
-              { to: ALL, label: t({ id: 'notifications.filter.all', defaultMessage: 'All' }) },
-              { to: MENTIONED, label: t({ id: 'notifications.filter.mentions', defaultMessage: 'Mentions' }) },
-            ]}
+            tabs={tabs}
           />
-          {/* Keyed, so that neither shows the other's while it loads. The row
+          {/* Keyed, so that none shows another's while it loads. The row
               on iPhone and iPad does so itself. */}
-          <TimelinePager key={isIos() ? 'row' : pathname} paths={PATHS} draw={drawFeed} floor={floor}>
+          <TimelinePager key={isIos() ? 'row' : pathname} paths={tabs.map((tab) => tab.to)} draw={drawFeed} floor={floor}>
             {drawFeed(pathname)}
           </TimelinePager>
         </>

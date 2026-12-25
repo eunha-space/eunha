@@ -1254,6 +1254,7 @@
   "eunha.notifications.group.sign_up": "{others, plural, =1 {{name} 님과 {second} 님이 가입했습니다} other {{name} 님 외 #명이 가입했습니다}}",
   "eunha.notifications.lost_relationships": "팔로워 {followers}명과 내가 팔로우하는 계정 {following}개",
   "eunha.notifications.no_mentions_yet": "아직 멘션이 없습니다.",
+  "eunha.notifications.no_moderation_yet": "아직 신고나 가입이 없습니다.",
   "eunha.notifications.no_notifications_yet": "아직 알림이 없습니다.",
   "eunha.notifications.notification_requests_and_policy": "알림 요청과 정책",
   "eunha.notifications.poll_ended": "{name} 님의 투표가 끝났습니다",

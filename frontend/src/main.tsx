@@ -143,6 +143,7 @@ const routes = [
   { path: '/notifications/requests', element: <NotificationRequests /> },
   { path: '/notifications', element: <Notifications /> },
   { path: '/notifications/mentions', element: <Notifications /> },
+  { path: '/notifications/moderation', element: <Notifications /> },
   { path: '/follow-requests', element: <FollowRequests /> },
   // Mastodon's address for it, which its notification emails link.
   { path: '/follow_requests', element: <Navigate to="/follow-requests" replace /> },

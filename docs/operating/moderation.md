@@ -291,6 +291,11 @@ and an email, the email unless they turned report emails off; the email may
 come in a [staff alert digest](#staff-alert-digests). They hear nothing about
 a second report while an earlier one about the same account is still open.
 
+In the web client, Notifications has a **Moderation** tab beside **All** and
+**Mentions** for a role that carries `manage_reports` or `manage_users`. It
+holds only the `admin.report` and `admin.sign_up` notifications, which stay in
+**All** too. Opening it does not mark notifications read; opening **All** does.
+
 Server rules come from the `rules` table. `/api/v1/instance/rules` serves
 them, and so do both versions of `/api/v1/instance`. They are edited as
 [server rules](./administration#server-rules).
