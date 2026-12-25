@@ -185,6 +185,102 @@ async fn test_follow_recommendations() {
     assert!(logs(&ctx).await.is_empty());
 }
 
+/// Suppressing an account keeps it out of friends of friends, a provider's
+/// recommendations and the directory's stand-ins for suggestions, but not out
+/// of the directory or the accounts an administrator named
+/// (`suppressed-from-every-source`).
+#[tokio::test]
+async fn test_suppressed_from_every_source() {
+    let ctx = TestContext::with_config("srv-follow-recs-suppressed", |config| {
+        config.instance.experimental_features = vec!["fasp".into()];
+    })
+    .await;
+    let (carol, carol_token) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
+    discoverable(&ctx, carol).await;
+    ctx.api.post_status(&carol_token, "hello", "public").await;
+    let rita = remote_account(&ctx, "rita").await;
+    let rex = remote_account(&ctx, "rex").await;
+
+    // Carol is a friend of a friend, a provider recommended rita to alice,
+    // and the administrator features rex.
+    sqlx::query("UPDATE accounts SET hide_collections = false WHERE id = $1")
+        .bind(id(&ctx.bob_id))
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
+    ctx.api.follow(&ctx.bob_token, &carol.to_string()).await;
+    sqlx::query(
+        "INSERT INTO fasp_follow_recommendations
+             (requesting_account_id, recommended_account_id, created_at, updated_at)
+         VALUES ($1, $2, now(), now())",
+    )
+    .bind(id(&ctx.alice_id))
+    .bind(rita)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    crate::helpers::set_setting(&ctx.db, "bootstrap_timeline_accounts", "rex@remote.example").await;
+
+    let sources = |found: &[Value], account: i64| {
+        find(found, &account.to_string()).map(|s| s["sources"].clone())
+    };
+    let listed = |query: &'static str| {
+        let request = ctx.api.get(query, Some(&ctx.alice_token));
+        async move {
+            json_ok(request.await)
+                .await
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|a| a["id"] == carol.to_string())
+        }
+    };
+    const DIRECTORY: &str = "/api/v1/directory?local=true";
+    const STAND_INS: &str = "/api/v1/directory?local=true&has_posts=true";
+    let found = suggested(&ctx).await;
+    assert_eq!(sources(&found, carol), Some(json!(["friends_of_friends"])));
+    assert_eq!(sources(&found, rita), Some(json!(["fasp"])));
+    assert_eq!(sources(&found, rex), Some(json!(["featured"])));
+    assert!(listed(DIRECTORY).await);
+    assert!(listed(STAND_INS).await);
+
+    give_role(&ctx, &ctx.bob_id, 10, MANAGE_TAXONOMIES).await;
+    let ids = json!({"account_ids": [carol.to_string(), rita.to_string(), rex.to_string()]});
+    json_ok(
+        ctx.api
+            .post_json(
+                "/api/v1/admin/follow_recommendations/suppress",
+                Some(&ctx.bob_token),
+                &ids,
+            )
+            .await,
+    )
+    .await;
+    let found = suggested(&ctx).await;
+    assert_eq!(sources(&found, carol), None, "no friend of a friend");
+    assert_eq!(sources(&found, rita), None, "no provider's recommendation");
+    assert_eq!(sources(&found, rex), Some(json!(["featured"])));
+    assert!(listed(DIRECTORY).await, "the directory still lists her");
+    assert!(!listed(STAND_INS).await);
+
+    json_ok(
+        ctx.api
+            .post_json(
+                "/api/v1/admin/follow_recommendations/unsuppress",
+                Some(&ctx.bob_token),
+                &ids,
+            )
+            .await,
+    )
+    .await;
+    let found = suggested(&ctx).await;
+    assert!(sources(&found, carol).is_some());
+    assert!(sources(&found, rita).is_some());
+    assert!(listed(STAND_INS).await);
+}
+
 /// A discoverable remote account on `remote.example`, with the stats
 /// `friends_of_friends` joins.
 async fn remote_account(ctx: &TestContext, username: &str) -> i64 {

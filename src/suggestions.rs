@@ -84,6 +84,13 @@ const HAS_POSTS: &str = r#"(
                         AND p.visibility IN (0, 1, 2)
                       LIMIT 20) known))))"#;
 
+/// Whether a moderator has left an account in suggestions, as SQL over
+/// `accounts a`. Mastodon asks this of the server's recommendations alone;
+/// here every source but `featured` does (divergences.toml,
+/// `suppressed-from-every-source`).
+const NOT_SUPPRESSED: &str = "NOT EXISTS (
+    SELECT 1 FROM follow_recommendation_suppressions x WHERE x.account_id = a.id)";
+
 /// eunha's `local_suggestions_only`, as SQL over `accounts a`: with `$local`
 /// true, only local accounts.
 fn local_clause(local: &str) -> String {
@@ -172,6 +179,7 @@ async fn friends_of_friends(
              AND a.memorial = FALSE
              AND follow_recommendation_mutes.target_account_id IS NULL
              AND {local}
+             AND {NOT_SUPPRESSED}
              AND {HAS_POSTS}
            GROUP BY a.id, account_stats.id
            ORDER BY COUNT(*) DESC, account_stats.followers_count ASC
@@ -199,8 +207,7 @@ async fn global(
         "SELECT g.account_id, g.reason FROM global_follow_recommendations g
          JOIN account_summaries s ON s.account_id = g.account_id
          JOIN accounts a ON a.id = g.account_id
-         WHERE NOT EXISTS (SELECT 1 FROM follow_recommendation_suppressions x
-                           WHERE x.account_id = g.account_id)
+         WHERE {NOT_SUPPRESSED}
            AND {BASE_SCOPE}
            AND {local}
            AND {HAS_POSTS}
@@ -227,6 +234,7 @@ async fn fasp(state: &AppState, viewer: i64, local_only: bool) -> anyhow::Result
         "SELECT a.id FROM accounts a
          WHERE a.id IN (SELECT r.recommended_account_id FROM fasp_follow_recommendations r
                          WHERE r.requesting_account_id = $1)
+           AND {NOT_SUPPRESSED}
            AND {BASE_SCOPE}
            AND {local}
            AND {HAS_POSTS}

@@ -1262,7 +1262,8 @@ pub struct DirectoryQuery {
     )]
     pub local: Option<bool>,
     /// Eunha's own: only accounts with a post of their own to read
-    /// (`empty-accounts-not-suggested`).
+    /// (`empty-accounts-not-suggested`), and none a moderator suppressed
+    /// (`suppressed-from-every-source`).
     #[serde(
         default,
         deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
@@ -1278,7 +1279,7 @@ pub struct DirectoryQuery {
 /// it blocks, is blocked by or mutes, nor, beyond the local directory,
 /// those of domains it blocks. With Eunha's `has_posts`, which the web client
 /// asks with where it shows these people as suggestions, an account needs a
-/// post of its own, as [`crate::suggestions`] has it.
+/// post of its own and not to be suppressed, as [`crate::suggestions`] has it.
 pub async fn get_directory(
     state: AppState,
     Query(q): Query<DirectoryQuery>,
@@ -1353,6 +1354,11 @@ pub async fn get_directory(
                           AND EXISTS (SELECT 1 FROM mentions pm
                                       WHERE pm.status_id = p.id AND NOT pm.silent
                                         AND pm.account_id <> a.id))
+             ))
+             -- With it, those a moderator suppressed are left out as well.
+             AND (NOT $6::bool OR NOT EXISTS (
+               SELECT 1 FROM follow_recommendation_suppressions x
+               WHERE x.account_id = a.id
              ))
            ORDER BY
              CASE WHEN $5::text = 'active' THEN st.last_status_at END DESC NULLS LAST,

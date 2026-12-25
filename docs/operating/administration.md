@@ -374,7 +374,8 @@ count as posting. `/api/v1/directory`, which other apps use, lists those who
 never posted last, as Mastodon's does. A new member who follows no one may have
 no suggestions yet, so people in the directory whom they do not follow are
 shown in their place, wherever suggestions are, those with nothing of their
-own to read left out as [suggestions](#follow-recommendations) leave them out:
+own to read, and those a moderator suppressed, left out as
+[suggestions](#follow-recommendations) leave them out:
 the web client asks for them with `has_posts=true`, a parameter of Eunha's on
 `/api/v1/directory`. Mastodon's web client offers members no directory from
 Explore, and its `/directory` page redirects here.
@@ -1081,6 +1082,11 @@ sensitive ones.
 `status=suppressed` the accounts kept out of them, for a role with
 `manage_taxonomies`. `…/suppress` and `…/unsuppress` with `account_ids` keep
 accounts out and let them back, at once. As in Mastodon, neither is logged.
+A suppressed account is left out of friends of friends and a FASP's
+recommendations too, and of the directory's people the web client shows for want
+of suggestions, where Mastodon keeps it out of the server's recommendations
+alone (`suppressed-from-every-source`). The profile directory still lists it,
+and an account `bootstrap_timeline_accounts` names is still suggested.
 
 
 Software updates
