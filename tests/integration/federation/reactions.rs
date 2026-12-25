@@ -401,6 +401,223 @@ async fn test_a_message_says_who_reacted_to_it() {
     assert!(seen.get("reacted_by").is_none(), "{seen}");
 }
 
+/// A post by a remote account, and the accounts it mentions: its id and URI.
+async fn remote_post(
+    ctx: &TestContext,
+    author_id: i64,
+    author: &str,
+    visibility: i32,
+    mentioned: &[i64],
+) -> (i64, String) {
+    let id = eunha::snowflake::next_id();
+    let uri = format!("{author}/notes/{id}");
+    sqlx::query(
+        r#"INSERT INTO statuses (id, account_id, text, spoiler_text, visibility, uri, url, local, created_at, updated_at)
+           VALUES ($1, $2, 'hello all', '', $3, $4, $4, false, now(), now())"#,
+    )
+    .bind(id)
+    .bind(author_id)
+    .bind(visibility)
+    .bind(&uri)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    for account_id in mentioned {
+        sqlx::query(
+            "INSERT INTO mentions (status_id, account_id, created_at, updated_at)
+             VALUES ($1, $2, now(), now())",
+        )
+        .bind(id)
+        .bind(account_id)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    }
+    (id, uri)
+}
+
+/// Who reacted to the message with what, as `token`'s member is shown.
+async fn reacted_by(ctx: &TestContext, id: &str, token: &str) -> Vec<(Value, String)> {
+    status(ctx, id, token).await["reacted_by"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|r| {
+            (
+                r["name"].clone(),
+                r["account"]["acct"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect()
+}
+
+/// In a chat across servers a reaction to somebody else's message is kept,
+/// when it is by one of those the message is between, and so is its `Undo`.
+/// Nobody else's is, whoever wrote the message; and one to another server's
+/// post that is no message is not, as in Mastodon.
+#[tokio::test]
+async fn test_a_chat_keeps_the_reactions_of_those_in_it() {
+    let ctx = TestContext::new("reactions-chat-inbound").await;
+    let alice_id: i64 = ctx.alice_id.parse().unwrap();
+    let (mia_id, mia, _) = seed_remote(&ctx, "mia", "misskey.invalid").await;
+    let (max_id, max, max_key) = seed_remote(&ctx, "max", "eunha.invalid").await;
+    let (_, eve, eve_key) = seed_remote(&ctx, "eve", "eunha.invalid").await;
+    let (message_id, message) = remote_post(&ctx, mia_id, &mia, 3, &[alice_id, max_id]).await;
+    let message_id = message_id.to_string();
+
+    let reaction = like(&max, 1, &message, json!({ "content": "👍" }));
+    send(&ctx, &max, &max_key, &reaction).await;
+    send(
+        &ctx,
+        &eve,
+        &eve_key,
+        &like(&eve, 1, &message, json!({ "content": "👍" })),
+    )
+    .await;
+    let max_with = |emoji: &str| vec![(json!(emoji), "max@eunha.invalid".to_owned())];
+    assert_eq!(
+        reacted_by(&ctx, &message_id, &ctx.alice_token).await,
+        max_with("👍")
+    );
+
+    // Another emoji is an `Undo` and a new `Like`, which may come first.
+    let moved = like(&max, 2, &message, json!({ "content": "🎉" }));
+    send(&ctx, &max, &max_key, &moved).await;
+    send(&ctx, &max, &max_key, &undo(&max, reaction)).await;
+    assert_eq!(
+        reacted_by(&ctx, &message_id, &ctx.alice_token).await,
+        max_with("🎉")
+    );
+    send(&ctx, &max, &max_key, &undo(&max, moved)).await;
+    assert_eq!(
+        reacted_by(&ctx, &message_id, &ctx.alice_token).await,
+        vec![]
+    );
+
+    // A message of alice's own to max is not eve's to react to.
+    let own = ctx
+        .api
+        .post_status(&ctx.alice_token, "@max@eunha.invalid hi", "direct")
+        .await;
+    let own_uri = own["uri"].as_str().unwrap();
+    send(&ctx, &eve, &eve_key, &like(&eve, 2, own_uri, json!({}))).await;
+    send(&ctx, &max, &max_key, &like(&max, 3, own_uri, json!({}))).await;
+    assert_eq!(
+        reacted_by(&ctx, own["id"].as_str().unwrap(), &ctx.alice_token).await,
+        vec![(Value::Null, "max@eunha.invalid".to_owned())]
+    );
+
+    // A public post of mia's keeps none, though it mentions max.
+    let (post_id, post) = remote_post(&ctx, mia_id, &mia, 0, &[alice_id, max_id]).await;
+    send(&ctx, &max, &max_key, &like(&max, 4, &post, json!({}))).await;
+    let kept: i64 = sqlx::query_scalar("SELECT count(*) FROM favourites WHERE status_id = $1")
+        .bind(post_id)
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(kept, 0);
+}
+
+/// A member's reaction to a direct message, and its `Undo`, go to the server
+/// of everyone it is between, once each: the author's own inbox, and the
+/// others' shared ones. Somebody blocked either way is sent no reaction, only
+/// the `Undo`. One to a public post goes to its author alone.
+#[tokio::test]
+async fn test_a_reaction_to_a_message_goes_to_everyone_it_is_between() {
+    let ctx = TestContext::new("reactions-chat-outbound").await;
+    let alice_id: i64 = ctx.alice_id.parse().unwrap();
+    let (priv_pem, pub_pem) = ojak::sig::signature::generate_rsa_keypair(
+        &mut rand::rand_core::UnwrapErr(rand::rngs::SysRng),
+    )
+    .unwrap();
+    eunha::federation::keypair::replace_local(&ctx.state, alice_id, &priv_pem, &pub_pem)
+        .await
+        .unwrap();
+    let (mia_id, mia, _) = seed_remote(&ctx, "mia", "misskey.invalid").await;
+    let (moe_id, ..) = seed_remote(&ctx, "moe", "misskey.invalid").await;
+    let (max_id, ..) = seed_remote(&ctx, "max", "eunha.invalid").await;
+    let (may_id, ..) = seed_remote(&ctx, "may", "eunha.invalid").await;
+    let (bad_id, bad, _) = seed_remote(&ctx, "bad", "blocked.invalid").await;
+    sqlx::query(
+        "UPDATE accounts SET shared_inbox_url = 'https://eunha.invalid/inbox' WHERE id IN ($1, $2)",
+    )
+    .bind(max_id)
+    .bind(may_id)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO blocks (account_id, target_account_id, created_at, updated_at)
+         VALUES ($1, $2, now(), now())",
+    )
+    .bind(bad_id)
+    .bind(alice_id)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let everyone = [alice_id, moe_id, max_id, may_id, bad_id];
+    let react = |id: String, on: bool| {
+        let ctx = &ctx;
+        async move {
+            let path = format!("/api/v1/pleroma/statuses/{id}/reactions/👍");
+            let resp = if on {
+                ctx.api
+                    .put_json(&path, Some(&ctx.alice_token), &json!({}))
+                    .await
+            } else {
+                ctx.api.delete(&path, &ctx.alice_token).await
+            };
+            assert!(resp.status().is_success(), "{}", resp.status());
+        }
+    };
+    let mias = format!("{mia}/inbox");
+    let shared = "https://eunha.invalid/inbox".to_owned();
+    let bads = format!("{bad}/inbox");
+
+    let (message_id, message) = remote_post(&ctx, mia_id, &mia, 3, &everyone).await;
+    react(message_id.to_string(), true).await;
+    assert_eq!(
+        inboxes(&ctx, "Like", &message).await,
+        vec![shared.clone(), mias.clone()]
+    );
+    react(message_id.to_string(), false).await;
+    assert_eq!(
+        inboxes(&ctx, "Undo", &message).await,
+        vec![bads, shared.clone(), mias.clone()]
+    );
+
+    // Nor is one to a message by somebody on this server kept from the rest.
+    let bobs = ctx
+        .api
+        .post_status(&ctx.bob_token, "@alice @max@eunha.invalid lunch?", "direct")
+        .await;
+    react(bobs["id"].as_str().unwrap().to_owned(), true).await;
+    assert_eq!(
+        inboxes(&ctx, "Like", bobs["uri"].as_str().unwrap()).await,
+        vec![shared]
+    );
+
+    let (post_id, post) = remote_post(&ctx, mia_id, &mia, 0, &everyone).await;
+    react(post_id.to_string(), true).await;
+    assert_eq!(inboxes(&ctx, "Like", &post).await, vec![mias]);
+}
+
+/// The inboxes the `Like`s of `object`, or their `Undo`s, are queued for.
+async fn inboxes(ctx: &TestContext, kind: &str, object: &str) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT payload->>'inbox' FROM eunha.ojak_queue
+         WHERE queue IN ('delivery', 'delivery-priority')
+           AND payload->'activity'->>'type' = $1
+           AND $2 IN (payload->'activity'->>'object', payload->'activity'->'object'->>'object')
+         ORDER BY payload->>'inbox' COLLATE \"C\"",
+    )
+    .bind(kind)
+    .bind(object)
+    .fetch_all(&ctx.db)
+    .await
+    .unwrap()
+}
+
 /// The activities of a type queued for delivery, oldest first.
 async fn queued(ctx: &TestContext, kind: &str) -> Vec<Value> {
     sqlx::query_scalar(

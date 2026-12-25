@@ -22,7 +22,11 @@ use serde::Serialize;
 use serde_json::Value;
 use sqlx::Row;
 
-use crate::{error::AppResult, state::AppState};
+use crate::{
+    db::models::{vis, Account, Status},
+    error::AppResult,
+    state::AppState,
+};
 
 /// What a reaction is: a Unicode emoji, or a custom emoji's shortcode.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -282,6 +286,100 @@ pub async fn undo(state: &AppState, account_id: i64, uri: &str) -> AppResult<Opt
     .fetch_optional(&state.db)
     .await?;
     Ok(row.map(|row| (row.get("status_id"), row.get("from_emoji_react"))))
+}
+
+/// Whether `uri`, the `Like` an `Undo` names, brought a reaction that another
+/// has since taken the place of. A reaction moved to another emoji is an
+/// `Undo` and a new `Like`, and the two may arrive the other way round: that
+/// `Undo` must not take the new reaction away. What is left is the reaction's
+/// own, whatever made the favourite, so that its `Undo` takes both.
+pub async fn replaced(
+    state: &AppState,
+    account_id: i64,
+    status_id: i64,
+    uri: &str,
+) -> AppResult<bool> {
+    Ok(sqlx::query(
+        r#"UPDATE eunha.favourite_reactions r SET from_emoji_react = true
+           FROM favourites f
+           WHERE r.favourite_id = f.id AND f.account_id = $1 AND f.status_id = $2
+             AND r.uri <> $3"#,
+    )
+    .bind(account_id)
+    .bind(status_id)
+    .bind(uri)
+    .execute(&state.db)
+    .await?
+    .rows_affected()
+        > 0)
+}
+
+/// Whether a reaction from another server, by the account whose URI is
+/// `actor`, to the status is one to keep: one to a local account's post, as
+/// Mastodon keeps favourites (`ActivityPub::Activity::Like`), and one to a
+/// direct message, whoever wrote it, by somebody it is between.
+pub async fn accepts(state: &AppState, status_id: i64, actor: &str) -> AppResult<bool> {
+    Ok(sqlx::query_scalar::<_, bool>(
+        r#"SELECT CASE WHEN s.visibility = $3
+                    THEN a.uri = $2 OR EXISTS (
+                        SELECT 1 FROM mentions m JOIN accounts p ON p.id = m.account_id
+                        WHERE m.status_id = s.id AND NOT m.silent
+                          AND p.domain IS NOT NULL AND p.uri = $2)
+                    ELSE a.domain IS NULL END
+           FROM statuses s JOIN accounts a ON a.id = s.account_id
+           WHERE s.id = $1"#,
+    )
+    .bind(status_id)
+    .bind(actor)
+    .bind(vis::DIRECT)
+    .fetch_optional(&state.db)
+    .await?
+    .unwrap_or(false))
+}
+
+/// The inboxes a member's favourite of `status`, by `author`, goes to, with
+/// an emoji or without, and its `Undo`: a remote author's own, as
+/// `FavouriteService` has it, and for a direct message also those of everyone
+/// else it is between, so that each server in a chat shows the same
+/// reactions, as Misskey sends its own. The author's server is not sent it
+/// twice.
+///
+/// Not to somebody the member blocked or is blocked by, save an `Undo`, since
+/// they may have been sent the favourite before the block.
+pub async fn inboxes(
+    state: &AppState,
+    status: &Status,
+    author: &Account,
+    account_id: i64,
+    undo: bool,
+) -> AppResult<Vec<String>> {
+    let mut inboxes = Vec::new();
+    if author.domain.is_some() && author.is_activitypub() {
+        inboxes.push(author.inbox_url.clone());
+    }
+    if status.visibility == vis::DIRECT {
+        inboxes.extend(
+            sqlx::query_scalar::<_, String>(
+                r#"SELECT DISTINCT COALESCE(NULLIF(a.shared_inbox_url, ''), a.inbox_url)
+                   FROM mentions m JOIN accounts a ON a.id = m.account_id
+                   WHERE m.status_id = $1 AND NOT m.silent
+                     AND a.domain IS NOT NULL AND a.domain IS DISTINCT FROM $2
+                     AND a.protocol = 1
+                     AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
+                     AND ($4 OR NOT EXISTS (
+                         SELECT 1 FROM blocks b
+                         WHERE (b.account_id = $3 AND b.target_account_id = a.id)
+                            OR (b.account_id = a.id AND b.target_account_id = $3)))"#,
+            )
+            .bind(status.id)
+            .bind(author.domain.as_deref())
+            .bind(account_id)
+            .bind(undo)
+            .fetch_all(&state.db)
+            .await?,
+        );
+    }
+    Ok(inboxes)
 }
 
 /// The `content` and `tag` a reaction's `Like` carries: the emoji, and for a

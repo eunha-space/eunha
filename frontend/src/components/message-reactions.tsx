@@ -5,11 +5,8 @@ import { AccountRow } from '@/components/account-row.tsx'
 import { isRemoteCustom, ReactionEmoji } from '@/components/reactions.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover.tsx'
+import { LIKE } from '@/lib/own-reaction.ts'
 import { t } from '@/i18n.tsx'
-
-// A plain like is a red heart in a chat, and so counts with those who reacted
-// with one: the two would look the same.
-const LIKE = '\u2764\ufe0f'
 
 const FACES = 3
 

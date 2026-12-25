@@ -140,6 +140,11 @@ the number of unread conversations instead. It asks with Pleroma's
 mentions in posts of the visibilities named. A client that does not pass it
 gets those mentions, as from Mastodon.
 
+A `Like` of a post that is not local is ignored, as upstream, unless the post
+is a direct message and the `Like` is by somebody it is between; one of a
+direct message by anybody else is ignored, though the message be local
+(`direct-message-reactions-reach-the-chat`).
+
 A like or an emoji reaction to a direct message notifies nobody, whichever
 client asks (`direct-message-reactions-not-notified`). Notifications saved from
 before that was so are kept in the database, and left out of the lists and the

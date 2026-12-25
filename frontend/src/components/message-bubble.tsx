@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ExternalLink, Flag, Heart, MoreHorizontal, Pencil, Reply, Trash2 } from 'lucide-react'
+import { Copy, ExternalLink, Flag, Heart, MoreHorizontal, Pencil, Reply, Trash2 } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { getStatusSource, setFavourite, updateStatus } from '../api.ts'
+import { setReaction } from '../eunha-api.ts'
 import { getMeId } from '../me.ts'
 import { getActiveAccountId } from '../auth.ts'
 import { useReadingPreferences } from '../reading-preferences.ts'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
+import { useLongPress } from '@/hooks/use-long-press.ts'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
@@ -19,6 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
+import { MessageReact } from '@/components/message-react.tsx'
 import { MessageReactions } from '@/components/message-reactions.tsx'
 import { MediaAttachments } from '@/components/media-attachments.tsx'
 import { Poll } from '@/components/poll.tsx'
@@ -31,6 +34,7 @@ import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
 import { localizeLinks, stripQuoteFallback } from '@/lib/content.ts'
 import { useIsDeleted } from '@/lib/deleted-posts.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
+import { LIKE, ownReaction } from '@/lib/own-reaction.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { PostContent } from '@/components/post-content.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
@@ -83,6 +87,15 @@ function messageContent(status: mastodon.v1.Status): string {
   return stripLeadingMentions(html) || (alone ? html : '')
 }
 
+// A message's words as plain text, its lines and paragraphs apart, to copy.
+function plainText(html: string): string {
+  const el = document.createElement('div')
+  el.innerHTML = html
+  for (const br of el.querySelectorAll('br')) br.replaceWith('\n')
+  for (const p of el.querySelectorAll('p')) p.append('\n\n')
+  return (el.textContent ?? '').trim()
+}
+
 /**
  * One message in a private-mention thread drawn as a chat bubble: yours on
  * the right in the primary colour, everyone else's on the left.
@@ -90,7 +103,9 @@ function messageContent(status: mastodon.v1.Status): string {
  * A bubble carries what a status card's body does — content warning, media,
  * poll, link card, quote — but its actions sit beside it on hover (always, on
  * a touch screen) instead of in a bar under every message. Boosting is not
- * among them: a private mention cannot be boosted.
+ * among them: a private mention cannot be boosted. A finger held on a message
+ * reacts to it, so its text is not selected by touch and is copied from the
+ * menu instead.
  */
 export function MessageBubble({
   status: initial,
@@ -118,6 +133,17 @@ export function MessageBubble({
   const [editFrom, setEditFrom] = useState({ text: '', spoiler: '' })
   const confirm = useConfirm()
   const [saving, setSaving] = useState(false)
+  const [reacting, setReacting] = useState(false)
+  // Where the finger that opened the reactions is; null when the button did.
+  const [reactAt, setReactAt] = useState<{ getBoundingClientRect: () => DOMRect } | null>(null)
+  const longPress = useLongPress(
+    token
+      ? ({ x, y }) => {
+          setReactAt({ getBoundingClientRect: () => new DOMRect(x, y, 0, 0) })
+          setReacting(true)
+        }
+      : undefined,
+  )
   const [statusBefore, setStatusBefore] = useState(initial)
   if (statusBefore !== initial) {
     setStatusBefore(initial)
@@ -132,15 +158,37 @@ export function MessageBubble({
   const content = messageContent(status)
   const hasText = !!content.replace(/<[^>]*>/g, '').trim()
 
-  const favourite = async () => {
+  const act = async (change: () => Promise<mastodon.v1.Status>) => {
     if (busy || !token) return
     setBusy(true)
     try {
-      setStatus(await setFavourite(token, status.id, !status.favourited))
+      setStatus(await change())
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {
       setBusy(false)
+    }
+  }
+
+  // One reaction a message: another emoji takes its place, and the same one
+  // again takes it back.
+  const own = ownReaction(status, readerId())
+  const react = (emoji: string) =>
+    act(() =>
+      emoji === own
+        ? setFavourite(token, status.id, false)
+        : setReaction(token, status.id, emoji, true),
+    )
+  // The heart is a plain like, unless it takes another emoji's place.
+  const favourite = () =>
+    own && own !== LIKE ? react(LIKE) : act(() => setFavourite(token, status.id, !own))
+
+  const copyText = async () => {
+    try {
+      await navigator.clipboard.writeText(plainText(content))
+      toast.success(t({ id: 'copypaste.copied', defaultMessage: 'Copied' }))
+    } catch (e) {
+      toast.error(errorMessage(e))
     }
   }
 
@@ -195,7 +243,7 @@ export function MessageBubble({
   const actions = token && (
     <div
       className={cn(
-        'flex shrink-0 items-center self-center opacity-0 transition-opacity',
+        'relative flex shrink-0 items-center self-center opacity-0 transition-opacity',
         'group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100',
         mine && 'flex-row-reverse',
       )}
@@ -212,13 +260,24 @@ export function MessageBubble({
         variant="ghost"
         size="icon-sm"
         aria-label={t({ id: 'eunha.status_card.favourite', defaultMessage: 'Like' })}
-        aria-pressed={status.favourited ?? false}
+        aria-pressed={own === LIKE}
         disabled={busy}
         onClick={() => void favourite()}
-        className={cn(status.favourited && 'text-red-500')}
+        className={cn(own === LIKE && 'text-red-500')}
       >
-        <Heart className={cn(status.favourited && 'fill-current')} />
+        <Heart className={cn(own === LIKE && 'fill-current')} />
       </Button>
+      <MessageReact
+        own={own}
+        open={reacting}
+        onOpenChange={(open) => {
+          if (open) setReactAt(null)
+          setReacting(open)
+        }}
+        anchor={reactAt ?? undefined}
+        disabled={busy}
+        onReact={(emoji) => void react(emoji)}
+      />
       <DropdownMenu>
         <DropdownMenuTrigger
           render={<Button variant="ghost" size="icon-sm" aria-label={t({ id: 'eunha.navigation_bar.more', defaultMessage: 'More' })} />}
@@ -226,6 +285,11 @@ export function MessageBubble({
           <MoreHorizontal />
         </DropdownMenuTrigger>
         <DropdownMenuContent align={mine ? 'end' : 'start'}>
+          {hasText && (
+            <DropdownMenuItem onClick={() => void copyText()}>
+              <Copy /> {t({ id: 'mastodon.generic.copy', defaultMessage: 'Copy' })}
+            </DropdownMenuItem>
+          )}
           {remoteUrl && (
             <DropdownMenuItem render={<a href={remoteUrl} target="_blank" rel="noopener noreferrer" />}>
               <ExternalLink /> {t({ id: 'account.open_original_page', defaultMessage: 'Open original page' })}
@@ -313,8 +377,10 @@ export function MessageBubble({
           its own above both, since it covers both. */}
       <div
         data-message={status.id}
+        {...longPress}
         className={cn(
           'flex min-w-0 max-w-[80%] flex-col gap-1',
+          token && 'pointer-coarse:select-none',
           mine ? 'items-end' : 'items-start',
           focused && 'ring-ring rounded-2xl ring-2 ring-offset-2 ring-offset-background',
         )}

@@ -583,19 +583,12 @@ pub(super) async fn handle_like(
 
     // `status_from_uri(object_uri)`, fetching nothing: only a favourite of a
     // local post is recorded (`return if original_status.nil? ||
-    // !original_status.account.local?`).
+    // !original_status.account.local?`), or one of a direct message by
+    // somebody it is between.
     let Some(status_id) = super::kept_status(state, object_uri).await? else {
         return Ok(());
     };
-    let local_author = sqlx::query_scalar!(
-        r#"SELECT (a.domain IS NULL) AS "local!" FROM statuses s
-           JOIN accounts a ON a.id = s.account_id WHERE s.id = $1"#,
-        status_id,
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .unwrap_or(false);
-    if !local_author {
+    if !crate::reactions::accepts(state, status_id, actor_uri).await? {
         return Ok(());
     }
 

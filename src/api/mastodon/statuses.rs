@@ -753,10 +753,13 @@ pub(crate) async fn favourite(
 
     // `FavouriteService#create_notification`: a new favourite of a remote
     // account's post is a `Like` to that account's own inbox, if it speaks
-    // ActivityPub (`status.account.activitypub?`).
-    if let Some(favourite_id) =
-        favourite_id.filter(|_| account.domain.is_some() && account.is_activitypub())
-    {
+    // ActivityPub (`status.account.activitypub?`). One of a direct message
+    // goes to everyone it is between (`crate::reactions::inboxes`).
+    let inboxes = match favourite_id {
+        Some(_) => crate::reactions::inboxes(&state, &status, &account, account_id, false).await?,
+        None => Vec::new(),
+    };
+    if let Some(favourite_id) = favourite_id.filter(|_| !inboxes.is_empty()) {
         if crate::federation::keypair::has_signing_key(&state, from_account.id)
             .await
             .unwrap_or(false)
@@ -765,7 +768,9 @@ pub(crate) async fn favourite(
             let actor_url = crate::federation::tag::account_uri_of(&domain, &from_account);
             // `ActivityPub::LikeSerializer#id`.
             let like_id = like_id(&actor_url, favourite_id);
-            let status_uri = status.uri.clone().unwrap_or_default();
+            let status_uri = crate::quotes::status_uri(&state, id)
+                .await?
+                .unwrap_or_default();
             let like = match reaction {
                 Some(reaction) => {
                     let (content, tag) =
@@ -781,13 +786,8 @@ pub(crate) async fn favourite(
                 None => crate::federation::activity::like(&like_id, &actor_url, &status_uri)?,
             };
             let key_id = format!("{}#main-key", actor_url);
-            if let Err(e) = crate::federation::delivery::deliver_to_inboxes(
-                &state,
-                like,
-                vec![account.inbox_url.clone()],
-                key_id,
-            )
-            .await
+            if let Err(e) =
+                crate::federation::delivery::deliver_to_inboxes(&state, like, inboxes, key_id).await
             {
                 tracing::warn!(error = %e, "failed to enqueue Like delivery");
             }
@@ -855,10 +855,13 @@ pub(crate) async fn unfavourite(state: &AppState, account_id: i64, id: i64) -> A
 
     // `UnfavouriteService`: the favourite undone, of a remote account's
     // post, is an `Undo(Like)` to that account's own inbox, if it speaks
-    // ActivityPub.
-    if let Some(favourite_id) =
-        unfavourited.filter(|_| account.domain.is_some() && account.is_activitypub())
-    {
+    // ActivityPub, or to everyone a direct message is between, as its `Like`
+    // was.
+    let inboxes = match unfavourited {
+        Some(_) => crate::reactions::inboxes(&state, &s, &account, account_id, true).await?,
+        None => Vec::new(),
+    };
+    if let Some(favourite_id) = unfavourited.filter(|_| !inboxes.is_empty()) {
         if let Some(actor_row) = sqlx::query!(
             "SELECT username, id_scheme FROM accounts WHERE id = $1 AND domain IS NULL",
             account_id,
@@ -879,7 +882,9 @@ pub(crate) async fn unfavourite(state: &AppState, account_id: i64, id: i64) -> A
                 );
                 // `ActivityPub::UndoLikeSerializer#id`, and its `Like`'s.
                 let like_id = like_id(&actor_url, favourite_id);
-                let status_uri = s.uri.clone().unwrap_or_default();
+                let status_uri = crate::quotes::status_uri(&state, id)
+                    .await?
+                    .unwrap_or_default();
                 let undo_id = format!("{like_id}/undo");
                 let undo = crate::federation::activity::undo_like(
                     &undo_id,
@@ -888,13 +893,9 @@ pub(crate) async fn unfavourite(state: &AppState, account_id: i64, id: i64) -> A
                     &status_uri,
                 )?;
                 let key_id = format!("{}#main-key", actor_url);
-                if let Err(e) = crate::federation::delivery::deliver_to_inboxes(
-                    &state,
-                    undo,
-                    vec![account.inbox_url.clone()],
-                    key_id,
-                )
-                .await
+                if let Err(e) =
+                    crate::federation::delivery::deliver_to_inboxes(&state, undo, inboxes, key_id)
+                        .await
                 {
                     tracing::warn!(error = %e, "failed to enqueue Undo(Like) delivery");
                 }

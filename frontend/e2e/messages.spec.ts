@@ -778,6 +778,73 @@ test('a message shows who reacted to it', async ({ page }) => {
   await expect(on('2')).toHaveCount(0)
 })
 
+// A message is reacted to from the button beside it, or by holding a finger on
+// it: a few emoji, and the picker for the rest. One reaction each, and the
+// same emoji again takes it back.
+test('a message is reacted to with any emoji', async ({ page }) => {
+  await signedIn(page)
+  let reacted: string | null = null
+  const message = () => ({
+    ...status('1', 'lunch?', 'direct', bob),
+    mentions: [mention(me)],
+    ...(reacted === null
+      ? {}
+      : { favourited: true, favourites_count: 1, reacted_by: [{ name: reacted, account: me }] }),
+  })
+  await page.route('**/api/v1/custom_emojis', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/eunha/v1/chat_messages**', (r) => r.fulfill({ json: [message()] }))
+  await page.route('**/api/v1/statuses/1/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
+  await page.route('**/api/v1/statuses/1', (r) => r.fulfill({ json: message() }))
+  await page.route('**/api/v1/statuses/1/unfavourite', (r) => {
+    reacted = null
+    return r.fulfill({ json: message() })
+  })
+  await page.route('**/api/v1/pleroma/statuses/1/reactions/**', (r) => {
+    expect(r.request().method()).toBe('PUT')
+    reacted = decodeURIComponent(new URL(r.request().url()).pathname.split('/').pop()!)
+    return r.fulfill({ json: message() })
+  })
+
+  await page.goto('/@bob/1')
+  const bubble = page.locator('[data-message="1"]')
+  const reactions = bubble.getByRole('button', { name: /^Reactions/ })
+  const react = page.getByRole('button', { name: 'React', exact: true })
+  const bar = page.getByRole('dialog', { name: 'React', exact: true })
+  await bubble.hover()
+  await react.click()
+  await bar.getByRole('button', { name: '👍' }).click()
+  await expect(bar).toHaveCount(0)
+  await expect(reactions).toHaveAccessibleName('Reactions: 👍 You')
+
+  // Any other, from the picker, takes its place.
+  await react.click()
+  await bar.getByRole('button', { name: 'More emoji' }).click()
+  await page.getByRole('searchbox', { name: 'Search emoji' }).fill('tada')
+  await page.getByRole('region', { name: 'Search results' }).getByRole('button', { name: /^🎉 / }).click()
+  await expect(bar).toHaveCount(0)
+  await expect(reactions).toHaveAccessibleName('Reactions: 🎉 You')
+
+  // The heart beside the message takes its place too, rather than undoing it.
+  const heart = page.getByRole('button', { name: 'Like', exact: true })
+  await expect(heart).toHaveAttribute('aria-pressed', 'false')
+  await heart.click()
+  await expect(reactions).toHaveAccessibleName('Reactions: ❤️ You')
+
+  // A finger held on the message, and lifted, leaves the emoji open.
+  const box = (await bubble.boundingBox())!
+  const finger = {
+    pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true,
+    clientX: box.x + 5, clientY: box.y + 5,
+  }
+  await bubble.dispatchEvent('pointerdown', finger)
+  await expect(bar).toBeVisible()
+  await bubble.dispatchEvent('pointerup', finger)
+  const own = bar.getByRole('button', { name: '❤️' })
+  await expect(own).toHaveAttribute('aria-pressed', 'true')
+  await own.click()
+  await expect(reactions).toHaveCount(0)
+})
+
 test('deleting a chat asks first', async ({ page }) => {
   await signedIn(page)
   await page.route('**/api/eunha/v1/chats?**', (r) =>

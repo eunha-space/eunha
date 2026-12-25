@@ -3070,6 +3070,30 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "direct-message-reactions-reach-the-chat"
+kind = "behaviour"
+summary = "A favourite of a direct message goes to everyone the message is between, and is kept only from them"
+mastodon = """
+`FavouriteService` and `UnfavouriteService` send a `Like` and its `Undo` to \
+the post's author alone, whatever the post's visibility. \
+`ActivityPub::Activity::Like` and `Undo` ignore a favourite of a post that is \
+not local, and record one of a local post by any account."""
+eunha = """
+Sends a member's favourite of a direct message, with an emoji or without, and \
+its `Undo`, to the server of everyone the message is between, whoever wrote \
+it, save those blocked either way, who are sent only the `Undo`. Keeps one \
+from another server when it is by somebody the message is between, whoever \
+wrote it, and by nobody else. Other posts are as upstream."""
+why = """
+A chat shows who reacted to each message, and one across servers showed each \
+member something different: only the author's server knew of every reaction. \
+Misskey sends a reaction to a note for certain people to all of them too. \
+Whoever is not in a chat has no message to react to."""
+evidence = "tests/integration/federation/reactions.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "moderation-email-opt-in"
 kind = "behaviour"
 summary = "The web client's moderation form leaves Notify the user by email unchecked"

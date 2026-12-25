@@ -1332,6 +1332,7 @@
   "eunha.quoted_post.pending_approval": "누가 인용할 수 있는지는 원 게시물의 작성자가 정하며, 아직 이 인용을 승인하지 않았습니다.",
   "eunha.reactions.chip": "{emoji}, 리액션 {count, plural, other {#개}}",
   "eunha.reactions.label": "리액션",
+  "eunha.reactions.more": "이모지 더 보기",
   "eunha.reactions.react": "리액션",
   "eunha.reactions.remote": "다른 서버의 이모지",
   "eunha.reactions.remote_together": "다른 서버의 이모지",

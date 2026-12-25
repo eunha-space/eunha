@@ -332,22 +332,22 @@ pub(super) async fn handle_undo(
             }
         }
         Some("Like") => {
-            // `undo_like`: the sender's favourite of a local post.
+            // `undo_like`: the sender's favourite of a local post, or of a
+            // direct message (`crate::reactions::accepts`).
             let Some(status_id) = (match target_uri {
                 Some(uri) => super::kept_status(state, uri).await?,
                 None => None,
             }) else {
                 return Ok(());
             };
-            let local_author = sqlx::query_scalar!(
-                r#"SELECT (a.domain IS NULL) AS "local!" FROM statuses s
-                   JOIN accounts a ON a.id = s.account_id WHERE s.id = $1"#,
-                status_id,
-            )
-            .fetch_one(&state.db)
-            .await?;
-            if !local_author {
+            if !crate::reactions::accepts(state, status_id, actor_uri).await? {
                 return Ok(());
+            }
+            if let Some(uri) = object_uri {
+                if crate::reactions::replaced(state, account_id, status_id, uri).await? {
+                    delete_later(state, actor_uri, uri).await;
+                    return Ok(());
+                }
             }
             if !unfavourite(state, account_id, status_id).await? {
                 if let Some(uri) = object_uri {

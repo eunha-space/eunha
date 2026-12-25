@@ -1447,6 +1447,7 @@
   "eunha.quoted_post.pending_approval": "The author of the original post decides who can quote it, and has not approved this quote yet.",
   "eunha.reactions.chip": "{emoji}, {count, plural, one {# reaction} other {# reactions}}",
   "eunha.reactions.label": "Reactions",
+  "eunha.reactions.more": "More emoji",
   "eunha.reactions.react": "React",
   "eunha.reactions.remote": "Another server’s emoji",
   "eunha.reactions.remote_together": "Other servers’ emoji",

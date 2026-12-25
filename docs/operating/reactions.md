@@ -49,9 +49,14 @@ A member's reaction to a remote post is a `Like` to the author's inbox, as a
 favourite is, with the emoji as its `content` and as Misskey's
 `_misskey_reaction`, and a custom emoji's `Emoji` tag, which is how Misskey
 writes its own reactions. Moving a reaction to another emoji sends an `Undo`
-of the old `Like`, then a new one.
+of the old `Like`, then a new one. Should the two arrive the other way round,
+the `Undo` leaves the new reaction, as it names the old one's `Like`.
 
-Of what arrives, as for favourites, only reactions to local posts are kept:
+A reaction to a direct message goes to more servers than the author's
+([below](#in-direct-messages)).
+
+Of what arrives, as for favourites, only reactions to local posts are kept,
+and those to direct messages by the people they are between:
 
  -  A `Like` with an emoji in `_misskey_reaction` or `content` (Misskey and
     its forks) is a favourite with that emoji. One without is a plain
@@ -97,9 +102,26 @@ counts with the red hearts there, since the two look the same. An open chat
 shows a reaction as it is made or taken back
 ([streaming](../mastodon/streaming.md#channels-and-what-reaches-them)).
 
-Everyone in a chat on the same server sees the same. Between servers a
-reaction is sent only to the message's author, so in a group whose members are
-on several servers the others see only the reactions their own server knows of.
+Holding a finger on a message offers ❤️ 👍 😂 😮 😢 🙏, and the emoji picker for
+any other; with a mouse or the keyboard, the smiley button beside the message
+does. Choosing the emoji you reacted with takes it back. Since a held finger
+reacts, it does not select the message's text: **Copy** in the message's menu
+copies it.
+
+A reaction to a direct message, and its `Undo`, are sent to the server of
+everyone the message is between, whoever wrote it, not only to its author's
+(`direct-message-reactions-reach-the-chat` in the divergences). Somebody who
+blocked the member, or whom the member blocked, is sent no reaction. Of those
+that arrive, a direct message keeps only the ones by the people it is between.
+
+So everyone in a group on Eunha servers sees the reactions of everyone else on
+one. What other software does with a group's reactions is its own:
+
+ -  Mastodon sends a favourite only to the message's author, and ignores one
+    of a message its own members did not write. Its members see no others'
+    reactions, and theirs reach only the author's server.
+ -  Misskey sends a reaction to everyone a note is for, as Eunha does, and
+    shows those it is sent. It takes one back only from the author's server.
 
 
 API
