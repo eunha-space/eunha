@@ -464,7 +464,7 @@ async fn new_translations_are_limited_per_member() {
     let day = 24 * 3600;
     let key = ctx.state.redis_keys.key(format!(
         "rate_limit:{}:translations:{}",
-        ctx.alice_id,
+        ctx.bob_id,
         chrono::Utc::now().timestamp() / day
     ));
     let mut redis = ctx.state.redis.clone();
