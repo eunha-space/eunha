@@ -121,6 +121,7 @@ export function PostContent({
     <div className={wrapperClassName}>
       <div
         ref={ref}
+        data-post-text=""
         className={cn(cut && 'post-content-cut overflow-hidden')}
         style={cut ? { maxHeight: limit } : undefined}
         onClick={onLinkClick}

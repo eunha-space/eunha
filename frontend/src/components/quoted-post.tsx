@@ -332,7 +332,9 @@ function CompactBody({
     return (
       <AnimateEmoji className={cn('text-muted-foreground mt-1 text-sm', koreanBreaks(status.spoilerText))}>
         {t({ id: 'compose.quote.spoiler', defaultMessage: 'Content:' })}{'\u00a0'}
-        <EmojiText text={status.spoilerText} emojis={status.emojis} />
+        <span data-post-text="">
+          <EmojiText text={status.spoilerText} emojis={status.emojis} />
+        </span>
       </AnimateEmoji>
     )
   }
@@ -500,7 +502,7 @@ export function QuotedPost({
       )}
       {variant === 'full' && !filtered && status.spoilerText && (
         <AnimateEmoji className="mt-1 text-sm">
-          <span className={koreanBreaks(status.spoilerText)}>
+          <span data-post-text="" className={koreanBreaks(status.spoilerText)}>
             <EmojiText text={status.spoilerText} emojis={status.emojis} />
           </span>
           <button

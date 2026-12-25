@@ -19,7 +19,7 @@ export function AccountRow({
   const name = account.displayName || account.username
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 pointer-coarse:select-none">
       <Link
         to={`/@${account.acct}`}
         className="hover:bg-muted/50 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 no-underline"

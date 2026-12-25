@@ -87,6 +87,10 @@ or not the count is shown. Holding a finger on a chip opens the list with only
 those who reacted with that emoji, another server's custom emoji included,
 though a member cannot choose those.
 
+On a touch screen, holding a finger on a post selects text only in what its
+author wrote: the post's text and its content warning. The names, times and
+buttons around it are not selected. A mouse can select all of it.
+
 Red hearts have no chip. A heart is how the web client draws a like, so a
 chip with fewer hearts than the post has likes looked like a wrong count. They
 are in the like count, with the plain favourites and every other reaction, and

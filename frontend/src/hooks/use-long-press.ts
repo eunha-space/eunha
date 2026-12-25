@@ -29,7 +29,8 @@ export function useLongPress(onLongPress: ((at: { x: number; y: number }) => voi
   // and the phone has no menu of its own for the hold. A hold may open another
   // page, which takes the element off this one with the finger still down: the
   // finger's events then go to the element alone, where React does not hear
-  // them, and the phone's menu would be for whatever is there instead.
+  // them, and the phone's menu would be for whatever is there instead. Nor is
+  // the text there selected (`data-held` in styles.css).
   const untilLifted = (element: HTMLElement) => {
     const prevent = (e: Event) => e.preventDefault()
     const lifted = (e: Event) => {
@@ -38,10 +39,15 @@ export function useLongPress(onLongPress: ((at: { x: number; y: number }) => voi
       element.removeEventListener('touchend', lifted)
       element.removeEventListener('touchcancel', lifted)
       document.removeEventListener('contextmenu', prevent, true)
+      document.removeEventListener('pointerdown', lifted, true)
+      delete document.documentElement.dataset.held
     }
+    document.documentElement.dataset.held = ''
     element.addEventListener('touchend', lifted)
     element.addEventListener('touchcancel', lifted)
     document.addEventListener('contextmenu', prevent, true)
+    // Another finger, or this one again if its lift was never told of.
+    document.addEventListener('pointerdown', lifted, true)
   }
 
   const hold = () => {

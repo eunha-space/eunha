@@ -168,7 +168,7 @@ function Header({
   return (
     <div
       className={cn(
-        'text-muted-foreground flex items-start text-sm',
+        'text-muted-foreground flex items-start text-sm pointer-coarse:select-none',
         indented ? 'gap-3 px-3 pt-3 sm:px-4' : 'gap-1.5',
       )}
     >

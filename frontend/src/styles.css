@@ -689,6 +689,38 @@
   mask-image: linear-gradient(to bottom, black calc(100% - 80px), transparent);
 }
 
+/* A finger held on a post selects only what its author wrote, not the names,
+   times, counts and buttons around it, nor the bars and tabs of the page. A
+   mouse selects by dragging over just what is wanted, so it may select
+   anything. Profiles, messages and the rest of the pages are left alone:
+   handles, addresses and codes are there to be copied. */
+@media (pointer: coarse) {
+  [data-post],
+  .mobile-header,
+  .tab-bar,
+  .page-rule,
+  .page-frame nav,
+  button {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  [data-post] :is([data-post-text], input, textarea) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
+/* While a finger is still down after a hold that did something
+   (use-long-press.ts), nothing is selected: the hold may have opened a page,
+   and the phone would select whatever text came under the finger. */
+html[data-held],
+html[data-held] * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
 /* `TextFormatter.shortened_link` writes a URL as three spans: the scheme in
    an `invisible` one, then at most 30 characters, marked `ellipsis` when the
    rest is cut, then the rest in another `invisible` one. Copying the link

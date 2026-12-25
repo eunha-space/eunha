@@ -1101,7 +1101,7 @@ export function StatusCard({
               <>
                 {status.spoilerText && (
                   <AnimateEmoji className="text-sm">
-                    <span className={koreanBreaks(spoilerText)}>
+                    <span data-post-text="" className={koreanBreaks(spoilerText)}>
                       <EmojiText text={spoilerText} emojis={status.emojis} />
                     </span>
                     <button

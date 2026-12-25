@@ -83,12 +83,16 @@ test.describe('with a finger', () => {
       await touch.send('Input.dispatchTouchEvent', {
         type: 'touchStart', touchPoints: [{ x: at.x + at.width / 2, y: at.y + at.height / 2 }],
       })
-      // While the finger is still down.
+      // While the finger is still down, when the phone would select the text
+      // that came under it.
       await expect(page).toHaveURL(new RegExp(`/@bob/10/${list}$`))
       await expect(page.getByRole('link', { name: /Carol/ }).first()).toBeVisible()
+      const text = page.locator('[data-post]').getByText('A post')
+      await expect(text).toHaveCSS('user-select', 'none')
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
       await expect(page).toHaveURL(new RegExp(`/@bob/10/${list}$`))
       await expect(page.getByRole('menu')).toHaveCount(0)
+      await expect(text).toHaveCSS('user-select', 'text')
 
       // A tap still does what the button says.
       await page.goBack()
@@ -98,4 +102,18 @@ test.describe('with a finger', () => {
       expect(posted).toHaveLength(list === 'reblogs' ? 0 : 1)
     })
   }
+
+  test('holding selects the text of a post, and nothing around it', async ({ page }) => {
+    await open(page, '/', { favourites_count: 1 })
+    const card = page.locator('[data-post]')
+    await expect(card.getByText('A post')).toHaveCSS('user-select', 'text')
+    for (const around of [card.getByText('Bob', { exact: true }), card.locator('time').first(), card.getByRole('link', { name: '1 like' })]) {
+      await expect(around).toHaveCSS('user-select', 'none')
+    }
+  })
+})
+
+test('a mouse can select all of a post', async ({ page }) => {
+  await open(page, '/')
+  await expect(page.locator('[data-post]').getByText('Bob', { exact: true })).not.toHaveCSS('user-select', 'none')
 })
