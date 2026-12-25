@@ -218,7 +218,8 @@ test('the media tab is a grid of an account’s media, sensitive ones hidden', a
 
   const grid = page.getByRole('list', { name: 'Media' })
   await expect(grid.getByRole('img', { name: 'A lighthouse' })).toBeVisible()
-  // The sensitive one is drawn without its picture, and still opens its post.
+  // The sensitive one is drawn without its picture, and is still a link to its
+  // post, for another tab.
   await expect(grid.getByRole('img', { name: 'Hidden one' })).toHaveCount(0)
   await expect(grid.getByRole('link', { name: 'Hidden one' })).toHaveAttribute(
     'href',
@@ -227,6 +228,112 @@ test('the media tab is a grid of an account’s media, sensitive ones hidden', a
   // Replies stay out of the grid for an account that does not show them.
   const media = asked.find((p) => p.get('only_media') === 'true')
   expect(media?.get('exclude_replies')).toBe('true')
+})
+
+// The Media tab with posts enough to scroll, and a stand-in for every picture.
+async function stubMedia(page: Page, posts: ReturnType<typeof status>[]) {
+  await stub(page)
+  await page.route(/\/api\/v1\/accounts\/7\/statuses\?.*only_media=true/, (route) =>
+    route.fulfill({ json: new URL(route.request().url()).searchParams.has('max_id') ? [] : posts }),
+  )
+  await page.route('**/api/v1/statuses/*/context', (route) =>
+    route.fulfill({ json: { ancestors: [], descendants: [] } }),
+  )
+  await page.route('**/missing.png', (route) => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><rect width="100%" height="100%" fill="#287da8" /></svg>',
+  }))
+  await page.goto('/@carol/media')
+}
+
+const viewer = (page: Page) => page.getByRole('dialog')
+const beside = (page: Page) => viewer(page).getByRole('complementary', { name: 'Post' })
+
+test('media opens over the grid, its post beside it, on through the other posts', async ({ page }) => {
+  const posts = Array.from({ length: 60 }, (_, i) =>
+    status(String(200 - i), `Post number ${i}.`, { media_attachments: [photo(`p${i}`, `Picture ${i}`)] }))
+  posts[40].media_attachments.push(photo('p40b', 'Second picture 40') as never)
+  await stubMedia(page, posts)
+  const tile = page.getByRole('list', { name: 'Media' }).getByRole('link', { name: 'Picture 40', exact: true })
+  await tile.scrollIntoViewIfNeeded()
+  const scrolled = await page.evaluate(() => window.scrollY)
+  expect(scrolled).toBeGreaterThan(0)
+
+  await tile.click()
+  await expect(viewer(page).getByRole('img', { name: 'Picture 40', exact: true })).toBeVisible()
+  await expect(viewer(page).getByText('Image 1 of 2')).toBeVisible()
+  await expect(beside(page).getByText('Post number 40.')).toBeVisible()
+  await expect(page).toHaveURL(/\/@carol\/media$/)
+
+  // The post's own second picture, then the next post.
+  await page.keyboard.press('ArrowRight')
+  await expect(viewer(page).getByRole('img', { name: 'Second picture 40' })).toBeVisible()
+  await expect(beside(page).getByText('Post number 40.')).toBeVisible()
+  await viewer(page).getByRole('button', { name: 'Next image' }).click()
+  await expect(viewer(page).getByRole('img', { name: 'Picture 41' })).toBeVisible()
+  await expect(beside(page).getByText('Post number 41.')).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(viewer(page)).toHaveCount(0)
+  await expect(tile).toBeFocused()
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+
+  // Back closes it too, and leaves the profile where it was.
+  await tile.click()
+  await expect(viewer(page)).toBeVisible()
+  await page.goBack()
+  await expect(viewer(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/\/@carol\/media$/)
+  await expect(tile).toBeInViewport()
+})
+
+test('sensitive media opened from the grid stays covered until it is asked for', async ({ page }) => {
+  await stubMedia(page, [
+    status('12', 'Not for everyone.', { sensitive: true, media_attachments: [photo('m2', 'Hidden one')] }),
+  ])
+  await page.getByRole('list', { name: 'Media' }).getByRole('link', { name: 'Hidden one' }).click()
+  await expect(beside(page).getByText('Not for everyone.')).toBeVisible()
+  await expect(viewer(page).getByRole('img', { name: 'Hidden one' })).toHaveCount(0)
+  await expect(viewer(page).getByRole('link', { name: 'Open original image in a new tab' })).toHaveCount(0)
+  await viewer(page).getByRole('button', { name: /Sensitive content/ }).click()
+  await expect(viewer(page).getByRole('img', { name: 'Hidden one' })).toBeVisible()
+})
+
+test('a video and a GIF open in the viewer as well', async ({ page }) => {
+  const moving = (id: string, type: string) => ({ ...photo(id, `A ${type}`), type, url: `/moving/${id}.mp4` })
+  await stubMedia(page, [
+    status('13', 'It moves.', { media_attachments: [moving('v1', 'video'), moving('g1', 'gifv')] }),
+  ])
+  // Never answered, so that neither fails to load.
+  await page.route('**/moving/*.mp4', () => {})
+  await page.getByRole('list', { name: 'Media' }).getByRole('link', { name: 'A video' }).click()
+  await expect(viewer(page).getByText('Media 1 of 2')).toBeVisible()
+  await expect(viewer(page).locator('video[src$="v1.mp4"]')).toHaveAttribute('controls', '')
+  await expect(viewer(page).getByRole('button', { name: 'Zoom in' })).toHaveCount(0)
+  await page.keyboard.press('ArrowRight')
+  await expect(viewer(page).locator('video[src$="g1.mp4"]')).toBeVisible()
+  await expect(beside(page).getByText('It moves.')).toBeVisible()
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test('the viewer over the grid leads to the post, and back to the grid', async ({ page }) => {
+    await stubMedia(page, [status('11', 'A walk by the sea.', { media_attachments: [photo('m1', 'A lighthouse')] })])
+    await page.route('**/api/v1/statuses/11', (route) =>
+      route.fulfill({ json: status('11', 'A walk by the sea.', { media_attachments: [photo('m1', 'A lighthouse')] }) }),
+    )
+    await page.getByRole('list', { name: 'Media' }).getByRole('link', { name: 'A lighthouse' }).click()
+    await expect(viewer(page).getByRole('img', { name: 'A lighthouse' })).toBeVisible()
+    await expect(beside(page)).toHaveCount(0)
+    await viewer(page).getByRole('link', { name: 'View post' }).click()
+    await expect(page).toHaveURL(/\/@carol\/11$/)
+    await expect(page.getByText('A walk by the sea.')).toBeVisible()
+    await page.goBack()
+    await expect(page).toHaveURL(/\/@carol\/media$/)
+    await expect(page.getByRole('list', { name: 'Media' })).toBeVisible()
+    await expect(viewer(page)).toHaveCount(0)
+  })
 })
 
 test('the featured tab lists endorsed profiles and collections', async ({ page }) => {

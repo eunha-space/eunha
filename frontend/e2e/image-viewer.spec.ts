@@ -84,7 +84,7 @@ test('clicking the picture keeps the viewer open and clicking around it closes i
 test('the viewer uses the eunha navy and cream palette in light mode', async ({ page }) => {
   await setup(page)
   await page.getByRole('button', { name: 'View image: A blue portrait' }).click()
-  const colors = await page.getByRole('dialog').evaluate(element => {
+  const colors = await page.getByRole('dialog').locator('[data-slot=viewer-media]').evaluate(element => {
     const style = getComputedStyle(element)
     return { background: style.backgroundColor, color: style.color }
   })
@@ -217,4 +217,88 @@ test('moderation image previews use the same in-app viewer', async ({ page }) =>
   await expect(page.getByRole('dialog').getByRole('img', { name: 'A blue portrait' })).toBeVisible()
   await page.getByRole('button', { name: 'Next image' }).click()
   await expect(page.getByRole('dialog').getByRole('img', { name: 'A green landscape' })).toBeVisible()
+})
+
+// Beside the media, where the window has room for it, is the post.
+const beside = (page: Page) => page.getByRole('dialog').getByRole('complementary', { name: 'Post' })
+const answer = {
+  ...post, id: '11', content: '<p>Lovely light</p>', media_attachments: [], in_reply_to_id: '10',
+  account: { ...account, id: '2', username: 'bob', acct: 'bob', display_name: 'Bob' },
+}
+
+async function setupMember(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '9', acct: 'carol' } }]))
+    localStorage.setItem('eunha:active-account', '9')
+  })
+  await page.route('**/api/v1/accounts/verify_credentials**', r => r.fulfill({ json: {
+    ...account, id: '9', username: 'carol', acct: 'carol', display_name: 'Carol', source: { privacy: 'public' },
+  } }))
+  await page.route('**/api/v1/statuses/10/favourite', r => r.fulfill({ json: { ...post, favourited: true, favourites_count: 1 } }))
+  await setup(page)
+  await page.route('**/api/v1/statuses/10/context', r => r.fulfill({ json: { ancestors: [], descendants: [answer] } }))
+}
+
+test('the post is beside its picture, with its replies and without the pictures again', async ({ page }) => {
+  await setupMember(page)
+  await page.getByRole('button', { name: 'View image: A blue portrait' }).click()
+  await expect(beside(page).getByText('Pictures from today')).toBeVisible()
+  await expect(beside(page).getByText('Lovely light')).toBeVisible()
+  await expect(beside(page).getByRole('button', { name: /^View image/ })).toHaveCount(0)
+
+  // The arrow keys are the text's while a reply is written.
+  await beside(page).getByRole('button', { name: 'Reply', exact: true }).first().click()
+  await page.keyboard.type('hello')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('dialog').getByText('Image 1 of 2')).toBeVisible()
+})
+
+test('what is done to the post beside its picture shows on the page under it', async ({ page }) => {
+  await setupMember(page)
+  await page.getByRole('button', { name: 'View image: A blue portrait' }).click()
+  await beside(page).getByRole('button', { name: 'Like', exact: true }).first().click()
+  await expect(beside(page).getByRole('link', { name: '1 like' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: '1 like' })).toBeVisible()
+})
+
+test('answering a reply beside the picture closes the viewer and opens the composer', async ({ page }) => {
+  await setupMember(page)
+  await page.getByRole('button', { name: 'View image: A blue portrait' }).click()
+  await beside(page).locator('[data-post]').filter({ hasText: 'Lovely light' }).getByRole('button', { name: 'Reply', exact: true }).click()
+  await expect(page.locator('.compose-panel').getByText('Replying to @bob')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('a visitor’s press on the post asks for their server over the viewer', async ({ page }) => {
+  await setup(page)
+  await page.getByRole('button', { name: 'View image: A blue portrait' }).click()
+  await beside(page).getByRole('button', { name: 'Like', exact: true }).click()
+  const asked = page.getByTestId('interaction-dialog')
+  await expect(asked).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(asked).toHaveCount(0)
+  await expect(page.getByRole('dialog').getByRole('img', { name: 'A blue portrait' })).toBeVisible()
+})
+
+test('a link beside the picture opens its page, and going back skips the viewer', async ({ page }) => {
+  await setup(page)
+  await page.route('**/api/v1/accounts/lookup**', r => r.fulfill({ json: account }))
+  await page.getByRole('button', { name: 'View image: A blue portrait' }).click()
+  await beside(page).getByRole('link', { name: 'Alice', exact: true }).click()
+  await expect(page).toHaveURL(/\/@alice$/)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/@alice\/10$/)
+  await expect(page.getByText('Pictures from today')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('a narrow window keeps the whole of it for the picture', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setup(page)
+  await page.getByRole('button', { name: 'View image: A blue portrait' }).click()
+  await expect(page.getByRole('dialog').getByRole('img', { name: 'A blue portrait' })).toBeVisible()
+  await expect(beside(page)).toHaveCount(0)
 })

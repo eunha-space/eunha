@@ -5,7 +5,9 @@ import { mediaShownByDefault, useReadingPreferences } from '../reading-preferenc
 import { Blurhash } from '@/components/blurhash.tsx'
 import { useResponsiveImage } from '@/hooks/use-responsive-image.ts'
 import { Button } from '@/components/ui/button.tsx'
-import { ImageViewer } from '@/components/image-viewer.tsx'
+import { ImageViewer, viewerImage } from '@/components/image-viewer.tsx'
+import { MediaCover } from '@/components/media-cover.tsx'
+import type { PostOfMedia } from '@/components/viewer-post.tsx'
 import { motionReduced } from '@/lib/motion.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
@@ -140,12 +142,15 @@ export function MediaAttachments({
   attachments,
   sensitive = false,
   filteredBy = [],
+  post,
 }: {
   attachments: mastodon.v1.MediaAttachment[]
   sensitive?: boolean
   // The titles of the custom filters that blur this post's media here. They
   // hide it whatever the media display setting says.
   filteredBy?: string[]
+  // The post they are attached to, for the viewer to draw beside them.
+  post?: PostOfMedia
 }) {
   // Whether the media starts shown follows the account's media display
   // setting, as Mastodon's `defaultMediaVisibility` does; the cover's button
@@ -167,9 +172,26 @@ export function MediaAttachments({
   }
   const [selected, setSelected] = useState<number | null>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
-  const images = attachments.filter(m => m.type === 'image').map(m => ({
-    id: m.id, url: m.url || m.remoteUrl || m.previewUrl || '', description: m.description,
-  })).filter(image => !!image.url)
+  // The post as it was left in the viewer, for when it is opened again; a card
+  // around these keeps it as well (`onChange`), and a quoted post has none.
+  const [status, setStatus] = useState(post?.status)
+  const [statusBefore, setStatusBefore] = useState(post?.status)
+  if (statusBefore !== post?.status) {
+    setStatusBefore(post?.status)
+    setStatus(post?.status)
+  }
+  const beside = post && status && {
+    ...post,
+    status,
+    onChange: (next: mastodon.v1.Status) => {
+      setStatus(next)
+      post.onChange?.(next)
+    },
+  }
+  const images = attachments.flatMap(m => {
+    const image = m.type === 'image' && viewerImage(m)
+    return image ? [{ ...image, post: beside }] : []
+  })
   if (attachments.length === 0) return null
 
   const count = attachments.length
@@ -242,23 +264,7 @@ export function MediaAttachments({
           </Button>
         )
       ) : (
-        // Mastodon's `SpoilerButton`: what hid the media, then how to show it.
-        <button
-          type="button"
-          onClick={() => setRevealed(true)}
-          className="absolute inset-0 flex items-center justify-center"
-        >
-          <span className="bg-background/85 flex flex-col items-center rounded-md px-3 py-1.5 text-sm">
-            <span className="font-medium">
-              {filteredBy.length > 0
-                ? t({ id: 'eunha.media_attachments.matches_filter', defaultMessage: 'Matches filter “{filters}”' }, { filters: filteredBy.join(', ') })
-                : sensitive
-                  ? t({ id: 'status.sensitive_warning', defaultMessage: 'Sensitive content' })
-                  : t({ id: 'status.media_hidden', defaultMessage: 'Media hidden' })}
-            </span>
-            <span className="text-muted-foreground text-xs">{t({ id: 'status.media.show', defaultMessage: 'Click to show' })}</span>
-          </span>
-        </button>
+        <MediaCover sensitive={sensitive} filteredBy={filteredBy} onShow={() => setRevealed(true)} />
       )}
     </div>
   )

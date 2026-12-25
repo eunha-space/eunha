@@ -50,3 +50,13 @@ export function useBackDismiss(open: boolean, close: () => void): void {
 export function isOverlayEntry(): boolean {
   return !!(window.history.state as OverlayState)?.eunhaOverlay
 }
+
+/**
+ * Runs `then` once the overlay being closed has taken its entry back off the
+ * history, which happens a moment later. What `then` opens may have an entry of
+ * its own, which would otherwise be the one taken off.
+ */
+export function afterOverlay(then: () => void): void {
+  if (isOverlayEntry()) window.addEventListener('popstate', () => then(), { once: true })
+  else then()
+}

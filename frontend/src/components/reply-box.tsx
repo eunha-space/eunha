@@ -20,14 +20,21 @@ export function ReplyBox({
   status,
   token,
   onPosted,
+  writing: writingFrom,
+  onWriting,
 }: {
   status: mastodon.v1.Status
   token: string
   onPosted: () => void
+  // Whether it is taken up, where something else may take it up too.
+  writing?: boolean
+  onWriting?: (writing: boolean) => void
 }) {
   const isMobile = useIsMobile()
   const { openCompose } = useComposeModal()
-  const [writing, setWriting] = useState(false)
+  const [writingHere, setWritingHere] = useState(false)
+  const writing = writingFrom ?? writingHere
+  const setWriting = onWriting ?? setWritingHere
   const me = getMeAccount()
   const label = t({ id: 'eunha.reply_box.write', defaultMessage: 'Post your reply' })
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
 import { getCachedInstance, getRelationship, getStatus } from '../api.ts'
@@ -17,6 +17,7 @@ import { Poll } from '@/components/poll.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
+import { useOpenPage } from '@/hooks/use-open-page.ts'
 import { useReadingPreferences } from '../reading-preferences.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
@@ -372,6 +373,8 @@ function CompactBody({
           attachments={status.mediaAttachments}
           sensitive={status.sensitive}
           filteredBy={mediaFilteredBy}
+          // Not in the composer, where a link in it would lose the draft.
+          post={linked ? { status } : undefined}
         />
       )}
       {status.card ? (
@@ -424,7 +427,7 @@ export function QuotedPost({
   // Filters that blur its media.
   mediaFilteredBy?: string[]
 }) {
-  const navigate = useNavigate()
+  const openPage = useOpenPage()
   const name = status.account.displayName || status.account.username
   const avatar = useAnimatedImage(status.account.avatar, status.account.avatarStatic)
   // A quoted post's content warning folds it as it would a post of its own.
@@ -446,7 +449,7 @@ export function QuotedPost({
     if (window.getSelection()?.toString()) return
     // The post around the quote opens on a tap too; this one is the tap's.
     event.preventDefault()
-    navigate(threadPath)
+    openPage(threadPath)
   }
 
   return (
@@ -524,6 +527,7 @@ export function QuotedPost({
               attachments={status.mediaAttachments}
               sensitive={status.sensitive}
               filteredBy={mediaFilteredBy}
+              post={linked ? { status, expanded } : undefined}
             />
           )}
           {/* As on a post of its own: a card only with no media and no quote. */}

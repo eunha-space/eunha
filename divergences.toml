@@ -4250,6 +4250,26 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "media-viewer-with-its-post"
+kind = "behaviour"
+summary = "The media viewer has the post beside the media, in a wide window"
+mastodon = """
+The media modal has the post's buttons under the media, and a button that \
+opens the post. From a profile's Media tab it goes through one post's \
+attachments."""
+eunha = """
+In a window at least 64rem wide, the post, the box to reply in and the \
+replies are in a column to the right of the media. From a profile's Media \
+tab the viewer goes on from one post to the next. A narrower window has a \
+link to the post instead, where the page under the viewer does not show it."""
+why = """
+X's viewer has the post and its replies beside the media, so a picture can be \
+read about without leaving where it was found."""
+evidence = "frontend/e2e/image-viewer.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "quotes-with-media"
 kind = "addition"
 summary = "A quote can have photos and videos of its own in the web client"

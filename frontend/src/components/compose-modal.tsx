@@ -437,6 +437,26 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   )
 }
 
+/**
+ * For what is drawn in an overlay of the page: opening the composer from
+ * `children` goes through `leave`, which closes the overlay and then opens it.
+ * The composer's window over the overlay would count as a press outside it, and
+ * Escape would close both.
+ */
+export function ComposeModalAfter({ leave, children }: {
+  leave: (then: () => void) => void
+  children: ReactNode
+}) {
+  const { openCompose } = useComposeModal()
+  const latest = useRef(leave)
+  latest.current = leave
+  const value = useMemo(
+    () => ({ openCompose: (options?: ComposeOptions) => latest.current(() => openCompose(options)) }),
+    [openCompose],
+  )
+  return <ComposeModalContext.Provider value={value}>{children}</ComposeModalContext.Provider>
+}
+
 export function useComposeModal() {
   const context = useContext(ComposeModalContext)
   if (!context) throw new Error('useComposeModal must be used inside ComposeModalProvider')

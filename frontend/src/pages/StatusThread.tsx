@@ -23,6 +23,7 @@ import { audienceKey, excerpt, MessageList, readerId } from '@/components/messag
 import { MessageComposer } from '@/components/message-composer.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
+import { replyRuns } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
@@ -516,16 +517,4 @@ export default function StatusThread() {
       )}
     </div>
   )
-}
-
-// Splits a thread's replies, in the order the server sends them, into runs in
-// which each post replies to the one before it.
-function replyRuns(statuses: mastodon.v1.Status[]): mastodon.v1.Status[][] {
-  const runs: mastodon.v1.Status[][] = []
-  for (const s of statuses) {
-    const run = runs.at(-1)
-    if (run && s.inReplyToId === run.at(-1)!.id) run.push(s)
-    else runs.push([s])
-  }
-  return runs
 }

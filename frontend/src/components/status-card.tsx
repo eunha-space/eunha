@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   AtSign,
@@ -77,6 +77,7 @@ import { MediaAttachments } from '@/components/media-attachments.tsx'
 import { Poll } from '@/components/poll.tsx'
 import { INTERACTIVE, QuotedStatus } from '@/components/quoted-post.tsx'
 import { useGoBack } from '@/hooks/use-go-back.ts'
+import { useOpenPage } from '@/hooks/use-open-page.ts'
 import { exactTime, RelativeTime } from '@/components/relative-time.tsx'
 import { AnimateEmoji, DisplayName, EmojiText } from '@/components/emoji.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
@@ -420,6 +421,10 @@ export function StatusCard({
   pinned,
   filterContext,
   threadLine,
+  inViewer,
+  startExpanded = false,
+  onChange,
+  onDeleted,
 }: {
   status: mastodon.v1.Status
   token: string
@@ -446,6 +451,14 @@ export function StatusCard({
   // middle drawn right under this card: the line stops 8px past this card's
   // content, where that row's dots take it on.
   threadLine?: boolean | 'gap'
+  // Beside its own media in the image viewer (`ViewerPost`), so without it.
+  inViewer?: boolean
+  // Its content warning was opened where it was drawn before.
+  startExpanded?: boolean
+  // The post after something was done to it here, for another card of it.
+  onChange?: (status: mastodon.v1.Status) => void
+  // In place of leaving the page of a post deleted there.
+  onDeleted?: () => void
 }) {
   const [status, setStatus] = useState(initial)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -456,7 +469,7 @@ export function StatusCard({
   // Mastodon's `withCounters`: a post in a feed shows its counts only while
   // `web.show_stats_in_feed` is on; the post's own page always does.
   const counted = detailed || showStatsInFeed
-  const [expanded, setExpanded] = useState(expandSpoilers || !initial.spoilerText)
+  const [expanded, setExpanded] = useState(startExpanded || expandSpoilers || !initial.spoilerText)
   // Shown by the reader's own press, which is when it is drawn in.
   const [revealed, setRevealed] = useState(false)
   const [expandSpoilersBefore, setExpandSpoilersBefore] = useState(expandSpoilers)
@@ -482,7 +495,7 @@ export function StatusCard({
   const [boostOpen, setBoostOpen] = useState(false)
   const [showFiltered, setShowFiltered] = useState(false)
   const translationLanguages = useTranslationLanguages(!!token)
-  const navigate = useNavigate()
+  const openPage = useOpenPage()
   const { openCompose } = useComposeModal()
   const { openInteraction } = useInteractionDialog()
 
@@ -525,7 +538,16 @@ export function StatusCard({
     }
   }
 
+  const latest = useRef(status)
   useEffect(() => {
+    latest.current = status
+    if (status !== initial) onChange?.(status)
+    // Only what is done here is told, not what the card is given.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status])
+  useEffect(() => {
+    // Its own change, come back from the page that `onChange` told.
+    if (initial === latest.current) return
     setStatus(initial)
     setExpanded(expandSpoilers || !initial.spoilerText)
     // Only a new post resets this; a changed setting is handled above.
@@ -773,7 +795,7 @@ export function StatusCard({
     block: () => {
       if (token && !isOwn) setConfirmingBlock(true)
     },
-    open: () => navigate(threadPath),
+    open: () => openPage(threadPath),
     media: () => postEl.current?.querySelector<HTMLElement>('[data-media-open]')?.click(),
   })
   // A tap or a click anywhere on a post that is not one of its controls opens
@@ -789,7 +811,7 @@ export function StatusCard({
     // Dragged over to select its text.
     if (window.getSelection()?.toString()) return
     if (event.metaKey || event.ctrlKey) window.open(threadPath, '_blank', 'noopener')
-    else navigate(threadPath)
+    else openPage(threadPath)
   }
   const setPostEl = (el: HTMLDivElement | null) => {
     postEl.current = el
@@ -1110,11 +1132,17 @@ export function StatusCard({
                         label={t({ id: 'eunha.status_card.translate_post', defaultMessage: 'Translate post' })}
                       />
                     )}
-                    {mediaAttachments.length > 0 && (
+                    {mediaAttachments.length > 0 && !inViewer && (
                       <MediaAttachments
                         attachments={mediaAttachments}
                         sensitive={status.sensitive}
                         filteredBy={blurredBy}
+                        post={{
+                          status,
+                          onChange: setStatus,
+                          onDeleted: detailed ? goBack : undefined,
+                          expanded: true,
+                        }}
                       />
                     )}
                     {status.poll && (
@@ -1314,7 +1342,7 @@ export function StatusCard({
           token={token}
           onClose={() => setConfirmingDelete(false)}
           // The page is about this post, so nothing is left to read on it.
-          onDeleted={detailed ? goBack : undefined}
+          onDeleted={inViewer ? onDeleted : detailed ? goBack : undefined}
         />
       )}
       {confirmingBlock && (

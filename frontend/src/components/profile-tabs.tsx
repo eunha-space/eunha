@@ -11,15 +11,18 @@ import {
 } from '../api.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useResponsiveImage } from '../hooks/use-responsive-image.ts'
+import { mediaShownByDefault, useReadingPreferences } from '../reading-preferences.ts'
 import { EmptyNote } from '@/components/page-notes.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { Blurhash } from '@/components/blurhash.tsx'
+import { ImageViewer, viewerImage } from '@/components/image-viewer.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { RemoteHint } from '@/components/remote-hint.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { useSwitchMotion } from '@/components/timeline-tabs.tsx'
+import { useDeletedPosts } from '@/lib/deleted-posts.ts'
 import { refreshPage, useRefreshFetch } from '@/lib/refresh.ts'
 import { noteVisit, takeUp, type Arrival } from '@/lib/resume.ts'
 import { cn } from '@/lib/utils.ts'
@@ -330,9 +333,14 @@ export function FeaturedTagFilter({
   )
 }
 
+// How near the end of what is loaded the viewer gets before more is asked for.
+const VIEWER_AHEAD = 6
+
 /**
- * `AccountGallery`: an account's media, as a grid of thumbnails each opening its
- * post. Replies are left out unless the account shows them
+ * `AccountGallery`: an account's media, as a grid of thumbnails. One opens in
+ * the viewer over the grid, with its post beside it, and the viewer goes on
+ * through the rest of the grid, as on X; each is still a link to its post, for
+ * another tab. Replies are left out unless the account shows them
  * (`show_media_replies`), as upstream asks with `exclude_replies`.
  */
 export function MediaGrid({ account, token }: { account: mastodon.v1.Account; token?: string }) {
@@ -346,12 +354,50 @@ export function MediaGrid({ account, token }: { account: mastodon.v1.Account; to
     [account.id, token, showMediaReplies],
     `profile-media:${account.acct}`,
   )
+  const prefs = useReadingPreferences()
+  const deleted = useDeletedPosts()
   const tiles = (feed.items ?? []).flatMap((status) => {
     const original = status.reblog ?? status
+    if (deleted.has(original.id)) return []
     return original.mediaAttachments
       .filter((m) => m.type !== 'unknown')
-      .map((media) => ({ status: original, media }))
+      .map((media) => ({ key: `${original.id}:${media.id}`, status: original, media }))
   })
+
+  const { mutate, loadMore } = feed
+  const onChange = useCallback((next: mastodon.v1.Status) => {
+    mutate((items) => items.map((item) =>
+      item.id === next.id ? next : item.reblog?.id === next.id ? { ...item, reblog: next } : item,
+    ))
+  }, [mutate])
+  const images = tiles.flatMap(({ key, status, media }) => {
+    const image = viewerImage(media)
+    if (!image) return []
+    const filteredBy = (status.filtered ?? [])
+      .filter((r) => r.filter.context.includes('account'))
+      .map((r) => r.filter.title)
+    return [{
+      ...image,
+      id: key,
+      post: { status, onChange, filterContext: 'account' as const, linked: true },
+      cover: mediaShownByDefault(prefs, status.sensitive, filteredBy.length > 0)
+        ? undefined
+        : { sensitive: status.sensitive, filteredBy },
+    }]
+  })
+  const viewable = new Set(images.map((image) => image.id))
+  // By name rather than by place, which a deleted post moves.
+  const [opened, setOpened] = useState<string | null>(null)
+  const returnFocus = useRef<HTMLElement | null>(null)
+  const found = images.findIndex((image) => image.id === opened)
+  const selected = found < 0 ? null : found
+  if (opened !== null && selected === null) setOpened(null)
+  // More of the grid is brought in from the viewer too, under it.
+  const nearEnd = selected !== null && images.length - selected <= VIEWER_AHEAD
+  useEffect(() => {
+    if (nearEnd) void loadMore()
+    // Again for each one gone to, and for each page that comes with no media.
+  }, [nearEnd, selected, loadMore])
 
   return (
     <div className="space-y-2">
@@ -359,13 +405,29 @@ export function MediaGrid({ account, token }: { account: mastodon.v1.Account; to
       {feed.items === null && !feed.error && <GridSkeleton count={9} className="grid-cols-3 gap-1" />}
       {tiles.length > 0 && (
         <ul className="grid grid-cols-3 gap-1" aria-label={t({ id: 'account.media', defaultMessage: 'Media' })}>
-          {tiles.map(({ status, media }) => (
-            <li key={`${status.id}:${media.id}`}>
-              <MediaTile status={status} media={media} />
+          {tiles.map(({ key, status, media }) => (
+            <li key={key}>
+              <MediaTile
+                status={status}
+                media={media}
+                onOpen={viewable.has(key)
+                  ? (tile) => {
+                      returnFocus.current = tile
+                      setOpened(key)
+                    }
+                  : undefined}
+              />
             </li>
           ))}
         </ul>
       )}
+      <ImageViewer
+        images={images}
+        selected={selected}
+        onSelect={(index) => setOpened(images[index]?.id ?? null)}
+        onClose={() => setOpened(null)}
+        returnFocus={returnFocus}
+      />
       {feed.items?.length === 0 && <EmptyNote>{t({ id: 'eunha.profile_tabs.no_media_yet', defaultMessage: 'No media yet.' })}</EmptyNote>}
       <InfiniteScroll
         onLoadMore={feed.loadMore}
@@ -381,9 +443,12 @@ export function MediaGrid({ account, token }: { account: mastodon.v1.Account; to
 function MediaTile({
   status,
   media,
+  onOpen,
 }: {
   status: mastodon.v1.Status
   media: mastodon.v1.MediaAttachment
+  // Shows it in the viewer; without one the tile leads to its post.
+  onOpen?: (tile: HTMLElement) => void
 }) {
   // A sensitive post's media stays behind its blurhash here too, as the
   // gallery hides it until opened.
@@ -393,6 +458,12 @@ function MediaTile({
   return (
     <Link
       to={`/@${status.account.acct}/${status.id}`}
+      aria-haspopup={onOpen ? 'dialog' : undefined}
+      onClick={(event) => {
+        if (!onOpen || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        onOpen(event.currentTarget)
+      }}
       className="bg-muted relative block aspect-square overflow-hidden rounded-md"
       aria-label={media.description || (hidden ? t({ id: 'eunha.profile_tabs.sensitive_media', defaultMessage: 'Sensitive media' }) : t({ id: 'account.media', defaultMessage: 'Media' }))}
     >
