@@ -130,3 +130,26 @@ test("the account's palette replaces the site's, and choosing one saves it", asy
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'amber')
   await expect.poll(() => patches).toEqual([{ theme_color: 'amber' }])
 })
+
+// The notifications page, beside this one, saves to the same preferences.
+for (const [locale, title, hint] of [
+  ['en-US', 'Galaxy', 'Normally, e-mail notifications are not sent while you are actively using Galaxy.'],
+  ['ko-KR', '나루 소셜', '기본적으로 나루 소셜을 활발히 사용하는 동안에는 이메일 알림을 보내지 않습니다.'],
+  ['ko-KR', '은하', '기본적으로 은하를 활발히 사용하는 동안에는 이메일 알림을 보내지 않습니다.'],
+]) {
+  test.describe(`emails on ${title}, ${locale}`, () => {
+    test.use({ locale })
+
+    test('the hint about when they are sent names the server', async ({ page }) => {
+      await signedIn(page)
+      await page.route('**/api/eunha/v1/preferences/time_zones', (r) =>
+        r.fulfill({ json: [{ value: 'Etc/UTC', label: '(GMT+00:00) UTC' }] }),
+      )
+      await page.route('**/api/v2/instance', (r) =>
+        r.fulfill({ json: { domain: 'example.com', title, registrations: { enabled: false }, configuration: {} } }),
+      )
+      await page.goto('/settings/preferences/notifications')
+      await expect(page.getByText(hint, { exact: true })).toBeVisible()
+    })
+  })
+}

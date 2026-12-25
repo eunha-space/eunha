@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
+import { useInstanceName } from '../hooks/use-instance-name.ts'
 import {
   getPreferences,
   getTimeZones,
@@ -19,6 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select.tsx'
 import { SectionSkeleton } from '@/components/skeletons.tsx'
+import { fitParticles } from '@/lib/particles.ts'
 import { t } from '@/i18n.tsx'
 import type { MessageDescriptor } from 'react-intl'
 import { defineMessage } from 'react-intl'
@@ -46,6 +48,7 @@ const NOTIFICATION_EMAILS: [string, MessageDescriptor][] = [
  * (`users.time_zone`), which the times in those mails are written in.
  */
 export function MailPreferences({ token }: { token: string }) {
+  const name = useInstanceName()
   const [prefs, setPrefs] = useState<Preferences | null>(null)
   const [zones, setZones] = useState<TimeZoneChoice[]>([])
   const [failed, setFailed] = useState(false)
@@ -103,7 +106,7 @@ export function MailPreferences({ token }: { token: string }) {
           {t({ id: 'mastodon.simple_form.labels.defaults.setting_always_send_emails', defaultMessage: 'Always send e-mail notifications' })}
         </Label>
         <p className="text-muted-foreground pl-10 text-xs">
-          {t({ id: 'eunha.mail_preferences.always_send_hint', defaultMessage: 'Normally, e-mail notifications are not sent while you are actively using Eunha.' })}
+          {fitParticles(t({ id: 'eunha.mail_preferences.always_send_hint', defaultMessage: 'Normally, e-mail notifications are not sent while you are actively using {name}.' }, { name: name ?? location.hostname }))}
         </p>
       </div>
       <h3 className="text-sm font-semibold">{t({ id: 'mastodon.simple_form.labels.user.time_zone', defaultMessage: 'Time zone' })}</h3>

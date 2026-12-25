@@ -1177,7 +1177,7 @@
   "eunha.lists.show_replies_to": "답글 표시 대상",
   "eunha.lists.view_timeline": "타임라인 보기",
   "eunha.lists.you_haven_t_created_any_lists": "아직 만든 리스트가 없습니다.",
-  "eunha.mail_preferences.always_send_hint": "기본적으로 Eunha를 활발히 사용하는 동안에는 이메일 알림을 보내지 않습니다.",
+  "eunha.mail_preferences.always_send_hint": "기본적으로 {name}을(를) 활발히 사용하는 동안에는 이메일 알림을 보내지 않습니다.",
   "eunha.mail_preferences.could_not_save_the_setting": "설정을 저장하지 못했습니다",
   "eunha.mail_preferences.email_me_when": "이럴 때 이메일 받기",
   "eunha.mail_preferences.times_in_the_emails_you_receive": "받는 이메일의 시각은 이 시간대로 적힙니다.",

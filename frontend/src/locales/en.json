@@ -1294,7 +1294,7 @@
   "eunha.lists.show_replies_to": "Show replies to",
   "eunha.lists.view_timeline": "View timeline",
   "eunha.lists.you_haven_t_created_any_lists": "You haven’t created any lists.",
-  "eunha.mail_preferences.always_send_hint": "Normally, e-mail notifications are not sent while you are actively using Eunha.",
+  "eunha.mail_preferences.always_send_hint": "Normally, e-mail notifications are not sent while you are actively using {name}.",
   "eunha.mail_preferences.could_not_save_the_setting": "Could not save the setting",
   "eunha.mail_preferences.email_me_when": "Email me when",
   "eunha.mail_preferences.times_in_the_emails_you_receive": "Times in the emails you receive are written in this zone.",
