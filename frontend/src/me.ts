@@ -1,7 +1,7 @@
 // Caches the signed-in account so UI can synchronously render current-user
 // affordances without a request per component mount.
 import { MastoHttpError } from 'masto'
-import { forgetToken, getToken } from './auth.ts'
+import { forgetToken, getActiveAccountId, getSavedAccounts, getToken, updateSavedAccount } from './auth.ts'
 import { getCurrentAccount } from './api.ts'
 import { sharedRequest } from './lib/shared-request.ts'
 import type { mastodon } from './masto.ts'
@@ -105,6 +105,30 @@ export function isProtected(me: { source: object }): boolean {
 // composer; see lib/shared-request.ts.
 const meRequest = sharedRequest<Awaited<ReturnType<typeof getCurrentAccount>>>(30_000)
 
+// Sent when the signed-in account is not as it was last shown: a new name or
+// picture, say. Whatever draws it draws it again.
+export const ME_CHANGED = 'eunha:me-changed'
+
+function asMeAccount(me: Awaited<ReturnType<typeof getCurrentAccount>>): MeAccount {
+  return {
+    id: me.id,
+    acct: me.acct,
+    defaultVisibility: me.source.privacy ?? 'public',
+    defaultSensitive: me.source.sensitive ?? false,
+    protected: isProtected(me),
+    displayName: me.displayName || me.username,
+    avatar: me.avatar,
+    avatarStatic: me.avatarStatic,
+    emojis: me.emojis,
+    // masto.js does not model `role` on the credential account.
+    permissions: Number(
+      (me as unknown as { role?: { permissions?: string } }).role?.permissions ?? 0,
+    ),
+    followingCount: me.followingCount,
+    followersCount: me.followersCount,
+  }
+}
+
 /** The signed-in account, as `verify_credentials` last said. `fresh` asks
  *  the server again, after a change to the account. */
 export async function loadMe(token: string, fresh = false): Promise<MeAccount | null> {
@@ -112,31 +136,37 @@ export async function loadMe(token: string, fresh = false): Promise<MeAccount | 
     const me = await meRequest.get(token, () => getCurrentAccount(token), fresh)
     if (getToken() !== token) return null
     cachedId = me.id
-    cachedAccount = {
-      id: me.id,
-      acct: me.acct,
-      defaultVisibility: me.source.privacy ?? 'public',
-      defaultSensitive: me.source.sensitive ?? false,
-      protected: isProtected(me),
-      displayName: me.displayName || me.username,
-      avatar: me.avatar,
-      avatarStatic: me.avatarStatic,
-      emojis: me.emojis,
-      // masto.js does not model `role` on the credential account.
-      permissions: Number(
-        (me as unknown as { role?: { permissions?: string } }).role?.permissions ?? 0,
-      ),
-      followingCount: me.followingCount,
-      followersCount: me.followersCount,
-    }
+    const before = JSON.stringify(cachedAccount)
+    cachedAccount = asMeAccount(me)
+    const now = JSON.stringify(cachedAccount)
     localStorage.setItem(ID_KEY, me.id)
-    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(cachedAccount))
+    localStorage.setItem(ACCOUNT_KEY, now)
+    updateSavedAccount(token, cachedAccount)
+    if (now !== before) window.dispatchEvent(new Event(ME_CHANGED))
     return cachedAccount
   } catch (e) {
     // A token the server refuses is one it will keep refusing.
     if (e instanceof MastoHttpError && e.statusCode === 401) forgetToken(token)
     // Otherwise ignore: controls just won't render until known.
     return cachedAccount
+  }
+}
+
+let othersAskedAt = -Infinity
+
+/**
+ * Asks for the switcher's other accounts, for a name or a picture changed
+ * elsewhere, at most once a minute. One that cannot be had stays as it was.
+ */
+export function refreshOtherAccounts(): void {
+  if (Date.now() - othersAskedAt < 60_000) return
+  othersAskedAt = Date.now()
+  const active = getActiveAccountId()
+  for (const { account, token } of getSavedAccounts()) {
+    if (account.id === active) continue
+    getCurrentAccount(token)
+      .then((me) => updateSavedAccount(token, asMeAccount(me)))
+      .catch(() => {})
   }
 }
 

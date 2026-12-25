@@ -290,9 +290,8 @@ there is this server's, with the one in use first and ticked. While another of
 them has unread notifications, the avatar that opens them has a dot, and so does
 the one in the phone's top bar; the list has each account's count beside it
 (see *Multiple accounts in the web client* in [Accounts](accounts.md)). The menu
-then
-offers the profile, Settings and Install app, which the drawer has among its
-rows.
+then offers the profile, Settings and Install app, which the drawer has among
+its rows.
 
 The theme switch (Light, Dark, System) and the language button, which names
 the language the interface is in, stand at the foot of the sidebar, above

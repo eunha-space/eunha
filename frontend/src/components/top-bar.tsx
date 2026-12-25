@@ -38,7 +38,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
 import { directoryHasPeople, sidebarLinks, trendsEnabled } from '@/lib/server-meta.ts'
 import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, logoutAll, switchAccount } from '../auth.ts'
-import { clearMe, getMeAccount, loadMe, type MeAccount } from '../me.ts'
+import { clearMe, getMeAccount, loadMe, ME_CHANGED, refreshOtherAccounts, type MeAccount } from '../me.ts'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
 import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import {
@@ -69,6 +69,7 @@ import { useHasScheduled } from '../hooks/use-has-scheduled.ts'
 import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
 import { useUnreadNotifications } from '../hooks/use-unread-notifications.ts'
 import { refreshOtherUnread, useHasOtherUnread, useOtherUnread } from '../hooks/use-other-unread.ts'
+import { useSavedAccounts } from '../hooks/use-saved-accounts.ts'
 import { useFeedShortcuts, type FeedShortcuts } from '../hooks/use-feed-shortcuts.ts'
 import {
   Sidebar,
@@ -665,12 +666,19 @@ function CurrentAccount({ account, className }: { account: MeAccount; className?
   )
 }
 
+// Whenever the accounts are opened: what each has unread, and its name and
+// picture as they are now.
+function refreshSwitcher() {
+  refreshOtherUnread()
+  refreshOtherAccounts()
+}
+
 // The other accounts saved in this browser, to switch to, under the one in
 // use.
 function OtherAccounts({ current }: { current: string }) {
   const intl = useIntl()
   const unread = useOtherUnread()
-  const others = getSavedAccounts().filter((saved) => saved.account.id !== current)
+  const others = useSavedAccounts().filter((saved) => saved.account.id !== current)
   if (others.length === 0) return null
   return (
     <DropdownMenuGroup aria-label={intl.formatMessage(messages.switchAccount)}>
@@ -774,7 +782,7 @@ function AccountCard({
       open={menuOpen}
       onOpenChange={(open) => {
         setMenuOpen(open)
-        if (open) refreshOtherUnread()
+        if (open) refreshSwitcher()
       }}
     >
       <DropdownMenuTrigger
@@ -906,7 +914,7 @@ function DrawerAccounts({
     ref.current?.scrollIntoView({ block: 'nearest' })
   }, [])
   const unread = useOtherUnread()
-  const others = getSavedAccounts().filter((saved) => saved.account.id !== account.id)
+  const others = useSavedAccounts().filter((saved) => saved.account.id !== account.id)
   return (
     <div ref={ref} role="group" aria-label={t(messages.accountMenu)} className="bg-muted/50 border-b">
       <SidebarGroup className="py-1">
@@ -1200,7 +1208,7 @@ function MobileDrawer({
   useEffect(() => {
     if (openMobile) {
       carriedDrawer = false
-      refreshOtherUnread()
+      refreshSwitcher()
     } else setAccountsOpen(false)
   }, [openMobile])
   const openRef = useRef(openMobile)
@@ -1683,8 +1691,12 @@ export function TopBar({ title, tabs, compose = true }: { title?: string; tabs?:
         if (!cancelled) setAccount(null)
       })
 
+    // The page stays where it is when the member's own profile is edited.
+    const changed = () => setAccount(getMeAccount())
+    window.addEventListener(ME_CHANGED, changed)
     return () => {
       cancelled = true
+      window.removeEventListener(ME_CHANGED, changed)
     }
   }, [token])
 

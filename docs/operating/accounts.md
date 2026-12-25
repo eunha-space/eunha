@@ -366,6 +366,11 @@ previous account's cached profile, open composer and streaming connections.
 Other tabs on the same origin follow the switch. Theme and layout preferences
 remain shared.
 
+Each account's name and picture are saved with its token, so that the list is
+there at once. The current account's are saved again whenever the web client
+loads the account, editing its profile included, and the others' are asked for
+when the accounts are opened, at most once a minute.
+
 While another account in the switcher has unread notifications, a dot on the
 avatar that opens the accounts says so, and each account in the list has its
 own count, as Notifications has the current account's. The web client asks for

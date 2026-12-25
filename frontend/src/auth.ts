@@ -25,9 +25,16 @@ export interface SavedAccount {
   account: MeAccount
 }
 
+// Sent when a saved account's name or picture has changed.
+export const ACCOUNTS_CHANGED = 'eunha:accounts-changed'
+
 export function getSavedAccounts(): SavedAccount[] {
+  return parseAccounts(localStorage.getItem(ACCOUNTS_KEY))
+}
+
+function parseAccounts(raw: string | null): SavedAccount[] {
   try {
-    const entries: unknown = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) ?? '[]')
+    const entries: unknown = JSON.parse(raw ?? '[]')
     if (!Array.isArray(entries)) return []
     return entries.filter((entry): entry is SavedAccount =>
       typeof entry?.token === 'string' && typeof entry?.account?.id === 'string' &&
@@ -41,6 +48,23 @@ export function getSavedAccounts(): SavedAccount[] {
 export function rememberAccount(token: string, account: MeAccount) {
   const others = getSavedAccounts().filter((entry) => entry.account.id !== account.id)
   localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([...others, { token, account }]))
+}
+
+/**
+ * Keeps what the switcher shows of a saved account as the server last gave
+ * it: signing in saved it as it was then, and its name and picture change.
+ */
+export function updateSavedAccount(token: string, account: MeAccount) {
+  const saved = getSavedAccounts()
+  const entry = saved.find((entry) => entry.token === token && entry.account.id === account.id)
+  if (!entry) return
+  const { id, acct, displayName, avatar, avatarStatic, emojis, defaultVisibility } = account
+  const updated = { id, acct, displayName, avatar, avatarStatic, emojis, defaultVisibility }
+  if (JSON.stringify(entry.account) === JSON.stringify(updated)) return
+  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(
+    saved.map((other) => (other === entry ? { token, account: updated } : other)),
+  ))
+  window.dispatchEvent(new Event(ACCOUNTS_CHANGED))
 }
 
 /**
@@ -87,7 +111,15 @@ export function switchAccount(id: string) {
 
 // All tabs share the active token. Reset mounted user state when another tab
 // switches or signs out, including its streaming connections and drafts.
+// An account's new name or picture is no reason to: only the switcher shows it.
+const signIns = (raw: string | null) =>
+  JSON.stringify(parseAccounts(raw).map(({ account, token }) => [account.id, token]))
+
 window.addEventListener('storage', (event) => {
+  if (event.key === ACCOUNTS_KEY && signIns(event.oldValue) === signIns(event.newValue)) {
+    window.dispatchEvent(new Event(ACCOUNTS_CHANGED))
+    return
+  }
   if (event.key === ACTIVE_ACCOUNT_KEY || event.key === ACCOUNTS_KEY || event.key === null) {
     clearMe()
     window.location.assign('/')

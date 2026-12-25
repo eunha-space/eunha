@@ -222,3 +222,43 @@ test.describe('unread notifications on another account', () => {
     })
   })
 })
+
+test('a changed profile picture reaches the switcher, and leaves other tabs where they are', async ({ context }) => {
+  const old = '/avatars/old.svg'
+  await context.addInitScript((accounts) => {
+    if (localStorage.getItem('eunha:accounts')) return
+    localStorage.setItem('eunha:active-account', '1')
+    localStorage.setItem('eunha:accounts', JSON.stringify(accounts))
+  }, [alice, bob].map((account) => ({ token: `${account.acct}-token`, account: { ...account, avatar: old, avatarStatic: old } })))
+  const pictures: Record<string, string> = { alice: old, bob: old }
+  await context.route('**/avatars/*.svg', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>' }))
+  await context.route('**/api/v1/timelines/**', (route) => route.fulfill({ json: [] }))
+  await context.route('**/api/v1/accounts/verify_credentials', (route) => {
+    const account = route.request().headers().authorization === 'Bearer bob-token' ? bob : alice
+    const picture = pictures[account.acct]
+    return route.fulfill({ json: {
+      ...account, username: account.acct, display_name: account.displayName,
+      avatar: picture, avatar_static: picture, source: { privacy: 'public' },
+    } })
+  })
+
+  const other = await context.newPage()
+  await other.goto('/about')
+  await expect(other.locator('.account-card img')).toHaveAttribute('src', old)
+
+  pictures.alice = '/avatars/alice.svg'
+  pictures.bob = '/avatars/bob.svg'
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(page.locator('.account-card img')).toHaveAttribute('src', '/avatars/alice.svg')
+  // The other account's is asked for when the accounts are opened.
+  await page.getByRole('button', { name: 'Account menu' }).click()
+  await expect(page.getByRole('menuitem', { name: /@bob/ }).locator('img')).toHaveAttribute('src', '/avatars/bob.svg')
+
+  // Switched away from, the account edited here keeps its new picture.
+  const saved = () => page.evaluate(() =>
+    (JSON.parse(localStorage.getItem('eunha:accounts') ?? '[]') as { account: { avatar: string } }[]).map(({ account }) => account.avatar))
+  expect(await saved()).toEqual(['/avatars/alice.svg', '/avatars/bob.svg'])
+  await expect(other).toHaveURL(/\/about$/)
+})
