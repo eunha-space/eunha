@@ -556,7 +556,7 @@ test('the administration opens on the dashboard, with every section beside it', 
   await page.route('**/api/v1/admin/retention', (r) => r.fulfill({ json: [] }))
   await page.route(/\/api\/v1\/admin\/action_logs(\?.*)?$/, (r) => r.fulfill({ json: [] }))
   await page.route('**/api/v2/instance', (r) =>
-    r.fulfill({ json: { domain: 'example.com', title: 'Galaxy', configuration: {} } }),
+    r.fulfill({ json: { domain: 'example.com', title: 'Galaxy', registrations: { enabled: false }, configuration: {} } }),
   )
   await page.goto('/admin')
 
@@ -754,7 +754,7 @@ test.describe('in Korean', () => {
       await signIn(page, ADMINISTRATOR)
       await page.route('**/api/v1/admin/**', (r) => r.fulfill({ json: [] }))
       await page.route('**/api/v2/instance', (r) =>
-        r.fulfill({ json: { domain: 'example.com', title, configuration: {} } }),
+        r.fulfill({ json: { domain: 'example.com', title, registrations: { enabled: false }, configuration: {} } }),
       )
       await page.goto('/admin/reports')
       await expect(page.getByRole('link', { name: back, exact: true })).toHaveAttribute('href', '/')
