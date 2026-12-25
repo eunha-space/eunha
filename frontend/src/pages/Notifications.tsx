@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { AccountLink } from '@/components/account-hover-card.tsx'
 import {
@@ -20,7 +20,14 @@ import { getToken } from '../auth.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStreamingSubscription } from '../hooks/use-streaming-subscription.ts'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader, PageTabs } from '@/components/page-header.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
+import { tabsFloor } from '@/components/profile-tabs.tsx'
+import { RefreshBar } from '@/components/refresh-bar.tsx'
+import { TimelinePager } from '@/components/timeline-pager.tsx'
+import { useSwitchMotion } from '@/components/timeline-tabs.tsx'
+import { isIos } from '@/lib/install.ts'
+import { refreshPage, useRefreshEdge } from '@/lib/refresh.ts'
+import { noteVisit, PeekContext, takeUp, type Arrival } from '@/lib/resume.ts'
 import { PushPrompt } from '@/components/push-prompt.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
@@ -346,6 +353,8 @@ export function NotificationsFeed({ mentions = false }: { mentions?: boolean }) 
     'notifications',
   )
   const { mutate, peek, reload } = feed
+  // Brought in beside the other tab by a finger, it may yet go back unread.
+  const peeking = useContext(PeekContext) !== null
   const latest = useRef(feed)
   latest.current = feed
 
@@ -357,7 +366,7 @@ export function NotificationsFeed({ mentions = false }: { mentions?: boolean }) 
   const newestId = feed.items?.[0]?.id
   const markedRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!token || !newestId || mentions) return
+    if (!token || !newestId || mentions || peeking) return
     const mark = () => {
       // One that comes in while the page is out of sight is read on coming
       // back to it.
@@ -371,7 +380,7 @@ export function NotificationsFeed({ mentions = false }: { mentions?: boolean }) 
     mark()
     document.addEventListener('visibilitychange', mark)
     return () => document.removeEventListener('visibilitychange', mark)
-  }, [token, newestId, mentions])
+  }, [token, newestId, mentions, peeking])
   const handleReply = useCallback(
     (status: mastodon.v1.Status) => openCompose({ replyTo: status }),
     [openCompose],
@@ -456,7 +465,7 @@ export function NotificationsFeed({ mentions = false }: { mentions?: boolean }) 
   )
 
   useStreamingSubscription({
-    enabled: !!token,
+    enabled: !!token && !peeking,
     token: token ?? undefined,
     subscribe: subscribeNotifications,
     onEvent: handleStreamingEvent,
@@ -521,36 +530,100 @@ export function NotificationRequestsButton() {
   )
 }
 
-const tab =
-  'border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground no-underline hover:text-foreground'
-const cls = ({ isActive }: { isActive: boolean }) =>
-  cn(tab, isActive && 'border-primary text-foreground')
+// The tabs, and the page of each.
+const ALL = '/notifications'
+const MENTIONED = '/notifications/mentions'
+const PATHS = [ALL, MENTIONED]
 
-export default function Notifications({ mentions = false }: { mentions?: boolean }) {
-  const token = getToken()
+/**
+ * All and Mentions, which go from one to the other as a profile's tabs do
+ * (`ProfileTabs`): each is taken up where it was left, in the place of the one
+ * before it in the history, and on a phone a finger brings in the one beside
+ * it (`TimelinePager`). The one already open is fetched again. The row stays
+ * at the top as the page scrolls. `mark` is set to what is right above it, for
+ * `tabsFloor`.
+ */
+function NotificationTabs({ mark }: { mark: RefObject<HTMLDivElement | null> }) {
+  useRefreshEdge()
+  const { pathname, key } = useLocation()
+  const navigate = useNavigate()
+  useLayoutEffect(() => noteVisit(pathname, key), [pathname, key])
+  const nav = useSwitchMotion(PATHS, pathname)
+  const labels: Record<string, string> = {
+    [ALL]: t({ id: 'notifications.filter.all', defaultMessage: 'All' }),
+    [MENTIONED]: t({ id: 'notifications.filter.mentions', defaultMessage: 'Mentions' }),
+  }
+  const go = (event: MouseEvent, to: string) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    const floor = tabsFloor(mark.current)
+    if (to === pathname) refreshPage(floor)
+    else navigate(to, { replace: true, state: takeUp(to, floor) satisfies Arrival })
+  }
   return (
     <>
-      <div className="page-frame">
-        <TopBar />
-        <PageHeader title={t({ id: 'column.notifications', defaultMessage: 'Notifications' })} rule={!token}>
-          <NotificationRequestsButton />
-        </PageHeader>
-        {token && (
-          <PageTabs>
-            <NavLink to="/notifications" end className={cls}>
-              {t({ id: 'notifications.filter.all', defaultMessage: 'All' })}
-            </NavLink>
-            <NavLink to="/notifications/mentions" className={cls}>
-              {t({ id: 'notifications.filter.mentions', defaultMessage: 'Mentions' })}
-            </NavLink>
-          </PageTabs>
-        )}
-        <div>
-          {token && <PushPrompt key={token} token={token} />}
-          {/* A list of its own for each, so neither shows the other's while it loads. */}
-          <NotificationsFeed key={mentions ? 'mentions' : 'all'} mentions={mentions} />
-        </div>
-      </div>
+      <div ref={mark} />
+      <nav
+        ref={nav}
+        data-slot="timeline-tabs"
+        aria-label={t({ id: 'column.notifications', defaultMessage: 'Notifications' })}
+        className="notification-tabs frame-bleed flex gap-1 border-b px-3"
+      >
+        {PATHS.map((path) => (
+          <Link
+            key={path}
+            to={path}
+            replace
+            onClick={(event) => go(event, path)}
+            aria-current={path === pathname ? 'page' : undefined}
+            className={cn(
+              'hover:text-foreground text-sm font-medium no-underline',
+              path === pathname ? 'text-foreground' : 'text-muted-foreground',
+            )}
+          >
+            <span data-slot="timeline-label" className="relative -mb-px block px-3 pt-2.5 pb-3">
+              {labels[path]}
+              {path === pathname && (
+                <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 h-0.5" />
+              )}
+            </span>
+          </Link>
+        ))}
+        <RefreshBar at="edge" />
+      </nav>
     </>
+  )
+}
+
+const drawFeed = (path: string) => <NotificationsFeed mentions={path === MENTIONED} />
+
+// One page for both tabs, so that on iPhone and iPad the row they are swiped
+// along stays the same element as the page goes from one to the other (`Home`).
+export default function Notifications() {
+  const token = getToken()
+  const { pathname } = useLocation()
+  const mark = useRef<HTMLDivElement>(null)
+  const floor = useCallback(() => tabsFloor(mark.current), [])
+  return (
+    <div className="page-frame">
+      <TopBar />
+      <PageHeader title={t({ id: 'column.notifications', defaultMessage: 'Notifications' })} rule={!token}>
+        <NotificationRequestsButton />
+      </PageHeader>
+      {token ? (
+        <>
+          {/* Over the tabs, so that it stays as they go from one to the other. */}
+          <PushPrompt key={token} token={token} />
+          <NotificationTabs mark={mark} />
+          {/* Keyed, so that neither shows the other's while it loads. The row
+              on iPhone and iPad does so itself. */}
+          <TimelinePager key={isIos() ? 'row' : pathname} paths={PATHS} draw={drawFeed} floor={floor}>
+            {drawFeed(pathname)}
+          </TimelinePager>
+        </>
+      ) : (
+        <NotificationsFeed />
+      )}
+    </div>
   )
 }

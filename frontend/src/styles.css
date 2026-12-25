@@ -1036,6 +1036,27 @@ html:has(.profile-tabs) {
   scroll-margin-top: -6.25rem;
 }
 
+/* So do All and Mentions on Notifications (`NotificationTabs`), at the top of
+   the window or under the phone's top bar, as nothing else stays there. */
+.page-frame:has(> .notification-tabs) {
+  --profile-bars: 2.75rem;
+}
+
+.notification-tabs {
+  position: sticky;
+  top: var(--mobile-header-height, 0px);
+  z-index: 19;
+  background: var(--background);
+}
+
+html:has(.notification-tabs) {
+  scroll-padding-top: calc(var(--mobile-header-height, 0px) + 3.25rem);
+}
+
+.notification-tabs a {
+  scroll-margin-top: -3.25rem;
+}
+
 /* The timelines' tabs start at the very top of the column, as its first row,
    rather than under the frame's top padding, which left a strip of empty
    column above Following, This server and Other servers. On a phone they sit

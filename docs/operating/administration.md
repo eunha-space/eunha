@@ -317,7 +317,9 @@ that it notifies you no more. It shows Mastodon's grouped notifications the same
 way the server would group them: favourites and boosts of one post, follows, and
 sign-ups that arrive within twelve hours of each other read as one entry, even
 with other notifications between them. A tab beside all of them has only
-mentions, replies and quotes, and looking at it leaves the others unread.
+mentions, replies and quotes, and looking at it leaves the others unread. The two
+tabs stay at the top as the list scrolls, and on a phone a finger goes between
+them as between the timelines.
 
 The last button under a post opens the phone's share window with the post's
 link, or copies the link on a computer. A direct message has none. One picture
