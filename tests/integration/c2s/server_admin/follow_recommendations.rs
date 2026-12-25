@@ -226,6 +226,8 @@ async fn test_suppressed_from_every_source() {
     let sources = |found: &[Value], account: i64| {
         find(found, &account.to_string()).map(|s| s["sources"].clone())
     };
+    let carol_id = carol.to_string();
+    let carol_id = carol_id.as_str();
     let listed = |query: &'static str| {
         let request = ctx.api.get(query, Some(&ctx.alice_token));
         async move {
@@ -234,7 +236,7 @@ async fn test_suppressed_from_every_source() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|a| a["id"] == carol.to_string())
+                .any(|a| a["id"] == carol_id)
         }
     };
     const DIRECTORY: &str = "/api/v1/directory?local=true";
