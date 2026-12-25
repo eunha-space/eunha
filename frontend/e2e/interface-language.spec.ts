@@ -48,7 +48,7 @@ test('signed in, the rail keeps the theme and language in sight and saves the la
   await page.getByRole('menuitemradio', { name: '한국어' }).click()
 
   await expect(rail.getByRole('link', { name: '홈' })).toBeVisible()
-  await expect(rail.getByRole('link', { name: '북마크' })).toBeVisible()
+  await expect(rail.getByRole('link', { name: '보관함' })).toBeVisible()
   await expect(rail.getByRole('button', { name: '새 게시물' })).toBeVisible()
   await expect(rail.getByRole('button', { name: '언어' })).toHaveText('한국어')
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko')

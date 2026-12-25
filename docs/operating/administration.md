@@ -208,19 +208,20 @@ already shows the rest; the API is unchanged.
 
 Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved and
 the member's Profile, then the **New post** button, so that a long list of feeds
-never scrolls it away. This server and Other servers have no rows of their own, being tabs over the timeline Home opens, and Home stays marked
-while either is open. Under them, **Feeds** lists each of the member's lists
-and followed hashtags by name, at every window size, and is left out for a
-member who has neither; the open feed's row is square where the places above
-have a pill. Search is a round button beside the server's name. No rules divide
-the sidebar and there is no More menu: its parts are told apart by space. What
-is the server's rather than the member's, About, Invite people while there are
-invites to give and Administration for staff, is in the account menu that the
-card at the foot opens, under Settings and Install app. **Lists** and
-**Hashtags**, the pages that manage the feeds, are under Feeds in Settings, for
-a member who has none yet too. A window too short for all of it scrolls the
-sidebar, with the theme, the language and the account kept at its foot. Signed
-out, it lists This server, Other servers, Explore and About.
+never scrolls it away. This server and Other servers have no rows of their own,
+being tabs over the timeline Home opens, and Home stays marked while either is
+open. Under them, **Feeds** lists each of the member's lists and followed
+hashtags by name, at every window size, and is left out for a member who has
+neither; the open feed's row is square where the places above have a pill.
+Search is a round button beside the server's name. No rules divide the sidebar
+and there is no More menu: its parts are told apart by space. What is the
+server's rather than the member's, About, Invite people while there are invites
+to give and Administration for staff, is in the account menu that the card at
+the foot opens, under Settings and Install app. **Lists** and **Hashtags**, the
+pages that manage the feeds, are under Feeds in Settings, for a member who has
+none yet too. A window too short for all of it scrolls the sidebar, with the
+theme, the language and the account kept at its foot. Signed out, it lists This
+server, Other servers, Explore and About.
 
 On a phone the top bar has the member's avatar on the left, which opens the
 navigation drawer, and the instance's icon (`site_uploads`‘ `app_icon`, else

@@ -1053,6 +1053,12 @@ html:has(.profile-tabs) {
   --profile-bars: 2.75rem;
 }
 
+/* As tall as that on a wide screen too, or going to a short tab would take the
+   page back to its top, and the other tab would not be where it was left. */
+.page-frame:has(> .heading-tabs) > :is(.timeline-pager, .timeline-scroller) {
+  min-height: calc(100vh - var(--mobile-header-height, 0px) - var(--profile-bars));
+}
+
 .heading-tabs {
   position: sticky;
   top: var(--mobile-header-height, 0px);
