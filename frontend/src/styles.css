@@ -1046,24 +1046,25 @@ html:has(.profile-tabs) {
   scroll-margin-top: -6.25rem;
 }
 
-/* So do All and Mentions on Notifications (`NotificationTabs`), at the top of
-   the window or under the phone's top bar, as nothing else stays there. */
-.page-frame:has(> .notification-tabs) {
+/* So do the tabs under a page's heading (`HeadingTabs`: Notifications, Saved),
+   at the top of the window or under the phone's top bar, as nothing else stays
+   there. */
+.page-frame:has(> .heading-tabs) {
   --profile-bars: 2.75rem;
 }
 
-.notification-tabs {
+.heading-tabs {
   position: sticky;
   top: var(--mobile-header-height, 0px);
   z-index: 19;
   background: var(--background);
 }
 
-html:has(.notification-tabs) {
+html:has(.heading-tabs) {
   scroll-padding-top: calc(var(--mobile-header-height, 0px) + 3.25rem);
 }
 
-.notification-tabs a {
+.heading-tabs a {
   scroll-margin-top: -3.25rem;
 }
 

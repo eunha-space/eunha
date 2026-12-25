@@ -4185,6 +4185,22 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "saved-page"
+kind = "behaviour"
+summary = "Bookmarks and Likes are the two tabs of one page, Saved"
+mastodon = "The web client has a page and a navigation row for each."
+eunha = """
+The navigation has one row, Saved (보관함), which opens on Bookmarks with Likes \
+in the tab beside it, switched between as the timelines are. Each tab keeps \
+Mastodon's address, `/bookmarks` and `/favourites`, and the API is unchanged."""
+why = """
+Both are lists of posts a member kept, looked at now and then, and two rows \
+for them take the room of places people go every day."""
+evidence = "frontend/e2e/saved.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "hide-button-only-on-covered-media"
 kind = "behaviour"
 summary = "Only media with a reason to be covered has a Hide button in the web client"

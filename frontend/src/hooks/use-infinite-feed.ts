@@ -5,11 +5,22 @@ import { useRefreshFetch } from '@/lib/refresh.ts'
 import { PeekContext, resumedEntry } from '@/lib/resume.ts'
 import { errorMessage } from '@/lib/utils.ts'
 
-const savedFeeds = new Map<string, { items: { id: string }[]; done: boolean }>()
+/**
+ * A page whose next one is not asked for by its last item's id, as for lists
+ * ordered by when something was done to a post: `next` is the `max_id` that
+ * the server gave for it, or null where there is none.
+ */
+export type CursorPage<T> = { items: T[]; next: string | null }
+
+// `next` is left out where the last item's id is the cursor.
+type Page<T> = { items: T[]; next?: string | null }
+const toPage = <T,>(page: T[] | CursorPage<T>): Page<T> => (Array.isArray(page) ? { items: page } : page)
+
+const savedFeeds = new Map<string, Page<{ id: string }> & { done: boolean }>()
 
 // The first page of each feed a finger brought in, on its way or here. The
 // page that takes over from the feed waits for it rather than asking again.
-const broughtIn = new Map<string, Promise<{ id: string }[]>>()
+const broughtIn = new Map<string, Promise<Page<{ id: string }>>>()
 
 /**
  * The newest page each feed showed last, whatever history entry showed it.
@@ -24,11 +35,12 @@ const RECENT_ITEMS = 40
 
 /**
  * Cursor-paginated feed backed by Mastodon's `max_id` pagination. `fetchPage`
- * returns one page; passing the last item's id fetches older items. The feed
- * resets and reloads whenever `deps` change.
+ * returns one page; passing the last item's id, or the `next` the page before
+ * came with (`CursorPage`), fetches older items. The feed resets and reloads
+ * whenever `deps` change.
  */
 export function useInfiniteFeed<T extends { id: string }>(
-  fetchPage: (maxId?: string) => Promise<T[]>,
+  fetchPage: (maxId?: string) => Promise<T[] | CursorPage<T>>,
   deps: DependencyList,
   restorationId?: string,
 ) {
@@ -60,8 +72,10 @@ export function useInfiniteFeed<T extends { id: string }>(
   // `InfiniteScroll`.
   const [landed, setLanded] = useState(0)
 
-  const fetchRef = useRef(fetchPage)
-  fetchRef.current = fetchPage
+  const fetchRef = useRef<(maxId?: string) => Promise<Page<T>>>(null!)
+  fetchRef.current = (maxId) => fetchPage(maxId).then((page) => toPage<T>(page))
+  // Where the page after the last one held starts, for a `CursorPage`.
+  const nextRef = useRef(restored?.next)
   const itemsRef = useRef<T[] | null>(null)
   itemsRef.current = items
   const busyRef = useRef(false)
@@ -78,14 +92,14 @@ export function useInfiniteFeed<T extends { id: string }>(
     }
     if (peeking || !cacheKey || !latest.current.items) return
     savedFeeds.delete(cacheKey)
-    savedFeeds.set(cacheKey, { items: latest.current.items, done: latest.current.done })
+    savedFeeds.set(cacheKey, { items: latest.current.items, done: latest.current.done, next: nextRef.current })
     if (savedFeeds.size > 30) savedFeeds.delete(savedFeeds.keys().next().value!)
   }, [cacheKey, recentKey, peeking])
 
   // A feed brought in by a finger is taken over by a page drawn before this
   // one is taken away, so it is kept as it goes, once it has loaded.
   useLayoutEffect(() => {
-    if (peeking && cacheKey && items && landed > 0) savedFeeds.set(cacheKey, { items, done })
+    if (peeking && cacheKey && items && landed > 0) savedFeeds.set(cacheKey, { items, done, next: nextRef.current })
     if (savedFeeds.size > 30) savedFeeds.delete(savedFeeds.keys().next().value!)
   }, [peeking, cacheKey, items, done, landed])
 
@@ -99,6 +113,7 @@ export function useInfiniteFeed<T extends { id: string }>(
       setItems(saved.items as T[])
       setError(null)
       setDone(saved.done)
+      nextRef.current = saved.next
       busyRef.current = false
       return () => { runRef.current++ }
     }
@@ -115,7 +130,7 @@ export function useInfiniteFeed<T extends { id: string }>(
     busyRef.current = true
     const pending = !reloading && resumeKey ? broughtIn.get(resumeKey) : undefined
     const first = pending
-      ? (pending as Promise<T[]>).catch(() => fetchRef.current())
+      ? (pending as Promise<Page<T>>).catch(() => fetchRef.current())
       : fetchRef.current()
     if (peeking && cacheKey) {
       broughtIn.set(cacheKey, first)
@@ -124,10 +139,11 @@ export function useInfiniteFeed<T extends { id: string }>(
     first
       .then((page) => {
         if (cancelled) return
+        nextRef.current = page.next
         const land = () => {
-          setItems(page)
+          setItems(page.items)
           setLanded((n) => n + 1)
-          setDone(page.length === 0)
+          setDone(page.items.length === 0 || page.next === null)
         }
         // Drawn between frames while a finger is bringing the feed in, which
         // a page of posts drawn at one go would hold up.
@@ -156,16 +172,18 @@ export function useInfiniteFeed<T extends { id: string }>(
     busyRef.current = true
     setLoadingMore(true)
     try {
-      const page = await fetchRef.current(cur[cur.length - 1].id)
+      const page = await fetchRef.current(nextRef.current ?? cur[cur.length - 1].id)
       if (run !== runRef.current) return
       // An item the feed already holds is not drawn twice: a server should
       // not send one below `max_id`, but a post drawn twice is wrong whoever
       // is at fault. A page of nothing new ends the feed, as asking again
-      // from the same last item would only bring the same page.
+      // from the same last item would only bring the same page; one with a
+      // cursor of its own has another after it.
+      nextRef.current = page.next
       const held = new Set(cur.map((item) => item.id))
-      const fresh = page.filter((item) => !held.has(item.id))
-      if (fresh.length === 0) setDone(true)
-      else {
+      const fresh = page.items.filter((item) => !held.has(item.id))
+      if (page.items.length === 0 || page.next === null || (fresh.length === 0 && page.next === undefined)) setDone(true)
+      if (fresh.length > 0 || page.next) {
         setLanded((n) => n + 1)
         setItems((prev) => {
           const shown = new Set((prev ?? []).map((item) => item.id))
@@ -188,7 +206,7 @@ export function useInfiniteFeed<T extends { id: string }>(
   }, [])
 
   /** A page by itself, which the feed does not take in. */
-  const peekPage = useCallback((maxId?: string) => fetchRef.current(maxId), [])
+  const peekPage = useCallback((maxId?: string) => fetchRef.current(maxId).then((page) => page.items), [])
 
   // `restored`: brought back as it was left, so it lacks whatever came since.
   return { items, error, loadingMore, done, loadMore, mutate, reload, peek: peekPage, restored: !!restored }

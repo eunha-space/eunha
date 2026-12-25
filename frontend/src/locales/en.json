@@ -1478,6 +1478,7 @@
   "eunha.report_dialog.what_should_a_moderator_know": "What should a moderator know?",
   "eunha.report_dialog.which_rules": "Which rules?",
   "eunha.right_sidebar.label": "Sidebar",
+  "eunha.saved.title": "Saved",
   "eunha.scheduled.attachments": "{count, plural, one {# attachment} other {# attachments}}",
   "eunha.scheduled.cancel_description": "It will not be published, and its text and media are deleted.",
   "eunha.scheduled.cancel_post": "Cancel post",

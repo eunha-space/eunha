@@ -739,9 +739,9 @@ function noteHidden(relationship: mastodon.v1.Relationship) {
   return relationship
 }
 
-// Blocks, mutes and bookmarks all paginate by the id of the block, mute or
-// bookmark row rather than by the account or status they return — the same
-// reason `getFavouritedBy` hands back a paginator. See `useInfinitePaginator`.
+// Blocks and mutes paginate by the id of the block or mute row rather than by
+// the account they return — the same reason `getFavouritedBy` hands back a
+// paginator. See `useInfinitePaginator`.
 export function getBlocks(token: string): mastodon.Paginator<mastodon.v1.Account[]> {
   return restClient(token).v1.blocks.list()
 }
@@ -750,13 +750,13 @@ export function getMutes(token: string): mastodon.Paginator<mastodon.v1.Account[
   return restClient(token).v1.mutes.list()
 }
 
-export function getBookmarks(token: string): mastodon.Paginator<mastodon.v1.Status[]> {
-  return restClient(token).v1.bookmarks.list()
-}
-
-/** The posts the member has liked, the latest liked first. */
-export function getFavourites(token: string): mastodon.Paginator<mastodon.v1.Status[]> {
-  return restClient(token).v1.favourites.list()
+/**
+ * A page of the posts the member has bookmarked, or of those they have liked,
+ * the latest first. Both are ordered, and paged, by when that was done rather
+ * than by the post, so a page comes with where the next one starts.
+ */
+export function getSavedPosts(kind: 'bookmarks' | 'favourites', token: string, maxId?: string) {
+  return cursorPage<mastodon.v1.Status>(`/api/v1/${kind}`, token, { maxId, limit: maxId ? 40 : 20 })
 }
 
 // Trends paginate by `offset` rather than by a cursor, and the server only
@@ -819,10 +819,9 @@ export async function getPublicTimeline(
   })
 }
 
-// A chat is every direct message between the same people, whichever threads
-// they are in: `/api/eunha/v1/chats`, where Mastodon's conversations are one
-// for each thread. Its `id` is that of its newest conversation.
-async function chatPage<T>(
+// A page of a list whose `Link` header alone says where the next one starts,
+// as `next`: the ids that page it are not always those of what it holds.
+async function cursorPage<T>(
   path: string,
   token: string,
   { accountIds = [], maxId, limit }: { accountIds?: string[]; maxId?: string; limit?: number },
@@ -834,17 +833,21 @@ async function chatPage<T>(
     headers: { Authorization: `Bearer ${token}` },
   })
   if (!res.ok) throw responseError(res)
-  // The ids that page a chat are not always those of what a page shows.
   const next = /[?&]max_id=(\d+)[^>]*>; rel="next"/.exec(res.headers.get('Link') ?? '')
   return { items: camelize(await res.json()) as T[], next: next?.[1] ?? null }
 }
 
-/** The reader's chats, newest first, a page at a time. */
+/**
+ * The reader's chats, newest first, a page at a time. A chat is every direct
+ * message between the same people, whichever threads they are in:
+ * `/api/eunha/v1/chats`, where Mastodon's conversations are one for each
+ * thread. Its `id` is that of its newest conversation.
+ */
 export async function* getChats(token: string): AsyncGenerator<mastodon.v1.Conversation[]> {
   let maxId: string | null = null
   do {
     const page: { items: mastodon.v1.Conversation[]; next: string | null } =
-      await chatPage('/api/eunha/v1/chats', token, { maxId: maxId ?? undefined })
+      await cursorPage('/api/eunha/v1/chats', token, { maxId: maxId ?? undefined })
     if (page.items.length === 0) return
     yield page.items
     maxId = page.next
@@ -856,7 +859,7 @@ export async function findChatWith(
   token: string,
   accountIds: string[],
 ): Promise<mastodon.v1.Conversation | null> {
-  const { items } = await chatPage<mastodon.v1.Conversation>('/api/eunha/v1/chats', token, { accountIds, limit: 1 })
+  const { items } = await cursorPage<mastodon.v1.Conversation>('/api/eunha/v1/chats', token, { accountIds, limit: 1 })
   return items[0] ?? null
 }
 
@@ -865,7 +868,7 @@ export async function findChatWith(
  * reader, newest first; `next` is the `maxId` of the page before, if any.
  */
 export function getChatMessages(token: string, accountIds: string[], maxId?: string) {
-  return chatPage<mastodon.v1.Status>('/api/eunha/v1/chat_messages', token, { accountIds, maxId })
+  return cursorPage<mastodon.v1.Status>('/api/eunha/v1/chat_messages', token, { accountIds, maxId })
 }
 
 /** Fired when a chat is read, so the Messages badge asks again. */
@@ -873,7 +876,7 @@ export const CONVERSATIONS_CHANGED = 'eunha:conversations-changed'
 
 /** How many of the newest chats are unread, for the Messages badge. */
 export async function getUnreadChatCount(token: string): Promise<number> {
-  const { items } = await chatPage<mastodon.v1.Conversation>('/api/eunha/v1/chats', token, { limit: 40 })
+  const { items } = await cursorPage<mastodon.v1.Conversation>('/api/eunha/v1/chats', token, { limit: 40 })
   return items.filter((c) => c.unread).length
 }
 

@@ -54,7 +54,7 @@ async function open(page: Page, path = '/notifications') {
   return seen
 }
 
-const tabs = (page: Page) => page.locator('.notification-tabs')
+const tabs = (page: Page) => page.locator('.heading-tabs')
 const on = (page: Page, tab: string) =>
   expect(tabs(page).getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page')
 const y = (page: Page) => page.evaluate(() => Math.round(window.scrollY))

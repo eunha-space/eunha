@@ -206,10 +206,9 @@ Unlike Mastodon's Federated feed, Other servers shows only posts from other
 servers (`remote=true` and the `public:remote` stream), since This server
 already shows the rest; the API is unchanged.
 
-Signed in, the sidebar lists Home, Explore, Notifications, Messages, Bookmarks,
-Likes and the member's Profile, then the **New post** button, so that a long
-list of feeds never scrolls it away. This server and Other servers have no rows
-of their own, being tabs over the timeline Home opens, and Home stays marked
+Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved and
+the member's Profile, then the **New post** button, so that a long list of feeds
+never scrolls it away. This server and Other servers have no rows of their own, being tabs over the timeline Home opens, and Home stays marked
 while either is open. Under them, **Feeds** lists each of the member's lists
 and followed hashtags by name, at every window size, and is left out for a
 member who has neither; the open feed's row is square where the places above
@@ -241,8 +240,8 @@ app, About, Invite people and Administration, and last Sign
 out and, while more than one account is signed in, Sign out of all accounts.
 Under the avatar are how many people the member follows and how many follow
 them, each a link to the list. Below are Profile, Home, Search, Messages, with
-its unread count, Bookmarks and Likes, then Scheduled posts while there are any,
-in one run; Explore and Notifications are only in the tab bar. Then come
+its unread count, and Saved, then Scheduled posts while there are any, in one
+run; Explore and Notifications are only in the tab bar. Then come
 **Feeds**, with each of the member's lists and followed hashtags, as in the
 desktop sidebar. No rules divide them, and they scroll as one list; only the
 theme and the language stay at the foot. The two live feeds are only tabs over
@@ -271,10 +270,15 @@ its links, buttons and media opens it, on a phone and on a computer, where
 **Ctrl** or **Command** opens it in a new tab and dragging still selects its
 text.
 
-**Likes** (`/favourites`) lists the posts the member has liked, the latest liked
-first. A member removes a follower from the menu on the follower's profile, or
-in their own list of followers: it ends the follow, and tells the follower's
-server so, without blocking them.
+**Saved** has two tabs, **Bookmarks** (`/bookmarks`), which it opens on, and
+**Likes** (`/favourites`), the posts the member has bookmarked and those they
+have liked, the latest first (`saved-page`). They go from one to the other as
+the timelines do, by a tap or, on a phone, a finger moved across the list, each
+where it was left.
+
+A member removes a follower from the menu on the follower's profile, or in their
+own list of followers: it ends the follow, and tells the follower's server so,
+without blocking them.
 
 On a wider screen the account card at the foot of the sidebar shows the
 member's avatar, name and `@username`, with up and down arrows; the whole

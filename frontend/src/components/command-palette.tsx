@@ -157,7 +157,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const { found, searching } = useSearch(query, token)
 
   const q = query.trim()
-  const shownPages = q ? pages.filter((page) => fold(page.label).includes(fold(q))) : pages
+  const shownPages = q ? pages.filter((page) => [page.label, page.alsoCalled ?? ''].some((name) => fold(name).includes(fold(q)))) : pages
   const accounts = found.accounts ?? []
   // Each kind waits for the ones listed above it, so that no rows appear
   // above others already on show.

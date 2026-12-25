@@ -23,12 +23,11 @@ import FollowedTags from './pages/FollowedTags.tsx'
 import TagTimeline from './pages/TagTimeline.tsx'
 import AccountList from './pages/AccountList.tsx'
 import StatusReactions from './pages/StatusReactions.tsx'
-import Bookmarks from './pages/Bookmarks.tsx'
 import ScheduledStatuses from './pages/ScheduledStatuses.tsx'
 import Messages from './pages/Messages.tsx'
 import MessageWith from './pages/MessageWith.tsx'
 import Explore from './pages/Explore.tsx'
-import Favourites from './pages/Favourites.tsx'
+import Saved from './pages/Saved.tsx'
 import StatusHistory from './pages/StatusHistory.tsx'
 import BlockedAccounts from './pages/BlockedAccounts.tsx'
 import About from './pages/About.tsx'
@@ -180,8 +179,8 @@ const routes = [
   // Mastodon's import and export pages, at its paths.
   { path: '/settings/export', element: <ImportExport /> },
   { path: '/settings/imports', element: <ImportExport /> },
-  { path: '/bookmarks', element: <Bookmarks /> },
-  { path: '/favourites', element: <Favourites /> },
+  { path: '/bookmarks', element: <Saved /> },
+  { path: '/favourites', element: <Saved /> },
   { path: '/scheduled', element: <ScheduledStatuses /> },
   { path: '/messages', element: <Messages /> },
   // The conversation with one account, `@acct` as a profile's own path has it.

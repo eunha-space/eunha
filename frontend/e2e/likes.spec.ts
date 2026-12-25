@@ -27,13 +27,12 @@ async function signIn(page: Page) {
   } }))
 }
 
-test('the posts a member liked have a page, in the rail', async ({ page }) => {
+test('the posts a member liked have a tab beside the bookmarks', async ({ page }) => {
   await signIn(page)
   await page.route('**/api/v1/favourites**', (r) => r.fulfill({ json: [liked] }))
   await page.goto('/bookmarks')
-  await page.locator('aside.sidebar-frame').getByRole('link', { name: 'Likes' }).click()
+  await page.getByRole('navigation', { name: 'Saved' }).getByRole('link', { name: 'Likes' }).click()
   await expect(page).toHaveURL(/\/favourites$/)
-  await expect(page.getByRole('heading', { name: 'Likes' })).toBeVisible()
   await expect(page.locator('[data-post]').getByText('a liked post')).toBeVisible()
   await expect(page.locator('[data-post]').getByRole('button', { name: 'Like', exact: true }).locator('svg')).toHaveClass(/lucide-heart/)
 })

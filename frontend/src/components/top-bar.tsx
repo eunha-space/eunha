@@ -122,6 +122,7 @@ const messages = defineMessages({
   feeds: { id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' },
   lists: { id: 'column.lists', defaultMessage: 'Lists' },
   followedTags: { id: 'search_results.hashtags', defaultMessage: 'Hashtags' },
+  saved: { id: 'eunha.saved.title', defaultMessage: 'Saved' },
   bookmarks: { id: 'column.bookmarks', defaultMessage: 'Bookmarks' },
   // X's word for Mastodon's Favourites (`words-from-x`).
   likes: { id: 'eunha.likes.title', defaultMessage: 'Likes' },
@@ -180,6 +181,8 @@ export type NavItem = {
   end?: boolean
   icon: IconType
   label: string
+  // Another name the command palette finds it by.
+  alsoCalled?: string
   inviteCount?: number | null
   badge?: number
   // For a row that owns more than its own path — signed out, Local owns "/".
@@ -365,8 +368,14 @@ export function useNav(
       explore,
       { to: '/notifications', icon: Bell, label: t(messages.notifications), badge: unread },
       { to: '/messages', icon: Mail, label: t(messages.messages), badge: unreadMessages },
-      { to: '/bookmarks', icon: Bookmark, label: t(messages.bookmarks) },
-      { to: '/favourites', icon: Heart, label: t(messages.likes) },
+      // Bookmarks and Likes are its tabs (`Saved`).
+      {
+        to: '/bookmarks',
+        icon: Bookmark,
+        label: t(messages.saved),
+        alsoCalled: t(messages.bookmarks),
+        matchAlso: (p) => p === '/favourites',
+      },
       ...(account
         ? [{ to: `/@${account.acct}`, icon: CircleUser, label: t(messages.profile) }]
         : []),
@@ -385,13 +394,14 @@ export function useNav(
       }] : []),
       ...moderation,
     ],
-    // Searching and the other timelines. Search has a button of its own;
-    // the timelines are for the command palette, with no row in the
-    // navigation.
+    // Searching and the timelines that are tabs beside another. Search has a
+    // button of its own; the timelines are for the command palette, with no
+    // row in the navigation.
     more: [
       ...(trends ? [{ to: '/search', icon: Search, label: t(messages.search) }] : []),
       ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),
       ...federated,
+      { to: '/favourites', icon: Heart, label: t(messages.likes) },
     ],
     // The pages that manage the feeds, which the command palette lists and
     // the navigation does not: Settings links them (`FEED_PAGES`).
@@ -1107,8 +1117,8 @@ function FeedsHeading({ className }: { className?: string }) {
 // The small-screen drawer: the shadcn Sidebar component, which renders inside a
 // portaled Sheet that the header's avatar opens. Only rendered below `md`.
 //
-// Signed in, it lists Profile, Home, Search, Messages, Bookmarks and Likes,
-// then Scheduled posts while any wait, in one run. Explore and Notifications are
+// Signed in, it lists Profile, Home, Search, Messages and Saved, then
+// Scheduled posts while any wait, in one run. Explore and Notifications are
 // left to the tab bar. Then Feeds, which name every list and every followed
 // hashtag, and are left out while there are none (`empty-feeds-hidden`).
 // Settings, installing and the server's pages (About, invites,
@@ -1198,7 +1208,7 @@ function MobileDrawer({
   const all = [...rows, ...more]
   const main: NavItem[] = token
     ? [
-        ...[account && `/@${account.acct}`, '/', '/search', '/messages', '/bookmarks', '/favourites']
+        ...[account && `/@${account.acct}`, '/', '/search', '/messages', '/bookmarks']
           .flatMap((to) => all.find((item) => item.to === to) ?? []),
         ...(hasScheduled ? [{ to: '/scheduled', icon: Clock, label: t(messages.scheduled) }] : []),
       ]

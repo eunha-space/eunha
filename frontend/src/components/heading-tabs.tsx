@@ -1,0 +1,75 @@
+// The timelines of a page that has a heading over their tabs.
+import { useLayoutEffect, type MouseEvent, type RefObject } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+
+import { tabsFloor } from '@/components/profile-tabs.tsx'
+import { RefreshBar } from '@/components/refresh-bar.tsx'
+import { useSwitchMotion } from '@/components/timeline-tabs.tsx'
+import { refreshPage, useRefreshEdge } from '@/lib/refresh.ts'
+import { noteVisit, takeUp, type Arrival } from '@/lib/resume.ts'
+import { cn } from '@/lib/utils.ts'
+
+/**
+ * The tabs under a `PageHeader rule={false}`, each a timeline at a path of its
+ * own: All and Mentions, Bookmarks and Likes. They go from one to the other as
+ * the home timelines' do (`TimelineTabs`): each is taken up where it was left,
+ * in the place of the one before it in the history, and on a phone a finger
+ * brings in the one beside it (`TimelinePager`). The one already open is
+ * fetched again. The row stays at the top as the page scrolls. `mark` is set
+ * to what is right above it, for `tabsFloor`.
+ */
+export function HeadingTabs({
+  label,
+  tabs,
+  mark,
+}: {
+  label: string
+  tabs: { to: string; label: string }[]
+  mark: RefObject<HTMLDivElement | null>
+}) {
+  useRefreshEdge()
+  const { pathname, key } = useLocation()
+  const navigate = useNavigate()
+  useLayoutEffect(() => noteVisit(pathname, key), [pathname, key])
+  const nav = useSwitchMotion(tabs.map((tab) => tab.to), pathname)
+  const go = (event: MouseEvent, to: string) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    const floor = tabsFloor(mark.current)
+    if (to === pathname) refreshPage(floor)
+    else navigate(to, { replace: true, state: takeUp(to, floor) satisfies Arrival })
+  }
+  return (
+    <>
+      <div ref={mark} />
+      <nav
+        ref={nav}
+        data-slot="timeline-tabs"
+        aria-label={label}
+        className="heading-tabs frame-bleed flex gap-1 border-b px-3"
+      >
+        {tabs.map((tab) => (
+          <Link
+            key={tab.to}
+            to={tab.to}
+            replace
+            onClick={(event) => go(event, tab.to)}
+            aria-current={tab.to === pathname ? 'page' : undefined}
+            className={cn(
+              'hover:text-foreground text-sm font-medium no-underline',
+              tab.to === pathname ? 'text-foreground' : 'text-muted-foreground',
+            )}
+          >
+            <span data-slot="timeline-label" className="relative -mb-px block px-3 pt-2.5 pb-3">
+              {tab.label}
+              {tab.to === pathname && (
+                <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 h-0.5" />
+              )}
+            </span>
+          </Link>
+        ))}
+        <RefreshBar at="edge" />
+      </nav>
+    </>
+  )
+}

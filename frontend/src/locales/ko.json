@@ -1358,6 +1358,7 @@
   "eunha.report_dialog.what_should_a_moderator_know": "중재자가 알아야 할 내용이 있나요?",
   "eunha.report_dialog.which_rules": "어떤 규칙인가요?",
   "eunha.right_sidebar.label": "사이드바",
+  "eunha.saved.title": "보관함",
   "eunha.scheduled.attachments": "첨부 {count}개",
   "eunha.scheduled.cancel_description": "게시되지 않으며, 글과 미디어는 삭제됩니다.",
   "eunha.scheduled.cancel_post": "예약 취소",
