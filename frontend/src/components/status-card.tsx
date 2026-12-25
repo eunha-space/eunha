@@ -88,7 +88,7 @@ import { useInteractionDialog, type InteractionIntent } from '@/components/inter
 import { DeletePostDialog } from '@/components/delete-post-dialog.tsx'
 import { discardChanges, useConfirm } from '@/components/confirm.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
-import { stripQuoteFallback } from '@/lib/content.ts'
+import { hasWords, stripQuoteFallback } from '@/lib/content.ts'
 import { useIsDeleted } from '@/lib/deleted-posts.ts'
 import { useIsAccountHidden } from '@/lib/hidden-accounts.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
@@ -572,12 +572,14 @@ export function StatusCard({
 
   // Mastodon's web client offers a translation of a public or unlisted post
   // with text in it, when the server translates its language into the
-  // reader's (`status_content.jsx`), going by its text before its tag.
+  // reader's (`status_content.jsx`), going by its text before its tag. One
+  // that is only a link has nothing to translate.
   const canTranslate =
     !!token &&
     (status.visibility === 'public' || status.visibility === 'unlisted') &&
     status.content.replace(/<[^>]*>/g, '').trim().length > 0 &&
-    (translationLanguages[languageOf(status)] ?? []).includes(readerLanguage())
+    (translationLanguages[languageOf(status)] ?? []).includes(readerLanguage()) &&
+    (!!status.spoilerText || !!status.poll || hasWords(status.content))
 
   const toggleTranslation = async () => {
     if (showTranslation) {

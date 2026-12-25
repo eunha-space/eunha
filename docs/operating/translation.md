@@ -128,4 +128,6 @@ as X does, when the service translates its language into the interface's. Its
 language is `detected_language`, and the tagged one without it. The
 translation replaces the content, content warning, poll options and media
 descriptions, and the line under it says what it was translated from and by
-what, beside *Show original*, which puts them back.
+what, beside *Show original*, which puts them back. A post of only links,
+mentions, hashtags and emoji is not offered one, unless it has a content
+warning or a poll.

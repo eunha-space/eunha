@@ -11,6 +11,28 @@ export function stripQuoteFallback(html: string): string {
 }
 
 /**
+ * Whether `html` says anything in words, rather than only linking, mentioning
+ * people, and naming hashtags and emoji. A link that has a title for its text
+ * counts, as the title is words.
+ */
+export function hasWords(html: string): boolean {
+  const template = document.createElement('template')
+  // Words in separate paragraphs and lines are separate.
+  template.innerHTML = stripQuoteFallback(html).replace(/<(?=br\b|\/p\b|\/li\b|\/div\b)/gi, ' <')
+  return (template.content.textContent ?? '')
+    .split(/\s+/)
+    .some(
+      (word) =>
+        /\p{L}/u.test(word) &&
+        !/^[@#＃]/u.test(word) &&
+        !/^:\w+:$/.test(word) &&
+        !/^[a-z][a-z\d+.-]*:\/\//i.test(word) &&
+        // An address without its scheme, as some servers write a link.
+        !/^([\w-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(word),
+    )
+}
+
+/**
  * The start of `html`, cut after `limit` characters of its text, and whether
  * anything was cut. Only that much is ever parsed: the markup is sliced
  * first, at a length no text of `limit` characters can need more than, so a

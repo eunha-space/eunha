@@ -75,3 +75,15 @@ test('a post in the reader’s language offers no translation', async ({ page })
   await expect(page.getByText('good evening')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Translate post' })).toHaveCount(1)
 })
+
+test('a post that is only a link offers no translation', async ({ page }) => {
+  await open(page)
+  const link = '<a href="https://news.example/story"><span class="invisible">https://</span><span>news.example/story</span></a>'
+  await page.route('**/api/v1/favourites**', (r) => r.fulfill({ json: [
+    post('14', 'ko', link),
+    post('15', 'ko', `읽어 보세요 ${link}`),
+  ] }))
+  await page.reload()
+  await expect(page.getByText('news.example/story')).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Translate post' })).toHaveCount(1)
+})
