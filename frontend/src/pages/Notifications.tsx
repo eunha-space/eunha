@@ -298,7 +298,7 @@ function NotificationItem({
       <CardContent className="space-y-2 px-3 sm:px-4">
         <Header type={n.type} accounts={accounts} />
         {n.type === 'admin.sign_up' && (
-          <div className="flex flex-wrap gap-x-3 gap-y-1">
+          <div className="flex flex-col items-start gap-1">
             {accounts.map((account) => (
               <Link key={account.id} to={`/admin/accounts/${account.id}`} className="text-sm wrap-anywhere">
                 {t({ id: 'eunha.notifications.review_account', defaultMessage: 'Review @{acct}' }, { acct: account.acct })}
