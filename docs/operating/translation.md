@@ -138,6 +138,33 @@ On an instance that translates, `/api/v1/accounts/:id` and
 or of the fields when the bio has no words, when there is enough text to tell.
 
 
+Keeping it for some members
+---------------------------
+
+~~~~ toml
+[instance.translation]
+restricted = true
+restricted_notice = "New translations are for our supporters."
+restricted_url = "https://example.com/support"
+~~~~
+
+With `restricted`, only members with a grant have anything translated that is
+not in the cache. Everyone else still reads what someone has had translated,
+and that keeps it cached for longer. For the rest they are answered 403 with
+`code` `translation_restricted`, `error` and `notice` as `restricted_notice`,
+and `url` as `restricted_url`; the web client shows the notice, with a button
+that opens the address. Both may be left out, for a general notice.
+
+`PUT /api/v1/admin/accounts/:id/translation_grant` gives a local member a grant
+with `allowed=true`, and takes it back with `allowed=false`. `expires_at`, an
+ISO 8601 time, ends it by itself; without one it lasts. It needs `manage_users`
+and `admin:write:accounts`, and is meant for a service that signs the members
+in ([single sign-on](./single-sign-on.md)) and knows who pays. It is not
+written to the audit log, as such a service renews it again and again. Staff
+need a grant as anyone does. Grants are kept in `eunha.translation_grants`,
+made by migration 050, and count for nothing while `restricted` is off.
+
+
 The web client
 --------------
 

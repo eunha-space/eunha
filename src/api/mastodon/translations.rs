@@ -201,9 +201,11 @@ pub async fn translate_status(
     let distributable = matches!(status.visibility, vis::PUBLIC | vis::UNLISTED);
 
     let translated =
-        match translation::translate_status(&state, &texts, distributable, &target).await {
+        match translation::translate_status(&state, &texts, distributable, &target, auth.user_id)
+            .await
+        {
             Ok(t) => t,
-            Err(e) => return Ok(translate_error(e)),
+            Err(e) => return Ok(translate_error(&state, e)),
         };
 
     // `REST::TranslationSerializer`.
@@ -235,10 +237,23 @@ pub async fn translate_status(
 }
 
 /// The controller's `rescue_from`s, then `Api::ErrorHandling`'s.
-pub(crate) fn translate_error(e: TranslateError) -> Response {
+pub(crate) fn translate_error(state: &AppState, e: TranslateError) -> Response {
     use translation::Error;
     match e {
         TranslateError::NotPermitted => AppError::Forbidden.into_response(),
+        TranslateError::Restricted => {
+            let config = &state.instance.translation;
+            let set = |value: &Option<String>| value.clone().filter(|v| !v.trim().is_empty());
+            let body = serde_json::json!({
+                "error": set(&config.restricted_notice).unwrap_or_else(|| {
+                    "This has not been translated yet, and only some members may translate it".into()
+                }),
+                "code": "translation_restricted",
+                "url": set(&config.restricted_url),
+                "notice": set(&config.restricted_notice),
+            });
+            (StatusCode::FORBIDDEN, Json(body)).into_response()
+        }
         TranslateError::Service(Error::NotConfigured) => not_found(),
         TranslateError::Service(Error::QuotaExceeded) => error(
             StatusCode::SERVICE_UNAVAILABLE,

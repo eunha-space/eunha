@@ -130,3 +130,14 @@ test('the card shown over a name translates the bio', async ({ page }) => {
   await page.getByRole('button', { name: 'Translate profile' }).click()
   await expect(page.getByText('I like cats')).toBeVisible()
 })
+
+test('a reader who may not have a post translated is told who may', async ({ page }) => {
+  await open(page)
+  await page.route('**/api/v1/statuses/10/translate', (r) => r.fulfill({ status: 403, json: {
+    error: 'For supporters', notice: 'For supporters', code: 'translation_restricted', url: 'https://example.com/support',
+  } }))
+  await page.getByRole('button', { name: 'Translate post' }).click()
+  await expect(page.getByText('For supporters')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Learn more' })).toBeVisible()
+  await expect(page.getByText('안녕하세요')).toBeVisible()
+})

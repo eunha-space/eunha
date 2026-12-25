@@ -365,6 +365,72 @@ async fn a_post_in_another_language_than_its_tag_says_so() {
 }
 
 #[tokio::test]
+async fn new_translations_can_be_kept_for_some_members() {
+    let (endpoint, fake) = spawn_libre_translate().await;
+    let ctx = TestContext::with_instance_config("translate-restricted", move |instance| {
+        instance.translation.libre_translate_endpoint = Some(endpoint);
+        instance.translation.restricted = true;
+        instance.translation.restricted_notice = Some("For supporters".into());
+        instance.translation.restricted_url = Some("https://example.com/support".into());
+    })
+    .await;
+    crate::helpers::make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    let grant = |token: String, account: String, body: Value| {
+        let ctx = &ctx;
+        async move {
+            ctx.api
+                .put_json(
+                    &format!("/api/v1/admin/accounts/{account}/translation_grant"),
+                    Some(&token),
+                    &body,
+                )
+                .await
+        }
+    };
+    let (alice, bob) = (ctx.alice_token.clone(), ctx.bob_token.clone());
+    let as_alice = |body| grant(alice.clone(), ctx.bob_id.clone(), body);
+    let first = post(&ctx, json!({"status": "Hello", "language": "en"})).await;
+    let first = first["id"].as_str().unwrap();
+    let second = post(&ctx, json!({"status": "Goodbye", "language": "en"})).await;
+    let second = second["id"].as_str().unwrap();
+
+    let refused = translate(&ctx, first, "de").await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    let body: Value = refused.json().await.unwrap();
+    assert_eq!(body["code"], "translation_restricted");
+    assert_eq!(body["error"], "For supporters");
+    assert_eq!(body["url"], "https://example.com/support");
+    assert_eq!(fake.translate_calls.load(Ordering::SeqCst), 0);
+
+    // Nobody grants it to themselves, nor with an end that is no time.
+    let own = grant(bob, ctx.bob_id.clone(), json!({"allowed": true})).await;
+    assert_eq!(own.status(), StatusCode::FORBIDDEN);
+    let wrong = as_alice(json!({"allowed": true, "expires_at": "soon"})).await;
+    assert_eq!(wrong.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    // One that is over is none.
+    let past = as_alice(json!({"allowed": true, "expires_at": "2020-01-01T00:00:00Z"})).await;
+    assert_eq!(past.status(), StatusCode::OK);
+    assert_eq!(
+        translate(&ctx, first, "de").await.status(),
+        StatusCode::FORBIDDEN
+    );
+
+    let given = as_alice(json!({"allowed": true, "expires_at": "2999-01-01T00:00:00Z"})).await;
+    assert_eq!(given.status(), StatusCode::OK);
+    assert_eq!(translate(&ctx, first, "de").await.status(), StatusCode::OK);
+
+    // Without it, what is translated already is still there to read.
+    let taken = as_alice(json!({"allowed": false})).await;
+    assert_eq!(taken.status(), StatusCode::OK);
+    assert_eq!(translate(&ctx, first, "de").await.status(), StatusCode::OK);
+    assert_eq!(
+        translate(&ctx, second, "de").await.status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(fake.translate_calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
 async fn a_profile_is_translated() {
     let (ctx, fake) = libre_context("translate-bio").await;
     let path = format!("/api/eunha/v1/accounts/{}/translate", ctx.alice_id);

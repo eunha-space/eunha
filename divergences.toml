@@ -4292,3 +4292,21 @@ another language as their posts are."""
 evidence = "tests/integration/c2s/translations.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "restricted-translation"
+kind = "addition"
+summary = "New translations can be kept for some members"
+mastodon = "Translates for any signed-in user."
+eunha = """
+With `restricted` under `[instance.translation]`, only a member given a grant \
+at `PUT /api/v1/admin/accounts/:id/translation_grant` has something translated \
+that is not cached; others read what is, and are answered 403 with a notice \
+for the rest."""
+why = """
+Translations are paid for, and an instance whose members sign in through a \
+service that some of them pay (Naru's supporters) can give them to those \
+members without hiding what is already paid for."""
+evidence = "tests/integration/c2s/translations.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

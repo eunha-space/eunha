@@ -728,6 +728,57 @@ pub enum TranslateError {
     /// translate into the target.
     #[error("not permitted")]
     NotPermitted,
+    /// Not translated yet, and the member may not have it done.
+    #[error("new translations are restricted")]
+    Restricted,
+}
+
+/// Whether a user may have something translated that is not in the cache, which
+/// the instance pays for.
+async fn may_translate_anew(state: &AppState, user_id: Option<i64>) -> Result<bool, Error> {
+    if !state.instance.translation.restricted {
+        return Ok(true);
+    }
+    let Some(user_id) = user_id else {
+        return Ok(false);
+    };
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM eunha.translation_grants
+                        WHERE user_id = $1 AND (expires_at IS NULL OR expires_at > now()))",
+    )
+    .bind(user_id)
+    .fetch_one(&state.db)
+    .await
+    .map_err(|error| {
+        tracing::error!(%error, "could not look up a translation grant");
+        Error::UnexpectedResponse
+    })
+}
+
+/// Let a user have things translated anew, until `expires_at` when it is
+/// given, or no longer.
+pub async fn set_grant(
+    db: &sqlx::PgPool,
+    user_id: i64,
+    allowed: bool,
+    expires_at: Option<chrono::DateTime<chrono::Utc>>,
+) -> sqlx::Result<()> {
+    if allowed {
+        sqlx::query(
+            "INSERT INTO eunha.translation_grants (user_id, expires_at) VALUES ($1, $2)
+             ON CONFLICT (user_id) DO UPDATE SET expires_at = $2, updated_at = now()",
+        )
+        .bind(user_id)
+        .bind(expires_at)
+        .execute(db)
+        .await?;
+    } else {
+        sqlx::query("DELETE FROM eunha.translation_grants WHERE user_id = $1")
+            .bind(user_id)
+            .execute(db)
+            .await?;
+    }
+    Ok(())
 }
 
 /// `content_hash`: a digest of the texts under Mastodon's keys.
@@ -752,11 +803,13 @@ fn content_hash(texts: &[(Source, String)]) -> String {
 /// `TranslateStatusService#call`: the status translated into
 /// `target_language`, from the cache when it has it. What the status is tagged
 /// with counts for nothing: people post in one language with another set.
+/// `user_id` is who asks.
 pub async fn translate_status(
     state: &AppState,
     source: &[(Source, String)],
     distributable: bool,
     target_language: &str,
+    user_id: Option<i64>,
 ) -> Result<StatusTranslation, TranslateError> {
     // Mastodon asks for the language list before anything else, so an
     // unconfigured service is a 404 before an unlisted status is a 403.
@@ -785,6 +838,9 @@ pub async fn translate_status(
     if let Some(cached) = cache_get::<StatusTranslation>(state, &cache_key).await {
         cache_renew(state, &cache_key, TRANSLATION_CACHE_TTL).await;
         return Ok(cached);
+    }
+    if !may_translate_anew(state, user_id).await? {
+        return Err(TranslateError::Restricted);
     }
 
     let texts: Vec<String> = source.iter().map(|(_, t)| t.clone()).collect();

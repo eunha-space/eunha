@@ -779,6 +779,16 @@ pub struct TranslationConfig {
     /// proxy in front of it.
     #[serde(default)]
     pub claude_endpoint: Option<String>,
+    /// Only members with a grant (`eunha.translation_grants`) may have
+    /// something translated anew; the rest read what already is.
+    #[serde(default)]
+    pub restricted: bool,
+    /// What a member without a grant is told, in place of a general notice.
+    #[serde(default)]
+    pub restricted_notice: Option<String>,
+    /// Where that notice links: how to come by a grant.
+    #[serde(default)]
+    pub restricted_url: Option<String>,
 }
 
 /// Mastodon's `ES_ENABLED`, `ES_HOST`, `ES_PORT`, `ES_USER`, `ES_PASS`,

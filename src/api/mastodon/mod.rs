@@ -879,6 +879,10 @@ pub fn router() -> Router {
             put(admin::change_user_username).patch(admin::change_user_username),
         )
         .route(
+            "/api/v1/admin/accounts/{id}/translation_grant",
+            put(admin::set_translation_grant),
+        )
+        .route(
             "/api/v1/admin/accounts/{id}/confirmation",
             post(admin::confirm_user),
         )

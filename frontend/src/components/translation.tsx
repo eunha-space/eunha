@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
-import { getTranslationLanguages, translateProfile, type TranslationLanguages } from '../api.ts'
+import { getTranslationLanguages, translateProfile, TranslationRestricted, type TranslationLanguages } from '../api.ts'
 import { profileLanguageOf } from '../eunha-api.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
@@ -76,7 +76,17 @@ export function useTranslation<T>(of: string, request: () => Promise<T>) {
       setTranslation({ of, result: await request() })
       setWanted(true)
     } catch (e) {
-      toast.error(errorMessage(e))
+      const url = e instanceof TranslationRestricted ? e.url : null
+      if (e instanceof TranslationRestricted) {
+        toast(e.message, {
+          action: url
+            ? {
+                label: t({ id: 'eunha.translation.learn_more', defaultMessage: 'Learn more' }),
+                onClick: () => window.open(url, '_blank', 'noopener'),
+              }
+            : undefined,
+        })
+      } else toast.error(errorMessage(e))
     } finally {
       setBusy(false)
     }

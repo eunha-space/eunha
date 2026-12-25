@@ -547,6 +547,15 @@ export function translateProfile(id: string, token: string, lang: string): Promi
   return translate(`/api/eunha/v1/accounts/${id}/translate`, token, lang)
 }
 
+/** Nobody has had this translated, and the reader may not; `url` says who may. */
+export class TranslationRestricted extends Error {
+  readonly url: string | null
+  constructor(message: string, url: string | null) {
+    super(message)
+    this.url = url
+  }
+}
+
 async function translate<T>(path: string, token: string, lang: string): Promise<T> {
   const res = await fetch(
     `${window.location.origin}${path}`,
@@ -565,6 +574,14 @@ async function translate<T>(path: string, token: string, lang: string): Promise<
       body && typeof body === 'object' && 'error' in body
         ? String((body as { error: unknown }).error)
         : t({ id: 'eunha.api.translation_failed', defaultMessage: 'Translation failed ({status})' }, { status: res.status })
+    const { code, notice, url } = (body ?? {}) as { code?: string; notice?: string | null; url?: string | null }
+    if (code === 'translation_restricted') {
+      throw new TranslationRestricted(
+        notice ||
+          t({ id: 'eunha.api.translation_restricted', defaultMessage: 'Nobody has translated this yet, and only some members can.' }),
+        url && /^https?:\/\//i.test(url) ? url : null,
+      )
+    }
     throw new Error(message)
   }
   return body as T

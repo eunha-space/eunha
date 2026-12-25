@@ -402,6 +402,52 @@ pub async fn change_user_username(
     render(&state, id).await
 }
 
+// ── PUT /api/v1/admin/accounts/:id/translation_grant ──────────────────────
+
+#[derive(Debug, Deserialize)]
+pub struct TranslationGrantForm {
+    pub allowed: Option<super::super::extractors::FlexBool>,
+    /// When the grant ends; without one it lasts until taken back.
+    #[serde(default)]
+    pub expires_at: Option<String>,
+}
+
+/// Say whether a member may have posts translated anew where that is
+/// restricted, an eunha addition (`restricted-translation` in
+/// divergences.toml): for a service that sells it to the people it signs in.
+/// It takes nothing from anyone, so a user of the same rank may be given one,
+/// as the administrator whose token the service holds may be.
+pub async fn set_translation_grant(
+    state: AppState,
+    Extension(auth): Extension<AuthenticatedUser>,
+    Path(id): Path<i64>,
+    Params(form): Params<TranslationGrantForm>,
+) -> AppResult<Json<serde_json::Value>> {
+    require_scope(&auth)?;
+    let s = subject(&state, &auth, id).await?;
+    authorize(s.acting.can(&[flag::MANAGE_USERS]))?;
+    let allowed = form
+        .allowed
+        .ok_or_else(|| {
+            AppError::BadRequest("param is missing or the value is empty: allowed".into())
+        })?
+        .0;
+    let expires_at = form
+        .expires_at
+        .filter(|at| allowed && !at.trim().is_empty())
+        .map(|at| {
+            chrono::DateTime::parse_from_rfc3339(at.trim())
+                .map(|at| at.with_timezone(&chrono::Utc))
+                .map_err(|_| AppError::Unprocessable("expires_at is not an ISO 8601 time".into()))
+        })
+        .transpose()?;
+    crate::translation::set_grant(&state.db, s.user.id, allowed, expires_at).await?;
+    Ok(Json(serde_json::json!({
+        "allowed": allowed,
+        "expires_at": expires_at.map(|at| at.to_rfc3339()),
+    })))
+}
+
 // ── POST /api/v1/admin/accounts/:id/confirmation ──────────────────────────
 
 /// `Admin::ConfirmationsController#create`: `UserPolicy#confirm?` (only an

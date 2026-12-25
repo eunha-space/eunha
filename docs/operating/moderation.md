@@ -571,13 +571,17 @@ For a local account:
     takes over once followed.
  -  `POST …/confirmation` confirms an unconfirmed user, and
     `POST …/confirmation/resend` mails the link again.
+ -  `PUT …/translation_grant`, an Eunha addition, says whether the user may have
+    posts translated anew where that is
+    [restricted](./translation.md#keeping-it-for-some-members).
  -  `PUT …/username`, an Eunha addition, renames the account (`username`),
     or with `dry_run` only checks that it could be renamed; see
     [Single sign-on](single-sign-on.md#renaming-from-the-admin-api).
 
-All but the role change and the rename need `manage_user_access`; the rename
-needs `manage_users`. All but confirming need the moderator to outrank the
-user. Each is logged.
+All but the role change, the translation grant and the rename need
+`manage_user_access`; those last two need `manage_users`. All but confirming and
+the translation grant need the moderator to outrank the user. Each but the
+translation grant is logged.
 
 
 Changes from earlier versions
