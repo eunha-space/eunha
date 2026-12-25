@@ -160,7 +160,8 @@ pub struct FetchOptions {
     /// How deep in a chain of quotes the status is.
     pub depth: u8,
     /// Read from its author's outbox by a backfill (`backfill-on-first-follow`),
-    /// which stores the status without fetching what it leads to.
+    /// which stores the status without fetching the accounts and posts it
+    /// leads to.
     pub backfill: bool,
 }
 

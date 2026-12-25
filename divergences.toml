@@ -3664,14 +3664,14 @@ When a remote account's `Accept` makes the first local follow of it, queues \
 `Eunha::BackfillOutboxWorker`, which reads at most `backfill_posts` (20) of \
 the account's own `Create`s from at most three pages of its outbox and \
 stores each post as a fetched post, without fetching unknown mentioned \
-accounts, the parent, the replies or the link's card. `backfill_posts = 0` \
-turns it off."""
+accounts, the parent or the replies. `backfill_posts = 0` turns it off."""
 why = """
 Following someone and seeing an empty profile is the gap users notice most, \
 and docs/design/protocol.md names the lack of backfill as what hurts them \
 more than load does. A follow, unlike merely seeing an actor, happens a few \
-times a day, and leaving out what a post leads to keeps each one to a few \
-requests that cannot set off another backfill. The posts are ordinary \
+times a day, and leaving out the accounts and posts a post leads to keeps \
+each one to a few requests, and one for each link's card, that cannot set off \
+another backfill. The posts are ordinary \
 `statuses` rows, so a Mastodon on the same database reads them as its own \
 fetched posts."""
 evidence = "tests/backfill.rs"

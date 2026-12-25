@@ -69,6 +69,10 @@ async fn serve(State(remote): State<Remote>, uri: Uri) -> axum::response::Respon
     tokio::time::sleep(delay).await;
     remote.at_once.lock().unwrap().0 -= 1;
     match remote.documents.lock().unwrap().get(uri.path()) {
+        // A web page rather than an ActivityPub document.
+        Some(Value::String(html)) => {
+            ([("content-type", "text/html")], html.clone()).into_response()
+        }
         Some(document) => (
             [("content-type", "application/activity+json")],
             document.to_string(),
@@ -261,7 +265,7 @@ async fn context(posts: usize) -> TestContext {
 }
 
 #[tokio::test]
-async fn a_first_follow_reads_the_latest_posts_and_nothing_they_lead_to() {
+async fn a_first_follow_reads_the_latest_posts_and_no_accounts_or_posts_they_lead_to() {
     let ctx = context(20).await;
     let remote = Remote::default();
     let base = spawn_remote(&remote).await;
@@ -276,6 +280,10 @@ async fn a_first_follow_reads_the_latest_posts_and_nothing_they_lead_to() {
     leads["content"] = json!(format!(
         "<p>@stranger @alice <a href=\"{base}/articles/1\">{base}/articles/1</a></p>"
     ));
+    remote.put(
+        "/articles/1",
+        json!("<html><head><title>An article</title></head></html>"),
+    );
     leads["tag"] = json!([
         {"type": "Mention", "href": format!("{base}/users/stranger"), "name": "@stranger"},
         {"type": "Mention", "href": alice_uri, "name": "@alice"},
@@ -340,7 +348,6 @@ async fn a_first_follow_reads_the_latest_posts_and_nothing_they_lead_to() {
         "/users/stranger",
         "/users/zed/statuses/1",
         "/users/rob/statuses/100/replies",
-        "/articles/1",
         "/users/rob/outbox/page/3",
     ] {
         assert!(
@@ -351,6 +358,19 @@ async fn a_first_follow_reads_the_latest_posts_and_nothing_they_lead_to() {
     assert!(requests
         .iter()
         .any(|path| *path == "/users/rob/statuses/101"));
+
+    // The link's card is fetched, as nothing would fetch it later.
+    let card: Option<String> = sqlx::query_scalar(
+        "SELECT pc.title FROM preview_cards pc
+         JOIN preview_cards_statuses pcs ON pcs.preview_card_id = pc.id
+         JOIN statuses s ON s.id = pcs.status_id
+         WHERE s.uri = $1",
+    )
+    .bind(format!("{rob}/statuses/100"))
+    .fetch_optional(&ctx.db)
+    .await
+    .unwrap();
+    assert_eq!(card.as_deref(), Some("An article"));
 
     // Ten days old: in no feed, and alice is not notified of the mention,
     // which is stored.

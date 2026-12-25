@@ -29,7 +29,7 @@ pub(crate) struct CreateOptions {
     pub depth: u8,
     /// Read from its author's outbox by a backfill
     /// (`backfill-on-first-follow`): stored without fetching its unknown
-    /// mentions, its parent, its replies or its link's card.
+    /// mentions, its parent or its replies.
     pub backfill: bool,
 }
 
@@ -637,14 +637,12 @@ async fn create_locked(
     // `LinkCrawlWorker.perform_in(rand(DISTRIBUTE_DELAY), @status.id,
     // @links.first)`: the card named by the first FEP-8967 `Link`
     // attachment, or else the first link in the content.
-    if !create_options.backfill {
-        crate::preview_card::crawl_later(
-            state,
-            inserted_id,
-            preview_card_link(&attachments).map(str::to_owned),
-        )
-        .await;
-    }
+    crate::preview_card::crawl_later(
+        state,
+        inserted_id,
+        preview_card_link(&attachments).map(str::to_owned),
+    )
+    .await;
 
     // Hashtags
     let hashtag_names: Vec<String> = {

@@ -179,9 +179,12 @@ touch:
 
  -  a mentioned account not known here is left out rather than fetched;
  -  the post it replies to, when not here, is not fetched
-    (`ThreadResolveWorker`);
- -  its replies are not fetched;
- -  its link's preview card is not fetched.
+    (`ThreadResolveWorker`); and
+ -  its replies are not fetched.
+
+Its link's [preview card](../operating/preview-cards.md) is fetched, within a
+minute, as for any remote post: a post already here is not stored again, so a
+card left out then would never come.
 
 Quotes are processed as they are for any fetched post. A post already here is
 passed over, so a second backfill fetches the pages and nothing else. A post

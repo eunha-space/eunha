@@ -7,8 +7,9 @@
 //! The backfill is lean on purpose. It reads at most
 //! `backfill_posts` items from at most [`MAX_PAGES`] pages, takes only the
 //! `Create`s of the account's own posts, and stores each as a fetched post is
-//! stored, but without fetching what it leads to: mentioned accounts not
-//! known here, the post it replies to, its replies, and its link's card.
+//! stored, but without fetching the accounts and posts it leads to: mentioned
+//! accounts not known here, the post it replies to, and its replies. Its link's
+//! card is fetched, as nothing would fetch it later.
 //! A post older than the real-time window reaches no feed and notifies no
 //! one, as any post fetched late. Only a follow or a visit sets it off, never
 //! a post it stores, so one backfill cannot lead to another.
@@ -583,7 +584,8 @@ async fn find(
     }
 }
 
-/// Stores the post `document` as a fetched post, without what it leads to.
+/// Stores the post `document` as a fetched post, without the accounts and
+/// posts it leads to.
 /// Gives its id, if it is here now, and whether it is new.
 async fn store(
     state: &AppState,
