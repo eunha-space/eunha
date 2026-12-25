@@ -680,6 +680,19 @@ test.describe('on a phone', () => {
     await expect(count).toBeInViewport({ ratio: 1 })
     await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeInViewport({ ratio: 1 })
   })
+
+  test('a post that fails says so above the keyboard', async ({ page }) => {
+    await signedIn(page)
+    await page.route('**/api/v1/statuses', (r) => r.fulfill({ status: 422, json: { error: 'That is too much' } }))
+    await page.goto('/')
+    await page.getByRole('button', { name: 'New post', exact: true }).first().click()
+    await page.getByPlaceholder('What would you like to say?').fill('worth keeping')
+    await page.getByRole('button', { name: 'Post', exact: true }).click()
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Could not post.' })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveAttribute('data-y-position', 'top')
+    await expect(page.getByPlaceholder('What would you like to say?')).toHaveValue('worth keeping')
+  })
 })
 
 const writing = 'What would you like to say?'
@@ -758,6 +771,43 @@ test('Reply opens the composer from any timeline', async ({ page }) => {
   await page.getByRole('textbox').press('ControlOrMeta+Enter')
   await expect(page.getByText('Reply posted.')).toBeVisible()
   await expect(page).toHaveURL(/\/local$/)
+})
+
+test('a post says that it went out, and where it is', async ({ page }) => {
+  await signedIn(page)
+  await page.route('**/api/v1/statuses', (r) =>
+    r.fulfill({ json: { ...privateStatus, id: '9', account: me } }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await page.getByPlaceholder(writing).fill('out it goes')
+  await page.getByRole('button', { name: 'Post', exact: true }).click()
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Posted.' })
+  await expect(toast).toBeVisible()
+  await toast.getByRole('button', { name: 'View' }).click()
+  await expect(page).toHaveURL(/\/@alice\/9$/)
+})
+
+test('a post that fails says why and keeps what was written', async ({ page }) => {
+  await signedIn(page)
+  let refused = true
+  await page.route('**/api/v1/statuses', (r) => refused
+    ? r.fulfill({ status: 422, json: { error: 'That is too much' } })
+    : r.fulfill({ json: { ...privateStatus, id: '9', account: me } }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await page.getByPlaceholder(writing).fill('worth keeping')
+  await page.getByRole('button', { name: 'Post', exact: true }).click()
+  const toasts = page.locator('[data-sonner-toast]')
+  await expect(toasts.filter({ hasText: 'Could not post.' })).toContainText('That is too much')
+  await expect(page.getByPlaceholder(writing)).toHaveValue('worth keeping')
+  // The reason stays by the text once the toast has gone.
+  await expect(page.locator('.compose-panel').getByText('That is too much')).toBeVisible()
+
+  refused = false
+  await page.getByRole('button', { name: 'Post', exact: true }).click()
+  await expect(toasts.filter({ hasText: 'Posted.' })).toBeVisible()
+  await expect(toasts.filter({ hasText: 'Could not post.' })).toHaveCount(0)
+  await expect(page.locator('.compose-panel')).toHaveCount(0)
 })
 
 test('muting someone takes their posts off the timeline at once', async ({ page }) => {

@@ -768,22 +768,15 @@ export function StatusCard({
   const boostMenuLabel = boostMenuDisabled ? t({ id: 'status.all_disabled', defaultMessage: 'Reposts and quotes are disabled' }) : t({ id: 'status.reblog_or_quote', defaultMessage: 'Repost or quote' })
 
   // A page with somewhere to show the reply says what to do with it
-  // (`onReply`). Anywhere else the post counts it, and the way to it is given.
+  // (`onReply`). Anywhere else the post counts it; the composer's toast has
+  // the way to it.
   const reply = () => {
     if (!token) interactRemotely('reply')
     else if (onReply) onReply(status)
     else
       openCompose({
         replyTo: status,
-        onPosted: (posted) => {
-          setStatus((now) => ({ ...now, repliesCount: now.repliesCount + 1 }))
-          toast.success(t({ id: 'eunha.status_card.reply_posted', defaultMessage: 'Reply posted.' }), {
-            action: {
-              label: t({ id: 'eunha.compose.view_scheduled', defaultMessage: 'View' }),
-              onClick: () => navigate(`/@${posted.account.acct}/${posted.id}`),
-            },
-          })
-        },
+        onPosted: () => setStatus((now) => ({ ...now, repliesCount: now.repliesCount + 1 })),
       })
   }
   const favourite = () =>

@@ -296,8 +296,14 @@ function Root() {
           <KeyboardShortcuts />
           <CommandPalette />
           <TermsOfServiceInterstitial />
-          {/* On a phone, clear of the tab bar (`--tab-bar-height`, styles.css). */}
-          <Toaster mobileOffset={{ bottom: 'calc(var(--tab-bar-height) + 16px)' }} />
+          {/* On a phone, clear of the tab bar (`--tab-bar-height`, styles.css)
+              and, for one shown at the top, of the status bar. */}
+          <Toaster
+            mobileOffset={{
+              top: 'calc(env(safe-area-inset-top) + 16px)',
+              bottom: 'calc(var(--tab-bar-height) + 16px)',
+            }}
+          />
         </InteractionDialogProvider>
       </ComposeModalProvider>
     </ConfirmProvider>

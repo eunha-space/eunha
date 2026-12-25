@@ -76,6 +76,7 @@
   "compose.post.placeholder": "무엇을 말하고 싶나요?",
   "compose.post.title.new": "새 게시물",
   "compose.publish": "게시",
+  "compose.published.body": "게시하였습니다.",
   "compose.quote.poll": "투표 {sep} {isOpen, select, open {응답 허용} other {종료됨}}",
   "compose.quote.spoiler": "내용:",
   "compose.quote_modal.add": "초안에 인용 추가",

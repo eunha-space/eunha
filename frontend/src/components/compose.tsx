@@ -21,6 +21,7 @@ import { useMentionAutocomplete } from '../hooks/use-mention-autocomplete.ts'
 import { useEmojiAutocomplete } from '../hooks/use-emoji-autocomplete.ts'
 import { insertShortcode, insertUnicodeEmoji } from '../hooks/use-custom-emojis.ts'
 import { useAnimatedImage } from '../hooks/use-animated-image.ts'
+import { useIsMobile } from '../hooks/use-mobile.ts'
 import { useReadingPreferences } from '../reading-preferences.ts'
 import { EmojiPicker, type PickedEmoji } from '@/components/emoji-picker.tsx'
 import type { AnyEmoji } from '@/lib/emoji-search.ts'
@@ -140,6 +141,7 @@ export function Compose({
   onCancelQuote,
   onPosted,
   onScheduled,
+  opensPosted = false,
   onTypeChange,
   onDraftChange,
   onDraftInfo,
@@ -161,6 +163,8 @@ export function Compose({
   onPosted: (status: mastodon.v1.Status) => void
   // A post scheduled rather than published: there is no status yet.
   onScheduled?: (scheduled: mastodon.v1.ScheduledStatus) => void
+  // `onPosted` goes to the post itself, so its toast has no way there to give.
+  opensPosted?: boolean
   // The frame draws the title and the tint, but the mode is decided in here
   // now that the audience menu can switch it.
   onTypeChange?: (type: 'post' | 'reply' | 'message') => void
@@ -213,6 +217,7 @@ export function Compose({
   // When to publish, as a `datetime-local` value; `''` publishes now.
   const [scheduledAt, setScheduledAt] = useState(restored?.scheduledAt ?? '')
   const navigate = useNavigate()
+  const isMobile = useIsMobile()
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [warningOpen, setWarningOpen] = useState(restored?.warning !== undefined)
@@ -448,6 +453,23 @@ export function Compose({
     if (open) requestAnimationFrame(() => warningRef.current?.focus())
   }
 
+  // The toast of the last try that failed, taken away by the next try.
+  const failure = useRef<string | number>(undefined)
+  // Says that nothing went out, and why. The reason is also under the text,
+  // which stays as it was, for as long as it takes to read. On a phone the
+  // toast is at the top: the keyboard is still up, over the usual place.
+  const failed = (reason: string) => {
+    setError(reason)
+    failure.current = toast.error(
+      scheduledAt
+        ? t({ id: 'eunha.compose.could_not_schedule', defaultMessage: 'Could not schedule the post.' })
+        : isMessage
+          ? t({ id: 'eunha.compose.could_not_send', defaultMessage: 'Could not send the message.' })
+          : t({ id: 'eunha.compose.could_not_post', defaultMessage: 'Could not post.' }),
+      { description: reason, ...(isMobile && { position: 'top-center' as const }) },
+    )
+  }
+
   const submit = async () => {
     if (!submittable || busy) return
     if (isMessage && recipientQuery.trim()) {
@@ -468,6 +490,7 @@ export function Compose({
     }
     setBusy(true)
     setError(null)
+    if (failure.current !== undefined) toast.dismiss(failure.current)
     try {
       const options = poll?.options.map((option) => option.trim()).filter(Boolean)
       if (options && (options.length < 2 || new Set(options).size !== options.length
@@ -532,13 +555,25 @@ export function Compose({
         )
         onScheduled?.(scheduled)
       } else if (posted) {
+        const path = `/@${posted.account.acct}/${posted.id}`
+        // A message needs none: its chat opens, with the message in it.
+        if (!isMessage) {
+          toast.success(
+            replyTo
+              ? t({ id: 'eunha.compose.reply_posted', defaultMessage: 'Reply posted.' })
+              : t({ id: 'compose.published.body', defaultMessage: 'Posted.' }),
+            opensPosted
+              ? undefined
+              : { action: { label: t({ id: 'eunha.compose.view_scheduled', defaultMessage: 'View' }), onClick: () => navigate(path) } },
+          )
+        }
         onPosted(posted)
         // A message opens as its chat, where the answer will be.
         if (chat?.unread) markChatRead(token, chat.id).catch(() => {})
-        if (isMessage) navigate(`/@${posted.account.acct}/${posted.id}`)
+        if (isMessage) navigate(path)
       }
     } catch (e) {
-      setError(errorMessage(e))
+      failed(errorMessage(e))
     } finally {
       setBusy(false)
     }

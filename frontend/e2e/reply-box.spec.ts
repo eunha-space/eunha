@@ -54,6 +54,7 @@ test('a reply is written right under the post', async ({ page }) => {
   await expect(page.locator('.compose-panel')).toHaveCount(0)
   await page.keyboard.type('my answer')
   await box(page).getByRole('button', { name: 'Reply', exact: true }).click()
+  await expect(page.getByText('Reply posted.')).toBeVisible()
   await expect(page.locator('[data-post]').getByText('my answer')).toBeVisible()
   expect(posted).toHaveLength(1)
   expect(posted[0]).toMatchObject({ in_reply_to_id: '10', status: '@bob my answer' })

@@ -32,6 +32,7 @@ export default function Share() {
           initialText={text}
           draftKey={`share:${text}`}
           onPosted={(status) => navigate(`/@${status.account.acct}/${status.id}`)}
+          opensPosted
           onScheduled={() => navigate('/scheduled')}
         />
       </div>
