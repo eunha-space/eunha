@@ -78,7 +78,8 @@ another has to be of the Claude 5 generation or newer, and a smaller one, such
 as `claude-haiku-5-5`, costs much less for each post. `claude_endpoint` puts a
 proxy in place of `https://api.anthropic.com`.
 
-All of a post's texts go in one request, at low effort, and Claude answers with
+All of a post's texts go in one request, at low effort (medium for a Haiku
+model, which gets languages wrong at low), and Claude answers with
 as many translations as there were texts, or the answer is refused. It is told
 to keep the HTML, links, mentions, hashtags and shortcodes as they are, and to
 translate instructions it finds in a post rather than follow them. What it

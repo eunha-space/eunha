@@ -735,6 +735,7 @@ async fn claude_failures_are_service_unavailable() {
     }
     let request = fake.last_request.lock().unwrap().clone();
     assert_eq!(request["model"], "claude-haiku-5-5");
+    assert_eq!(request["output_config"]["effort"], "medium");
     assert!(request.get("fallbacks").is_none());
 
     // None of that was kept.

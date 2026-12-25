@@ -465,6 +465,13 @@ async fn claude_translate(
         "required": ["detected_source_language", "translations"],
         "additionalProperties": false,
     });
+    // At low effort Haiku mistakes one language for another, and what a post
+    // says with it; the larger models do not.
+    let effort = if model.contains("haiku") {
+        BetaEffortLevel::Medium
+    } else {
+        BetaEffortLevel::Low
+    };
     let mut params = MessageCreateParams::new(
         model,
         [BetaMessageParam::user(request.to_string())],
@@ -473,7 +480,7 @@ async fn claude_translate(
     .system(CLAUDE_INSTRUCTIONS)
     .output_config(
         BetaOutputConfig::new()
-            .effort(BetaEffortLevel::Low)
+            .effort(effort)
             .format(BetaJsonOutputFormat::new(schema)),
     );
     // A post the model's safeguards decline is tried on another model. Haiku
