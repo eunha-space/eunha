@@ -52,6 +52,7 @@ async function open(page: Page, path = '/bookmarks') {
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'Saved' })
 const on = (page: Page, tab: string) =>
   expect(tabs(page).getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page')
+const tabsTop = (page: Page) => tabs(page).evaluate((el) => Math.round(el.getBoundingClientRect().top))
 const y = (page: Page) => page.evaluate(() => Math.round(window.scrollY))
 const down = async (page: Page, to: number) => {
   await page.evaluate(() => window.dispatchEvent(new Event('wheel')))
@@ -109,11 +110,15 @@ test.describe('on an iPhone', () => {
     await open(page)
     await expect(page.getByText('bookmark 0.')).toBeVisible()
     await down(page, 900)
+    const top = await tabsTop(page)
 
     await slide(1)
     await expect(page).toHaveURL(/\/favourites$/)
     await on(page, 'Likes')
     await expect(page.getByText('a liked post')).toBeInViewport()
+    // The tabs stay put, and nothing is left of the feed the row brought in.
+    expect(await tabsTop(page)).toBe(top)
+    await expect(page.locator('.timeline-peek')).toHaveCount(0)
 
     await slide(0)
     await expect(page).toHaveURL(/\/bookmarks$/)
