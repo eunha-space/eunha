@@ -526,6 +526,21 @@ export function reactionsOf(status: mastodon.v1.Status): EmojiReaction[] {
   return (status as { pleroma?: { emojiReactions?: EmojiReaction[] } }).pleroma?.emojiReactions ?? []
 }
 
+/** One person's reaction to a direct message, as `EmojiReaction` names the
+ *  emoji; `null` for a plain like. */
+export interface ReactedBy {
+  name: string | null
+  url?: string
+  staticUrl?: string
+  account: mastodon.v1.Account
+}
+
+/** Who reacted to a direct message with what, first to last. Only messages
+ *  say; other posts are asked about with `getReactionAccounts`. */
+export function reactedBy(message: mastodon.v1.Status): ReactedBy[] {
+  return (message as { reactedBy?: ReactedBy[] }).reactedBy ?? []
+}
+
 /**
  * The language a post is in, `und` when unknown: what the server read off its
  * text where that is not what the post is tagged with, and otherwise the tag.

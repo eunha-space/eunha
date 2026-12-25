@@ -742,6 +742,7 @@ pub(crate) async fn favourite(
     // `FavouriteService`: `Trends.statuses.register`, for a new favourite.
     if favourited {
         crate::trends::register_status(&state, id).await;
+        crate::streaming::fan_out::message_reacted(&state, id).await;
     }
 
     let (status, account) = fetch_status_with_account(&state, id).await?;
@@ -848,6 +849,9 @@ pub(crate) async fn unfavourite(state: &AppState, account_id: i64, id: i64) -> A
     )
     .execute(&state.db)
     .await?;
+    if unfavourited.is_some() {
+        crate::streaming::fan_out::message_reacted(&state, id).await;
+    }
 
     // `UnfavouriteService`: the favourite undone, of a remote account's
     // post, is an `Undo(Like)` to that account's own inbox, if it speaks

@@ -86,6 +86,22 @@ Mastodon shows every reaction as a favourite, and the **Likes** list shows a
 heart for them. Unicode emoji and this instance's custom emoji are still shown.
 
 
+In direct messages
+------------------
+
+A chat says who reacted to each message, not only how many: under a message
+are the emoji it got, each with the faces of up to three who chose it.
+Pressing them, with a mouse or a finger, lists everyone by name with their
+emoji. A plain favourite, which is what the heart beside a message makes,
+counts with the red hearts there, since the two look the same. An open chat
+shows a reaction as it is made or taken back
+([streaming](../mastodon/streaming.md#channels-and-what-reaches-them)).
+
+Everyone in a chat on the same server sees the same. Between servers a
+reaction is sent only to the message's author, so in a group whose members are
+on several servers the others see only the reactions their own server knows of.
+
+
 API
 ---
 
@@ -96,6 +112,11 @@ The API is Pleroma's, which clients that show reactions already use:
     `@domain` for another server's), `count`, `me`, and a custom emoji's
     `url` and `static_url`. A post with no reactions has no `pleroma` key, so
     the entity is Mastodon's.
+ -  A direct message that somebody favourited or reacted to also has
+    `reacted_by`, first to last: each with the `account`, and the emoji's
+    `name`, `url` and `static_url` as above, with a `name` of null for a plain
+    favourite. It leaves out the same accounts as the list below. Other posts
+    do not have it, as there may be any number.
  -  `GET /api/v1/pleroma/statuses/:id/reactions` lists the reactions with
     the `accounts` that made each, leaving out those suspended, blocked either
     way, or muted, as `favourited_by` does. `…/reactions/:emoji` lists one.

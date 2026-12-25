@@ -493,6 +493,63 @@ async fn test_user_stream_needs_a_recent_sign_in() {
     assert!(quiet(&mut bob).await);
 }
 
+/// A favourite of a direct message, and taking it back, reach both people's
+/// open chats as a `status.update` that says who reacted. One of any other
+/// post is no update.
+#[tokio::test]
+async fn test_a_reaction_to_a_message_updates_its_chat() {
+    let ctx = TestContext::new("stream-message-reaction").await;
+    let message = ctx
+        .api
+        .post_status(&ctx.alice_token, "@bob lunch?", "direct")
+        .await;
+    let post = ctx
+        .api
+        .post_status(&ctx.alice_token, "for everyone", "public")
+        .await;
+    let mut alice = ws_connect(&ctx, "user", &ctx.alice_token).await;
+    let mut bob = ws_connect(&ctx, "user", &ctx.bob_token).await;
+    let favourite = |status: &Value, action: &str| {
+        let path = format!(
+            "/api/v1/statuses/{}/{action}",
+            status["id"].as_str().unwrap()
+        );
+        let api = &ctx.api;
+        let token = &ctx.bob_token;
+        async move {
+            let resp = api.post_json(&path, Some(token), &json!({})).await;
+            assert!(resp.status().is_success(), "{}", resp.status());
+        }
+    };
+    /// The next `status.update`: alice's stream has notifications too.
+    async fn next_update(ws: &mut Ws) -> Option<Value> {
+        while let Some(event) = next_event(ws).await {
+            if event["event"] == "status.update" {
+                return Some(payload(&event));
+            }
+        }
+        None
+    }
+
+    favourite(&message, "favourite").await;
+    for (ws, liked) in [(&mut alice, false), (&mut bob, true)] {
+        let status = next_update(ws).await.expect("a status.update");
+        assert_eq!(status["id"], message["id"]);
+        assert_eq!(status["favourited"], liked);
+        assert_eq!(status["reacted_by"][0]["account"]["acct"], "bob");
+    }
+
+    favourite(&message, "unfavourite").await;
+    for ws in [&mut alice, &mut bob] {
+        let status = next_update(ws).await.expect("a status.update");
+        assert!(status.get("reacted_by").is_none(), "{status}");
+    }
+
+    favourite(&post, "favourite").await;
+    assert!(next_update(&mut alice).await.is_none());
+    assert!(next_update(&mut bob).await.is_none());
+}
+
 /// `user:notification` carries notifications and nothing else.
 #[tokio::test]
 async fn test_user_notification_stream() {

@@ -1147,6 +1147,7 @@ pub fn status_from_db_with_app(
         filtered,
         text: None,
         pleroma: None,
+        reacted_by: None,
         detected_language: None,
         above: None,
     }

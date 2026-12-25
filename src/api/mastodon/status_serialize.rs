@@ -1031,9 +1031,13 @@ pub(crate) async fn hydrate_without_quotes(
 ) {
     let mut account_ids: Vec<i64> = Vec::new();
     let mut status_ids: Vec<i64> = Vec::new();
+    let mut message_ids: Vec<i64> = Vec::new();
     let mut collect = |s: &super::types::Status| {
         if let Ok(id) = s.id.parse() {
             status_ids.push(id);
+            if s.visibility == "direct" {
+                message_ids.push(id);
+            }
         }
         if let Ok(id) = s.account.id.parse() {
             account_ids.push(id);
@@ -1053,6 +1057,7 @@ pub(crate) async fn hydrate_without_quotes(
         .unwrap_or_default();
     // `pleroma.emoji_reactions` (`crate::reactions`).
     let reactions = crate::reactions::for_statuses(state, &status_ids, viewer).await;
+    let reacted_by = crate::api::eunha::reactions::reacted_by(state, &message_ids, viewer).await;
     // `AccountSerializer#email_subscriptions`, while the feature is enabled.
     let offering = if crate::email_subscriptions::enabled(state).await {
         Some(crate::email_subscriptions::offering(state, &account_ids).await)
@@ -1092,6 +1097,13 @@ pub(crate) async fn hydrate_without_quotes(
             s.pleroma = Some(crate::reactions::StatusPleroma {
                 emoji_reactions: found.clone(),
             });
+        }
+        if let Some(found) =
+            s.id.parse::<i64>()
+                .ok()
+                .and_then(|sid| reacted_by.get(&sid))
+        {
+            s.reacted_by = Some(found.clone()).filter(|found| !found.is_empty());
         }
         // Only what can be translated, and a boost is offered as its original.
         if translates

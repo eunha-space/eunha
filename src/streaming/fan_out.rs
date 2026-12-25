@@ -198,6 +198,57 @@ fn status_event(update: bool) -> &'static str {
     }
 }
 
+/// Tells the chat a direct message is in that its reactions changed: a
+/// `status.update` to each member it is between who is streaming, rendered for
+/// them, reactions and all. Mastodon says nothing of a favourite but its
+/// notification; a chat shows them under its messages.
+pub async fn message_reacted(state: &AppState, status_id: i64) {
+    let people = sqlx::query_scalar::<_, i64>(
+        r#"SELECT a.id FROM statuses s
+           JOIN accounts a ON a.domain IS NULL AND (
+               a.id = s.account_id
+               OR a.id IN (SELECT m.account_id FROM mentions m
+                           WHERE m.status_id = s.id AND NOT m.silent))
+           WHERE s.id = $1 AND s.visibility = $2 AND s.deleted_at IS NULL"#,
+    )
+    .bind(status_id)
+    .bind(vis::DIRECT)
+    .fetch_all(&state.db)
+    .await;
+    let people = match people {
+        Ok(people) if people.is_empty() => return,
+        Ok(people) => people,
+        Err(error) => {
+            tracing::warn!(status_id, %error, "could not read whom a message is between");
+            return;
+        }
+    };
+    let bus = &state.streaming;
+    for account_id in bus.subscribed_ids("timeline:", people).await {
+        // Not to a member who may no longer see it, such as one who has since
+        // blocked its author.
+        let Ok(found) = crate::api::mastodon::statuses::permitted_statuses(
+            state,
+            &[status_id],
+            Some(account_id),
+        )
+        .await
+        else {
+            continue;
+        };
+        let Some(status) = found.first() else {
+            continue;
+        };
+        if let Some(payload) = render(state, status, Some(account_id)).await {
+            bus.publish(
+                &format!("timeline:{account_id}"),
+                json!({"event": "status.update", "payload": payload}),
+            )
+            .await;
+        }
+    }
+}
+
 /// `push_to_home`'s streaming message for one account the status just went
 /// into the home feed of (`FeedInsertWorker` on its own), when that account
 /// is streaming its home.

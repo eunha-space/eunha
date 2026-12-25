@@ -345,7 +345,8 @@ export default function StatusThread() {
     }
   }, [chatPeople, readSeen])
 
-  // Edits and deletions come on the reader's own stream, not the messages'.
+  // Edits, reactions and deletions come on the reader's own stream, not the
+  // messages'.
   const shown = useRef(messages)
   useEffect(() => {
     shown.current = messages
@@ -355,6 +356,9 @@ export default function StatusThread() {
       if (shown.current.some((m) => m.id === event.payload)) markDeleted(event.payload)
     } else if (event.event === 'status.update') {
       const edited = event.payload
+      // A reaction under the newest message makes it taller: a reader at the
+      // end of the chat stays there.
+      if (shown.current.some((m) => m.id === edited.id) && atNewest()) setPin((n) => n + 1)
       const swap = (m: mastodon.v1.Status) => (m.id === edited.id ? edited : m)
       setStatus((s) => s && swap(s))
       setSent((all) => all.map(swap))

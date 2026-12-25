@@ -365,7 +365,9 @@ pub(super) async fn handle_undo(
                 Some((status_id, true)) => {
                     unfavourite(state, account_id, status_id).await?;
                 }
-                Some((_, false)) => {}
+                Some((status_id, false)) => {
+                    crate::streaming::fan_out::message_reacted(state, status_id).await;
+                }
                 None => delete_later(state, actor_uri, uri).await,
             }
         }
@@ -519,6 +521,7 @@ async fn unfavourite(state: &AppState, account_id: i64, status_id: i64) -> AppRe
     )
     .execute(&state.db)
     .await?;
+    crate::streaming::fan_out::message_reacted(state, status_id).await;
     Ok(true)
 }
 

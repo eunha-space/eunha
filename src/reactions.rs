@@ -55,6 +55,19 @@ pub struct EmojiReaction {
     pub account_ids: Vec<i64>,
 }
 
+/// One person's reaction to a direct message, `reacted_by[]` on its status
+/// (`crate::api::eunha::reactions::reacted_by`).
+#[derive(Debug, Clone, Serialize)]
+pub struct ReactedBy {
+    /// The emoji, named as in [`EmojiReaction`]; null for a plain favourite.
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub static_url: Option<String>,
+    pub account: crate::api::mastodon::types::Account,
+}
+
 /// The `pleroma` object on a status: its reactions.
 #[derive(Debug, Clone, Serialize)]
 pub struct StatusPleroma {
@@ -363,37 +376,104 @@ pub async fn for_statuses(
             return HashMap::new();
         }
     };
-    let web_domain = state.instance.web_domain();
     let mut by_status: HashMap<i64, Vec<EmojiReaction>> = HashMap::new();
     for row in rows {
-        let emoji_id: Option<i64> = row.get("emoji_id");
-        let domain: Option<String> = row.get("domain");
-        let file_name: Option<String> = row.get("image_file_name");
-        let remote_url: Option<String> = row.get("image_remote_url");
-        let image = emoji_id.map(|id| crate::custom_emoji::ImageRef {
-            id,
-            domain: domain.as_deref(),
-            image_file_name: file_name.as_deref(),
-            image_remote_url: remote_url.as_deref(),
-            image_storage_schema_version: row.get("image_storage_schema_version"),
-        });
-        let name: String = row.get("name");
-        let name = match (&image, &domain) {
-            (Some(_), Some(domain)) => format!("{name}@{domain}"),
-            _ => name,
+        let Some(emoji) = shown_emoji(state, &row) else {
+            continue;
         };
         by_status
             .entry(row.get("status_id"))
             .or_default()
             .push(EmojiReaction {
-                name,
+                name: emoji.name,
                 count: row.get("count"),
                 me: row.get::<Option<bool>, _>("me").unwrap_or(false),
-                url: image.map(|i| i.url(&state.storage, web_domain, "original")),
-                static_url: image.map(|i| i.url(&state.storage, web_domain, "static")),
+                url: emoji.url,
+                static_url: emoji.static_url,
                 accounts: None,
                 account_ids: row.get("account_ids"),
             });
+    }
+    by_status
+}
+
+/// A reaction's emoji as a status shows it.
+#[derive(Debug, Clone)]
+pub struct ShownEmoji {
+    pub name: String,
+    pub url: Option<String>,
+    pub static_url: Option<String>,
+}
+
+/// The emoji of a row with a reaction's `name` and its `custom_emojis`
+/// columns, the id as `emoji_id`; `None` for a favourite without one.
+fn shown_emoji(state: &AppState, row: &sqlx::postgres::PgRow) -> Option<ShownEmoji> {
+    let name: String = row.get::<Option<String>, _>("name")?;
+    let emoji_id: Option<i64> = row.get("emoji_id");
+    let Some(id) = emoji_id else {
+        return Some(ShownEmoji {
+            name,
+            url: None,
+            static_url: None,
+        });
+    };
+    let domain: Option<String> = row.get("domain");
+    let file_name: Option<String> = row.get("image_file_name");
+    let remote_url: Option<String> = row.get("image_remote_url");
+    let image = crate::custom_emoji::ImageRef {
+        id,
+        domain: domain.as_deref(),
+        image_file_name: file_name.as_deref(),
+        image_remote_url: remote_url.as_deref(),
+        image_storage_schema_version: row.get("image_storage_schema_version"),
+    };
+    let web_domain = state.instance.web_domain();
+    Some(ShownEmoji {
+        name: match &domain {
+            Some(domain) => format!("{name}@{domain}"),
+            None => name,
+        },
+        url: Some(image.url(&state.storage, web_domain, "original")),
+        static_url: Some(image.url(&state.storage, web_domain, "static")),
+    })
+}
+
+/// A favourite: whose it is, and its emoji when it is a reaction.
+pub type Favourite = (i64, Option<ShownEmoji>);
+
+/// Everyone who favourited each status, first to last.
+pub async fn favourites_of(state: &AppState, status_ids: &[i64]) -> HashMap<i64, Vec<Favourite>> {
+    if status_ids.is_empty() {
+        return HashMap::new();
+    }
+    let rows = sqlx::query(
+        r#"SELECT f.status_id, f.account_id, ce.id AS emoji_id, ce.domain,
+                  ce.image_file_name, ce.image_remote_url, ce.image_storage_schema_version,
+                  CASE WHEN r.name = ANY($2::text[]) THEN $3::text ELSE r.name END AS name
+           FROM favourites f
+           LEFT JOIN eunha.favourite_reactions r ON r.favourite_id = f.id
+           LEFT JOIN custom_emojis ce ON ce.id = r.custom_emoji_id
+           WHERE f.status_id = ANY($1::bigint[])
+           ORDER BY f.status_id, f.id"#,
+    )
+    .bind(status_ids)
+    .bind(&RED_HEARTS[..])
+    .bind(RED_HEART)
+    .fetch_all(&state.db)
+    .await;
+    let rows = match rows {
+        Ok(rows) => rows,
+        Err(error) => {
+            tracing::warn!(%error, "could not read who reacted");
+            return HashMap::new();
+        }
+    };
+    let mut by_status: HashMap<i64, Vec<Favourite>> = HashMap::new();
+    for row in rows {
+        by_status
+            .entry(row.get("status_id"))
+            .or_default()
+            .push((row.get("account_id"), shown_emoji(state, &row)));
     }
     by_status
 }

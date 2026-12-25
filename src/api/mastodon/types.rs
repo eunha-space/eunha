@@ -242,6 +242,11 @@ pub struct Status {
     /// (`crate::reactions`); absent while the post has none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pleroma: Option<crate::reactions::StatusPleroma>,
+    /// Who reacted to a direct message with what, for its chat to show
+    /// (`crate::api::eunha::reactions::reacted_by`); absent on any other post,
+    /// and while nobody has.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reacted_by: Option<Vec<crate::reactions::ReactedBy>>,
     /// The language the post's text is in, when that is not `language`
     /// (`crate::language_detection`); `und` when it is only known not to be.
     /// Present only on an instance that translates.

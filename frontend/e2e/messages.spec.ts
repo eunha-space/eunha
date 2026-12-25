@@ -724,6 +724,60 @@ test('an open chat shows messages as they arrive', async ({ page }) => {
   await expect(page.locator('[data-message="32"]')).toHaveCount(0)
 })
 
+// Who reacted to which message is said under it: in a chat of two as in a
+// group, a plain like as a reaction, and as it happens.
+test('a message shows who reacted to it', async ({ page }) => {
+  await signedIn(page)
+  const carol = account('4', 'carol@misskey.invalid', 'Carol')
+  const say = (id: string, text: string, reactedBy?: unknown[]) => ({
+    ...status(id, text, 'direct', me), created_at: `2026-01-01T09:0${id}:00.000Z`,
+    mentions: [mention(bob), mention(carol)],
+    ...(reactedBy ? { reacted_by: reactedBy, favourites_count: reactedBy.length } : {}),
+  })
+  const like = { name: null, account: bob }
+  const chat = [
+    say('1', 'lunch?', [like, { name: '👍', account: carol }, { name: '❤️', account: me }]),
+    say('2', 'or dinner'),
+  ]
+  await page.route('**/api/eunha/v1/chat_messages**', (r) => r.fulfill({ json: [...chat].reverse() }))
+  await page.route('**/api/v1/statuses/2/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
+  await page.route('**/api/v1/statuses/2', (r) => r.fulfill({ json: chat[1] }))
+  const sockets: WebSocketRoute[] = []
+  await page.routeWebSocket(/\/api\/v1\/streaming/, (ws) => {
+    ws.onMessage((message) => {
+      const data = JSON.parse(String(message))
+      if (data.type === 'subscribe' && data.stream === 'user') sockets.push(ws)
+    })
+  })
+
+  await page.goto('/@alice/2')
+  const on = (id: string) => page.locator(`[data-message="${id}"]`).getByRole('button', { name: /^Reactions/ })
+  // A like is a red heart, as the reaction that looks like one is.
+  await expect(on('1')).toHaveAccessibleName('Reactions: ❤️ Bob, You; 👍 Carol')
+  await expect(on('2')).toHaveCount(0)
+
+  // Pressing it lists them.
+  await on('1').click()
+  const list = page.getByRole('dialog', { name: 'Reactions' })
+  await expect(list.getByRole('link')).toHaveCount(3)
+  await expect(list.getByRole('link', { name: /Carol/ })).toHaveAttribute('href', '/@carol@misskey.invalid')
+  await page.keyboard.press('Escape')
+  await expect(list).toHaveCount(0)
+
+  // One that comes while the chat is open shows, and so does its going.
+  await expect.poll(() => sockets.length).toBeGreaterThan(0)
+  const update = (changed: unknown) => {
+    for (const ws of sockets) {
+      ws.send(JSON.stringify({ stream: ['user'], event: 'status.update', payload: JSON.stringify(changed) }))
+    }
+  }
+  update(say('2', 'or dinner', [like]))
+  await expect(on('2')).toHaveAccessibleName('Reactions: ❤️ Bob')
+  await expect(on('2')).toBeInViewport()
+  update(say('2', 'or dinner'))
+  await expect(on('2')).toHaveCount(0)
+})
+
 test('deleting a chat asks first', async ({ page }) => {
   await signedIn(page)
   await page.route('**/api/eunha/v1/chats?**', (r) =>

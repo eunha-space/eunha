@@ -331,6 +331,76 @@ async fn test_an_emoji_react_favourites_until_it_is_undone() {
     );
 }
 
+/// A direct message says who reacted to it and with what, a plain favourite
+/// included, to everyone it is between; any other post only counts them.
+#[tokio::test]
+async fn test_a_message_says_who_reacted_to_it() {
+    let ctx = TestContext::new("reactions-message").await;
+    let (_, mia, mia_key) = seed_remote(&ctx, "mia", "misskey.invalid").await;
+    let message = ctx
+        .api
+        .post_status(
+            &ctx.alice_token,
+            "@bob @mia@misskey.invalid lunch?",
+            "direct",
+        )
+        .await;
+    let id = message["id"].as_str().unwrap().to_owned();
+    assert!(message.get("reacted_by").is_none(), "{message}");
+
+    let liked = ctx
+        .api
+        .post_json(
+            &format!("/api/v1/statuses/{id}/favourite"),
+            Some(&ctx.bob_token),
+            &json!({}),
+        )
+        .await;
+    assert!(liked.status().is_success(), "{}", liked.status());
+    let reaction = like(
+        &mia,
+        1,
+        message["uri"].as_str().unwrap(),
+        json!({ "content": "👍" }),
+    );
+    send(&ctx, &mia, &mia_key, &reaction).await;
+
+    let who = |status: &Value| -> Vec<(Value, String)> {
+        status["reacted_by"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|r| {
+                (
+                    r["name"].clone(),
+                    r["account"]["acct"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    };
+    let both = vec![
+        (Value::Null, "bob".to_owned()),
+        (json!("👍"), "mia@misskey.invalid".to_owned()),
+    ];
+    for token in [&ctx.alice_token, &ctx.bob_token] {
+        assert_eq!(who(&status(&ctx, &id, token).await), both);
+    }
+
+    send(&ctx, &mia, &mia_key, &undo(&mia, reaction)).await;
+    assert_eq!(
+        who(&status(&ctx, &id, &ctx.alice_token).await),
+        both[..1].to_vec()
+    );
+
+    // Not on a public post.
+    let (post_id, post_uri) = alices_post(&ctx).await;
+    let reaction = like(&mia, 2, &post_uri, json!({ "content": "👍" }));
+    send(&ctx, &mia, &mia_key, &reaction).await;
+    let seen = status(&ctx, &post_id, &ctx.alice_token).await;
+    assert_eq!(seen["pleroma"]["emoji_reactions"][0]["count"], 1);
+    assert!(seen.get("reacted_by").is_none(), "{seen}");
+}
+
 /// The activities of a type queued for delivery, oldest first.
 async fn queued(ctx: &TestContext, kind: &str) -> Vec<Value> {
     sqlx::query_scalar(

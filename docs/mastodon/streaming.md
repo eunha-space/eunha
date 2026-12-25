@@ -107,6 +107,11 @@ The hashtag in a subscription is normalized as the streaming server's
     who also follows one of its hashtags gets it twice, as upstream pushes it
     twice. An edit also reaches the mentioned accounts'
     `timeline:<id>:notifications`.
+ -  `status.update` on `timeline:<id>` for each member a direct message is
+    between, when a favourite of it or a reaction to it is made or taken back,
+    rendered for them with its `reacted_by`
+    ([reactions](../operating/reactions.md#in-direct-messages)). Upstream
+    sends nothing but the author's notification.
  -  `delete` wherever `FeedManager#remove_from_feed` takes the post out (a
     feed that holds it), to the accounts
     it mentions, and for each boost removed with it.
@@ -173,7 +178,7 @@ the reader is. It marks the chat read once its window is in front and at the
 newest message. After a lost connection everything is fetched anew.
 
 An open chat also follows `user`, for the `delete` and `status.update` of its
-messages. As upstream, an edit of a direct message is sent only to those who
+messages, which is how reactions to them show as they are made. As upstream, an edit of a direct message is sent only to those who
 follow its author; to others it shows when the chat is next fetched.
 
 

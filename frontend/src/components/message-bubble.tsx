@@ -19,6 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
+import { MessageReactions } from '@/components/message-reactions.tsx'
 import { MediaAttachments } from '@/components/media-attachments.tsx'
 import { Poll } from '@/components/poll.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
@@ -358,6 +359,7 @@ export function MessageBubble({
           </div>
         )}
         {hasMedia && !hasBody && edited(false)}
+        <MessageReactions status={status} me={readerId()} />
       </div>
       {actions}
       {confirmingDelete && (

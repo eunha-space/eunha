@@ -675,6 +675,9 @@ pub(super) async fn handle_like(
     if favourited {
         crate::trends::register_status(state, status_id).await;
     }
+    if favourited || reaction.is_some() {
+        crate::streaming::fan_out::message_reacted(state, status_id).await;
+    }
 
     // Notify the local author that a remote account favourited their post
     // (Mastodon notifies the author via LocalNotificationWorker on an incoming
