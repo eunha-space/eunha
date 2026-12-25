@@ -874,6 +874,11 @@ protected. It is `source[protected]` in `update_credentials`, kept as
     posts, whatever they were before. The prompt says so. An account that never
     was protected keeps what it had. Posts made while it was on stay
     followers-only.
+ -  The member's own profile has a Follow requests button only while requests
+    wait, filled in the primary color, and only if they approve followers
+    (`locked`). An open account can still hold a request, from an account
+    moderators limited; its button stays away then, and */follow-requests*
+    lists it.
 
 A follower's server is sent the posts, so whoever runs it can read them. A
 profile whose owner approves followers, protected or not, has a lock beside its

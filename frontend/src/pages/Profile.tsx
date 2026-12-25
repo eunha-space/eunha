@@ -55,6 +55,7 @@ import { getToken } from '../auth.ts'
 import { loadMe } from '../me.ts'
 import { withoutMessages } from '../lib/statuses.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
+import { useFollowRequestCount } from '@/hooks/use-follow-request-count.ts'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
 import { EmptyNote } from '@/components/page-notes.tsx'
 import { FollowButtonIcon, FollowButtonSpinner, FollowLabel } from '@/components/follow-button.tsx'
@@ -1415,6 +1416,7 @@ export default function Profile() {
   const note = useMemo(() => localizeLinks(account?.note ?? ''), [account?.note])
   const [rel, setRel] = useState<mastodon.v1.Relationship | null>(null)
   const [selfId, setSelfId] = useState<string | null>(null)
+  const [followRequests, setFollowRequests] = useState(0)
   const [sourceNote, setSourceNote] = useState('')
   const [sourceDisplayName, setSourceDisplayName] = useState('')
   const [sourceFields, setSourceFields] = useState<EditField[]>([])
@@ -1517,6 +1519,7 @@ export default function Profile() {
       getCurrentAccount(token)
         .then((me) => {
           setSelfId(me.id)
+          setFollowRequests(me.source?.followRequestsCount ?? 0)
           setSourceNote(me.source?.note ?? '')
           setSourceDisplayName(me.displayName ?? '')
           setSourceFields(
@@ -1620,6 +1623,10 @@ export default function Profile() {
   }
 
   const isSelf = account != null && account.id === selfId
+  // Only a member who approves followers has requests to answer. Anyone else
+  // can still get one from a limited account, which `/follow-requests` lists.
+  const approvesFollowers = isSelf && account.locked
+  useFollowRequestCount(approvesFollowers ? token : null, setFollowRequests)
   const moderates = !!token && can(permissions, 'manage_users')
   // A remote account's own server has the full profile; eunha shows only
   // what has federated here.
@@ -1884,22 +1891,24 @@ export default function Profile() {
                       <Pencil /> {t({ id: 'account.edit_profile', defaultMessage: 'Edit profile' })}
                     </Button>
                     {/* An icon, so that it fits beside "Edit profile" on a
-                        phone in every language. */}
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <Button
-                            render={<Link to="/follow-requests" className="no-underline" />}
-                            size="sm"
-                            variant="outline"
-                            aria-label={t({ id: 'column.follow_requests', defaultMessage: 'Follow requests' })}
-                          />
-                        }
-                      >
-                        <UserPlus />
-                      </TooltipTrigger>
-                      <TooltipContent>{t({ id: 'column.follow_requests', defaultMessage: 'Follow requests' })}</TooltipContent>
-                    </Tooltip>
+                        phone in every language. Shown only while requests
+                        wait, and filled, so that it stands out. */}
+                    {approvesFollowers && followRequests > 0 && (
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              render={<Link to="/follow-requests" className="no-underline" />}
+                              size="sm"
+                              aria-label={t({ id: 'column.follow_requests', defaultMessage: 'Follow requests' })}
+                            />
+                          }
+                        >
+                          <UserPlus />
+                        </TooltipTrigger>
+                        <TooltipContent>{t({ id: 'column.follow_requests', defaultMessage: 'Follow requests' })}</TooltipContent>
+                      </Tooltip>
+                    )}
                   </>
                 )}
                 {!token && !isSelf && (

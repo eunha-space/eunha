@@ -1007,18 +1007,27 @@ export function getFollowRequests(
   return restClient(token).v1.followRequests.list({ limit: 40 })
 }
 
+/** Fired when a follow request arrives or is answered, so the profile's
+ *  Follow requests button asks again whether any are waiting. */
+export const FOLLOW_REQUESTS_CHANGED = 'eunha:follow-requests-changed'
+
+function followRequestsChanged<T>(value: T): T {
+  window.dispatchEvent(new Event(FOLLOW_REQUESTS_CHANGED))
+  return value
+}
+
 export function authorizeFollowRequest(
   id: string,
   token: string,
 ): Promise<mastodon.v1.Relationship> {
-  return restClient(token).v1.followRequests.$select(id).authorize()
+  return restClient(token).v1.followRequests.$select(id).authorize().then(followRequestsChanged)
 }
 
 export function rejectFollowRequest(
   id: string,
   token: string,
 ): Promise<mastodon.v1.Relationship> {
-  return restClient(token).v1.followRequests.$select(id).reject()
+  return restClient(token).v1.followRequests.$select(id).reject().then(followRequestsChanged)
 }
 
 export function getFollowers(

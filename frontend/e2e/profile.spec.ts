@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type WebSocketRoute } from '@playwright/test'
 
 // A suspended account is still served by the API — blanked, with
 // `suspended: true` — so the profile page has to say so rather than render an
@@ -267,6 +267,78 @@ test('cancelling the block confirmation leaves the account unblocked', async ({
 
 // A locked account's follow stays a request until accepted, and clicking
 // "Requested" has to withdraw it, not send it again.
+// The button on the member's own profile is there only while someone waits
+// for an answer, and only if the member approves followers. It has to come
+// and go by itself: a request streams in, and answering the last one ends it.
+test('the follow requests button shows only while requests wait', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  const sockets: WebSocketRoute[] = []
+  await page.routeWebSocket(/\/api\/v1\/streaming/, (ws) => {
+    ws.onMessage((message) => {
+      const data = JSON.parse(String(message))
+      if (data.type === 'subscribe' && data.stream === 'user:notification') sockets.push(ws)
+    })
+  })
+  let waiting = 0
+  const alice = { ...account, id: '1', username: 'alice', acct: 'alice', display_name: 'Alice', locked: true }
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: alice }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+    route.fulfill({ json: { ...alice, source: { privacy: 'public', note: '', fields: [], follow_requests_count: waiting } } }),
+  )
+  await page.route('**/api/v1/accounts/relationships**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/1/statuses**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/follow_requests**', (route) => route.fulfill({ json: waiting ? [account] : [] }))
+  await page.route('**/api/v1/follow_requests/2/authorize', (route) => {
+    waiting = 0
+    return route.fulfill({ json: relationship(false) })
+  })
+
+  await page.goto('/@alice')
+  const edit = page.getByRole('button', { name: 'Edit profile' })
+  const requests = page.getByLabel('Follow requests', { exact: true })
+  await expect(edit).toBeVisible()
+  await expect(requests).toHaveCount(0)
+
+  await expect.poll(() => sockets.length).toBeGreaterThan(0)
+  waiting = 1
+  for (const ws of sockets) {
+    ws.send(JSON.stringify({
+      stream: ['user:notification'],
+      event: 'notification',
+      payload: JSON.stringify({ id: '42', type: 'follow_request', created_at: '2026-01-01T00:00:00.000Z', account }),
+    }))
+  }
+  await expect(requests).toBeVisible()
+
+  await requests.click()
+  await expect(page).toHaveURL(/\/follow-requests$/)
+  await page.getByRole('button', { name: 'Accept' }).click()
+  await expect(page.getByText('No pending follow requests.')).toBeVisible()
+  await page.goBack()
+  await expect(edit).toBeVisible()
+  await expect(requests).toHaveCount(0)
+})
+
+test('an open profile has no follow requests button, even with a request waiting', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  const alice = { ...account, id: '1', username: 'alice', acct: 'alice', display_name: 'Alice' }
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: alice }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+    route.fulfill({ json: { ...alice, source: { privacy: 'public', note: '', fields: [], follow_requests_count: 1 } } }),
+  )
+  await page.route('**/api/v1/accounts/1/statuses**', (route) => route.fulfill({ json: [] }))
+
+  await page.goto('/@alice')
+  await expect(page.getByRole('button', { name: 'Edit profile' })).toBeVisible()
+  await expect(page.getByLabel('Follow requests', { exact: true })).toHaveCount(0)
+})
+
 test('a pending follow request is withdrawn from the profile', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
