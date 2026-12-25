@@ -14,17 +14,18 @@ export function useMessageRequestCount(token: string): number {
 
   useEffect(() => {
     let cancelled = false
-    const load = () => {
-      restClient(token).v1.notifications.requests.list({ limit: 80 })
-        .then((requests) => {
-          if (cancelled) return
-          const count = requests.filter((r) => r.lastStatus?.visibility === 'direct').length
-          setSnapshot({ token, count })
-        })
-        .catch(() => {})
+    const load = async () => {
+      try {
+        const requests = await restClient(token).v1.notifications.requests.list({ limit: 80 })
+        if (cancelled) return
+        const count = requests.filter((r) => r.lastStatus?.visibility === 'direct').length
+        setSnapshot({ token, count })
+      } catch {
+        // Asked again on the timer.
+      }
     }
-    load()
-    const timer = window.setInterval(load, POLL_MS)
+    void load()
+    const timer = window.setInterval(() => void load(), POLL_MS)
     return () => {
       cancelled = true
       window.clearInterval(timer)
