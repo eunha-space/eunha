@@ -28,6 +28,7 @@ import {
 import { LanguageButton } from '@/components/language-menu.tsx'
 import { ModeToggle } from '@/components/mode-toggle.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
+import { fitParticles } from '@/lib/particles.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
@@ -244,9 +245,12 @@ function AdminHeader({ siteTitle, icon }: { siteTitle: string; icon: string | nu
           {t({ id: 'navigation_bar.administration', defaultMessage: 'Administration' })}
         </span>
       </Link>
-      <Link to="/" className="text-primary ml-auto flex shrink-0 items-center gap-1.5 text-sm no-underline hover:underline">
-        <ArrowLeft className="size-4" aria-hidden />
-        {t({ id: 'eunha.admin.shell.back', defaultMessage: 'Back to Eunha' })}
+      <Link to="/" className="text-primary ml-auto flex min-w-0 items-center gap-1.5 text-sm no-underline hover:underline">
+        <ArrowLeft className="size-4 shrink-0" aria-hidden />
+        {/* A server's name may be long, on a phone above all. */}
+        <span className="truncate">
+          {fitParticles(t({ id: 'eunha.admin.shell.back', defaultMessage: 'Back to {name}' }, { name: siteTitle || location.host }))}
+        </span>
       </Link>
     </header>
   )

@@ -555,11 +555,14 @@ test('the administration opens on the dashboard, with every section beside it', 
   await page.route('**/api/v1/admin/dimensions', (r) => r.fulfill({ json: [] }))
   await page.route('**/api/v1/admin/retention', (r) => r.fulfill({ json: [] }))
   await page.route(/\/api\/v1\/admin\/action_logs(\?.*)?$/, (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v2/instance', (r) =>
+    r.fulfill({ json: { domain: 'example.com', title: 'Galaxy', configuration: {} } }),
+  )
   await page.goto('/admin')
 
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
   await expect(page.locator('aside.sidebar-frame')).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Back to Eunha' })).toHaveAttribute('href', '/')
+  await expect(page.getByRole('link', { name: 'Back to Galaxy' })).toHaveAttribute('href', '/')
   const sections = page.getByRole('navigation', { name: 'Administration sections' })
   await expect(sections.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('data-active')
   await expect(sections.getByRole('listitem').filter({ hasText: 'Reports' }).first()).toContainText('3')
@@ -732,4 +735,29 @@ test.describe('on a touch screen', () => {
     await page.keyboard.press('Tab')
     await expect(search).toBeFocused()
   })
+})
+
+// The way back names the server: 으로 after a consonant, 로 after a vowel or ㄹ,
+// and both where the spelling does not say how the name ends.
+test.describe('in Korean', () => {
+  test.use({ locale: 'ko-KR' })
+
+  for (const [title, back] of [
+    ['나루 소셜', '나루 소셜로 돌아가기'],
+    ['은하', '은하로 돌아가기'],
+    ['우리 모임', '우리 모임으로 돌아가기'],
+    ['모임 7', '모임 7로 돌아가기'],
+    ['Mastodon', 'Mastodon으로 돌아가기'],
+    ['Space', 'Space(으)로 돌아가기'],
+  ]) {
+    test(`the way back from the administration names the server: ${title}`, async ({ page }) => {
+      await signIn(page, ADMINISTRATOR)
+      await page.route('**/api/v1/admin/**', (r) => r.fulfill({ json: [] }))
+      await page.route('**/api/v2/instance', (r) =>
+        r.fulfill({ json: { domain: 'example.com', title, configuration: {} } }),
+      )
+      await page.goto('/admin/reports')
+      await expect(page.getByRole('link', { name: back, exact: true })).toHaveAttribute('href', '/')
+    })
+  }
 })

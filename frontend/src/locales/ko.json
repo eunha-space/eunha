@@ -650,7 +650,7 @@
   "eunha.admin.settings.when_sign_ups_require_manual_approval": "가입에 수동 승인이 필요할 때, “가입하려는 이유” 입력란을 선택이 아닌 필수로 만듭니다.",
   "eunha.admin.settings.you_can_apply_custom_styles_on": "이 서버의 웹 버전에 커스텀 스타일을 적용할 수 있습니다.",
   "eunha.admin.settings.your_server_s_branding_differentiates_it": "서버의 브랜딩은 네트워크의 다른 서버와 구별되게 해 줍니다. 이 정보는 여러 환경에서 표시될 수 있습니다.",
-  "eunha.admin.shell.back": "Eunha로 돌아가기",
+  "eunha.admin.shell.back": "{name}(으)로 돌아가기",
   "eunha.admin.shell.filter": "페이지 찾기",
   "eunha.admin.shell.no_match": "맞는 페이지가 없습니다.",
   "eunha.admin.shell.pages": "{count}개 페이지",

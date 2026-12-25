@@ -767,7 +767,7 @@
   "eunha.admin.settings.when_sign_ups_require_manual_approval": "When sign-ups require manual approval, make the “Why do you want to join?” text input mandatory rather than optional.",
   "eunha.admin.settings.you_can_apply_custom_styles_on": "You can apply custom styles on the web version of this server.",
   "eunha.admin.settings.your_server_s_branding_differentiates_it": "Your server''s branding differentiates it from other servers in the network. This information may be displayed across a variety of environments.",
-  "eunha.admin.shell.back": "Back to Eunha",
+  "eunha.admin.shell.back": "Back to {name}",
   "eunha.admin.shell.filter": "Find a page",
   "eunha.admin.shell.no_match": "No page matches.",
   "eunha.admin.shell.pages": "{count, plural, one {# page} other {# pages}}",
