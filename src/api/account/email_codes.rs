@@ -39,14 +39,15 @@ pub(crate) struct CodePage<'a> {
     pub footer: Option<(&'a str, &'a str)>,
 }
 
-pub(crate) fn render(state: &AppState, locale: Locale, page: CodePage<'_>) -> Response {
+pub(crate) async fn render(state: &AppState, locale: Locale, page: CodePage<'_>) -> Response {
     let (footer_href, footer_text) = page.footer.unzip();
     let hidden: Vec<[String; 2]> = page
         .hidden
         .into_iter()
         .map(|(name, value)| [name.to_owned(), value])
         .collect();
-    Html(crate::templates::render(
+    let html = crate::templates::page(
+        state,
         "email_code.html",
         minijinja::context! {
             lang => locale.as_str(),
@@ -65,8 +66,9 @@ pub(crate) fn render(state: &AppState, locale: Locale, page: CodePage<'_>) -> Re
             t_email => locale.t("email"),
             t_code => locale.t("code"),
         },
-    ))
-    .into_response()
+    )
+    .await;
+    Html(html).into_response()
 }
 
 /// What a wrong or held-back code is told.
@@ -85,7 +87,7 @@ pub struct CodeForm {
 
 // ── Confirming an address ─────────────────────────────────────────────────
 
-fn confirmation_page(
+async fn confirmation_page(
     state: &AppState,
     locale: Locale,
     email: &str,
@@ -107,12 +109,13 @@ fn confirmation_page(
             footer: Some(("/account/login", locale.t("sign_in"))),
         },
     )
+    .await
 }
 
 /// GET /auth/confirmation/code: the address and the code, for someone not
 /// signed in here, such as one who signed up in an app.
 pub async fn confirmation_form(state: AppState, headers: HeaderMap) -> Response {
-    confirmation_page(&state, locale(&headers), "", None)
+    confirmation_page(&state, locale(&headers), "", None).await
 }
 
 /// Confirm the user a right code was for, as following the link would: only
@@ -166,7 +169,9 @@ pub async fn confirmation_post(
         };
     match confirm(&state, &headers, outcome).await {
         Ok(response) => response,
-        Err(outcome) => confirmation_page(&state, locale, &email, Some(refusal(locale, &outcome))),
+        Err(outcome) => {
+            confirmation_page(&state, locale, &email, Some(refusal(locale, &outcome))).await
+        }
     }
 }
 
@@ -202,7 +207,7 @@ pub async fn setup_post(
 /// The form for the code a reset mailed. With `email`, the address is carried
 /// rather than asked for again: the answer to asking for a reset, which looks
 /// the same whether or not the address has an account.
-pub(crate) fn reset_page(
+pub(crate) async fn reset_page(
     state: &AppState,
     locale: Locale,
     email: Option<&str>,
@@ -231,11 +236,12 @@ pub(crate) fn reset_page(
             footer: Some(("/account/login", locale.t("sign_in"))),
         },
     )
+    .await
 }
 
 /// GET /auth/password/code
 pub async fn reset_form(state: AppState, headers: HeaderMap) -> Response {
-    reset_page(&state, locale(&headers), None, None, None)
+    reset_page(&state, locale(&headers), None, None, None).await
 }
 
 /// The user a right reset code was for, while the address it was mailed to is
@@ -290,6 +296,7 @@ pub async fn reset_post(
                 None,
                 Some(refusal(locale, &outcome)),
             )
+            .await
         }
         Err(outcome) => {
             return (
@@ -307,7 +314,7 @@ pub async fn reset_post(
         }
     };
     if html {
-        super::password_reset::edit_form(&state, locale, &token)
+        super::password_reset::edit_form(&state, locale, &token).await
     } else {
         axum::Json(serde_json::json!({ "reset_password_token": token })).into_response()
     }

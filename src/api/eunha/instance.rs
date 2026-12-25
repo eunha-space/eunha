@@ -59,7 +59,11 @@ pub struct BackgroundOptions {
 }
 
 impl BackgroundOptions {
-    fn read(snapshot: &Snapshot, dark: Option<String>, portrait: Option<String>) -> Self {
+    pub(crate) fn read(
+        snapshot: &Snapshot,
+        dark: Option<String>,
+        portrait: Option<String>,
+    ) -> Self {
         let pick = |key: &str, allowed: &[&str], fallback: &str| {
             let value = snapshot.string(key);
             if allowed.contains(&value.as_str()) {

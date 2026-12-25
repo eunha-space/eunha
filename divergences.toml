@@ -1008,7 +1008,8 @@ mastodon = "The site uploads are the thumbnail, the mascot, the app icon and the
 eunha = """
 A fifth, `background`, is kept as it was given and offered by \
 `/api/eunha/v1/instance`; the web client draws it behind every page, \
-single column and advanced layout alike. `background_dark` and \
+single column and advanced layout alike, and the pages the server draws \
+itself, such as sign-in, have it too. `background_dark` and \
 `background_portrait` may take its place in the dark theme and in a tall \
 window, and the `background_*` settings say how it is drawn: its fit, focal \
 point, fill colour, fade, blur, and whether a phone shows it in the \
@@ -3849,7 +3850,9 @@ The Appearance page adds `theme_color = custom` with an `accent_color` of the \
 administrator's, `background_color` and `background_color_dark`, \
 `font_family` (system font stacks only) and `sidebar_links`, links of their \
 own in the web client's navigation. The page carries them as a `<style>` \
-before the custom stylesheet, and the links as a `<meta>`; nodeinfo's \
+before the custom stylesheet, and the links as a `<meta>`; the pages the \
+server draws itself, such as sign-in and sign-up, carry the colours and font \
+too. Nodeinfo's \
 `themeColor` is the accent. A member clears their own palette with a blank \
 `theme_color`."""
 why = """

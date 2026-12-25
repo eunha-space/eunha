@@ -130,7 +130,9 @@ take the background's place: `background_dark` in the dark theme, and
 `background_portrait` in a window taller than it is wide, for a picture whose
 subject a narrow crop would lose. On a phone the reading column fills the
 screen and hides the background, so with `background_phones = drawer` it is
-drawn behind the navigation drawer, the portrait picture if there is one.
+drawn behind the navigation drawer, the portrait picture if there is one. The
+sign-in page and the others the server draws itself are cards with the
+background around them, on a phone too unless `background_phones = none`.
 An uploaded thumbnail is shown as the server's banner at the top of the
 About page, on the overview, and where an empty local timeline introduces the
 server to visitors. Unlike Mastodon's web client, Eunha shows it nowhere else,
@@ -417,7 +419,7 @@ API refuses it to them; members still have theirs. The page says which in two
 | `thumbnail`, `thumbnail_description`                             | the instance thumbnail                                                                           |
 | `app_icon`, `favicon`                                            | the instance's icons, and the web client's favicon                                               |
 | `background`, `background_*`                                     | the picture behind every page of the web client, and how it is drawn (Eunha's own); see below    |
-| `custom_css`                                                     | `/custom.css`, linked from every page of the web client                                          |
+| `custom_css`                                                     | `/custom.css`, linked from every page of the web client and the server-rendered pages            |
 | `theme_color`                                                    | the web client's palette until a member chooses one, and nodeinfo's `themeColor`; see below      |
 | `accent_color`, `background_color*`, `font_family`               | Eunha's: the web client's own accent, page colours and font; see below                           |
 | `sidebar_links`                                                  | Eunha's: links of the administrator's own in the web client's navigation; see below              |
@@ -484,6 +486,17 @@ wants to look like itself rather than like every other Eunha
 
 The page carries them in its head, before the `custom_css` stylesheet, which
 can still override any of them.
+
+The pages the server draws itself (signing in and up, authorizing an app, the
+two-factor and email-code steps, resetting a password, the account pages,
+unsubscribing from emails, and the page of a server that is closing) are drawn
+in the same look: the palette, the page colours and the font, the background,
+the favicon and app icon, and the `custom_css` stylesheet, which comes last
+there too. A visitor sees it before signing in. A rule that names the web
+client's own elements finds nothing on them, so set the colours through the
+tokens both share (`--background`, `--card`, `--primary` and the rest), or name
+these pages' own classes (`.card`, `.site-header`). A post embedded in another
+site, and its media player, keep a plain look of their own.
 
 Until you save a site title, Eunha displays the instance’s web hostname.
 

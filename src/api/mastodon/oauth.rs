@@ -1096,6 +1096,7 @@ pub async fn authorize_form(
             return response;
         }
         let mut response = render_authorize(
+            &state,
             &instance,
             &app.name,
             &params.client_id,
@@ -1104,7 +1105,8 @@ pub async fn authorize_form(
             &params.extras,
             locale,
             "",
-        );
+        )
+        .await;
         if reauthenticates {
             set_cookie(
                 &mut response,
@@ -1227,7 +1229,8 @@ async fn render_require_reauth(
             .t("require_reauth_prompt_html")
             .replace("%{handle}", &escape_html(&handle)),
     );
-    Html(crate::templates::render(
+    let html = crate::templates::page(
+        state,
         "authorize_reauth.html",
         minijinja::context! {
             lang => locale.as_str(),
@@ -1238,8 +1241,9 @@ async fn render_require_reauth(
             t_title => locale.t("require_reauth_title"),
             t_log_out_and_continue => locale.t("require_reauth_log_out_and_continue"),
         },
-    ))
-    .into_response()
+    )
+    .await;
+    Html(html).into_response()
 }
 
 /// The rest of `GET /oauth/authorize`, for a signed-in user.
@@ -1466,7 +1470,8 @@ async fn render_consent(
         "%{client_name}",
         &format!("<strong>{}</strong>", escape_html(app_name)),
     ));
-    let html = crate::templates::render(
+    let html = crate::templates::page(
+        state,
         "authorize_consent.html",
         minijinja::context! {
             lang => locale.as_str(),
@@ -1487,7 +1492,8 @@ async fn render_consent(
             t_signed_in_as => locale.t("signed_in_as"),
             t_logout => locale.t("logout"),
         },
-    );
+    )
+    .await;
     Html(html).into_response()
 }
 
@@ -1512,7 +1518,8 @@ fn is_own_web_app(instance: &crate::config::InstanceConfig, redirect_uri: &str) 
 
 /// The sign-in form of the authorization page.
 #[allow(clippy::too_many_arguments)]
-fn render_authorize(
+async fn render_authorize(
+    state: &AppState,
     instance: &crate::config::InstanceConfig,
     app_name: &str,
     client_id: &str,
@@ -1535,7 +1542,8 @@ fn render_authorize(
             &format!("<strong>{}</strong>", escape_html(app_name)),
         ))
     });
-    let html = crate::templates::render(
+    let html = crate::templates::page(
+        state,
         "authorize.html",
         minijinja::context! {
             domain => instance.local_domain,
@@ -1559,7 +1567,8 @@ fn render_authorize(
             t_sign_up => locale.t("sign_up"),
             t_forgot_password => locale.t("forgot_password"),
         },
-    );
+    )
+    .await;
     Html(html).into_response()
 }
 
@@ -1686,8 +1695,9 @@ async fn sign_in_to_authorize(
     .flatten()
     .unwrap_or_else(|| form.client_id.clone());
     let scope = form.scope.clone().unwrap_or_else(|| "read".to_string());
-    let form_error = |error: &str| {
+    let form_error = |error: &'static str| {
         render_authorize(
+            &state,
             &instance,
             &app_name,
             &form.client_id,
@@ -1722,7 +1732,7 @@ async fn sign_in_to_authorize(
                 sign_in::after_password(&state, user_id, continuation, ip, user_agent.as_deref())
                     .await
             }
-            None => return form_error(locale.t("invalid_credentials")),
+            None => return form_error(locale.t("invalid_credentials")).await,
         }
     };
 
@@ -1768,10 +1778,10 @@ async fn sign_in_to_authorize(
             .await
         }
         Step::SignedIn(_, Continuation::Account) | Step::Restart(_) => {
-            form_error(locale.t("session_timeout"))
+            form_error(locale.t("session_timeout")).await
         }
-        Step::Render(page) => sign_in::render(&state, locale, &page),
-        Step::Failed(_) => form_error(locale.t("err_server")),
+        Step::Render(page) => sign_in::render(&state, locale, &page).await,
+        Step::Failed(_) => form_error(locale.t("err_server")).await,
     }
 }
 
@@ -1855,7 +1865,7 @@ async fn require_functional(
     if standing.missing_2fa {
         return Some(
             match sign_in::begin_required_setup(state, user_id, continuation).await {
-                Step::Render(next) => sign_in::render(state, locale, &next),
+                Step::Render(next) => sign_in::render(state, locale, &next).await,
                 _ => (StatusCode::INTERNAL_SERVER_ERROR, locale.t("err_server")).into_response(),
             },
         );
@@ -1966,24 +1976,18 @@ pub struct NativeParams {
 
 /// `Doorkeeper::AuthorizationsController#show`, where an out-of-band client's
 /// user is sent with the code to copy into it.
-pub async fn authorize_native(Query(params): Query<NativeParams>) -> Response {
-    let code = params
-        .code
-        .unwrap_or_default()
-        .replace('&', "&amp;")
-        .replace('"', "&quot;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;");
-    Html(format!(
-        "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\">\
-         <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
-         <title>Authorization code</title><link rel=\"stylesheet\" href=\"/auth.css\"></head>\
-         <body class=\"centered\"><div class=\"card\">\
-         <p>Copy this authorization code and paste it to the application.</p>\
-         <input type=\"text\" class=\"oauth-code\" readonly value=\"{code}\" onclick=\"this.select()\">\
-         </div></body></html>\n"
-    ))
-    .into_response()
+pub async fn authorize_native(state: AppState, Query(params): Query<NativeParams>) -> Response {
+    let html = crate::templates::page(
+        &state,
+        "authorize_native.html",
+        minijinja::context! {
+            lang => "en",
+            domain => state.instance.local_domain,
+            code => params.code.unwrap_or_default(),
+        },
+    )
+    .await;
+    Html(html).into_response()
 }
 
 // ── DELETE /oauth/authorize ───────────────────────────────────────────────

@@ -974,3 +974,113 @@ async fn test_site_look_reaches_the_page() {
         assert!(!html.contains("sidebar-links"));
     }
 }
+
+/// The pages the server draws itself carry the same look as the web app's:
+/// the palette, colours and font, the background, the favicon, and the custom
+/// stylesheet last, for a visitor who has not signed in.
+#[tokio::test]
+async fn test_site_look_reaches_the_server_rendered_pages() {
+    let ctx = TestContext::new("srv-look-pages").await;
+    make_admin(&ctx).await;
+
+    let page = |path: &'static str, status: StatusCode| {
+        let api = &ctx.api;
+        async move {
+            let resp = api.get(path, None).await;
+            assert_eq!(resp.status(), status, "{path}");
+            resp.text().await.unwrap()
+        }
+    };
+
+    // With nothing chosen, eunha's own.
+    let html = page("/account/login", StatusCode::OK).await;
+    assert!(html.contains(r#"data-site-palette="mint""#), "{html}");
+    assert!(html.contains("/icons/favicon-32x32.png"), "{html}");
+    assert!(!html.contains("site-look"), "{html}");
+    assert!(!html.contains("site-background-layer"), "{html}");
+    assert!(!html.contains("/css/custom-"), "{html}");
+
+    json_ok(
+        patch_settings(
+            &ctx,
+            json!({
+                "theme_color": "custom",
+                "accent_color": "#ff6600",
+                "background_color": "#fdf6e3",
+                "font_family": "serif",
+                "background_fit": "tile",
+                "background_phones": "none",
+                "custom_css": ".card { border-width: 3px }",
+            }),
+        )
+        .await,
+    )
+    .await;
+    let image = |name: &'static str| {
+        reqwest::multipart::Part::bytes(png(64, 64))
+            .file_name(name)
+            .mime_str("image/png")
+            .unwrap()
+    };
+    let form = reqwest::multipart::Form::new()
+        .part("background", image("sky.png"))
+        .part("favicon", image("icon.png"));
+    let settings = json_ok(
+        ctx.api
+            .http
+            .patch(ctx.api.url("/api/v1/admin/settings"))
+            .header("host", &ctx.api.host)
+            .bearer_auth(&ctx.alice_token)
+            .multipart(form)
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    let background = settings["background"]["url"].as_str().unwrap();
+
+    for (path, status) in [
+        ("/account/login", StatusCode::OK),
+        ("/auth/signup", StatusCode::OK),
+        ("/auth/password/new", StatusCode::OK),
+        ("/auth/confirmation/code", StatusCode::OK),
+        ("/oauth/authorize/native?code=abc", StatusCode::OK),
+        // A link from an email that no longer names anything.
+        ("/unsubscribe", StatusCode::NOT_FOUND),
+    ] {
+        let html = page(path, status).await;
+        for expected in [
+            r#"data-site-palette="custom""#,
+            r#"data-site-background-phones="none""#,
+            "oklch(from #ff6600 min(l, 0.52) c h)",
+            ":root:not(.dark){--background:#fdf6e3;",
+            "html{font-family:ui-serif",
+            "--sb-repeat:repeat;",
+            r#"<div class="site-background-layer""#,
+        ] {
+            assert!(html.contains(expected), "{path} lacks {expected}: {html}");
+        }
+        assert!(
+            html.contains(&format!(r#"--sb-image:url("{background}")"#)),
+            "{path}: {html}"
+        );
+        // The uploaded favicon alone.
+        assert!(!html.contains("eunha-symbol"), "{path}: {html}");
+        assert!(!html.contains("/icons/favicon-"), "{path}: {html}");
+        // The custom stylesheet can override everything before it.
+        let custom = html.find("/css/custom-").expect(path);
+        assert!(html.find("/auth.css").unwrap() < custom, "{path}");
+        assert!(html.find("site-look").unwrap() < custom, "{path}");
+        assert!(custom < html.find("</head>").unwrap(), "{path}");
+
+        let href = &html[custom..];
+        let css = ctx
+            .api
+            .get(&href[..href.find('"').unwrap()], None)
+            .await
+            .text()
+            .await
+            .unwrap();
+        assert_eq!(css, ".card { border-width: 3px }");
+    }
+}

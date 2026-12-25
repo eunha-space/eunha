@@ -765,15 +765,7 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
             escape_html_attribute(&links)
         ));
     }
-    let custom_css = settings.string("custom_css");
-    if !custom_css.trim().is_empty() {
-        use sha2::{Digest, Sha256};
-        let digest = hex::encode(Sha256::digest(custom_css.as_bytes()));
-        head.push_str(&format!(
-            r#"<link rel="stylesheet" media="all" href="/css/custom-{}.css" />"#,
-            &digest[..8]
-        ));
-    }
+    head.push_str(&crate::site_look::custom_css_link(&settings));
     if !head.is_empty() {
         html = html.replacen("</head>", &format!("{head}</head>"), 1);
     }
@@ -795,7 +787,7 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
 /// uploaded favicon and app icon, else the frontend's own PNGs. Mastodon's
 /// default paths are relative; these are absolute, for link preview crawlers
 /// (Discord's among them) that take a page's first icon as it is written.
-fn icon_links(
+pub(crate) fn icon_links(
     web_domain: &str,
     favicon: impl Fn(u32) -> Option<String>,
     app_icon: impl Fn(u32) -> Option<String>,

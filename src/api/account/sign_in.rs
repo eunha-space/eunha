@@ -712,7 +712,7 @@ async fn suspicious_sign_in(
 }
 
 /// Render a page of the pending sign-in.
-pub fn render(state: &AppState, locale: Locale, page: &Page) -> Response {
+pub async fn render(state: &AppState, locale: Locale, page: &Page) -> Response {
     let (action, oauth) = match &page.continuation {
         Continuation::Oauth {
             client_id,
@@ -734,7 +734,8 @@ pub fn render(state: &AppState, locale: Locale, page: &Page) -> Response {
     let qr_code = page.secret.as_deref().map(|secret| {
         two_factor::qr_code_svg(&two_factor::provisioning_uri(secret, &page.account, domain))
     });
-    let html = crate::templates::render(
+    let html = crate::templates::page(
+        state,
         "two_factor.html",
         minijinja::context! {
             lang => locale.as_str(),
@@ -773,7 +774,8 @@ pub fn render(state: &AppState, locale: Locale, page: &Page) -> Response {
             t_sign_in_token_attempt => locale.t("sign_in_token_attempt"),
             t_sign_in_token_resend => locale.t("sign_in_token_resend"),
         },
-    );
+    )
+    .await;
     Html(html).into_response()
 }
 

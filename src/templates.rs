@@ -6,12 +6,18 @@
 //! switcher; one rendered in answer to a form has no address to reload and
 //! goes without.
 //!
+//! [`page`] also gives the layout the instance's own look
+//! ([`crate::site_look::PageLook`]): its colours, font, icons, background and
+//! custom stylesheet, as the web app's page carries them.
+//!
 //! Mastodon: none
 
 use minijinja::{Environment, State, Value};
 use once_cell::sync::Lazy;
 
 use crate::locale::Locale;
+use crate::site_look::PageLook;
+use crate::state::AppState;
 
 macro_rules! templates {
     ($($name:literal),* $(,)?) => {
@@ -24,6 +30,7 @@ const TEMPLATES: &[(&str, &str)] = templates![
     "authorize.html",
     "authorize_reauth.html",
     "authorize_consent.html",
+    "authorize_native.html",
     "unknown_host.html",
     "signup.html",
     "account_login.html",
@@ -35,6 +42,7 @@ const TEMPLATES: &[(&str, &str)] = templates![
     "email_subscription.html",
     "two_factor.html",
     "password_reset.html",
+    "self_destruct.html",
 ];
 
 /// The page's locale, from the `lang` it was rendered with.
@@ -62,9 +70,15 @@ static ENV: Lazy<Environment<'static>> = Lazy::new(|| {
     env
 });
 
-pub fn render(name: &str, ctx: Value) -> String {
+/// The page `name`, drawn with `ctx` in the instance's own look.
+pub async fn page(state: &AppState, name: &str, ctx: Value) -> String {
+    let look = PageLook::load(state).await;
+    render(name, ctx, &look)
+}
+
+fn render(name: &str, ctx: Value, look: &PageLook) -> String {
     ENV.get_template(name)
-        .and_then(|t| t.render(ctx))
+        .and_then(|t| t.render(minijinja::context! { look, ..ctx }))
         .unwrap_or_else(|e| format!("Template error: {e}"))
 }
 
@@ -88,6 +102,7 @@ mod tests {
                 domain => "example.com",
                 lang_url => "/account/login",
             },
+            &PageLook::default(),
         );
         assert!(html.contains(r#"<html lang="ko""#), "{html}");
         // minijinja writes `/` in an attribute as `&#x2f;`.
@@ -104,7 +119,61 @@ mod tests {
         let html = render(
             "account_login.html",
             minijinja::context! { lang => "en", domain => "example.com" },
+            &PageLook::default(),
         );
         assert!(!html.contains(r#"class="lang-switch""#), "{html}");
+    }
+
+    /// Every page in the layout carries the instance's look, its custom
+    /// stylesheet after eunha's own.
+    #[test]
+    fn pages_carry_the_instances_look() {
+        let look = PageLook {
+            palette: "custom",
+            theme_color: r##"<meta name="theme-color" content="#fdf6e3" />"##.into(),
+            head: concat!(
+                r#"<style id="site-look">:root{--font-sans:serif}</style>"#,
+                r#"<link rel="stylesheet" media="all" href="/css/custom-0a1b2c3d.css" />"#
+            )
+            .into(),
+            background: Some("none".into()),
+        };
+        for (name, source) in TEMPLATES {
+            // The host's own page, for a domain with no instance to look like.
+            if !matches!(*name, "_layout.html" | "unknown_host.html") {
+                assert!(
+                    source.starts_with(r#"{% extends "_layout.html" %}"#),
+                    "{name}"
+                );
+            }
+        }
+        // One that adds to the head itself.
+        let html = render(
+            "account_login.html",
+            minijinja::context! { lang => "en" },
+            &look,
+        );
+        assert!(html.contains(r#"data-site-palette="custom""#), "{html}");
+        assert!(html.contains(&look.theme_color), "{html}");
+        assert!(
+            html.contains(r#"data-site-background-phones="none""#),
+            "{html}"
+        );
+        assert!(
+            html.contains(r#"<div class="site-background-layer""#),
+            "{html}"
+        );
+        let own = html.find(&look.head).unwrap();
+        assert!(html.find("/auth.css").unwrap() < own, "{html}");
+        assert!(own < html.find("</head>").unwrap(), "{html}");
+
+        // With nothing set, only eunha's own.
+        let plain = render(
+            "account_login.html",
+            minijinja::context! { lang => "en" },
+            &PageLook::default(),
+        );
+        assert!(!plain.contains("data-site-"), "{plain}");
+        assert!(!plain.contains("site-background-layer"), "{plain}");
     }
 }

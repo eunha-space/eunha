@@ -1,0 +1,10 @@
+{% extends "_layout.html" %}
+{% block title %}Authorization code{% endblock %}
+{% block main %}
+<div class="card">
+  <p>Copy this authorization code and paste it to the application.</p>
+  <div class="field">
+    <input type="text" class="oauth-code" aria-label="Authorization code" readonly value="{{ code }}" onclick="this.select()">
+  </div>
+</div>
+{% endblock %}

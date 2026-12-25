@@ -1,0 +1,9 @@
+{% extends "_layout.html" %}
+{% block title %}This server is closing{% endblock %}
+{% block main %}
+<div class="card">
+  <h1>This server is closing</h1>
+  <p class="sub">{{ domain }}</p>
+  <p class="hint">{{ domain }} is closing for good. Its accounts can no longer be used, but you can still <a href="/account/login">sign in</a> to download your data.</p>
+</div>
+{% endblock %}

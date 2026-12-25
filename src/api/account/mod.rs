@@ -199,7 +199,8 @@ pub async fn account_home(
     let domain = instance.local_domain.to_owned();
     let notices = status_notices(&state, session.user_id, locale).await;
 
-    let html = templates::render(
+    let html = templates::page(
+        &state,
         "account_home.html",
         minijinja::context! {
             lang => locale.as_str(),
@@ -213,7 +214,8 @@ pub async fn account_home(
             t_go_to_timeline => locale.t("go_to_timeline"),
             t_delete_account => locale.t("delete_account"),
         },
-    );
+    )
+    .await;
     Html(html).into_response()
 }
 
@@ -301,7 +303,8 @@ pub async fn login_page(
         return oidc::begin(&state, locale, stored_location(&headers), None).await;
     }
 
-    let html = templates::render(
+    let html = templates::page(
+        &state,
         "account_login.html",
         minijinja::context! {
             lang => locale.as_str(),
@@ -317,7 +320,8 @@ pub async fn login_page(
             t_account => locale.t("account"),
             t_forgot_password => locale.t("forgot_password"),
         },
-    );
+    )
+    .await;
     Html(html).into_response()
 }
 
@@ -329,6 +333,40 @@ pub struct LoginForm {
     pub password: Option<String>,
     #[serde(flatten)]
     pub step: sign_in::Submitted,
+}
+
+/// The sign-in form again, with `error`: the message alone for htmx, which
+/// puts it in the form's message box.
+async fn login_refused(
+    state: &AppState,
+    instance: &crate::config::InstanceConfig,
+    locale: Locale,
+    htmx: bool,
+    error: &'static str,
+) -> Response {
+    if htmx {
+        return Html(format!("<div class=\"error\">{error}</div>")).into_response();
+    }
+    let html = templates::page(
+        state,
+        "account_login.html",
+        minijinja::context! {
+            lang => locale.as_str(),
+            domain => instance.local_domain,
+            error,
+            // The form posted, so it stays.
+            password_form => true,
+            oidc => oidc::button(instance, locale),
+            t_email => locale.t("email"),
+            t_password => locale.t("password"),
+            t_sign_in => locale.t("sign_in"),
+            t_account => locale.t("account"),
+            t_forgot_password => locale.t("forgot_password"),
+        },
+    )
+    .await;
+    // Devise's `config.responder.error_status`, since 5.0.
+    (axum::http::StatusCode::UNPROCESSABLE_ENTITY, Html(html)).into_response()
 }
 
 /// `Auth::SessionsController#create`: the password, then whatever
@@ -343,36 +381,13 @@ pub async fn login_post(
     Form(form): Form<LoginForm>,
 ) -> Response {
     let locale = Locale::from_request(None, &headers);
-    let domain = instance.local_domain.to_owned();
     let htmx = is_htmx(&headers);
     let ip = client_addr(client_ip);
     let user_agent = headers
         .get(axum::http::header::USER_AGENT)
         .and_then(|v| v.to_str().ok());
 
-    let render_error = |error: &'static str| -> Response {
-        if htmx {
-            return Html(format!("<div class=\"error\">{error}</div>")).into_response();
-        }
-        let html = templates::render(
-            "account_login.html",
-            minijinja::context! {
-                lang => locale.as_str(),
-                domain => domain.clone(),
-                error,
-                // The form posted, so it stays.
-                password_form => true,
-                oidc => oidc::button(&instance, locale),
-                t_email => locale.t("email"),
-                t_password => locale.t("password"),
-                t_sign_in => locale.t("sign_in"),
-                t_account => locale.t("account"),
-                t_forgot_password => locale.t("forgot_password"),
-            },
-        );
-        // Devise's `config.responder.error_status`, since 5.0.
-        (axum::http::StatusCode::UNPROCESSABLE_ENTITY, Html(html)).into_response()
-    };
+    let render_error = |error| login_refused(&state, &instance, locale, htmx, error);
 
     let step = if form.step.is_attempt() {
         sign_in::continue_attempt(
@@ -403,7 +418,7 @@ pub async fn login_post(
             Ok(Some(r)) if !r.encrypted_password.is_empty() => r,
             _ => {
                 crate::crypto::spend_password_check(form.password.as_deref().unwrap_or("")).await;
-                return render_error(locale.t("invalid_credentials"));
+                return render_error(locale.t("invalid_credentials")).await;
             }
         };
         if verify_password(
@@ -423,10 +438,10 @@ pub async fn login_post(
                 Some("invalid"),
             )
             .await;
-            return render_error(locale.t("invalid_credentials"));
+            return render_error(locale.t("invalid_credentials")).await;
         }
         if !oidc::password_allowed(&state, row.id).await {
-            return render_error(locale.t("password_sign_in_staff_only"));
+            return render_error(locale.t("password_sign_in_staff_only")).await;
         }
         sign_in::after_password(
             &state,
@@ -441,7 +456,7 @@ pub async fn login_post(
     let user_id = match step {
         sign_in::Step::SignedIn(user_id, _) => user_id,
         sign_in::Step::Render(page) => {
-            let page = sign_in::render(&state, locale, &page);
+            let page = sign_in::render(&state, locale, &page).await;
             if htmx {
                 // The form swaps into a message box; the next step is a page.
                 let mut h = HeaderMap::new();
@@ -457,8 +472,8 @@ pub async fn login_post(
             }
             return page;
         }
-        sign_in::Step::Restart(_) => return render_error(locale.t("session_timeout")),
-        sign_in::Step::Failed(_) => return render_error(locale.t("err_server")),
+        sign_in::Step::Restart(_) => return render_error(locale.t("session_timeout")).await,
+        sign_in::Step::Failed(_) => return render_error(locale.t("err_server")).await,
     };
 
     // `sign_in(user)`, and the session it activates.
@@ -466,7 +481,7 @@ pub async fn login_post(
         Ok(id) => id,
         Err(error) => {
             tracing::error!(%error, "could not activate a session");
-            return render_error(locale.t("err_server"));
+            return render_error(locale.t("err_server")).await;
         }
     };
 
@@ -764,7 +779,8 @@ pub async fn password_page(
     let err = query.err.as_deref() == Some("1");
     let mismatch = query.mismatch.as_deref() == Some("1");
 
-    let html = templates::render(
+    let html = templates::page(
+        &state,
         "account_password.html",
         minijinja::context! {
             lang => locale.as_str(),
@@ -784,7 +800,8 @@ pub async fn password_page(
             t_password_error => locale.t("password_error"),
             t_password_mismatch => locale.t("password_mismatch"),
         },
-    );
+    )
+    .await;
     Html(html).into_response()
 }
 
@@ -922,7 +939,8 @@ pub async fn delete_page(
         None => return to_sign_in(),
     };
 
-    let html = templates::render(
+    let html = templates::page(
+        &state,
         "account_delete.html",
         minijinja::context! {
             lang => locale.as_str(),
@@ -953,7 +971,8 @@ pub async fn delete_page(
             t_sign_out => locale.t("sign_out"),
             t_back_to_account => locale.t("back_to_account"),
         },
-    );
+    )
+    .await;
     Html(html).into_response()
 }
 
@@ -1235,7 +1254,8 @@ async fn render_setup(
     if user.confirmed && user.approved {
         return Redirect::to("/").into_response();
     }
-    let html = templates::render(
+    let html = templates::page(
+        state,
         "auth_setup.html",
         minijinja::context! {
             lang => locale.as_str(),
@@ -1261,7 +1281,8 @@ async fn render_setup(
             t_code => locale.t("code"),
             t_confirm_code_button => locale.t("confirm_code_button"),
         },
-    );
+    )
+    .await;
     Html(html).into_response()
 }
 

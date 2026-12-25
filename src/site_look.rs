@@ -6,10 +6,14 @@
 //! (`sidebar_links`). The web app's page carries them: the colours and the
 //! font as a `<style>` in its head, the links as a `<meta>` it reads, and the
 //! background again as the `theme-color` an installed app's system bars take.
+//! The pages the server draws itself carry the same, with the instance's
+//! icons and background, which the web app fetches for itself ([`PageLook`]).
 //!
 //! Mastodon: app/helpers/theme_helper.rb
 
+use crate::api::eunha::instance::BackgroundOptions;
 use crate::settings::{hex_colour, Snapshot};
+use crate::state::AppState;
 
 /// The fonts `font_family` names, each with its stack. eunha serves no font
 /// files: each stack is the reader's own, so nothing is fetched from anyone.
@@ -210,6 +214,135 @@ pub fn style(settings: &Snapshot) -> String {
     format!(r#"<style id="site-look">{css}</style>"#)
 }
 
+/// The custom stylesheet's `<link>`, named by its digest as Mastodon's
+/// `custom_stylesheet` names it, or nothing while there is none.
+pub fn custom_css_link(settings: &Snapshot) -> String {
+    use sha2::{Digest, Sha256};
+    let css = settings.string("custom_css");
+    if css.trim().is_empty() {
+        return String::new();
+    }
+    let digest = hex::encode(Sha256::digest(css.as_bytes()));
+    format!(
+        r#"<link rel="stylesheet" media="all" href="/css/custom-{}.css" />"#,
+        &digest[..8]
+    )
+}
+
+/// The instance's look as the server-rendered pages take it: what
+/// *templates/_layout.html* adds for sign-in, sign-up and the rest, so that
+/// they are drawn as the web app is. Nothing in it is a secret, and a visitor
+/// who has not signed in sees all of it.
+#[derive(Debug, Default, serde::Serialize)]
+pub struct PageLook {
+    /// `data-site-palette` ([`site_palette`]).
+    pub palette: &'static str,
+    /// [`theme_color_tags`], ahead of the script that picks the theme.
+    pub theme_color: String,
+    /// The icons, [`style`], the background's properties, and the custom
+    /// stylesheet, which comes last so that it can override the others.
+    pub head: String,
+    /// `background_phones`, while there is a background to draw.
+    pub background: Option<String>,
+}
+
+impl PageLook {
+    pub async fn load(state: &AppState) -> Self {
+        let settings = Snapshot::load(state).await;
+        let uploads = crate::site_uploads::all(state).await.unwrap_or_default();
+        let url = |var: &str, style: &str| {
+            uploads
+                .iter()
+                .find(|upload| upload.var == var)
+                .and_then(|upload| upload.url(state, style))
+        };
+
+        let mut head = crate::web::icon_links(
+            &state.urls.web_domain,
+            |size| url("favicon", &size.to_string()),
+            |size| url("app_icon", &size.to_string()),
+        );
+        // The symbols *index.html* names, unless a favicon stands alone.
+        if uploads.iter().all(|upload| upload.var != "favicon") {
+            head.push_str(concat!(
+                r#"<link rel="icon" type="image/svg+xml" href="/eunha-symbol-light.svg" media="(prefers-color-scheme: light)" />"#,
+                r#"<link rel="icon" type="image/svg+xml" href="/eunha-symbol-dark.svg" media="(prefers-color-scheme: dark)" />"#,
+            ));
+        }
+        head.push_str(&style(&settings));
+        let mut background = None;
+        if let Some(image) = url("background", "original") {
+            let options = BackgroundOptions::read(
+                &settings,
+                url("background_dark", "original"),
+                url("background_portrait", "original"),
+            );
+            head.push_str(&background_style(&image, &options));
+            background = Some(options.phones);
+        }
+        head.push_str(&custom_css_link(&settings));
+
+        Self {
+            palette: site_palette(&settings),
+            theme_color: theme_color_tags(&settings),
+            head,
+            background,
+        }
+    }
+}
+
+/// `backgroundProperties` in frontend/src/lib/site-background.ts, as a
+/// `<style>`: how `.site-background-layer` draws `image`. Keep the two in
+/// step.
+fn background_style(image: &str, options: &BackgroundOptions) -> String {
+    let size = match (options.fit.as_str(), options.tile_width) {
+        ("tile", Some(width)) => format!("{width}px auto"),
+        ("tile" | "original", _) => "auto".to_owned(),
+        ("contain", _) => "contain".to_owned(),
+        ("stretch", _) => "100% 100%".to_owned(),
+        _ => "cover".to_owned(),
+    };
+    let repeat = if options.fit == "tile" {
+        "repeat"
+    } else {
+        "no-repeat"
+    };
+    let [x, y] = options.focal_point;
+    let mut css = format!(
+        "--sb-image:{};--sb-size:{size};--sb-position:{x}% {y}%;--sb-repeat:{repeat};\
+         --sb-fade:{}%;--sb-fade-dark:{}%;--sb-blur:{}px",
+        css_url(image),
+        options.fade,
+        options.dark_fade,
+        options.blur,
+    );
+    if let Some(fill) = &options.fill {
+        css.push_str(&format!(";--sb-fill:{fill}"));
+    }
+    if let Some(dark) = &options.dark {
+        css.push_str(&format!(";--sb-image-dark:{}", css_url(dark)));
+    }
+    if let Some(portrait) = &options.portrait {
+        css.push_str(&format!(";--sb-image-portrait:{}", css_url(portrait)));
+    }
+    format!(r#"<style id="site-background">:root{{{css}}}</style>"#)
+}
+
+/// `url("…")`, with whatever could end the string or the `<style>` around it
+/// written as a CSS escape.
+fn css_url(url: &str) -> String {
+    let mut css = String::from("url(\"");
+    for c in url.chars() {
+        if matches!(c, '"' | '\\' | '<' | '>') || c.is_control() {
+            css.push_str(&format!("\\{:x} ", c as u32));
+        } else {
+            css.push(c);
+        }
+    }
+    css.push_str("\")");
+    css
+}
+
 /// `sidebar_links` as the JSON the web app reads, or `None` when there are
 /// none, or the setting no longer reads (it is checked when saved).
 pub fn links_json(settings: &Snapshot) -> Option<String> {
@@ -243,6 +376,50 @@ mod tests {
         assert_eq!(
             parse_links("A | B | https://x.example/").unwrap()[0].label,
             "A | B"
+        );
+    }
+
+    #[test]
+    fn the_background_is_drawn_as_the_web_app_draws_it() {
+        let mut options = BackgroundOptions {
+            fit: "cover".into(),
+            focal_point: [20, 80],
+            tile_width: Some(120),
+            fill: None,
+            fade: 30,
+            dark_fade: 40,
+            blur: 4,
+            dark: None,
+            portrait: None,
+            phones: "drawer".into(),
+        };
+        assert_eq!(
+            background_style("https://media.example/a.png", &options),
+            concat!(
+                r#"<style id="site-background">:root{--sb-image:url("https://media.example/a.png");"#,
+                "--sb-size:cover;--sb-position:20% 80%;--sb-repeat:no-repeat;",
+                "--sb-fade:30%;--sb-fade-dark:40%;--sb-blur:4px}</style>"
+            )
+        );
+
+        options.fit = "tile".into();
+        options.fill = Some("#14224a".into());
+        options.dark = Some("https://media.example/dark.png".into());
+        let css = background_style("https://media.example/a.png", &options);
+        assert!(css.contains("--sb-size:120px auto;"), "{css}");
+        assert!(css.contains("--sb-repeat:repeat;"), "{css}");
+        assert!(css.contains(";--sb-fill:#14224a;"), "{css}");
+        assert!(
+            css.contains(r#";--sb-image-dark:url("https://media.example/dark.png")}"#),
+            "{css}"
+        );
+    }
+
+    #[test]
+    fn a_url_cannot_leave_its_style() {
+        assert_eq!(
+            css_url(r#"/a"b\c</style>.png"#),
+            r#"url("/a\22 b\5c c\3c /style\3e .png")"#
         );
     }
 

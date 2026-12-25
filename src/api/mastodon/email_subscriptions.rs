@@ -110,9 +110,10 @@ struct Page<'a> {
     link: Option<(String, &'static str)>,
 }
 
-fn render(state: &AppState, locale: Locale, page: Page<'_>) -> Response {
+async fn render(state: &AppState, locale: Locale, page: Page<'_>) -> Response {
     let (link_href, link_text) = page.link.unzip();
-    Html(crate::templates::render(
+    let html = crate::templates::page(
+        state,
         "email_subscription.html",
         minijinja::context! {
             lang => locale.as_str(),
@@ -125,16 +126,23 @@ fn render(state: &AppState, locale: Locale, page: Page<'_>) -> Response {
             link_href => link_href,
             link_text => link_text,
         },
-    ))
-    .into_response()
+    )
+    .await;
+    Html(html).into_response()
 }
 
-fn not_found() -> Response {
-    (
-        StatusCode::NOT_FOUND,
-        Html("<!DOCTYPE html><title>Not found</title><p>The page you are looking for isn't here.</p>"),
-    )
-        .into_response()
+async fn not_found(state: &AppState) -> Response {
+    let page = Page {
+        title: "Not found".to_owned(),
+        paragraphs: vec!["The page you are looking for isn't here.".to_owned()],
+        form_token: None,
+        form_type: None,
+        form_button: "",
+        link: None,
+    };
+    let mut response = render(state, Locale::En, page).await;
+    *response.status_mut() = StatusCode::NOT_FOUND;
+    response
 }
 
 fn strong_name(account: &Account) -> String {
@@ -156,21 +164,21 @@ pub async fn confirmation(
     Query(q): Query<ConfirmationQuery>,
 ) -> Response {
     let Some(token) = q.confirmation_token.filter(|t| !t.is_empty()) else {
-        return not_found();
+        return not_found(&state).await;
     };
     let (id, account) = match subs::confirm(&state, &token).await {
         Ok(Some(found)) => found,
-        Ok(None) => return not_found(),
+        Ok(None) => return not_found(&state).await,
         Err(error) => {
             tracing::error!(%error, "could not confirm an email subscription");
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
-    signed_up(&state, &headers, id, &account, &token)
+    signed_up(&state, &headers, id, &account, &token).await
 }
 
 /// What confirming says, by link or by code: what comes next, and the way out.
-fn signed_up(
+async fn signed_up(
     state: &AppState,
     headers: &HeaderMap,
     id: i64,
@@ -217,6 +225,7 @@ fn signed_up(
             link: None,
         },
     )
+    .await
 }
 
 #[derive(Debug, Deserialize)]
@@ -230,7 +239,7 @@ pub struct CodeForm {
     pub code: Option<String>,
 }
 
-fn code_page(state: &AppState, locale: Locale, id: i64, error: Option<&str>) -> Response {
+async fn code_page(state: &AppState, locale: Locale, id: i64, error: Option<&str>) -> Response {
     crate::api::account::email_codes::render(
         state,
         locale,
@@ -247,6 +256,7 @@ fn code_page(state: &AppState, locale: Locale, id: i64, error: Option<&str>) -> 
             footer: None,
         },
     )
+    .await
 }
 
 /// GET /email_subscriptions/confirmation/code: the code mailed beside the
@@ -258,9 +268,9 @@ pub async fn code_form(
     Query(q): Query<CodeQuery>,
 ) -> Response {
     let Some(id) = q.id else {
-        return not_found();
+        return not_found(&state).await;
     };
-    code_page(&state, page_locale(&headers), id, None)
+    code_page(&state, page_locale(&headers), id, None).await
 }
 
 /// POST /email_subscriptions/confirmation/code: a right code confirms as the
@@ -271,7 +281,7 @@ pub async fn code_post(
     axum::extract::Form(form): axum::extract::Form<CodeForm>,
 ) -> Response {
     let Some(id) = form.id else {
-        return not_found();
+        return not_found(&state).await;
     };
     let locale = page_locale(&headers);
     let code = form.code.as_deref().unwrap_or("");
@@ -292,8 +302,10 @@ pub async fn code_post(
     let error = match outcome {
         crate::email_codes::Outcome::Good { .. } => {
             return match subs::confirm_by_code(&state, id).await {
-                Ok(Some((account, token))) => signed_up(&state, &headers, id, &account, &token),
-                Ok(None) => not_found(),
+                Ok(Some((account, token))) => {
+                    signed_up(&state, &headers, id, &account, &token).await
+                }
+                Ok(None) => not_found(&state).await,
                 Err(error) => {
                     tracing::error!(%error, "could not confirm an email subscription");
                     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -303,7 +315,7 @@ pub async fn code_post(
         crate::email_codes::Outcome::Locked => locale.t("code_locked"),
         crate::email_codes::Outcome::Wrong => locale.t("code_wrong"),
     };
-    code_page(&state, locale, id, Some(error))
+    code_page(&state, locale, id, Some(error)).await
 }
 
 #[derive(Debug, Deserialize)]
@@ -321,14 +333,14 @@ pub async fn unsubscribe_page(
     Query(q): Query<UnsubscribeParams>,
 ) -> Response {
     let Some(token) = q.token.filter(|t| !t.is_empty()) else {
-        return not_found();
+        return not_found(&state).await;
     };
     if let Some(user_id) = crate::notification_mail::user_from_token(&state, &token) {
         return user_page(&state, &headers, &token, user_id, q.kind.as_deref(), false).await;
     }
     let account = match subs::subscription_account(&state, &token).await {
         Ok(Some(account)) => account,
-        Ok(None) => return not_found(),
+        Ok(None) => return not_found(&state).await,
         Err(error) => {
             tracing::error!(%error, "could not find an email subscription");
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -355,6 +367,7 @@ pub async fn unsubscribe_page(
             link: None,
         },
     )
+    .await
 }
 
 /// POST /unsubscribe: unsubscribe. The token comes in the form the page
@@ -373,14 +386,14 @@ pub async fn unsubscribe(
         .or(q.token)
         .filter(|t| !t.is_empty());
     let Some(token) = token else {
-        return not_found();
+        return not_found(&state).await;
     };
     if let Some(user_id) = crate::notification_mail::user_from_token(&state, &token) {
         return user_page(&state, &headers, &token, user_id, kind.as_deref(), true).await;
     }
     let account = match subs::unsubscribe(&state, &token).await {
         Ok(Some(account)) => account,
-        Ok(None) => return not_found(),
+        Ok(None) => return not_found(&state).await,
         Err(error) => {
             tracing::error!(%error, "could not unsubscribe");
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -417,6 +430,7 @@ pub async fn unsubscribe(
             )),
         },
     )
+    .await
 }
 
 /// `UnsubscriptionsController` for a user's link from a notification email:
@@ -436,7 +450,7 @@ async fn user_page(
             .iter()
             .find(|t| **t == k)
     }) else {
-        return not_found();
+        return not_found(state).await;
     };
     let locale = page_locale(headers);
     let ko = locale == Locale::Ko;
@@ -465,7 +479,7 @@ async fn user_page(
         .await
         .unwrap_or(false);
         if !exists {
-            return not_found();
+            return not_found(state).await;
         }
         return render(
             state,
@@ -484,11 +498,12 @@ async fn user_page(
                 form_button: if ko { "구독 해지" } else { "Unsubscribe" },
                 link: None,
             },
-        );
+        )
+        .await;
     }
     match crate::notification_mail::unsubscribe(state, user_id, kind).await {
         Ok(true) => {}
-        Ok(false) => return not_found(),
+        Ok(false) => return not_found(state).await,
         Err(error) => {
             tracing::error!(%error, "could not unsubscribe a user from notification emails");
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -520,4 +535,5 @@ async fn user_page(
             )),
         },
     )
+    .await
 }

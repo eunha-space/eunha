@@ -34,7 +34,7 @@ pub(super) fn wants_html(headers: &HeaderMap) -> bool {
         .is_some_and(|accept| accept.contains("text/html"))
 }
 
-fn render(
+async fn render(
     state: &AppState,
     locale: Locale,
     mode: &str,
@@ -42,7 +42,8 @@ fn render(
     notice: Option<&str>,
     error: Option<&str>,
 ) -> Response {
-    let html = crate::templates::render(
+    let html = crate::templates::page(
+        state,
         "password_reset.html",
         minijinja::context! {
             lang => locale.as_str(),
@@ -61,13 +62,14 @@ fn render(
             t_confirm_new_password => locale.t("confirm_new_password"),
             t_sign_in => locale.t("sign_in"),
         },
-    );
+    )
+    .await;
     Html(html).into_response()
 }
 
 /// The new password form, for a token a right code was exchanged for.
-pub(super) fn edit_form(state: &AppState, locale: Locale, token: &str) -> Response {
-    render(state, locale, "edit", token, None, None)
+pub(super) async fn edit_form(state: &AppState, locale: Locale, token: &str) -> Response {
+    render(state, locale, "edit", token, None, None).await
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -83,7 +85,7 @@ pub async fn new_page(
     Query(query): Query<NewQuery>,
 ) -> Response {
     let error = query.invalid.is_some().then_some(INVALID_TOKEN);
-    render(&state, locale(&headers), "new", "", None, error)
+    render(&state, locale(&headers), "new", "", None, error).await
 }
 
 #[derive(Debug, Deserialize)]
@@ -128,7 +130,8 @@ pub async fn request(
             Some(email),
             Some(SENT),
             None,
-        );
+        )
+        .await;
     }
     StatusCode::OK.into_response()
 }
@@ -160,7 +163,7 @@ pub async fn edit_page(
     if reset_user(&state, &token).await.is_err() {
         return Redirect::to("/auth/password/new?invalid=1").into_response();
     }
-    render(&state, locale(&headers), "edit", &token, None, None)
+    render(&state, locale(&headers), "edit", &token, None, None).await
 }
 
 #[derive(Debug, Deserialize)]
@@ -196,16 +199,19 @@ pub async fn update(
     };
     let html = wants_html(&headers);
     match result {
-        Ok(_) if html => render(&state, locale(&headers), "done", "", Some(UPDATED), None),
+        Ok(_) if html => render(&state, locale(&headers), "done", "", Some(UPDATED), None).await,
         Ok(_) => StatusCode::OK.into_response(),
-        Err(message) if html => render(
-            &state,
-            locale(&headers),
-            "edit",
-            &token,
-            None,
-            Some(message),
-        ),
+        Err(message) if html => {
+            render(
+                &state,
+                locale(&headers),
+                "edit",
+                &token,
+                None,
+                Some(message),
+            )
+            .await
+        }
         Err(message) => (
             StatusCode::UNPROCESSABLE_ENTITY,
             axum::Json(serde_json::json!({ "error": message })),

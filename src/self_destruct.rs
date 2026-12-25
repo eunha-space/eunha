@@ -87,16 +87,21 @@ pub async fn gate(req: Request, next: Next) -> Response {
     let closing = req
         .extensions()
         .get::<AppState>()
-        .is_some_and(|state| enabled(&state.instance));
-    if !closing || exempt(req.uri().path()) {
+        .filter(|state| enabled(&state.instance))
+        .cloned();
+    let Some(state) = closing.filter(|_| !exempt(req.uri().path())) else {
         return next.run(req).await;
+    };
+    if wants_json(req.uri().path(), req.headers()) {
+        return (StatusCode::GONE, Json(serde_json::json!({"error": "Gone"}))).into_response();
     }
-    let domain = req
-        .extensions()
-        .get::<AppState>()
-        .map(|state| state.instance.local_domain.to_owned())
-        .unwrap_or_default();
-    gone(req.uri().path(), req.headers(), &domain)
+    let page = crate::templates::page(
+        &state,
+        "self_destruct.html",
+        minijinja::context! { lang => "en", domain => state.instance.local_domain },
+    )
+    .await;
+    (StatusCode::GONE, Html(page)).into_response()
 }
 
 /// What Mastodon still serves while it self-destructs, in eunha's terms.
@@ -157,32 +162,15 @@ pub fn exempt(path: &str) -> bool {
     !rest.is_empty() && !rest.contains('/') && !rest.starts_with('@') && rest.contains('.')
 }
 
-/// The 410: `{"error":"Gone"}` to what asks for JSON, the API and OAuth
-/// included, and otherwise a page saying the server is closing.
-fn gone(path: &str, headers: &HeaderMap, domain: &str) -> Response {
-    let wants_json = path.starts_with("/api/")
+/// Whether the 410 is `{"error":"Gone"}`, to what asks for JSON, the API and
+/// OAuth included, rather than a page saying the server is closing.
+fn wants_json(path: &str, headers: &HeaderMap) -> bool {
+    path.starts_with("/api/")
         || path.starts_with("/oauth/")
         || headers
             .get(header::ACCEPT)
             .and_then(|v| v.to_str().ok())
-            .is_some_and(|accept| accept.contains("json"));
-    if wants_json {
-        return (StatusCode::GONE, Json(serde_json::json!({"error": "Gone"}))).into_response();
-    }
-    let domain = domain
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;");
-    let page = format!(
-        "<!doctype html>\n<html><head><meta charset=\"utf-8\">\
-         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-         <title>This server is closing</title></head>\
-         <body><h1>This server is closing</h1>\
-         <p>{domain} is closing for good. Its accounts can no longer be used, \
-         but you can still <a href=\"/account/login\">sign in</a> to download \
-         your data.</p></body></html>\n"
-    );
-    (StatusCode::GONE, Html(page)).into_response()
+            .is_some_and(|accept| accept.contains("json"))
 }
 
 // ── SelfDestructScheduler ────────────────────────────────────────────────

@@ -203,6 +203,7 @@ pub async fn signup_get(
     };
     let show_form = instance.registrations_open || invitation.is_some();
     render(
+        &state,
         &instance,
         &invite,
         show_form,
@@ -211,6 +212,7 @@ pub async fn signup_get(
         locale,
         &form,
     )
+    .await
 }
 
 /// What the sign-up form asks for beyond the basics.
@@ -1304,7 +1306,9 @@ pub async fn check_email_confirmation(
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
-fn render(
+#[allow(clippy::too_many_arguments)]
+async fn render(
+    state: &AppState,
     instance: &crate::config::InstanceConfig,
     invite: &str,
     show_form: bool,
@@ -1343,7 +1347,8 @@ fn render(
             .t("invited_by")
             .replace("%{acct}", &format!("@{}", i.inviter))
     });
-    let html = templates::render(
+    let html = templates::page(
+        state,
         "signup.html",
         minijinja::context! {
             instance_title => &instance.title,
@@ -1383,7 +1388,8 @@ fn render(
             t_date_of_birth => locale.t("date_of_birth"),
             agreement_html,
         },
-    );
+    )
+    .await;
     Html(html).into_response()
 }
 

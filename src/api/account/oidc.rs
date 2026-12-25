@@ -272,7 +272,7 @@ pub(crate) async fn begin(
         Ok(client) => client,
         Err(error) => {
             tracing::error!(%error, "could not reach the OpenID Connect provider");
-            return failure_page(state, locale, Failure::Provider);
+            return failure_page(state, locale, Failure::Provider).await;
         }
     };
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
@@ -314,7 +314,7 @@ pub(crate) async fn begin(
         .await;
     if let Err(error) = stored {
         tracing::warn!(%error, "could not store a pending sign-in");
-        return failure_page(state, locale, Failure::Server);
+        return failure_page(state, locale, Failure::Server).await;
     }
     let cookie = format!(
         "{STATE_COOKIE}={}; HttpOnly; Secure; SameSite=Lax; Path={START_PATH}; Max-Age={STATE_TTL_SECONDS}",
@@ -439,7 +439,7 @@ pub async fn callback(
         .get(header::USER_AGENT)
         .and_then(|v| v.to_str().ok())
         .map(str::to_owned);
-    let fail = |failure: Failure| clear_state(failure_page(&state, locale, failure));
+    let fail = |failure: Failure| refused(&state, locale, failure);
     if !state.instance.oidc.active() {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -448,7 +448,7 @@ pub async fn callback(
     let Some(token) = query.state.as_deref().filter(|token| {
         !token.is_empty() && super::cookie(&headers, STATE_COOKIE).as_deref() == Some(*token)
     }) else {
-        return fail(Failure::Expired);
+        return fail(Failure::Expired).await;
     };
     let key = pending_key(&state, token);
     let mut redis = state.redis_coordination.clone();
@@ -461,18 +461,18 @@ pub async fn callback(
     let _: redis::RedisResult<()> = redis::cmd("DEL").arg(&key).query_async(&mut redis).await;
     let Some(pending) = stored.and_then(|value| serde_json::from_str::<Pending>(&value).ok())
     else {
-        return fail(Failure::Expired);
+        return fail(Failure::Expired).await;
     };
     if query.error.is_some() {
-        return fail(Failure::Denied);
+        return fail(Failure::Denied).await;
     }
     let Some(code) = query.code else {
-        return fail(Failure::Denied);
+        return fail(Failure::Denied).await;
     };
 
     let identity = match identify(&state, code, &pending).await {
         Ok(identity) => identity,
-        Err(failure) => return fail(failure),
+        Err(failure) => return fail(failure).await,
     };
     // `current_user`, when the same user started the sign-in signed in.
     let signed_in = match pending.link_user_id {
@@ -486,7 +486,7 @@ pub async fn callback(
                 ?failure,
                 "a sign-in through the OpenID Connect provider failed"
             );
-            return fail(failure);
+            return fail(failure).await;
         }
     };
 
@@ -504,7 +504,7 @@ pub async fn callback(
             Ok(id) => id,
             Err(error) => {
                 tracing::error!(%error, "could not activate a session");
-                return fail(Failure::Server);
+                return fail(Failure::Server).await;
             }
         };
     let mut response = (StatusCode::FOUND, [(header::LOCATION, target)]).into_response();
@@ -517,6 +517,11 @@ pub async fn callback(
         HeaderValue::from_static(super::CLEAR_RETURN_TO),
     );
     clear_state(response)
+}
+
+/// The page for a sign-in that failed at the callback, which is over.
+async fn refused(state: &AppState, locale: Locale, failure: Failure) -> Response {
+    clear_state(failure_page(state, locale, failure).await)
 }
 
 fn clear_state(mut response: Response) -> Response {
@@ -960,7 +965,7 @@ pub fn button(instance: &crate::config::InstanceConfig, locale: Locale) -> Optio
     })
 }
 
-fn failure_page(state: &AppState, locale: Locale, failure: Failure) -> Response {
+async fn failure_page(state: &AppState, locale: Locale, failure: Failure) -> Response {
     let (status, message) = match failure {
         Failure::Provider => (StatusCode::BAD_GATEWAY, locale.t("oidc_provider_error")),
         Failure::Denied | Failure::Expired => (StatusCode::BAD_REQUEST, locale.t("oidc_failed")),
@@ -972,7 +977,8 @@ fn failure_page(state: &AppState, locale: Locale, failure: Failure) -> Response 
         Failure::Unavailable => (StatusCode::FORBIDDEN, locale.t("oidc_unavailable")),
         Failure::Server => (StatusCode::INTERNAL_SERVER_ERROR, locale.t("err_server")),
     };
-    let html = templates::render(
+    let html = templates::page(
+        state,
         "account_login.html",
         minijinja::context! {
             lang => locale.as_str(),
@@ -985,7 +991,8 @@ fn failure_page(state: &AppState, locale: Locale, failure: Failure) -> Response 
             t_account => locale.t("account"),
             t_forgot_password => locale.t("forgot_password"),
         },
-    );
+    )
+    .await;
     (status, Html(html)).into_response()
 }
 

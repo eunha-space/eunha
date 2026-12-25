@@ -1,10 +1,35 @@
 <!DOCTYPE html>
-<html lang="{{ lang }}">
+<html lang="{{ lang }}"{% if look.palette %} data-site-palette="{{ look.palette }}"{% endif %}{% if look.background %} data-site-background data-site-background-phones="{{ look.background }}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}{% endblock %}</title>
-<script>(function(){var t=localStorage.getItem('eunha-theme')||'system';var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.add(d?'dark':'light')})();</script>
+{{ look.theme_color | safe }}
+<script>
+// The theme and the palette before first paint, picked as the web app's
+// index.html picks them: this browser's own choice, else the site's.
+// `custom` is the administrator's accent, which `look.head` below defines.
+(function () {
+  var root = document.documentElement;
+  var theme, palette;
+  try {
+    theme = localStorage.getItem('eunha-theme');
+    palette = localStorage.getItem('eunha-theme-palette');
+  } catch (e) {}
+  var dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  root.classList.add(dark ? 'dark' : 'light');
+  var site = root.dataset.sitePalette;
+  palette = palette || site;
+  if (['mint', 'lilac', 'ocean', 'rose', 'amber'].indexOf(palette) >= 0 || (palette === 'custom' && site === 'custom')) root.dataset.palette = palette;
+  // An installed app's status bar follows a theme picked here, not the system's.
+  if (theme === 'dark' || theme === 'light') {
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+      if ((meta.getAttribute('media') || theme).indexOf(theme) < 0) meta.remove();
+      else meta.removeAttribute('media');
+    });
+  }
+})();
+</script>
 <link rel="stylesheet" href="/auth.css">
 <script>
 // The language switcher. The choice is kept for the pages that follow, in
@@ -82,8 +107,12 @@ function clearElkAndGo() {
 }
 </script>
 {% block head %}{% endblock %}
+{# The instance's own look (`site_look::PageLook`), its custom stylesheet last
+   so that it can override everything above, as in the web app's page. #}
+{{ look.head | safe }}
 </head>
 <body>
+{% if look.background %}<div class="site-background-layer" aria-hidden="true"></div>{% endif %}
 <div class="shell shell--{% block layout %}card{% endblock %}">
 {# In the card layout this is drawn right under the card, not along the top of
    the window, which is too far from the card to be seen (`auth.css`). #}

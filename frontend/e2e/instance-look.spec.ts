@@ -282,3 +282,30 @@ test.describe('the administrator’s own look', () => {
     await context.close()
   })
 })
+
+// The pages the server draws itself (src/templates/_layout.html) take the same
+// settings through public/auth.css: a page as the server would write it, over
+// the real stylesheet.
+test('the server-rendered pages’ stylesheet draws the administrator’s look', async ({ page }) => {
+  await page.route('**/account/login', (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body: `<!DOCTYPE html>
+<html lang="en" class="light" data-site-palette="custom" data-palette="custom" data-site-background data-site-background-phones="drawer">
+<head><link rel="stylesheet" href="/auth.css">
+<style>:root[data-palette="custom"]{--palette-light:rgb(1, 2, 3)}:root:not(.dark){--background:#fdf6e3}:root{--font-sans:ui-serif}html{font-family:ui-serif}</style>
+<style>:root{--sb-image:url("/sky.png")}</style>
+<style>.card{border-top-color:rgb(4, 5, 6)}</style></head>
+<body><div class="site-background-layer"></div>
+<div class="shell shell--card"><main class="site-main"><div class="card"><button>Sign in</button></div></main></div></body></html>`,
+    }),
+  )
+  await page.route('**/sky.png', (r) => r.fulfill({ status: 404 }))
+  await page.goto('/account/login')
+  const button = page.getByRole('button', { name: 'Sign in' })
+  await expect(button).toHaveCSS('background-color', 'rgb(1, 2, 3)')
+  await expect(button).toHaveCSS('font-family', /ui-serif/)
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(253, 246, 227)')
+  await expect(page.locator('.card')).toHaveCSS('border-top-color', 'rgb(4, 5, 6)')
+  await expect(page.locator('.site-background-layer')).toHaveCSS('background-image', /sky\.png/)
+})
