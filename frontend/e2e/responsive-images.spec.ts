@@ -51,12 +51,21 @@ test.describe('on a 2× screen', () => {
     const picture = page.getByRole('button', { name: 'View image: A wide landscape' }).getByRole('img')
     await expect(picture).toHaveAttribute('srcset', '/media/original.svg 1600w, /media/small.svg 640w')
     const box = (await picture.boundingBox())!
-    // The single image's box is 16:10, so a 16:9 image fills its height and
-    // is drawn a little wider than the box.
-    const drawn = Math.ceil(Math.max(box.width, box.height * 16 / 9))
-    await expect(picture).toHaveAttribute('sizes', `${drawn}px`)
+    // A single image's box has the image's own shape, so it is drawn as wide
+    // as the box.
+    expect(box.width / box.height).toBeCloseTo(16 / 9, 1)
+    const sizes = Number.parseInt((await picture.getAttribute('sizes'))!)
+    expect(Math.abs(sizes - box.width)).toBeLessThanOrEqual(2)
     await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.currentSrc))
       .toMatch(/\/media\/original\.svg$/)
+  })
+
+  test('a tall image is shown to 3:4, and cropped past that', async ({ page }) => {
+    await setup(page, [{ ...image, meta: { original: { width: 900, height: 1600, size: '900x1600', aspect: 900 / 1600 }, small: { width: 360, height: 640, size: '360x640', aspect: 360 / 640 } } }])
+    const picture = page.getByRole('button', { name: 'View image: A wide landscape' }).getByRole('img')
+    await expect(picture).toBeVisible()
+    const box = (await picture.boundingBox())!
+    expect(box.width / box.height).toBeCloseTo(3 / 4, 1)
   })
 
   test('a video poster is not given the video as a source', async ({ page }) => {

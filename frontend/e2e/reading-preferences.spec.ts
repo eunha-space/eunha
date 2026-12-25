@@ -89,6 +89,12 @@ test('signed out, Mastodon defaults fold warnings, hide sensitive media and hold
   await expect(page.getByRole('button', { name: /Sensitive content/ })).toBeVisible()
 })
 
+test('media that is not sensitive has no Hide button', async ({ page }) => {
+  await setup(page, null, { sensitive: false, spoiler_text: '' })
+  await expect(page.getByRole('button', { name: 'View image: A blue square' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Hide', exact: true })).toHaveCount(0)
+})
+
 test('expanding warnings, showing all media and auto-playing GIFs', async ({ page }) => {
   await setup(page, { display_media: 'show_all', expand_content_warnings: true, auto_play: true })
   await expect(page.getByText('What happens next')).toBeVisible()

@@ -21,6 +21,7 @@ import {
   Flag,
   Quote,
   Repeat2,
+  Share,
   MessageCircle,
   Trash2,
   Languages,
@@ -313,6 +314,11 @@ function languageName(code: string): string {
   }
 }
 
+/** Whether sharing opens the system's window: where there is one, and a
+ *  finger rather than a mouse. */
+const canShareNatively = () =>
+  typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches
+
 // What the server will translate between, asked once and shared by every card.
 function useTranslationLanguages(enabled: boolean): TranslationLanguages {
   const [languages, setLanguages] = useState<TranslationLanguages>({})
@@ -538,6 +544,19 @@ export function StatusCard({
       toast.success(t({ id: 'copypaste.copied', defaultMessage: 'Copied' }))
     } catch (e) {
       toast.error(errorMessage(e))
+    }
+  }
+  // On a phone or tablet the system's share window, as X's app opens; with a
+  // mouse, where that window is slow or missing, the link is copied at once.
+  const sharesNatively = canShareNatively()
+  const share = async () => {
+    if (!sharesNatively) return copyOriginalLink()
+    try {
+      await navigator.share({ url: originalLink })
+    } catch (e) {
+      // Closed without choosing where to.
+      if (e instanceof DOMException && e.name === 'AbortError') return
+      await copyOriginalLink()
     }
   }
 
@@ -1034,7 +1053,7 @@ export function StatusCard({
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem onClick={() => void copyOriginalLink()}>
-                      <LinkIcon /> {t({ id: 'eunha.status_card.copy_original_link', defaultMessage: 'Copy original link' })}
+                      <LinkIcon /> {t({ id: 'eunha.shortcuts.share', defaultMessage: 'Copy link' })}
                     </DropdownMenuItem>
                     {token && canMuteConversation && (
                       <DropdownMenuItem onClick={() => void toggleConversationMute()} disabled={busy}>
@@ -1232,7 +1251,7 @@ export function StatusCard({
                 )}
               </p>
             )}
-            <div className="-mb-1 -ml-2.5 flex items-center gap-1">
+            <div className="-mb-1 -ml-2.5 flex items-center sm:gap-1">
               <ActionButton
                 icon={<MessageCircle />}
                 count={counted ? status.repliesCount : undefined}
@@ -1339,6 +1358,18 @@ export function StatusCard({
                 label={t({ id: 'eunha.status.bookmark', defaultMessage: 'Bookmark' })}
                 onClick={() => act(() => setBookmark(token, status.id, !status.bookmarked))}
               />
+              {status.visibility !== 'direct' && (
+                <ActionButton
+                  icon={sharesNatively ? <Share /> : <LinkIcon />}
+                  label={
+                    sharesNatively
+                      ? t({ id: 'eunha.install.ios.share', defaultMessage: 'Share' })
+                      : t({ id: 'eunha.shortcuts.share', defaultMessage: 'Copy link' })
+                  }
+                  title={sharesNatively ? undefined : t({ id: 'eunha.shortcuts.share', defaultMessage: 'Copy link' })}
+                  onClick={() => void share()}
+                />
+              )}
             </div>
             {/* Under the buttons, so reacting never moves them. The row's
                 negative margin is made up so the chips clear the icons. */}

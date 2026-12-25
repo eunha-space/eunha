@@ -123,6 +123,19 @@ function MediaItem({ m, onOpen, disabled }: {
   }
 }
 
+// One picture or video by itself is drawn in its own shape, from this tall to
+// this wide, and cropped past either; several share a grid. A tall one is drawn
+// narrower than the post rather than taller than this many rem, as X draws it.
+const TALLEST = 3 / 4
+const WIDEST = 3
+const MAX_HEIGHT = 32
+
+function ownShape(m: mastodon.v1.MediaAttachment): number {
+  const size = m.meta?.original ?? m.meta?.small
+  const aspect = size?.width && size.height ? size.width / size.height : 16 / 10
+  return Math.min(WIDEST, Math.max(TALLEST, aspect))
+}
+
 export function MediaAttachments({
   attachments,
   sensitive = false,
@@ -136,7 +149,9 @@ export function MediaAttachments({
 }) {
   // Whether the media starts shown follows the account's media display
   // setting, as Mastodon's `defaultMediaVisibility` does; the cover's button
-  // and the Hide button then toggle it for this post.
+  // and the Hide button then toggle it for this post. Hide is offered only
+  // where there is a reason to: media that is sensitive or filtered, or that
+  // starts hidden.
   const shownByDefault = mediaShownByDefault(
     useReadingPreferences(),
     sensitive,
@@ -162,15 +177,19 @@ export function MediaAttachments({
     (m) => m.type !== 'audio' && m.type !== 'unknown',
   )
 
+  const shape = allVisual && count === 1 ? ownShape(attachments[0]) : null
+  const hideable = sensitive || filteredBy.length > 0 || !shownByDefault
+
   return (
-    <div className="relative mt-2">
+    <div className="relative mt-2" style={shape ? { maxWidth: `${MAX_HEIGHT * shape}rem` } : undefined}>
       <div
+        style={shape ? { aspectRatio: shape } : undefined}
         className={cn(
           'gap-1 overflow-hidden rounded-xl',
           allVisual
             ? cn(
                 'grid',
-                count === 1 ? 'aspect-[16/10]' : 'aspect-[16/9]',
+                count > 1 && 'aspect-[16/9]',
                 count === 1 ? 'grid-cols-1' : 'grid-cols-2',
                 count >= 3 && 'grid-rows-2',
               )
@@ -212,14 +231,16 @@ export function MediaAttachments({
       <ImageViewer images={images} selected={revealed ? selected : null} onSelect={setSelected}
         onClose={() => setSelected(null)} returnFocus={returnFocus} />
       {revealed ? (
-        <Button
-          variant="secondary"
-          size="xs"
-          onClick={() => setRevealed(false)}
-          className="bg-background/85 absolute top-2 left-2"
-        >
-          {t({ id: 'media_gallery.hide', defaultMessage: 'Hide' })}
-        </Button>
+        hideable && (
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={() => setRevealed(false)}
+            className="bg-background/85 absolute top-2 left-2"
+          >
+            {t({ id: 'media_gallery.hide', defaultMessage: 'Hide' })}
+          </Button>
+        )
       ) : (
         // Mastodon's `SpoilerButton`: what hid the media, then how to show it.
         <button

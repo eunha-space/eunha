@@ -316,7 +316,13 @@ menu mutes its conversation, on your own posts and those that mention you, so
 that it notifies you no more. It shows Mastodon's grouped notifications the same
 way the server would group them: favourites and boosts of one post, follows, and
 sign-ups that arrive within twelve hours of each other read as one entry, even
-with other notifications between them.
+with other notifications between them. A tab beside all of them has only
+mentions, replies and quotes, and looking at it leaves the others unread.
+
+The last button under a post opens the phone's share window with the post's
+link, or copies the link on a computer. A direct message has none. One picture
+or video by itself is drawn in its own shape, up to a third taller than it is
+wide.
 
 On a phone Explore has a search box above its tabs, for a member.
 

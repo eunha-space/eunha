@@ -925,7 +925,8 @@ follows them, as Mastodon's web client does:
     already marks every post of an account forced sensitive). A custom filter
     that blurs media hides it whatever the setting. The cover says why
     (“Sensitive content”, “Media hidden”, or the filter's name), and Hide puts
-    it back. Hidden media is drawn from its blurhash alone: none of it is
+    it back. Media with no reason to be covered has no Hide button
+    (`hide-button-only-on-covered-media`). Hidden media is drawn from its blurhash alone: none of it is
     loaded until it is shown.
  -  A post with a content warning starts folded, or open with
     `expand_content_warnings`. The same goes for a quoted post.

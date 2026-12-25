@@ -462,7 +462,7 @@ test('someone else’s conversation offers no mute', async ({ page }) => {
   await page.route('**/api/v1/accounts/relationships?*', (route) => route.fulfill({ json: [] }))
   await page.goto('/')
   await page.getByRole('button', { name: 'More', exact: true }).click()
-  await expect(page.getByRole('menuitem', { name: 'Copy original link' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Copy link' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Mute conversation' })).toHaveCount(0)
 })
 

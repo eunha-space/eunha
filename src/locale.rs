@@ -345,7 +345,7 @@ impl Locale {
             (Self::En, "already_account") => "Already have an account?",
             (Self::Ko, "already_account") => "이미 계정이 있으신가요?",
             (Self::En, "registrations_closed") => "Registrations are currently by invite only.",
-            (Self::Ko, "registrations_closed") => "이 인스턴스는 초대로만 가입할 수 있습니다.",
+            (Self::Ko, "registrations_closed") => "이 서버는 초대로만 가입할 수 있습니다.",
             (Self::En, "invite_code") => "Invite code",
             (Self::Ko, "invite_code") => "초대 코드",
             (Self::En, "continue_btn") => "Continue",
@@ -359,8 +359,12 @@ impl Locale {
             (Self::Ko, "err_invite_maxed") => "이 초대는 사용 횟수를 초과했습니다.",
             (Self::En, "err_invite_expired") => "This invite has expired.",
             (Self::Ko, "err_invite_expired") => "이 초대는 만료되었습니다.",
-            (Self::En, "username_hint") => "Letters, numbers and underscores. No spaces.",
-            (Self::Ko, "username_hint") => "영문자, 숫자, 밑줄(_)만 쓸 수 있습니다. 이름은 나중에 한글로 정할 수 있습니다.",
+            (Self::En, "username_hint") => {
+                "Letters, numbers and underscores. No spaces. It can't be changed later, but your display name can."
+            },
+            (Self::Ko, "username_hint") => {
+                "영문자, 숫자, 밑줄(_)만 쓸 수 있고, 나중에 바꿀 수 없습니다. 화면에 보이는 이름은 한글로 정할 수 있고 언제든 바꿀 수 있습니다."
+            },
             (Self::En, "err_username_chars") => {
                 "Username may only contain letters, numbers, and either underscores or hyphens between letters and numbers."
             }

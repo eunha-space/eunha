@@ -202,7 +202,7 @@ test('the newest post is left out of the timeline while it is the pin shown', as
   await expect(page.locator('[data-slot="separator"]')).toBeVisible()
 })
 
-test('a post can be copied by its original link', async ({ page, context }) => {
+test('a post can be copied by its link, from its menu or its button', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))
   await page.route('**/api/v1/accounts/1/statuses**', (route) =>
@@ -212,10 +212,38 @@ test('a post can be copied by its original link', async ({ page, context }) => {
 
   await page.goto('/@alice')
   await page.getByRole('button', { name: 'More', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Copy original link' }).click()
+  await page.getByRole('menuitem', { name: 'Copy link' }).click()
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe('https://example.invalid/@alice/2')
+
+  await page.evaluate(() => navigator.clipboard.writeText(''))
+  await page.locator('[data-post]').getByRole('button', { name: 'Copy link' }).click()
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe('https://example.invalid/@alice/2')
+  await expect(page).toHaveURL(/\/@alice$/)
+})
+
+test.describe('with a finger', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('a post is shared through the system’s window', async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { shared: unknown }
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async (data: unknown) => { w.shared = data } })
+    })
+    await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))
+    await page.route('**/api/v1/accounts/1/statuses**', (route) =>
+      route.fulfill({ json: [status('2', 'ordinary post', false)] }),
+    )
+    await page.route('**/api/v1/accounts/1/statuses?pinned=true**', (route) => route.fulfill({ json: [] }))
+    await page.goto('/@alice')
+    await page.locator('[data-post]').getByRole('button', { name: 'Share' }).click()
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { shared: unknown }).shared))
+      .toEqual({ url: 'https://example.invalid/@alice/2' })
+  })
 })
 
 test('a profile’s handle can be copied whole', async ({ page, context }) => {

@@ -298,7 +298,7 @@ impl EmailSender {
                 format!("{name} 님의 멘션"),
                 "새 답글",
                 format!("{name} 님이 나를 멘션했습니다:"),
-                "답장",
+                "답글",
             ),
             ("quote", false) => (
                 format!("{name} quoted your post"),
@@ -310,7 +310,7 @@ impl EmailSender {
                 format!("{name} 님이 내 게시물을 인용했습니다"),
                 "새 인용",
                 format!("당신의 게시물을 {name} 님이 인용했습니다:"),
-                "답장",
+                "답글",
             ),
             ("follow", false) => (
                 format!("{name} is now following you"),

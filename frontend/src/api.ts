@@ -850,12 +850,14 @@ export const deleteChat = (token: string, id: string) => changeChat(token, id, '
 export async function getNotifications(
   token: string,
   maxId?: string,
+  types?: readonly mastodon.v1.NotificationType[],
 ): Promise<mastodon.v1.Notification[]> {
   // Direct messages have Messages, and its badge, to themselves
   // (`notifications-exclude-visibilities` in the divergences).
   return restClient(token).v1.notifications.list({
     limit: 40,
     maxId,
+    types,
     excludeVisibilities: ['direct'],
   } as Parameters<ReturnType<typeof restClient>['v1']['notifications']['list']>[0])
 }

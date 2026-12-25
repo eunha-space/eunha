@@ -4155,3 +4155,18 @@ reads as saving a post for later, which the bookmark beside it does."""
 evidence = "frontend/e2e/likes.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "hide-button-only-on-covered-media"
+kind = "behaviour"
+summary = "Only media with a reason to be covered has a Hide button in the web client"
+mastodon = "Every picture and video in the web client can be hidden with a Hide button."
+eunha = """
+The button is on media that is sensitive, that a filter blurs, or that the \
+account's media setting covers."""
+why = """
+On an ordinary picture the button covers part of it to offer something nobody \
+coming from X looks for."""
+evidence = "frontend/e2e/reading-preferences.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"

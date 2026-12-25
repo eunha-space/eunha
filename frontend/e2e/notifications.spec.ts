@@ -128,3 +128,42 @@ test('neighbouring notifications of a kind are merged into one', async ({ page }
   // The read marker still goes to the newest notification.
   await expect.poll(() => marked).toEqual({ notifications: { last_read_id: '60' } })
 })
+
+test('Mentions has only what people say to the member, and reads nothing else', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  const marked: unknown[] = []
+  await page.route('**/api/v1/markers', async r => {
+    if (r.request().method() === 'POST') marked.push(r.request().postDataJSON())
+    await r.fulfill({ json: {} })
+  })
+  await page.route('**/api/v1/timelines/**', r => r.fulfill({ json: [] }))
+  const follow = { id: '42', type: 'follow', created_at: '2026-01-01T00:00:00.000Z', account: bob }
+  const mention = {
+    id: '43', type: 'mention', created_at: '2026-01-01T00:00:00.000Z', account: bob,
+    status: {
+      id: '9', account: bob, content: '<p>Hello there</p>', created_at: '2026-01-01T00:00:00.000Z',
+      sensitive: false, spoiler_text: '', visibility: 'public', language: 'en', uri: '', url: '',
+      replies_count: 0, reblogs_count: 0, favourites_count: 0, edited_at: null,
+      media_attachments: [], mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null,
+    },
+  }
+  await page.route('**/api/v1/notifications**', r => {
+    const types = new URL(r.request().url()).searchParams.getAll('types[]')
+    if (types.length) expect(types).toEqual(['mention', 'quote'])
+    return r.fulfill({ json: types.length ? [mention] : [mention, follow] })
+  })
+  await page.route('**/api/v1/notifications/unread_count**', r => r.fulfill({ json: { count: 2 } }))
+
+  await page.goto('/notifications/mentions')
+  await expect(page.getByText('Hello there')).toBeVisible()
+  await expect(page.getByText('followed you')).toHaveCount(0)
+  expect(marked).toEqual([])
+
+  await page.locator('.page-frame').getByRole('link', { name: 'All', exact: true }).click()
+  await expect(page).toHaveURL(/\/notifications$/)
+  await expect(page.getByText('followed you')).toBeVisible()
+  await expect.poll(() => marked).toEqual([{ notifications: { last_read_id: '43' } }])
+})

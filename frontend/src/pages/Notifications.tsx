@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { AccountLink } from '@/components/account-hover-card.tsx'
 import {
@@ -20,7 +20,7 @@ import { getToken } from '../auth.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStreamingSubscription } from '../hooks/use-streaming-subscription.ts'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageHeader, PageTabs } from '@/components/page-header.tsx'
 import { PushPrompt } from '@/components/push-prompt.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
@@ -333,12 +333,16 @@ function NotificationItem({
   )
 }
 
-export function NotificationsFeed() {
+// What the Mentions tab holds: what people say to the member, as X's does,
+// replies and quotes included. A reply comes as a mention.
+const MENTIONS = ['mention', 'quote'] as const
+
+export function NotificationsFeed({ mentions = false }: { mentions?: boolean }) {
   const token = getToken()
   const { openCompose } = useComposeModal()
   const feed = useInfiniteFeed<mastodon.v1.Notification>(
-    (maxId) => (token ? getNotifications(token, maxId) : Promise.resolve([])),
-    [token],
+    (maxId) => (token ? getNotifications(token, maxId, mentions ? MENTIONS : undefined) : Promise.resolve([])),
+    [token, mentions],
     'notifications',
   )
   const { mutate, peek, reload } = feed
@@ -348,11 +352,12 @@ export function NotificationsFeed() {
   // Moving the notifications marker to the newest item on screen is what makes
   // the nav badge clear — the server counts everything after it. Only ever
   // forward: a reader who scrolls back through older pages has not unread
-  // them, and `useInfiniteFeed` appends, so `items[0]` stays the newest.
+  // them, and `useInfiniteFeed` appends, so `items[0]` stays the newest. Not
+  // from Mentions, whose newest says nothing of the likes and follows under it.
   const newestId = feed.items?.[0]?.id
   const markedRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!token || !newestId) return
+    if (!token || !newestId || mentions) return
     const mark = () => {
       // One that comes in while the page is out of sight is read on coming
       // back to it.
@@ -366,7 +371,7 @@ export function NotificationsFeed() {
     mark()
     document.addEventListener('visibilitychange', mark)
     return () => document.removeEventListener('visibilitychange', mark)
-  }, [token, newestId])
+  }, [token, newestId, mentions])
   const handleReply = useCallback(
     (status: mastodon.v1.Status) => openCompose({ replyTo: status }),
     [openCompose],
@@ -386,6 +391,7 @@ export function NotificationsFeed() {
         if (event.payload.type === 'mention' && event.payload.status?.visibility === 'direct') {
           return
         }
+        if (mentions && !(MENTIONS as readonly string[]).includes(event.payload.type)) return
         mutate((items) =>
           items.some((item) => item.id === event.payload.id)
             ? items
@@ -414,7 +420,7 @@ export function NotificationsFeed() {
         )
       }
     },
-    [mutate],
+    [mutate, mentions],
   )
 
   // What came while the connection was down is gone from the stream, so each
@@ -489,7 +495,11 @@ export function NotificationsFeed() {
             </TimelineStack>
           )}
           {items?.length === 0 && (
-            <EmptyNote>{t({ id: 'eunha.notifications.no_notifications_yet', defaultMessage: 'No notifications yet.' })}</EmptyNote>
+            <EmptyNote>
+              {mentions
+                ? t({ id: 'eunha.notifications.no_mentions_yet', defaultMessage: 'No mentions yet.' })
+                : t({ id: 'eunha.notifications.no_notifications_yet', defaultMessage: 'No notifications yet.' })}
+            </EmptyNote>
           )}
           <InfiniteScroll
             onLoadMore={feed.loadMore}
@@ -511,18 +521,34 @@ export function NotificationRequestsButton() {
   )
 }
 
-export default function Notifications() {
+const tab =
+  'border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground no-underline hover:text-foreground'
+const cls = ({ isActive }: { isActive: boolean }) =>
+  cn(tab, isActive && 'border-primary text-foreground')
+
+export default function Notifications({ mentions = false }: { mentions?: boolean }) {
   const token = getToken()
   return (
     <>
       <div className="page-frame">
         <TopBar />
-        <PageHeader title={t({ id: 'column.notifications', defaultMessage: 'Notifications' })}>
+        <PageHeader title={t({ id: 'column.notifications', defaultMessage: 'Notifications' })} rule={!token}>
           <NotificationRequestsButton />
         </PageHeader>
+        {token && (
+          <PageTabs>
+            <NavLink to="/notifications" end className={cls}>
+              {t({ id: 'notifications.filter.all', defaultMessage: 'All' })}
+            </NavLink>
+            <NavLink to="/notifications/mentions" className={cls}>
+              {t({ id: 'notifications.filter.mentions', defaultMessage: 'Mentions' })}
+            </NavLink>
+          </PageTabs>
+        )}
         <div>
           {token && <PushPrompt key={token} token={token} />}
-          <NotificationsFeed />
+          {/* A list of its own for each, so neither shows the other's while it loads. */}
+          <NotificationsFeed key={mentions ? 'mentions' : 'all'} mentions={mentions} />
         </div>
       </div>
     </>
