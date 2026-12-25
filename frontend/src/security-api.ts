@@ -261,7 +261,7 @@ export interface Preferences {
   expand_content_warnings: boolean
   auto_play: boolean
   show_stats_in_feed: boolean
-  /** `web.show_remote_reactions`, eunha's: other servers' custom emoji reactions drawn, not starred. */
+  /** `web.show_remote_reactions`, eunha's: other servers' custom emoji reactions drawn, not only counted as likes. */
   show_remote_reactions: boolean
   reduce_motion: boolean
   contrast: 'auto' | 'high'

@@ -19,7 +19,7 @@ export interface ReadingPreferences {
   /** `web.show_stats_in_feed`: reply, boost and favourite counts on posts in feeds. */
   showStatsInFeed: boolean
   /** `web.show_remote_reactions`, eunha's: other servers' custom emoji
-   *  reactions drawn as they are, or else counted together under a star. */
+   *  reactions drawn as they are, or else only among its likes. */
   showRemoteReactions: boolean
   /** `aggregate_reblogs`: a post does not come again and again as it is boosted. */
   groupBoosts: boolean

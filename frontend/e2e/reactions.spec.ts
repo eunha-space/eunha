@@ -106,7 +106,20 @@ test('the react button opens the picker, and a pick reacts', async ({ page }) =>
   await expect(page.getByRole('button', { name: '🎉, 1 reaction' })).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('with other servers’ custom emoji turned off, they are counted under one heart', async ({ page }) => {
+test('a red heart has no chip, as the like count stands for it', async ({ page }) => {
+  await setup(page, false)
+  const heart = { name: '❤️', count: 7, me: false }
+  await page.route('**/api/v1/statuses/10', (r) => r.fulfill({
+    json: { ...post([heart, { name: '👍', count: 1, me: false }]), favourites_count: 13 },
+  }))
+  await page.goto('/@alice/10')
+  const reactions = page.getByRole('list', { name: 'Reactions' })
+  await expect(reactions.getByRole('button', { name: '👍, 1 reaction' })).toBeVisible()
+  await expect(reactions.getByRole('button')).toHaveCount(1)
+  await expect(page.getByRole('link', { name: '13 likes' })).toBeVisible()
+})
+
+test('with other servers’ custom emoji turned off, they have no chip', async ({ page }) => {
   await setup(page, true)
   await page.route('**/api/eunha/v1/preferences', (r) =>
     r.fulfill({ json: { notification_emails: {}, show_remote_reactions: false } }),
@@ -117,8 +130,7 @@ test('with other servers’ custom emoji turned off, they are counted under one 
   }))
   await page.goto('/@alice/10')
   const reactions = page.getByRole('list', { name: 'Reactions' })
-  await expect(reactions.getByRole('button')).toHaveCount(2)
-  await expect(reactions.getByRole('button', { name: 'Other servers’ emoji, 4 reactions' })).toBeVisible()
+  await expect(reactions.getByRole('button')).toHaveCount(1)
   await expect(reactions.locator('img')).toHaveCount(0)
   await expect(reactions.getByRole('button', { name: '👍, 2 reactions' })).toBeVisible()
 })

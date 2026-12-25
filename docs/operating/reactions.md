@@ -3,10 +3,10 @@ Emoji reactions
 
 A member can react to a post with an emoji, as on Misskey: a Unicode emoji or
 one of the instance's own custom emoji. A post shows its reactions under its
-buttons, each with how many reacted with it, most first. Choosing a reaction
-there reacts with the same emoji, and choosing your own takes it back; the
-smiley button beside **Favourite** opens the emoji picker to react with any
-other.
+buttons, each with how many reacted with it, most first, except red hearts,
+which its like count stands for. Choosing a reaction there reacts with the same
+emoji, and choosing your own takes it back; the smiley button beside
+**Favourite** opens the emoji picker to react with any other.
 
 Mastodon has reactions only for announcements, so this is Eunha's own
 (`emoji-reactions` in the divergences).
@@ -34,12 +34,12 @@ Red hearts that look alike
 
 The red heart (❤️) and the heart suit (♥️) are shown and counted as one red
 heart, each with or without the variation selector that Misskey leaves off the
-emoji it sends. Otherwise a post would have two chips that look the same.
+emoji it sends. Otherwise the same heart would be two reactions.
 
 Only what is shown is merged. The emoji each account chose is what is kept and
 sent, so other servers see it as before. Taking the red heart back takes back
-whichever of them the member had chosen, and choosing its chip reacts with ❤️.
-Every other heart is its own reaction, whatever its colour.
+whichever of them the member had chosen. Every other heart is its own reaction,
+whatever its colour.
 
 
 Federation
@@ -83,12 +83,17 @@ above them, so the buttons stay where they are when a post gets its first
 reaction. A post's **Likes** list shows, beside each person who reacted,
 the emoji they reacted with.
 
+Red hearts have no chip. A heart is how the web client draws a like, so a
+chip with fewer hearts than the post has likes looked like a wrong count. They
+are in the like count, with the plain favourites and every other reaction, and
+the API still lists them.
+
 With the member's `show_remote_reactions` off (`web.show_remote_reactions`; on
 unless turned off through `PATCH /api/eunha/v1/preferences`, as the settings
 page has no switch for it), other servers' custom emoji are not drawn. Those
-reactions are then counted together under one heart, the web client's like, as
-Mastodon shows every reaction as a favourite, and the **Likes** list shows a
-heart for them. Unicode emoji and this instance's custom emoji are still shown.
+reactions then have no chip either and are only in the like count, as Mastodon
+shows every reaction as a favourite, and the **Likes** list shows a heart for
+them. Unicode emoji and this instance's custom emoji are still shown.
 
 
 In direct messages

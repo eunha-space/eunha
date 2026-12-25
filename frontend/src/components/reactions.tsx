@@ -5,6 +5,7 @@ import { reactionsOf, setReaction, type EmojiReaction } from '../eunha-api.ts'
 import { useReadingPreferences } from '../reading-preferences.ts'
 import { EmojiPicker } from '@/components/emoji-picker.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { LIKE } from '@/lib/own-reaction.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
@@ -13,34 +14,15 @@ import { t } from '@/i18n.tsx'
 const reactable = (reaction: EmojiReaction) => !reaction.url || !reaction.name.includes('@')
 
 /** Another server's custom emoji: the reactions `web.show_remote_reactions`
- *  can put under a heart. */
+ *  can show as likes. */
 export const isRemoteCustom = (reaction: EmojiReaction) =>
   !!reaction.url && reaction.name.includes('@')
 
-// The chip that stands in for other servers' custom emoji when the reader
-// would rather not see them: a heart, the web client's like, since to Mastodon
-// a reaction is a favourite. No emoji's name has colons.
-const HEARTED = ':like:'
-
-/** `reactions`, with other servers' custom emoji counted together under one
- *  heart when the reader turned them off, in the place the first of them had. */
-function coalesced(reactions: EmojiReaction[], showRemote: boolean): EmojiReaction[] {
-  if (showRemote) return reactions
-  const out: EmojiReaction[] = []
-  let heart: EmojiReaction | null = null
-  for (const r of reactions) {
-    if (!isRemoteCustom(r)) {
-      out.push(r)
-    } else if (heart) {
-      heart.count += r.count
-      heart.me ||= r.me
-    } else {
-      heart = { name: HEARTED, count: r.count, me: r.me }
-      out.push(heart)
-    }
-  }
-  return out
-}
+/** The reactions that get a chip: not the red hearts, since a heart is the web
+ *  client's like and the like count has them already, nor other servers' custom
+ *  emoji when the reader turned those off, which are then likes too. */
+const chipped = (reactions: EmojiReaction[], showRemote: boolean) =>
+  reactions.filter((r) => r.name !== LIKE && (showRemote || !isRemoteCustom(r)))
 
 /** A reaction's emoji: a Unicode one as text, a custom one as its image, and
  *  another server's under a heart when the reader turned those off. Small on a
@@ -48,9 +30,6 @@ function coalesced(reactions: EmojiReaction[], showRemote: boolean): EmojiReacti
 export function ReactionEmoji({ reaction, small }: { reaction: EmojiReaction; small?: boolean }) {
   const { autoPlayGif, showRemoteReactions } = useReadingPreferences()
   const heart = small ? 'size-4 fill-current' : 'size-5 fill-current'
-  if (reaction.name === HEARTED && !reaction.url) {
-    return <Heart className={heart} aria-hidden />
-  }
   if (!showRemoteReactions && isRemoteCustom(reaction)) {
     return (
       <Heart
@@ -76,9 +55,10 @@ export function ReactionEmoji({ reaction, small }: { reaction: EmojiReaction; sm
 }
 
 /**
- * A post's emoji reactions (`crate::reactions` on the server), each a chip
- * with its count: choosing one reacts with it, or takes the reader's own
- * back. One reaction a post, as Misskey has it, so choosing another moves it.
+ * A post's emoji reactions (`crate::reactions` on the server) but for the red
+ * hearts, which the like count stands for, each a chip with its count:
+ * choosing one reacts with it, or takes the reader's own back. One reaction a
+ * post, as Misskey has it, so choosing another moves it.
  * Drawn under the post's buttons, small, so a post's first reaction grows the
  * card below the buttons instead of pushing them down under the reader's
  * finger, and a busy post takes few rows.
@@ -99,16 +79,13 @@ export function ReactionBar({
   className?: string
 }) {
   const { showRemoteReactions } = useReadingPreferences()
-  const reactions = coalesced(reactionsOf(status), showRemoteReactions)
+  const reactions = chipped(reactionsOf(status), showRemoteReactions)
   if (reactions.length === 0) return null
   return (
     <ul className={cn('flex flex-wrap gap-1', className)} aria-label={t({ id: 'eunha.reactions.label', defaultMessage: 'Reactions' })}>
       {reactions.map((reaction) => {
-        const hearted = reaction.name === HEARTED && !reaction.url
-        const can = !hearted && (reaction.me || reactable(reaction))
-        const label = hearted
-          ? t({ id: 'eunha.reactions.remote_together', defaultMessage: 'Other servers’ emoji' })
-          : reaction.url ? `:${reaction.name}:` : reaction.name
+        const can = reaction.me || reactable(reaction)
+        const label = reaction.url ? `:${reaction.name}:` : reaction.name
         return (
           <li key={reaction.name}>
             <button
@@ -121,7 +98,6 @@ export function ReactionBar({
               )}
               title={label}
               onClick={() => {
-                if (hearted) return
                 if (!token) return onVisitor()
                 act(() => setReaction(token, status.id, reaction.name, !reaction.me))
               }}

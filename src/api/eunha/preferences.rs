@@ -90,8 +90,8 @@ pub struct Preferences {
     /// (`web.show_stats_in_feed`, the initial state's `show_stats_in_feed`).
     pub show_stats_in_feed: bool,
     /// Other servers' custom emoji reactions drawn as they are, rather than
-    /// counted together under one heart (`web.show_remote_reactions`, eunha's;
-    /// on unless turned off).
+    /// only counted among the likes (`web.show_remote_reactions`, eunha's; on
+    /// unless turned off).
     pub show_remote_reactions: bool,
     /// Animations and transitions cut short (`web.reduce_motion`).
     pub reduce_motion: bool,
