@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { NavLink, useLocation, useParams } from 'react-router-dom'
+import { Link, NavLink, useLocation, useParams, useSearchParams } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
 import { getFavouritedBy, getRebloggedBy, getStatus } from '../api.ts'
 import { getToken } from '../auth.ts'
-import { getReactionAccounts, type EmojiReaction } from '../eunha-api.ts'
+import { getReactionAccounts, type EmojiReactionWithAccounts } from '../eunha-api.ts'
 import { EmptyNote } from '@/components/page-notes.tsx'
-import { ReactionEmoji } from '@/components/reactions.tsx'
+import { ReactionEmoji, reactionLabel } from '@/components/reactions.tsx'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
@@ -26,6 +26,9 @@ export default function StatusReactions() {
   const { acct = '', id = '' } = useParams()
   const handle = acct.replace(/^@/, '')
   const boosts = useLocation().pathname.endsWith('/reblogs')
+  // The one reaction whose accounts are listed, which holding its chip opens.
+  const [params] = useSearchParams()
+  const emoji = boosts ? null : params.get('emoji')
   const token = getToken()
 
   const [status, setStatus] = useState<mastodon.v1.Status | null>(null)
@@ -54,33 +57,36 @@ export default function StatusReactions() {
         : getFavouritedBy(id, token ?? undefined),
     [id, boosts, token],
   )
-  const accounts = feed.items
 
   // Which emoji each favourite was, where it was a reaction: a reaction is a
   // favourite with an emoji, so the list is the favourites, and Pleroma's
   // list of reactions says which of them carried one.
-  const [reactionOf, setReactionOf] = useState<Map<string, EmojiReaction>>(new Map())
+  const [reactions, setReactions] = useState<EmojiReactionWithAccounts[] | null>(null)
+  const [reactionsError, setReactionsError] = useState<string | null>(null)
   useEffect(() => {
-    setReactionOf(new Map())
+    setReactions(null)
+    setReactionsError(null)
     if (boosts) return
     let cancelled = false
     getReactionAccounts(id, token ?? undefined)
-      .then((reactions) => {
-        if (cancelled) return
-        const map = new Map<string, EmojiReaction>()
-        for (const { accounts, ...reaction } of reactions) {
-          for (const a of accounts) map.set(a.id, reaction)
-        }
-        setReactionOf(map)
+      .then((found) => {
+        if (!cancelled) setReactions(found)
       })
-      .catch(() => {})
+      .catch((e) => {
+        if (!cancelled) setReactionsError(errorMessage(e))
+      })
     return () => {
       cancelled = true
     }
   }, [id, boosts, token])
+  const reactionOf = new Map(
+    reactions?.flatMap((reaction) => reaction.accounts.map((a) => [a.id, reaction] as const)),
+  )
+  const chosen = reactions?.find((r) => r.name === emoji)
+  const accounts = emoji ? (reactions && (chosen?.accounts ?? [])) : feed.items
   // A post nobody may see 404s on both requests; say so once rather than
   // showing an empty list under a missing post.
-  const error = statusError ?? feed.error
+  const error = statusError ?? (emoji ? reactionsError : feed.error)
 
   return (
     <div className="page-frame">
@@ -92,12 +98,22 @@ export default function StatusReactions() {
         </div>
       )}
       <nav className="mb-2 flex gap-1 border-b">
-        <NavLink to={`/@${handle}/${id}/favourites`} className={cls}>
+        <NavLink to={`/@${handle}/${id}/favourites`} className={({ isActive }) => cls({ isActive: isActive && !emoji })}>
           {t({ id: 'eunha.status_reactions.favourites', defaultMessage: 'Likes' })}
         </NavLink>
         <NavLink to={`/@${handle}/${id}/reblogs`} className={cls}>
           {t({ id: 'notifications.filter.boosts', defaultMessage: 'Reposts' })}
         </NavLink>
+        {chosen && (
+          <Link
+            to={`/@${handle}/${id}/favourites?emoji=${encodeURIComponent(chosen.name)}`}
+            aria-current="page"
+            aria-label={reactionLabel(chosen)}
+            className={cn(cls({ isActive: true }), 'flex items-center')}
+          >
+            <ReactionEmoji reaction={chosen} small />
+          </Link>
+        )}
       </nav>
       {error && <p className="text-destructive text-sm">{error}</p>}
       <div className="space-y-1">
@@ -122,12 +138,15 @@ export default function StatusReactions() {
             {boosts ? t({ id: 'eunha.status_reactions.nobody_has_boosted_this_yet', defaultMessage: 'Nobody has reposted this yet.' }) : t({ id: 'eunha.status_reactions.nobody_has_favourited_this_yet', defaultMessage: 'Nobody has liked this yet.' })}
           </EmptyNote>
         )}
-        <InfiniteScroll
-          onLoadMore={feed.loadMore}
-          loading={feed.loadingMore}
-          done={feed.done}
-          hasItems={!!accounts?.length}
-        />
+        {/* A reaction's accounts come all at once. */}
+        {!emoji && (
+          <InfiniteScroll
+            onLoadMore={feed.loadMore}
+            loading={feed.loadingMore}
+            done={feed.done}
+            hasItems={!!accounts?.length}
+          />
+        )}
       </div>
     </div>
   )

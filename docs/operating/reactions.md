@@ -83,7 +83,9 @@ above them, so the buttons stay where they are when a post gets its first
 reaction. A post's **Likes** list shows, beside each person who reacted,
 the emoji they reacted with. The like count opens it, as the repost count opens
 who reposted, and so does holding a finger on the like or repost button, whether
-or not the count is shown.
+or not the count is shown. Holding a finger on a chip opens the list with only
+those who reacted with that emoji, another server's custom emoji included,
+though a member cannot choose those.
 
 Red hearts have no chip. A heart is how the web client draws a like, so a
 chip with fewer hearts than the post has likes looked like a wrong count. They

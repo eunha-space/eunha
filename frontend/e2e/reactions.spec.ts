@@ -148,3 +148,46 @@ test('the favourites list shows which emoji each person reacted with', async ({ 
   await expect(page.getByRole('link', { name: /Carol/ }).locator('..').locator('img[alt=":blobcat@misskey.invalid:"]')).toBeVisible()
   await expect(page.getByRole('link', { name: /Dave/ }).locator('..').locator('img[alt^=":"]')).toHaveCount(0)
 })
+
+test.describe('with a finger', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  for (const { chip, name } of [
+    { chip: '👍, 2 reactions', name: 'Dave' },
+    // Another server's, which cannot be chosen.
+    { chip: ':blobcat@misskey.invalid:, 1 reaction', name: 'Carol' },
+  ]) {
+    test(`holding ${chip} opens who reacted with it, and does not react`, async ({ page }) => {
+      await setup(page, true)
+      const carol = { ...account, id: '3', username: 'carol', acct: 'carol@misskey.invalid', display_name: 'Carol' }
+      const dave = { ...account, id: '4', username: 'dave', acct: 'dave', display_name: 'Dave' }
+      await page.route('**/api/v1/statuses/10/favourited_by**', (r) => r.fulfill({ json: [carol, dave] }))
+      await page.route('**/api/v1/pleroma/statuses/10/reactions', (r) => r.fulfill({ json: [
+        { name: '👍', count: 2, me: false, accounts: [dave] },
+        { ...blobcat, accounts: [carol] },
+      ] }))
+      let reacted = 0
+      await page.route('**/api/v1/pleroma/statuses/10/reactions/**', (r) => {
+        reacted++
+        return r.fulfill({ json: post([]) })
+      })
+      await page.goto('/@alice/10')
+      const at = (await page.getByRole('button', { name: chip }).boundingBox())!
+      const touch = await page.context().newCDPSession(page)
+      await touch.send('Input.dispatchTouchEvent', {
+        // On the emoji itself, not the count beside it.
+        type: 'touchStart', touchPoints: [{ x: at.x + 14, y: at.y + at.height / 2 }],
+      })
+      await expect(page).toHaveURL(/\/@alice\/10\/favourites\?emoji=/)
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      const people = page.locator('.page-frame').getByRole('link', { name: /Carol|Dave/ })
+      await expect(people).toHaveCount(1)
+      await expect(people).toHaveAccessibleName(new RegExp(name))
+      expect(reacted).toBe(0)
+
+      // The tab beside it has everyone.
+      await page.getByRole('link', { name: 'Likes', exact: true }).last().click()
+      await expect(people).toHaveCount(2)
+    })
+  }
+})
