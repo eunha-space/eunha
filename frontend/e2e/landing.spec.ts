@@ -104,3 +104,16 @@ test('with another landing page the local tab keeps its own path', async ({ page
   await expect(page).toHaveURL(/\/local$/)
   await expect(page.getByText('First tomatoes!')).toBeVisible()
 })
+
+// The button dips 1px, and the rail it ends scrolls.
+test('pressing Sign in in the sidebar does not make it scroll', async ({ page }) => {
+  await arrive(page, 'local_feed', [post])
+  const signIn = page.locator('.rail-nav').getByRole('button', { name: 'Sign in' })
+  await signIn.hover()
+  await page.mouse.down()
+  await signIn.evaluate((button) => Promise.all(button.getAnimations().map((dip) => dip.finished)))
+  expect(await page.locator('.rail-nav').evaluate((rail) => rail.scrollHeight - rail.clientHeight)).toBe(0)
+  // Let go elsewhere, so the press is not a click.
+  await page.mouse.move(0, 0)
+  await page.mouse.up()
+})

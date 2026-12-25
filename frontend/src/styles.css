@@ -502,6 +502,15 @@
     left: max(1rem, calc(50% - 35.75rem));
   }
 
+  /* A button dips 1px while it is pressed (`Button`), and the rail's last row
+     is one: New post, or a visitor's Sign in. The rail's upper half scrolls,
+     so without a pixel to dip into it overflowed for as long as the press
+     lasted, and flashed a scrollbar. Over the instance's background it is a
+     card, whose own padding is more than enough. */
+  .rail-nav {
+    @apply pb-px;
+  }
+
   /* That `left` keeps the rail beside a *centred* reading column, so on a wide
      screen it drifts inward and lands on the first pane. Here the rail and the
      panes are placed as one group from `--adv-left`, which the layout measures:
