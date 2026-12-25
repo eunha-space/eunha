@@ -78,6 +78,74 @@ test('J and K move between posts, and keys act on the selected one', async ({ pa
   await expect(page).toHaveURL(/\/@bob\/11$/)
 })
 
+// A home timeline several screens long, its posts numbered from the top.
+async function longHome(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signIn(page)
+  const list = Array.from({ length: 30 }, (_, i) => post(String(100 - i), `post number ${i + 1}.${'<br>more'.repeat(8)}`))
+  await page.route('**/api/v1/timelines/home**', (r) =>
+    r.fulfill({ json: new URL(r.request().url()).searchParams.has('max_id') ? [] : list }),
+  )
+  await page.goto('/')
+  await expect(card(page, 'post number 1.')).toBeVisible()
+}
+
+// Presses J `times` times without waiting between, as fast as they can come.
+const pressJ = (page: Page, times: number) =>
+  page.evaluate((times) => {
+    for (let i = 0; i < times; i++) {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ', bubbles: true, cancelable: true }))
+    }
+  }, times)
+
+// Every place the page is drawn at from here on, a frame each.
+async function watchScroll(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { stops: number[] }
+    w.stops = [scrollY]
+    const look = () => {
+      if (w.stops.at(-1) !== scrollY) w.stops.push(scrollY)
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  return () => page.evaluate(() => (window as unknown as { stops: number[] }).stops)
+}
+
+test('J glides to the next post', async ({ page }) => {
+  await longHome(page)
+  await pressJ(page, 8)
+  await expect(card(page, 'post number 8.')).toBeInViewport({ ratio: 1 })
+  const stops = await watchScroll(page)
+  await page.keyboard.press('j')
+  await expect(card(page, 'post number 9.')).toBeFocused()
+  await expect(card(page, 'post number 9.')).toBeInViewport({ ratio: 1 })
+  // Not in one jump, and only ever down.
+  const seen = await stops()
+  expect(seen.length).toBeGreaterThan(2)
+  expect(seen).toEqual([...seen].sort((a, b) => a - b))
+})
+
+test('J pressed again on the way goes on to the post after', async ({ page }) => {
+  await longHome(page)
+  await pressJ(page, 5)
+  for (let i = 6; i <= 20; i++) await page.keyboard.press('j')
+  await expect(card(page, 'post number 20.')).toBeFocused()
+  await expect(card(page, 'post number 20.')).toBeInViewport({ ratio: 1 })
+  for (let i = 19; i >= 3; i--) await page.keyboard.press('k')
+  await expect(card(page, 'post number 3.')).toBeFocused()
+  await expect(card(page, 'post number 3.')).toBeInViewport({ ratio: 1 })
+})
+
+test('J goes straight to the post for less motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await longHome(page)
+  const stops = await watchScroll(page)
+  await pressJ(page, 8)
+  await expect(card(page, 'post number 8.')).toBeInViewport({ ratio: 1 })
+  await expect.poll(async () => (await stops()).length).toBe(2)
+})
+
 test('N opens the composer, but not while typing', async ({ page }) => {
   await home(page)
   await page.getByRole('searchbox', { name: 'Search' }).fill('n')

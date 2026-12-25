@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input.tsx'
 import { Kbd, KbdGroup } from '@/components/ui/kbd.tsx'
 import { POST_SELECTOR, shortcutsOf, type PostShortcuts } from '@/lib/post-shortcuts.ts'
 import { refreshPage } from '@/lib/refresh.ts'
+import { scrollToPost } from '@/lib/scroll-to-post.ts'
 import { shortcutKey } from '@/lib/shortcut-key.ts'
 import { t } from '@/i18n.tsx'
 
@@ -58,7 +59,7 @@ const selected = () =>
 
 function select(el: HTMLElement) {
   el.focus({ preventScroll: true })
-  el.scrollIntoView({ block: 'nearest' })
+  scrollToPost(el)
 }
 
 // J and K: the next or previous post, or with none selected, the first one

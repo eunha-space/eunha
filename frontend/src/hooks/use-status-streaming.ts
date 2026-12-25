@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import type { mastodon } from '../masto.ts'
 import { useStreamingSubscription } from './use-streaming-subscription.ts'
 import { keepAbove } from '@/lib/posts-above.ts'
-import { scrollerOf, scrollToTop } from '@/lib/scroll-to-top.ts'
+import { scrollerOf } from '@/lib/glide.ts'
+import { scrollToTop } from '@/lib/scroll-to-top.ts'
 
 type StatusFeed = {
   items: mastodon.v1.Status[] | null

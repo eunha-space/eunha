@@ -74,6 +74,12 @@ selected post is outlined and holds keyboard focus; clicking into a post
 selects it too. With several columns, **J** goes down one column and on into
 the next.
 
+The page glides to the post in a quarter of a second, no further than it takes
+to show it whole. Pressed again on the way, or held down, **J** and **K** go on
+from there and faster, so the page keeps up with the selection. Any other key
+finds the page already there, and a wheel, touch or click stops it where it is.
+A reader who asked for less motion is taken straight to the post.
+
 
 The selected post
 -----------------
