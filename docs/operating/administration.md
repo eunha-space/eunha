@@ -285,7 +285,11 @@ member's avatar, name and `@username`, with up and down arrows; the whole
 card opens the account menu. At the top of the phone's drawer the member's
 avatar and name are likewise one wide button, which opens the accounts in the
 drawer. Both list the accounts by name and `@username`, since every account
-there is this server's, with the one in use first and ticked. The menu then
+there is this server's, with the one in use first and ticked. While another of
+them has unread notifications, the avatar that opens them has a dot, and so does
+the one in the phone's top bar; the list has each account's count beside it
+(see *Multiple accounts in the web client* in [Accounts](accounts.md)). The menu
+then
 offers the profile, Settings and Install app, which the drawer has among its
 rows.
 

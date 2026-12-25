@@ -40,7 +40,7 @@ import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, logoutAll, switchAccount } from '../auth.ts'
 import { clearMe, getMeAccount, loadMe, type MeAccount } from '../me.ts'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
+import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -68,6 +68,7 @@ import { useUnreadConversations } from '../hooks/use-unread-conversations.ts'
 import { useHasScheduled } from '../hooks/use-has-scheduled.ts'
 import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
 import { useUnreadNotifications } from '../hooks/use-unread-notifications.ts'
+import { refreshOtherUnread, useHasOtherUnread, useOtherUnread } from '../hooks/use-other-unread.ts'
 import { useFeedShortcuts, type FeedShortcuts } from '../hooks/use-feed-shortcuts.ts'
 import {
   Sidebar,
@@ -132,6 +133,10 @@ const messages = defineMessages({
   about: { id: 'column.about', defaultMessage: 'About' },
   newPost: { id: 'tabs_bar.publish', defaultMessage: 'New post' },
   openMenu: { id: 'eunha.navigation.open_menu', defaultMessage: 'Open menu' },
+  openMenuOtherUnread: {
+    id: 'eunha.navigation.open_menu_other_unread',
+    defaultMessage: 'Open menu, unread notifications on another account',
+  },
 
   unread: { id: 'notifications.unread_with_count', defaultMessage: '{count} unread' },
   inviteCount: {
@@ -139,6 +144,10 @@ const messages = defineMessages({
     defaultMessage: '{count} available single-use invite links',
   },
   accountMenu: { id: 'eunha.account_menu.label', defaultMessage: 'Account menu' },
+  accountMenuOtherUnread: {
+    id: 'eunha.account_menu.label_other_unread',
+    defaultMessage: 'Account menu, unread notifications on another account',
+  },
   signOut: { id: 'eunha.drawer.sign_out', defaultMessage: 'Sign out' },
   addAccount: { id: 'eunha.account_menu.add_account', defaultMessage: 'Add account' },
   signInFailed: { id: 'eunha.account_menu.sign_in_failed', defaultMessage: 'Could not start sign-in' },
@@ -191,12 +200,12 @@ export type NavItem = {
 
 // The unread count, capped by the server. Past 99 the exact number stops
 // meaning anything a badge can use.
-function Badge({ count }: { count: number }) {
+function Badge({ count, className }: { count: number; className?: string }) {
   const intl = useIntl()
   if (count <= 0) return null
   return (
     <span
-      className="bg-primary text-primary-foreground ml-auto rounded-full px-1.5 py-0.5 text-xs leading-none font-medium"
+      className={cn('bg-primary text-primary-foreground ml-auto rounded-full px-1.5 py-0.5 text-xs leading-none font-medium', className)}
       aria-label={intl.formatMessage(messages.unread, { count })}
     >
       {count > 99 ? '99+' : count}
@@ -217,6 +226,15 @@ function TabBadge({ count }: { count: number }) {
       {count > 99 ? '99+' : count}
     </span>
   )
+}
+
+// On the avatar that opens the accounts, while another of them has unread
+// notifications, as on X's phone app. A dot and not a number: on the picture
+// of the account in use a number would read as that account's. The accounts
+// carry the counts, once open. What the button is called says it in words.
+// `className` rings it in the ground it stands on.
+function OtherUnreadDot({ className }: { className?: string }) {
+  return <AvatarBadge aria-hidden data-other-unread className={cn('-top-px -right-px bottom-auto', className)} />
 }
 
 function InviteCount({ count }: { count?: number | null }) {
@@ -651,6 +669,7 @@ function CurrentAccount({ account, className }: { account: MeAccount; className?
 // use.
 function OtherAccounts({ current }: { current: string }) {
   const intl = useIntl()
+  const unread = useOtherUnread()
   const others = getSavedAccounts().filter((saved) => saved.account.id !== current)
   if (others.length === 0) return null
   return (
@@ -658,6 +677,8 @@ function OtherAccounts({ current }: { current: string }) {
       {others.map(({ account }) => (
         <DropdownMenuItem key={account.id} onClick={() => switchAccount(account.id)}>
           <AccountLabel account={account} size="size-7" />
+          {/* Its colour held: a row under the pointer recolours all its text. */}
+          <Badge count={unread.get(account.id) ?? 0} className="text-primary-foreground! shrink-0" />
         </DropdownMenuItem>
       ))}
     </DropdownMenuGroup>
@@ -740,6 +761,7 @@ function AccountCard({
 }) {
   const intl = useIntl()
   const [menuOpen, setMenuOpen] = useState(false)
+  const otherUnread = useHasOtherUnread()
   // An account cached before the still avatar was stored has none to show
   // until `loadMe` fills it in, and the animated one is not shown in its place.
   const avatar = useAnimatedImage(
@@ -748,10 +770,16 @@ function AccountCard({
   )
   const username = account.acct.split('@')[0]
   return (
-    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+    <DropdownMenu
+      open={menuOpen}
+      onOpenChange={(open) => {
+        setMenuOpen(open)
+        if (open) refreshOtherUnread()
+      }}
+    >
       <DropdownMenuTrigger
         data-menu-open={menuOpen || undefined}
-        aria-label={intl.formatMessage(messages.accountMenu)}
+        aria-label={intl.formatMessage(otherUnread ? messages.accountMenuOtherUnread : messages.accountMenu)}
         className="account-card bg-muted/60 hover:bg-muted data-menu-open:bg-accent focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-full py-2 pr-3 pl-2 text-left outline-none focus-visible:ring-2"
       >
         <Avatar className="size-9" {...avatar.hover}>
@@ -759,6 +787,7 @@ function AccountCard({
           <AvatarFallback>
             {account.displayName.slice(0, 1).toUpperCase()}
           </AvatarFallback>
+          {otherUnread && <OtherUnreadDot />}
         </Avatar>
         <span className="min-w-0 flex-1">
           <DisplayName
@@ -801,6 +830,7 @@ function DrawerProfile({
     account.avatarStatic === undefined ? null : account.avatar,
     account.avatarStatic,
   )
+  const otherUnread = useHasOtherUnread()
   const username = account.acct.split('@')[0]
   const following = `/@${account.acct}/following`
   const followers = `/@${account.acct}/followers`
@@ -811,11 +841,12 @@ function DrawerProfile({
         className="drawer-profile aria-expanded:bg-sidebar-accent h-auto min-h-14 w-full justify-start gap-3 rounded-xl py-2 pr-3 pl-2 text-left font-normal whitespace-normal"
         onClick={onToggleAccounts}
         aria-expanded={accountsOpen}
-        aria-label={intl.formatMessage(messages.accountMenu)}
+        aria-label={intl.formatMessage(otherUnread ? messages.accountMenuOtherUnread : messages.accountMenu)}
       >
         <Avatar className="size-10" {...avatar.hover}>
           <AvatarImage src={avatar.src} alt="" />
           <AvatarFallback>{account.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
+          {otherUnread && <OtherUnreadDot className="ring-sidebar" />}
         </Avatar>
         <span className="min-w-0 flex-1">
           <DisplayName
@@ -874,6 +905,7 @@ function DrawerAccounts({
   useEffect(() => {
     ref.current?.scrollIntoView({ block: 'nearest' })
   }, [])
+  const unread = useOtherUnread()
   const others = getSavedAccounts().filter((saved) => saved.account.id !== account.id)
   return (
     <div ref={ref} role="group" aria-label={t(messages.accountMenu)} className="bg-muted/50 border-b">
@@ -886,6 +918,7 @@ function DrawerAccounts({
             <SidebarMenuItem key={other.id}>
               <SidebarMenuButton className={cn(drawerRow, 'h-auto min-h-12')} onClick={() => switchAccount(other.id)}>
                 <AccountLabel account={other} size="size-7" />
+                <Badge count={unread.get(other.id) ?? 0} className="shrink-0" />
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
@@ -1165,8 +1198,10 @@ function MobileDrawer({
   // the drawer is opened.
   const [accountsOpen, setAccountsOpen] = useState(false)
   useEffect(() => {
-    if (openMobile) carriedDrawer = false
-    else setAccountsOpen(false)
+    if (openMobile) {
+      carriedDrawer = false
+      refreshOtherUnread()
+    } else setAccountsOpen(false)
   }, [openMobile])
   const openRef = useRef(openMobile)
   openRef.current = openMobile
@@ -1317,11 +1352,12 @@ function MobileDrawer({
 function DrawerButton({ account }: { account: MeAccount | null }) {
   const intl = useIntl()
   const { toggleSidebar } = useSidebar()
+  const otherUnread = useHasOtherUnread() && !!account
   return (
     <button
       type="button"
       onClick={toggleSidebar}
-      aria-label={intl.formatMessage(messages.openMenu)}
+      aria-label={intl.formatMessage(otherUnread ? messages.openMenuOtherUnread : messages.openMenu)}
       // 32px on the content margin, and a 40px target around it.
       className="focus-visible:ring-ring relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none after:absolute after:-inset-1 focus-visible:ring-2"
     >
@@ -1329,6 +1365,7 @@ function DrawerButton({ account }: { account: MeAccount | null }) {
         <Avatar className="size-8">
           <AvatarImage src={account.avatarStatic ?? account.avatar} alt="" />
           <AvatarFallback>{account.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
+          {otherUnread && <OtherUnreadDot />}
         </Avatar>
       ) : (
         <Menu className="size-6" />

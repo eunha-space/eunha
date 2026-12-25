@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 
 const alice = { id: '1', acct: 'alice', displayName: 'Alice', avatar: '', defaultVisibility: 'public' }
 const bob = { ...alice, id: '2', acct: 'bob', displayName: 'Bob' }
@@ -134,4 +134,91 @@ test('a sign-in the server no longer takes is dropped, with a notice', async ({ 
   expect(saved.map((entry: { token: string }) => entry.token)).toEqual(['bob-token'])
   // Nothing on the page shows the client's raw error.
   await expect(page.getByText('Unauthorized')).toHaveCount(0)
+})
+
+test.describe('unread notifications on another account', () => {
+  const carol = { ...alice, id: '3', acct: 'carol', displayName: 'Carol' }
+  const dot = '[data-other-unread]'
+
+  // What each account has unread, or the status its request fails with.
+  async function signIn(page: Page, unread: Record<string, number | { status: number }>) {
+    await page.addInitScript((accounts) => {
+      if (localStorage.getItem('eunha:accounts')) return
+      localStorage.setItem('eunha:active-account', '1')
+      localStorage.setItem('eunha:accounts', JSON.stringify(accounts))
+    }, [alice, bob, carol].map((account) => ({ token: `${account.acct}-token`, account })))
+    const asking = (route: Route) => /^Bearer (\w+)-token$/.exec(route.request().headers().authorization ?? '')?.[1] ?? ''
+    await page.route('**/api/v1/timelines/**', (route) => route.fulfill({ json: [] }))
+    await page.route('**/api/v1/accounts/verify_credentials', (route) => {
+      const account = [alice, bob, carol].find(({ acct }) => acct === asking(route)) ?? alice
+      return route.fulfill({ json: { ...account, username: account.acct, display_name: account.displayName, source: { privacy: 'public' } } })
+    })
+    await page.route('**/api/v1/notifications/unread_count**', (route) => {
+      const answer = unread[asking(route)] ?? 0
+      return typeof answer === 'number' ? route.fulfill({ json: { count: answer } }) : route.fulfill({ status: answer.status, json: { error: 'no' } })
+    })
+  }
+
+  test('puts a dot on the account card, and the count beside the account', async ({ page }) => {
+    await signIn(page, { alice: 2, bob: 3, carol: 0 })
+    await page.goto('/')
+    const card = page.getByRole('button', { name: 'Account menu, unread notifications on another account' })
+    await expect(card.locator(dot)).toBeVisible()
+    // The current account's own count stays on Notifications.
+    await expect(page.locator('aside').getByLabel('2 unread')).toBeVisible()
+    await card.click()
+    await expect(page.getByRole('menuitem', { name: /@bob/ }).getByLabel('3 unread')).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: /@carol/ }).getByLabel(/unread/)).toHaveCount(0)
+    await expect(page.locator('.account-menu .current-account').getByLabel(/unread/)).toHaveCount(0)
+
+    // Switched to, that account's count is the one on Notifications, and the
+    // dot is for the account just left.
+    await page.getByRole('menuitem', { name: /@bob/ }).click()
+    await expect(page.locator('aside').getByLabel('3 unread')).toBeVisible()
+    await expect(page.locator('.account-card').locator(dot)).toBeVisible()
+  })
+
+  test('shows none for the current account alone, or for a sign-in the server refuses', async ({ page }) => {
+    await signIn(page, { alice: 2, bob: { status: 401 }, carol: 0 })
+    const refused = page.waitForResponse((response) => response.url().includes('/unread_count') && response.status() === 401)
+    await page.goto('/')
+    await refused
+    await expect(page.locator('aside').getByLabel('2 unread')).toBeVisible()
+    await expect(page.locator(dot)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Account menu', exact: true }).click()
+    // The account is still there to switch to.
+    await expect(page.getByRole('menuitem', { name: 'Bob @bob', exact: true })).toBeVisible()
+  })
+
+  test('comes and goes while the page stays open', async ({ page }) => {
+    const unread = { bob: 0 }
+    await signIn(page, unread)
+    await page.clock.install()
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: 'Account menu', exact: true })).toBeVisible()
+    await expect(page.locator(dot)).toHaveCount(0)
+    unread.bob = 1
+    await page.clock.fastForward(61_000)
+    await expect(page.locator('.account-card').locator(dot)).toBeVisible()
+    unread.bob = 0
+    await page.clock.fastForward(61_000)
+    await expect(page.locator(dot)).toHaveCount(0)
+  })
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 375, height: 812 } })
+
+    test('puts the dot on the top bar’s avatar and the drawer’s, and the count in the drawer', async ({ page }) => {
+      await signIn(page, { alice: 0, bob: 120, carol: 0 })
+      await page.goto('/')
+      const avatar = page.getByRole('button', { name: 'Open menu, unread notifications on another account' })
+      await expect(avatar.locator(dot)).toBeVisible()
+      await avatar.click()
+      const profile = page.getByRole('button', { name: 'Account menu, unread notifications on another account' })
+      await expect(profile.locator(dot)).toBeVisible()
+      await profile.click()
+      await expect(page.getByRole('button', { name: /@bob/ }).getByLabel('120 unread')).toHaveText('99+')
+      await expect(page.getByRole('button', { name: /@carol/ }).getByLabel(/unread/)).toHaveCount(0)
+    })
+  })
 })

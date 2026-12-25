@@ -366,6 +366,17 @@ previous account's cached profile, open composer and streaming connections.
 Other tabs on the same origin follow the switch. Theme and layout preferences
 remain shared.
 
+While another account in the switcher has unread notifications, a dot on the
+avatar that opens the accounts says so, and each account in the list has its
+own count, as Notifications has the current account's. The web client asks for
+each count with that account's own token
+(`GET /api/v1/notifications/unread_count`, without direct messages), once a
+minute while the page is on screen, and again when the accounts are opened or
+the page is returned to. An account whose saved token the server refuses has no
+count, and stays in the list. As with any request made with a token, being asked
+after counts as using the account, once a day: an account only kept signed in
+is counted among the active ones.
+
 **Sign out** removes only the current account from this browser and selects a
 remaining account, if there is one. As Mastodon's web client does, it also signs
 the browser out of the server: it revokes the current account's token
