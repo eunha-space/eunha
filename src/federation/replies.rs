@@ -244,13 +244,19 @@ async fn get_replies(
 /// batch.connect(refresh_key, threshold: 1.0); ActivityPub::
 /// FetchAllRepliesWorker.perform_async(root_status_id, { 'batch_id' =>
 /// batch.id }) }`: the walk and every reply it queues are one batch, whose
-/// end finishes the async refresh named `refresh_key`.
+/// end finishes the async refresh named `refresh_key`. With them in it, eunha
+/// fetches the posts above (`thread-ancestors-on-open`) and the opened post's
+/// card if it has none (`link-card-on-open`).
 pub async fn fetch_all_replies(state: &AppState, root_status_id: i64, refresh_key: String) {
     let batch = crate::worker_batch::WorkerBatch::new(None);
     batch.connect(state, &refresh_key, 1.0).await;
     let jid = crate::worker_batch::random_id();
     let above = crate::worker_batch::random_id();
-    batch.add_jobs(state, &[jid.clone(), above.clone()]).await;
+    let card = crate::worker_batch::random_id();
+    batch
+        .add_jobs(state, &[jid.clone(), above.clone(), card.clone()])
+        .await;
+    crate::preview_card::crawl_in_batch(state, root_status_id, batch.id.clone(), card).await;
     crate::jobs::push(
         state,
         FetchAncestorsWorker {

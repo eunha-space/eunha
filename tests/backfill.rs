@@ -359,7 +359,7 @@ async fn a_first_follow_reads_the_latest_posts_and_no_accounts_or_posts_they_lea
         .iter()
         .any(|path| *path == "/users/rob/statuses/101"));
 
-    // The link's card is fetched, as nothing would fetch it later.
+    // The link's card is fetched, not left for whoever opens the post.
     let card: Option<String> = sqlx::query_scalar(
         "SELECT pc.title FROM preview_cards pc
          JOIN preview_cards_statuses pcs ON pcs.preview_card_id = pc.id

@@ -54,6 +54,8 @@ pub async fn crawl(state: &AppState, status_id: i64) {
         LinkCrawlWorker {
             status_id,
             url: None,
+            batch_id: None,
+            jid: None,
         },
     )
     .await;
@@ -70,6 +72,24 @@ pub async fn crawl_later(state: &AppState, status_id: i64, link: Option<String>)
         LinkCrawlWorker {
             status_id,
             url: link,
+            batch_id: None,
+            jid: None,
+        },
+    )
+    .await;
+}
+
+/// eunha's (`link-card-on-open`): the card a remote post was left without,
+/// fetched as a member opens its thread, from the first link in its content.
+/// The job `jid` of the batch `batch_id`, whose refresh counts the card.
+pub async fn crawl_in_batch(state: &AppState, status_id: i64, batch_id: String, jid: String) {
+    crate::jobs::push(
+        state,
+        LinkCrawlWorker {
+            status_id,
+            url: None,
+            batch_id: Some(batch_id),
+            jid: Some(jid),
         },
     )
     .await;
@@ -81,6 +101,10 @@ pub struct LinkCrawlWorker {
     pub status_id: i64,
     #[serde(default)]
     pub url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub batch_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jid: Option<String>,
 }
 
 impl crate::jobs::Job for LinkCrawlWorker {
@@ -90,7 +114,15 @@ impl crate::jobs::Job for LinkCrawlWorker {
         .retry(0);
 
     async fn perform(self, state: &AppState) -> anyhow::Result<()> {
-        fetch_link_card(state, self.status_id, self.url).await;
+        let membership = crate::worker_batch::Membership::new(
+            state,
+            self.batch_id.as_deref(),
+            self.jid.as_deref(),
+        );
+        let card = fetch_link_card(state, self.status_id, self.url).await;
+        if let Some(membership) = membership {
+            membership.leave(card.is_some()).await;
+        }
         Ok(())
     }
 }

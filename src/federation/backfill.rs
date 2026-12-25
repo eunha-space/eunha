@@ -9,7 +9,7 @@
 //! `Create`s of the account's own posts, and stores each as a fetched post is
 //! stored, but without fetching the accounts and posts it leads to: mentioned
 //! accounts not known here, the post it replies to, and its replies. Its link's
-//! card is fetched, as nothing would fetch it later.
+//! card is fetched, or it would be missing until a member opened the post.
 //! A post older than the real-time window reaches no feed and notifies no
 //! one, as any post fetched late. Only a follow or a visit sets it off, never
 //! a post it stores, so one backfill cannot lead to another.

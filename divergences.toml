@@ -3725,6 +3725,25 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "link-card-on-open"
+kind = "addition"
+summary = "Fetches a remote post's missing link preview when its thread is opened"
+mastodon = """
+Fetches a remote post's preview card once, as the post arrives or is edited. If \
+that fails, the post never has one."""
+eunha = """
+Opening a remote thread also queues a `LinkCrawlWorker` for the opened post in \
+the walk's batch, which does nothing if the post has a card, media, a quote or \
+no link. A card it attaches counts in the thread's `Mastodon-Async-Refresh`."""
+why = """
+The linked page may have been down for the one try, and posts read from an \
+outbox were once stored without trying. The walk's limits (a signed-in member, \
+once in fifteen minutes for a post) bound how often a page is asked for."""
+evidence = "tests/remote_replies.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "empty-accounts-not-suggested"
 kind = "behaviour"
 summary = "Follow suggestions leave out accounts with nothing to read"

@@ -54,6 +54,10 @@ async fn serve(State(remote): State<Remote>, uri: Uri) -> axum::response::Respon
         .entry(path.clone())
         .or_default() += 1;
     match remote.documents.lock().unwrap().get(&path) {
+        // A web page rather than an ActivityPub document.
+        Some(Value::String(html)) => {
+            ([("content-type", "text/html")], html.clone()).into_response()
+        }
         Some(document) => (
             [("content-type", "application/activity+json")],
             document.to_string(),
@@ -430,6 +434,52 @@ async fn test_context_fetches_the_posts_above() {
     assert_eq!(finished["async_refresh"]["result_count"], 1);
     let (_, body) = context(&ctx, middle, Some(&ctx.alice_token)).await;
     assert_eq!(contents(&body["descendants"]), ["<p>reply</p>"]);
+}
+
+/// Opening a post whose link's page did not answer when the post arrived
+/// fetches its card, and one that has its card asks for the page no more.
+#[tokio::test]
+async fn test_context_fetches_a_missing_card() {
+    let (ctx, remote, base, _) = context_ctx("replies-card").await;
+    let mut linking = note(&base, "linking", None, None);
+    linking["content"] = json!(format!("<p><a href=\"{base}/article\">an article</a></p>"));
+    remote.put("/notes/linking", linking);
+    let id = store(&ctx, &base, "linking").await;
+    ctx.state.jobs.settle().await;
+    let card = async || {
+        let path = format!("/api/v1/statuses/{id}");
+        let status: Value = ctx
+            .api
+            .get(&path, Some(&ctx.alice_token))
+            .await
+            .json()
+            .await
+            .unwrap();
+        status["card"]["title"].clone()
+    };
+    assert_eq!(card().await, Value::Null);
+
+    remote.put(
+        "/article",
+        json!("<html><head><title>An article</title></head></html>"),
+    );
+    // Not for a visitor.
+    assert_eq!(context(&ctx, id, None).await.0, None);
+    let (header, _) = context(&ctx, id, Some(&ctx.alice_token)).await;
+    let finished = wait_finished(&ctx, &header.unwrap()).await;
+    assert_eq!(finished["async_refresh"]["result_count"], 1);
+    assert_eq!(card().await, "An article");
+
+    let fetches = remote.fetches("/article");
+    sqlx::query("UPDATE statuses SET fetched_replies_at = NULL WHERE id = $1")
+        .bind(id)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    let (header, _) = context(&ctx, id, Some(&ctx.alice_token)).await;
+    let finished = wait_finished(&ctx, &header.unwrap()).await;
+    assert_eq!(finished["async_refresh"]["result_count"], 0);
+    assert_eq!(remote.fetches("/article"), fetches);
 }
 
 /// A status too new, local, or not public is not fetched for; a fetch already

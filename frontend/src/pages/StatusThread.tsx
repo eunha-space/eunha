@@ -148,8 +148,13 @@ export default function StatusThread() {
     load()
   }, [load])
 
-  // The posts missing from the thread are being fetched from other servers:
-  // show them as they come.
+  const opened = useRef(status)
+  useEffect(() => {
+    opened.current = status
+  }, [status])
+
+  // The posts missing from the thread, and the post's link preview if it has
+  // none, are being fetched from other servers: show them as they come.
   useEffect(() => {
     if (!refresh || !token) return
     let cancelled = false
@@ -159,10 +164,15 @@ export default function StatusThread() {
       cancelled: () => cancelled,
       onLook: async (count) => {
         if (count <= shown) return
-        const { context } = await getStatusContextWithRefresh(id, token)
+        const [{ context }, fresh] = await Promise.all([
+          getStatusContextWithRefresh(id, token),
+          opened.current?.card ? null : getStatus(id, token),
+        ])
         if (cancelled) return
         shown = count
         setContext(context)
+        // Only the card: the reader may have liked the post meanwhile.
+        if (fresh?.card) setStatus((s) => (s && !s.card ? { ...s, card: fresh.card } : s))
       },
     })
       .catch(() => {})

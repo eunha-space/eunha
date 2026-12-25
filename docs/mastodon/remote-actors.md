@@ -184,7 +184,7 @@ touch:
 
 Its link's [preview card](../operating/preview-cards.md) is fetched, within a
 minute, as for any remote post: a post already here is not stored again, so a
-card left out then would never come.
+card left out then would be missing until a member opened the post.
 
 Quotes are processed as they are for any fetched post. A post already here is
 passed over, so a second backfill fetches the pages and nothing else. A post

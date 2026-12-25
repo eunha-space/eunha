@@ -64,8 +64,12 @@ answers, fetches and joins it, and goes on upwards, for up to 40 posts. A reply
 the walk comes by that is held without the post it answers is joined to it. Each
 post joined counts in the walk's `result_count`.
 
-The web client follows the refresh and adds the posts to the open thread as
-they arrive.
+The opened post's [preview card](./preview-cards.md) is fetched in the same
+batch when it links somewhere and has none, which Mastodon does not do either.
+It counts in `result_count` too.
+
+The web client follows the refresh and adds the posts, and the card, to the open
+thread as they arrive.
 
 Following a refresh costs requests of the token's own 300 in five minutes (see
 [rate limits](./rate-limits.md)), so the web client looks at `retry` seconds
@@ -128,8 +132,8 @@ Mastodon-Async-Refresh: id="…", retry=3, result_count=0
 and so does every response for the same thread while the walk runs, signed
 in or not. The client polls `GET /api/v1_alpha/async_refreshes/:id` (a user
 token with the `read` scope) until its `status` is `finished`;
-`result_count` counts the replies that were new. Mastodon also refreshes
-annual reports this way; Eunha has none (see
+`result_count` counts what was new: replies, posts joined above, and a card.
+Mastodon also refreshes annual reports this way; Eunha has none (see
 [administration](./administration#annual-reports)).
 
 A refresh is a Redis hash, `context:{status_id}:refresh`, kept in the

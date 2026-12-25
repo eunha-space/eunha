@@ -23,6 +23,13 @@ see at once is not fetched by all of them at the same moment.
 
 Editing a post's text forgets its card and fetches one again.
 
+A remote post left without a card, because its page did not answer when the post
+arrived, has it fetched when a signed-in member opens the post, from the first
+link in its content. This goes with the fetch of the thread's replies, so on the
+same terms: a public or unlisted post at least five minutes old, once in fifteen
+minutes (see [remote replies](./remote-replies.md#when-a-thread-is-opened)). The
+web client then shows it without a reload.
+
 
 Fetching
 --------
@@ -114,3 +121,5 @@ Differences from Mastodon
     Mastodon also does when its warning, media or poll did.
  -  A WebP that has to be shrunk is stored lossless.
  -  The composer previews the card, as above.
+ -  Opening a remote post fetches the card it lacks (`link-card-on-open` in
+    *divergences.toml*).

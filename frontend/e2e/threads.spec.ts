@@ -120,6 +120,33 @@ test("a thread takes in its missing posts as they are fetched", async ({ page })
   await expect(fetching).toBeHidden()
 })
 
+test("a post's missing link preview is shown once it is fetched", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '9', acct: 'me' } }]))
+    localStorage.setItem('eunha:active-account', '9')
+  })
+  const card = {
+    url: 'https://news.example/story', title: 'A story worth reading', description: '', language: 'en', type: 'link',
+    author_name: '', author_url: '', provider_name: 'News Example', provider_url: '', html: '', width: 0, height: 0,
+    image: null, image_description: '', embed_url: '', blurhash: null, published_at: null, authors: [],
+  }
+  let fetched = false
+  await page.route('**/api/v1/statuses/11', (r) => r.fulfill({ json: { ...post('11', null, 0), card: fetched ? card : null } }))
+  await page.route('**/api/v1/statuses/11/context', (r) =>
+    r.fulfill({
+      json: { ancestors: [], descendants: [] },
+      headers: fetched ? {} : { 'Mastodon-Async-Refresh': 'id="abc", retry=1, result_count=0' },
+    }),
+  )
+  await page.route('**/api/v1_alpha/async_refreshes/abc', (r) => {
+    fetched = true
+    return r.fulfill({ json: { async_refresh: { id: 'abc', status: 'finished', result_count: 1 } } })
+  })
+  await page.goto('/@alice/11')
+  await expect(page.getByText('post 11')).toBeVisible()
+  await expect(page.getByTestId('preview-card').getByText('A story worth reading')).toBeVisible()
+})
+
 test('a long thread shows its first and two newest posts, and the way to the rest', async ({ page }) => {
   await home(page, [post('14', '13', 0), post('13', '12', 0), post('12', '11', 0), post('11', '10', 0), post('10', null, 1)])
   await expect(page.getByText('post 14')).toBeVisible()
