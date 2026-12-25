@@ -40,7 +40,7 @@ pub async fn create(
     headers: HeaderMap,
     Params(params): Params<TranslateParams>,
 ) -> AppResult<Response> {
-    let (_, user_id) = signed_in(auth, "read:accounts")?;
+    let (account_id, user_id) = signed_in(auth, "read:accounts")?;
     let account = find_visible_account(&state, id).await?;
     let api = render_account(&state, &account).await;
     let shortcodes: Vec<String> = api.emojis.iter().map(|e| e.shortcode.clone()).collect();
@@ -67,11 +67,19 @@ pub async fn create(
         return Err(AppError::NotFound);
     }
     let target = requested_locale(&state, Some(user_id), &headers, params.lang()).await?;
-    let translated =
-        match translation::translate_status(&state, &texts, true, &target, Some(user_id)).await {
-            Ok(translated) => translated,
-            Err(e) => return Ok(translate_error(&state, e)),
-        };
+    let translated = match translation::translate_status(
+        &state,
+        &texts,
+        true,
+        &target,
+        account_id,
+        Some(user_id),
+    )
+    .await
+    {
+        Ok(translated) => translated,
+        Err(e) => return Ok(translate_error(&state, e)),
+    };
     let content = if translated.content.is_empty() {
         api.note
     } else {

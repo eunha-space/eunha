@@ -200,13 +200,19 @@ pub async fn translate_status(
     let target = requested_locale(&state, auth.user_id, &headers, params.lang()).await?;
     let distributable = matches!(status.visibility, vis::PUBLIC | vis::UNLISTED);
 
-    let translated =
-        match translation::translate_status(&state, &texts, distributable, &target, auth.user_id)
-            .await
-        {
-            Ok(t) => t,
-            Err(e) => return Ok(translate_error(&state, e)),
-        };
+    let translated = match translation::translate_status(
+        &state,
+        &texts,
+        distributable,
+        &target,
+        auth.account_id,
+        auth.user_id,
+    )
+    .await
+    {
+        Ok(t) => t,
+        Err(e) => return Ok(translate_error(&state, e)),
+    };
 
     // `REST::TranslationSerializer`.
     let poll = api.poll.as_ref().map(|poll| {
@@ -241,6 +247,7 @@ pub(crate) fn translate_error(state: &AppState, e: TranslateError) -> Response {
     use translation::Error;
     match e {
         TranslateError::NotPermitted => AppError::Forbidden.into_response(),
+        TranslateError::Limited(e) => e.into_response(),
         TranslateError::Restricted => {
             let config = &state.instance.translation;
             let set = |value: &Option<String>| value.clone().filter(|v| !v.trim().is_empty());

@@ -4310,3 +4310,17 @@ members without hiding what is already paid for."""
 evidence = "tests/integration/c2s/translations.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "translation-rate-limit"
+kind = "behaviour"
+summary = "A member can have 100 translations made in a day"
+mastodon = "Limits translating only by the throttles on every API request."
+eunha = """
+A translation that is not cached counts towards a `translations` rate-limit \
+family, 100 a day for each account, and is answered 429 past it. Reading a \
+cached one does not count."""
+why = "Each one is paid for, and nothing else kept one member from asking for thousands."
+evidence = "tests/integration/c2s/translations.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

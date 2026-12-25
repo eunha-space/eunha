@@ -431,6 +431,51 @@ async fn new_translations_can_be_kept_for_some_members() {
 }
 
 #[tokio::test]
+async fn new_translations_are_limited_per_member() {
+    let (endpoint, fake) = spawn_libre_translate().await;
+    let ctx = TestContext::with_config("translate-limited", move |config| {
+        config.limits.rate_limits = Some(true);
+        config.instance.translation.libre_translate_endpoint = Some(endpoint);
+    })
+    .await;
+    let first = post(&ctx, json!({"status": "Hello", "language": "en"})).await;
+    let first = first["id"].as_str().unwrap();
+    let second = post(&ctx, json!({"status": "Goodbye", "language": "en"})).await;
+    let second = second["id"].as_str().unwrap();
+    let day = 24 * 3600;
+    let key = ctx.state.redis_keys.key(format!(
+        "rate_limit:{}:translations:{}",
+        ctx.alice_id,
+        chrono::Utc::now().timestamp() / day
+    ));
+    let mut redis = ctx.state.redis.clone();
+
+    // Reading it again is no new translation.
+    for _ in 0..2 {
+        assert_eq!(translate(&ctx, first, "de").await.status(), StatusCode::OK);
+    }
+    let count: i64 = redis::cmd("GET")
+        .arg(&key)
+        .query_async(&mut redis)
+        .await
+        .unwrap();
+    assert_eq!(count, 1);
+
+    let _: () = redis::cmd("SET")
+        .arg(&key)
+        .arg(100)
+        .query_async(&mut redis)
+        .await
+        .unwrap();
+    assert_eq!(
+        translate(&ctx, second, "de").await.status(),
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    assert_eq!(translate(&ctx, first, "de").await.status(), StatusCode::OK);
+    assert_eq!(fake.translate_calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
 async fn a_profile_is_translated() {
     let (ctx, fake) = libre_context("translate-bio").await;
     let path = format!("/api/eunha/v1/accounts/{}/translate", ctx.alice_id);

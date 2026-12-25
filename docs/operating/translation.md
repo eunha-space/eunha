@@ -110,9 +110,11 @@ A translation is paid for by the token, so:
 
  -  a post whose texts come to more than 10,000 characters, HTML included, is
     not sent, and the answer is a 503;
- -  nothing beyond the ordinary [rate limits](./rate-limits.md) keeps a member
-    from asking for many. Give the key a workspace of its own in the Claude
-    Console, with a spend limit.
+ -  a member can have 100 made anew in a day, whichever service makes them
+    (`translations` in [rate limits](./rate-limits.md)), and is answered 429
+    past that. One read from the cache does not count; one the service fails to
+    make does. Give the key a workspace of its own in the Claude Console all
+    the same, with a spend limit.
 
 When Claude's safeguards decline a post, the API tries another model by itself
 (not for a Haiku model, which has none to fall back on); if that declines too,
@@ -161,8 +163,9 @@ ISO 8601 time, ends it by itself; without one it lasts. It needs `manage_users`
 and `admin:write:accounts`, and is meant for a service that signs the members
 in ([single sign-on](./single-sign-on.md)) and knows who pays. It is not
 written to the audit log, as such a service renews it again and again. Staff
-need a grant as anyone does. Grants are kept in `eunha.translation_grants`,
-made by migration 050, and count for nothing while `restricted` is off.
+need a grant as anyone does, and a grant does not lift the daily limit. Grants
+are kept in `eunha.translation_grants`, made by migration 050, and count for
+nothing while `restricted` is off.
 
 
 The web client

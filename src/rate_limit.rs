@@ -79,6 +79,14 @@ pub const LINK_CARDS: Family = Family {
     period: 3600,
 };
 
+/// eunha's own: translations made anew, which are paid for. One read from the
+/// cache does not count.
+pub const TRANSLATIONS: Family = Family {
+    name: "translations",
+    limit: 100,
+    period: 24 * 3600,
+};
+
 /// What a request may record: its account, and the family its route counts
 /// in (`with_rate_limit: true`, `rate_limit: true`).
 #[derive(Debug, Clone, Copy)]
@@ -200,6 +208,9 @@ fn family_route(method: &Method, path: &str) -> Option<(Family, bool)> {
         Lazy::new(|| Regex::new(r"\A/api/v1/statuses/[^/]+/reblog\z").unwrap());
     static FOLLOW: Lazy<Regex> =
         Lazy::new(|| Regex::new(r"\A/api/v1/(accounts|tags)/[^/]+/follow\z").unwrap());
+    static TRANSLATE: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"\A/api/(v1/statuses|eunha/v1/accounts)/[^/]+/translate\z").unwrap()
+    });
     match *method {
         // `Api::V1::StatusesController#create`, with `with_rate_limit: true`.
         Method::POST if path == "/api/v1/statuses" => Some((STATUSES, true)),
@@ -213,6 +224,7 @@ fn family_route(method: &Method, path: &str) -> Option<(Family, bool)> {
         Method::POST if path == "/api/v1/reports" => Some((REPORTS, false)),
         // eunha's composer previews.
         Method::POST if path == "/api/eunha/v1/link_card" => Some((LINK_CARDS, true)),
+        Method::POST if TRANSLATE.is_match(path) => Some((TRANSLATIONS, true)),
         _ => None,
     }
 }
@@ -915,6 +927,15 @@ mod tests {
 
     #[test]
     fn the_families_routes_are_those_mastodon_overrides() {
+        for path in [
+            "/api/v1/statuses/1/translate",
+            "/api/eunha/v1/accounts/1/translate",
+        ] {
+            assert_eq!(
+                family_route(&Method::POST, path),
+                Some((TRANSLATIONS, true))
+            );
+        }
         assert_eq!(
             family_route(&Method::POST, "/api/v1/statuses"),
             Some((STATUSES, true))

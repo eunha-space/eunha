@@ -731,6 +731,9 @@ pub enum TranslateError {
     /// Not translated yet, and the member may not have it done.
     #[error("new translations are restricted")]
     Restricted,
+    /// The member has had as many made as they may for now.
+    #[error("too many new translations")]
+    Limited(crate::error::AppError),
 }
 
 /// Whether a user may have something translated that is not in the cache, which
@@ -803,12 +806,13 @@ fn content_hash(texts: &[(Source, String)]) -> String {
 /// `TranslateStatusService#call`: the status translated into
 /// `target_language`, from the cache when it has it. What the status is tagged
 /// with counts for nothing: people post in one language with another set.
-/// `user_id` is who asks.
+/// `account_id` and `user_id` are who asks.
 pub async fn translate_status(
     state: &AppState,
     source: &[(Source, String)],
     distributable: bool,
     target_language: &str,
+    account_id: i64,
     user_id: Option<i64>,
 ) -> Result<StatusTranslation, TranslateError> {
     // Mastodon asks for the language list before anything else, so an
@@ -842,6 +846,9 @@ pub async fn translate_status(
     if !may_translate_anew(state, user_id).await? {
         return Err(TranslateError::Restricted);
     }
+    crate::rate_limit::record(state, account_id, crate::rate_limit::TRANSLATIONS)
+        .await
+        .map_err(TranslateError::Limited)?;
 
     let texts: Vec<String> = source.iter().map(|(_, t)| t.clone()).collect();
     let translations = translate_texts(&state.http, &backend, &texts, &target_language).await?;
