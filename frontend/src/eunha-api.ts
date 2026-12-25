@@ -526,6 +526,14 @@ export function reactionsOf(status: mastodon.v1.Status): EmojiReaction[] {
   return (status as { pleroma?: { emojiReactions?: EmojiReaction[] } }).pleroma?.emojiReactions ?? []
 }
 
+/**
+ * The language a post is in, `und` when unknown: what the server read off its
+ * text where that is not what the post is tagged with, and otherwise the tag.
+ */
+export function languageOf(status: mastodon.v1.Status): string {
+  return (status as { detectedLanguage?: string }).detectedLanguage || status.language || 'und'
+}
+
 /** A reaction with who made it: `GET /api/v1/pleroma/statuses/:id/reactions`. */
 export interface EmojiReactionWithAccounts extends EmojiReaction {
   accounts: mastodon.v1.Account[]

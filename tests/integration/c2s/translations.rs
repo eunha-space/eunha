@@ -249,9 +249,8 @@ async fn libre_translate_translates_every_text_and_caches() {
     let body: Value = resp.json().await.unwrap();
     assert_eq!(body["language"], "de");
     assert_eq!(body["provider"], "LibreTranslate");
-    // The service is told the source, so it detects nothing and the status's
-    // own language stands.
-    assert_eq!(body["detected_source_language"], "en");
+    // The service says what it is in, whatever the status is tagged with.
+    assert_eq!(body["detected_source_language"], "fr");
     assert_eq!(body["content"], "[de] <p>Which do you prefer?</p>");
     assert_eq!(body["spoiler_text"], "[de] Pets <3");
     assert_eq!(body["poll"]["id"], status["poll"]["id"]);
@@ -262,7 +261,7 @@ async fn libre_translate_translates_every_text_and_caches() {
     assert_eq!(body["media_attachments"], json!([]));
 
     let request = fake.last_request.lock().unwrap().clone();
-    assert_eq!(request["source"], "en");
+    assert_eq!(request["source"], "auto");
     assert_eq!(request["target"], "de");
     assert_eq!(request["format"], "html");
     assert_eq!(request["api_key"], Value::Null);
@@ -272,10 +271,30 @@ async fn libre_translate_translates_every_text_and_caches() {
         json!(["<p>Which do you prefer?</p>", "Pets &lt;3", "Cats", "Dogs",])
     );
 
-    // A second request in the day is answered from the cache.
+    // A second request is answered from the cache, and gives what is cached
+    // its whole time again.
+    let mut redis = ctx.state.redis.clone();
+    let keys: Vec<String> = redis::cmd("KEYS")
+        .arg(ctx.state.redis_keys.key("v3:translations/*"))
+        .query_async(&mut redis)
+        .await
+        .unwrap();
+    assert_eq!(keys.len(), 1, "{keys:?}");
+    let _: i64 = redis::cmd("EXPIRE")
+        .arg(&keys[0])
+        .arg(60)
+        .query_async(&mut redis)
+        .await
+        .unwrap();
     let again: Value = translate(&ctx, id, "de").await.json().await.unwrap();
     assert_eq!(again, body);
     assert_eq!(fake.translate_calls.load(Ordering::SeqCst), 1);
+    let ttl: i64 = redis::cmd("TTL")
+        .arg(&keys[0])
+        .query_async(&mut redis)
+        .await
+        .unwrap();
+    assert!(ttl > 29 * 24 * 60 * 60, "{ttl}");
 
     // An edit changes the texts, and so the cache key.
     let resp = ctx
@@ -325,6 +344,24 @@ async fn libre_translate_translates_every_text_and_caches() {
         body["media_attachments"],
         json!([{"id": media_id, "description": "[fr] a cat & a dog"}])
     );
+}
+
+#[tokio::test]
+async fn a_post_in_another_language_than_its_tag_says_so() {
+    let (ctx, _fake) = libre_context("translate-detect").await;
+    let text = "I love this song so much";
+    let wrong = post(&ctx, json!({"status": text, "language": "ko"})).await;
+    assert_eq!(wrong["language"], "ko");
+    assert_eq!(wrong["detected_language"], "en");
+    let right = post(&ctx, json!({"status": text, "language": "en"})).await;
+    assert!(right.get("detected_language").is_none(), "{right}");
+    // A followers-only post is not translated, so nothing is said of it.
+    let private = post(
+        &ctx,
+        json!({"status": text, "language": "ko", "visibility": "private"}),
+    )
+    .await;
+    assert!(private.get("detected_language").is_none(), "{private}");
 }
 
 #[tokio::test]
@@ -381,12 +418,8 @@ async fn untranslatable_statuses_are_refused() {
 
     let public = post(&ctx, json!({"status": "Hi", "language": "en"})).await;
     let id = public["id"].as_str().unwrap();
-    // No translating a status into its own language, or into one the
-    // service lacks.
-    assert_eq!(
-        translate(&ctx, id, "en").await.status(),
-        StatusCode::FORBIDDEN
-    );
+    // Its tag is no reason to refuse, but a target the service lacks is.
+    assert_eq!(translate(&ctx, id, "en").await.status(), StatusCode::OK);
     assert_eq!(
         translate(&ctx, id, "ja").await.status(),
         StatusCode::FORBIDDEN
@@ -522,7 +555,6 @@ async fn deepl_is_preferred_and_translates() {
         json!([
             ["text", "<p>Good morning</p>"],
             ["text", "greeting"],
-            ["source_lang", "EN"],
             ["target_lang", "ja"],
             ["tag_handling", "html"],
         ])
@@ -681,8 +713,8 @@ async fn claude_translates_every_text_and_caches() {
     let body: Value = resp.json().await.unwrap();
     assert_eq!(body["language"], "ko");
     assert_eq!(body["provider"], "Claude");
-    // The post says what it is in, whatever Claude makes of it.
-    assert_eq!(body["detected_source_language"], "en");
+    // Claude says what it is in, whatever the post is tagged with.
+    assert_eq!(body["detected_source_language"], "fr");
     assert_eq!(body["content"], "[ko] <p>Which do you prefer?</p>");
     assert_eq!(body["spoiler_text"], "[ko] Pets <3");
     assert_eq!(

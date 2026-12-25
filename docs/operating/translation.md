@@ -39,18 +39,39 @@ and its media descriptions, in one request to the service:
 
  -  The target is the `lang` parameter when it names a language the
     interface is offered in, then the user's locale, then the
-    `Accept-Language` header, then English. When the post's language does
-    not translate into that locale, its language alone is tried: `pt-BR`
-    becomes `pt`.
- -  A followers-only or direct post, or one whose language does not
-    translate into the target, is refused with a 403.
+    `Accept-Language` header, then English. When the service does not
+    translate into that locale, its language alone is tried: `pt-BR` becomes
+    `pt`.
+ -  The service is left to work out what the post is written in. Unlike
+    Mastodon, Eunha does not tell it the language the post is tagged with,
+    which is often only its author's default.
+ -  A followers-only or direct post, or a target the service does not
+    translate into, is refused with a 403.
  -  Custom emoji shortcodes go to the service inside
     `<span translate="no">`, so they come back as they went.
  -  The translated content is sanitised as Mastodon sanitises remote posts.
 
-The answer is kept for a day, keyed by the post's language, the target and
-a digest of the texts, so that an edit is translated afresh and the same
-text in another post is not translated twice.
+The answer is kept in Redis for 30 days from when it was last read, so a post
+people keep translating stays translated and one nobody returns to is dropped.
+Mastodon keeps it for a day from when it was made. It is keyed by the service
+(for Claude, the model), the target and a digest of the texts, so that an edit
+or a change of service is translated afresh and the same text in another post
+is not translated twice.
+
+
+A post's language
+-----------------
+
+On an instance that translates, a public or unlisted post whose text is not in
+the language it is tagged with carries `detected_language` in the API beside
+its `language`: a language code, or `und` when the text is only known not to
+be in the tagged language, as with a few English words tagged as Korean. The
+field is Eunha's own, and is left out when the tag holds or the text is too
+short to tell. Links, mentions, hashtags and code are not counted as text.
+
+It is worked out from the text each time a post is served, without asking the
+translation service, and only decides whether a translation is offered.
+Other clients go by `language`, as they do with Mastodon.
 
 When the service refuses, the answer is a 503: one that is rate limiting
 the instance (429) or out of quota (DeepL's 456, LibreTranslate's 403,
@@ -103,7 +124,8 @@ The web client
 --------------
 
 A public or unlisted post with text offers *Translate post* under its content,
-as X does, when the service translates its language into the interface's. The
+as X does, when the service translates its language into the interface's. Its
+language is `detected_language`, and the tagged one without it. The
 translation replaces the content, content warning, poll options and media
 descriptions, and the line under it says what it was translated from and by
 what, beside *Show original*, which puts them back.

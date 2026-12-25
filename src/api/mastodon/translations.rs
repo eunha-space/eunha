@@ -21,7 +21,7 @@ use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     state::AppState,
-    translation::{self, Source, StatusSource, TranslateError},
+    translation::{self, Source, TranslateError},
 };
 
 fn error(status: StatusCode, message: &str) -> Response {
@@ -190,17 +190,13 @@ pub async fn translate_status(
             translation::html_escape(media.description.as_deref().unwrap_or("")),
         ));
     }
-    let source = StatusSource {
-        language: status.language.clone(),
-        texts,
-    };
 
     let lang = params.lang.as_ref().and_then(|v| v.as_str());
     let target = requested_locale(&state, auth.user_id, &headers, lang).await?;
     let distributable = matches!(status.visibility, vis::PUBLIC | vis::UNLISTED);
 
     let translated =
-        match translation::translate_status(&state, &source, distributable, &target).await {
+        match translation::translate_status(&state, &texts, distributable, &target).await {
             Ok(t) => t,
             Err(e) => return Ok(translate_error(e)),
         };

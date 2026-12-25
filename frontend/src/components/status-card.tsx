@@ -46,6 +46,7 @@ import {
   type StatusTranslation,
   type TranslationLanguages,
 } from '../api.ts'
+import { languageOf } from '../eunha-api.ts'
 import { getMeId } from '../me.ts'
 import { useReadingPreferences } from '../reading-preferences.ts'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
@@ -571,12 +572,12 @@ export function StatusCard({
 
   // Mastodon's web client offers a translation of a public or unlisted post
   // with text in it, when the server translates its language into the
-  // reader's (`status_content.jsx`).
+  // reader's (`status_content.jsx`), going by its text before its tag.
   const canTranslate =
     !!token &&
     (status.visibility === 'public' || status.visibility === 'unlisted') &&
     status.content.replace(/<[^>]*>/g, '').trim().length > 0 &&
-    (translationLanguages[status.language || 'und'] ?? []).includes(readerLanguage())
+    (translationLanguages[languageOf(status)] ?? []).includes(readerLanguage())
 
   const toggleTranslation = async () => {
     if (showTranslation) {
@@ -1166,11 +1167,11 @@ export function StatusCard({
                             {shown.provider
                               ? t(
                                   { id: 'status.translated_from_with', defaultMessage: 'Translated from {lang} using {provider}' },
-                                  { lang: languageName(shown.detected_source_language || status.language || 'und'), provider: shown.provider },
+                                  { lang: languageName(shown.detected_source_language || languageOf(status)), provider: shown.provider },
                                 )
                               : t(
                                   { id: 'eunha.status_card.translated_from', defaultMessage: 'Translated from {lang}' },
-                                  { lang: languageName(shown.detected_source_language || status.language || 'und') },
+                                  { lang: languageName(shown.detected_source_language || languageOf(status)) },
                                 )}
                           </span>
                         )}

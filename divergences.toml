@@ -4239,3 +4239,38 @@ why = "The web client follows X where a post is read, and this is part of readin
 evidence = "frontend/e2e/translate.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "translation-goes-by-the-text"
+kind = "behaviour"
+summary = "What a post is translated from is read off its text, not its language tag"
+mastodon = """
+Offers a translation by the language a post is tagged with, tells the service \
+to translate from it, and refuses a post whose tagged language does not \
+translate into the target."""
+eunha = """
+Leaves the service to work out the language, and refuses only a target it does \
+not translate into. On an instance that translates, a public or unlisted post \
+whose text is in another language than its tag carries `detected_language`, \
+which the web client goes by when it offers a translation."""
+why = """
+The tag is often only the author's default, so posts went without a \
+translation, or were translated from a language they are not in."""
+evidence = "tests/integration/c2s/translations.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "translations-kept-while-read"
+kind = "behaviour"
+summary = "A translation is cached for 30 days from when it was last read"
+mastodon = "Caches a translation for a day from when it was made, whichever service made it."
+eunha = """
+Caches it for 30 days, starting again each time it is read, and apart for each \
+service and Claude model."""
+why = """
+A translation is paid for, and does not go stale while the text and what \
+translated it stay the same."""
+evidence = "tests/integration/c2s/translations.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

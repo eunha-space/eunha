@@ -1060,6 +1060,8 @@ pub(crate) async fn hydrate_without_quotes(
         None
     };
 
+    let translates = state.instance.translation.configured();
+
     let mut apply = |s: &mut super::types::Status| {
         if let Ok(aid) = s.account.id.parse::<i64>() {
             s.account.email_subscriptions = offering.as_ref().map(|o| o.contains(&aid));
@@ -1090,6 +1092,14 @@ pub(crate) async fn hydrate_without_quotes(
             s.pleroma = Some(crate::reactions::StatusPleroma {
                 emoji_reactions: found.clone(),
             });
+        }
+        // Only what can be translated, and a boost is offered as its original.
+        if translates
+            && s.reblog.is_none()
+            && matches!(s.visibility.as_str(), "public" | "unlisted")
+        {
+            s.detected_language =
+                crate::language_detection::differing_from_tag(&s.content, s.language.as_deref());
         }
     };
     for s in refs.iter_mut() {

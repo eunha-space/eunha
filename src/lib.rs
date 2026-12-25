@@ -40,6 +40,7 @@ pub mod home_feed;
 pub mod import;
 pub mod ip_cleanup;
 pub mod jobs;
+pub mod language_detection;
 pub mod languages;
 pub mod leading_mention;
 pub mod link_verification;

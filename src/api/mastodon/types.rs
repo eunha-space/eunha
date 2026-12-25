@@ -238,6 +238,11 @@ pub struct Status {
     /// (`crate::reactions`); absent while the post has none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pleroma: Option<crate::reactions::StatusPleroma>,
+    /// The language the post's text is in, when that is not `language`
+    /// (`crate::language_detection`); `und` when it is only known not to be.
+    /// Present only on an instance that translates.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detected_language: Option<&'static str>,
     /// The conversation above a reply, only where the web client asks for it
     /// (`super::posts_above`).
     #[serde(skip_serializing_if = "Option::is_none")]

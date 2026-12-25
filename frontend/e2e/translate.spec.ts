@@ -57,6 +57,19 @@ test('a post in another language is translated in place, and put back', async ({
   expect(calls).toBe(1)
 })
 
+test('a post is offered by the language of its text before its tag', async ({ page }) => {
+  await open(page)
+  await page.route('**/api/v1/favourites**', (r) => r.fulfill({ json: [
+    { ...post('12', 'en', '반갑습니다'), detected_language: 'ko' },
+    { ...post('13', 'ko', 'see you soon'), detected_language: 'en' },
+  ] }))
+  await page.reload()
+  const card = (text: string) => page.locator('[data-post]').filter({ hasText: text })
+  await expect(card('반갑습니다').getByRole('button', { name: 'Translate post' })).toBeVisible()
+  await expect(card('see you soon')).toBeVisible()
+  await expect(card('see you soon').getByRole('button', { name: 'Translate post' })).toHaveCount(0)
+})
+
 test('a post in the reader’s language offers no translation', async ({ page }) => {
   await open(page)
   await expect(page.getByText('good evening')).toBeVisible()

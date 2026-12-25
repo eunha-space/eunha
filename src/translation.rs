@@ -19,8 +19,10 @@ use crate::{config::TranslationConfig, state::AppState};
 /// `Rails.cache.fetch('translation_service/languages', expires_in: 7.days)`.
 const LANGUAGES_CACHE_KEY: &str = "translation_service/languages";
 const LANGUAGES_CACHE_TTL: u64 = 7 * 24 * 60 * 60;
-/// `TranslateStatusService::CACHE_TTL`.
-const TRANSLATION_CACHE_TTL: u64 = 24 * 60 * 60;
+/// Counted from when a translation was last read, so that one people keep
+/// asking for is kept. `TranslateStatusService::CACHE_TTL` is a day from when
+/// it was made.
+const TRANSLATION_CACHE_TTL: u64 = 30 * 24 * 60 * 60;
 /// A little more than Mastodon's `Request::TIMEOUT`, which allows ten
 /// seconds each to connect, write and read.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -45,7 +47,7 @@ const CLAUDE_MORE_SOURCES: &[&str] = &[
 const CLAUDE_INSTRUCTIONS: &str = "\
 You translate social media posts for people reading them. Each request is a JSON object with the \
 texts of one post (its body, content warning, poll options and image descriptions, whichever it \
-has), the language to translate into, and the post's language when it is known.
+has) and the language to translate into.
 
 Translate every text into the target language, and return the translations in the same order, one \
 for each text. Keep the author's meaning, tone and register; do not explain, soften, censor or \
@@ -141,6 +143,18 @@ enum Backend<'a> {
         api_key: &'a str,
         model: &'a str,
     },
+}
+
+impl Backend<'_> {
+    /// Whose translations these are, for the cache: another service's, or
+    /// another model's, are not taken for this one's.
+    fn cache_name(&self) -> &str {
+        match self {
+            Backend::DeepL { .. } => "deepl",
+            Backend::LibreTranslate { .. } => "libretranslate",
+            Backend::Claude { model, .. } => model,
+        }
+    }
 }
 
 fn present(value: &Option<String>) -> Option<&str> {
@@ -416,7 +430,6 @@ async fn claude_translate(
     api_key: &str,
     model: &str,
     texts: &[String],
-    source_language: Option<&str>,
     target_language: &str,
 ) -> Result<Vec<Translation>, Error> {
     use anthropic::types::beta::messages::{
@@ -451,7 +464,6 @@ async fn claude_translate(
     })?;
 
     let request = serde_json::json!({
-        "source_language": source_language,
         "target_language": target_language,
         "target_language_name": crate::languages::standard_locale_name(target_language),
         "texts": texts,
@@ -508,9 +520,7 @@ async fn claude_translate(
         );
         return Err(Error::UnexpectedResponse);
     }
-    let detected = source_language
-        .map(str::to_string)
-        .or_else(|| crate::languages::valid_locale_or_nil(Some(&reply.detected_source_language)));
+    let detected = crate::languages::valid_locale_or_nil(Some(&reply.detected_source_language));
     Ok(reply
         .translations
         .into_iter()
@@ -522,20 +532,17 @@ async fn claude_translate(
         .collect())
 }
 
-/// `TranslationService#translate`.
+/// `TranslationService#translate`, except that the service is left to work out
+/// what the texts are written in.
 async fn translate_texts(
     client: &reqwest::Client,
     backend: &Backend<'_>,
     texts: &[String],
-    source_language: Option<&str>,
     target_language: &str,
 ) -> Result<Vec<Translation>, Error> {
     match backend {
         Backend::DeepL { base_url, api_key } => {
             let mut form: Vec<(&str, String)> = texts.iter().map(|t| ("text", t.clone())).collect();
-            if let Some(source) = source_language {
-                form.push(("source_lang", source.to_uppercase()));
-            }
             form.push(("target_lang", target_language.to_string()));
             form.push(("tag_handling", "html".into()));
             let body = perform(
@@ -571,7 +578,7 @@ async fn translate_texts(
         Backend::LibreTranslate { base_url, api_key } => {
             let request = serde_json::json!({
                 "q": texts,
-                "source": source_language.filter(|s| !s.is_empty()).unwrap_or("auto"),
+                "source": "auto",
                 "target": target_language,
                 "format": "html",
                 "api_key": api_key,
@@ -600,8 +607,7 @@ async fn translate_texts(
                         .and_then(|d| d.get(index))
                         .and_then(|d| d.get("language"))
                         .and_then(|l| l.as_str())
-                        .map(str::to_string)
-                        .or_else(|| source_language.map(str::to_string));
+                        .map(str::to_string);
                     Ok(Translation {
                         text: text.as_str().ok_or(Error::UnexpectedResponse)?.to_string(),
                         detected_source_language: detected,
@@ -614,17 +620,7 @@ async fn translate_texts(
             base_url,
             api_key,
             model,
-        } => {
-            claude_translate(
-                *base_url,
-                api_key,
-                model,
-                texts,
-                source_language,
-                target_language,
-            )
-            .await
-        }
+        } => claude_translate(*base_url, api_key, model, texts, target_language).await,
     }
 }
 
@@ -638,6 +634,20 @@ async fn cache_get<T: serde::de::DeserializeOwned>(state: &AppState, key: &str) 
         .ok()
         .flatten();
     raw.and_then(|raw| serde_json::from_str(&raw).ok())
+}
+
+/// Give a cached value its whole time again. `GETEX` would read and renew at
+/// once, but is not among the commands an instance's Redis user is granted.
+async fn cache_renew(state: &AppState, key: &str, ttl: u64) {
+    let mut redis = state.redis.clone();
+    let result: redis::RedisResult<()> = redis::cmd("EXPIRE")
+        .arg(state.redis_keys.key(key))
+        .arg(ttl)
+        .query_async(&mut redis)
+        .await;
+    if let Err(error) = result {
+        tracing::warn!(%error, key, "could not renew the translation cache");
+    }
 }
 
 async fn cache_set<T: Serialize>(state: &AppState, key: &str, value: &T, ttl: u64) {
@@ -700,20 +710,13 @@ pub struct StatusTranslation {
     pub media_attachments: Vec<(String, String)>,
 }
 
-/// What a status is translated from: its texts in `source_texts` order and
-/// what it says it is written in.
-pub struct StatusSource {
-    pub language: Option<String>,
-    pub texts: Vec<(Source, String)>,
-}
-
 /// Why a status was not translated.
 #[derive(Debug, thiserror::Error)]
 pub enum TranslateError {
     #[error(transparent)]
     Service(#[from] Error),
-    /// `Mastodon::NotPermittedError`: not public, or no route from its
-    /// language to the target.
+    /// `Mastodon::NotPermittedError`: not public, or the service does not
+    /// translate into the target.
     #[error("not permitted")]
     NotPermitted,
 }
@@ -736,17 +739,18 @@ fn content_hash(texts: &[(Source, String)]) -> String {
 }
 
 /// `TranslateStatusService#call`: the status translated into
-/// `target_language`, from the cache when it was translated within a day.
+/// `target_language`, from the cache when it has it. What the status is tagged
+/// with counts for nothing: people post in one language with another set.
 pub async fn translate_status(
     state: &AppState,
-    source: &StatusSource,
+    source: &[(Source, String)],
     distributable: bool,
     target_language: &str,
 ) -> Result<StatusTranslation, TranslateError> {
     // Mastodon asks for the language list before anything else, so an
     // unconfigured service is a 404 before an unlisted status is a 403.
     let languages = languages(state).await?;
-    let targets = languages.targets(source.language.as_deref());
+    let targets = languages.targets(None);
     let target_language = if targets.iter().any(|t| t == target_language) {
         target_language.to_string()
     } else {
@@ -760,27 +764,21 @@ pub async fn translate_status(
         return Err(TranslateError::NotPermitted);
     }
 
+    let backend = state.instance.translation.backend()?;
     let cache_key = format!(
-        "v2:translations/{}/{}/{}",
-        source.language.as_deref().unwrap_or(""),
+        "v3:translations/{}/{}/{}",
+        backend.cache_name(),
         target_language,
-        content_hash(&source.texts)
+        content_hash(source)
     );
     if let Some(cached) = cache_get::<StatusTranslation>(state, &cache_key).await {
+        cache_renew(state, &cache_key, TRANSLATION_CACHE_TTL).await;
         return Ok(cached);
     }
 
-    let backend = state.instance.translation.backend()?;
-    let texts: Vec<String> = source.texts.iter().map(|(_, t)| t.clone()).collect();
-    let translations = translate_texts(
-        &state.http,
-        &backend,
-        &texts,
-        source.language.as_deref(),
-        &target_language,
-    )
-    .await?;
-    let translation = build_status_translation(&source.texts, &translations, target_language);
+    let texts: Vec<String> = source.iter().map(|(_, t)| t.clone()).collect();
+    let translations = translate_texts(&state.http, &backend, &texts, &target_language).await?;
+    let translation = build_status_translation(source, &translations, target_language);
     cache_set(state, &cache_key, &translation, TRANSLATION_CACHE_TTL).await;
     Ok(translation)
 }
