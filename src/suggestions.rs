@@ -12,7 +12,8 @@
 //! accounts by themselves (all but `featured`, whose accounts an administrator
 //! named) suggest only local accounts (divergences.toml,
 //! `local-suggestions-only`). Those sources also leave out accounts with
-//! nothing to read (`empty-accounts-not-suggested`).
+//! nothing to read, posts addressed to someone aside
+//! (`empty-accounts-not-suggested`).
 //!
 //! Mastodon: app/models/account_suggestions.rb, app/models/account_suggestions/
 //! Mastodon: app/workers/scheduler/follow_recommendations_scheduler.rb
@@ -50,19 +51,38 @@ const BASE_SCOPE: &str = r#"
     AND NOT EXISTS (SELECT 1 FROM follow_recommendation_mutes r
                     WHERE r.target_account_id = a.id AND r.account_id = $1)"#;
 
-/// Whether an account's profile has something to read, as SQL over
-/// `accounts a`: a post of its own that anyone can see, boosts and replies to
-/// others aside, since a profile opens on neither. Another server's account
-/// counts by its own server's word too, as its posts are fetched when its
-/// profile is opened (divergences.toml, `empty-accounts-not-suggested`).
+/// Whether an account has something to read, as SQL over `accounts a`: a post
+/// of its own that anyone can see, not a boost, and not addressed to someone,
+/// as a reply is and a post that opens with a mention of someone else
+/// (`crate::leading_mention`). A reply to itself does not count either: the
+/// post it continues does, unless that one is addressed to someone too.
+/// [`get_directory`] asks the same with `has_posts`.
+///
+/// This server may have only a few of another server's account's posts, and
+/// those it has are likely the ones that mention someone here. Its own
+/// server's count speaks for it until all of them are here, or 20, which is
+/// as many as its outbox is read for when someone here first follows it
+/// (divergences.toml, `empty-accounts-not-suggested`).
+///
+/// [`get_directory`]: crate::api::mastodon::accounts::get_directory
 const HAS_POSTS: &str = r#"(
     EXISTS (SELECT 1 FROM statuses p
             WHERE p.account_id = a.id AND p.deleted_at IS NULL
               AND p.visibility IN (0, 1) AND p.reblog_of_id IS NULL
-              AND (NOT p.reply OR p.in_reply_to_account_id = a.id))
+              AND NOT p.reply
+              AND NOT (eunha.opens_with_mention(left(p.text, 2048), a.domain IS NULL)
+                       AND EXISTS (SELECT 1 FROM mentions pm
+                                   WHERE pm.status_id = p.id AND NOT pm.silent
+                                     AND pm.account_id <> a.id)))
     OR (a.domain IS NOT NULL AND EXISTS (
             SELECT 1 FROM account_stats e
-            WHERE e.account_id = a.id AND e.statuses_count > 0)))"#;
+            WHERE e.account_id = a.id
+              AND LEAST(e.statuses_count, 20) > (
+                    SELECT count(*) FROM (
+                      SELECT 1 FROM statuses p
+                      WHERE p.account_id = a.id AND p.deleted_at IS NULL
+                        AND p.visibility IN (0, 1, 2)
+                      LIMIT 20) known))))"#;
 
 /// eunha's `local_suggestions_only`, as SQL over `accounts a`: with `$local`
 /// true, only local accounts.

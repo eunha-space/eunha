@@ -416,9 +416,14 @@ test('search offers people to follow before anything is searched for', async ({ 
   await signedIn(page)
   const mira = { ...account('6', 'mira'), last_status_at: '2026-01-01' }
   const nori = { ...account('7', 'nori'), last_status_at: '2026-01-01' }
-  const silent = { ...account('8', 'silent'), last_status_at: null }
+  const mentioner = { ...account('8', 'mentioner'), last_status_at: '2026-01-01' }
   await page.route('**/api/v2/suggestions**', (r) => r.fulfill({ json: [] }))
-  await page.route('**/api/v1/directory**', (r) => r.fulfill({ json: [mira, nori, silent] }))
+  // Only `has_posts` has the server leave out those with nothing of their own
+  // to read.
+  await page.route('**/api/v1/directory**', (r) => {
+    const own = new URL(r.request().url()).searchParams.get('has_posts') === 'true'
+    return r.fulfill({ json: own ? [mira, nori] : [mira, nori, mentioner] })
+  })
   await page.route('**/api/v1/accounts/relationships**', (r) =>
     r.fulfill({ json: [
       { id: '6', following: false, requested: false }, { id: '7', following: true, requested: false },
@@ -432,5 +437,5 @@ test('search offers people to follow before anything is searched for', async ({ 
   await expect(page.getByRole('heading', { name: 'Who to follow' })).toBeVisible()
   await expect(page.getByRole('link', { name: /mira/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Follow', exact: true })).toHaveCount(1)
-  await expect(page.getByRole('link', { name: /nori|silent/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /nori|mentioner/ })).toHaveCount(0)
 })

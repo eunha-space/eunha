@@ -60,7 +60,52 @@ async fn test_follow_recommendations() {
         .post_status(&carol_token, "for followers", "private")
         .await;
     assert!(find(&suggested(&ctx).await, &carol_id).is_none());
-    ctx.api.post_status(&carol_token, "hello", "public").await;
+    // Nor is there while all she writes is addressed to someone: a post that
+    // opens with a mention, one that continues it, and a reply.
+    let addressed = ctx
+        .api
+        .post_status(&carol_token, "@dave hello", "public")
+        .await;
+    let to_dave = ctx.api.post_status(&dave_token, "hi", "public").await;
+    for parent in [&addressed, &to_dave] {
+        json_ok(
+            ctx.api
+                .post_json(
+                    "/api/v1/statuses",
+                    Some(&carol_token),
+                    &json!({"status": "and", "in_reply_to_id": parent["id"]}),
+                )
+                .await,
+        )
+        .await;
+    }
+    assert!(find(&suggested(&ctx).await, &carol_id).is_none());
+    // The directory's people, whom the web client shows for want of
+    // suggestions, are left out the same way when asked for so.
+    let directory = |query: &'static str| {
+        let request = ctx.api.get(query, Some(&ctx.alice_token));
+        async move {
+            let listed = json_ok(request.await).await;
+            let ids: Vec<String> = listed
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|a| a["id"].as_str().unwrap().to_owned())
+                .collect();
+            ids
+        }
+    };
+    let listed = directory("/api/v1/directory?local=true").await;
+    assert!(listed.contains(&carol_id));
+    let listed = directory("/api/v1/directory?local=true&has_posts=true").await;
+    assert!(!listed.contains(&carol_id));
+    assert!(listed.contains(&dave.to_string()));
+    // A mention further in leaves it a post to everyone.
+    ctx.api
+        .post_status(&carol_token, "hello @dave", "public")
+        .await;
+    let listed = directory("/api/v1/directory?local=true&has_posts=true").await;
+    assert!(listed.contains(&carol_id));
     let found = suggested(&ctx).await;
     let carol_suggestion = find(&found, &carol_id).expect("carol is suggested");
     assert_eq!(carol_suggestion["sources"], json!(["friends_of_friends"]));
@@ -294,4 +339,82 @@ async fn test_empty_accounts_not_suggested() {
     assert!(find(&found, &empty.to_string()).is_none());
     assert!(find(&found, &writer.to_string()).is_some());
     assert!(find(&found, &named.to_string()).is_some());
+}
+
+/// Another server's account of whose posts this one has a few, each opening
+/// with a mention, is suggested while its own server counts more, and no
+/// longer once all of them, or twenty, are here.
+#[tokio::test]
+async fn test_remote_accounts_that_only_mention_not_suggested() {
+    let ctx = TestContext::new("srv-follow-recs-mentions").await;
+    let account = remote_account(&ctx, "mentioner").await;
+    sqlx::query("UPDATE accounts SET hide_collections = false WHERE id = $1")
+        .bind(id(&ctx.bob_id))
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
+    sqlx::query(
+        "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
+         VALUES (timestamp_id('follows'), $1, $2, now(), now())",
+    )
+    .bind(id(&ctx.bob_id))
+    .bind(account)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let post = |text: &'static str, mentions: bool| {
+        let db = ctx.db.clone();
+        let bob = id(&ctx.bob_id);
+        async move {
+            let status: i64 = sqlx::query_scalar(
+                "INSERT INTO statuses (id, account_id, text, visibility, local, uri, created_at, updated_at)
+                 VALUES (timestamp_id('statuses'), $1, $2, 0, false,
+                         'https://remote.example/posts/' || gen_random_uuid(), now(), now())
+                 RETURNING id",
+            )
+            .bind(account)
+            .bind(text)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+            if mentions {
+                sqlx::query(
+                    "INSERT INTO mentions (status_id, account_id, created_at, updated_at)
+                     VALUES ($1, $2, now(), now())",
+                )
+                .bind(status)
+                .bind(bob)
+                .execute(&db)
+                .await
+                .unwrap();
+            }
+        }
+    };
+    let count = |posts: i64| {
+        let db = ctx.db.clone();
+        async move {
+            sqlx::query("UPDATE account_stats SET statuses_count = $2 WHERE account_id = $1")
+                .bind(account)
+                .bind(posts)
+                .execute(&db)
+                .await
+                .unwrap();
+        }
+    };
+    const MENTION: &str = r#"<p><span class="h-card"><a href="https://local.example/@bob" class="u-url mention">@<span>bob</span></a></span> hi</p>"#;
+    let account_id = account.to_string();
+
+    post(MENTION, true).await;
+    count(500).await;
+    assert!(find(&suggested(&ctx).await, &account_id).is_some());
+    count(1).await;
+    assert!(find(&suggested(&ctx).await, &account_id).is_none());
+    count(500).await;
+    for _ in 0..19 {
+        post(MENTION, true).await;
+    }
+    assert!(find(&suggested(&ctx).await, &account_id).is_none());
+    post("<p>hello, everyone</p>", false).await;
+    assert!(find(&suggested(&ctx).await, &account_id).is_some());
 }

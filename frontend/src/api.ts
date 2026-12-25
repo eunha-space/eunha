@@ -736,11 +736,13 @@ export function getTrendingLinks(
   return restClient(token).v1.trends.links.list()
 }
 
-/** People of the local directory who have posted, the most recently active
- *  first. Those who never posted have nothing to follow them for. */
+/** People of the local directory with a post of their own to read, the most
+ *  recently active first. Those who never posted, or have only replied to and
+ *  mentioned others, have nothing to follow them for; `hasPosts`, a parameter
+ *  of eunha's, has the server leave them out as its suggestions do. */
 export async function getPeopleHere(token: string): Promise<mastodon.v1.Account[]> {
-  const page = await restClient(token).v1.directory.list({ local: true, order: 'active', limit: 20 })
-  return page.filter((a) => a.lastStatusAt)
+  const params = { local: true, order: 'active' as const, limit: 20, hasPosts: true }
+  return restClient(token).v1.directory.list(params)
 }
 
 // Who to follow, as Mastodon's Explore asks for them: one page of up to 40,

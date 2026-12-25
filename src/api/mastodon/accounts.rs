@@ -1242,6 +1242,13 @@ pub struct DirectoryQuery {
         deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
     )]
     pub local: Option<bool>,
+    /// Eunha's own: only accounts with a post of their own to read
+    /// (`empty-accounts-not-suggested`).
+    #[serde(
+        default,
+        deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
+    )]
+    pub has_posts: Option<bool>,
 }
 
 /// `Api::V1::DirectoriesController#show`: `Account.discoverable` (local
@@ -1250,7 +1257,9 @@ pub struct DirectoryQuery {
 /// `order=new`, the newest. `local` is false unless given, as
 /// `truthy_param?` reads it. A signed-in viewer is not shown the accounts
 /// it blocks, is blocked by or mutes, nor, beyond the local directory,
-/// those of domains it blocks.
+/// those of domains it blocks. With Eunha's `has_posts`, which the web client
+/// asks with where it shows these people as suggestions, an account needs a
+/// post of its own, as [`crate::suggestions`] has it.
 pub async fn get_directory(
     state: AppState,
     Query(q): Query<DirectoryQuery>,
@@ -1265,6 +1274,7 @@ pub async fn get_directory(
     let limit = q.limit.map_or(40, |l| l.abs().min(80));
     let offset = q.offset.unwrap_or(0).max(0);
     let local_only = q.local.unwrap_or(false);
+    let has_posts = q.has_posts.unwrap_or(false);
     // `account_order_scope`: `new`, or `active` (and absent); any other
     // order leaves the scope unordered.
     let order = match q.order.as_deref() {
@@ -1314,6 +1324,17 @@ pub async fn get_directory(
                SELECT 1 FROM account_domain_blocks adb
                WHERE adb.account_id = $4 AND adb.domain = a.domain
              ))
+             -- `has_posts`: `crate::suggestions`'s, of the posts here.
+             AND (NOT $6::bool OR EXISTS (
+               SELECT 1 FROM statuses p
+               WHERE p.account_id = a.id AND p.deleted_at IS NULL
+                 AND p.visibility IN (0, 1) AND p.reblog_of_id IS NULL
+                 AND NOT p.reply
+                 AND NOT (eunha.opens_with_mention(left(p.text, 2048), a.domain IS NULL)
+                          AND EXISTS (SELECT 1 FROM mentions pm
+                                      WHERE pm.status_id = p.id AND NOT pm.silent
+                                        AND pm.account_id <> a.id))
+             ))
            ORDER BY
              CASE WHEN $5::text = 'active' THEN st.last_status_at END DESC NULLS LAST,
              CASE WHEN $5::text = 'new' THEN a.id END DESC
@@ -1323,6 +1344,7 @@ pub async fn get_directory(
         offset,
         viewer_id,
         order,
+        has_posts,
     )
     .fetch_all(&state.db)
     .await?;

@@ -358,9 +358,11 @@ member blocks or mutes and anyone who has never posted. Direct messages do not
 count as posting. `/api/v1/directory`, which other apps use, lists those who
 never posted last, as Mastodon's does. A new member who follows no one may have
 no suggestions yet, so people in the directory whom they do not follow are
-shown in their place, wherever suggestions are. Mastodon's web
-client offers members no directory from Explore, and its `/directory` page
-redirects here.
+shown in their place, wherever suggestions are, those with nothing of their
+own to read left out as [suggestions](#follow-recommendations) leave them out:
+the web client asks for them with `has_posts=true`, a parameter of Eunha's on
+`/api/v1/directory`. Mastodon's web client offers members no directory from
+Explore, and its `/directory` page redirects here.
 
 A member's empty home timeline shows the same suggestions in its place, under
 **Your timeline is empty**, and under them the local timeline, **What people
@@ -1019,10 +1021,14 @@ feature is on and a provider recommends accounts (see [FASP](./fasp)).
 
 Every source but `featured` also leaves out an account with nothing to read,
 however many followers it has (`empty-accounts-not-suggested`): one without a
-public or quiet public post of its own, boosts and replies to others aside. An
-account on another server is kept if its server says it has posts, since they
-are fetched when its profile is opened. The accounts an administrator named are
-suggested whatever they have posted.
+public or quiet public post of its own. Boosts and replies do not count, and
+neither does a post that opens with a mention of someone else, which the
+timelines take for a reply too (see [posts](../mastodon/statuses.md)); a post
+that mentions someone further in does. Eunha may have only a few of the posts
+of an account on another server, often just those that mention someone here, so
+such an account is kept while its server counts more posts than Eunha has, up
+to 20 of them: from then on it is judged by those, as a local account is. The
+accounts an administrator named are suggested whatever they have posted.
 
 Every source but `featured` suggests remote accounts as readily as local ones:
 a remote account followed by someone the member follows is a friend of a
