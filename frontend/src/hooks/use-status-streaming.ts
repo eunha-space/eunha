@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 
 import type { mastodon } from '../masto.ts'
 import { useStreamingSubscription } from './use-streaming-subscription.ts'
+import { forgetOwnPost } from '@/lib/own-posts.ts'
 import { keepAbove } from '@/lib/posts-above.ts'
 import { scrollerOf } from '@/lib/glide.ts'
 import { scrollToTop } from '@/lib/scroll-to-top.ts'
@@ -191,6 +192,7 @@ export function useStatusStreaming({
       }
 
       if (event.event === 'delete') {
+        forgetOwnPost(event.payload)
         preparing.current.delete(event.payload)
         everywhere((items) => items.filter((item) => !hasStatusId(item, event.payload)))
       }

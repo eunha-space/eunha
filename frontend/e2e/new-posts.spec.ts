@@ -182,6 +182,51 @@ test('a timeline gone back to fetches what came meanwhile', async ({ page }) => 
   await expect(button(page)).toHaveText(/Show 1 new post$/, { timeout: 10_000 })
 })
 
+// The reader's own post, made in the composer, which the server answers with
+// `status`. The stream says nothing of it unless the test does.
+async function write(page: Page, status: Post) {
+  await page.route((url) => url.pathname === '/api/v1/statuses', (r) => r.fulfill({ json: status }))
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await page.getByPlaceholder('What would you like to say?').fill('mine')
+  await page.getByRole('button', { name: 'Post', exact: true }).click()
+  await expect(page.locator('.compose-panel')).toHaveCount(0)
+}
+const mine = account('9', 'me')
+
+test('one’s own post is drawn without waiting for the stream', async ({ page }) => {
+  const server = await serve(page, many(120, 20))
+  await write(page, post(121, mine))
+  await expect(page.locator('[data-post]').first()).toContainText('post 121.')
+  // The stream then has nothing to add.
+  server.send('update', post(121, mine))
+  server.send('update', post(122))
+  await expect(text(page, 122)).toBeVisible()
+  await expect(text(page, 121)).toHaveCount(1)
+  // Deleted elsewhere, it is not put back.
+  server.send('delete', '121')
+  await expect(text(page, 121)).toHaveCount(0)
+})
+
+test('one’s own post goes in further up without a button or moving the page', async ({ page }) => {
+  await serve(page, many(120, 20))
+  await scrollDown(page)
+  const inView = page.locator('[data-post]').filter({ hasText: 'post 112.' })
+  await expect(inView).toBeInViewport()
+  await write(page, post(121, mine))
+  await expect(text(page, 121)).toHaveCount(1)
+  await expect(button(page)).toHaveCount(0)
+  await expect(inView).toBeInViewport()
+})
+
+test('one’s own post is on a timeline loaded before the server had it there', async ({ page }) => {
+  await serve(page, many(120, 20))
+  await page.locator('aside').getByRole('link', { name: 'Bookmarks' }).click()
+  await expect(page.locator('[data-post]')).toHaveCount(0)
+  await write(page, post(121, mine))
+  await page.locator('aside').getByRole('link', { name: 'Home' }).click()
+  await expect(page.locator('[data-post]').first()).toContainText('post 121.')
+})
+
 // The server's answer to what is above post 121, which replies to post 50,
 // let go by `answer`.
 async function replyAbove(page: Page) {

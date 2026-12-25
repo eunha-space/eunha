@@ -14,7 +14,6 @@ import { ColumnHeader } from '@/components/column-header.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
 import { NotificationRequestsButton, NotificationsFeed } from '@/pages/Notifications.tsx'
 import { MessagesFeed, NewMessageButton } from '@/pages/Messages.tsx'
-import { useComposeModal } from '@/components/compose-modal.tsx'
 import {
   AnnouncementsButton,
   AnnouncementsPanel,
@@ -43,23 +42,13 @@ import { t } from '@/i18n.tsx'
 function PaneBody({
   id,
   token,
-  openCompose,
 }: {
   id: PaneId
   token: string | null
-  openCompose: ReturnType<typeof useComposeModal>['openCompose']
 }) {
   if (id === 'notifications') return <NotificationsFeed />
   if (id === 'messages') return <MessagesFeed />
-  return (
-    <StatusFeed
-      kind={id}
-      token={token}
-      onReply={(status, prepend) =>
-        openCompose({ replyTo: status, onPosted: prepend })
-      }
-    />
-  )
+  return <StatusFeed kind={id} token={token} />
 }
 
 // One column: a sortable whose header bar is the handle.
@@ -75,14 +64,12 @@ function Pane({
   onClose,
   canClose,
   token,
-  openCompose,
 }: {
   id: PaneId
   index: number
   onClose: () => void
   canClose: boolean
   token: string | null
-  openCompose: ReturnType<typeof useComposeModal>['openCompose']
 }) {
   // The home column carries the announcements, as Mastodon's does in its
   // advanced layout too.
@@ -128,7 +115,7 @@ function Pane({
         />
       )}
       <div className="flex-1 space-y-2 overflow-y-auto p-3">
-        <PaneBody id={id} token={token} openCompose={openCompose} />
+        <PaneBody id={id} token={token} />
       </div>
     </div>
   )
@@ -161,7 +148,6 @@ function remToPx(rem: number): number {
 
 export function AdvancedLayout() {
   const token = getToken()
-  const { openCompose } = useComposeModal()
   const [stored, setPanes] = useState<PaneId[]>(() => readPanes())
   const limited = useLimitedFederation()
   // In limited federation mode the federated feed is not offered, here as in
@@ -278,7 +264,6 @@ export function AdvancedLayout() {
               onClose={() => remove(id)}
               canClose={canClose}
               token={token}
-              openCompose={openCompose}
             />
           ))}
 

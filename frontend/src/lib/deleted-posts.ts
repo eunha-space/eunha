@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 import { deleteStatus } from '../api.ts'
+import { forgetOwnPost } from './own-posts.ts'
 
 // The posts deleted from here since the page was loaded. A post is held in
 // many places at once: the feed it is in, the feeds kept for going back, its
@@ -23,6 +24,7 @@ export async function deletePost(id: string, token: string): Promise<void> {
 
 /** Takes a post off everything that shows it, once it is deleted anywhere. */
 export function markDeleted(id: string) {
+  forgetOwnPost(id)
   deleted = new Set([...deleted, id])
   listeners.forEach((listener) => listener())
 }

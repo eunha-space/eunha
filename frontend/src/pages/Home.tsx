@@ -8,7 +8,6 @@ import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { StatusFeed, type TimelineKind } from '@/components/status-feed.tsx'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { TimelineTabs, useTimelines } from '@/components/timeline-tabs.tsx'
-import { useComposeModal } from '@/components/compose-modal.tsx'
 import { AdvancedLayout } from '@/components/advanced-layout.tsx'
 import {
   AnnouncementsButton,
@@ -73,7 +72,6 @@ const drawTimeline = (path: string) =>
 function Timeline({ kind, waiting }: { kind: TimelineKind; waiting: boolean }) {
   const token = getToken()
   const { pathname } = useLocation()
-  const { openCompose } = useComposeModal()
   const home = kind === 'home'
   const paths = useTimelines().map((tab) => tab.to)
   const announcements = useAnnouncements(home ? token : null)
@@ -110,13 +108,7 @@ function Timeline({ kind, waiting }: { kind: TimelineKind; waiting: boolean }) {
               />
             )}
             <section aria-label={t({ id: 'column.home', defaultMessage: 'Home' })} className="space-y-2">
-              <StatusFeed
-                kind="home"
-                token={token}
-                onReply={(status, prepend) =>
-                  openCompose({ replyTo: status, onPosted: prepend })
-                }
-              />
+              <StatusFeed kind="home" token={token} />
             </section>
           </>
         ) : waiting ? (

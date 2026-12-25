@@ -1,4 +1,4 @@
-import { useCallback, useContext, useMemo, useRef, type ReactNode } from 'react'
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
@@ -6,6 +6,7 @@ import { getHomeTimeline, getPublicTimeline } from '../api.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
 import { gatherThreads, THREAD_PREVIEW, threadHasMore, withoutMessages, type TimelineRow } from '../lib/statuses.ts'
+import { useOwnPosts, withOwnPosts } from '../lib/own-posts.ts'
 import { fetchAbove, postsAbove, rowLead, withoutRepeats } from '../lib/posts-above.ts'
 import { EmptyNote } from '@/components/page-notes.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
@@ -14,6 +15,7 @@ import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { HomeSuggestions, HomeWelcome } from '@/components/home-welcome.tsx'
+import { scrollerOf } from '@/lib/glide.ts'
 import { PeekContext } from '@/lib/resume.ts'
 import { useArrivedIds, useTurnedOn } from '@/lib/motion.ts'
 import { useReadingPreferences } from '@/reading-preferences.ts'
@@ -30,6 +32,17 @@ const EMPTY: Record<TimelineKind, string> = {
   get public() { return t({ id: 'eunha.status_feed.nothing_here_yet', defaultMessage: 'Nothing here yet.' }) },
 }
 
+// Where the reader is in a timeline, to be put back there once a post has gone
+// in above. Only for Safari: other browsers keep the page still themselves
+// (scroll anchoring). `null` at the top, where the post is to be seen.
+function placeIn(list: HTMLElement | null) {
+  if (!list || CSS.supports('overflow-anchor', 'auto')) return null
+  const edge = scrollerOf(list)?.getBoundingClientRect().top ?? 0
+  if (list.getBoundingClientRect().top - edge >= -40) return null
+  const row = [...list.children].find((child) => child.getBoundingClientRect().bottom > edge)
+  return row ? { row, y: row.getBoundingClientRect().top } : null
+}
+
 /**
  * One timeline's worth of statuses, with its own pagination and stream.
  *
@@ -40,12 +53,10 @@ const EMPTY: Record<TimelineKind, string> = {
 export function StatusFeed({
   kind,
   token,
-  onReply,
   empty,
 }: {
   kind: TimelineKind
   token: string | null
-  onReply?: (status: mastodon.v1.Status, prepend: (s: mastodon.v1.Status) => void) => void
   /** Drawn in place of the line saying there is nothing. */
   empty?: ReactNode
 }) {
@@ -76,15 +87,6 @@ export function StatusFeed({
     (status: mastodon.v1.Status) => (kind === 'home' && token ? fetchAbove(status, token) : null),
     [kind, token],
   )
-  const { prepend: add } = feed
-  const prepend = useCallback(
-    (status: mastodon.v1.Status) => {
-      const ready = prepare(status)
-      if (ready) void ready.then(add)
-      else add(status)
-    },
-    [prepare, add],
-  )
 
   const peeking = useContext(PeekContext) !== null
   const top = useRef<HTMLDivElement>(null)
@@ -98,6 +100,27 @@ export function StatusFeed({
     bogusQuotePolicy: kind !== 'home',
     prepare,
   })
+
+  // What the reader has just posted goes in as soon as it is made, wherever
+  // they are in the timeline: it is what they will look for. Before the
+  // browser paints, and after each load, which may be older than the post.
+  const own = useOwnPosts(kind, token)
+  const { items, mutate } = feed
+  // Put back first, as the post goes in only with the next render.
+  const place = useRef<{ row: Element; y: number } | null>(null)
+  useLayoutEffect(() => {
+    const was = place.current
+    if (!was) return
+    place.current = null
+    if (!was.row.isConnected) return
+    const moved = was.row.getBoundingClientRect().top - was.y
+    if (moved) (scrollerOf(was.row) ?? window).scrollBy({ top: moved, behavior: 'instant' })
+  }, [items])
+  useLayoutEffect(() => {
+    if (!items || withOwnPosts(items, own) === items) return
+    place.current = placeIn(top.current)
+    mutate((now) => withOwnPosts(now, own))
+  }, [items, own, mutate])
 
   // Messages are kept out of the home timeline; the public ones never carry
   // them, so the filter is harmless there and applied uniformly.
@@ -130,7 +153,6 @@ export function StatusFeed({
       token={token ?? ''}
       filterContext={kind === 'home' ? 'home' : 'public'}
       boostedBy={s.reblog ? s.account : undefined}
-      onReply={onReply ? (status) => onReply(status, prepend) : undefined}
       threadLine={threadLine}
     />
   )

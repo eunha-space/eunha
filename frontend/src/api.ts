@@ -224,9 +224,19 @@ export function setConversationMute(token: string, id: string, on: boolean) {
   return on ? s.mute() : s.unmute()
 }
 
-export async function getDefaultPostLanguage(token: string) {
+/** What `GET /api/v1/preferences` says about posting: the language a post is
+ *  in, and whether the member's own posts are on their home timeline. */
+export async function getPostingPreferences(token: string) {
   const preferences = await restClient(token).v1.preferences.fetch()
-  return preferences['posting:default:language']
+  return {
+    language: preferences['posting:default:language'],
+    // masto.js does not model it.
+    ownPostsAtHome: (preferences as unknown as Record<string, unknown>)['displaying:own:posts'] !== false,
+  }
+}
+
+export async function getDefaultPostLanguage(token: string) {
+  return (await getPostingPreferences(token)).language
 }
 
 /** Protects the account, or stops: eunha's `source[protected]`. */

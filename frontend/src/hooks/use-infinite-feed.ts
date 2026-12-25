@@ -183,16 +183,6 @@ export function useInfiniteFeed<T extends { id: string }>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done, landed])
 
-  const prepend = useCallback(
-    (item: T) =>
-      setItems((prev) =>
-        prev?.some((existing) => existing.id === item.id)
-          ? prev
-          : [item, ...(prev ?? [])],
-      ),
-    [],
-  )
-
   const mutate = useCallback((fn: (items: T[]) => T[]) => {
     setItems((prev) => (prev ? fn(prev) : prev))
   }, [])
@@ -201,5 +191,5 @@ export function useInfiniteFeed<T extends { id: string }>(
   const peekPage = useCallback((maxId?: string) => fetchRef.current(maxId), [])
 
   // `restored`: brought back as it was left, so it lacks whatever came since.
-  return { items, error, loadingMore, done, loadMore, prepend, mutate, reload, peek: peekPage, restored: !!restored }
+  return { items, error, loadingMore, done, loadMore, mutate, reload, peek: peekPage, restored: !!restored }
 }

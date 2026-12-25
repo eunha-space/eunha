@@ -12,7 +12,7 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
-import { findChatWith, getCachedInstance, getDefaultPostLanguage, getInstance, markChatRead, postStatus, scheduleStatus, updateMediaDescription, uploadMedia } from '../api.ts'
+import { findChatWith, getCachedInstance, getInstance, getPostingPreferences, markChatRead, postStatus, scheduleStatus, updateMediaDescription, uploadMedia } from '../api.ts'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Toggle } from '@/components/ui/toggle.tsx'
@@ -43,6 +43,7 @@ import { ComposePoll, type PollDraft } from '@/components/compose-poll.tsx'
 import { countGraphemes, countPostCharacters } from '@/lib/post-length.ts'
 import { t } from '@/i18n.tsx'
 import { clearDraft, readDraft, saveDraft } from '@/lib/drafts.ts'
+import { addOwnPost } from '@/lib/own-posts.ts'
 import { NameAndHandle } from '@/components/handle.tsx'
 
 const MAX_ATTACHMENTS = 4
@@ -234,6 +235,7 @@ export function Compose({
   // The account's default: the composer has no choice of language
   // (`no-posting-defaults-page`).
   const [language, setLanguage] = useState('')
+  const [ownPostsAtHome, setOwnPostsAtHome] = useState(true)
   const [poll, setPoll] = useState<PollDraft | undefined>(restored?.poll)
   const limits = getCachedInstance()?.configuration?.statuses
   const postLength = countPostCharacters(address + text, warningOpen ? warning.trim() : '', limits?.charactersReservedPerUrl)
@@ -241,8 +243,10 @@ export function Compose({
 
   useEffect(() => {
     let active = true
-    getDefaultPostLanguage(token).then((value) => {
-      if (active) setLanguage(value ?? '')
+    getPostingPreferences(token).then((preferences) => {
+      if (!active) return
+      setLanguage(preferences.language ?? '')
+      setOwnPostsAtHome(preferences.ownPostsAtHome)
     }).catch(() => {})
     return () => { active = false }
   }, [token])
@@ -567,6 +571,7 @@ export function Compose({
               : { action: { label: t({ id: 'eunha.compose.view_scheduled', defaultMessage: 'View' }), onClick: () => navigate(path) } },
           )
         }
+        addOwnPost(posted, token, ownPostsAtHome)
         onPosted(posted)
         // A message opens as its chat, where the answer will be.
         if (chat?.unread) markChatRead(token, chat.id).catch(() => {})

@@ -191,6 +191,14 @@ further down than a screen and a half it starts that far from the top, so it
 is as quick from a long way down. A reader who asked for less motion is taken
 straight there, and a wheel, touch, click or key on the way stops it.
 
+What the reader posts themselves does not wait for the stream, which has it only
+once the post has gone to every follower: it is drawn on the home timeline, and
+on the local one where it belongs there, as soon as the server has taken it. It
+goes in its place whether or not they are at the top, without moving the page.
+For five minutes it is also put back on a timeline loaded without it, unless it
+was deleted. An account that leaves its own posts out of its home timeline
+(`display_own_posts`) does not get them this way either.
+
 Events sent while the connection was down are not sent again. Each time the
 connection is made again, and when a timeline is brought back by Back or
 Forward, the client fetches the timeline's newest pages, one to three seconds
