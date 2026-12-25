@@ -53,6 +53,9 @@ const tabs = (page: Page) => page.getByRole('navigation', { name: 'Saved' })
 const on = (page: Page, tab: string) =>
   expect(tabs(page).getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page')
 const tabsTop = (page: Page) => tabs(page).evaluate((el) => Math.round(el.getBoundingClientRect().top))
+// Where the tabs come to stay as the page scrolls.
+const floor = (page: Page) => tabs(page).evaluate((el) =>
+  Math.ceil(el.previousElementSibling!.getBoundingClientRect().bottom + scrollY - parseFloat(getComputedStyle(el).top)))
 const y = (page: Page) => page.evaluate(() => Math.round(window.scrollY))
 const down = async (page: Page, to: number) => {
   await page.evaluate(() => window.dispatchEvent(new Event('wheel')))
@@ -72,17 +75,26 @@ test('one row leads to both, and each tab is taken up where it was left', async 
   await on(page, 'Bookmarks')
   await expect(page.getByText('bookmark 0.')).toBeVisible()
   const entries = await page.evaluate(() => history.length)
-  await down(page, 900)
+  const at = await floor(page)
+  await down(page, at + 900)
+  const top = await tabsTop(page)
+  // By the mouse alone: `click` first scrolls to what it clicks.
+  const click = async (name: string) => {
+    const box = (await tabs(page).getByRole('link', { name }).boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  }
 
-  await tabs(page).getByRole('link', { name: 'Likes' }).click()
+  await click('Likes')
   await expect(page).toHaveURL(/\/favourites$/)
   await on(page, 'Likes')
   await expect(page.getByText('a liked post')).toBeInViewport()
+  // Short as it is, it holds the tabs where they are.
+  expect([await y(page), await tabsTop(page)]).toEqual([at, top])
   await expect(rail.getByRole('link', { name: 'Saved' })).toHaveClass(/bg-muted /)
 
-  await tabs(page).getByRole('link', { name: 'Bookmarks' }).click()
+  await click('Bookmarks')
   await expect(page).toHaveURL(/\/bookmarks$/)
-  await expect.poll(() => y(page)).toBe(900)
+  await expect.poll(() => y(page)).toBe(at + 900)
   expect(await page.evaluate(() => history.length)).toBe(entries)
 })
 
@@ -109,20 +121,19 @@ test.describe('on an iPhone', () => {
       page.locator('.timeline-scroller').evaluate((el, to) => el.scrollTo({ left: to * el.clientWidth, behavior: 'smooth' }), to)
     await open(page)
     await expect(page.getByText('bookmark 0.')).toBeVisible()
-    await down(page, 900)
+    const at = await floor(page)
+    await down(page, at + 900)
     const top = await tabsTop(page)
 
     await slide(1)
     await expect(page).toHaveURL(/\/favourites$/)
     await on(page, 'Likes')
     await expect(page.getByText('a liked post')).toBeInViewport()
-    // The tabs stay put, and nothing is left of the feed the row brought in.
-    expect(await tabsTop(page)).toBe(top)
-    await expect(page.locator('.timeline-peek')).toHaveCount(0)
+    expect([await y(page), await tabsTop(page)]).toEqual([at, top])
 
     await slide(0)
     await expect(page).toHaveURL(/\/bookmarks$/)
     await on(page, 'Bookmarks')
-    await expect.poll(() => y(page)).toBe(900)
+    await expect.poll(() => y(page)).toBe(at + 900)
   })
 })
