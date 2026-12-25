@@ -191,12 +191,16 @@ as `@alice hello`, is taken for a reply to that account in the timelines, as
 Twitter and X take it; Mastodon does not do this. A follower's home feed and
 lists take it only where they would take a reply to `@alice`, so a follower who
 does not follow `@alice` does not see it, and the local and federated timelines
-and their streams leave it out. Anything before the `@`, as in `.@alice hello`,
-makes it an ordinary post. It stays an ordinary post in the API and in
-ActivityPub, so other servers show it to everyone. Nothing about it is
-stored: the start of the post's text is read when a timeline is, so older
-and imported posts are read the same way. A post that opens by mentioning its
-own author is an ordinary post. See [divergences](./divergences.md).
+and their streams leave it out. On its author's profile the web client shows it
+under **Replies** and not under **Posts**: it asks
+`GET /api/v1/accounts/:id/statuses` with `exclude_leading_mentions=true`, a
+parameter of Eunha's, beside `exclude_replies`; apps that do not send it get
+Mastodon's list. Anything before the `@`, as in `.@alice hello`, makes it an
+ordinary post. It stays an ordinary post in the API and in ActivityPub, so
+other servers show it to everyone. Nothing about it is stored: the start of the
+post's text is read when a timeline is, so older and imported posts are read
+the same way. A post that opens by mentioning its own author is an ordinary
+post. See [divergences](./divergences.md).
 
 
 Replies in the home feed

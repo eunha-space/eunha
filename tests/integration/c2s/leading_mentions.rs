@@ -88,3 +88,67 @@ async fn test_a_post_opening_with_a_mention_goes_where_a_reply_would() {
         .await;
     assert!(feed_holds(&ctx, again["id"].as_str().unwrap()).await);
 }
+
+/// The web client's Posts tab asks for a profile without such posts; any other
+/// client, and the Replies tab, still gets them.
+#[tokio::test]
+async fn test_a_profile_leaves_out_posts_opening_with_a_mention_when_asked() {
+    let ctx = TestContext::new("leading-mentions-profile").await;
+    crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
+
+    let mut ids = Vec::new();
+    for text in [
+        "@carol hello",
+        ".@carol hello",
+        "hello @carol",
+        "@bob a note to self",
+        "@nobody_here hello",
+    ] {
+        let post = ctx.api.post_status(&ctx.bob_token, text, "public").await;
+        ids.push(post["id"].as_str().unwrap().to_owned());
+    }
+    let own_thread: Value = ctx
+        .api
+        .post_json(
+            "/api/v1/statuses",
+            Some(&ctx.bob_token),
+            &serde_json::json!({"status": "and more", "in_reply_to_id": ids[1]}),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    ids.push(own_thread["id"].as_str().unwrap().to_owned());
+
+    let list = async |params: &str, token: Option<&str>| -> Vec<String> {
+        let body: Value = ctx
+            .api
+            .get(
+                &format!("/api/v1/accounts/{}/statuses?{params}", ctx.bob_id),
+                token,
+            )
+            .await
+            .json()
+            .await
+            .unwrap();
+        let mut listed: Vec<String> = body
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["id"].as_str().unwrap().to_owned())
+            .collect();
+        listed.reverse();
+        listed
+    };
+
+    // To a visitor, a member and the author alike, only the one that opens
+    // with someone else's mention is gone; a thread of one's own stays.
+    for token in [None, Some(&*ctx.alice_token), Some(&*ctx.bob_token)] {
+        assert_eq!(
+            list("exclude_replies=true&exclude_leading_mentions=true", token).await,
+            ids[1..]
+        );
+        assert_eq!(list("exclude_replies=true", token).await, ids);
+        assert_eq!(list("", token).await, ids);
+    }
+}

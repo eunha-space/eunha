@@ -2773,7 +2773,10 @@ eunha = """
 A post that replies to nothing and opens with a mention of someone other than \
 its author is treated as a reply to that account in the timelines: a follower's \
 home feed and lists take it only if they would take a reply to that account, \
-and the public timelines and their streams leave it out. Anything before the \
+and the public timelines and their streams leave it out. A profile in the web \
+client has it in Replies and not in Posts, which it asks for with \
+`exclude_leading_mentions=true`, a parameter of Eunha's on \
+`/api/v1/accounts/:id/statuses`; without it the list is Mastodon's. Anything before the \
 `@`, such as `.@someone`, makes it an ordinary post again. The post itself is \
 unchanged: it is no reply in the API or in ActivityPub, so other servers show \
 it as Mastodon does. Whom a post opens with is read from the start of its \
@@ -4223,7 +4226,8 @@ mastodon = """
 The tabs are Activity, Media and Featured. Activity has a menu that shows \
 replies and boosts, and `/@user/with_replies` opens it with replies."""
 eunha = """
-Posts leaves replies out and has a switch for boosts. `/@user/with_replies` is \
+Posts leaves replies out, and posts that open with a mention of someone else \
+(`leading-mention-is-addressed`), and has a switch for boosts. `/@user/with_replies` is \
 a tab of its own, Replies, with posts and replies and without boosts. The \
 Media and Featured tabs are still there only where the account shows them."""
 why = """

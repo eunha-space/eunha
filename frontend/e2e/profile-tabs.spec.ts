@@ -148,6 +148,8 @@ test('Posts leaves out replies, and shows boosts until switched', async ({ page 
   const nav = page.getByRole('navigation', { name: 'Profile' })
   await expect(nav.getByRole('link', { name: 'Posts' })).toHaveAttribute('aria-current', 'page')
   expect(asked.at(-1)?.get('exclude_replies')).toBe('true')
+  // Nor the posts that open with someone's mention, replies in all but name.
+  expect(asked.at(-1)?.get('exclude_leading_mentions')).toBe('true')
   expect(asked.at(-1)?.get('exclude_reblogs')).toBe('false')
 
   await expect(page.getByRole('switch')).toHaveCount(1)
@@ -171,6 +173,7 @@ test('Replies has the replies too, and nothing reposted', async ({ page }) => {
   await expect(page).toHaveURL(/\/@carol\/with_replies$/)
   await expect(nav.getByRole('link', { name: 'Replies' })).toHaveAttribute('aria-current', 'page')
   await expect.poll(() => asked.at(-1)?.get('exclude_replies')).toBe('false')
+  expect(asked.at(-1)?.has('exclude_leading_mentions')).toBe(false)
   expect(asked.at(-1)?.get('exclude_reblogs')).toBe('true')
   await expect(page.getByRole('switch')).toHaveCount(0)
 })

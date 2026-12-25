@@ -1225,9 +1225,10 @@ function PostsPane({
   /** The boosts switch, where the row of tabs has no room for them. */
   switches: ReactNode
 }) {
-  // `exclude_replies` in Posts, `exclude_reblogs` from its switch and always in
-  // Replies, and `tagged` from a featured hashtag. The other tabs page their own
-  // statuses.
+  // `exclude_replies` in Posts, with `exclude_leading_mentions`, since a post
+  // that opens with someone's mention reads as a reply to them;
+  // `exclude_reblogs` from its switch and always in Replies; and `tagged` from a
+  // featured hashtag. The other tabs page their own statuses.
   //
   // How many pages wait for the account's own server to be read on from. One
   // left behind by a switch still counts, so only a feed that is itself
@@ -1235,7 +1236,12 @@ function PostsPane({
   const [readingOn, setReadingOn] = useState(0)
   const feed = useInfiniteFeed<mastodon.v1.Status>(
     async (maxId) => {
-      const filter = { excludeReplies: !replies, excludeReblogs: !boosts, tagged }
+      const filter = {
+        excludeReplies: !replies,
+        excludeLeadingMentions: !replies,
+        excludeReblogs: !boosts,
+        tagged,
+      }
       for (let round = 1; ; round++) {
         const page = await getAccountStatuses(account.id, token ?? undefined, maxId, filter)
         const { statuses, refresh, completeTo } = page

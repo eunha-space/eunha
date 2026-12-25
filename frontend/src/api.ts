@@ -344,10 +344,12 @@ export function getAccounts(ids: string[], token: string): Promise<mastodon.v1.A
   return restClient(token).v1.accounts.fetch({ id: ids })
 }
 
-// What a profile's tabs ask for: the activity tab's filters and featured
-// hashtag (`tagged`), or the media tab's `onlyMedia`.
+// What a profile's tabs ask for: the Posts and Replies tabs' filters and
+// featured hashtag (`tagged`), or the media tab's `onlyMedia`.
 export interface AccountStatusesFilter {
   excludeReplies?: boolean
+  /** Eunha's own: leaves out posts that open with a mention of someone else. */
+  excludeLeadingMentions?: boolean
   excludeReblogs?: boolean
   onlyMedia?: boolean
   tagged?: string
@@ -367,6 +369,7 @@ export async function getAccountStatuses(
   const params = new URLSearchParams({ limit: '40' })
   if (maxId) params.set('max_id', maxId)
   if (filter.excludeReplies !== undefined) params.set('exclude_replies', String(filter.excludeReplies))
+  if (filter.excludeLeadingMentions) params.set('exclude_leading_mentions', 'true')
   if (filter.excludeReblogs !== undefined) params.set('exclude_reblogs', String(filter.excludeReblogs))
   if (filter.onlyMedia !== undefined) params.set('only_media', String(filter.onlyMedia))
   if (filter.tagged) params.set('tagged', filter.tagged)

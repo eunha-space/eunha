@@ -343,6 +343,13 @@ pub struct StatusesQuery {
         deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
     )]
     pub pinned: Option<bool>,
+    /// Eunha's own: leaves out posts addressed to someone
+    /// (`crate::leading_mention`), as `exclude_replies` does replies.
+    #[serde(
+        default,
+        deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
+    )]
+    pub exclude_leading_mentions: Option<bool>,
     pub tagged: Option<String>,
 }
 
@@ -400,6 +407,7 @@ pub async fn get_account_statuses(
     let exclude_replies = q.exclude_replies.unwrap_or(false);
     let exclude_reblogs = q.exclude_reblogs.unwrap_or(false);
     let exclude_direct = q.exclude_direct.unwrap_or(false);
+    let exclude_leading_mentions = q.exclude_leading_mentions.unwrap_or(false);
     // `tagged?` is `params[:tagged].present?`; `Tag.find_normalized` of
     // a name that is no tag finds none.
     let tagged = q
@@ -468,6 +476,12 @@ pub async fn get_account_statuses(
              ))
              -- `no_replies_scope`: `without_replies`.
              AND (NOT $11::boolean OR reply = false OR in_reply_to_account_id = account_id)
+             -- A post opening with someone else's mention (`crate::leading_mention`).
+             AND NOT ($16::boolean AND NOT reply AND reblog_of_id IS NULL
+                      AND eunha.opens_with_mention(left(statuses.text, 2048), $17::boolean)
+                      AND EXISTS (SELECT 1 FROM mentions om
+                                  WHERE om.status_id = statuses.id AND NOT om.silent
+                                    AND om.account_id <> statuses.account_id))
              -- `no_reblogs_scope`.
              AND (NOT $12::boolean OR reblog_of_id IS NULL)
              -- `hashtag_scope`.
@@ -521,6 +535,8 @@ pub async fn get_account_statuses(
         tagged,
         filter_reblogs,
         limit,
+        exclude_leading_mentions,
+        account.domain.is_none(),
     )
     .fetch_all(&state.db)
     .await?;
