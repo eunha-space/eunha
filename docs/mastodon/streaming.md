@@ -178,8 +178,9 @@ the reader is. It marks the chat read once its window is in front and at the
 newest message. After a lost connection everything is fetched anew.
 
 An open chat also follows `user`, for the `delete` and `status.update` of its
-messages, which is how reactions to them show as they are made. As upstream, an edit of a direct message is sent only to those who
-follow its author; to others it shows when the chat is next fetched.
+messages, which is how reactions to them show as they are made. As upstream, an
+edit of a direct message is sent only to those who follow its author; to others
+it shows when the chat is next fetched.
 
 
 Web client timelines
