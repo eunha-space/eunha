@@ -19,10 +19,10 @@ use crate::{config::TranslationConfig, state::AppState};
 /// `Rails.cache.fetch('translation_service/languages', expires_in: 7.days)`.
 const LANGUAGES_CACHE_KEY: &str = "translation_service/languages";
 const LANGUAGES_CACHE_TTL: u64 = 7 * 24 * 60 * 60;
-/// Counted from when a translation was last read, so that one people keep
-/// asking for is kept. `TranslateStatusService::CACHE_TTL` is a day from when
-/// it was made.
-const TRANSLATION_CACHE_TTL: u64 = 30 * 24 * 60 * 60;
+/// How long a translation is kept after it was last read, so that one people
+/// keep asking for stays. `TranslateStatusService::CACHE_TTL` is a day from
+/// when it was made.
+const TRANSLATION_DAYS: i32 = 30;
 /// A little more than Mastodon's `Request::TIMEOUT`, which allows ten
 /// seconds each to connect, write and read.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -89,6 +89,9 @@ pub struct Translation {
     pub text: String,
     pub detected_source_language: Option<String>,
     pub provider: &'static str,
+    /// The Claude model that answered, and the effort it was asked for.
+    pub model: Option<String>,
+    pub effort: Option<&'static str>,
 }
 
 /// Which target languages each source language translates into. Mastodon
@@ -146,7 +149,7 @@ enum Backend<'a> {
 }
 
 impl Backend<'_> {
-    /// Whose translations these are, for the cache: another service's, or
+    /// Whose translations these are, as they are kept: another service's, or
     /// another model's, are not taken for this one's.
     fn cache_name(&self) -> &str {
         match self {
@@ -479,10 +482,10 @@ async fn claude_translate(
     });
     // At low effort Haiku mistakes one language for another, and what a post
     // says with it; the larger models do not.
-    let effort = if model.contains("haiku") {
-        BetaEffortLevel::Medium
+    let (effort, effort_name) = if model.contains("haiku") {
+        (BetaEffortLevel::Medium, "medium")
     } else {
-        BetaEffortLevel::Low
+        (BetaEffortLevel::Low, "low")
     };
     let mut params = MessageCreateParams::new(
         model,
@@ -521,6 +524,8 @@ async fn claude_translate(
         return Err(Error::UnexpectedResponse);
     }
     let detected = crate::languages::valid_locale_or_nil(Some(&reply.detected_source_language));
+    // Not always the one asked: another answers for one that declines.
+    let answered_by = message.model.to_string();
     Ok(reply
         .translations
         .into_iter()
@@ -528,6 +533,8 @@ async fn claude_translate(
             text,
             detected_source_language: detected.clone(),
             provider: "Claude",
+            model: Some(answered_by.clone()),
+            effort: Some(effort_name),
         })
         .collect())
 }
@@ -572,6 +579,8 @@ async fn translate_texts(
                     text: t.text,
                     detected_source_language: t.detected_source_language.map(|l| l.to_lowercase()),
                     provider: "DeepL.com",
+                    model: None,
+                    effort: None,
                 })
                 .collect())
         }
@@ -612,6 +621,8 @@ async fn translate_texts(
                         text: text.as_str().ok_or(Error::UnexpectedResponse)?.to_string(),
                         detected_source_language: detected,
                         provider: "LibreTranslate",
+                        model: None,
+                        effort: None,
                     })
                 })
                 .collect()
@@ -634,20 +645,6 @@ async fn cache_get<T: serde::de::DeserializeOwned>(state: &AppState, key: &str) 
         .ok()
         .flatten();
     raw.and_then(|raw| serde_json::from_str(&raw).ok())
-}
-
-/// Give a cached value its whole time again. `GETEX` would read and renew at
-/// once, but is not among the commands an instance's Redis user is granted.
-async fn cache_renew(state: &AppState, key: &str, ttl: u64) {
-    let mut redis = state.redis.clone();
-    let result: redis::RedisResult<()> = redis::cmd("EXPIRE")
-        .arg(state.redis_keys.key(key))
-        .arg(ttl)
-        .query_async(&mut redis)
-        .await;
-    if let Err(error) = result {
-        tracing::warn!(%error, key, "could not renew the translation cache");
-    }
 }
 
 async fn cache_set<T: Serialize>(state: &AppState, key: &str, value: &T, ttl: u64) {
@@ -701,7 +698,7 @@ pub enum Source {
     FieldValue(usize),
 }
 
-/// The status translation as `Rails.cache` keeps it: everything but the
+/// The status translation as it is kept: everything but the
 /// status, whose poll id the serializer reads off the status itself.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StatusTranslation {
@@ -752,10 +749,82 @@ async fn may_translate_anew(state: &AppState, user_id: Option<i64>) -> Result<bo
     .bind(user_id)
     .fetch_one(&state.db)
     .await
-    .map_err(|error| {
-        tracing::error!(%error, "could not look up a translation grant");
-        Error::UnexpectedResponse
-    })
+    .map_err(database_error)
+}
+
+fn database_error(error: sqlx::Error) -> Error {
+    tracing::error!(%error, "could not look up a translation");
+    Error::UnexpectedResponse
+}
+
+/// What a translation is kept under in `eunha.translations`.
+struct Key<'a> {
+    source_digest: String,
+    target_language: &'a str,
+    service: &'a str,
+}
+
+/// The translation kept under `key`, noting that it was read. A day is close
+/// enough for that, and spares a write each time.
+async fn kept(db: &sqlx::PgPool, key: &Key<'_>) -> sqlx::Result<Option<StatusTranslation>> {
+    let row: Option<(i64, serde_json::Value, bool)> = sqlx::query_as(
+        "SELECT id, translation, last_read_at < now() - interval '1 day'
+         FROM eunha.translations
+         WHERE source_digest = $1 AND target_language = $2 AND service = $3",
+    )
+    .bind(&key.source_digest)
+    .bind(key.target_language)
+    .bind(key.service)
+    .fetch_optional(db)
+    .await?;
+    let Some((id, translation, stale)) = row else {
+        return Ok(None);
+    };
+    if stale {
+        sqlx::query("UPDATE eunha.translations SET last_read_at = now() WHERE id = $1")
+            .bind(id)
+            .execute(db)
+            .await?;
+    }
+    Ok(serde_json::from_value(translation).ok())
+}
+
+/// Keep a translation, with what made it.
+async fn keep(
+    db: &sqlx::PgPool,
+    key: &Key<'_>,
+    translation: &StatusTranslation,
+    made: Option<&Translation>,
+) -> anyhow::Result<()> {
+    sqlx::query(
+        "INSERT INTO eunha.translations
+           (source_digest, target_language, service, provider, model, effort, translation)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (source_digest, target_language, service) DO UPDATE SET
+           provider = excluded.provider, model = excluded.model, effort = excluded.effort,
+           translation = excluded.translation, created_at = now(), last_read_at = now()",
+    )
+    .bind(&key.source_digest)
+    .bind(key.target_language)
+    .bind(key.service)
+    .bind(made.map_or("", |t| t.provider))
+    .bind(made.and_then(|t| t.model.as_deref()))
+    .bind(made.and_then(|t| t.effort))
+    .bind(serde_json::to_value(translation)?)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Remove the translations nobody has read for [`TRANSLATION_DAYS`].
+pub async fn vacuum(db: &sqlx::PgPool) -> sqlx::Result<u64> {
+    let removed = sqlx::query(
+        "DELETE FROM eunha.translations WHERE last_read_at < now() - make_interval(days => $1)",
+    )
+    .bind(TRANSLATION_DAYS)
+    .execute(db)
+    .await?;
+    Ok(removed.rows_affected())
 }
 
 /// Let a user have things translated anew, until `expires_at` when it is
@@ -833,15 +902,13 @@ pub async fn translate_status(
     }
 
     let backend = state.instance.translation.backend()?;
-    let cache_key = format!(
-        "v3:translations/{}/{}/{}",
-        backend.cache_name(),
-        target_language,
-        content_hash(source)
-    );
-    if let Some(cached) = cache_get::<StatusTranslation>(state, &cache_key).await {
-        cache_renew(state, &cache_key, TRANSLATION_CACHE_TTL).await;
-        return Ok(cached);
+    let key = Key {
+        source_digest: content_hash(source),
+        target_language: &target_language,
+        service: backend.cache_name(),
+    };
+    if let Some(kept) = kept(&state.db, &key).await.map_err(database_error)? {
+        return Ok(kept);
     }
     if !may_translate_anew(state, user_id).await? {
         return Err(TranslateError::Restricted);
@@ -852,8 +919,11 @@ pub async fn translate_status(
 
     let texts: Vec<String> = source.iter().map(|(_, t)| t.clone()).collect();
     let translations = translate_texts(&state.http, &backend, &texts, &target_language).await?;
-    let translation = build_status_translation(source, &translations, target_language);
-    cache_set(state, &cache_key, &translation, TRANSLATION_CACHE_TTL).await;
+    let translation = build_status_translation(source, &translations, target_language.clone());
+    // It is made and paid for, so it is given even if it can't be kept.
+    if let Err(error) = keep(&state.db, &key, &translation, translations.first()).await {
+        tracing::error!(%error, "could not keep a translation");
+    }
     Ok(translation)
 }
 

@@ -2333,7 +2333,6 @@
   "status.request_quote": "Request to quote",
   "status.sensitive_warning": "Sensitive content",
   "status.show_original": "Show original",
-  "status.translated_from_with": "Translated from {lang} using {provider}",
   "status.unmute_conversation": "Unmute conversation",
   "status.unpin": "Unpin from profile",
   "status.version_history": "Version history",

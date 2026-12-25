@@ -106,7 +106,7 @@ export function TranslationLine({
   label,
   className,
 }: {
-  shown: { detected_source_language: string | null; provider: string | null } | null
+  shown: { detected_source_language: string | null } | null
   /** What the text is in, should the service not say. */
   language: string
   busy: boolean
@@ -120,12 +120,7 @@ export function TranslationLine({
     <div className={cn('text-muted-foreground flex flex-wrap items-center gap-x-2', className)}>
       {shown && (
         <span>
-          {shown.provider
-            ? t(
-                { id: 'status.translated_from_with', defaultMessage: 'Translated from {lang} using {provider}' },
-                { lang, provider: shown.provider },
-              )
-            : t({ id: 'eunha.status_card.translated_from', defaultMessage: 'Translated from {lang}' }, { lang })}
+          {t({ id: 'eunha.status_card.translated_from', defaultMessage: 'Translated from {lang}' }, { lang })}
         </span>
       )}
       <Button

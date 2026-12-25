@@ -271,30 +271,49 @@ async fn libre_translate_translates_every_text_and_caches() {
         json!(["<p>Which do you prefer?</p>", "Pets &lt;3", "Cats", "Dogs",])
     );
 
-    // A second request is answered from the cache, and gives what is cached
-    // its whole time again.
-    let mut redis = ctx.state.redis.clone();
-    let keys: Vec<String> = redis::cmd("KEYS")
-        .arg(ctx.state.redis_keys.key("v3:translations/*"))
-        .query_async(&mut redis)
-        .await
-        .unwrap();
-    assert_eq!(keys.len(), 1, "{keys:?}");
-    let _: i64 = redis::cmd("EXPIRE")
-        .arg(&keys[0])
-        .arg(60)
-        .query_async(&mut redis)
-        .await
-        .unwrap();
+    // A second request is answered with the one kept, whose time starts again.
+    let kept: (String, String, String, Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT target_language, service, provider, model, effort FROM eunha.translations",
+    )
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    assert_eq!(
+        kept,
+        (
+            "de".into(),
+            "libretranslate".into(),
+            "LibreTranslate".into(),
+            None,
+            None
+        )
+    );
+    let age = |days: i32| {
+        sqlx::query(
+            "UPDATE eunha.translations SET last_read_at = now() - make_interval(days => $1)",
+        )
+        .bind(days)
+        .execute(&ctx.db)
+    };
+    age(29).await.unwrap();
     let again: Value = translate(&ctx, id, "de").await.json().await.unwrap();
     assert_eq!(again, body);
     assert_eq!(fake.translate_calls.load(Ordering::SeqCst), 1);
-    let ttl: i64 = redis::cmd("TTL")
-        .arg(&keys[0])
-        .query_async(&mut redis)
-        .await
-        .unwrap();
-    assert!(ttl > 29 * 24 * 60 * 60, "{ttl}");
+    age(29).await.unwrap();
+    assert_eq!(eunha::translation::vacuum(&ctx.db).await.unwrap(), 0);
+    translate(&ctx, id, "de").await;
+    let read: bool = sqlx::query_scalar(
+        "SELECT last_read_at > now() - interval '1 hour' FROM eunha.translations",
+    )
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    assert!(read);
+    age(31).await.unwrap();
+    assert_eq!(eunha::translation::vacuum(&ctx.db).await.unwrap(), 1);
+    let anew: Value = translate(&ctx, id, "de").await.json().await.unwrap();
+    assert_eq!(anew, body);
+    assert_eq!(fake.translate_calls.load(Ordering::SeqCst), 2);
 
     // An edit changes the texts, and so the cache key.
     let resp = ctx
@@ -308,7 +327,7 @@ async fn libre_translate_translates_every_text_and_caches() {
     assert_eq!(resp.status(), StatusCode::OK);
     let edited: Value = translate(&ctx, id, "de").await.json().await.unwrap();
     assert_eq!(edited["content"], "[de] <p>Which one?</p>");
-    assert_eq!(fake.translate_calls.load(Ordering::SeqCst), 2);
+    assert_eq!(fake.translate_calls.load(Ordering::SeqCst), 3);
 
     // Descriptions are translated as escaped text, and come back decoded.
     let upload: Value = ctx
@@ -915,6 +934,19 @@ async fn claude_translates_every_text_and_caches() {
     let again: Value = translate(&ctx, id, "ko").await.json().await.unwrap();
     assert_eq!(again, body);
     assert_eq!(fake.translate_calls.load(Ordering::SeqCst), 1);
+    let kept: (String, Option<String>, Option<String>) =
+        sqlx::query_as("SELECT provider, model, effort FROM eunha.translations")
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap();
+    assert_eq!(
+        kept,
+        (
+            "Claude".into(),
+            Some("claude-opus-5-6".into()),
+            Some("low".into())
+        )
+    );
 }
 
 #[tokio::test]

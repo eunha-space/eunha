@@ -51,12 +51,17 @@ and its media descriptions, in one request to the service:
     `<span translate="no">`, so they come back as they went.
  -  The translated content is sanitised as Mastodon sanitises remote posts.
 
-The answer is kept in Redis for 30 days from when it was last read, so a post
-people keep translating stays translated and one nobody returns to is dropped.
-Mastodon keeps it for a day from when it was made. It is keyed by the service
-(for Claude, the model), the target and a digest of the texts, so that an edit
-or a change of service is translated afresh and the same text in another post
-is not translated twice.
+The answer is kept in the `eunha.translations` table, made by migration 051,
+until 30 days after it was last read, so a post people keep translating stays
+translated; the daily vacuum removes the rest. Mastodon keeps it in Redis for a
+day from when it was made. It is found by the service (for Claude, the model),
+the target and a digest of the texts, so that an edit or a change of service is
+translated afresh and the same text in another post is not translated twice.
+Nothing in the row names the post, and deleting the post leaves it to expire.
+
+Each row says what made it: `provider`, and for Claude the `model` that
+answered, which is another than the one asked for when that one declined, and
+the `effort` it was asked for.
 
 
 A post's language
@@ -175,8 +180,9 @@ A public or unlisted post with text offers *Translate post* under its content,
 as X does, when the service translates its language into the interface's. Its
 language is `detected_language`, and the tagged one without it. The
 translation replaces the content, content warning, poll options and media
-descriptions, and the line under it says what it was translated from and by
-what, beside *Show original*, which puts them back. A post of only links,
+descriptions, and the line under it says what it was translated from, beside
+*Show original*, which puts them back. It does not name the service, which the
+API still gives as `provider`, as Mastodon's does. A post of only links,
 mentions, hashtags and emoji is not offered one, unless it has a content
 warning or a poll.
 

@@ -76,6 +76,10 @@ pub async fn perform(state: &AppState) {
     if let Err(error) = crate::portability::import::vacuum(state).await {
         tracing::error!(%error, "imports vacuum failed");
     }
+    // eunha's own.
+    if let Err(error) = crate::translation::vacuum(&state.db).await {
+        tracing::error!(%error, "translations vacuum failed");
+    }
 }
 
 /// `Vacuum::StatusesVacuum`: delete the remote posts from before the

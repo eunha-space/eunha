@@ -45,7 +45,7 @@ test('a post in another language is translated in place, and put back', async ({
   await card.getByRole('button', { name: 'Translate post' }).click()
   await expect(card.getByText('hello')).toBeVisible()
   await expect(card.getByText('안녕하세요')).toHaveCount(0)
-  await expect(card.getByText('Translated from Korean using Claude')).toBeVisible()
+  await expect(card.getByText('Translated from Korean', { exact: true })).toBeVisible()
 
   await card.getByRole('button', { name: 'Show original' }).click()
   await expect(card.getByText('안녕하세요')).toBeVisible()

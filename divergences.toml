@@ -4263,11 +4263,12 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "translations-kept-while-read"
 kind = "behaviour"
-summary = "A translation is cached for 30 days from when it was last read"
-mastodon = "Caches a translation for a day from when it was made, whichever service made it."
+summary = "A translation is kept in PostgreSQL for 30 days from when it was last read"
+mastodon = "Caches a translation in Redis for a day from when it was made, whichever service made it."
 eunha = """
-Caches it for 30 days, starting again each time it is read, and apart for each \
-service and Claude model."""
+Keeps it in `eunha.translations` for 30 days, starting again when it is read, \
+and apart for each service and Claude model, with the provider, model and \
+effort that made it."""
 why = """
 A translation is paid for, and does not go stale while the text and what \
 translated it stay the same."""
