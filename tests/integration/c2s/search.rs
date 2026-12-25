@@ -229,6 +229,45 @@ async fn test_search_offset_needs_a_type() {
     );
 }
 
+/// People of the same rank are in one order on every page, so that going on
+/// from page to page brings each of them once.
+#[tokio::test]
+async fn test_search_account_pages_neither_repeat_nor_skip() {
+    let ctx = TestContext::new("search-ties").await;
+    let ids: Vec<i64> = sqlx::query_scalar(
+        "INSERT INTO accounts (username, domain, created_at, updated_at) \
+         SELECT 'tiedrank' || lpad(n::text, 2, '0'), 'ties.example', now(), now() \
+         FROM generate_series(1, 45) AS n RETURNING id",
+    )
+    .fetch_all(&ctx.db)
+    .await
+    .unwrap();
+    let mut expected: Vec<String> = ids.iter().map(i64::to_string).collect();
+    expected.sort_by_key(|id| id.parse::<i64>().unwrap());
+
+    let mut found: Vec<String> = vec![];
+    for offset in (0..50).step_by(10) {
+        let page: Value = ctx
+            .api
+            .get(
+                &format!("/api/v2/search?q=tiedrank&type=accounts&limit=10&offset={offset}"),
+                Some(&ctx.alice_token),
+            )
+            .await
+            .json()
+            .await
+            .unwrap();
+        found.extend(
+            page["accounts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|a| a["id"].as_str().unwrap().to_string()),
+        );
+    }
+    assert_eq!(found, expected);
+}
+
 /// `AccountSearchService::MIN_QUERY_LENGTH`: an anonymous query shorter than
 /// three characters ranks nothing, a signed-in one does, and anonymous
 /// `following` is ignored rather than refused.

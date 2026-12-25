@@ -48,11 +48,11 @@ export function TimelinePager(props: Timelines & { children: ReactNode }) {
   return ios ? <TimelineScroller {...props} /> : <DraggedPager {...props} />
 }
 
-function DraggedPager({ paths, draw: drawFeed, floor, children }: Timelines & { children: ReactNode }) {
+function DraggedPager({ paths, at, draw: drawFeed, floor, children }: Timelines & { children: ReactNode }) {
   const isMobile = useIsMobile()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const current = paths.indexOf(pathname)
+  const current = paths.indexOf(at ?? pathname)
   const pager = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const settling = useRef<Animation[]>([])

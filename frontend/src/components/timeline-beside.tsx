@@ -8,6 +8,9 @@ import { PeekContext, takeUp, type Arrival, type Peek } from '@/lib/resume.ts'
 export interface Timelines {
   /** Their paths, in the tabs' order, the page's own among them. */
   paths: string[]
+  /** Which of them the page is at, where they are one path and differ in what
+   *  follows it (`Search`). Its path otherwise. */
+  at?: string
   /** Draws the one at `path`, as its page would. */
   draw: (path: string) => ReactNode
   /** `takeUp`'s `floor`, for tabs with something over them. */

@@ -1,13 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { MastoHttpError } from 'masto'
 import { toast } from 'sonner'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { Check, CircleAlert, LoaderCircle } from 'lucide-react'
+import { Check, ChevronRight, CircleAlert, LoaderCircle } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import {
-  getRelationships,
   search,
+  SEARCH_PAGE,
   searchWithRefresh,
   type AsyncRefreshHeader,
 } from '../api.ts'
@@ -15,17 +15,25 @@ import { ApiError } from '../eunha-api.ts'
 import { EmptyNote } from '@/components/page-notes.tsx'
 import { followRefresh } from '@/lib/follow-refresh.ts'
 import { beginLogin, getToken } from '../auth.ts'
-import { getMeId } from '../me.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
-import { StatusCard } from '@/components/status-card.tsx'
-import { AccountRow } from '@/components/account-row.tsx'
+import { HeadingTabs } from '@/components/heading-tabs.tsx'
+import { tabsFloor } from '@/components/profile-tabs.tsx'
+import {
+  HashtagsFound,
+  hereFirst,
+  PeopleFound,
+  PostsFound,
+  SearchTab,
+  type Kind,
+  type Relationships,
+} from '@/components/search-results.tsx'
+import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { FollowSuggestions } from '@/components/follow-suggestions.tsx'
-import { FollowButton } from '@/components/follow-button.tsx'
-import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
+import { isIos } from '@/lib/install.ts'
 import { t } from '@/i18n.tsx'
 
 type StepState = 'running' | 'done' | 'failed'
@@ -35,6 +43,8 @@ interface Step {
   label: string
   state: StepState
   found?: number
+  /** As many as one request brings, so there may be more. */
+  full?: boolean
   error?: unknown
 }
 
@@ -45,6 +55,25 @@ interface Found {
 }
 
 const nothing: Found = { accounts: [], hashtags: [], statuses: [] }
+
+/** All that has been found, the part of it the first tab lists, and of which
+ *  kinds there is more than that. */
+interface Results {
+  found: Found
+  listed: Found
+  more: Record<Kind, boolean>
+}
+
+const noResults: Results = {
+  found: nothing,
+  listed: nothing,
+  more: { accounts: false, hashtags: false, statuses: false },
+}
+
+// How many people and hashtags the first tab lists of those that arrive
+// together: what is under them should not be a long way down. Posts are the
+// last there, so nothing is.
+const FEW = 5
 
 // How long to keep asking whether the discovery providers have answered.
 const PROVIDER_PATIENCE_MS = 30_000
@@ -58,6 +87,17 @@ const pick = (r: mastodon.v2.Search): Found => ({
 // `@user@example.com` or `user@example.com`: a handle WebFinger can look up.
 const HANDLE = /^@?[\w.-]+@([\w-]+(?:\.[\w-]+)+)$/
 
+/** Whether `q` is a URL, which is fetched rather than searched for: it names
+ *  one thing at most. */
+const isLookup = (q: string, signedIn: boolean) => signedIn && /^https?:\/\//.test(q)
+
+// The page's tabs, by the `type` in their addresses, as Mastodon's web client
+// has them: all of it at `/search?q=…`, and `&type=accounts` and so on.
+type Tab = 'all' | Kind
+
+const addressOf = (q: string, tab: Tab) =>
+  `/search?${new URLSearchParams(tab === 'all' ? { q } : { q, type: tab })}`
+
 function host(url: string) {
   try {
     return new URL(url).host
@@ -66,26 +106,33 @@ function host(url: string) {
   }
 }
 
-// This server's own people come before other servers'.
-const rank = (a: mastodon.v1.Account) => (a.acct.includes('@') ? 1 : 0)
-
-function append<T>(shown: T[], arrived: T[], key: (item: T) => string) {
-  const seen = new Set(shown.map(key))
-  return [...shown, ...arrived.filter((item) => !seen.has(key(item)) && !!seen.add(key(item)))]
-}
-
 /** Adds what one part of the search found below what is already listed, so
  *  that nothing moves under the reader as slower parts answer. Only the
- *  arrivals are put in order: people here first, and posts newest first. */
-function addFound(all: Found, arrived: Found): Found {
+ *  arrivals are put in order: people here first, and posts newest first. What
+ *  a `lookup` found stays in the server's order, which has the account looked
+ *  up first, so that it is always among those listed. */
+function addFound(all: Results, arrived: Found, lookup = false): Results {
+  const add = <T,>(kind: Kind, items: T[], key: (item: T) => string, few = Infinity) => {
+    const known = all.found[kind] as T[]
+    const seen = new Set(known.map(key))
+    const fresh = items.filter((item) => !seen.has(key(item)) && !!seen.add(key(item)))
+    return {
+      found: [...known, ...fresh],
+      listed: [...(all.listed[kind] as T[]), ...fresh.slice(0, few)],
+      more: all.more[kind] || items.length >= SEARCH_PAGE || fresh.length > few,
+    }
+  }
+  const accounts = add('accounts', lookup ? arrived.accounts : hereFirst(arrived.accounts), (a) => a.id, FEW)
+  const hashtags = add('hashtags', arrived.hashtags, (tag) => tag.name, FEW)
+  const statuses = add(
+    'statuses',
+    [...arrived.statuses].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
+    (s) => s.id,
+  )
   return {
-    accounts: append(all.accounts, [...arrived.accounts].sort((a, b) => rank(a) - rank(b)), (a) => a.id),
-    hashtags: append(all.hashtags, arrived.hashtags, (tag) => tag.name),
-    statuses: append(
-      all.statuses,
-      [...arrived.statuses].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
-      (s) => s.id,
-    ),
+    found: { accounts: accounts.found, hashtags: hashtags.found, statuses: statuses.found },
+    listed: { accounts: accounts.listed, hashtags: hashtags.listed, statuses: statuses.listed },
+    more: { accounts: accounts.more, hashtags: hashtags.more, statuses: statuses.more },
   }
 }
 
@@ -99,7 +146,7 @@ function planSearch(
 ) {
   type Part = { key: string; label: string; run: (token?: string) => Promise<Found> }
   const parts: Part[] = []
-  if (signedIn && /^https?:\/\//.test(q)) {
+  if (isLookup(q, signedIn)) {
     // A URL is fetched rather than searched for.
     parts.push({
       key: 'remote',
@@ -161,21 +208,32 @@ export default function Search() {
   const [params, setParams] = useSearchParams()
   const { pathname, search: queryString } = useLocation()
   const q = params.get('q') ?? ''
+  const query = q.trim()
   const token = getToken()
+  // A visitor's search finds no posts.
+  const offered: Tab[] = token ? ['all', 'accounts', 'statuses', 'hashtags'] : ['all', 'accounts', 'hashtags']
+  const tabbed = !!query && !isLookup(query, !!token)
+  const type = params.get('type') as Tab | null
+  const tab: Tab = tabbed && type && offered.includes(type) ? type : 'all'
 
   const [input, setInput] = useState(q)
   const [steps, setSteps] = useState<Step[]>([])
-  const [found, setFound] = useState<Found>(nothing)
-  // Relationships to the people found, by account id, so each can be followed
-  // from here; an account without one yet shows no button.
-  const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>({})
+  const [results, setResults] = useState<Results>(noResults)
+  // Kept for all the tabs, so that a button stays as they go from one to
+  // another.
+  const [relationships, setRelationships] = useState<Relationships>({})
+  const learn = useCallback((more: Relationships) => setRelationships((all) => ({ ...all, ...more })), [])
+  // The first tab's search is the page's own, so that it is there to come back
+  // to from another tab. It starts once that tab is opened.
+  const [opened, setOpened] = useState<string | null>(null)
+  if (tab === 'all' && opened !== query) setOpened(query)
+  const searching = opened === query
 
   useEffect(() => setInput(q), [q])
 
   useEffect(() => {
-    setFound(nothing)
-    const query = q.trim()
-    if (!query) {
+    setResults(noResults)
+    if (!query || !searching) {
       setSteps([])
       return
     }
@@ -207,7 +265,7 @@ export default function Search() {
           const { result } = await searchWithRefresh(type, query, token, refresh.id)
           if (cancelled) return
           shown = count
-          setFound((all) => addFound(all, pick(result)))
+          setResults((all) => addFound(all, pick(result)))
         },
       })
       if (!cancelled) update(key, { state: 'done', found: shown })
@@ -225,10 +283,11 @@ export default function Search() {
         .run(token ?? undefined)
         .then((r) => {
           if (cancelled) return
-          setFound((all) => addFound(all, r))
+          setResults((all) => addFound(all, r, part.key === 'remote'))
           update(part.key, {
             state: 'done',
             found: r.accounts.length + r.hashtags.length + r.statuses.length,
+            full: [r.accounts, r.hashtags, r.statuses].some((kind) => kind.length >= SEARCH_PAGE),
           })
         })
         .catch((error) => !cancelled && update(part.key, { state: 'failed', error }))
@@ -236,7 +295,7 @@ export default function Search() {
     return () => {
       cancelled = true
     }
-  }, [q, token])
+  }, [query, token, searching])
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -256,54 +315,43 @@ export default function Search() {
   const answered = (key: string) => !steps.some((step) => step.key === key && step.state === 'running')
   const hashtagsReady = answered('accounts')
   const statusesReady = hashtagsReady && answered('hashtags')
-  const results: Found = {
-    accounts: found.accounts,
-    hashtags: hashtagsReady ? found.hashtags : [],
-    statuses: statusesReady ? found.statuses : [],
+  const listed: Found = {
+    accounts: results.listed.accounts,
+    hashtags: hashtagsReady ? results.listed.hashtags : [],
+    statuses: statusesReady ? results.listed.statuses : [],
   }
-  const meId = getMeId()
-  // Each part of the search finds people at its own pace; ask only about the
-  // ones not asked about yet.
-  const unknownIds = token
-    ? results.accounts.filter((a) => a.id !== meId && !(a.id in relationships)).map((a) => a.id)
-    : []
-  const unknownKey = unknownIds.join(',')
-  useEffect(() => {
-    if (!token || !unknownKey) return
-    let cancelled = false
-    getRelationships(unknownKey.split(','), token)
-      .then((rels) => {
-        if (cancelled) return
-        setRelationships((all) => ({ ...all, ...Object.fromEntries(rels.map((r) => [r.id, r])) }))
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [unknownKey, token])
-  const setRelationship = (r: mastodon.v1.Relationship) =>
-    setRelationships((all) => ({ ...all, [r.id]: r }))
-
   const finished = steps.length > 0 && steps.every((step) => step.state !== 'running')
-  const empty =
-    finished &&
-    results.accounts.length === 0 &&
-    results.hashtags.length === 0 &&
-    results.statuses.length === 0
+  const none = listed.accounts.length === 0 && listed.hashtags.length === 0 && listed.statuses.length === 0
 
-  return (
-    <div className="page-frame">
-      <TopBar />
-      <PageHeader title={t({ id: 'navigation_bar.search', defaultMessage: 'Search' })} />
-      <form onSubmit={submit} className="mb-4">
-        <Input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={t({ id: 'eunha.search.search_posts_people_and_hashtags', defaultMessage: 'Search posts, people, and hashtags' })}
-          autoFocus
-        />
-      </form>
+  const mark = useRef<HTMLDivElement>(null)
+  const floor = useCallback(() => tabsFloor(mark.current), [])
+  const labels: Record<Tab, string> = {
+    all: t({ id: 'notifications.filter.all', defaultMessage: 'All' }),
+    accounts: t({ id: 'explore.suggested_follows', defaultMessage: 'People' }),
+    statuses: t({ id: 'account.posts', defaultMessage: 'Posts' }),
+    hashtags: t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' }),
+  }
+  const section = (kind: Kind, children: ReactNode) =>
+    listed[kind].length > 0 && (
+      <section>
+        <h2 className="text-muted-foreground mb-2 text-sm font-semibold">{labels[kind]}</h2>
+        {children}
+        {tabbed && results.more[kind] && (
+          <Button
+            variant="ghost"
+            className="text-muted-foreground mt-1 h-10 w-full"
+            nativeButton={false}
+            render={<Link to={addressOf(query, kind)} className="no-underline" />}
+          >
+            {t({ id: 'follow_suggestions.view_all', defaultMessage: 'View all' })}
+            <ChevronRight data-icon="inline-end" />
+          </Button>
+        )}
+      </section>
+    )
 
+  const everything = (
+    <div className={tabbed ? 'pt-3' : undefined}>
       {needsSignIn ? (
         <div className="mb-4 space-y-2">
           <p className="text-muted-foreground text-sm">{t({ id: 'eunha.search.sign_in_again_to_search_for', defaultMessage: 'Sign in again to search for remote accounts and posts.' })}</p>
@@ -326,7 +374,7 @@ export default function Search() {
                 {step.state === 'done' &&
                   ` · ${
                     step.found
-                      ? t({ id: 'eunha.search.found', defaultMessage: '{found} found' }, { found: step.found })
+                      ? t({ id: 'eunha.search.found', defaultMessage: '{found} found' }, { found: step.full ? `${step.found}+` : step.found })
                       : t({ id: 'eunha.search.nothing_found', defaultMessage: 'nothing found' })
                   }`}
                 {step.state === 'failed' &&
@@ -338,10 +386,44 @@ export default function Search() {
         </ul>
       )}
 
+      <div className="space-y-4">
+        {!finished && none && <AccountListSkeleton count={3} />}
+        {section('accounts', <PeopleFound accounts={listed.accounts} token={token} relationships={relationships} learn={learn} />)}
+        {section('hashtags', <HashtagsFound hashtags={listed.hashtags} />)}
+        {section('statuses', <PostsFound statuses={listed.statuses} token={token} />)}
+        {finished && none && (
+          <EmptyNote>{t({ id: 'eunha.search.no_results_for', defaultMessage: 'No results for “{q}”.' }, { q })}</EmptyNote>
+        )}
+      </div>
+    </div>
+  )
+
+  const draw = (address: string) => {
+    const kind = offered.find((it) => addressOf(query, it) === address)
+    if (!kind || kind === 'all') return everything
+    return <SearchTab kind={kind} query={query} token={token} relationships={relationships} learn={learn} />
+  }
+  const paths = offered.map((it) => addressOf(query, it))
+  const at = addressOf(query, tab)
+
+  return (
+    <div className="page-frame">
+      <TopBar />
+      {/* The tabs have the line, under the box. */}
+      <PageHeader title={t({ id: 'navigation_bar.search', defaultMessage: 'Search' })} rule={false} />
+      <form onSubmit={submit} className={tabbed ? 'mb-1' : 'mb-4'}>
+        <Input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder={t({ id: 'eunha.search.search_posts_people_and_hashtags', defaultMessage: 'Search posts, people, and hashtags' })}
+          autoFocus
+        />
+      </form>
+
       {/* Before anything is searched for, people to follow: on a phone Search
           has Explore's place in the tab bar while nothing trends, and nothing
           else there leads to them. */}
-      {!q.trim() && token && (
+      {!query && token && (
         <FollowSuggestions
           token={token}
           heading={
@@ -352,73 +434,22 @@ export default function Search() {
         />
       )}
 
-      <div className="space-y-4">
-        {steps.length > 0 &&
-          !finished &&
-          results.accounts.length === 0 &&
-          results.hashtags.length === 0 &&
-          results.statuses.length === 0 && <AccountListSkeleton count={3} />}
-        {results.accounts.length > 0 && (
-          <section>
-            <h2 className="text-muted-foreground mb-2 text-sm font-semibold">{t({ id: 'explore.suggested_follows', defaultMessage: 'People' })}</h2>
-            <div className="space-y-1">
-              {results.accounts.map((a) => (
-                <AccountRow
-                  key={a.id}
-                  account={a}
-                  action={
-                    token && relationships[a.id] ? (
-                      <FollowButton
-                        account={a}
-                        relationship={relationships[a.id]}
-                        token={token}
-                        onChange={setRelationship}
-                      />
-                    ) : undefined
-                  }
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {results.hashtags.length > 0 && (
-          <section>
-            <h2 className="text-muted-foreground mb-2 text-sm font-semibold">{t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' })}</h2>
-            <div className="space-y-1">
-              {results.hashtags.map((t) => (
-                <Link
-                  key={t.name}
-                  to={`/tags/${t.name}`}
-                  className="hover:bg-muted/50 block rounded-lg p-2 font-medium no-underline"
-                >
-                  #{t.name}
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {results.statuses.length > 0 && (
-          <section>
-            <h2 className="text-muted-foreground mb-2 text-sm font-semibold">{t({ id: 'account.posts', defaultMessage: 'Posts' })}</h2>
-            <TimelineStack>
-              {results.statuses.map((s) => (
-                <StatusCard
-                  key={s.id}
-                  status={s.reblog ?? s}
-                  token={token ?? ''}
-                  boostedBy={s.reblog ? s.account : undefined}
-                />
-              ))}
-            </TimelineStack>
-          </section>
-        )}
-
-        {empty && (
-          <EmptyNote>{t({ id: 'eunha.search.no_results_for', defaultMessage: 'No results for “{q}”.' }, { q })}</EmptyNote>
-        )}
-      </div>
+      {query && !tabbed && everything}
+      {tabbed && (
+        <>
+          <HeadingTabs
+            mark={mark}
+            at={at}
+            label={t({ id: 'emoji_button.search_results', defaultMessage: 'Search results' })}
+            tabs={offered.map((it) => ({ to: addressOf(query, it), label: labels[it] }))}
+          />
+          {/* Keyed, so that none shows another's while it loads. The row on
+              iPhone and iPad does so itself. */}
+          <TimelinePager key={isIos() ? query : at} paths={paths} at={at} draw={draw} floor={floor}>
+            {draw(at)}
+          </TimelinePager>
+        </>
+      )}
     </div>
   )
 }

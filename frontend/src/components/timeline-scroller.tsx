@@ -28,14 +28,15 @@ type Brought = Beside & { drawn: boolean }
  * Each place is empty until the row is on its way to it. The row is as tall
  * as the page's own timeline, and the window still scrolls it up and down.
  */
-export function TimelineScroller({ paths: timelines, draw, floor, children }: Timelines & { children: ReactNode }) {
+export function TimelineScroller({ paths: timelines, at: address, draw, floor, children }: Timelines & { children: ReactNode }) {
   const isMobile = useIsMobile()
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const here = address ?? pathname
   // Alone on a wide screen, in the same elements, so that turning the phone
   // does not start its timeline over.
-  const paths = isMobile && timelines.includes(pathname) ? timelines : [pathname]
-  const current = paths.indexOf(pathname)
+  const paths = isMobile && timelines.includes(here) ? timelines : [here]
+  const current = paths.indexOf(here)
   const scroller = useRef<HTMLDivElement>(null)
   const bar = useRef<Bar | null>(null)
   const tie = useRef<Animation | null>(null)
@@ -73,7 +74,7 @@ export function TimelineScroller({ paths: timelines, draw, floor, children }: Ti
       brought.current = {}
       setBeside({})
     },
-    [pathname, dropBar],
+    [here, dropBar],
   )
 
   const touching = useRef(false)
@@ -169,14 +170,14 @@ export function TimelineScroller({ paths: timelines, draw, floor, children }: Ti
       row.removeEventListener('scrollend', settle)
       row.removeEventListener('touchstart', onTouch)
     }
-  }, [overlay, pathname, dropBar])
+  }, [overlay, here, dropBar])
 
   return (
     <>
       <div ref={setOverlay} className="timeline-overlay contents" />
       <div ref={scroller} className="timeline-scroller">
         {paths.map((path) => {
-          if (path === pathname) {
+          if (path === here) {
             return (
               <div key={path} className="timeline-place space-y-2">
                 <FeedOverlayContext key="page" value={overlay}>

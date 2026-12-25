@@ -38,6 +38,8 @@ The rest of the page is ranked with PostgreSQL's text search, the same SQL as
     themselves) are searched.
  -  Suspended accounts, accounts being deleted, moved accounts and local
     accounts that are unconfirmed or unapproved are left out.
+ -  Accounts of the same rank are in the order of their ids, so that `offset`
+    neither repeats nor skips any. Mastodon leaves their order to PostgreSQL.
 
 A query from someone not signed in that is shorter than three characters gets
 the exact match or nothing.
@@ -108,6 +110,20 @@ much it found, and what has come back shows while the rest runs. A URL is only
 looked up, not searched for as text. Mastodon's web client sends one request
 and shows one loading indicator; the difference is in
 [the divergence list](../mastodon/divergences).
+
+The page has a tab for each kind of result, at the addresses Mastodon's web
+client uses: `/search?q=…` for all of them, and `&type=accounts`,
+`&type=statuses` or `&type=hashtags` for one. The first tab lists five people
+and five hashtags of those that arrive together, and up to twenty posts. A
+kind with more than it lists has **View all** under it, which leads to its
+tab. The other tabs search this server alone and load more as the reader
+scrolls, until there are no more. People and hashtags go on by `offset`, and
+posts by `max_id`, so that posts made or deleted meanwhile move nothing. The
+tabs go from one to another as the home timelines' do. A URL has no tabs, as
+it names one thing.
+
+Since `offset` needs a signed-in user, a visitor's tab lists the forty results
+one request may bring and then offers to sign in. A visitor has no Posts tab.
 
 Results already listed keep their order. What a slower part finds, such as a
 remote lookup or the discovery providers, is added below the people or posts

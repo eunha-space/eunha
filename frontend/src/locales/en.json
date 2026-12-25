@@ -1499,6 +1499,7 @@
   "eunha.search.searching_other_servers_posts": "Searching for posts on other servers",
   "eunha.search.sign_in_again": "Sign in again",
   "eunha.search.sign_in_again_to_search_for": "Sign in again to search for remote accounts and posts.",
+  "eunha.search.sign_in_for_more": "Sign in to see more results.",
   "eunha.sessions_settings.an_unknown_address": "an unknown address",
   "eunha.sessions_settings.could_not_revoke_the_app": "Could not revoke the app",
   "eunha.sessions_settings.could_not_revoke_the_session": "Could not revoke the session",

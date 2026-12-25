@@ -439,3 +439,159 @@ test('search offers people to follow before anything is searched for', async ({ 
   await expect(page.getByRole('button', { name: 'Follow', exact: true })).toHaveCount(1)
   await expect(page.getByRole('link', { name: /nori|mentioner/ })).toHaveCount(0)
 })
+
+// The tabs of the page, one for each kind of result, which go on through all
+// of it. The first has some of each.
+const tabs = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Search results' })
+const onTab = (page: import('@playwright/test').Page, name: string) =>
+  expect(tabs(page).getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
+const toEnd = async (page: import('@playwright/test').Page) => {
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expect(page.getByText('End', { exact: true })).toBeVisible({ timeout: 500 })
+  }).toPass()
+}
+// Ids that hold a time, as Mastodon's do, so many milliseconds into it.
+const at = (ms: number, sequence = 0) => String((BigInt(Date.UTC(2026, 0, 1) + ms) << 16n) + BigInt(sequence))
+const found = { accounts: [] as object[], hashtags: [] as object[], statuses: [] as object[] }
+
+// 45 people and hashtags, by `offset`, and 45 posts, by `max_id` read to the
+// second, as with Elasticsearch, two of them in each second.
+async function plenty(page: import('@playwright/test').Page) {
+  const people = Array.from({ length: 45 }, (_, i) => account(String(100 + i), `bird${i}`))
+  const tags = Array.from({ length: 45 }, (_, i) => ({ id: String(i), name: `bird${i}`, url: '', history: [] }))
+  const posts = Array.from({ length: 45 }, (_, i) => ({
+    ...remotePost, id: at((45 - i) * 500), content: `<p>bird post ${i}.</p>`,
+  }))
+  const asked: URLSearchParams[] = []
+  await page.route('**/api/v2/search**', (r) => {
+    const params = new URL(r.request().url()).searchParams
+    asked.push(params)
+    const limit = Number(params.get('limit'))
+    const offset = Number(params.get('offset') ?? 0)
+    const type = params.get('type')
+    if (type === 'accounts') return r.fulfill({ json: { ...found, accounts: people.slice(offset, offset + limit) } })
+    if (type === 'hashtags') return r.fulfill({ json: { ...found, hashtags: tags.slice(offset, offset + limit) } })
+    const max = params.get('max_id')
+    const second = (id: string) => (BigInt(id) >> 16n) / 1000n
+    const older = max ? posts.filter((post) => second(post.id) < second(max)) : posts
+    return r.fulfill({ json: { ...found, statuses: older.slice(0, limit) } })
+  })
+  await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
+  return asked
+}
+
+test('the first tab has a few of each kind, and leads to all of it', async ({ page }) => {
+  await signedIn(page)
+  const asked = await plenty(page)
+  await page.goto('/search?q=bird')
+  await onTab(page, 'All')
+  const people = page.locator('section', { has: page.getByRole('heading', { name: 'People' }) })
+  await expect(people.locator('a[href^="/@"]')).toHaveCount(5)
+  // It does not say that it found only as many as it asked for.
+  await expect(page.getByRole('list', { name: 'Search progress' }).getByText('Posts · 20+ found')).toBeVisible()
+  await people.getByRole('link', { name: 'View all' }).click()
+  await expect(page).toHaveURL(/\/search\?q=bird&type=accounts$/)
+  await onTab(page, 'People')
+  await expect(page.getByRole('link', { name: /@bird19$/ })).toBeAttached()
+
+  // Back at the first tab, what it had found is there still.
+  const before = asked.filter((params) => params.get('type') === 'hashtags').length
+  await page.goBack()
+  await onTab(page, 'All')
+  await expect(people.locator('a[href^="/@"]')).toHaveCount(5)
+  expect(asked.filter((params) => params.get('type') === 'hashtags').length).toBe(before)
+})
+
+test('a kind with no more than the first tab lists has no way to more', async ({ page }) => {
+  await signedIn(page)
+  await page.route('**/api/v2/search**', (r) => {
+    const type = new URL(r.request().url()).searchParams.get('type')
+    return r.fulfill({ json: type === 'accounts' ? { ...found, accounts: [account('9', 'bird')] } : found })
+  })
+  await page.goto('/search?q=bird')
+  await expect(page.getByRole('heading', { name: 'People' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'View all' })).toHaveCount(0)
+})
+
+test('each tab goes on to the end, with nothing twice and nothing left out', async ({ page }) => {
+  await signedIn(page)
+  await plenty(page)
+  const all = Array.from({ length: 45 }, (_, i) => i)
+
+  await page.goto('/search?q=bird&type=accounts')
+  await onTab(page, 'People')
+  await toEnd(page)
+  const people = page.locator('.timeline-pager a[href^="/@bird"]')
+  expect(await people.evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toEqual(all.map((i) => `/@bird${i}`))
+
+  await tabs(page).getByRole('link', { name: 'Hashtags' }).click()
+  await expect(page).toHaveURL(/type=hashtags$/)
+  await toEnd(page)
+  const tags = page.locator('.timeline-pager a[href^="/tags/bird"]')
+  expect(await tags.evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toEqual(all.map((i) => `/tags/bird${i}`))
+
+  await tabs(page).getByRole('link', { name: 'Posts' }).click()
+  await expect(page).toHaveURL(/type=statuses$/)
+  await toEnd(page)
+  await expect(page.getByText(/^bird post \d+\.$/)).toHaveText(all.map((i) => `bird post ${i}.`))
+})
+
+// The account a whole handle names comes first without counting, so the
+// server's second page would otherwise start one too late.
+test('the people after a whole handle are all there', async ({ page }) => {
+  await signedIn(page)
+  const ranked = Array.from({ length: 30 }, (_, i) => account(String(100 + i), `bob${i}@remote.example`))
+  await page.route('**/api/v2/search**', (r) => {
+    const params = new URL(r.request().url()).searchParams
+    const offset = Number(params.get('offset') ?? 0)
+    const accounts = offset === 0 ? [bob, ...ranked.slice(0, 19)] : ranked.slice(offset, offset + 20)
+    return r.fulfill({ json: params.get('type') === 'accounts' ? { ...found, accounts } : found })
+  })
+  await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/search?q=bob@remote.example&type=accounts')
+  await toEnd(page)
+  await expect(page.locator('.timeline-pager a[href^="/@bob"]')).toHaveCount(31)
+})
+
+test('a visitor gets as many as the server gives at once, and is told how to get more', async ({ page }) => {
+  const asked = await plenty(page)
+  await page.goto('/search?q=bird&type=accounts')
+  await onTab(page, 'People')
+  await expect(tabs(page).getByRole('link', { name: 'Posts' })).toHaveCount(0)
+  await expect(page.locator('.timeline-pager a[href^="/@bird"]')).toHaveCount(40)
+  await expect(page.getByText('Sign in to see more results.')).toBeAttached()
+  await expect(page.getByText('End', { exact: true })).toHaveCount(0)
+  // Only a member may ask for a page past the first.
+  expect(asked.some((params) => params.has('offset'))).toBe(false)
+})
+
+test('a tab with nothing in it says so', async ({ page }) => {
+  await signedIn(page)
+  await page.route('**/api/v2/search**', (r) => r.fulfill({ json: found }))
+  await page.goto('/search?q=nobody&type=accounts')
+  await expect(page.getByText('No results for “nobody”.')).toBeVisible()
+})
+
+test.describe('on an iPhone', () => {
+  test.use({
+    viewport: { width: 390, height: 844 }, hasTouch: true,
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+  })
+
+  test('the tabs of a search are gone along as the timelines are', async ({ page }) => {
+    await signedIn(page)
+    await plenty(page)
+    const slide = (to: number) =>
+      page.locator('.timeline-scroller').evaluate((el, to) => el.scrollTo({ left: to * el.clientWidth, behavior: 'smooth' }), to)
+    await page.goto('/search?q=bird')
+    await expect(page.getByRole('heading', { name: 'People' })).toBeVisible()
+    await slide(1)
+    await expect(page).toHaveURL(/\/search\?q=bird&type=accounts$/)
+    await onTab(page, 'People')
+    await expect(page.getByRole('link', { name: /@bird0$/ })).toBeInViewport()
+    await slide(0)
+    await expect(page).toHaveURL(/\/search\?q=bird$/)
+    await onTab(page, 'All')
+  })
+})

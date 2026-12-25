@@ -16,27 +16,30 @@ import { cn } from '@/lib/utils.ts'
  * in the place of the one before it in the history, and on a phone a finger
  * brings in the one beside it (`TimelinePager`). The one already open is
  * fetched again. The row stays at the top as the page scrolls. `mark` is set
- * to what is right above it, for `tabsFloor`.
+ * to what is right above it, for `tabsFloor`. `at` is `Timelines`' own.
  */
 export function HeadingTabs({
   label,
   tabs,
   mark,
+  at,
 }: {
   label: string
   tabs: { to: string; label: string }[]
   mark: RefObject<HTMLDivElement | null>
+  at?: string
 }) {
   useRefreshEdge()
   const { pathname, key } = useLocation()
   const navigate = useNavigate()
-  useLayoutEffect(() => noteVisit(pathname, key), [pathname, key])
-  const nav = useSwitchMotion(tabs.map((tab) => tab.to), pathname)
+  const here = at ?? pathname
+  useLayoutEffect(() => noteVisit(here, key), [here, key])
+  const nav = useSwitchMotion(tabs.map((tab) => tab.to), here)
   const go = (event: MouseEvent, to: string) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
     const floor = tabsFloor(mark.current)
-    if (to === pathname) refreshPage(floor)
+    if (to === here) refreshPage(floor)
     else navigate(to, { replace: true, state: takeUp(to, floor) satisfies Arrival })
   }
   return (
@@ -54,15 +57,15 @@ export function HeadingTabs({
             to={tab.to}
             replace
             onClick={(event) => go(event, tab.to)}
-            aria-current={tab.to === pathname ? 'page' : undefined}
+            aria-current={tab.to === here ? 'page' : undefined}
             className={cn(
               'hover:text-foreground text-sm font-medium no-underline',
-              tab.to === pathname ? 'text-foreground' : 'text-muted-foreground',
+              tab.to === here ? 'text-foreground' : 'text-muted-foreground',
             )}
           >
             <span data-slot="timeline-label" className="relative -mb-px block px-3 pt-2.5 pb-3">
               {tab.label}
-              {tab.to === pathname && (
+              {tab.to === here && (
                 <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 h-0.5" />
               )}
             </span>

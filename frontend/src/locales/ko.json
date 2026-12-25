@@ -1382,6 +1382,7 @@
   "eunha.search.searching_other_servers_posts": "다른 서버의 게시물도 찾는 중",
   "eunha.search.sign_in_again": "다시 로그인",
   "eunha.search.sign_in_again_to_search_for": "원격 계정과 게시물을 검색하려면 다시 로그인하세요.",
+  "eunha.search.sign_in_for_more": "로그인하면 결과를 더 볼 수 있습니다.",
   "eunha.sessions_settings.an_unknown_address": "알 수 없는 주소",
   "eunha.sessions_settings.could_not_revoke_the_app": "앱 권한을 취소하지 못했습니다",
   "eunha.sessions_settings.could_not_revoke_the_session": "세션을 취소하지 못했습니다",

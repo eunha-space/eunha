@@ -210,6 +210,12 @@ fn boost() -> String {
 }
 
 /// `Account.search_for`: `BASIC_SEARCH_SQL`.
+///
+/// As in [`advanced_search_for`], accounts of the same rank, such as those
+/// whose followers and last post this server does not know, are in the order
+/// of their ids. Mastodon leaves them in whatever order PostgreSQL finds
+/// them, which can differ from one page to the next: some would come twice
+/// and others never.
 pub async fn search_for(
     state: &AppState,
     terms: &str,
@@ -226,7 +232,7 @@ pub async fn search_for(
            AND accounts.suspended_at IS NULL AND accounts.requested_deletion_at IS NULL \
            AND accounts.moved_to_account_id IS NULL \
            AND (accounts.domain IS NOT NULL OR (users.approved = TRUE AND users.confirmed_at IS NOT NULL)) \
-         ORDER BY ({boost} * ts_rank_cd({ranks}, to_tsquery('simple', $1), 32)) DESC \
+         ORDER BY ({boost} * ts_rank_cd({ranks}, to_tsquery('simple', $1), 32)) DESC, accounts.id ASC \
          LIMIT $2 OFFSET $3"
     );
     Ok(
@@ -267,7 +273,7 @@ pub async fn advanced_search_for(
                AND accounts.suspended_at IS NULL AND accounts.requested_deletion_at IS NULL \
                AND accounts.moved_to_account_id IS NULL \
              GROUP BY accounts.id, s.id \
-             ORDER BY ((count(f.id) + 1) * {rank}) DESC \
+             ORDER BY ((count(f.id) + 1) * {rank}) DESC, accounts.id ASC \
              LIMIT $3 OFFSET $4"
         )
     } else {
@@ -282,7 +288,7 @@ pub async fn advanced_search_for(
                AND accounts.moved_to_account_id IS NULL \
                AND (accounts.domain IS NOT NULL OR (users.approved = TRUE AND users.confirmed_at IS NOT NULL)) \
              GROUP BY accounts.id, s.id \
-             ORDER BY count(f.id) DESC, ({rank}) DESC \
+             ORDER BY count(f.id) DESC, ({rank}) DESC, accounts.id ASC \
              LIMIT $3 OFFSET $4"
         )
     };

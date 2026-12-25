@@ -949,6 +949,9 @@ export function votePoll(
 // that asks, whichever of them arrives first.
 const BESIDE_ACCOUNT_SEARCH = { 'Mastodon-Async-Refresh-Id': 'none' }
 
+/** How many of each kind a search brings, unless told otherwise. */
+export const SEARCH_PAGE = 20
+
 export async function search(
   q: string,
   token?: string,
@@ -956,12 +959,18 @@ export async function search(
     type?: 'accounts' | 'hashtags' | 'statuses'
     resolve?: boolean
     besideAccountSearch?: boolean
+    limit?: number
+    /** Where a page of people or hashtags starts; a member's to ask for. */
+    offset?: number
+    /** Only posts older than this one. */
+    maxId?: string
   } = {},
 ): Promise<mastodon.v2.Search> {
   // Remote accounts and posts are resolved only for authenticated searches.
   const resolve = !!token && (options.resolve ?? true)
   const headers = options.besideAccountSearch ? BESIDE_ACCOUNT_SEARCH : undefined
-  return restClient(token, headers).v2.search.list({ q, resolve, type: options.type, limit: 20 })
+  const { type, limit = SEARCH_PAGE, offset, maxId } = options
+  return restClient(token, headers).v2.search.list({ q, resolve, type, limit, offset, maxId })
 }
 
 /** A `Mastodon-Async-Refresh` header: what to ask about, and how soon. */
@@ -988,7 +997,7 @@ export async function searchWithRefresh(
   token: string,
   refreshId?: string,
 ): Promise<{ result: mastodon.v2.Search; refresh: AsyncRefreshHeader | null }> {
-  const params = new URLSearchParams({ q, type, resolve: 'false', limit: '20' })
+  const params = new URLSearchParams({ q, type, resolve: 'false', limit: String(SEARCH_PAGE) })
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
   // Sent beside the account search, a search for posts may ask only the
   // providers that search posts, which eunha takes `posts` to mean.
