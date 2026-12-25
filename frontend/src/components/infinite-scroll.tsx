@@ -70,7 +70,10 @@ export function InfiniteScroll({
   }, [load])
 
   return (
-    <div ref={ref} className="text-muted-foreground py-4 text-center text-sm">
+    // Never what the browser keeps still as the page changes: it would follow
+    // this up as a short list takes its placeholder's place, and the page
+    // would go back to its top.
+    <div ref={ref} className="text-muted-foreground py-4 text-center text-sm [overflow-anchor:none]">
       {loading ? <LinesSkeleton count={2} className="px-3 sm:px-4" /> : done && hasItems ? t({ id: 'eunha.infinite_scroll.end', defaultMessage: 'End' }) : ''}
       {failed && (
         <div role="alert" className="flex items-center justify-center gap-3">

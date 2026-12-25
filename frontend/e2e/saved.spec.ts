@@ -44,7 +44,11 @@ async function open(page: Page, path = '/bookmarks') {
     }
     return r.fulfill({ json: from === '77' ? [post(5000, 'the oldest bookmark')] : [] })
   })
-  await page.route('**/api/v1/favourites**', (r) => r.fulfill({ json: [post(990, 'a liked post')] }))
+  // Late enough for its placeholder to be drawn first.
+  await page.route('**/api/v1/favourites**', async (r) => {
+    await new Promise((done) => setTimeout(done, 200))
+    await r.fulfill({ json: [post(990, 'a liked post')] })
+  })
   await page.goto(path)
   return asked
 }
@@ -78,7 +82,7 @@ test('one row leads to both, and each tab is taken up where it was left', async 
   const at = await floor(page)
   await down(page, at + 900)
   const top = await tabsTop(page)
-  // By the mouse alone: `click` first scrolls to what it clicks.
+  // By the mouse alone: `click` can scroll to what it clicks.
   const click = async (name: string) => {
     const box = (await tabs(page).getByRole('link', { name }).boundingBox())!
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
