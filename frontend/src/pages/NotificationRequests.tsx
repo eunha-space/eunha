@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select.tsx'
+import { useIsDeleted } from '@/lib/deleted-posts.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { AccountListSkeleton, LinesSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -79,6 +80,17 @@ function NotificationPolicy({ token }: { token: string }) {
   )
 }
 
+// Who a request is from: their last post, which names them itself, or the
+// account alone where there is no post of theirs to show.
+function Sender({ request, token }: { request: mastodon.v1.NotificationRequest; token: string }) {
+  const { account, lastStatus } = request
+  const deleted = useIsDeleted(lastStatus?.id ?? '')
+  if (lastStatus && !deleted && lastStatus.account.id === account.id) {
+    return <StatusCard status={lastStatus} token={token} />
+  }
+  return <div className="p-1 sm:px-2"><AccountRow account={account} /></div>
+}
+
 function RequestList({ token }: { token: string }) {
   const requests = restClient(token).v1.notifications.requests
   const feed = useInfinitePaginator(() => requests.list({ limit: 40 }), [token])
@@ -105,13 +117,14 @@ function RequestList({ token }: { token: string }) {
       {!feed.items && !feed.error && <AccountListSkeleton count={3} />}
       {feed.items?.length === 0 && <EmptyNote>{t({ id: 'eunha.notification_requests.no_pending_requests', defaultMessage: 'No pending requests.' })}</EmptyNote>}
       {feed.items?.map((request) => (
-        <div key={request.id} className="space-y-2 rounded-md border p-3">
-          <AccountRow account={request.account} />
-          {request.lastStatus && <StatusCard status={request.lastStatus} token={token} />}
-          <p className="text-muted-foreground text-sm">{t({ id: 'eunha.notification_requests.filtered_count', defaultMessage: '{count, plural, one {# filtered notification} other {# filtered notifications}}' }, { count: request.notificationsCount })}</p>
-          <div className="flex gap-2">
-            <Button size="sm" disabled={busy} onClick={() => void resolve(request.id, true)}>{t({ id: 'notification_requests.accept', defaultMessage: 'Accept' })}</Button>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => void resolve(request.id, false)}>{t({ id: 'dismissable_banner.dismiss', defaultMessage: 'Dismiss' })}</Button>
+        <div key={request.id} className="rounded-md border">
+          <Sender request={request} token={token} />
+          <div className="space-y-2 px-3 pb-3 sm:px-4">
+            <p className="text-muted-foreground text-sm">{t({ id: 'eunha.notification_requests.filtered_count', defaultMessage: '{count, plural, one {# filtered notification} other {# filtered notifications}}' }, { count: request.notificationsCount })}</p>
+            <div className="flex gap-2">
+              <Button size="sm" disabled={busy} onClick={() => void resolve(request.id, true)}>{t({ id: 'notification_requests.accept', defaultMessage: 'Accept' })}</Button>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void resolve(request.id, false)}>{t({ id: 'dismissable_banner.dismiss', defaultMessage: 'Dismiss' })}</Button>
+            </div>
           </div>
         </div>
       ))}

@@ -152,6 +152,33 @@ test('the messages page says when messages wait as requests', async ({ page }) =
   await expect(page).toHaveURL(/\/notifications\/requests$/)
 })
 
+// The post names its author, so the request does not name them again over it;
+// one whose post is gone still says who it is from.
+test('a request says who it is from once', async ({ page }) => {
+  await signedIn(page)
+  const request = (id: string, from: typeof bob, last_status: unknown) => ({
+    id,
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+    notifications_count: '1',
+    account: from,
+    last_status,
+  })
+  const carol = account('4', 'carol', 'Carol')
+  await page.route('**/api/v1/notifications/requests**', (r) =>
+    r.fulfill({ json: [request('2', bob, status('2', 'hello there', 'direct')), request('1', carol, null)] }),
+  )
+
+  await page.goto('/notifications/requests')
+  const main = page.locator('.page-frame')
+  await expect(main.getByText('hello there')).toBeVisible()
+  await expect(main.getByText('Bob', { exact: true })).toHaveCount(1)
+  await expect(main.getByText('@bob', { exact: true })).toHaveCount(1)
+  await expect(main.getByText('Carol', { exact: true })).toHaveCount(1)
+  await expect(main.getByRole('button', { name: 'Accept', exact: true })).toHaveCount(2)
+  await expect(main.getByRole('button', { name: 'Dismiss', exact: true })).toHaveCount(2)
+})
+
 // The regression that matters: the account's default visibility loads a moment
 // after the composer mounts, and used to overwrite `direct` — sending what the
 // user believed was a message as a public post.
