@@ -61,7 +61,9 @@ export function InfiniteScroll({
     if (!el) return
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) void load()
+        // The last says how it is now. While the page is busy, its coming
+        // into view can be told together with its not having been before.
+        if (entries.at(-1)?.isIntersecting) void load()
       },
       { rootMargin: '400px' },
     )
