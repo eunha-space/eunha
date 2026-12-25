@@ -321,6 +321,10 @@ mentions, replies and quotes, and looking at it leaves the others unread. The tw
 tabs stay at the top as the list scrolls, and on a phone a finger goes between
 them as between the timelines.
 
+A post's own page has a box under the post to write a reply in; on a phone it
+opens the composer's window. A post for everyone has no mark, and any other says
+who it is for with an icon.
+
 The last button under a post opens the phone's share window with the post's
 link, or copies the link on a computer. A direct message has none. One picture
 or video by itself is drawn in its own shape, up to a third taller than it is

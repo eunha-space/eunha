@@ -293,7 +293,9 @@ function postedAt(iso: string): string {
   return `${new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(date)} · ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date)}`
 }
 
+// A public post has none, so that an icon says who a post is kept to.
 function VisibilityIcon({ v }: { v: mastodon.v1.StatusVisibility }) {
+  if (v === 'public') return null
   const { Icon, label } = VISIBILITY[v] ?? VISIBILITY.public
   return (
     <span title={label} className="inline-flex" aria-label={label}>
@@ -1235,8 +1237,12 @@ export function StatusCard({
                 <time dateTime={status.createdAt} title={exactTime(new Date(status.createdAt))}>
                   {postedAt(status.createdAt)}
                 </time>
-                <span aria-hidden>·</span>
-                <VisibilityIcon v={status.visibility} />
+                {status.visibility !== 'public' && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <VisibilityIcon v={status.visibility} />
+                  </>
+                )}
                 {status.editedAt && (
                   <>
                     <span aria-hidden>·</span>

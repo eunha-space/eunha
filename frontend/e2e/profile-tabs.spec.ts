@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// The profile's tabs, as Mastodon's `AccountTabs`: Activity, with switches for
-// boosts and replies and the featured hashtags to narrow by; Media; and
+// The profile's tabs, Mastodon's `AccountTabs` as X names them: Posts, with a
+// switch for boosts and the featured hashtags to narrow by; Replies; Media; and
 // Featured. Stubbed, seen by a visitor.
 
 const account = (prefs: Record<string, boolean> = {}) => ({
@@ -134,7 +134,7 @@ async function stub(page: Page, prefs: Record<string, boolean> = {}) {
   return asked
 }
 
-test('the activity tab hides replies and shows boosts until switched', async ({ page }) => {
+test('Posts leaves out replies, and shows boosts until switched', async ({ page }) => {
   // Cleared on the first load only, so that the reload below reads the choice.
   await page.addInitScript(() => {
     if (sessionStorage.getItem('cleared')) return
@@ -146,38 +146,36 @@ test('the activity tab hides replies and shows boosts until switched', async ({ 
   await page.goto('/@carol')
   await expect(page.getByText('an ordinary post')).toBeVisible()
   const nav = page.getByRole('navigation', { name: 'Profile' })
-  await expect(nav.getByRole('link', { name: 'Activity' })).toHaveAttribute('aria-current', 'page')
+  await expect(nav.getByRole('link', { name: 'Posts' })).toHaveAttribute('aria-current', 'page')
   expect(asked.at(-1)?.get('exclude_replies')).toBe('true')
   expect(asked.at(-1)?.get('exclude_reblogs')).toBe('false')
 
-  await page.getByRole('switch', { name: 'Replies' }).click()
+  await expect(page.getByRole('switch')).toHaveCount(1)
   await page.getByRole('switch', { name: 'Reposts' }).click()
-  // Each switch asks again, so the first answer may have only the first of them.
-  await expect
-    .poll(() => {
-      const last = asked.at(-1)
-      return [last?.get('exclude_replies'), last?.get('exclude_reblogs')]
-    })
-    .toEqual(['false', 'true'])
+  await expect.poll(() => asked.at(-1)?.get('exclude_reblogs')).toBe('true')
+  expect(asked.at(-1)?.get('exclude_replies')).toBe('true')
 
   // The choice is kept for the next profile, as Mastodon keeps it.
   await page.reload()
-  await expect(page.getByRole('switch', { name: 'Replies' })).toBeChecked()
   await expect(page.getByRole('switch', { name: 'Reposts' })).not.toBeChecked()
 })
 
-test('with_replies shows replies whatever the switch says', async ({ page }) => {
-  await page.addInitScript(() => localStorage.removeItem('eunha:account-filters'))
+test('Replies has the replies too, and nothing reposted', async ({ page }) => {
   const asked = await stub(page)
 
-  await page.goto('/@carol/with_replies')
+  await page.goto('/@carol')
   await expect(page.getByText('an ordinary post')).toBeVisible()
-  expect(asked.at(-1)?.get('exclude_replies')).toBe('false')
-  await expect(page.getByRole('switch', { name: 'Replies' })).toBeChecked()
-  await expect(page.getByRole('switch', { name: 'Replies' })).toBeDisabled()
+  const nav = page.getByRole('navigation', { name: 'Profile' })
+  await expect(nav.getByRole('link')).toHaveText(['Posts', 'Replies', 'Media', 'Featured'])
+  await nav.getByRole('link', { name: 'Replies' }).click()
+  await expect(page).toHaveURL(/\/@carol\/with_replies$/)
+  await expect(nav.getByRole('link', { name: 'Replies' })).toHaveAttribute('aria-current', 'page')
+  await expect.poll(() => asked.at(-1)?.get('exclude_replies')).toBe('false')
+  expect(asked.at(-1)?.get('exclude_reblogs')).toBe('true')
+  await expect(page.getByRole('switch')).toHaveCount(0)
 })
 
-test('a featured hashtag narrows the activity tab, and again widens it', async ({ page }) => {
+test('a featured hashtag narrows the Posts tab, and again widens it', async ({ page }) => {
   await stub(page)
 
   await page.goto('/@carol')
@@ -239,20 +237,21 @@ test('the featured tab lists endorsed profiles and collections', async ({ page }
   await expect(page.getByText('2 accounts')).toBeVisible()
 })
 
-test('an account hiding its media and featured tabs has no tab bar', async ({ page }) => {
+test('an account hiding its media and featured tabs keeps Posts and Replies', async ({ page }) => {
   await stub(page, { show_media: false, show_featured: false })
 
   await page.goto('/@carol/featured')
   // A hidden tab sends its visitor back to the profile.
   await expect(page).toHaveURL(/\/@carol$/)
   await expect(page.getByText('an ordinary post')).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Profile' })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Profile' }).getByRole('link')).toHaveText(['Posts', 'Replies'])
 })
 
 // The tab already open does what a timeline's does (`refresh.spec.ts`), and
 // goes no further up than the row of tabs.
 for (const { path, name, api } of [
-  { path: '/@carol', name: 'Activity', api: 'statuses' },
+  { path: '/@carol', name: 'Posts', api: 'statuses' },
+  { path: '/@carol/with_replies', name: 'Replies', api: 'statuses' },
   { path: '/@carol/media', name: 'Media', api: 'statuses' },
   { path: '/@carol/featured', name: 'Featured', api: 'endorsements' },
 ]) {

@@ -149,6 +149,26 @@ test('quoting a post opens the composer with the post in it', async ({ page }) =
   await expect(page.getByText('Quoting this post')).toBeVisible()
 })
 
+test('a quote can carry a photo', async ({ page }) => {
+  await signedIn(page)
+  const media = { ...image, id: 'm1', description: null }
+  await page.route('**/media/quoted.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" />' }))
+  await page.route('**/api/v2/media', (r) => r.fulfill({ json: media }))
+  await page.route('**/api/v1/media/m1', (r) => r.fulfill({ json: media }))
+  let posted: Record<string, unknown> | null = null
+  await page.route('**/api/v1/statuses', (r) => {
+    posted = r.request().postDataJSON() as Record<string, unknown>
+    return r.fulfill({ json: status('11', alice) })
+  })
+  await openPost(page, status('10', bob, { quote_approval: approval('automatic') }))
+  await page.getByRole('menuitem', { name: 'Quote' }).click()
+  await expect(page.getByRole('button', { name: 'Add media' })).toBeEnabled()
+  await page.locator('input[type=file]').setInputFiles({ name: 'm1.png', mimeType: 'image/png', buffer: Buffer.from('png') })
+  await expect(page.getByPlaceholder('Describe for the visually impaired')).toBeVisible()
+  await page.locator('.compose-panel').getByRole('button', { name: 'Quote', exact: true }).click()
+  await expect.poll(() => posted).toMatchObject({ quoted_status_id: '10', media_ids: ['m1'] })
+})
+
 const approval = (current_user: string, automatic = ['public'], manual: string[] = []) =>
   ({ automatic, manual, current_user })
 

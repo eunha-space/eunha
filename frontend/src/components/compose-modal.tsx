@@ -93,7 +93,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   const [quietQuote, setQuietQuote] = useState<ComposeOptions | null>(null)
   // A quote waiting on what to do with the reply being drafted.
   const [draftQuote, setDraftQuote] = useState<ComposeOptions | null>(null)
-  const draftInfo = useRef<DraftInfo>({ direct: false, poll: false, media: false })
+  const draftInfo = useRef<DraftInfo>({ direct: false, poll: false })
   const onDraftInfo = useCallback((info: DraftInfo) => {
     draftInfo.current = info
   }, [])
@@ -216,11 +216,9 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
         ? t({ id: 'quote_error.private_mentions', defaultMessage: 'Quoting is not allowed with direct mentions.' })
         : draftInfo.current.poll
           ? t({ id: 'quote_error.poll', defaultMessage: 'Quoting is not allowed with polls.' })
-          : draftInfo.current.media
-            ? t({ id: 'quote_error.upload', defaultMessage: 'Quoting is not allowed with media attachments.' })
-            : quoteOf
-              ? t({ id: 'quote_error.quote', defaultMessage: 'Only one quote at a time is allowed.' })
-              : null
+          : quoteOf
+            ? t({ id: 'quote_error.quote', defaultMessage: 'Only one quote at a time is allowed.' })
+            : null
       if (refusal) {
         toast.error(refusal)
         return

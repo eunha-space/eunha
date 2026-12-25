@@ -1,5 +1,6 @@
 {
   "account.block": "@{name} 차단",
+  "account.featured": "소개",
   "account.mute_boosts": "@{name}의 재게시 뮤트",
   "account.unmute_boosts": "@{name}의 재게시 뮤트 해제",
   "account.view_profile": "프로필 보기",
@@ -1249,6 +1250,7 @@
   "eunha.remove_follower.description": "이제 내 게시물이 상대방의 홈 타임라인에 뜨지 않습니다. 상대방은 다시 팔로우할 수 있고, 내가 팔로워를 승인하고 있다면 먼저 요청해야 합니다.",
   "eunha.remove_follower.done": "{name} 님을 팔로워에서 삭제했습니다.",
   "eunha.remove_follower.title": "{name} 님을 팔로워에서 삭제할까요?",
+  "eunha.reply_box.write": "답글 게시하기",
   "eunha.report_dialog.anything_else_optional": "더 알릴 것이 있나요? (선택)",
   "eunha.report_dialog.attachment_s": "첨부 {length}개",
   "eunha.report_dialog.breaks_a_server_rule": "서버 규칙 위반",

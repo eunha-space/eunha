@@ -69,7 +69,7 @@ import { TopBar } from '@/components/top-bar.tsx'
 import { ImageViewer } from '@/components/image-viewer.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import {
-  ActivitySwitches,
+  PostSwitches,
   FeaturedTagFilter,
   FeaturedPane,
   MediaGrid,
@@ -77,7 +77,7 @@ import {
   ProfileTabs,
   profileView,
   tabsFloor,
-  useActivityFilters,
+  usePostFilters,
   useFeatured,
   viewPath,
   type ProfileView,
@@ -1188,9 +1188,9 @@ const holdOlder = () => {}
 const newestFirst = (a: { id: string }, b: { id: string }) =>
   b.id.length - a.id.length || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
 
-// The activity tab: the featured hashtags to narrow it by, the pins, and the
+// The Posts and Replies tabs: the featured hashtags to narrow it by, the pins, and the
 // posts.
-function ActivityPane({
+function PostsPane({
   account,
   handle,
   token,
@@ -1220,12 +1220,12 @@ function ActivityPane({
   /** The read of the account's latest posts from its own server under way. */
   backfill: AsyncRefreshHeader | null
   onBackfill: Dispatch<SetStateAction<AsyncRefreshHeader | null>>
-  /** The boosts and replies switches, where the row of tabs has no room for them. */
+  /** The boosts switch, where the row of tabs has no room for them. */
   switches: ReactNode
 }) {
-  // Upstream's activity tab: `exclude_replies` and `exclude_reblogs` from the
-  // switches, and `tagged` from a featured hashtag. The other tabs page their
-  // own statuses.
+  // `exclude_replies` in Posts, `exclude_reblogs` from its switch and always in
+  // Replies, and `tagged` from a featured hashtag. The other tabs page their own
+  // statuses.
   //
   // How many pages wait for the account's own server to be read on from. One
   // left behind by a switch still counts, so only a feed that is itself
@@ -1406,10 +1406,7 @@ export default function Profile() {
   const { pathname } = useLocation()
   const onLinkClick = useContentLinks()
   const view = profileView(pathname)
-  // `/@acct/with_replies` is the activity tab with replies, whatever the
-  // switch says.
-  const repliesForced = /\/with_replies\/?$/.test(pathname)
-  const [filters, setFilters] = useActivityFilters()
+  const [filters, setFilters] = usePostFilters()
   const isMobile = useIsMobile()
   const [featuredTags, setFeaturedTags] = useState<mastodon.v1.FeaturedTag[]>([])
 
@@ -1478,7 +1475,7 @@ export default function Profile() {
     loadPinned()
   }, [loadPinned])
 
-  // Another profile starts collapsed again (`ActivityPane`).
+  // Another profile starts collapsed again (`PostsPane`).
   useEffect(() => setShowAllPinned(false), [account?.id])
 
   // Mastodon's profile page carries `<meta name="robots" content="noindex,
@@ -1736,36 +1733,35 @@ export default function Profile() {
   const views = account ? offeredViews(account) : []
   const tabsMark = useRef<HTMLDivElement>(null)
   const floor = useCallback(() => tabsFloor(tabsMark.current), [])
-  const switches = (forced: boolean) => (
-    <ActivitySwitches filters={filters} onChange={setFilters} repliesForced={forced} />
-  )
+  const switches = <PostSwitches filters={filters} onChange={setFilters} />
   // On a phone beside the tabs there is little room, in some languages none,
   // and the row has to be as tall for one tab as for another; so there the
-  // switches begin the tab's own page.
-  const switchesInPane = isMobile && views.length > 1
+  // switch begins the tab's own page.
   // A tab's page: the one on screen (`shown`), or one drawn beside it on its
   // way in, which is as its tab leads to it.
   const pane = (of: ProfileView, shown: boolean) => {
     if (!account) return null
     if (of === 'media') return <div className="pt-3"><MediaGrid account={account} token={token ?? undefined} /></div>
     if (of === 'featured') return <div className="pt-3"><FeaturedPane {...featured} isSelf={isSelf} /></div>
-    const forced = shown && repliesForced
+    // What a person says to others, with their own posts, as X has it. What
+    // heads the profile, and what they repost, is in Posts.
+    const replies = of === 'replies'
     return (
-      <ActivityPane
+      <PostsPane
         account={account}
         handle={handle}
         token={token}
-        replies={forced || filters.replies}
-        boosts={filters.boosts}
+        replies={replies}
+        boosts={!replies && filters.boosts}
         tagged={shown ? tagged : undefined}
-        featuredTags={featuredTags}
-        pinned={pinned}
+        featuredTags={replies ? [] : featuredTags}
+        pinned={replies ? null : pinned}
         onPinChange={loadPinned}
         showAllPinned={showAllPinned}
         onShowAllPinned={() => setShowAllPinned(true)}
         backfill={backfill}
         onBackfill={setBackfill}
-        switches={switchesInPane && switches(forced)}
+        switches={isMobile && !replies && switches}
       />
     )
   }
@@ -2094,7 +2090,7 @@ export default function Profile() {
             account={account}
             base={base}
             mark={tabsMark}
-            actions={view === 'activity' && !switchesInPane && switches(repliesForced)}
+            actions={view === 'posts' && !isMobile && switches}
           />
           {/* Keyed, so that a tab does not start from the last one's posts.
               The row on iPhone and iPad does so itself. */}

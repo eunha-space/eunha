@@ -3760,7 +3760,7 @@ has changed. Going there takes the last one's place in the history, as a click o
 a tab does. A swipe that starts at the screen's side, inside a dialog, menu \
 or field, or over something that scrolls sideways is left alone.
 
-A profile's Activity, Media and Featured tabs do the same. Their row stays \
+A profile's Posts, Replies, Media and Featured tabs do the same. Their row stays \
 under the page's header as the page scrolls, at any width, and going from one \
 tab to another, by a swipe or a click, takes it up where it was left. All and \
 Mentions on Notifications do so too."""
@@ -4174,5 +4174,36 @@ why = """
 On an ordinary picture the button covers part of it to offer something nobody \
 coming from X looks for."""
 evidence = "frontend/e2e/reading-preferences.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "profile-tabs-as-on-x"
+kind = "behaviour"
+summary = "A profile's tabs are Posts, Replies, Media and Featured"
+mastodon = """
+The tabs are Activity, Media and Featured. Activity has a menu that shows \
+replies and boosts, and `/@user/with_replies` opens it with replies."""
+eunha = """
+Posts leaves replies out and has a switch for boosts. `/@user/with_replies` is \
+a tab of its own, Replies, with posts and replies and without boosts. The \
+Media and Featured tabs are still there only where the account shows them."""
+why = """
+X's profiles have Posts and Replies side by side, and a tab is found where a \
+switch is not."""
+evidence = "frontend/e2e/profile-tabs.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "quotes-with-media"
+kind = "addition"
+summary = "A quote can have photos and videos of its own in the web client"
+mastodon = """
+The web client refuses media on a quote (`quote_error.upload`), though the \
+server accepts it and the web client shows such a post."""
+eunha = "The web client's composer takes media on a quote. A poll still cannot join one."
+why = "X's quotes carry media, and nothing in how a post is sent or shown stands in the way."
+evidence = "frontend/e2e/quotes.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"

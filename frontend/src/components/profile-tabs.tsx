@@ -43,25 +43,27 @@ function preferences(account: mastodon.v1.Account): Required<ProfilePreferences>
   }
 }
 
-export type ProfileView = 'activity' | 'media' | 'featured'
+export type ProfileView = 'posts' | 'replies' | 'media' | 'featured'
 
-// Mastodon's profile routes: `/@acct`, `/@acct/with_replies` and
-// `/@acct/tagged/:tag` are the activity tab, `/@acct/media` and
-// `/@acct/featured` the other two.
+// Mastodon's profile routes, under X's tabs: `/@acct` and `/@acct/tagged/:tag`
+// are Posts, and `/@acct/with_replies`, `/@acct/media` and `/@acct/featured`
+// the others.
 export function profileView(pathname: string): ProfileView {
+  if (/\/with_replies\/?$/.test(pathname)) return 'replies'
   if (/\/media\/?$/.test(pathname)) return 'media'
   if (/\/featured\/?$/.test(pathname)) return 'featured'
-  return 'activity'
+  return 'posts'
 }
 
 /**
- * Whether an account offers each tab. An account that hides both its media
- * and its featured tabs gets no tab bar at all, as `AccountTabs` draws none.
+ * Whether an account offers each tab. One may hide its media and its featured
+ * tabs; Posts and Replies are always there.
  */
 export function offeredViews(account: mastodon.v1.Account): ProfileView[] {
   const { showMedia, showFeatured } = preferences(account)
   return [
-    'activity',
+    'posts',
+    'replies',
     ...(showMedia ? (['media'] as const) : []),
     ...(showFeatured ? (['featured'] as const) : []),
   ]
@@ -71,7 +73,8 @@ export function offeredViews(account: mastodon.v1.Account): ProfileView[] {
  * The path of each tab the account offers, in order. `base` is the profile's
  * own, as the address has it: another spelling would be another page.
  */
-export const viewPath = (base: string, view: ProfileView) => (view === 'activity' ? base : `${base}/${view}`)
+export const viewPath = (base: string, view: ProfileView) =>
+  view === 'posts' ? base : `${base}/${view === 'replies' ? 'with_replies' : view}`
 
 /**
  * How far down the page the row of tabs, `mark` right above it, comes to stay
@@ -84,7 +87,7 @@ export function tabsFloor(mark: HTMLElement | null): number {
 }
 
 /**
- * `AccountTabs`: Activity, and Media and Featured where the account shows
+ * `AccountTabs`, as X names them: Posts and Replies, and Media and Featured where the account shows
  * them, on one row with what the shown tab offers (`actions`) at its end.
  *
  * They go from one to another as the timelines' do (`TimelineTabs`): each is
@@ -113,14 +116,15 @@ export function ProfileTabs({
   const current = profileView(pathname)
   const nav = useSwitchMotion(views.map((view) => viewPath(base, view)), viewPath(base, current))
   const labels: Record<ProfileView, string> = {
-    activity: t({ id: 'account.activity', defaultMessage: 'Activity' }),
+    posts: t({ id: 'account.posts', defaultMessage: 'Posts' }),
+    replies: t({ id: 'eunha.profile_tabs.replies', defaultMessage: 'Replies' }),
     media: t({ id: 'account.media', defaultMessage: 'Media' }),
     featured: t({ id: 'account.featured', defaultMessage: 'Featured' }),
   }
   const go = (event: MouseEvent, view: ProfileView) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     const to = viewPath(base, view)
-    // From a hashtag or `with_replies`, Activity goes to the profile's own.
+    // From a hashtag, Posts goes to the profile's own.
     if (view === current && to !== pathname) return
     event.preventDefault()
     if (view === current) {
@@ -133,70 +137,62 @@ export function ProfileTabs({
     <>
       <div ref={mark} className="pt-4" />
       <div
-        className={cn(
-          'frame-bleed flex min-h-11 flex-wrap items-center justify-between gap-x-6 border-b px-3',
-          views.length > 1 && 'profile-tabs',
-        )}
+        className="profile-tabs frame-bleed flex min-h-11 flex-wrap items-center justify-between gap-x-6 border-b px-3"
       >
-        {/* A lone Activity tab is no choice: the row keeps only its line. */}
-        {views.length > 1 ? (
-          <nav
-            ref={nav}
-            data-slot="timeline-tabs"
-            className="flex gap-5"
-            aria-label={t({ id: 'eunha.profile_tabs.profile', defaultMessage: 'Profile' })}
-          >
-            {views.map((view) => (
-              <Link
-                key={view}
-                to={viewPath(base, view)}
-                replace
-                onClick={(event) => go(event, view)}
-                className={cn(
-                  'hover:text-foreground text-sm font-medium no-underline',
-                  current === view ? 'text-foreground' : 'text-muted-foreground',
+        <nav
+          ref={nav}
+          data-slot="timeline-tabs"
+          className="flex gap-5"
+          aria-label={t({ id: 'eunha.profile_tabs.profile', defaultMessage: 'Profile' })}
+        >
+          {views.map((view) => (
+            <Link
+              key={view}
+              to={viewPath(base, view)}
+              replace
+              onClick={(event) => go(event, view)}
+              className={cn(
+                'hover:text-foreground text-sm font-medium no-underline',
+                current === view ? 'text-foreground' : 'text-muted-foreground',
+              )}
+              aria-current={current === view ? 'page' : undefined}
+            >
+              <span data-slot="timeline-label" className="relative -mb-px block px-1 pt-3 pb-3.5">
+                {labels[view]}
+                {current === view && (
+                  <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 h-0.5" />
                 )}
-                aria-current={current === view ? 'page' : undefined}
-              >
-                <span data-slot="timeline-label" className="relative -mb-px block px-1 pt-3 pb-3.5">
-                  {labels[view]}
-                  {current === view && (
-                    <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 h-0.5" />
-                  )}
-                </span>
-              </Link>
-            ))}
-          </nav>
-        ) : (
-          <span />
-        )}
+              </span>
+            </Link>
+          ))}
+        </nav>
         {actions}
       </div>
     </>
   )
 }
 
-// The activity tab's filters, kept per browser as Mastodon keeps them
-// (`account-filters` in local storage): boosts shown, replies hidden.
+// The Posts tab's filter, kept per browser as Mastodon keeps its own
+// (`account-filters` in local storage): boosts are shown unless turned off.
+// Replies have a tab instead.
 const FILTERS_KEY = 'eunha:account-filters'
 
-export interface ActivityFilters {
+export interface PostFilters {
   boosts: boolean
-  replies: boolean
 }
 
-function readFilters(): ActivityFilters {
+function readFilters(): PostFilters {
   try {
-    const saved = JSON.parse(localStorage.getItem(FILTERS_KEY) ?? '{}') as Partial<ActivityFilters>
-    return { boosts: saved.boosts ?? true, replies: saved.replies ?? false }
+    const saved = JSON.parse(localStorage.getItem(FILTERS_KEY) ?? '{}') as Partial<PostFilters>
+    return { boosts: saved.boosts ?? true }
   } catch {
-    return { boosts: true, replies: false }
+    return { boosts: true }
   }
 }
 
-export function useActivityFilters(): [ActivityFilters, (next: ActivityFilters) => void] {
+export function usePostFilters(): [PostFilters, (next: PostFilters) => void] {
   const [filters, setFilters] = useState(readFilters)
-  const update = (next: ActivityFilters) => {
+  const update = (next: PostFilters) => {
     setFilters(next)
     try {
       localStorage.setItem(FILTERS_KEY, JSON.stringify(next))
@@ -207,15 +203,13 @@ export function useActivityFilters(): [ActivityFilters, (next: ActivityFilters) 
   return [filters, update]
 }
 
-/** The activity tab's boosts and replies switches, for the end of the tab row. */
-export function ActivitySwitches({
+/** The Posts tab's switch for boosts, for the end of the tab row. */
+export function PostSwitches({
   filters,
   onChange,
-  repliesForced,
 }: {
-  filters: ActivityFilters
-  onChange: (next: ActivityFilters) => void
-  repliesForced: boolean
+  filters: PostFilters
+  onChange: (next: PostFilters) => void
 }) {
   return (
     <div className="flex items-center gap-4 py-2">
@@ -223,18 +217,9 @@ export function ActivitySwitches({
         <Switch
           size="sm"
           checked={filters.boosts}
-          onCheckedChange={(boosts) => onChange({ ...filters, boosts })}
+          onCheckedChange={(boosts) => onChange({ boosts })}
         />
         {t({ id: 'notifications.filter.boosts', defaultMessage: 'Reposts' })}
-      </Label>
-      <Label className="text-muted-foreground text-[13px] font-normal">
-        <Switch
-          size="sm"
-          checked={repliesForced || filters.replies}
-          disabled={repliesForced}
-          onCheckedChange={(replies) => onChange({ ...filters, replies })}
-        />
-        {t({ id: 'eunha.profile_tabs.replies', defaultMessage: 'Replies' })}
       </Label>
     </div>
   )
@@ -253,7 +238,7 @@ function postDay(day: string): string {
 }
 
 /**
- * The featured hashtags to narrow the activity tab by: one row under the tabs
+ * The featured hashtags to narrow the Posts tab by: one row under the tabs
  * that scrolls sideways rather than wrapping, led by **All posts**, and when a
  * hashtag is picked, a heading that says so and how much it holds.
  */

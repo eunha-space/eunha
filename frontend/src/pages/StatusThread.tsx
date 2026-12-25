@@ -15,6 +15,7 @@ import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { AnimateEmoji, EmojiText, type EmojiList } from '@/components/emoji.tsx'
+import { ReplyBox } from '@/components/reply-box.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -498,6 +499,7 @@ export default function StatusThread() {
                 text and the full date under it. */}
             {status && render(status, true)}
           </div>
+          {status && token && <ReplyBox key={status.id} status={status} token={token} onPosted={load} />}
           {/* Replies come in runs: a reply to the post just above it joins
               that post's run, with a line between them and no rule. */}
           {replyRuns(context?.descendants ?? []).map((run) => (

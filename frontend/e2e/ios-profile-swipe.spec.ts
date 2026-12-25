@@ -20,7 +20,7 @@ const post = (id: string, text: string, media: unknown[] = []) => ({
 })
 
 async function open(page: Page, path = '/@carol') {
-  const loads = { activity: 0, media: 0, featured: 0 }
+  const loads = { posts: 0, replies: 0, media: 0, featured: 0 }
   await page.route('**/api/**', (r) => r.fulfill({ json: [] }))
   await page.route('**/api/v2/instance', (r) => r.fulfill({ json: { domain: 'example.invalid', title: 'Example', registrations: { enabled: false } } }))
   await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: carol }))
@@ -38,7 +38,11 @@ async function open(page: Page, path = '/@carol') {
         { id: `m${i}`, type: 'image', url: '/missing.png', preview_url: '/missing.png', description: `photo ${i}.`, blurhash: null, meta: null },
       ])) })
     }
-    loads.activity++
+    if (params.get('exclude_replies') === 'false') {
+      loads.replies++
+      return r.fulfill({ json: Array.from({ length: 30 }, (_, i) => post(String(800 - i), `reply ${i}.`)) })
+    }
+    loads.posts++
     return r.fulfill({ json: Array.from({ length: 30 }, (_, i) => post(String(1000 - i), `post ${i}.`)) })
   })
   await page.goto(path)
@@ -72,24 +76,29 @@ test.describe('on an iPhone', () => {
   test('the row goes from one tab to another, and what is over the tabs stays', async ({ page }) => {
     const loads = await open(page)
     await expect(page.getByText('post 0.')).toBeVisible()
-    expect(loads).toEqual({ activity: 1, media: 0, featured: 0 })
+    expect(loads).toEqual({ posts: 1, replies: 0, media: 0, featured: 0 })
     const entries = await page.evaluate(() => history.length)
     await row(page).evaluate((el) => { (el as unknown as { same: boolean }).same = true })
     await down(page, 100)
     const top = await tabsTop(page)
 
     await slide(page, 1)
+    await expect(page).toHaveURL(/\/@carol\/with_replies$/)
+    await on(page, 'Replies')
+    await expect(page.getByText('reply 0.')).toBeInViewport()
+    expect([await y(page), await tabsTop(page)]).toEqual([100, top])
+    await slide(page, 2)
     await expect(page).toHaveURL(/\/@carol\/media$/)
     await on(page, 'Media')
     await expect(page.getByRole('img', { name: 'photo 0.' })).toBeInViewport()
     expect([await y(page), await tabsTop(page)]).toEqual([100, top])
-    await slide(page, 2)
+    await slide(page, 3)
     await expect(page).toHaveURL(/\/@carol\/featured$/)
     await on(page, 'Featured')
     await expect(page.getByRole('link', { name: /Dave/ })).toBeInViewport()
     expect([await y(page), await tabsTop(page)]).toEqual([100, top])
-    expect(await place(page)).toBe(2)
-    await slide(page, 1)
+    expect(await place(page)).toBe(3)
+    await slide(page, 2)
     await on(page, 'Media')
 
     // One row, one history entry, and nothing asked for twice on the way in.
@@ -108,22 +117,27 @@ test.describe('on an iPhone', () => {
     const top = await tabsTop(page)
 
     await slide(page, 1)
+    await on(page, 'Replies')
+    expect([await y(page), await tabsTop(page)]).toEqual([at, top])
+    await slide(page, 2)
     await on(page, 'Media')
     expect([await y(page), await tabsTop(page)]).toEqual([at, top])
     await expect(page.getByRole('img', { name: 'photo 0.' })).toBeInViewport()
     await down(page, at + 300)
     // Featured is short, and still holds the tabs where they are.
-    await slide(page, 2)
+    await slide(page, 3)
     await on(page, 'Featured')
     expect([await y(page), await tabsTop(page)]).toEqual([at, top])
-    await slide(page, 1)
+    await slide(page, 2)
     await on(page, 'Media')
     await expect.poll(() => y(page)).toBe(at + 300)
+    await slide(page, 1)
+    await on(page, 'Replies')
     await slide(page, 0)
-    await on(page, 'Activity')
+    await on(page, 'Posts')
     await expect.poll(() => y(page)).toBe(at + 900)
     expect(await tabsTop(page)).toBe(top)
-    expect(loads.activity).toBe(1)
+    expect(loads.posts).toBe(1)
   })
 })
 
@@ -148,20 +162,20 @@ test.describe('on another phone', () => {
     await expect(page.getByText('post 0.')).toBeVisible()
     await drag(page, [350, 200], [60, 203])
     await page.waitForTimeout(400)
-    await on(page, 'Activity')
+    await on(page, 'Posts')
 
     const at = await floor(page)
     await down(page, at + 900)
     const top = await tabsTop(page)
     await drag(page, [350, 500], [60, 503], async () => {
-      await expect(page.locator('.timeline-peek').getByRole('img', { name: 'photo 0.' })).toBeInViewport()
+      await expect(page.locator('.timeline-peek').getByText('reply 0.')).toBeInViewport()
       expect(await tabsTop(page)).toBe(top)
     })
-    await expect(page).toHaveURL(/\/media$/)
-    await on(page, 'Media')
+    await expect(page).toHaveURL(/\/with_replies$/)
+    await on(page, 'Replies')
     expect([await y(page), await tabsTop(page)]).toEqual([at, top])
     await drag(page, [60, 500], [350, 503])
-    await on(page, 'Activity')
+    await on(page, 'Posts')
     await expect.poll(() => y(page)).toBe(at + 900)
   })
 })
@@ -191,8 +205,8 @@ test('a click on a tab takes it up where it was left', async ({ page }) => {
   await on(page, 'Media')
   await expect(page.getByRole('img', { name: 'photo 0.' })).toBeInViewport()
   expect(await y(page)).toBe(at)
-  await click('Activity')
-  await on(page, 'Activity')
+  await click('Posts')
+  await on(page, 'Posts')
   await expect.poll(() => y(page)).toBe(at + 900)
   expect(await page.evaluate(() => history.length)).toBe(entries)
 })

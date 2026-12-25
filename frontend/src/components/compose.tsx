@@ -127,7 +127,6 @@ function morePrivate(
 export interface DraftInfo {
   direct: boolean
   poll: boolean
-  media: boolean
 }
 
 export function Compose({
@@ -322,8 +321,8 @@ export function Compose({
   }, [quoteOf?.id])
 
   useEffect(() => {
-    onDraftInfo?.({ direct: visibility === 'direct', poll: !!poll, media: attachments.length > 0 || uploading })
-  }, [onDraftInfo, visibility, poll, attachments.length, uploading])
+    onDraftInfo?.({ direct: visibility === 'direct', poll: !!poll })
+  }, [onDraftInfo, visibility, poll])
 
   const label = scheduledAt ? t({ id: 'eunha.compose.schedule', defaultMessage: 'Schedule' }) : replyTo ? t({ id: 'status.reply', defaultMessage: 'Reply' }) : isMessage ? t({ id: 'compose.message.publish', defaultMessage: 'Send' }) : quoteOf ? t({ id: 'status.quote', defaultMessage: 'Quote' }) : t({ id: 'compose.publish', defaultMessage: 'Post' })
 
@@ -378,7 +377,7 @@ export function Compose({
   const onFiles = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
     e.target.value = ''
-    if (files.length === 0 || poll || quoteOf) return
+    if (files.length === 0 || poll) return
     setUploading(true)
     setError(null)
     try {
@@ -871,7 +870,7 @@ export function Compose({
               variant="ghost"
               size="icon"
               aria-label={t({ id: 'eunha.compose.add_media', defaultMessage: 'Add media' })}
-              disabled={uploading || !!poll || !!quoteOf || attachments.length >= MAX_ATTACHMENTS}
+              disabled={uploading || !!poll || attachments.length >= MAX_ATTACHMENTS}
               onClick={() => fileRef.current?.click()}
             >
               <Paperclip />
