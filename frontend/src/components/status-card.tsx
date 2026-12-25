@@ -24,7 +24,6 @@ import {
   Share,
   MessageCircle,
   Trash2,
-  Languages,
   VolumeX,
 } from 'lucide-react'
 
@@ -1152,22 +1151,16 @@ export function StatusCard({
                       html={content}
                       emojis={status.emojis} mentions={status.mentions} tags={status.tags}
                     />
+                    {/* As on X: a line of text under the post offers the
+                        translation, and once it is there says what it is from,
+                        beside the way back. */}
                     {canTranslate && (
-                      <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
-                        <Button
-                          variant="link"
-                          size="sm"
-                          className="h-auto gap-1 p-0 text-xs"
-                          disabled={translating}
-                          onClick={toggleTranslation}
-                        >
-                          <Languages className="size-3.5" />
-                          {translating
-                            ? t({ id: 'eunha.status_card.translating', defaultMessage: 'Translating…' })
-                            : showTranslation
-                              ? t({ id: 'status.show_original', defaultMessage: 'Show original' })
-                              : t({ id: 'status.translate', defaultMessage: 'Translate' })}
-                        </Button>
+                      <div
+                        className={cn(
+                          'text-muted-foreground flex flex-wrap items-center gap-x-2',
+                          detailed ? 'text-sm' : 'text-xs',
+                        )}
+                      >
                         {shown && (
                           <span>
                             {shown.provider
@@ -1181,6 +1174,20 @@ export function StatusCard({
                                 )}
                           </span>
                         )}
+                        <Button
+                          variant="link"
+                          size="sm"
+                          className="h-auto p-0 text-[length:inherit] font-normal"
+                          disabled={translating}
+                          aria-busy={translating}
+                          onClick={toggleTranslation}
+                        >
+                          {translating
+                            ? t({ id: 'eunha.status_card.translating', defaultMessage: 'Translating…' })
+                            : showTranslation
+                              ? t({ id: 'status.show_original', defaultMessage: 'Show original' })
+                              : t({ id: 'eunha.status_card.translate_post', defaultMessage: 'Translate post' })}
+                        </Button>
                       </div>
                     )}
                     {mediaAttachments.length > 0 && (

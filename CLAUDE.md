@@ -104,7 +104,7 @@ Running an instance:
  -  *docs/operating/single-sign-on.md*: OpenID Connect sign-in
     (`[instance.oidc]`, Mastodon's `OIDC_*`), the accounts it makes and
     links, and renames by `username_claim`.
- -  *docs/operating/translation.md*: DeepL and LibreTranslate, and what
+ -  *docs/operating/translation.md*: DeepL, LibreTranslate and Claude, and what
     `POST /api/v1/statuses/:id/translate` translates.
  -  *docs/operating/update-notices.md*: the optional update check.
  -  *docs/operating/self-destruct.md*: `eunha self-destruct` and the

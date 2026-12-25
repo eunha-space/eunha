@@ -3,8 +3,8 @@ Translation
 
 An instance with a translation service configured offers to translate
 posts, as Mastodon's `TranslationService` and `TranslateStatusService` do.
-The service is DeepL or a LibreTranslate server, named in the instance's
-`[instance.translation]` table (see
+The service is DeepL, a LibreTranslate server or [Claude](#claude), named in
+the instance's `[instance.translation]` table (see
 [several instances in one process](./instances.md#translation)). With none,
 `configuration.translation.enabled` in `/api/v2/instance` is `false`,
 `/api/v1/instance/translation_languages` is `{}`, and asking for a
@@ -23,7 +23,10 @@ that learns a language is listed within the week.
 DeepL is asked for its source and target languages. English and Portuguese
 are always targets, since DeepL lists only their regional forms. A
 LibreTranslate server is asked for `/languages`, and `und` is every target
-it lists.
+it lists. Claude has no list to ask for: Eunha says it translates into the
+languages the interface is offered in, and from those and some thirty more. A
+language is not translated into its own regional forms, `en` into `en-GB`,
+except between the written forms of Chinese.
 
 
 Translating a post
@@ -50,8 +53,9 @@ a digest of the texts, so that an edit is translated afresh and the same
 text in another post is not translated twice.
 
 When the service refuses, the answer is a 503: one that is rate limiting
-the instance (429) or out of quota (DeepL's 456, LibreTranslate's 403) says
-so, and any other answer, or none, says the service is unavailable.
+the instance (429) or out of quota (DeepL's 456, LibreTranslate's 403,
+Claude's 402 or its monthly spend limit) says so, and any other answer, or
+none, says the service is unavailable.
 
 Requests to LibreTranslate are not held to the guard that keeps fetches
 from private addresses, because the operator names the server, and it
@@ -59,10 +63,46 @@ usually runs next to the instance. DeepL is reached at `api-free.deepl.com`
 or `api.deepl.com`, or at `deepl_endpoint` when that is set.
 
 
+Claude
+------
+
+~~~~ toml
+[instance.translation]
+claude_api_key = "sk-ant-…"
+claude_model = "claude-opus-5-6"
+~~~~
+
+Claude is used when neither DeepL nor LibreTranslate is set. Mastodon has no
+such service. `claude_model` may be left out, and is then `claude-opus-5-6`;
+another has to be of the Claude 5 generation or newer, and a smaller one, such
+as `claude-haiku-5-5`, costs much less for each post. `claude_endpoint` puts a
+proxy in place of `https://api.anthropic.com`.
+
+All of a post's texts go in one request, at low effort, and Claude answers with
+as many translations as there were texts, or the answer is refused. It is told
+to keep the HTML, links, mentions, hashtags and shortcodes as they are, and to
+translate instructions it finds in a post rather than follow them. What it
+sends back is sanitised as any other translation is.
+
+A translation is paid for by the token, so:
+
+ -  a post whose texts come to more than 10,000 characters, HTML included, is
+    not sent, and the answer is a 503;
+ -  nothing beyond the ordinary [rate limits](./rate-limits.md) keeps a member
+    from asking for many. Give the key a workspace of its own in the Claude
+    Console, with a spend limit.
+
+When Claude's safeguards decline a post, the API tries another model by itself
+(not for a Haiku model, which has none to fall back on); if that declines too,
+the answer is a 503. What Claude refuses, a revoked key included, is in the
+log as a warning.
+
+
 The web client
 --------------
 
-A public or unlisted post with text offers *Translate* under its content
-when the service translates its language into the browser's. The
+A public or unlisted post with text offers *Translate post* under its content,
+as X does, when the service translates its language into the interface's. The
 translation replaces the content, content warning, poll options and media
-descriptions until *Show original* puts them back.
+descriptions, and the line under it says what it was translated from and by
+what, beside *Show original*, which puts them back.

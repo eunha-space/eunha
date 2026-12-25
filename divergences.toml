@@ -4207,3 +4207,35 @@ why = "X's quotes carry media, and nothing in how a post is sent or shown stands
 evidence = "frontend/e2e/quotes.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "translation-by-claude"
+kind = "addition"
+summary = "Posts can be translated by Claude"
+mastodon = "Translates posts with DeepL or a LibreTranslate server."
+eunha = """
+Takes `claude_api_key`, `claude_model` and `claude_endpoint` under \
+`[instance.translation]` too, and translates with Claude when neither DeepL \
+nor LibreTranslate is set. The API answers as it does for the others, with \
+`provider` as `Claude`."""
+why = """
+It translates more languages than DeepL, and a post's texts with regard to \
+each other, for an operator who already pays for it."""
+evidence = "tests/integration/c2s/translations.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "translate-control-as-on-x"
+kind = "behaviour"
+summary = "A post's translation is offered as X offers it"
+mastodon = """
+A *Translate* button under the post, and once translated *Show original* with \
+what it was translated from and by at the other end of the line."""
+eunha = """
+*Translate post* as a line of text under the post, and once translated \
+*Translated from …* with *Show original* right after it."""
+why = "The web client follows X where a post is read, and this is part of reading one."
+evidence = "frontend/e2e/translate.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"

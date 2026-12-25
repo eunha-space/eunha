@@ -1,6 +1,6 @@
 //! Translation: `POST /api/v1/statuses/:id/translate`,
 //! `/api/v1/instance/translation_languages` and `configuration.translation`,
-//! against fake LibreTranslate and DeepL servers.
+//! against fake LibreTranslate, DeepL and Claude servers.
 
 use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -566,4 +566,190 @@ async fn custom_emoji_shortcodes_are_kept_from_the_service() {
     let body: Value = resp.json().await.unwrap();
     // The span goes again once the service is done with it.
     assert_eq!(body["content"], "[de] <p>Hi :blobcat: there</p>");
+}
+
+/// A Claude API that "translates" by prefixing `[target]`, and says every post
+/// is French.
+async fn claude_context(label: &str, model: Option<&str>) -> (TestContext, Arc<Fake>) {
+    let fake = Arc::new(Fake::default());
+    async fn messages(
+        State(fake): State<Arc<Fake>>,
+        headers: HeaderMap,
+        Json(body): Json<Value>,
+    ) -> Response {
+        fake.translate_calls.fetch_add(1, Ordering::SeqCst);
+        *fake.last_auth.lock().unwrap() = headers
+            .get("authorization")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+        *fake.last_request.lock().unwrap() = body.clone();
+        let status = fake.translate_status.load(Ordering::SeqCst);
+        if status >= 400 {
+            let error = json!({"type": "error", "error": {"type": "error", "message": "nope"}});
+            // The SDK would otherwise wait and ask again.
+            return (
+                AxumStatus::from_u16(status).unwrap(),
+                [("x-should-retry", "false")],
+                Json(error),
+            )
+                .into_response();
+        }
+        let content = &body["messages"][0]["content"];
+        let asked = content
+            .as_str()
+            .or_else(|| content[0]["text"].as_str())
+            .unwrap();
+        let asked: Value = serde_json::from_str(asked).unwrap();
+        let target = asked["target_language"].as_str().unwrap();
+        let mut translations: Vec<String> = asked["texts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|text| format!("[{target}] {}", text.as_str().unwrap()))
+            .collect();
+        // 1 leaves a text out, 2 declines.
+        if status == 1 {
+            translations.pop();
+        }
+        let reply = json!({"detected_source_language": "fr", "translations": translations});
+        Json(json!({
+            "id": "msg_1",
+            "type": "message",
+            "role": "assistant",
+            "model": body["model"],
+            "content": if status == 2 {
+                json!([])
+            } else {
+                json!([{"type": "text", "text": reply.to_string()}])
+            },
+            "stop_reason": if status == 2 { "refusal" } else { "end_turn" },
+            "stop_sequence": null,
+            "usage": {"input_tokens": 1, "output_tokens": 1},
+        }))
+        .into_response()
+    }
+    let router = Router::new()
+        .route("/v1/messages", routing::post(messages))
+        .with_state(fake.clone());
+    let endpoint = spawn(router).await;
+    let model = model.map(str::to_string);
+    let ctx = TestContext::with_instance_config(label, move |instance| {
+        instance.translation.claude_api_key = Some("claude-key".into());
+        instance.translation.claude_endpoint = Some(endpoint);
+        instance.translation.claude_model = model;
+    })
+    .await;
+    (ctx, fake)
+}
+
+#[tokio::test]
+async fn claude_translates_every_text_and_caches() {
+    let (ctx, fake) = claude_context("translate-claude", None).await;
+    let instance: Value = ctx
+        .api
+        .get("/api/v2/instance", None)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(instance["configuration"]["translation"]["enabled"], true);
+    let languages: Value = ctx
+        .api
+        .get("/api/v1/instance/translation_languages", None)
+        .await
+        .json()
+        .await
+        .unwrap();
+    let from_english = languages["en"].as_array().unwrap();
+    assert!(from_english.contains(&json!("ko")));
+    assert!(!from_english.contains(&json!("en-GB")));
+    assert!(languages["und"].as_array().unwrap().contains(&json!("en")));
+
+    let status = post(
+        &ctx,
+        json!({
+            "status": "Which do you prefer?",
+            "spoiler_text": "Pets <3",
+            "language": "en",
+            "poll": {"options": ["Cats", "Dogs"], "expires_in": 86400},
+        }),
+    )
+    .await;
+    let id = status["id"].as_str().unwrap();
+    let resp = translate(&ctx, id, "ko").await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["language"], "ko");
+    assert_eq!(body["provider"], "Claude");
+    // The post says what it is in, whatever Claude makes of it.
+    assert_eq!(body["detected_source_language"], "en");
+    assert_eq!(body["content"], "[ko] <p>Which do you prefer?</p>");
+    assert_eq!(body["spoiler_text"], "[ko] Pets <3");
+    assert_eq!(
+        body["poll"]["options"],
+        json!([{"title": "[ko] Cats"}, {"title": "[ko] Dogs"}])
+    );
+
+    assert_eq!(
+        fake.last_auth.lock().unwrap().as_deref(),
+        Some("Bearer claude-key")
+    );
+    let request = fake.last_request.lock().unwrap().clone();
+    assert_eq!(request["model"], "claude-opus-5-6");
+    assert_eq!(request["output_config"]["effort"], "low");
+    assert_eq!(request["output_config"]["format"]["type"], "json_schema");
+    assert_eq!(request["fallbacks"], "default");
+
+    let again: Value = translate(&ctx, id, "ko").await.json().await.unwrap();
+    assert_eq!(again, body);
+    assert_eq!(fake.translate_calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn claude_failures_are_service_unavailable() {
+    let (ctx, fake) = claude_context("translate-claude-errors", Some("claude-haiku-5-5")).await;
+    let status = post(&ctx, json!({"status": "Hello", "language": "en"})).await;
+    let id = status["id"].as_str().unwrap();
+    for (code, message) in [
+        (
+            429,
+            "There have been too many requests to the translation service recently.",
+        ),
+        (
+            402,
+            "The server-wide usage quota for the translation service has been exceeded.",
+        ),
+        (401, "Service Unavailable"),
+        // A text left out, and a post declined.
+        (1, "Service Unavailable"),
+        (2, "Service Unavailable"),
+    ] {
+        fake.translate_status.store(code, Ordering::SeqCst);
+        let resp = translate(&ctx, id, "de").await;
+        assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE, "for {code}");
+        assert_eq!(
+            resp.json::<Value>().await.unwrap(),
+            json!({"error": message}),
+            "for {code}"
+        );
+    }
+    let request = fake.last_request.lock().unwrap().clone();
+    assert_eq!(request["model"], "claude-haiku-5-5");
+    assert!(request.get("fallbacks").is_none());
+
+    // None of that was kept.
+    fake.translate_status.store(0, Ordering::SeqCst);
+    assert_eq!(translate(&ctx, id, "de").await.status(), StatusCode::OK);
+
+    // One too long to pay for is not sent.
+    let calls = fake.translate_calls.load(Ordering::SeqCst);
+    sqlx::query("UPDATE statuses SET text = $1 WHERE id = $2")
+        .bind("long ".repeat(2_500))
+        .bind(id.parse::<i64>().unwrap())
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    let resp = translate(&ctx, id, "de").await;
+    assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(fake.translate_calls.load(Ordering::SeqCst), calls);
 }

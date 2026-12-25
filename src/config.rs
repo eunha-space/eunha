@@ -746,8 +746,9 @@ pub struct HostingProvider {
     pub url: Option<String>,
 }
 
-/// Mastodon's `config/translation.yml`. DeepL wins when both are set, as
-/// `TranslationService.configured` picks it first.
+/// Mastodon's `config/translation.yml`, and Claude, which Mastodon does not
+/// have. DeepL wins when several are set, as `TranslationService.configured`
+/// picks it first, then LibreTranslate.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct TranslationConfig {
     /// `DEEPL_API_KEY`.
@@ -767,6 +768,17 @@ pub struct TranslationConfig {
     /// `LIBRE_TRANSLATE_API_KEY`.
     #[serde(default)]
     pub libre_translate_api_key: Option<String>,
+    /// A Claude API key. Mastodon has no such service.
+    #[serde(default)]
+    pub claude_api_key: Option<String>,
+    /// The Claude model that translates, of the Claude 5 generation or newer;
+    /// `claude-opus-5-6` unless set.
+    #[serde(default)]
+    pub claude_model: Option<String>,
+    /// Where the Claude API is, in place of `https://api.anthropic.com`: for a
+    /// proxy in front of it.
+    #[serde(default)]
+    pub claude_endpoint: Option<String>,
 }
 
 /// Mastodon's `ES_ENABLED`, `ES_HOST`, `ES_PORT`, `ES_USER`, `ES_PASS`,

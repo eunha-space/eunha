@@ -1,0 +1,64 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const person = (id: string, name: string) => ({
+  id, username: name.toLowerCase(), acct: name.toLowerCase(), display_name: name, note: '', url: `https://example.invalid/@${name.toLowerCase()}`,
+  avatar: '', avatar_static: '', header: '', header_static: '', emojis: [], fields: [],
+  followers_count: 1, following_count: 0, statuses_count: 1, created_at: '2026-01-01T00:00:00Z',
+  locked: false, bot: false, group: false,
+})
+const alice = person('1', 'Alice')
+const post = (id: string, language: string, text: string) => ({
+  id, uri: `https://example.invalid/${id}`, url: `https://example.invalid/@bob/${id}`, created_at: '2026-01-01T00:00:00Z',
+  account: person('2', 'Bob'), content: `<p>${text}</p>`, visibility: 'public', sensitive: false, spoiler_text: '', language,
+  media_attachments: [], mentions: [], tags: [], emojis: [], reblogs_count: 0, favourites_count: 0, replies_count: 0,
+  reblog: null, poll: null, card: null, favourited: true, bookmarked: false,
+})
+const korean = post('10', 'ko', '안녕하세요')
+const english = post('11', 'en', 'good evening')
+
+async function open(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: { ...alice, source: { privacy: 'public' } } }))
+  await page.route('**/api/v2/instance', (r) => r.fulfill({ json: {
+    domain: 'community.example', title: 'Community', registrations: { enabled: false }, configuration: { translation: { enabled: true } },
+  } }))
+  await page.route('**/api/v1/instance/translation_languages', (r) => r.fulfill({ json: { ko: ['en'], en: ['ko'] } }))
+  await page.route('**/api/v1/favourites**', (r) => r.fulfill({ json: [korean, english] }))
+  await page.goto('/favourites')
+}
+
+test('a post in another language is translated in place, and put back', async ({ page }) => {
+  let calls = 0
+  await open(page)
+  await page.route('**/api/v1/statuses/10/translate', (r) => {
+    calls++
+    return r.fulfill({ json: {
+      detected_source_language: 'ko', language: 'en', provider: 'Claude', content: '<p>hello</p>', spoiler_text: '', poll: null, media_attachments: [],
+    } })
+  })
+  const card = page.locator('[data-post]').filter({ hasText: 'Bob' }).first()
+  await expect(card.getByText('안녕하세요')).toBeVisible()
+  await card.getByRole('button', { name: 'Translate post' }).click()
+  await expect(card.getByText('hello')).toBeVisible()
+  await expect(card.getByText('안녕하세요')).toHaveCount(0)
+  await expect(card.getByText('Translated from Korean using Claude')).toBeVisible()
+
+  await card.getByRole('button', { name: 'Show original' }).click()
+  await expect(card.getByText('안녕하세요')).toBeVisible()
+  await expect(card.getByText(/Translated from/)).toHaveCount(0)
+
+  // It is kept, not asked for again.
+  await card.getByRole('button', { name: 'Translate post' }).click()
+  await expect(card.getByText('hello')).toBeVisible()
+  expect(calls).toBe(1)
+})
+
+test('a post in the reader’s language offers no translation', async ({ page }) => {
+  await open(page)
+  await expect(page.getByText('good evening')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Translate post' })).toHaveCount(1)
+})

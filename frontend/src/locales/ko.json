@@ -1405,6 +1405,7 @@
   "eunha.status_card.pinned_to_your_profile": "프로필에 고정했습니다.",
   "eunha.status_card.report_post": "게시물 신고",
   "eunha.status_card.show_edit_history": "수정 내역 보기",
+  "eunha.status_card.translate_post": "게시물 번역하기",
   "eunha.status_card.translated_from": "{lang}에서 번역됨",
   "eunha.status_card.translating": "번역하는 중…",
   "eunha.status_card.undo": "실행 취소",

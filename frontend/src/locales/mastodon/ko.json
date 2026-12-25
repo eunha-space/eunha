@@ -826,7 +826,6 @@
   "status.revoke_quote": "내 게시물을 @{name}의 게시물에서 삭제",
   "status.sensitive_warning": "민감한 내용",
   "status.show_original": "원본 보기",
-  "status.translate": "번역",
   "status.translated_from_with": "{provider}에 의해 {lang}에서 번역됨",
   "status.unmute_conversation": "이 대화의 뮤트 해제하기",
   "status.unpin": "고정 해제",

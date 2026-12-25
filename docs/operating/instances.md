@@ -363,7 +363,8 @@ Translation
 Mastodon reads its machine translation service from `DEEPL_API_KEY`,
 `DEEPL_PLAN`, `LIBRE_TRANSLATE_ENDPOINT` and `LIBRE_TRANSLATE_API_KEY`. Eunha
 reads the same settings from each instance's `[instance.translation]` table,
-so instances sharing a process can use different services, or none:
+and a key for Claude, so instances sharing a process can use different
+services, or none:
 
 ~~~~ toml
 [instance.translation]
@@ -374,6 +375,8 @@ deepl_plan = "free"
 # Or a LibreTranslate server. It may be on a private address.
 libre_translate_endpoint = "http://127.0.0.1:5000"
 libre_translate_api_key = "…"
+# Or Claude, when neither of those is set.
+claude_api_key = "…"
 ~~~~
 
 An instance configured from the environment also accepts Mastodon's own
