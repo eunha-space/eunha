@@ -81,57 +81,40 @@ struct Facts {
     override_for_sender: bool,
 }
 
-/// `private_mention_not_in_response?`: a direct mention that is not part of a
-/// private conversation the recipient started with the sender, looked for up
-/// to 100 posts up the thread.
+/// `private_mention_not_in_response?`: a direct mention from someone the
+/// recipient has never sent a direct message. Mastodon looks for that message
+/// up the thread alone; a chat is all the messages between the same people,
+/// whichever thread they are in, so one anywhere will do
+/// (`writing-to-someone-opens-a-chat` in the divergences).
 async fn private_mention_not_in_response(
     db: &PgPool,
     recipient: i64,
     sender: i64,
     status_id: i64,
 ) -> bool {
-    let status = sqlx::query!(
-        "SELECT visibility, in_reply_to_id FROM statuses WHERE id = $1",
-        status_id
-    )
-    .fetch_optional(db)
-    .await
-    .ok()
-    .flatten();
-    let Some(status) = status else {
-        return false;
-    };
-    if status.visibility != crate::db::models::vis::DIRECT {
+    let visibility: Option<i32> =
+        sqlx::query_scalar("SELECT visibility FROM statuses WHERE id = $1")
+            .bind(status_id)
+            .fetch_optional(db)
+            .await
+            .ok()
+            .flatten();
+    if visibility != Some(crate::db::models::vis::DIRECT) {
         return false;
     }
-    let Some(parent) = status.in_reply_to_id else {
-        return true;
-    };
-    let in_response: i64 = sqlx::query_scalar!(
-        r#"WITH RECURSIVE ancestors(id, in_reply_to_id, mention_id, path, depth) AS (
-               SELECT s.id, s.in_reply_to_id, m.id, ARRAY[s.id], 0
-               FROM statuses s
-               LEFT JOIN mentions m ON m.silent = FALSE AND m.account_id = $3 AND m.status_id = s.id
-               WHERE s.id = $1
-             UNION ALL
-               SELECT s.id, s.in_reply_to_id, m.id, ancestors.path || s.id, ancestors.depth + 1
-               FROM ancestors
-               JOIN statuses s ON s.id = ancestors.in_reply_to_id
-               LEFT JOIN mentions m ON m.silent = FALSE AND m.account_id = $3 AND m.status_id = s.id AND s.account_id = $2
-               WHERE ancestors.mention_id IS NULL AND NOT s.id = ANY(path) AND ancestors.depth < 100
-           )
-           SELECT COUNT(*) AS "n!"
-           FROM ancestors
-           JOIN statuses s ON s.id = ancestors.id
-           WHERE ancestors.mention_id IS NOT NULL AND s.account_id = $2 AND s.visibility = 3"#,
-        parent,
-        recipient,
-        sender,
+    let written_to: bool = sqlx::query_scalar(
+        "SELECT EXISTS (
+           SELECT 1 FROM mentions m JOIN statuses s ON s.id = m.status_id
+           WHERE m.account_id = $2 AND NOT m.silent
+             AND s.account_id = $1 AND s.visibility = $3)",
     )
+    .bind(recipient)
+    .bind(sender)
+    .bind(crate::db::models::vis::DIRECT)
     .fetch_one(db)
     .await
-    .unwrap_or(0);
-    in_response == 0
+    .unwrap_or(false);
+    !written_to
 }
 
 /// `from_staff?`: a local sender whose role may bypass blocks of the

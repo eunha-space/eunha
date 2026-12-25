@@ -4181,6 +4181,28 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "writing-to-someone-opens-a-chat"
+kind = "behaviour"
+summary = "Writing to someone lets their messages in, and the ones held wait in Messages"
+mastodon = """
+A direct message from an account the recipient does not follow is filtered \
+unless it answers, in the same thread, one the recipient sent. It waits among \
+the filtered notifications, and its sender's request is accepted only there."""
+eunha = """
+It is let in once the recipient has sent its sender a direct message, in any \
+thread, and sending one accepts the request the other's messages wait in, \
+which brings them into the chat. The web client's Messages says how many \
+people's messages wait, and links to the requests."""
+why = """
+A chat is every message between the same people (`chats-by-people`), and its \
+first message answers nothing. Two people who each wrote first, with neither \
+following the other, both saw a chat with no answer in it, and nothing in \
+Messages said that one was waiting."""
+evidence = "tests/integration/c2s/conversations.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "mute-keeps-notifications-from-followed"
 kind = "behaviour"
 summary = "Muting someone you follow does not mute their notifications"

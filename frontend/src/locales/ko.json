@@ -1190,6 +1190,7 @@
   "eunha.messages.delete_conversation_with": "{name} 님과의 대화 삭제",
   "eunha.messages.delete_description": "내 목록에서만 사라집니다. 상대방에게는 메시지가 그대로 남습니다.",
   "eunha.messages.delete_title": "{name} 님과의 대화를 삭제할까요?",
+  "eunha.messages.message_requests": "{count}명이 보낸 메시지 요청",
   "eunha.messages.new_with_more_people": "더 많은 사람과 새 대화 시작",
   "eunha.messages.no_messages_left": "이 스레드에 남은 메시지가 없습니다.",
   "eunha.messages.no_messages_with": "{name} 님과 주고받은 메시지가 아직 없습니다.",

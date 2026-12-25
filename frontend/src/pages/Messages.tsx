@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, Inbox, Plus, Trash2 } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { deleteChat, getChats, markChatRead } from '../api.ts'
 import { getToken } from '../auth.ts'
+import { useMessageRequestCount } from '../hooks/use-message-request-count.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { useAnimatedImage } from '../hooks/use-animated-image.ts'
 import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
@@ -170,6 +171,30 @@ export function NewMessageButton() {
 // Whom a chat is with, which is what makes it the same chat.
 const peopleIn = (c: mastodon.v1.Conversation) => c.accounts.map((a) => a.id).sort().join(',')
 
+// Messages from people the reader does not follow and has not written to are
+// held as requests, so the list says that they are there.
+function MessageRequestsLink({ token }: { token: string }) {
+  const count = useMessageRequestCount(token)
+  if (count === 0) return null
+  return (
+    <Link
+      to="/notifications/requests"
+      className="hover:bg-muted/50 mb-1 flex items-center gap-3 rounded-lg p-2 text-sm font-medium no-underline"
+    >
+      <span className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-full">
+        <Inbox className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        {t(
+          { id: 'eunha.messages.message_requests', defaultMessage: '{count, plural, one {Message request from # person} other {Message requests from # people}}' },
+          { count },
+        )}
+      </span>
+      <ChevronRight className="text-muted-foreground size-4 shrink-0" />
+    </Link>
+  )
+}
+
 export function MessagesFeed() {
   const token = getToken()
   const feed = useInfinitePaginator<mastodon.v1.Conversation>(
@@ -210,6 +235,7 @@ export function MessagesFeed() {
 
   return (
     <>
+      <MessageRequestsLink token={token} />
       {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
       <div className="space-y-1">
         {conversations === null && !feed.error && (

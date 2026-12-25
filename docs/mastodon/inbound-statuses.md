@@ -70,6 +70,12 @@ local account it mentions whose mention notification was delivered rather
 than dropped or filtered (`push_to_conversation!`): the others in each are
 its author and everyone it mentions, not silently.
 
+By default a direct message from someone the member does not follow is
+filtered, unless the member has sent them one. It then waits in their request
+at `/notifications/requests`, and comes into the chat when the request is
+accepted or the member writes to them. **Messages** shows how many people's
+messages wait (`writing-to-someone-opens-a-chat` in the divergences).
+
 A reply named after an option of a local post's poll is a vote
 (`poll_vote?`), counted unless the poll has ended, the voter wrote it, or
 the voter already voted (once on a single-choice poll, once per option on

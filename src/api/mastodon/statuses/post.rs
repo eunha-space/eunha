@@ -743,6 +743,14 @@ pub(crate) async fn process_status(
     // Fan-out to follower feeds and list feeds in background (non-blocking)
     crate::feed::distribute_later(&state, status.id).await;
 
+    // A direct message lets in what those it goes to had sent.
+    if visibility == "direct" {
+        crate::api::mastodon::notifications::accept_requests_from_recipients(
+            &state, account.id, status.id,
+        )
+        .await;
+    }
+
     // Federate outgoing statuses to remote inboxes
     if matches!(
         visibility.as_str(),

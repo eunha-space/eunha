@@ -887,6 +887,66 @@ async fn test_conversations_need_a_valid_token() {
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
 }
 
+/// Two people who follow neither the other and each write first: the first
+/// message waits as a request, the second is let in because its recipient has
+/// written to its sender, and sending it brings the first into the chat.
+#[tokio::test]
+async fn test_writing_to_someone_lets_their_messages_in() {
+    let ctx = TestContext::new("conv-both-first").await;
+    let send = |text: &'static str, token: String| {
+        let api = &ctx.api;
+        async move {
+            let resp = api
+                .post_json(
+                    "/api/v1/statuses",
+                    Some(&token),
+                    &json!({"status": text, "visibility": "direct"}),
+                )
+                .await;
+            assert_eq!(resp.status(), StatusCode::OK);
+            let posted: Value = resp.json().await.unwrap();
+            posted["id"].as_str().unwrap().to_owned()
+        }
+    };
+    let ids = |path: String, token: String| {
+        let api = &ctx.api;
+        async move {
+            let resp = api.get(&path, Some(&token)).await;
+            assert_eq!(resp.status(), StatusCode::OK, "{path}");
+            resp.json::<Vec<Value>>()
+                .await
+                .unwrap()
+                .iter()
+                .map(|s| s["id"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        }
+    };
+    let requests = "/api/v1/notifications/requests".to_owned();
+    let with_alice = format!("/api/eunha/v1/chat_messages?account_ids[]={}", ctx.alice_id);
+    let with_bob = format!("/api/eunha/v1/chat_messages?account_ids[]={}", ctx.bob_id);
+
+    let first = send("@bob hello", ctx.alice_token.clone()).await;
+    assert!(ids(with_alice.clone(), ctx.bob_token.clone())
+        .await
+        .is_empty());
+    assert_eq!(
+        ids(requests.clone(), ctx.bob_token.clone()).await.len(),
+        1,
+        "a stranger's first message waits as a request"
+    );
+
+    // Not a reply: bob has not seen alice's.
+    let second = send("@alice are you there?", ctx.bob_token.clone()).await;
+    ctx.state.jobs.settle().await;
+    let both = [second, first];
+    assert_eq!(ids(with_bob, ctx.alice_token.clone()).await, both);
+    assert!(ids(requests.clone(), ctx.alice_token.clone())
+        .await
+        .is_empty());
+    assert_eq!(ids(with_alice, ctx.bob_token.clone()).await, both);
+    assert!(ids(requests, ctx.bob_token.clone()).await.is_empty());
+}
+
 /// Signed out, or with a token no longer taken, chats are refused as Mastodon
 /// refuses its own endpoints, which is what tells the web client to say so.
 #[tokio::test]

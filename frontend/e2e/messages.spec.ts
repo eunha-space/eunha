@@ -128,6 +128,30 @@ test('the messages page lists chats and marks the unread ones', async ({
   await expect(page.getByLabel('Unread', { exact: true })).toHaveCount(1)
 })
 
+// A first message from someone the reader does not follow is held as a request
+// and is in no chat, so the list has to say that it waits.
+test('the messages page says when messages wait as requests', async ({ page }) => {
+  await signedIn(page)
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
+  const request = (id: string, visibility: string) => ({
+    id,
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+    notifications_count: '1',
+    account: bob,
+    last_status: status(id, 'hello there', visibility),
+  })
+  await page.route('**/api/v1/notifications/requests**', (r) =>
+    r.fulfill({ json: [request('2', 'direct'), request('1', 'public')] }),
+  )
+
+  await page.goto('/messages')
+  const link = page.getByRole('link', { name: 'Message request from 1 person' })
+  await expect(link).toBeVisible()
+  await link.click()
+  await expect(page).toHaveURL(/\/notifications\/requests$/)
+})
+
 // The regression that matters: the account's default visibility loads a moment
 // after the composer mounts, and used to overwrite `direct` — sending what the
 // user believed was a message as a public post.

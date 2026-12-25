@@ -1305,6 +1305,7 @@
   "eunha.messages.delete_conversation_with": "Delete conversation with {name}",
   "eunha.messages.delete_description": "It leaves your list only. The people in it keep their messages.",
   "eunha.messages.delete_title": "Delete your conversation with {name}?",
+  "eunha.messages.message_requests": "{count, plural, one {Message request from # person} other {Message requests from # people}}",
   "eunha.messages.new_with_more_people": "Start a new chat with more people",
   "eunha.messages.no_messages_left": "No messages left in this thread.",
   "eunha.messages.no_messages_with": "No messages with {name} yet.",

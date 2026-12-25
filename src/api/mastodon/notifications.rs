@@ -2497,6 +2497,42 @@ pub(crate) async fn accept_request(
     Ok(())
 }
 
+/// Accepts what waits for `account_id` from those it sends the direct message
+/// `status_id`: writing to somebody says that what they wrote is wanted
+/// (`writing-to-someone-opens-a-chat` in the divergences). The message is sent
+/// whether or not this works, and a request left can still be accepted.
+pub(crate) async fn accept_requests_from_recipients(
+    state: &AppState,
+    account_id: i64,
+    status_id: i64,
+) {
+    let waiting: Vec<i64> = match sqlx::query_scalar(
+        "SELECT r.from_account_id FROM notification_requests r
+         JOIN mentions m ON m.account_id = r.from_account_id
+         WHERE r.account_id = $1 AND m.status_id = $2 AND NOT m.silent",
+    )
+    .bind(account_id)
+    .bind(status_id)
+    .fetch_all(&state.db)
+    .await
+    {
+        Ok(waiting) => waiting,
+        Err(error) => {
+            tracing::warn!(%error, status_id, "could not read the requests a message answers");
+            return;
+        }
+    };
+    for from in waiting {
+        if let Err(error) = accept_request(state, account_id, from).await {
+            tracing::warn!(
+                ?error,
+                status_id,
+                "could not accept the request a message answers"
+            );
+        }
+    }
+}
+
 /// `UnfilterNotificationsWorker`: the filtered direct mentions from the
 /// sender into the recipient's conversations, every notification filtered
 /// from the sender let through, and, once the last of the recipient's such
