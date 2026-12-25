@@ -34,9 +34,25 @@ function headers(): HeadersInit {
 
 export async function getAds(timeline: AdTimeline, language: string): Promise<AdPlacement> {
   const params = new URLSearchParams({ timeline, language })
+  const none: AdPlacement = { first_after: 0, every: 0, ads: [] }
   const res = await fetch(`${window.location.origin}/api/eunha/v1/ads?${params}`, { headers: headers() })
-  if (!res.ok) return { first_after: 0, every: 0, ads: [] }
-  return res.json() as Promise<AdPlacement>
+  if (!res.ok) return none
+  // A server too old to know ads, or a proxy's page, answers something else.
+  const body: unknown = await res.json().catch(() => null)
+  if (typeof body !== 'object' || body === null || !Array.isArray((body as AdPlacement).ads)) return none
+  const placement = body as AdPlacement
+  return {
+    first_after: Number(placement.first_after) || 0,
+    every: Number(placement.every) || 0,
+    // An ad the card could not draw is left out rather than taking the
+    // timeline down with it.
+    ads: placement.ads.filter(
+      (ad) =>
+        typeof ad === 'object' && ad !== null &&
+        typeof ad.id === 'string' && typeof ad.advertiser === 'string' &&
+        typeof ad.link === 'object' && ad.link !== null && typeof ad.link.url === 'string',
+    ),
+  }
 }
 
 /**

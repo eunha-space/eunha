@@ -93,3 +93,30 @@ test('no ads come between posts when the server has none', async ({ page }) => {
   await expect(page.getByText('only post.')).toBeVisible()
   await expect(page.locator('[data-ad]')).toHaveCount(0)
 })
+
+// A server that does not know ads, or answers them oddly, still shows its
+// posts: an ad's failure never takes the timeline down.
+for (const [what, answer] of [
+  ['a list', []],
+  ['an object without ads', { error: 'nope' }],
+  ['ads of the wrong shape', { first_after: 1, every: 5, ads: [{ id: 7 }, null] }],
+] as const) {
+  test(`the timeline shows its posts when the ads answer is ${what}`, async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+      localStorage.setItem('eunha:active-account', '1')
+    })
+    await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+      r.fulfill({ json: { ...acct('1', 'alice', 'Alice'), source: { privacy: 'public' } } }))
+    await page.route('**/api/v1/timelines/home**', (r) =>
+      r.fulfill({
+        json: new URL(r.request().url()).searchParams.get('max_id')
+          ? []
+          : Array.from({ length: 3 }, (_, i) => post(String(100 - i), `post number ${i + 1}.`)),
+      }))
+    await page.route((url) => url.pathname === '/api/eunha/v1/ads', (r) => r.fulfill({ json: answer }))
+    await page.goto('/')
+    await expect(page.getByText('post number 3.')).toBeVisible()
+    await expect(page.locator('[data-ad]')).toHaveCount(0)
+  })
+}

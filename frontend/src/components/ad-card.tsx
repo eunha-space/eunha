@@ -5,7 +5,7 @@
 // It is not a post, so it has no replies, reposts or likes: its menu says
 // why it is shown, hides it, or reports it to the staff. How many times this
 // browser showed an ad today is counted here, not on the server.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { EyeOff, Flag, Info, Megaphone, MoreHorizontal } from 'lucide-react'
 
@@ -121,8 +121,28 @@ export function adSlotAfter(row: number, firstAfter: number, every: number): num
   return (row - first) / every
 }
 
+/** Draws nothing in place of an ad that failed to draw: an ad must never
+ *  take the timeline around it down. */
+class AdBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
 /** An ad's slot: the ad, or the line left where it was hidden. */
 export function AdSlot({ ad, token }: { ad: Ad; token: string | null }) {
+  return (
+    <AdBoundary>
+      <AdSlotInner ad={ad} token={token} />
+    </AdBoundary>
+  )
+}
+
+function AdSlotInner({ ad, token }: { ad: Ad; token: string | null }) {
   const [hidden, setHidden] = useState(false)
 
   const hide = async () => {
