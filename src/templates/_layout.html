@@ -30,7 +30,7 @@
   }
 })();
 </script>
-<link rel="stylesheet" href="/auth.css">
+<link rel="stylesheet" href="/auth.css{% if look.auth_css %}?v={{ look.auth_css }}{% endif %}">
 <script>
 // The language switcher. The choice is kept for the pages that follow, in
 // the cookie the server reads (`eunha_locale`) and the web client's own

@@ -137,6 +137,7 @@ mod tests {
             )
             .into(),
             background: Some("none".into()),
+            auth_css: Some("4e5f6a7b".into()),
         };
         for (name, source) in TEMPLATES {
             // The host's own page, for a domain with no instance to look like.
@@ -164,7 +165,10 @@ mod tests {
             "{html}"
         );
         let own = html.find(&look.head).unwrap();
-        assert!(html.find("/auth.css").unwrap() < own, "{html}");
+        assert!(
+            html.find(r#""/auth.css?v=4e5f6a7b""#).unwrap() < own,
+            "{html}"
+        );
         assert!(own < html.find("</head>").unwrap(), "{html}");
 
         // With nothing set, only eunha's own.
@@ -175,5 +179,6 @@ mod tests {
         );
         assert!(!plain.contains("data-site-"), "{plain}");
         assert!(!plain.contains("site-background-layer"), "{plain}");
+        assert!(plain.contains(r#"href="/auth.css">"#), "{plain}");
     }
 }

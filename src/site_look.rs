@@ -244,6 +244,9 @@ pub struct PageLook {
     pub head: String,
     /// `background_phones`, while there is a background to draw.
     pub background: Option<String>,
+    /// What names this build's own stylesheet, */auth.css*, in its link
+    /// ([`crate::web::auth_css_digest`]).
+    pub auth_css: Option<String>,
 }
 
 impl PageLook {
@@ -287,6 +290,7 @@ impl PageLook {
             theme_color: theme_color_tags(&settings),
             head,
             background,
+            auth_css: crate::web::auth_css_digest().await,
         }
     }
 }

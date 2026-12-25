@@ -50,6 +50,16 @@ async fn dist_file(path: &str) -> Option<std::borrow::Cow<'static, [u8]>> {
         .map(|found| EMBEDDED_DIST[found].1.into())
 }
 
+/// The digest that names this build's *auth.css* in the server-rendered pages'
+/// link to it, or `None` where the frontend isn't built. The file keeps one
+/// path from build to build, unlike what Vite names by its content, so without
+/// this a browser or a proxy would draw a new page with a stylesheet it kept.
+pub(crate) async fn auth_css_digest() -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let css = dist_file("auth.css").await?;
+    Some(hex::encode(&Sha256::digest(&css)[..4]))
+}
+
 /// A page of the built SPA, as text.
 async fn dist_html(path: &str) -> Option<String> {
     String::from_utf8(dist_file(path).await?.into_owned()).ok()
