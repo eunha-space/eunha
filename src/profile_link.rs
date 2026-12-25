@@ -7,12 +7,10 @@
 use serde_json::{json, Value};
 
 use crate::{
+    accounts::PROFILE_FIELDS_LIMIT,
     error::{AppError, AppResult},
     state::AppState,
 };
-
-/// `DEFAULT_FIELDS_SIZE`.
-const MAX_FIELDS: usize = 4;
 
 pub struct ProfileLink<'a> {
     pub name: &'a str,
@@ -52,7 +50,7 @@ fn put(fields: &[Value], link: &ProfileLink) -> Result<Option<Vec<Value>>, Full>
         let mut field = changed.remove(at);
         field["name"] = json!(link.name);
         changed.insert(0, field);
-    } else if fields.len() >= MAX_FIELDS {
+    } else if fields.len() >= PROFILE_FIELDS_LIMIT {
         return Err(Full);
     } else {
         changed.insert(0, json!({ "name": link.name, "value": link.url }));
@@ -83,7 +81,9 @@ pub async fn set(state: &AppState, account_id: i64, link: &ProfileLink<'_>) -> A
         .and_then(|fields| fields.as_array().cloned())
         .unwrap_or_default();
     let changed = put(&fields, link).map_err(|Full| {
-        AppError::Unprocessable(format!("The profile already has {MAX_FIELDS} fields"))
+        AppError::Unprocessable(format!(
+            "The profile already has {PROFILE_FIELDS_LIMIT} fields"
+        ))
     })?;
     let Some(changed) = changed else {
         return Ok(false);
@@ -157,7 +157,9 @@ mod tests {
 
     #[test]
     fn a_full_profile_has_no_room() {
-        let fields: Vec<Value> = (0..4).map(|n| field("x", &n.to_string())).collect();
+        let fields: Vec<Value> = (0..PROFILE_FIELDS_LIMIT)
+            .map(|n| field("x", &n.to_string()))
+            .collect();
         assert_eq!(put(&fields, &link(HOME, None)), Err(Full));
     }
 }

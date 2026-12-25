@@ -1769,8 +1769,8 @@ async fn test_update_credentials_preserves_verified_at() {
     );
 }
 
-/// update_credentials rejects more than 4 profile fields (Mastodon
-/// Account::DEFAULT_FIELDS_SIZE) and a value without a name
+/// update_credentials rejects more than 10 profile fields (Mastodon's
+/// Account::DEFAULT_FIELDS_SIZE is 4) and a value without a name
 /// (`EmptyProfileFieldNamesValidator`), with `ValidationErrorFormatter`'s
 /// details; an over-long field is kept as given and cut to 255 characters
 /// when read, as `Account::Field#sanitize` cuts it.
@@ -1778,9 +1778,9 @@ async fn test_update_credentials_preserves_verified_at() {
 async fn test_update_credentials_fields_limits() {
     let ctx = TestContext::new("update-fields").await;
 
-    // Five fields → 422.
+    // Eleven fields → 422.
     let mut form = reqwest::multipart::Form::new();
-    for i in 0..5 {
+    for i in 0..11 {
         form = form
             .text(format!("fields_attributes[{i}][name]"), format!("k{i}"))
             .text(format!("fields_attributes[{i}][value]"), format!("v{i}"));
@@ -1798,12 +1798,12 @@ async fn test_update_credentials_fields_limits() {
     assert_eq!(
         resp.status(),
         StatusCode::UNPROCESSABLE_ENTITY,
-        "5 fields must be rejected"
+        "11 fields must be rejected"
     );
     let body: Value = resp.json().await.unwrap();
     assert_eq!(
         body["error"],
-        json!("Validation failed: Fields is too long (maximum is 4 characters)")
+        json!("Validation failed: Fields is too long (maximum is 10 characters)")
     );
     assert_eq!(body["details"]["fields"][0]["error"], json!("ERR_TOO_LONG"));
 
@@ -1855,9 +1855,9 @@ async fn test_update_credentials_fields_limits() {
         .unwrap();
     assert_eq!(stored[0]["value"].as_str().unwrap().len(), 300);
 
-    // Exactly 4 valid fields → OK.
+    // Exactly 10 valid fields → OK, kept in order.
     let mut form = reqwest::multipart::Form::new();
-    for i in 0..4 {
+    for i in 0..10 {
         form = form
             .text(format!("fields_attributes[{i}][name]"), format!("k{i}"))
             .text(format!("fields_attributes[{i}][value]"), format!("v{i}"));
@@ -1872,7 +1872,26 @@ async fn test_update_credentials_fields_limits() {
         .send()
         .await
         .unwrap();
-    assert_eq!(resp.status(), StatusCode::OK, "4 fields should be accepted");
+    assert_eq!(
+        resp.status(),
+        StatusCode::OK,
+        "10 fields should be accepted"
+    );
+    let body: Value = resp.json().await.unwrap();
+    let fields = body["fields"].as_array().unwrap();
+    assert_eq!(fields.len(), 10);
+    assert_eq!(fields[9]["name"], "k9");
+    let instance: Value = ctx
+        .api
+        .get("/api/v2/instance", None)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        instance["configuration"]["accounts"]["max_profile_fields"],
+        10
+    );
 }
 
 /// PATCH /api/v1/accounts/update_credentials updates bio note.

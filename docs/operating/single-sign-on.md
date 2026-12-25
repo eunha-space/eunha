@@ -208,7 +208,7 @@ outrank, through a token with `admin:write:accounts`. It answers
 
 The link goes on top of the profile's fields. A field that has the same address
 already is moved there and takes `name`, so it isn't shown twice. A profile
-with four fields already has no room, which is a 422. An `Update` tells the
+with ten fields already has no room, which is a 422. An `Update` tells the
 servers that know the account.
 
 From then on it is an ordinary field, which the member can rename, move or

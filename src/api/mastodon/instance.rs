@@ -432,7 +432,7 @@ pub async fn get_instance_v2(
             accounts: AccountsConfiguration {
                 max_featured_tags: 10,
                 max_pinned_statuses: 5,
-                max_profile_fields: 4,
+                max_profile_fields: crate::accounts::PROFILE_FIELDS_LIMIT as u32,
                 // Mastodon's `Account::DISPLAY_NAME_LENGTH_LIMIT`, which is 40;
                 // eunha advertised 30, so a client would have refused a name
                 // this server would have accepted.

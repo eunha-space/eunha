@@ -141,11 +141,12 @@ import { FormattedMessage } from 'react-intl'
 import { fullAcct, handle } from '@/lib/handle.ts'
 
 // Limits mirror Mastodon's server-side validations (app/models/account.rb,
-// app/models/featured_tag.rb): display name ≤ 40, note ≤ 500, at most 4 custom
-// fields of ≤ 255 chars each, and ≤ 10 featured hashtags.
+// app/models/featured_tag.rb): display name ≤ 40, note ≤ 500, custom fields of
+// ≤ 255 chars each, and ≤ 10 featured hashtags. It takes 4 custom fields;
+// eunha takes 10 (`PROFILE_FIELDS_LIMIT` in src/accounts.rs).
 const DISPLAY_NAME_MAX = 40
 const NOTE_MAX = 500
-const FIELD_MAX = 4
+const FIELD_MAX = 10
 const FIELD_CHARS = 255
 const FEATURED_TAG_MAX = 10
 

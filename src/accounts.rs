@@ -1221,6 +1221,11 @@ pub fn valid_email(email: &str) -> bool {
             .any(|c| c.is_whitespace() || matches!(c, '%' | ',' | '"'))
 }
 
+/// How many profile fields a local account may have: Mastodon's
+/// `Account::DEFAULT_FIELDS_SIZE` is 4 (`more-profile-fields` in
+/// divergences.toml).
+pub const PROFILE_FIELDS_LIMIT: usize = 10;
+
 /// Send `account`'s profile, as an `Update` of its actor, to every server
 /// that knows it: its followers', and the others Mastodon's reach finder
 /// counts. What an edit to the profile does, and what tells other servers

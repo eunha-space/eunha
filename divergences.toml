@@ -4408,3 +4408,19 @@ once it is there."""
 evidence = "tests/integration/c2s/moderation_tools.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "more-profile-fields"
+kind = "behaviour"
+summary = "A profile can have ten fields"
+mastodon = "Takes four at most (`Account::DEFAULT_FIELDS_SIZE`)."
+eunha = """
+Takes ten, and says so in `max_profile_fields` at `/api/v2/instance`."""
+why = """
+Four fill up quickly, all the more when a provider puts a link of its own among \
+them. Mastodon reads up to 50 from another server, and checks a local \
+account's only when they change, so profiles with more than four are shown \
+elsewhere and the database still works under Mastodon."""
+evidence = "tests/integration/c2s/accounts.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

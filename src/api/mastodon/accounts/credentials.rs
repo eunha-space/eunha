@@ -394,7 +394,7 @@ async fn do_update_credentials(
     // The account's validations, all run before anything is written, as
     // `update!` runs them: display_name up to 40 characters
     // (`DISPLAY_NAME_LENGTH_LIMIT`), note up to 500 as statuses count them
-    // (`NOTE_LENGTH_LIMIT`), at most 4 fields (`DEFAULT_FIELDS_SIZE`, whose
+    // (`NOTE_LENGTH_LIMIT`), at most 10 fields (`PROFILE_FIELDS_LIMIT`, whose
     // length message speaks of characters), and none with a value but no
     // name (`EmptyProfileFieldNamesValidator`). A long field name or value
     // is no error: `Account::Field` truncates it when it is read.
@@ -420,11 +420,11 @@ async fn do_update_credentials(
         );
     }
     if let Some(fields) = &fields {
-        if fields.len() > 4 {
+        if fields.len() > crate::accounts::PROFILE_FIELDS_LIMIT {
             errors.add(
                 "fields",
                 "too_long",
-                "is too long (maximum is 4 characters)",
+                "is too long (maximum is 10 characters)",
             );
         }
         if fields.iter().any(|(n, v)| {
