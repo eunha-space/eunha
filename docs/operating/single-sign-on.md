@@ -207,7 +207,7 @@ outrank, through a token with `admin:write:accounts`. It answers
 `{ "changed": true }`, or `false` when the profile stays as it was.
 
 The link goes on top of the profile's fields. A field that has the same address
-already is moved there and takes `name`, so it isn't shown twice. A profile
+already is moved there under the name it has, so it isn't shown twice. A profile
 with ten fields already has no room, which is a 422. An `Update` tells the
 servers that know the account.
 

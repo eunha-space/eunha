@@ -26,8 +26,8 @@ struct Full;
 /// The fields with the link among them, or `None` when they stay as they are.
 ///
 /// The first time, it goes on top; a field that has the link already is moved
-/// there under `name`, rather than the link being shown twice. After that only
-/// its address follows `url`, wherever the member put it and whatever they
+/// there under the name the member gave it, rather than the link being shown
+/// twice. After that only its address follows `url`, wherever the member put it and whatever they
 /// named it, and one they removed stays away.
 fn put(fields: &[Value], link: &ProfileLink) -> Result<Option<Vec<Value>>, Full> {
     let find = |url: &str| {
@@ -47,8 +47,7 @@ fn put(fields: &[Value], link: &ProfileLink) -> Result<Option<Vec<Value>>, Full>
             _ => return Ok(None),
         }
     } else if let Some(at) = find(link.url) {
-        let mut field = changed.remove(at);
-        field["name"] = json!(link.name);
+        let field = changed.remove(at);
         changed.insert(0, field);
     } else if fields.len() >= PROFILE_FIELDS_LIMIT {
         return Err(Full);
@@ -128,15 +127,13 @@ mod tests {
     }
 
     #[test]
-    fn a_field_with_the_link_already_becomes_it() {
+    fn a_field_with_the_link_already_is_moved_as_it_is() {
         let mut mine = field("My page", "https://alice.example/");
         mine["verified_at"] = json!("2026-01-01T00:00:00.000Z");
         let fields = [field("Blog", "https://blog.example"), mine.clone()];
-        mine["name"] = json!("Home");
-        assert_eq!(
-            put(&fields, &link(HOME, None)),
-            Ok(Some(vec![mine, fields[0].clone()]))
-        );
+        let moved = vec![mine, fields[0].clone()];
+        assert_eq!(put(&fields, &link(HOME, None)), Ok(Some(moved.clone())));
+        assert_eq!(put(&moved, &link(HOME, None)), Ok(None));
     }
 
     #[test]
