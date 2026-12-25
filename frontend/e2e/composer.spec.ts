@@ -742,7 +742,8 @@ test('the composer says which account is posting', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')
   await page.getByRole('button', { name: 'New post', exact: true }).click()
-  await expect(page.getByTestId('posting-as')).toHaveText(/@alice$/)
+  await expect(page.getByTestId('posting-as')).toBeVisible()
+  await expect(page.getByTestId('posting-as')).toHaveAccessibleName(/@alice$/)
 })
 
 // It used to open the post instead, everywhere but Home and Notifications.

@@ -30,7 +30,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog.tsx'
-import { PostingAs } from '@/components/posting-as.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { dismiss, isDismissed } from '@/lib/dismissed.ts'
 import { clearDraft } from '@/lib/drafts.ts'
@@ -500,25 +499,9 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
             >
               <div
                 className={cn(
-                  'flex shrink-0 items-center gap-3 border-b px-4 py-2',
+                  'flex shrink-0 items-center gap-3 border-b px-3 py-2',
                 )}
               >
-                <h2 id={headingId} className="shrink-0 text-sm font-semibold">
-                  {type === 'reply'
-                    ? t({ id: 'status.reply', defaultMessage: 'Reply' })
-                    : isMessage
-                      ? t({ id: 'compose_form.message.title.new', defaultMessage: 'New message' })
-                      : quoteOf
-                        ? t({ id: 'keyboard_shortcuts.quote', defaultMessage: 'Quote post' })
-                        : t({ id: 'compose.post.title.new', defaultMessage: 'New post' })}
-                </h2>
-                <PostingAs className="ml-auto" />
-                {/* Only while there is nothing here to lose to another. */}
-                {!isMessage && !dirty && (
-                  <Button variant="ghost" size="sm" className="shrink-0" onClick={openDrafts}>
-                    {t({ id: 'eunha.drafts.title', defaultMessage: 'Drafts' })}
-                  </Button>
-                )}
                 <Button
                   variant="ghost"
                   size="icon"
@@ -528,6 +511,21 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                 >
                   <X />
                 </Button>
+                <h2 id={headingId} className="shrink-0 text-sm font-semibold">
+                  {type === 'reply'
+                    ? t({ id: 'status.reply', defaultMessage: 'Reply' })
+                    : isMessage
+                      ? t({ id: 'compose_form.message.title.new', defaultMessage: 'New message' })
+                      : quoteOf
+                        ? t({ id: 'keyboard_shortcuts.quote', defaultMessage: 'Quote post' })
+                        : t({ id: 'compose.post.title.new', defaultMessage: 'New post' })}
+                </h2>
+                {/* Only while there is nothing here to lose to another. */}
+                {!isMessage && !dirty && (
+                  <Button variant="ghost" size="sm" className="ml-auto shrink-0" onClick={openDrafts}>
+                    {t({ id: 'eunha.drafts.title', defaultMessage: 'Drafts' })}
+                  </Button>
+                )}
               </div>
               <div className="flex flex-1 flex-col overflow-y-auto">
                 <Compose
