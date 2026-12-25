@@ -12,11 +12,11 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
-import { findChatWith, getCachedInstance, getInstance, getPostingPreferences, markChatRead, postStatus, scheduleStatus, updateMediaDescription, uploadMedia } from '../api.ts'
+import { findChatWith, getCachedInstance, getInstance, getPostingPreferences, getRelationship, markChatRead, postStatus, scheduleStatus, updateMediaDescription, uploadMedia } from '../api.ts'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Toggle } from '@/components/ui/toggle.tsx'
-import { getDefaultVisibility, getMeAccount, getMeId, loadMe } from '../me.ts'
+import { getMeAccount, getMeId, loadMe } from '../me.ts'
 import { useMentionAutocomplete } from '../hooks/use-mention-autocomplete.ts'
 import { useEmojiAutocomplete } from '../hooks/use-emoji-autocomplete.ts'
 import { insertShortcode, insertUnicodeEmoji } from '../hooks/use-custom-emojis.ts'
@@ -107,10 +107,10 @@ export function statusToTextMentions(
   return handles.length > 0 ? `${handles.join(' ')} ` : ''
 }
 
-// Mastodon's `privacyPreference`: a reply starts at whichever of the parent's
-// visibility and your own default is the more private. Replying to a
-// followers-only post with a public post by default is how a private thread
-// leaks, and it is not what upstream does.
+// From the widest audience to the narrowest. What a post reaches is never
+// chosen in the composer: it is the account's default, which protecting posts
+// makes followers-only (`audience-follows-the-account`), or whatever is
+// narrower of what the post belongs to.
 const PRIVACY_ORDER: mastodon.v1.StatusVisibility[] = [
   'public',
   'unlisted',
@@ -124,6 +124,16 @@ function morePrivate(
 ): mastodon.v1.StatusVisibility {
   if (!a) return b
   return PRIVACY_ORDER.indexOf(a) > PRIVACY_ORDER.indexOf(b) ? a : b
+}
+
+// What answering a post narrows the reply to. An answer to a quiet public post
+// stays quiet, and one to a message stays a message. An answer to a
+// followers-only post is not narrowed, as on X: it would reach the followers of
+// whoever answers and not the author, who may not be one of them.
+function replyFloor(
+  parent: mastodon.v1.Status | null | undefined,
+): mastodon.v1.StatusVisibility | undefined {
+  return parent?.visibility === 'private' ? undefined : parent?.visibility
 }
 
 export interface DraftInfo {
@@ -167,8 +177,7 @@ export function Compose({
   onScheduled?: (scheduled: mastodon.v1.ScheduledStatus) => void
   // `onPosted` goes to the post itself, so its toast has no way there to give.
   opensPosted?: boolean
-  // The frame draws the title and the tint, but the mode is decided in here
-  // now that the audience menu can switch it.
+  // The frame draws the title and the tint, but the mode is decided in here.
   onTypeChange?: (type: 'post' | 'reply' | 'message') => void
   onDraftChange?: (dirty: boolean) => void
   // What the draft holds that a quote cannot join, as Mastodon's
@@ -197,14 +206,18 @@ export function Compose({
   // Mastodon's `quoteCompose`: quoting a followers-only post (only ever your
   // own) keeps the quote among the same followers.
   const quoteFloor = quoteOf?.visibility === 'private' ? 'private' : undefined
-  const [visibility, setVisibility] = useState<mastodon.v1.StatusVisibility>(() =>
-    restored?.visibility ?? (messageTo !== undefined
-      ? 'direct'
-      : morePrivate(quoteFloor, morePrivate(replyTo?.visibility, getDefaultVisibility()))),
-  )
-  const audienceChosen = useRef(!!restored?.visibility)
-  // Derived, not stored — turning a message into a post is only a change of
-  // visibility, and a reply stays a reply either way.
+  // Undefined until the account is known, which it is at once in a browser
+  // that has shown it before.
+  const [defaultVisibility, setDefaultVisibility] = useState(() => getMeAccount()?.defaultVisibility)
+  // A draft never goes wider than it was written for, nor wider than the
+  // account goes now.
+  const visibility: mastodon.v1.StatusVisibility = messageTo !== undefined
+    ? 'direct'
+    : [restored?.visibility, quoteFloor, replyFloor(replyTo)].reduce<mastodon.v1.StatusVisibility>(
+        (reach, floor) => morePrivate(floor, reach),
+        defaultVisibility ?? 'public',
+      )
+  // A reply stays a reply, though it answers a message.
   const isMessage = !replyTo && visibility === 'direct'
   // Whom a message goes to, chosen in its To field, and what is typed there
   // and not yet chosen. The server reads whom to send to from the text, so
@@ -255,22 +268,15 @@ export function Compose({
   const fileRef = useRef<HTMLInputElement>(null)
   const warningRef = useRef<HTMLInputElement>(null)
 
-  // The account's default visibility seeds a post once it loads — but never a
-  // message, whose audience is fixed by being a message at all. Without this
-  // guard the default arrives a moment after mount and quietly turns a direct
-  // message into whatever the account posts by default.
+  // The account as it is now, which may have been protected in another browser
+  // since this one last asked.
   useEffect(() => {
     let cancelled = false
     loadMe(token)
       .then((me) => {
-        // Same trap as message mode: this lands after mount, so it has to
-        // respect the parent's visibility rather than overwrite it.
         if (!cancelled && me) {
           setDefaultSensitive(me.defaultSensitive ?? false)
-          // An audience the reader has picked meanwhile is theirs to keep.
-          if (messageTo === undefined && !audienceChosen.current) {
-            setVisibility(morePrivate(quoteFloor, morePrivate(replyTo?.visibility, me.defaultVisibility)))
-          }
+          setDefaultVisibility(me.defaultVisibility)
         }
       })
       .catch(() => {})
@@ -278,14 +284,25 @@ export function Compose({
     return () => {
       cancelled = true
     }
-    // The quote's floor is applied as the quote arrives, below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, messageTo, replyTo?.visibility])
+  }, [token])
 
-  // A quote added to a draft already open brings the same floor with it.
+  // Whether whoever is answered will see a reply only followers can, for the
+  // hint. Unknown says nothing.
+  const [parentAuthor, setParentAuthor] = useState<{ id: string; follows?: boolean }>()
+  const parentAuthorId =
+    visibility === 'private' && replyTo?.account.id !== getMeId() ? replyTo?.account.id : undefined
   useEffect(() => {
-    if (quoteFloor) setVisibility((current) => morePrivate(quoteFloor, current))
-  }, [quoteOf?.id, quoteFloor])
+    if (!parentAuthorId) return
+    let cancelled = false
+    getRelationship(parentAuthorId, token)
+      .then((relationship) => {
+        if (!cancelled) setParentAuthor({ id: parentAuthorId, follows: relationship?.followedBy })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [parentAuthorId, token])
 
   // When a reply is opened, prefill the composer with the conversation's
   // handles (like Mastodon's COMPOSE_REPLY) and park the caret after them so
@@ -514,7 +531,10 @@ export function Compose({
         : null
       const params = {
         status: address + text,
-        visibility,
+        // Said outright, so that a post never goes wider than the composer
+        // said: the server refuses it if the account has been protected since.
+        // Left to the server while the account is not known.
+        visibility: visibility === 'public' && !defaultVisibility ? undefined : visibility,
         onlyMention: isMessage ? recipients.map((a) => a.id) : undefined,
         inReplyToId: replyTo?.id ?? chat?.lastStatus?.id,
         quotedStatusId: quoteOf?.id,
@@ -670,37 +690,31 @@ export function Compose({
             <QuotedPost status={quoteOf} linked={false} />
           </div>
         )}
-        <div className={cn('flex items-center gap-2', !isMessage && 'flex-wrap')}>
-          <ComposeAudience
-            visibility={visibility}
-            onVisibilityChange={(chosen) => {
-              audienceChosen.current = true
-              setVisibility(chosen)
-            }}
-            text={text}
-            replyTo={replyTo}
-            meAcct={getMeAccount()?.acct ?? null}
-            defaultVisibility={getDefaultVisibility()}
-            followersOnly={getMeAccount()?.protected ?? false}
-            recipients={
-              isMessage && (
-                <RecipientsField
-                  token={token}
-                  recipients={recipients}
-                  onRecipientsChange={setRecipients}
-                  query={recipientQuery}
-                  onQueryChange={(query) => {
-                    setRecipientQuery(query)
-                    setError(null)
-                  }}
-                  inputRef={recipientsRef}
-                  disabled={busy}
-                />
-              )
-            }
-            disabled={busy}
-          />
-        </div>
+        {visibility === 'direct' && (
+          <div className="flex items-center gap-2">
+            <ComposeAudience
+              text={text}
+              replyTo={replyTo}
+              meAcct={getMeAccount()?.acct ?? null}
+              recipients={
+                isMessage && (
+                  <RecipientsField
+                    token={token}
+                    recipients={recipients}
+                    onRecipientsChange={setRecipients}
+                    query={recipientQuery}
+                    onQueryChange={(query) => {
+                      setRecipientQuery(query)
+                      setError(null)
+                    }}
+                    inputRef={recipientsRef}
+                    disabled={busy}
+                  />
+                )
+              }
+            />
+          </div>
+        )}
 
         {isMessage && (
           <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -881,7 +895,12 @@ export function Compose({
         />
 
         {poll && <ComposePoll poll={poll} onChange={setPoll} onRemove={() => setPoll(undefined)} />}
-        <ComposeHints replyTo={replyTo} visibility={visibility} attachments={attachments} />
+        <ComposeHints
+          replyTo={replyTo}
+          visibility={visibility}
+          attachments={attachments}
+          parentAuthorFollows={parentAuthor?.id === replyTo?.account.id ? parentAuthor?.follows : undefined}
+        />
 
         {scheduledAt && (
           <p className="text-muted-foreground flex items-center gap-1 text-xs" data-testid="compose-scheduled">

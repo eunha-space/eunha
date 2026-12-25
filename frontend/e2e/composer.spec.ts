@@ -71,12 +71,32 @@ async function signedIn(page: import('@playwright/test').Page, timeline: unknown
   await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: timeline }))
 }
 
-const audience = (page: import('@playwright/test').Page) =>
-  page.getByRole('button', { name: 'Who can see this' })
+// Who will see the post, said where that is not simply everyone. Nothing in the
+// composer changes it: the account's setting does.
+const reach = (page: import('@playwright/test').Page) => page.getByTestId('compose-reach')
 
-// A new message has its To field in place of that button, and a menu beside it.
-const messageMenu = (page: import('@playwright/test').Page) =>
-  page.locator('.compose-panel').getByRole('button', { name: 'More', exact: true })
+// An account as `verify_credentials` gives it.
+const signedInAs = (page: import('@playwright/test').Page, extra: object, source: object) =>
+  page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({ json: { ...me, ...extra, source } }),
+  )
+const protectedAccount = (page: import('@playwright/test').Page) =>
+  signedInAs(page, { locked: true }, { privacy: 'private', protected: true })
+
+const followedBy = (page: import('@playwright/test').Page, follows: boolean) =>
+  page.route('**/api/v1/accounts/relationships**', (r) =>
+    r.fulfill({ json: [{ id: sage.id, following: true, followed_by: follows }] }),
+  )
+
+// What the composer sends, in order.
+async function sentPosts(page: import('@playwright/test').Page) {
+  const sent: Record<string, unknown>[] = []
+  await page.route('**/api/v1/statuses', async (route) => {
+    sent.push(route.request().postDataJSON())
+    await route.fulfill({ json: { ...privateStatus, id: '9' } })
+  })
+  return sent
+}
 
 // The M shortcut opens the composer as a message.
 const newMessage = async (page: import('@playwright/test').Page) => {
@@ -85,140 +105,131 @@ const newMessage = async (page: import('@playwright/test').Page) => {
   await expect(page.getByRole('heading', { name: 'New message' })).toBeVisible()
 }
 
-// Quiet public is not offered for a new post: the menu has two choices.
-test('a new post is public or for followers', async ({ page }) => {
+// The setting for the whole account decides, as on X, and an open account's
+// posts are public, which needs no saying.
+test('a post is public, with no audience to choose', async ({ page }) => {
   await signedIn(page)
+  const sent = await sentPosts(page)
   await page.goto('/')
   await page.getByRole('button', { name: 'New post', exact: true }).click()
-  await audience(page).click()
-  const choices = page.getByLabel('Visibility').getByRole('menuitemradio')
-  await expect(choices).toHaveText(['Public', 'Followers'])
-  await expect(page.getByRole('menuitem')).toHaveCount(0)
+  await page.getByRole('textbox').fill('for all')
+  await expect(page.locator('.compose-panel').getByText(/Visible to|Followers|Quiet public/)).toHaveCount(0)
+  await expect(reach(page)).toHaveCount(0)
+  await page.getByRole('textbox').press('ControlOrMeta+Enter')
+  await expect.poll(() => sent).toMatchObject([{ visibility: 'public', quote_approval_policy: 'public' }])
 })
 
-// Answering a quiet public post does not make the answer louder than it, and
-// the menu says so and lets the writer choose otherwise.
+test('a protected account posts to followers alone, and is told so', async ({ page }) => {
+  await signedIn(page)
+  await protectedAccount(page)
+  const sent = await sentPosts(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await expect(reach(page)).toHaveText('Only your followers can see this.')
+  await expect(reach(page).getByRole('button')).toHaveCount(0)
+  await page.getByRole('textbox').fill('for followers')
+  await page.getByRole('textbox').press('ControlOrMeta+Enter')
+  await expect.poll(() => sent).toMatchObject([{ visibility: 'private', quote_approval_policy: 'nobody' }])
+})
+
+// A followers-only post reaches nobody it only names, so whoever is answered
+// may never see the answer, which the writer would not guess.
+for (const follows of [false, true]) {
+  test(`a protected account answering someone who ${follows ? 'follows it is told nothing more' : 'does not follow it is told so'}`, async ({ page }) => {
+    await signedIn(page, [{ ...privateStatus, visibility: 'unlisted' }])
+    await protectedAccount(page)
+    await followedBy(page, follows)
+    const sent = await sentPosts(page)
+    await page.goto('/')
+    const asked = page.waitForResponse('**/api/v1/accounts/relationships**')
+    await page.getByRole('button', { name: 'Reply' }).first().click()
+    await asked
+    await expect(reach(page)).toHaveText(
+      follows
+        ? 'Only your followers can see this.'
+        : 'Only your followers can see this. Sage does not follow you, so they will not see your reply.',
+    )
+    await page.getByRole('textbox').fill('@sage hello')
+    await page.getByRole('textbox').press('ControlOrMeta+Enter')
+    await expect.poll(() => sent).toMatchObject([{ visibility: 'private' }])
+  })
+}
+
+// Answering a quiet public post does not make the answer louder than it.
 test('a reply to a quiet public post is quiet public', async ({ page }) => {
   await signedIn(page, [{ ...privateStatus, visibility: 'unlisted' }])
-  let posted: Record<string, unknown> | null = null
-  await page.route('**/api/v1/statuses', async (route) => {
-    posted = route.request().postDataJSON()
-    await route.fulfill({ json: { ...privateStatus, id: '9' } })
-  })
+  const sent = await sentPosts(page)
   await page.goto('/')
   await page.getByRole('button', { name: 'Reply' }).first().click()
-  await expect(audience(page)).toContainText('Quiet public')
-
-  await audience(page).click()
-  const quiet = page.getByRole('menuitemradio', { name: /Quiet public/ })
-  await expect(quiet).toHaveAttribute('aria-checked', 'true')
-  await page.getByRole('menuitemradio', { name: 'Public', exact: true }).click()
-  await expect(audience(page)).toHaveText('Public')
-  // Still there to go back to.
-  await quiet.click()
-  await page.keyboard.press('Escape')
-
+  await expect(reach(page)).toHaveText(/stays out of public feeds and search/)
   await page.getByRole('textbox').fill('quietly')
   await page.getByRole('textbox').press('ControlOrMeta+Enter')
-  await expect.poll(() => posted).toMatchObject({ visibility: 'unlisted' })
+  await expect.poll(() => sent).toMatchObject([{ visibility: 'unlisted' }])
 })
 
-test('an account that posts quiet public by default keeps the choice', async ({ page }) => {
-  await signedIn(page)
-  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
-    r.fulfill({ json: { ...me, source: { privacy: 'unlisted' } } }),
-  )
-  await page.goto('/')
-  await page.getByRole('button', { name: 'New post', exact: true }).click()
-  await expect(audience(page)).toContainText('Quiet public')
-  await audience(page).click()
-  await expect(page.getByLabel('Visibility').getByRole('menuitemradio')).toHaveCount(3)
-})
+// A default set on Mastodon or in another app is not made any wider here.
+for (const [privacy, says] of [
+  ['unlisted', /stays out of public feeds and search/],
+  ['private', 'Only your followers can see this.'],
+] as const) {
+  test(`an account whose default is ${privacy} keeps it`, async ({ page }) => {
+    await signedIn(page)
+    await signedInAs(page, {}, { privacy })
+    const sent = await sentPosts(page)
+    await page.goto('/')
+    await page.getByRole('button', { name: 'New post', exact: true }).click()
+    await expect(reach(page)).toHaveText(says)
+    await page.getByRole('textbox').fill('as before')
+    await page.getByRole('textbox').press('ControlOrMeta+Enter')
+    await expect.poll(() => sent).toMatchObject([{ visibility: privacy }])
+  })
+}
 
-// A protected account has no wider audience to choose, whatever it answers.
-test('a protected account posts to followers alone', async ({ page }) => {
-  await signedIn(page, [{ ...privateStatus, visibility: 'unlisted' }])
-  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
-    r.fulfill({ json: { ...me, locked: true, source: { privacy: 'private', protected: true } } }),
-  )
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Reply' }).first().click()
-  await expect(audience(page)).toContainText('Your followers')
-  await audience(page).click()
-  const choices = page.getByLabel('Visibility').getByRole('menuitemradio')
-  await expect(choices).toHaveCount(1)
-  await expect(choices).toContainText('Your posts are protected')
-})
-
-// Followers-only posts cannot be quoted by others.
-test('choosing Followers disables quoting', async ({ page }) => {
-  await signedIn(page)
-  await page.goto('/')
-  await page.getByRole('button', { name: 'New post', exact: true }).click()
-  await audience(page).click()
-  await page
-    .getByLabel('Visibility')
-    .getByRole('menuitemradio', { name: 'Followers' })
-    .click()
-
-  // The menu stays open after a choice, for the next one, and Escape closes
-  // it rather than the composer.
-  await expect(page.getByRole('menuitemradio', { name: 'Followers' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  )
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('menu')).toHaveCount(0)
-})
-
-// The menu offers no message, which has a page of its own; a message turned
-// into a post asks first, as that can publish something written in private.
-test('switching a message back to a post asks first', async ({ page }) => {
+// Turning one into a post could publish something written in private.
+test('a message cannot be turned into a post', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')
   await newMessage(page)
-  await expect(page.getByRole('heading', { name: 'New message' })).toBeVisible()
   await expect(page.getByText(/not end-to-end encrypted/)).toBeVisible()
-
-  await messageMenu(page).click()
-  await page.getByRole('menuitem', { name: 'Compose a post instead' }).click()
-  await expect(page.getByText('Convert to post?')).toBeVisible()
-
-  // Backing out leaves it a message — the confirmation is a real gate, not a
-  // notice shown on the way through. (The heading itself is inert while the
-  // dialog is open, which is why it is checked after closing it.)
-  await page.getByRole('button', { name: 'Back' }).click()
-  await expect(page.getByRole('heading', { name: 'New message' })).toBeVisible()
-
-  await messageMenu(page).click()
-  await page.getByRole('menuitem', { name: 'Compose a post instead' }).click()
-  await page.getByRole('button', { name: 'Continue' }).click()
-  await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
+  await expect(page.locator('.compose-panel').getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
 })
 
-// The label names who is about to receive this, and a reply leads with the
-// account replied to — that is the consequence it exists to surface.
-test('a reply to a followers-only post inherits its visibility and warns', async ({
-  page,
-}) => {
+// As on X, a reply follows its own author's setting. Kept to the followers of
+// whoever answers, it would not reach the author of the post, who may not be
+// one of them.
+test('a reply to a followers-only post is public, and says so', async ({ page }) => {
   await signedIn(page, [privateStatus])
+  const sent = await sentPosts(page)
   await page.goto('/')
 
   await page.getByRole('button', { name: 'Reply' }).first().click()
-  await expect(page.getByText(/can see the post you're replying to/)).toBeVisible()
-  // Upstream's `privacyPreference`: the more private of parent and default.
-  await expect(audience(page)).toContainText('Sage, Your followers')
+  await expect(reach(page)).toHaveText(
+    "Anyone can see your reply. Only people following @sage can see the post you're replying to.",
+  )
+  await page.getByRole('textbox').fill('@sage congratulations')
+  await page.getByRole('textbox').press('ControlOrMeta+Enter')
+  await expect.poll(() => sent).toMatchObject([{ visibility: 'public', in_reply_to_id: '7' }])
 })
 
-// Replying to one's own followers-only post reaches the same followers who
-// saw it, so the note would say nothing; Mastodon leaves it out too.
-test('a reply to your own followers-only post has no note', async ({ page }) => {
+test('a protected account answers a followers-only post for its own followers', async ({ page }) => {
+  await signedIn(page, [privateStatus])
+  await protectedAccount(page)
+  const sent = await sentPosts(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Reply' }).first().click()
+  await expect(reach(page)).toContainText('Only your followers can see this.')
+  await page.getByRole('textbox').fill('@sage congratulations')
+  await page.getByRole('textbox').press('ControlOrMeta+Enter')
+  await expect.poll(() => sent).toMatchObject([{ visibility: 'private' }])
+})
+
+// Whose followers see one's own post needs no saying.
+test('a reply to your own followers-only post says only who sees the reply', async ({ page }) => {
   await signedIn(page, [{ ...privateStatus, account: me }])
   await page.goto('/')
 
   await page.getByRole('button', { name: 'Reply' }).first().click()
-  await expect(page.getByRole('textbox')).toBeVisible()
-  await expect(page.getByText(/can see the post you're replying to/)).toHaveCount(0)
+  await expect(reach(page)).toHaveText('Anyone can see your reply.')
 })
 
 // Minimising sets the composer aside without discarding it — that is the only
@@ -544,31 +555,6 @@ test('the composer publishes a poll in the account’s language, with no choice 
   })
 })
 
-// There is no page of posting defaults, and the composer keeps nothing of the
-// last post: followers for one post is for that one alone.
-test('the composer does not keep the audience last used', async ({ page }) => {
-  await signedIn(page)
-  await page.route('**/api/v1/statuses', (route) =>
-    route.fulfill({ json: { ...privateStatus, id: '9' } }))
-
-  await page.goto('/')
-  const publish = async (text: string) => {
-    const posted = page.waitForRequest((r) => r.url().endsWith('/api/v1/statuses') && r.method() === 'POST')
-    await page.getByPlaceholder('What would you like to say?').fill(text)
-    await page.getByRole('button', { name: 'Post', exact: true }).click()
-    return (await posted).postDataJSON()
-  }
-  const newPost = () => page.getByRole('button', { name: 'New post', exact: true }).click()
-
-  await newPost()
-  await audience(page).click()
-  await page.getByLabel('Visibility').getByRole('menuitemradio', { name: 'Followers' }).click()
-  await page.keyboard.press('Escape')
-  expect(await publish('one')).toMatchObject({ visibility: 'private' })
-  await newPost()
-  expect(await publish('two')).toMatchObject({ visibility: 'public' })
-})
-
 test('the character counter uses graphemes, the URL budget and the content warning', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')
@@ -582,31 +568,16 @@ test('the character counter uses graphemes, the URL budget and the content warni
 // Who can quote is not a choice here (`quote-policy-not-offered`): anyone may
 // quote a public post, whatever another app made the account's default, and
 // nobody one for followers.
-test('a public post can be quoted by anyone, and one for followers by nobody', async ({ page }) => {
+// Said outright, since another app may have set the account's default.
+test('a public post can be quoted by anyone, whatever the default', async ({ page }) => {
   await signedIn(page)
-  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
-    r.fulfill({ json: { ...me, source: { privacy: 'public', quote_policy: 'followers' } } }),
-  )
-  const posted: unknown[] = []
-  await page.route('**/api/v1/statuses', async (route) => {
-    posted.push(route.request().postDataJSON())
-    await route.fulfill({ json: { ...privateStatus, id: '9' } })
-  })
+  await signedInAs(page, {}, { privacy: 'public', quote_policy: 'followers' })
+  const sent = await sentPosts(page)
   await page.goto('/')
   await page.getByRole('button', { name: 'New post', exact: true }).click()
   await page.getByPlaceholder('What would you like to say?').fill('for all')
   await page.getByRole('button', { name: 'Post', exact: true }).click()
-  await expect.poll(() => posted).toHaveLength(1)
-  await page.getByRole('button', { name: 'New post', exact: true }).click()
-  await audience(page).click()
-  await page.getByLabel('Visibility').getByRole('menuitemradio', { name: 'Followers' }).click()
-  await page.keyboard.press('Escape')
-  await page.getByPlaceholder('What would you like to say?').fill('for followers')
-  await page.getByRole('button', { name: 'Post', exact: true }).click()
-  await expect.poll(() => posted).toMatchObject([
-    { visibility: 'public', quote_approval_policy: 'public' },
-    { visibility: 'private', quote_approval_policy: 'nobody' },
-  ])
+  await expect.poll(() => sent).toMatchObject([{ visibility: 'public', quote_approval_policy: 'public' }])
 })
 
 // eunha shows the card a post will get while it is written; Mastodon's
@@ -718,19 +689,15 @@ test('a content warning left empty holds the post back', async ({ page }) => {
 })
 
 // A phone reloads a page it has put away, and a draft has to outlast that.
-test('a draft is still there after a reload, for the audience it had', async ({ page }) => {
+test('a draft is still there after a reload', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')
   await page.getByRole('button', { name: 'New post', exact: true }).click()
-  await audience(page).click()
-  await page.getByRole('menuitemradio', { name: 'Followers' }).click()
-  await page.keyboard.press('Escape')
   await page.getByPlaceholder(writing).fill('half a thought')
 
   await page.reload()
   await page.getByRole('button', { name: 'New post', exact: true }).click()
   await expect(page.getByPlaceholder(writing)).toHaveValue('half a thought')
-  await expect(audience(page)).toContainText('Your followers')
 
   // Thrown away, it stays away.
   await page.getByRole('button', { name: 'Close' }).click()
@@ -739,6 +706,27 @@ test('a draft is still there after a reload, for the audience it had', async ({ 
   await page.getByRole('button', { name: 'New post', exact: true }).click()
   await expect(page.getByPlaceholder(writing)).toHaveValue('')
 })
+
+// Protected, then not, and the other way round, with the draft left in between.
+for (const [before, after] of [['private', 'public'], ['public', 'private']]) {
+  test(`a draft written while posts were ${before} is not sent wider once they are ${after}`, async ({ page }) => {
+    await signedIn(page)
+    await signedInAs(page, {}, { privacy: before })
+    const sent = await sentPosts(page)
+    await page.goto('/')
+    await page.getByRole('button', { name: 'New post', exact: true }).click()
+    await expect(reach(page)).toHaveCount(before === 'private' ? 1 : 0)
+    await page.getByPlaceholder(writing).fill('half a thought')
+
+    await signedInAs(page, {}, { privacy: after })
+    await page.reload()
+    await page.getByRole('button', { name: 'New post', exact: true }).click()
+    await expect(page.getByPlaceholder(writing)).toHaveValue('half a thought')
+    await expect(reach(page)).toHaveText('Only your followers can see this.')
+    await page.getByRole('button', { name: 'Post', exact: true }).click()
+    await expect.poll(() => sent).toMatchObject([{ visibility: 'private' }])
+  })
+}
 
 test('cancelling a reply asks before its draft goes', async ({ page }) => {
   await signedIn(page, [privateStatus])

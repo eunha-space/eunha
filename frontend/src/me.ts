@@ -14,9 +14,6 @@ export interface MeAccount {
   acct: string
   defaultVisibility: mastodon.v1.StatusVisibility
   defaultSensitive?: boolean
-  // Whether only approved followers see what is posted, which leaves the
-  // composer no wider audience to offer.
-  protected?: boolean
   // For the account card in the sidebar. Cached with the rest so the card
   // renders on first paint instead of appearing a request later.
   displayName: string
@@ -56,7 +53,6 @@ function readCachedAccount(): MeAccount | null {
             ? parsed.defaultVisibility
             : 'public',
           defaultSensitive: parsed.defaultSensitive === true,
-          protected: parsed.protected === true,
           // A record cached before these were stored still has to parse; the
           // next `loadMe` fills them in.
           displayName: parsed.displayName ?? parsed.acct,
@@ -92,10 +88,6 @@ export function getMeAccount(): MeAccount | null {
   return cachedAccount
 }
 
-export function getDefaultVisibility(): mastodon.v1.StatusVisibility {
-  return cachedAccount?.defaultVisibility ?? 'public'
-}
-
 /** Whether `me` protects their posts: eunha's `source[protected]`. */
 export function isProtected(me: { source: object }): boolean {
   return (me.source as { protected?: unknown }).protected === true
@@ -115,7 +107,6 @@ function asMeAccount(me: Awaited<ReturnType<typeof getCurrentAccount>>): MeAccou
     acct: me.acct,
     defaultVisibility: me.source.privacy ?? 'public',
     defaultSensitive: me.source.sensitive ?? false,
-    protected: isProtected(me),
     displayName: me.displayName || me.username,
     avatar: me.avatar,
     avatarStatic: me.avatarStatic,

@@ -5626,6 +5626,115 @@ async fn test_context_hides_private_status_from_mentioned_non_follower() {
     );
 }
 
+/// Each post reaches whoever its own author's setting lets it reach, whatever
+/// it answers: a public answer to a followers-only post shows to anyone, its
+/// author included, without showing them the post, and a protected account's
+/// answer shows to its followers and not to whom it answers.
+#[tokio::test]
+async fn test_a_reply_follows_its_own_authors_audience() {
+    let ctx = TestContext::new("reply-audience").await;
+    let (_, carol_token) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
+    // Bob follows Alice, who then protects her posts and does not follow back.
+    ctx.api.follow(&ctx.bob_token, &ctx.alice_id).await;
+    let protected = ctx
+        .api
+        .http
+        .patch(ctx.api.url("/api/v1/accounts/update_credentials"))
+        .header("host", &ctx.api.host)
+        .bearer_auth(&ctx.alice_token)
+        .multipart(reqwest::multipart::Form::new().text("source[protected]", "true"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(protected.status(), StatusCode::OK);
+
+    let post = |token: String, body: Value| {
+        let api = &ctx.api;
+        async move {
+            let resp = api.post_json("/api/v1/statuses", Some(&token), &body).await;
+            assert_eq!(resp.status(), StatusCode::OK, "{body}");
+            resp.json::<Value>().await.unwrap()
+        }
+    };
+    let id = |status: &Value| status["id"].as_str().unwrap().to_owned();
+    let seen = |id: String, token: Option<String>| {
+        let api = &ctx.api;
+        async move {
+            let path = format!("/api/v1/statuses/{id}");
+            api.get(&path, token.as_deref()).await.status() == StatusCode::OK
+        }
+    };
+    let (alice, bob, carol) = (
+        Some(ctx.alice_token.clone()),
+        Some(ctx.bob_token.clone()),
+        Some(carol_token.clone()),
+    );
+
+    let kept = post(
+        ctx.alice_token.clone(),
+        json!({ "status": "zanzibar for followers" }),
+    )
+    .await;
+    assert_eq!(kept["visibility"], "private");
+    let answer = post(
+        ctx.bob_token.clone(),
+        json!({
+            "status": "@alice congratulations",
+            "visibility": "public",
+            "in_reply_to_id": id(&kept),
+        }),
+    )
+    .await;
+    assert_eq!(answer["visibility"], "public");
+    for (viewer, sees_kept) in [
+        (alice.clone(), true),
+        (bob.clone(), true),
+        (carol.clone(), false),
+        (None, false),
+    ] {
+        assert!(seen(id(&answer), viewer.clone()).await, "{viewer:?}");
+        assert_eq!(seen(id(&kept), viewer.clone()).await, sees_kept);
+    }
+    // Nor is the post it answers shown along with it.
+    for path in [
+        format!("/api/v1/statuses/{}/context", id(&answer)),
+        format!("/api/v1/statuses?id[]={}&with_above=true", id(&answer)),
+        format!("/api/v1/accounts/{}/statuses", ctx.bob_id),
+    ] {
+        let body = ctx.api.get(&path, Some(&carol_token)).await;
+        let body = body.text().await.unwrap();
+        assert!(!body.contains("zanzibar"), "{path}: {body}");
+    }
+    // Alice is told of it.
+    let notifications = ctx
+        .api
+        .get(
+            "/api/v1/notifications?include_filtered=true",
+            Some(&ctx.alice_token),
+        )
+        .await
+        .text()
+        .await
+        .unwrap();
+    assert!(notifications.contains("congratulations"), "{notifications}");
+
+    let asked = post(
+        carol_token.clone(),
+        json!({ "status": "anyone for lunch?", "visibility": "public" }),
+    )
+    .await;
+    let quiet = post(
+        ctx.alice_token.clone(),
+        json!({ "status": "@carol me", "in_reply_to_id": id(&asked) }),
+    )
+    .await;
+    assert_eq!(quiet["visibility"], "private");
+    for (viewer, sees) in [(alice, true), (bob, true), (carol, false), (None, false)] {
+        assert_eq!(seen(id(&quiet), viewer.clone()).await, sees, "{viewer:?}");
+    }
+}
+
 /// Unauthenticated context request hides private statuses.
 #[tokio::test]
 async fn test_context_hides_private_status_unauthenticated() {

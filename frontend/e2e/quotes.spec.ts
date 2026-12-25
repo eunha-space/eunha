@@ -212,7 +212,7 @@ test('your own followers-only post can be quoted, and the quote stays with your 
   await openPost(page, status('10', alice, { visibility: 'private', quote_approval: approval('automatic', []) }))
   await page.getByRole('menuitem', { name: 'Quote' }).click()
   await expect(page.getByRole('heading', { name: 'Quote post' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Who can see this' })).toContainText('Your followers')
+  await expect(page.getByTestId('compose-reach')).toHaveText('Only your followers can see this.')
   let posted: Record<string, unknown> | null = null
   await page.route('**/api/v1/statuses', async (r) => {
     posted = r.request().postDataJSON()
@@ -371,6 +371,9 @@ test('a quote carries the quoted post’s content warning over', async ({ page }
 
 test('a followers-only quote is posted without asking', async ({ page }) => {
   await signedIn(page)
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({ json: { ...alice, locked: true, source: { privacy: 'private', protected: true } } }),
+  )
   let posts = 0
   await page.route('**/api/v1/statuses', async (r) => {
     posts += 1
@@ -378,9 +381,6 @@ test('a followers-only quote is posted without asking', async ({ page }) => {
   })
   await openPost(page, status('10', bob, { quote_approval: approval('automatic') }))
   await page.getByRole('menuitem', { name: 'Quote' }).click()
-  await page.getByRole('button', { name: 'Who can see this' }).click()
-  await page.getByLabel('Visibility').getByRole('menuitemradio', { name: 'Followers' }).click()
-  await page.keyboard.press('Escape')
   await page.getByPlaceholder('What would you like to say?').fill('for my followers')
   await page.getByRole('button', { name: 'Quote', exact: true }).click()
   await expect.poll(() => posts).toBe(1)

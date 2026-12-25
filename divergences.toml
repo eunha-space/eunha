@@ -3924,21 +3924,27 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
-id = "quiet-public-not-offered"
+id = "audience-follows-the-account"
 kind = "behaviour"
-summary = "The web client does not offer quiet public for a new post"
+summary = "The web composer has no choice of audience; protecting posts decides it"
 mastodon = """
-The composer has a switch, \"Discoverable in public feeds & search results\", \
-that makes a public post quiet public (`unlisted`), and the posting defaults \
-page lists quiet public among the defaults."""
+Each post has a visibility, chosen in the composer: public, quiet public, \
+followers or the people mentioned. A reply starts at the narrower of the \
+default and what it answers."""
 eunha = """
-The composer offers Public and Followers. Quiet public is a third choice only \
-in a reply to a quiet public post, which starts at it, and for an account whose \
-default it already is. The API takes and gives `unlisted` as Mastodon does."""
+A post goes to everyone, or to followers if the account protects its posts, and \
+the composer says which where it is not everyone. So does a reply: a public \
+account's answer to a followers-only post is public. An answer to a quiet public \
+post stays quiet public, a quote of one's own followers-only post stays with \
+followers, and a message is written as one and cannot become a post. An account \
+with another default from Mastodon or an app keeps it. The API takes and gives \
+a visibility for each post as Mastodon does."""
 why = """
-Someone coming from X has no idea of a public post that is kept out of public \
-feeds, and would have to learn one to write their first post. Whoever already \
-chose it, or answers someone who did, keeps it, and so do other apps."""
+One wrong pick published what was meant for a few, and other servers keep a \
+copy. X has the one setting, for the whole account. A reply kept to the \
+followers of whoever answers did not reach the author of the followers-only \
+post, who sees it only by following them \
+(`followers-only-posts-followers-alone`)."""
 evidence = "frontend/e2e/composer.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"
@@ -4019,10 +4025,9 @@ The web composer has no language picker and suggests no language: a post is \
 sent in the account's posting language, which is `default_language` if set, \
 else the interface language, and editing it keeps the language it has. Protecting posts decides the default audience. The settings and their API are Mastodon's."""
 why = """
-The composer has the audience, and a page for it asked the same thing twice. \
-Most members post in one language, so the picker took room in every post, and \
-the guess from the text was not reliable enough to lean on. The audience is not taken from the last post, which would make a \
-post public because the one before it was."""
+Protecting posts decides the audience (`audience-follows-the-account`). Most \
+members post in one language, so the picker took room in every post, and the \
+guess from the text was not reliable enough to lean on."""
 evidence = "frontend/e2e/composer.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"

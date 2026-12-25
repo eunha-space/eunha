@@ -77,8 +77,8 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   const [quoteOf, setQuoteOf] = useState<mastodon.v1.Status | null>(null)
   const [messageTo, setMessageTo] = useState<mastodon.v1.Account[] | undefined>(undefined)
   const [mention, setMention] = useState<mastodon.v1.Account | null>(null)
-  // The composer decides its own mode now — picking Direct in the audience menu
-  // turns a post into a message without the modal being told twice.
+  // The composer decides its own mode and tells the window, which titles itself
+  // by it.
   const [type, setType] = useState<'post' | 'reply' | 'message'>('post')
   // Closing a draft with something in it asks first, as x.com does, rather
   // than setting it aside: the window is the one place a post is written.

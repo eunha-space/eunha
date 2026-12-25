@@ -272,7 +272,7 @@ function RelationshipItems({
 // handle is not cut short (`Handle`).
 const wrapsHandle = 'whitespace-normal wrap-anywhere'
 
-// By the names the composer offers them under (`ComposeAudience`).
+// Who a post is for, as its card names it.
 const VISIBILITY: Record<
   string,
   { Icon: typeof Globe; label: string }

@@ -843,17 +843,48 @@ that `sensitive`, `privacy`, `language` and `quote_policy` for the other
 posting defaults, which it still reads when Mastodon's key is missing.
 There is no page of posting defaults (`no-posting-defaults-page`), and
 Mastodon's address for it leads to the privacy page, where protecting posts is
-what decides the default audience (`source[privacy]`). The web client has no
-setting for the posting language; other apps can set it through
-`default_language` at `PATCH /api/eunha/v1/preferences`: `update_credentials`
-sets the same, but sends the profile to every follower's server. A member's
-collections are managed from the Featured tab of their profile. Quiet public
-(`unlisted`) is offered there only to an account whose default it already is,
-and in the composer only to such an account or in a reply to a quiet public
-post (`quiet-public-not-offered`); other apps can still post it.
+what decides the default audience (`source[privacy]`), and so
+[who sees a post](#who-sees-a-post). The web client has no setting for the
+posting language; other apps can set it through `default_language` at
+`PATCH /api/eunha/v1/preferences`: `update_credentials` sets the same, but
+sends the profile to every follower's server. A member's collections are
+managed from the Featured tab of their profile.
 `GET /api/v1/preferences` gives as the posting language the one chosen, else
 the member's interface language, else the request's
 (`preferred_posting_language`).
+
+
+Who sees a post
+---------------
+
+The web composer has no choice of audience (`audience-follows-the-account`).
+A post goes to everyone, or to followers alone if the account
+[protects its posts](#protected-accounts), and a reply does too, whoever it
+answers:
+
+ -  A public account's reply to a followers-only post is public, as on X. The
+    post it answers still shows to nobody but its author's followers. Kept to
+    the followers of whoever answers, the reply would not reach the author,
+    who may not be one of them.
+ -  A protected account's reply reaches its followers alone, so not whoever it
+    answers unless they follow
+    ([followers-only posts](../mastodon/statuses.md#followers-only-posts)).
+ -  A reply to a quiet public post (`unlisted`) is quiet public, a quote of
+    one's own followers-only post is for followers, and an answer to a message
+    is a message. A new message cannot be turned into a post.
+ -  A draft goes no wider than it was written for, and no wider than the account
+    goes when it is sent.
+
+Under the text, the composer says who will see the post wherever that is not
+simply everyone: that only followers will, that the author of the post being
+answered does not follow and will not, that a post is quiet public, or that a
+reply to a followers-only post is public.
+
+An account whose default audience came from Mastodon or another app keeps it,
+so one that is not protected may still post quiet public or to followers.
+Protecting posts and then stopping makes it public. Other apps choose an
+audience for each post as they do on Mastodon, within what a protected account
+may post.
 
 
 Protected accounts
@@ -869,8 +900,7 @@ protected. It is `source[protected]` in `update_credentials`, kept as
 
  -  Turning it on sets `locked` and makes followers-only the default audience.
     While it is on neither can be undone, and a public or quiet public post or
-    boost is refused with a 422, whichever app sends it. The composer offers
-    only Followers.
+    boost is refused with a 422, whichever app sends it.
  -  It turns `discoverable` and `indexable` off, and `noindex` and
     `hide_collections` on, and refuses to undo any of them with a 422. So the
     directory, follow suggestions, trends, post search and search engines leave
