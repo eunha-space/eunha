@@ -365,6 +365,60 @@ async fn a_post_in_another_language_than_its_tag_says_so() {
 }
 
 #[tokio::test]
+async fn a_bio_is_translated() {
+    let (ctx, fake) = libre_context("translate-bio").await;
+    let path = format!("/api/eunha/v1/accounts/{}/translate", ctx.alice_id);
+    let ask = |token: Option<String>, lang: &'static str| {
+        let (ctx, path) = (&ctx, &path);
+        async move {
+            ctx.api
+                .post_json(path, token.as_deref(), &json!({ "lang": lang }))
+                .await
+        }
+    };
+    let bob = Some(ctx.bob_token.clone());
+    // There is nothing to translate yet.
+    assert_eq!(ask(bob.clone(), "de").await.status(), StatusCode::NOT_FOUND);
+
+    let resp = ctx
+        .api
+        .patch_json(
+            "/api/v1/accounts/update_credentials",
+            Some(&ctx.alice_token),
+            &json!({"note": "I love this song so much"}),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let account: Value = ctx
+        .api
+        .get(&format!("/api/v1/accounts/{}", ctx.alice_id), None)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(account["detected_language"], "en");
+
+    let resp = ask(bob.clone(), "de").await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(
+        body,
+        json!({
+            "detected_source_language": "fr",
+            "language": "de",
+            "provider": "LibreTranslate",
+            "content": "[de] <p>I love this song so much</p>",
+        })
+    );
+    let again: Value = ask(bob.clone(), "de").await.json().await.unwrap();
+    assert_eq!(again, body);
+    assert_eq!(fake.translate_calls.load(Ordering::SeqCst), 1);
+
+    assert_eq!(ask(bob, "ja").await.status(), StatusCode::FORBIDDEN);
+    assert_eq!(ask(None, "de").await.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
 async fn target_follows_locale_and_region_falls_back() {
     let (ctx, fake) = libre_context("translate-locale").await;
     let status = post(&ctx, json!({"status": "Bonjour", "language": "fr"})).await;

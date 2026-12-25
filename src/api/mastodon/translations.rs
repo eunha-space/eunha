@@ -67,6 +67,12 @@ pub struct TranslateParams {
     lang: Option<serde_json::Value>,
 }
 
+impl TranslateParams {
+    pub fn lang(&self) -> Option<&str> {
+        self.lang.as_ref().and_then(|v| v.as_str())
+    }
+}
+
 /// `Localized#requested_locale`: the `lang` parameter, the locale of
 /// `user_id` (`current_user`, the token's owner, when there is one), the
 /// `Accept-Language` header, then `I18n.default_locale`.
@@ -191,8 +197,7 @@ pub async fn translate_status(
         ));
     }
 
-    let lang = params.lang.as_ref().and_then(|v| v.as_str());
-    let target = requested_locale(&state, auth.user_id, &headers, lang).await?;
+    let target = requested_locale(&state, auth.user_id, &headers, params.lang()).await?;
     let distributable = matches!(status.visibility, vis::PUBLIC | vis::UNLISTED);
 
     let translated =
@@ -230,7 +235,7 @@ pub async fn translate_status(
 }
 
 /// The controller's `rescue_from`s, then `Api::ErrorHandling`'s.
-fn translate_error(e: TranslateError) -> Response {
+pub(crate) fn translate_error(e: TranslateError) -> Response {
     use translation::Error;
     match e {
         TranslateError::NotPermitted => AppError::Forbidden.into_response(),

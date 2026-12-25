@@ -225,12 +225,16 @@ pub async fn lookup_account(
 }
 
 /// `REST::AccountSerializer` of one account, `moved` included.
-async fn render_account(state: &AppState, account: &Account) -> ApiAccount {
+pub(crate) async fn render_account(state: &AppState, account: &Account) -> ApiAccount {
     let mut api_account = account_from_db(&state.urls, account);
     api_account.emojis = fetch_account_emojis(state, account).await;
     api_account.set_roles(fetch_account_roles(state, account.id).await);
     apply_account_stats(state, &mut api_account, account.id).await;
     api_account.email_subscriptions = crate::email_subscriptions::serialized(state, account).await;
+    if state.instance.translation.configured() {
+        api_account.detected_language =
+            crate::language_detection::differing_from_tag(&api_account.note, None);
+    }
     if let Some(moved_account_id) = account.moved_to_account_id {
         if let Ok(Some(moved)) = sqlx::query_as!(
             Account,

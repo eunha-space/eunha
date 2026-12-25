@@ -4274,3 +4274,20 @@ translated it stay the same."""
 evidence = "tests/integration/c2s/translations.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "bio-translation"
+kind = "addition"
+summary = "A profile's bio can be translated"
+mastodon = "Translates posts only."
+eunha = """
+Translates an account's bio at `POST /api/eunha/v1/accounts/:id/translate`, \
+with the service and cache posts use. On an instance that translates, one \
+account asked for carries `detected_language`, the language of its bio, which \
+the web client goes by to offer *Translate bio* on the profile."""
+why = """
+Whether to follow someone is decided on the bio, and it is as likely to be in \
+another language as their posts are."""
+evidence = "tests/integration/c2s/translations.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

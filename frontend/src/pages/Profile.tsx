@@ -50,7 +50,9 @@ import {
   updateAccountImages,
   updateAccountProfile,
   type AsyncRefreshHeader,
+  translateBio,
 } from '../api.ts'
+import { bioLanguageOf } from '../eunha-api.ts'
 import { getToken } from '../auth.ts'
 import { loadMe } from '../me.ts'
 import { withoutMessages } from '../lib/statuses.ts'
@@ -83,6 +85,7 @@ import {
   viewPath,
   type ProfileView,
 } from '@/components/profile-tabs.tsx'
+import { isTranslatable, readerLanguage, TranslationLine, useTranslation, useTranslationLanguages } from '@/components/translation.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
@@ -1413,7 +1416,12 @@ export default function Profile() {
 
   const [account, setAccount] = useState<mastodon.v1.Account | null>(null)
   // Its bio's mentions and hashtags open here (`localizeLinks`).
-  const note = useMemo(() => localizeLinks(account?.note ?? ''), [account?.note])
+  const translationLanguages = useTranslationLanguages(!!token)
+  const bioTranslation = useTranslation(`${account?.id} ${account?.note}`, () =>
+    translateBio(account!.id, token!, readerLanguage()),
+  )
+  const bio = bioTranslation.shown?.content ?? account?.note ?? ''
+  const note = useMemo(() => localizeLinks(bio), [bio])
   const [rel, setRel] = useState<mastodon.v1.Relationship | null>(null)
   const [selfId, setSelfId] = useState<string | null>(null)
   const [followRequests, setFollowRequests] = useState(0)
@@ -2017,6 +2025,16 @@ export default function Profile() {
               html={note}
               emojis={account.emojis}
               onClick={onLinkClick}
+            />
+          )}
+          {token && isTranslatable(translationLanguages, bioLanguageOf(account), account.note) && (
+            <TranslationLine
+              className="mt-1 text-sm"
+              shown={bioTranslation.shown}
+              language={bioLanguageOf(account)}
+              busy={bioTranslation.busy}
+              onToggle={bioTranslation.toggle}
+              label={t({ id: 'eunha.profile.translate_bio', defaultMessage: 'Translate bio' })}
             />
           )}
           {account.fields.length > 0 && (

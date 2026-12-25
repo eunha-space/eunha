@@ -528,13 +528,22 @@ export function getTranslationLanguages(): Promise<TranslationLanguages> {
   return translationLanguages
 }
 
-export async function translateStatus(
+export function translateStatus(id: string, token: string, lang: string): Promise<StatusTranslation> {
+  return translate(`/api/v1/statuses/${id}/translate`, token, lang)
+}
+
+/** An account's bio, translated as a post's content is; Eunha's own. */
+export function translateBio(
   id: string,
   token: string,
   lang: string,
-): Promise<StatusTranslation> {
+): Promise<Pick<StatusTranslation, 'content' | 'detected_source_language' | 'language' | 'provider'>> {
+  return translate(`/api/eunha/v1/accounts/${id}/translate`, token, lang)
+}
+
+async function translate<T>(path: string, token: string, lang: string): Promise<T> {
   const res = await fetch(
-    `${window.location.origin}/api/v1/statuses/${id}/translate`,
+    `${window.location.origin}${path}`,
     {
       method: 'POST',
       headers: {
@@ -552,7 +561,7 @@ export async function translateStatus(
         : t({ id: 'eunha.api.translation_failed', defaultMessage: 'Translation failed ({status})' }, { status: res.status })
     throw new Error(message)
   }
-  return body as StatusTranslation
+  return body as T
 }
 
 // An account's pinned posts. eunha also serves `/api/v1/accounts/:id/pins`, but

@@ -67,6 +67,10 @@ pub struct Account {
     /// email, present only while the instance has the feature enabled.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub email_subscriptions: Option<bool>,
+    /// Eunha's: the language the bio is in (`crate::language_detection`),
+    /// where one account is asked for on an instance that translates.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detected_language: Option<&'static str>,
     /// `REST::CredentialAccountSerializer#state`, on the user's own account.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state: Option<CredentialAccountState>,

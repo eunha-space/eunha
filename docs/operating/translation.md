@@ -120,6 +120,21 @@ the answer is a 503. What Claude refuses, a revoked key included, is in the
 log as a warning.
 
 
+Translating a bio
+-----------------
+
+`POST /api/eunha/v1/accounts/:id/translate` is Eunha's own, as Mastodon
+translates posts only. It needs a signed-in user and the `read:accounts`
+scope, takes `lang`, and answers with `content`, `language`,
+`detected_source_language` and `provider`. The target, the cache and the errors
+are those of a post, and an account with no bio, or a suspended one, is a 404.
+Profile fields and the display name are not translated.
+
+On an instance that translates, `/api/v1/accounts/:id` and
+`/api/v1/accounts/lookup` carry `detected_language`, the language of the bio,
+when there is enough text to tell.
+
+
 The web client
 --------------
 
@@ -131,3 +146,9 @@ descriptions, and the line under it says what it was translated from and by
 what, beside *Show original*, which puts them back. A post of only links,
 mentions, hashtags and emoji is not offered one, unless it has a content
 warning or a poll.
+
+A profile offers *Translate bio* under the bio in the same way.
+
+When the language of a post or bio is unknown, a translation is offered only if
+the text is not in the script of the interface's language, so that a few
+English words are not offered to an English reader.

@@ -35,7 +35,6 @@ import {
   setFollow,
   setMute,
   setBlock,
-  getTranslationLanguages,
   translateStatus,
   setBookmark,
   setConversationMute,
@@ -43,8 +42,6 @@ import {
   setPin,
   setReblog,
   updateStatus,
-  type StatusTranslation,
-  type TranslationLanguages,
 } from '../api.ts'
 import { languageOf } from '../eunha-api.ts'
 import { getMeId } from '../me.ts'
@@ -105,6 +102,7 @@ import { usePostShortcuts } from '@/lib/post-shortcuts.ts'
 import { useTagFollow } from '../hooks/use-tag-follow.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
+import { isForeign, readerLanguage, TranslationLine, useTranslation, useTranslationLanguages } from '@/components/translation.tsx'
 import { Handle } from '@/components/handle.tsx'
 
 function TagFollowItem({ name, token }: { name: string; token: string }) {
@@ -304,38 +302,10 @@ function VisibilityIcon({ v }: { v: mastodon.v1.StatusVisibility }) {
   )
 }
 
-// The language the reader reads, as Mastodon's web client compares it: the
-// interface locale without its region.
-const readerLanguage = () => currentLocale().split(/[_-]/)[0]!
-
-function languageName(code: string): string {
-  try {
-    return new Intl.DisplayNames([currentLocale()], { type: 'language' }).of(code) ?? code
-  } catch {
-    return code
-  }
-}
-
 /** Whether sharing opens the system's window: where there is one, and a
  *  finger rather than a mouse. */
 const canShareNatively = () =>
   typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches
-
-// What the server will translate between, asked once and shared by every card.
-function useTranslationLanguages(enabled: boolean): TranslationLanguages {
-  const [languages, setLanguages] = useState<TranslationLanguages>({})
-  useEffect(() => {
-    if (!enabled) return
-    let live = true
-    getTranslationLanguages().then((l) => {
-      if (live) setLanguages(l)
-    })
-    return () => {
-      live = false
-    }
-  }, [enabled])
-  return languages
-}
 
 function ActionButton({
   icon,
@@ -511,9 +481,6 @@ export function StatusCard({
   const [blocking, setBlocking] = useState(false)
   const [boostOpen, setBoostOpen] = useState(false)
   const [showFiltered, setShowFiltered] = useState(false)
-  const [translation, setTranslation] = useState<StatusTranslation | null>(null)
-  const [showTranslation, setShowTranslation] = useState(false)
-  const [translating, setTranslating] = useState(false)
   const translationLanguages = useTranslationLanguages(!!token)
   const navigate = useNavigate()
   const { openCompose } = useComposeModal()
@@ -565,10 +532,10 @@ export function StatusCard({
   }, [initial])
 
   // A post edited since it was translated is translated afresh.
-  useEffect(() => {
-    setTranslation(null)
-    setShowTranslation(false)
-  }, [status.editedAt, status.id])
+  const { shown, busy: translating, toggle: toggleTranslation } = useTranslation(
+    `${status.id} ${status.editedAt ?? ''}`,
+    () => translateStatus(status.id, token!, readerLanguage()),
+  )
 
   // Mastodon's web client offers a translation of a public or unlisted post
   // with text in it, when the server translates its language into the
@@ -578,30 +545,9 @@ export function StatusCard({
     !!token &&
     (status.visibility === 'public' || status.visibility === 'unlisted') &&
     status.content.replace(/<[^>]*>/g, '').trim().length > 0 &&
-    (translationLanguages[languageOf(status)] ?? []).includes(readerLanguage()) &&
+    isForeign(translationLanguages, languageOf(status), status.content) &&
     (!!status.spoilerText || !!status.poll || hasWords(status.content))
 
-  const toggleTranslation = async () => {
-    if (showTranslation) {
-      setShowTranslation(false)
-      return
-    }
-    if (translation) {
-      setShowTranslation(true)
-      return
-    }
-    setTranslating(true)
-    try {
-      setTranslation(await translateStatus(status.id, token, readerLanguage()))
-      setShowTranslation(true)
-    } catch (e) {
-      toast.error(errorMessage(e))
-    } finally {
-      setTranslating(false)
-    }
-  }
-
-  const shown = showTranslation ? translation : null
   const spoilerText = shown?.spoiler_text || status.spoilerText
   const content = status.quote
     ? stripQuoteFallback(shown?.content ?? status.content)
@@ -1154,44 +1100,15 @@ export function StatusCard({
                       html={content}
                       emojis={status.emojis} mentions={status.mentions} tags={status.tags}
                     />
-                    {/* As on X: a line of text under the post offers the
-                        translation, and once it is there says what it is from,
-                        beside the way back. */}
                     {canTranslate && (
-                      <div
-                        className={cn(
-                          'text-muted-foreground flex flex-wrap items-center gap-x-2',
-                          detailed ? 'text-sm' : 'text-xs',
-                        )}
-                      >
-                        {shown && (
-                          <span>
-                            {shown.provider
-                              ? t(
-                                  { id: 'status.translated_from_with', defaultMessage: 'Translated from {lang} using {provider}' },
-                                  { lang: languageName(shown.detected_source_language || languageOf(status)), provider: shown.provider },
-                                )
-                              : t(
-                                  { id: 'eunha.status_card.translated_from', defaultMessage: 'Translated from {lang}' },
-                                  { lang: languageName(shown.detected_source_language || languageOf(status)) },
-                                )}
-                          </span>
-                        )}
-                        <Button
-                          variant="link"
-                          size="sm"
-                          className="h-auto p-0 text-[length:inherit] font-normal"
-                          disabled={translating}
-                          aria-busy={translating}
-                          onClick={toggleTranslation}
-                        >
-                          {translating
-                            ? t({ id: 'eunha.status_card.translating', defaultMessage: 'Translating…' })
-                            : showTranslation
-                              ? t({ id: 'status.show_original', defaultMessage: 'Show original' })
-                              : t({ id: 'eunha.status_card.translate_post', defaultMessage: 'Translate post' })}
-                        </Button>
-                      </div>
+                      <TranslationLine
+                        className={detailed ? 'text-sm' : 'text-xs'}
+                        shown={shown}
+                        language={languageOf(status)}
+                        busy={translating}
+                        onToggle={toggleTranslation}
+                        label={t({ id: 'eunha.status_card.translate_post', defaultMessage: 'Translate post' })}
+                      />
                     )}
                     {mediaAttachments.length > 0 && (
                       <MediaAttachments
