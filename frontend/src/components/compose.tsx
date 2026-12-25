@@ -213,9 +213,9 @@ export function Compose({
   // account goes now.
   const visibility: mastodon.v1.StatusVisibility = messageTo !== undefined
     ? 'direct'
-    : [restored?.visibility, quoteFloor, replyFloor(replyTo)].reduce<mastodon.v1.StatusVisibility>(
-        (reach, floor) => morePrivate(floor, reach),
-        defaultVisibility ?? 'public',
+    : morePrivate(
+        restored?.visibility,
+        morePrivate(quoteFloor, morePrivate(replyFloor(replyTo), defaultVisibility ?? 'public')),
       )
   // A reply stays a reply, though it answers a message.
   const isMessage = !replyTo && visibility === 'direct'
