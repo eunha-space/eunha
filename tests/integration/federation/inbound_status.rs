@@ -469,6 +469,59 @@ async fn test_media_from_a_reject_media_domain_is_recorded_without_its_file() {
     assert!(location.ends_with("/files/small/missing.png"), "{location}");
 }
 
+/// A remote GIF is recorded as a `gifv`, as Mastodon records one, but shown as
+/// an `image`: Mastodon would show its own MP4 of it, and eunha shows the GIF
+/// itself, from its server, which a video player does not play. One that is a
+/// video there already, as Mastodon sends it, is a video.
+#[tokio::test]
+async fn test_a_remote_gif_is_shown_as_an_image() {
+    let ctx = TestContext::new("inbound-gif").await;
+    let (_, remy, key) = seed_remote(&ctx, "remy", "remote.invalid").await;
+    let note_uri = format!("{remy}/statuses/gif");
+    send(
+        &ctx,
+        &remy,
+        &key,
+        &create(
+            &remy,
+            json!({
+                "id": note_uri, "type": "Note", "attributedTo": remy,
+                "content": "<p>moving</p>", "to": [PUBLIC],
+                "cc": [format!("https://{}/users/alice", ctx.domain)],
+                "published": "2026-01-01T00:00:00Z",
+                "attachment": [
+                    {"type": "Document", "mediaType": "image/gif",
+                     "url": "https://remote.invalid/media/a", "width": 720, "height": 631},
+                    {"type": "Document", "mediaType": "video/mp4",
+                     "url": "https://remote.invalid/media/b.mp4"},
+                ],
+            }),
+        ),
+    )
+    .await;
+    let id = status_id(&ctx, &note_uri).await.unwrap();
+    let kinds: Vec<i32> =
+        sqlx::query_scalar("SELECT type FROM media_attachments WHERE status_id = $1 ORDER BY type")
+            .bind(id)
+            .fetch_all(&ctx.db)
+            .await
+            .unwrap();
+    assert_eq!(kinds, [1, 2]);
+
+    let status: Value = ctx
+        .api
+        .get(&format!("/api/v1/statuses/{id}"), Some(&ctx.alice_token))
+        .await
+        .json()
+        .await
+        .unwrap();
+    let media = &status["media_attachments"];
+    assert_eq!(media[0]["type"], "image");
+    assert_eq!(media[0]["url"], "https://remote.invalid/media/a");
+    assert_eq!(media[0]["meta"]["original"]["size"], "720x631");
+    assert_eq!(media[1]["type"], "video");
+}
+
 /// `MediaProxyController#show` authorizes with `MediaAttachmentPolicy
 /// #download?`, `StatusPolicy#show?` for the viewer, and sends the viewer to
 /// the file; for a remote attachment, which eunha keeps no copy of, to where

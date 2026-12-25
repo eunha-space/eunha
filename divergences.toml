@@ -873,7 +873,9 @@ Stores `avatar_remote_url`, `header_remote_url`, the emojis' \
 points clients at them. When an image's URL changes or goes, the copy's file \
 columns are cleared, so that a Mastodon sharing the database downloads the \
 new one. Readers' browsers fetch remote media from its origin, which so sees \
-their addresses, and media whose origin is gone no longer loads."""
+their addresses, and media whose origin is gone no longer loads. A remote GIF, \
+which Mastodon turns into an MP4 and serves as a `gifv`, is stored as one but \
+given to clients as an `image`, since what its server has is still a GIF."""
 why = """
 The operator chose not to cache remote media: Eunha keeps no copies of remote \
 avatars, headers, emojis or post media, so it stores and serves none of their \

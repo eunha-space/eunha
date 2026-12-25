@@ -7,7 +7,9 @@ the same object keys, so that a Mastodon booted on the database and the
 bucket serves the same files. Remote media is not cached: remote avatars,
 headers, custom emojis and post attachments load from the servers they came
 from, which see the reader's address, and stop loading when those servers
-drop them. See the recorded divergence `remote-account-images-not-downloaded`.
+drop them. A remote GIF is given to clients as an `image`, not a `gifv`: no
+copy means no MP4 made of it, and a video player does not play a GIF. See the
+recorded divergence `remote-account-images-not-downloaded`.
 
 
 Avatars and headers

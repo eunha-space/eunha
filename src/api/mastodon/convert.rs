@@ -751,6 +751,34 @@ pub fn fields_from_db(fields: &serde_json::Value, local: bool) -> Vec<types::Fie
         .unwrap_or_default()
 }
 
+/// The type an attachment is given to clients as: its own, except that a
+/// remote GIF is an `image`.
+///
+/// Mastodon downloads a remote GIF and makes it an MP4, so its `gifv` is
+/// always a video file. eunha keeps no copies of remote media, and shows this
+/// one from its own server, where it is still a GIF, which no video player
+/// plays. The row stays a `gifv`, as Mastodon writes it. A `gifv`
+/// whose remote file is a video stays one here.
+fn served_media_type(m: &models::MediaAttachment) -> &'static str {
+    let remote_url = m
+        .remote_url
+        .as_deref()
+        .filter(|_| m.file_file_name.as_deref().is_none_or(str::is_empty));
+    if m.r#type == Some(super::media::TYPE_GIFV)
+        && remote_url.is_some_and(|url| is_gif(m.file_content_type.as_deref(), url))
+    {
+        return super::media::media_type_str(Some(super::media::TYPE_IMAGE));
+    }
+    super::media::media_type_str(m.r#type)
+}
+
+/// Whether a remote file is a GIF: by the content type its server gave, or by
+/// its URL's extension.
+fn is_gif(content_type: Option<&str>, url: &str) -> bool {
+    let path = url.split(['?', '#']).next().unwrap_or(url);
+    content_type == Some("image/gif") || path.to_ascii_lowercase().ends_with(".gif")
+}
+
 /// Serialize a media attachment's `meta`, guaranteeing that visual media always
 /// carry `original.{width,height}` and a `small` block, mirroring Mastodon's
 /// stored `file.meta`. The official iOS client sizes its image grid by dividing
@@ -758,7 +786,7 @@ pub fn fields_from_db(fields: &serde_json::Value, local: bool) -> Vec<types::Fie
 /// with no dimensions contributes a zero, and a post whose images are all
 /// dimensionless divides by zero and aborts (`CALayer position contains NaN`).
 fn media_meta_for_serialization(m: &models::MediaAttachment) -> serde_json::Value {
-    ensure_media_dims(m.file_meta.clone(), super::media::media_type_str(m.r#type))
+    ensure_media_dims(m.file_meta.clone(), served_media_type(m))
 }
 
 /// `{width, height, size: "WxH", aspect: width/height}`, matching Mastodon's
@@ -860,7 +888,7 @@ pub fn media_from_db(urls: &InstanceUrls, m: &models::MediaAttachment) -> types:
     let proxy = |style: &str| format!("https://{}/media_proxy/{}/{style}", urls.web_domain, m.id);
     types::MediaAttachment {
         id: m.id.to_string(),
-        media_type: super::media::media_type_str(m.r#type).to_string(),
+        media_type: served_media_type(m).to_string(),
         // `not_processed?`: no file to show yet.
         url: if m.processing.is_some_and(|p| p != 2) {
             None
@@ -1138,8 +1166,16 @@ pub struct StatusViewerContext {
 
 #[cfg(test)]
 mod tests {
-    use super::{ensure_media_dims, scan_emoji_shortcodes};
+    use super::{ensure_media_dims, is_gif, scan_emoji_shortcodes};
     use serde_json::json;
+
+    #[test]
+    fn a_remote_gif_is_known_by_its_type_or_its_extension() {
+        assert!(is_gif(Some("image/gif"), "https://remote.test/files/abc"));
+        assert!(is_gif(None, "https://remote.test/a.GIF?v=1#x"));
+        assert!(!is_gif(Some("video/mp4"), "https://remote.test/a.mp4"));
+        assert!(!is_gif(None, "https://remote.test/a?name=b.gif"));
+    }
 
     /// The `adjacent-custom-emoji` divergence: emoji written back to back are
     /// each found, while one stuck to a letter or a digit is still not.
