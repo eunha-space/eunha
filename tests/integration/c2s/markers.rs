@@ -280,4 +280,8 @@ async fn test_notifications_read_position() {
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
     let refused = ctx.api.get(PATH, Some(&writer)).await;
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    let refused = ctx.api.get(PATH, None).await;
+    assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+    let refused = ctx.api.post_json(PATH, None, &body).await;
+    assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
 }

@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::{
-    api::mastodon::extractors::Params,
+    api::{eunha::two_factor::signed_in, mastodon::extractors::Params},
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     state::AppState,
@@ -24,10 +24,9 @@ pub fn routes() -> Router {
 /// for a member who has read none.
 pub async fn show(
     state: AppState,
-    Extension(auth): Extension<AuthenticatedUser>,
+    auth: Option<Extension<AuthenticatedUser>>,
 ) -> AppResult<Json<Value>> {
-    auth.require_scope("read:notifications")?;
-    let user_id = auth.user_id.ok_or(AppError::Unauthorized)?;
+    let (_, user_id) = signed_in(auth, "read:notifications")?;
     answer(&state, user_id).await
 }
 
@@ -42,11 +41,10 @@ pub struct Update {
 /// still to come is read already.
 pub async fn update(
     state: AppState,
-    Extension(auth): Extension<AuthenticatedUser>,
+    auth: Option<Extension<AuthenticatedUser>>,
     Params(form): Params<Update>,
 ) -> AppResult<Json<Value>> {
-    auth.require_scope("write:notifications")?;
-    let user_id = auth.user_id.ok_or(AppError::Unauthorized)?;
+    let (account_id, user_id) = signed_in(auth, "write:notifications")?;
     let id: i64 = match &form.last_read_id {
         Value::String(id) => id.trim().parse().ok(),
         id => id.as_i64(),
@@ -65,7 +63,7 @@ pub async fn update(
            WHERE markers.last_read_id < EXCLUDED.last_read_id",
     )
     .bind(user_id)
-    .bind(auth.account_id)
+    .bind(account_id)
     .bind(id)
     .execute(&state.db)
     .await?;
