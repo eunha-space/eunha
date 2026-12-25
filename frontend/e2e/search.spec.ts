@@ -539,6 +539,21 @@ test('each tab goes on to the end, with nothing twice and nothing left out', asy
   await expect(page.getByText(/^bird post \d+\.$/)).toHaveText(all.map((i) => `bird post ${i}.`))
 })
 
+// As by dragging the scrollbar, which no pointer or key event tells of.
+test('a tab just opened stays where it is scrolled to as more arrives', async ({ page }) => {
+  await signedIn(page)
+  await plenty(page)
+  await page.goto('/search?q=bird&type=accounts')
+  await toEnd(page)
+  await tabs(page).getByRole('link', { name: 'Hashtags' }).click()
+  await onTab(page, 'Hashtags')
+  const tag = (i: number) => page.locator(`.timeline-pager a[href="/tags/bird${i}"]`)
+  await expect(tag(19)).toBeAttached()
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(tag(39)).toBeAttached()
+  await expect(tag(19)).toBeInViewport()
+})
+
 // The account a whole handle names comes first without counting, so the
 // server's second page would otherwise start one too late.
 test('the people after a whole handle are all there', async ({ page }) => {

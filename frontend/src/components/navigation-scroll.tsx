@@ -33,6 +33,11 @@ export function NavigationScroll() {
       lastPosition = window.scrollY
     }
     const record = () => {
+      // Further down than it is held was somebody's doing, such as dragging
+      // the scrollbar, which none of the events below tell of. A page too
+      // short only ever stops above it, and where the browser moves the page
+      // as it grows, the observer has put it back before this hears of it.
+      if (restoring && window.scrollY > target + 1) stop()
       if (!restoring) lastPosition = window.scrollY
     }
     restore()
