@@ -977,13 +977,15 @@ export async function search(
     offset?: number
     /** Only posts older than this one. */
     maxId?: string
+    /** Only posts by this account. */
+    accountId?: string
   } = {},
 ): Promise<mastodon.v2.Search> {
   // Remote accounts and posts are resolved only for authenticated searches.
   const resolve = !!token && (options.resolve ?? true)
   const headers = options.besideAccountSearch ? BESIDE_ACCOUNT_SEARCH : undefined
-  const { type, limit = SEARCH_PAGE, offset, maxId } = options
-  return restClient(token, headers).v2.search.list({ q, resolve, type, limit, offset, maxId })
+  const { type, limit = SEARCH_PAGE, offset, maxId, accountId } = options
+  return restClient(token, headers).v2.search.list({ q, resolve, type, limit, offset, maxId, accountId })
 }
 
 /** A `Mastodon-Async-Refresh` header: what to ask about, and how soon. */

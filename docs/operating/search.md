@@ -155,6 +155,17 @@ posts by `max_id`, so that posts made or deleted meanwhile move nothing. The
 tabs go from one to another as the home timelines' do. A URL has no tabs, as
 it names one thing.
 
+A profile's heading has a search button for a signed-in member, which leads to
+`/@user/search`: a box that searches that account's posts alone, as X has it.
+The words are in the address (`?q=…`), and the search is
+`GET /api/v2/search` with `type=statuses` and the account's `account_id`, on
+this server only. It finds what a search for posts finds elsewhere, so of an
+account that is not `indexable` only the posts the searcher wrote, is mentioned
+in or interacted with, and those a hashtag finds; the page says so. A remote
+account's results end with a link to its own server, which may have more.
+Mastodon's web client has no such page; there one types `from:user`, which needs
+Elasticsearch.
+
 Since `offset` needs a signed-in user, a visitor's tab lists the forty results
 one request may bring and then offers to sign in. A visitor has no Posts tab.
 

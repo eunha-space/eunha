@@ -1421,6 +1421,8 @@
   "eunha.profile.reorder_field": "Move field",
   "eunha.profile.requested": "Requested",
   "eunha.profile.save_note": "Save note",
+  "eunha.profile.search_not_indexable": "@{acct} hasn’t opted in to post search. You’ll only find posts that mention you, posts you’ve interacted with, and posts by their hashtags.",
+  "eunha.profile.search_posts": "Search @{acct}’s posts",
   "eunha.profile.tell_people_about_yourself": "Tell people about yourself",
   "eunha.profile.they_will_not_be_able_to": "They will not be able to follow you or see your posts, and you will not see theirs. Any follow between you is undone now, and unblocking later does not restore it.",
   "eunha.profile.this_account_has_blocked_you": "This account has blocked you.",

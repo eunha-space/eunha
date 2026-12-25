@@ -21,6 +21,7 @@ import {
   NotebookPen,
   Pencil,
   Repeat2,
+  Search,
   ShieldUser,
   Trash2,
   UserMinus,
@@ -1749,6 +1750,7 @@ export default function Profile() {
 
   // The profile's own address, spelled as the reader came by it.
   const base = `/@${handle}`
+  const searchLabel = t({ id: 'eunha.profile.search_posts', defaultMessage: 'Search @{acct}’s posts' }, { acct: account?.acct ?? handle })
   const views = account ? offeredViews(account) : []
   const tabsMark = useRef<HTMLDivElement>(null)
   const floor = useCallback(() => tabsFloor(tabsMark.current), [])
@@ -1788,7 +1790,28 @@ export default function Profile() {
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={account && !account.suspended ? <DisplayName account={account} /> : `@${handle}`} back="/" />
+      <PageHeader title={account && !account.suspended ? <DisplayName account={account} /> : `@${handle}`} back="/">
+        {/* Search is a member's (`no-search-for-visitors`). */}
+        {token && account && !account.suspended && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  // An anchor, which is announced as a link.
+                  nativeButton={false}
+                  render={<Link to={`${base}/search`} role="link" className="no-underline" />}
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={searchLabel}
+                />
+              }
+            >
+              <Search />
+            </TooltipTrigger>
+            <TooltipContent>{searchLabel}</TooltipContent>
+          </Tooltip>
+        )}
+      </PageHeader>
       {editingProfile && token && account && (
         <ProfileEditModal
           token={token}

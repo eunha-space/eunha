@@ -135,18 +135,24 @@ function EndlessResults<T extends { id: string }>({
   kind,
   query,
   token,
+  accountId,
   fetchPage,
   skeleton,
+  end,
   children,
 }: {
   kind: Kind
   query: string
   token: string | null
+  /** Whose posts alone are searched, where they are one account's. */
+  accountId?: string
   fetchPage: (cursor?: string) => Promise<T[] | CursorPage<T>>
   skeleton: ReactNode
+  /** What follows the last of them, or that there are none. */
+  end?: ReactNode
   children: (items: T[]) => ReactNode
 }) {
-  const feed = useInfiniteFeed<T>(fetchPage, [kind, query, token], 'search')
+  const feed = useInfiniteFeed<T>(fetchPage, accountId ? [kind, query, token, accountId] : [kind, query, token], 'search')
   const { items } = feed
   // A visitor's list may stop short of its end, and must not say it has ended.
   const cutShort = !token && items !== null && items.length >= VISITOR_LIMIT
@@ -168,6 +174,7 @@ function EndlessResults<T extends { id: string }>({
           hasItems={!!items?.length}
         />
       )}
+      {items && feed.done && end}
     </>
   )
 }
@@ -207,6 +214,45 @@ async function foundFrom(
 function endOfSecond(id: string): string {
   const ms = BigInt(id) >> 16n
   return ms < 1_000_000_000_000n ? id : String(((ms / 1000n + 1n) * 1000n) << 16n)
+}
+
+/** The posts a search finds on this server, everyone's or one account's. */
+export function PostSearch({
+  query,
+  token,
+  accountId,
+  end,
+}: {
+  query: string
+  token: string | null
+  accountId?: string
+  end?: ReactNode
+}) {
+  return (
+    <EndlessResults<mastodon.v1.Status>
+      kind="statuses"
+      query={query}
+      token={token}
+      accountId={accountId}
+      end={end}
+      fetchPage={async (maxId) => {
+        if (!token) return []
+        const { statuses } = await search(query, token, {
+          type: 'statuses',
+          resolve: false,
+          besideAccountSearch: true,
+          maxId,
+          accountId,
+        })
+        const next = statuses.length > 0 ? endOfSecond(statuses[statuses.length - 1].id) : null
+        // Nothing older than the second the last page ended in.
+        return { items: statuses, next: next === maxId ? null : next }
+      }}
+      skeleton={<FeedSkeleton />}
+    >
+      {(statuses) => <PostsFound statuses={statuses} token={token} />}
+    </EndlessResults>
+  )
 }
 
 /** The tab of one kind of result. It asks this server alone: the first tab
@@ -257,19 +303,5 @@ export function SearchTab({
       </div>
     )
   }
-  return (
-    <EndlessResults<mastodon.v1.Status>
-      {...shared}
-      fetchPage={async (maxId) => {
-        if (!token) return []
-        const { statuses } = await search(query, token, { type: kind, resolve: false, besideAccountSearch: true, maxId })
-        const next = statuses.length > 0 ? endOfSecond(statuses[statuses.length - 1].id) : null
-        // Nothing older than the second the last page ended in.
-        return { items: statuses, next: next === maxId ? null : next }
-      }}
-      skeleton={<FeedSkeleton />}
-    >
-      {(statuses) => <PostsFound statuses={statuses} token={token} />}
-    </EndlessResults>
-  )
+  return <PostSearch query={query} token={token} />
 }

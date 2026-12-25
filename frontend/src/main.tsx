@@ -14,6 +14,7 @@ import AuthorizeInteraction from './pages/AuthorizeInteraction.tsx'
 import Callback from './pages/Callback.tsx'
 import Share from './pages/Share.tsx'
 import Profile from './pages/Profile.tsx'
+import ProfileSearch from './pages/ProfileSearch.tsx'
 import StatusThread from './pages/StatusThread.tsx'
 import Notifications from './pages/Notifications.tsx'
 import FollowRequests from './pages/FollowRequests.tsx'
@@ -277,6 +278,7 @@ const routes = [
   { path: '/:acct/media', element: <Profile /> },
   { path: '/:acct/featured', element: <Profile /> },
   { path: '/:acct/tagged/:tagged', element: <Profile /> },
+  { path: '/:acct/search', element: <ProfileSearch /> },
   { path: '/:acct/followers', element: <AccountList /> },
   { path: '/:acct/following', element: <AccountList /> },
   { path: '/:acct/:id', element: <StatusThread /> },

@@ -1305,6 +1305,8 @@
   "eunha.profile.reorder_field": "항목 옮기기",
   "eunha.profile.requested": "요청함",
   "eunha.profile.save_note": "메모 저장",
+  "eunha.profile.search_not_indexable": "@{acct} 님은 게시물 검색을 허용하지 않았습니다. 나를 멘션한 게시물, 내가 반응한 게시물, 해시태그로 찾은 게시물만 나옵니다.",
+  "eunha.profile.search_posts": "@{acct} 님의 게시물 검색",
   "eunha.profile.tell_people_about_yourself": "나를 소개해 주세요",
   "eunha.profile.they_will_not_be_able_to": "나를 팔로우하거나 내 게시물을 볼 수 없고, 나도 그 게시물을 보지 않습니다. 서로의 팔로우는 지금 해제되며, 나중에 차단을 풀어도 복구되지 않습니다.",
   "eunha.profile.this_account_has_blocked_you": "이 계정이 나를 차단했습니다.",
