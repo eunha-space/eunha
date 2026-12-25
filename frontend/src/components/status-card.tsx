@@ -77,6 +77,7 @@ import { MediaAttachments } from '@/components/media-attachments.tsx'
 import { Poll } from '@/components/poll.tsx'
 import { INTERACTIVE, QuotedStatus } from '@/components/quoted-post.tsx'
 import { useGoBack } from '@/hooks/use-go-back.ts'
+import { useLongPress } from '@/hooks/use-long-press.ts'
 import { useOpenPage } from '@/hooks/use-open-page.ts'
 import { exactTime, RelativeTime } from '@/components/relative-time.tsx'
 import { AnimateEmoji, DisplayName, EmojiText } from '@/components/emoji.tsx'
@@ -328,11 +329,14 @@ function ActionButton({
   // A tooltip saying more than the label, where there is more to say.
   title?: string
   // Where the count leads: the accounts behind it. With one, the count is a
-  // link of its own beside the button instead of part of it.
+  // link of its own beside the button instead of part of it, and a finger held
+  // on the button opens them too, as the count is small to touch.
   list?: { to: string; label: string }
   onClick: () => void
 }) {
   const pops = useTurnedOn(active ?? false)
+  const openPage = useOpenPage()
+  const longPress = useLongPress(list && (() => openPage(list.to)))
   return (
     <span className={ACTION_PLACE}>
       <Button
@@ -342,6 +346,7 @@ function ActionButton({
         title={title}
         disabled={disabled}
         onClick={onClick}
+        {...longPress}
         className={cn('text-muted-foreground gap-1.5', active && activeClass)}
       >
         <PoppingIcon pops={pops}>{icon}</PoppingIcon>
@@ -725,6 +730,7 @@ export function StatusCard({
     to: `${threadPath}/reblogs`,
     label: t({ id: 'status.reblogs_count', defaultMessage: '{count, plural, one {{counter} repost} other {{counter} reposts}}' }, { count: status.reblogsCount, counter: counter(status.reblogsCount) }),
   }
+  const reblogsLongPress = useLongPress(() => openPage(reblogsList.to))
   const favouritesList = {
     to: `${threadPath}/favourites`,
     label: t({ id: 'eunha.status_card.favourites_count', defaultMessage: '{count, plural, one {{counter} like} other {{counter} likes}}' }, { count: status.favouritesCount, counter: counter(status.favouritesCount) }),
@@ -1231,6 +1237,7 @@ export function StatusCard({
                         size="sm"
                         aria-label={boostMenuLabel}
                         title={boostMenuLabel}
+                        {...reblogsLongPress}
                         className={cn(
                           'text-muted-foreground gap-1.5',
                           status.reblogged && 'text-primary',

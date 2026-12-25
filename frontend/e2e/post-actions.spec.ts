@@ -62,3 +62,40 @@ for (const width of [1280, 390, 320]) {
     }
   })
 }
+
+test.describe('with a finger', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  for (const { button, list, api } of [
+    { button: 'Repost or quote', list: 'reblogs', api: 'reblogged_by' },
+    { button: 'Like', list: 'favourites', api: 'favourited_by' },
+  ]) {
+    test(`holding ${button} opens who did, and does not press it`, async ({ page }) => {
+      const carol = { ...bob, id: '3', username: 'carol', acct: 'carol', display_name: 'Carol' }
+      await page.route(`**/api/v1/statuses/10/${api}**`, (r) => r.fulfill({ json: [carol] }))
+      const posted: string[] = []
+      page.on('request', (r) => {
+        if (r.method() === 'POST' && /\/statuses\/10\//.test(r.url())) posted.push(r.url())
+      })
+      await open(page, '/', { reblogs_count: 1, favourites_count: 1 })
+      const at = (await page.getByRole('button', { name: button, exact: true }).boundingBox())!
+      const touch = await page.context().newCDPSession(page)
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart', touchPoints: [{ x: at.x + at.width / 2, y: at.y + at.height / 2 }],
+      })
+      // While the finger is still down.
+      await expect(page).toHaveURL(new RegExp(`/@bob/10/${list}$`))
+      await expect(page.getByRole('link', { name: /Carol/ }).first()).toBeVisible()
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await expect(page).toHaveURL(new RegExp(`/@bob/10/${list}$`))
+      await expect(page.getByRole('menu')).toHaveCount(0)
+
+      // A tap still does what the button says.
+      await page.goBack()
+      await page.getByRole('button', { name: button, exact: true }).tap()
+      if (list === 'reblogs') await expect(page.getByRole('menuitem', { name: 'Quote' })).toBeVisible()
+      else await expect.poll(() => posted.length).toBe(1)
+      expect(posted).toHaveLength(list === 'reblogs' ? 0 : 1)
+    })
+  }
+})

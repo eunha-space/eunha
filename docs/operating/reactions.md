@@ -81,7 +81,9 @@ A post draws each reaction as a small chip with its count: a Unicode emoji as
 text, a custom emoji as its image. The chips sit under the post's buttons, not
 above them, so the buttons stay where they are when a post gets its first
 reaction. A post's **Likes** list shows, beside each person who reacted,
-the emoji they reacted with.
+the emoji they reacted with. The like count opens it, as the repost count opens
+who reposted, and so does holding a finger on the like or repost button, whether
+or not the count is shown.
 
 Red hearts have no chip. A heart is how the web client draws a like, so a
 chip with fewer hearts than the post has likes looked like a wrong count. They

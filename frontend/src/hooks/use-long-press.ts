@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MouseEvent, type PointerEvent, type TouchEvent } from 'react'
+import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
 
 // As long as a phone waits before it takes a press for a hold.
 const HOLD_MS = 450
@@ -11,11 +11,12 @@ const OWN_PRESS = 'a, button, input, textarea, select, audio, video'
 /**
  * Handlers for an element that does something when a finger is held on it,
  * told where the finger is. A mouse has its own way in, and holding a link,
- * a button or a player inside the element stays theirs. The element's text
- * should not be selectable by touch, or the phone selects it instead.
+ * a button or a player inside the element stays theirs; the element may be a
+ * button itself, which a hold does not press. The element's text should not be
+ * selectable by touch, or the phone selects it instead.
  */
 export function useLongPress(onLongPress: ((at: { x: number; y: number }) => void) | undefined) {
-  const press = useRef<{ x: number; y: number; timer: number } | null>(null)
+  const press = useRef<{ x: number; y: number; element: HTMLElement; timer: number } | null>(null)
   // The finger is still down after a hold that was acted on.
   const held = useRef(false)
   const cancel = () => {
@@ -24,11 +25,31 @@ export function useLongPress(onLongPress: ((at: { x: number; y: number }) => voi
   }
   useEffect(() => cancel, [])
 
+  // Lifting the finger is not a click, which would close what the hold opened,
+  // and the phone has no menu of its own for the hold. A hold may open another
+  // page, which takes the element off this one with the finger still down: the
+  // finger's events then go to the element alone, where React does not hear
+  // them, and the phone's menu would be for whatever is there instead.
+  const untilLifted = (element: HTMLElement) => {
+    const prevent = (e: Event) => e.preventDefault()
+    const lifted = (e: Event) => {
+      if (e.type === 'touchend') e.preventDefault()
+      held.current = false
+      element.removeEventListener('touchend', lifted)
+      element.removeEventListener('touchcancel', lifted)
+      document.removeEventListener('contextmenu', prevent, true)
+    }
+    element.addEventListener('touchend', lifted)
+    element.addEventListener('touchcancel', lifted)
+    document.addEventListener('contextmenu', prevent, true)
+  }
+
   const hold = () => {
     if (!press.current) return
-    const { x, y } = press.current
+    const { x, y, element } = press.current
     cancel()
     held.current = true
+    untilLifted(element)
     onLongPress?.({ x, y })
   }
 
@@ -40,8 +61,10 @@ export function useLongPress(onLongPress: ((at: { x: number; y: number }) => voi
       const target = e.target as Element
       // What a popover opened from inside the element is pressed for comes
       // here too, through React, though it is elsewhere on the page.
-      if (!e.currentTarget.contains(target) || target.closest(OWN_PRESS)) return
-      press.current = { x: e.clientX, y: e.clientY, timer: window.setTimeout(hold, HOLD_MS) }
+      if (!e.currentTarget.contains(target)) return
+      const own = target.closest(OWN_PRESS)
+      if (own && own !== e.currentTarget) return
+      press.current = { x: e.clientX, y: e.clientY, element: e.currentTarget, timer: window.setTimeout(hold, HOLD_MS) }
     },
     onPointerMove: (e: PointerEvent<HTMLElement>) => {
       const from = press.current
@@ -53,15 +76,6 @@ export function useLongPress(onLongPress: ((at: { x: number; y: number }) => voi
     onContextMenu: (e: MouseEvent<HTMLElement>) => {
       hold()
       if (held.current) e.preventDefault()
-    },
-    // Lifting the finger is not a click, which would close what the hold
-    // opened.
-    onTouchEnd: (e: TouchEvent<HTMLElement>) => {
-      if (held.current) e.preventDefault()
-      held.current = false
-    },
-    onTouchCancel: () => {
-      held.current = false
     },
   }
 }
