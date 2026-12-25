@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { openedAccounts } from './drawer.ts'
+
 // Install app: the browser's own window where it offers one
 // (`beforeinstallprompt`), the Share menu's steps on iPhone and iPad, and
 // nothing elsewhere.
@@ -40,7 +42,7 @@ const openDrawer = async (page: Page) => {
   await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
   const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
   await drawer.getByRole('button', { name: 'Account menu' }).click()
-  await expect(drawer.getByRole('group', { name: 'Account menu' })).toBeVisible()
+  await openedAccounts(drawer)
   return drawer
 }
 

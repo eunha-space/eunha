@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { openedAccounts } from './drawer.ts'
+
 const instance = {
   domain: 'example.invalid', title: 'Example', version: '4.7.3',
   description: '', configuration: {}, languages: ['en'], rules: [],
@@ -35,8 +37,7 @@ async function openInviteEntry(page: Page, mobile: boolean, name: string | RegEx
     await page.getByRole('button', { name: 'Open menu' }).click()
     const drawer = page.getByRole('dialog')
     await drawer.getByRole('button', { name: 'Account menu' }).click()
-    const accounts = drawer.getByRole('group', { name: 'Account menu' })
-    await expect(accounts).toBeVisible()
+    const accounts = await openedAccounts(drawer)
     return { scope: accounts, entry: accounts.getByRole('link', { name, exact: typeof name === 'string' }) }
   }
   await page.locator('aside').getByRole('button', { name: 'Account menu' }).click()

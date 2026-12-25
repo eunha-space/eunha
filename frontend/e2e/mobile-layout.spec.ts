@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import { openedAccounts } from './drawer.ts'
+
 // Phone-sized. Nothing here needs a backend: the layout is chosen from
 // localStorage before the first request, and every feed below will fail to
 // load — which is not what any of this asserts.
@@ -198,6 +200,7 @@ test.describe('the phone navigation', () => {
     // there is no signing out of all of them.
     await expect(drawer.getByRole('button', { name: /Sign out/ })).toHaveCount(0)
     await top.getByRole('button', { name: 'Account menu' }).click()
+    await openedAccounts(drawer)
     await expect(drawer.getByRole('button', { name: 'Sign out of all accounts' })).toHaveCount(0)
     await drawer.getByRole('button', { name: 'Sign out', exact: true }).click()
     // The drawer closes, and only the question is open over the page.
