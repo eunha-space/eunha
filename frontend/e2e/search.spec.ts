@@ -527,12 +527,14 @@ test('each tab goes on to the end, with nothing twice and nothing left out', asy
 
   await tabs(page).getByRole('link', { name: 'Hashtags' }).click()
   await expect(page).toHaveURL(/type=hashtags$/)
+  await onTab(page, 'Hashtags')
   await toEnd(page)
   const tags = page.locator('.timeline-pager a[href^="/tags/bird"]')
   expect(await tags.evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toEqual(all.map((i) => `/tags/bird${i}`))
 
   await tabs(page).getByRole('link', { name: 'Posts' }).click()
   await expect(page).toHaveURL(/type=statuses$/)
+  await onTab(page, 'Posts')
   await toEnd(page)
   await expect(page.getByText(/^bird post \d+\.$/)).toHaveText(all.map((i) => `bird post ${i}.`))
 })

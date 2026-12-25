@@ -30,10 +30,11 @@ import {
 } from '@/components/search-results.tsx'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { FollowSuggestions } from '@/components/follow-suggestions.tsx'
-import { Button } from '@/components/ui/button.tsx'
+import { Button, buttonVariants } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { isIos } from '@/lib/install.ts'
+import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
 type StepState = 'running' | 'done' | 'failed'
@@ -337,15 +338,14 @@ export default function Search() {
         <h2 className="text-muted-foreground mb-2 text-sm font-semibold">{labels[kind]}</h2>
         {children}
         {tabbed && results.more[kind] && (
-          <Button
-            variant="ghost"
-            className="text-muted-foreground mt-1 h-10 w-full"
-            nativeButton={false}
-            render={<Link to={addressOf(query, kind)} className="no-underline" />}
+          // Not a `Button`, which would have it announced as one.
+          <Link
+            to={addressOf(query, kind)}
+            className={cn(buttonVariants({ variant: 'ghost' }), 'text-muted-foreground mt-1 h-10 w-full no-underline')}
           >
             {t({ id: 'follow_suggestions.view_all', defaultMessage: 'View all' })}
             <ChevronRight data-icon="inline-end" />
-          </Button>
+          </Link>
         )}
       </section>
     )
