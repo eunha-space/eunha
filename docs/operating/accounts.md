@@ -931,8 +931,8 @@ follows them, as Mastodon's web client does:
     that blurs media hides it whatever the setting. The cover says why
     (“Sensitive content”, “Media hidden”, or the filter's name), and Hide puts
     it back. Media with no reason to be covered has no Hide button
-    (`hide-button-only-on-covered-media`). Hidden media is drawn from its blurhash alone: none of it is
-    loaded until it is shown.
+    (`hide-button-only-on-covered-media`). Hidden media is drawn from its
+    blurhash alone: none of it is loaded until it is shown.
  -  A post with a content warning starts folded, or open with
     `expand_content_warnings`. The same goes for a quoted post.
  -  With `show_stats_in_feed` off, a post on a timeline, a profile, the
