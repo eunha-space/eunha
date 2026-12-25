@@ -3550,6 +3550,24 @@ since = "5.0.0"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "web-familiar-followers-list"
+kind = "addition"
+summary = "A profile lists all the followers the reader knows"
+mastodon = """
+The web client's profile names two of the accounts the reader follows that \
+follow the account, and counts the others (`FamiliarFollowers`) without saying \
+who they are."""
+eunha = """
+The count of the others opens a list of all of them. The names link to their \
+profiles, as Mastodon's do."""
+why = """
+`GET /api/v1/accounts/familiar_followers` already answers with every one of \
+them, and who they are is what the line is for."""
+evidence = "frontend/e2e/profile.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "email-verification-codes"
 kind = "addition"
 summary = "Mails a six-digit code beside each link that proves an address"

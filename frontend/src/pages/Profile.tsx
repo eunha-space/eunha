@@ -58,6 +58,7 @@ import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useFollowRequestCount } from '@/hooks/use-follow-request-count.ts'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
 import { EmptyNote } from '@/components/page-notes.tsx'
+import { FamiliarFollowers } from '@/components/familiar-followers.tsx'
 import { FollowButtonIcon, FollowButtonSpinner, FollowLabel } from '@/components/follow-button.tsx'
 import { ConfirmDialog, discardChanges } from '@/components/confirm.tsx'
 import { useConfirmUnfollow } from '@/components/confirm-unfollow.tsx'
@@ -2095,6 +2096,9 @@ export default function Profile() {
               />
             </Link>
           </div>
+          {token && signedInOther && (
+            <FamiliarFollowers key={account.id} accountId={account.id} token={token} />
+          )}
           {/* Mastodon shows it to visitors only: `!me && account.email_subscriptions`. */}
           {!token && offersEmailSubscriptions(account) && (
             <EmailSubscriptionForm

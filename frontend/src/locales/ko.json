@@ -1,5 +1,6 @@
 {
   "account.block": "@{name} 차단",
+  "account.familiar_followers_many": "{name1}, {name2} 님 외 <others>내가 아는 {othersCount, plural, other {#}}명</others>이 팔로우함",
   "account.featured": "소개",
   "account.mute_boosts": "@{name}의 재게시 뮤트",
   "account.unmute_boosts": "@{name}의 재게시 뮤트 해제",
@@ -1286,6 +1287,7 @@
   "eunha.profile.featured_tag_limit": "추천 해시태그 한도 {count}개에 도달했습니다.",
   "eunha.profile.fetching_older_posts": "{domain}에서 이전 게시물을 가져오는 중",
   "eunha.profile.fetching_posts": "{domain}에서 최근 게시물을 가져오는 중",
+  "eunha.profile.followers_you_know": "내가 아는 팔로워",
   "eunha.profile.handle_reach": "이메일이 어느 회사 주소로든 전달되듯이, 어느 서버에 있는 사람이든 팔로우하고 대화할 수 있습니다.",
   "eunha.profile.header_image_of": "@{acct} 님의 헤더 이미지",
   "eunha.profile.local_handle": "이 서버에 있는 계정입니다",

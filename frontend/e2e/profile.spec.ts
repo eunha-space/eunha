@@ -962,3 +962,43 @@ test('the default profile picture and header do not open', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'View profile picture' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'View header image' })).toHaveCount(0)
 })
+
+// Who the reader follows that follows the person, under the counts.
+for (const count of [0, 1, 2, 4]) test(`a profile says which ${count} of those you follow follow them`, async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  const known = ['Carol', 'Dave', 'Erin', 'Frank'].slice(0, count).map((name, i) => ({
+    ...account, id: `${10 + i}`, username: name.toLowerCase(), acct: name.toLowerCase(), display_name: name,
+  }))
+  await page.route('**/api/v1/accounts/2/**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+    route.fulfill({ json: { ...account, id: '1', username: 'alice', acct: 'alice' } }))
+  await page.route('**/api/v1/accounts/relationships**', (route) =>
+    route.fulfill({ json: [relationship(false)] }))
+  const asked = page.waitForRequest('**/api/v1/accounts/familiar_followers**')
+  await page.route('**/api/v1/accounts/familiar_followers**', (route) =>
+    route.fulfill({ json: [{ id: '2', accounts: known }] }))
+  await page.goto('/@bob')
+  expect(new URL((await asked).url()).searchParams.getAll('id[]')).toEqual(['2'])
+
+  const main = page.locator('main')
+  if (count === 0) {
+    await expect(main.getByRole('button', { name: 'Following', exact: true })).toBeVisible()
+    await expect(main.getByText('Followed by')).toHaveCount(0)
+    return
+  }
+  await expect(main.getByText('Followed by')).toHaveText(
+    { 1: 'Followed by Carol', 2: 'Followed by Carol and Dave', 4: 'Followed by Carol, Dave, and 2 others you know' }[count]!,
+  )
+  await expect(main.getByRole('link', { name: 'Carol', exact: true })).toHaveAttribute('href', '/@carol')
+  if (count < 3) return
+
+  // The others are counted there, and named in the list.
+  await main.getByRole('button', { name: '2 others you know' }).click()
+  const list = page.getByRole('dialog', { name: 'Followers you know' })
+  await expect(list.getByRole('link')).toHaveCount(4)
+  await expect(list.getByRole('link', { name: 'Frank' })).toHaveAttribute('href', '/@frank')
+})

@@ -694,6 +694,19 @@ export async function getRelationship(
   return rels[0]
 }
 
+/** The accounts the reader follows that follow this one, all of them. The
+ *  server leaves out those of an account that hides its follows. */
+export async function getFamiliarFollowers(
+  id: string,
+  token: string,
+): Promise<mastodon.v1.Account[]> {
+  // masto types the parameters as a bare array, which it would send without
+  // the `id[]` the endpoint reads.
+  const params = { id: [id] } as unknown as readonly string[]
+  const [found] = await restClient(token).v1.accounts.familiarFollowers.fetch(params)
+  return found?.accounts ?? []
+}
+
 // Several accounts' relationships in one request, for a list that offers to
 // follow each of them.
 export function getRelationships(
