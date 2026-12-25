@@ -745,7 +745,7 @@ test('cancelling a reply asks before its draft goes', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Reply' }).first().click()
   await page.getByRole('textbox').fill('@sage an answer worth keeping')
-  await page.getByRole('button', { name: 'cancel', exact: true }).click()
+  await page.locator('.compose-panel').getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Resume draft' }).click()
   await expect(page.getByRole('textbox')).toHaveValue('@sage an answer worth keeping')
 })

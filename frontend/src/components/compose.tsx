@@ -159,6 +159,7 @@ export function Compose({
   // What this browser keeps the draft under until it is sent, so that a page
   // reloaded in the middle of it goes on with it.
   draftKey?: string
+  // For a composer with no close button of its own: the window has one.
   onCancelReply?: () => void
   onCancelQuote?: () => void
   onPosted: (status: mastodon.v1.Status) => void

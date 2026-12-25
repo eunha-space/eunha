@@ -414,7 +414,6 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                   onDraftChange={setDirty}
                   onDraftInfo={onDraftInfo}
                   draftKey={draftKey}
-                  onCancelReply={requestClose}
                   // Only the quote goes: what was written stays, as a post
                   // of its own. With nothing written, neither does the window.
                   onCancelQuote={() => {

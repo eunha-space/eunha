@@ -61,6 +61,22 @@ test('a reply is written right under the post', async ({ page }) => {
   await expect(box(page).getByRole('button', { name: 'Post your reply' })).toBeVisible()
 })
 
+// The window has its close button right above; the box in the page has no other
+// way to be put away.
+test('only the box in the page has a cancel button', async ({ page }) => {
+  await open(page)
+  await box(page).getByRole('button', { name: 'Post your reply' }).click()
+  await box(page).getByRole('button', { name: 'cancel', exact: true }).click()
+  await expect(box(page).getByRole('button', { name: 'Post your reply' })).toBeVisible()
+
+  await page.locator('[data-post]').getByRole('button', { name: 'Reply', exact: true }).click()
+  const panel = page.locator('.compose-panel')
+  await expect(panel.getByText('Replying to @bob')).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'cancel', exact: true })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(panel).toHaveCount(0)
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
