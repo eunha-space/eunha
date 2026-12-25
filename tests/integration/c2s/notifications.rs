@@ -413,6 +413,123 @@ async fn test_notification_exclude_visibilities() {
     assert_eq!(count("?exclude_visibilities[]=direct").await, 2);
 }
 
+/// A like or an emoji reaction to a direct message is no notification
+/// (`direct-message-reactions-not-notified`), though the message has it; one
+/// of a post still is. None is made, so none is streamed, pushed or mailed.
+/// One saved before is kept, and shown nowhere.
+#[tokio::test]
+async fn test_a_reaction_to_a_direct_message_is_no_notification() {
+    let ctx = TestContext::new("notif-dm-reaction").await;
+    let alice: i64 = ctx.alice_id.parse().unwrap();
+    let bob: i64 = ctx.bob_id.parse().unwrap();
+    let post = |text: &'static str, visibility: &'static str| {
+        let ctx = &ctx;
+        async move {
+            let status = ctx
+                .api
+                .post_status(&ctx.alice_token, text, visibility)
+                .await;
+            status["id"].as_str().unwrap().to_owned()
+        }
+    };
+    let liked = post("@bob liked", "direct").await;
+    let reacted = post("@bob reacted to", "direct").await;
+    let public = post("in public", "public").await;
+    for id in [&liked, &public] {
+        let resp = ctx
+            .api
+            .post_json(
+                &format!("/api/v1/statuses/{id}/favourite"),
+                Some(&ctx.bob_token),
+                &json!({}),
+            )
+            .await;
+        assert_eq!(resp.status(), 200);
+    }
+    let resp = ctx
+        .api
+        .put_json(
+            &format!("/api/v1/pleroma/statuses/{reacted}/reactions/👍"),
+            Some(&ctx.bob_token),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(resp.status(), 200);
+
+    let get = |path: String| {
+        let ctx = &ctx;
+        async move {
+            let resp = ctx.api.get(&path, Some(&ctx.alice_token)).await;
+            let status = resp.status().as_u16();
+            (status, resp.json::<Value>().await.unwrap_or_default())
+        }
+    };
+    for (id, emoji) in [(&liked, Value::Null), (&reacted, json!("👍"))] {
+        let (_, message) = get(format!("/api/v1/statuses/{id}")).await;
+        assert_eq!(message["favourites_count"], 1);
+        assert_eq!(message["pleroma"]["emoji_reactions"][0]["name"], emoji);
+    }
+    let saved: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM notifications WHERE account_id = $1 AND type = 'favourite'",
+    )
+    .bind(alice)
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    assert_eq!(saved, 1, "only the public post's favourite is notified");
+
+    // As one was saved before.
+    let key = format!("favourite-{liked}-1");
+    let old: i64 = sqlx::query_scalar(
+        "INSERT INTO notifications (account_id, from_account_id, type, activity_type,
+                                    activity_id, group_key, created_at, updated_at)
+         SELECT $1, $2, 'favourite', 'Favourite', f.id, $4, now(), now()
+         FROM favourites f WHERE f.account_id = $2 AND f.status_id = $3
+         RETURNING id",
+    )
+    .bind(alice)
+    .bind(bob)
+    .bind(liked.parse::<i64>().unwrap())
+    .bind(&key)
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+
+    for query in ["", "?types[]=favourite", "?min_id=0"] {
+        let (_, list) = get(format!("/api/v1/notifications{query}")).await;
+        let of: Vec<&str> = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|n| n["status"]["id"].as_str())
+            .collect();
+        assert_eq!(of, [public.as_str()], "v1 {query}");
+        let (_, grouped) = get(format!("/api/v2/notifications{query}")).await;
+        let of: Vec<&str> = grouped["notification_groups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|g| g["status_id"].as_str())
+            .collect();
+        assert_eq!(of, [public.as_str()], "v2 {query}");
+    }
+    for version in ["v1", "v2"] {
+        let path = format!("/api/{version}/notifications/unread_count");
+        assert_eq!(get(path).await.1["count"], 1, "{version}");
+    }
+    assert_eq!(get(format!("/api/v1/notifications/{old}")).await.0, 404);
+    assert_eq!(get(format!("/api/v2/notifications/{key}")).await.0, 404);
+    let (_, accounts) = get(format!("/api/v2/notifications/{key}/accounts")).await;
+    assert_eq!(accounts, json!([]));
+    let kept: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM notifications WHERE id = $1)")
+            .bind(old)
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap();
+    assert!(kept);
+}
+
 /// GET /api/v1/notifications accepts limit up to 80 (Mastodon default max).
 #[tokio::test]
 async fn test_notifications_limit_param_respected() {

@@ -290,9 +290,23 @@ fn excluded_visibilities(qs: Option<&str>) -> Option<Vec<i32>> {
     (!excluded.is_empty()).then_some(excluded)
 }
 
+/// The SQL that keeps out of `notifications n` the reactions to direct
+/// messages. None is made any more (`crate::push`), so these are the ones
+/// saved before, which stay in the database and are not shown (the
+/// `direct-message-reactions-not-notified` divergence). 3 is `vis::DIRECT`.
+macro_rules! not_direct_message_reaction {
+    () => {
+        " AND (CASE WHEN n.activity_type = 'Favourite' THEN
+                 (SELECT ds.visibility FROM favourites df JOIN statuses ds ON ds.id = df.status_id
+                  WHERE df.id = n.activity_id)
+               END) IS DISTINCT FROM 3"
+    };
+}
+
 /// The SQL that keeps a notification out under [`excluded_visibilities`],
-/// bound as `$n` (`int[]`) on `notifications n`, and any about a
-/// followers-only post of someone the recipient does not follow.
+/// bound as `$n` (`int[]`) on `notifications n`, any about a followers-only
+/// post of someone the recipient does not follow, and any reaction to a
+/// direct message.
 macro_rules! not_excluded_visibility {
     ($n:literal) => {
         concat!(
@@ -315,7 +329,8 @@ macro_rules! not_excluded_visibility {
                    AND ps.visibility = 2 AND ps.account_id <> n.account_id
                    AND NOT EXISTS (SELECT 1 FROM follows pf
                                    WHERE pf.account_id = n.account_id
-                                     AND pf.target_account_id = ps.account_id))"
+                                     AND pf.target_account_id = ps.account_id))",
+            not_direct_message_reaction!()
         )
     };
 }
@@ -728,18 +743,15 @@ pub async fn get_notification(
 ) -> AppResult<Json<Notification>> {
     auth.require_scope("read:notifications")?;
     // `without_suspended.find`
-    let n = sqlx::query_as!(
-        DbNotification,
-        r#"SELECT
-         n.id, n.activity_id, n.activity_type, n.created_at, n.updated_at, n.account_id,
-         n.from_account_id, n."type", n.filtered, n.group_key
-         FROM notifications n
+    let n: DbNotification = sqlx::query_as(concat!(
+        "SELECT n.* FROM notifications n
          JOIN accounts a ON a.id = n.from_account_id
            AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
-         WHERE n.id = $1 AND n.account_id = $2"#,
-        id,
-        auth.account_id,
-    )
+         WHERE n.id = $1 AND n.account_id = $2",
+        not_direct_message_reaction!(),
+    ))
+    .bind(id)
+    .bind(auth.account_id)
     .fetch_optional(&state.db)
     .await?
     .ok_or(AppError::NotFound)?;
@@ -957,12 +969,15 @@ async fn paginate_groups(
                      THEN n.group_key END, 'ungrouped-' || n.id)::text";
     let from = "notifications n JOIN accounts a ON a.id = n.from_account_id \
                 AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL";
-    let conditions = "n.account_id = $1
+    let conditions = concat!(
+        "n.account_id = $1
           AND ($3::text[] IS NULL OR n.type = ANY($3::text[]))
           AND ($4::boolean OR NOT n.filtered)
           AND ($5::bigint IS NULL OR n.from_account_id = $5)
           AND ($6::bigint IS NULL OR n.id < $6)
-          AND ($7::bigint IS NULL OR n.id > $7)";
+          AND ($7::bigint IS NULL OR n.id > $7)",
+        not_direct_message_reaction!(),
+    );
     let sql = format!(
         "WITH RECURSIVE grouped_notifications AS (
            (SELECT n.*, ARRAY[{group_key}] AS groups
@@ -1729,14 +1744,15 @@ pub async fn get_notification_group(
         Some(id) => Some(id.parse::<i64>().map_err(|_| AppError::NotFound)?),
         None => None,
     };
-    let notification: DbNotification = sqlx::query_as(
+    let notification: DbNotification = sqlx::query_as(concat!(
         "SELECT n.* FROM notifications n
          JOIN accounts a ON a.id = n.from_account_id
            AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
          WHERE n.account_id = $1
-           AND CASE WHEN $2::bigint IS NULL THEN n.group_key = $3 ELSE n.id = $2 END
-         ORDER BY n.id DESC LIMIT 1",
-    )
+           AND CASE WHEN $2::bigint IS NULL THEN n.group_key = $3 ELSE n.id = $2 END",
+        not_direct_message_reaction!(),
+        " ORDER BY n.id DESC LIMIT 1",
+    ))
     .bind(auth.account_id)
     .bind(ungrouped_id)
     .bind(&group_key)
@@ -1798,25 +1814,25 @@ pub async fn get_notification_group_accounts(
     auth.require_scope("read:notifications")?;
     let limit = pagination.limit_clamped(40, 80);
     let parse = |v: &Option<String>| v.as_deref().and_then(|s| s.parse::<i64>().ok());
-    let rows = sqlx::query!(
-        r#"SELECT n.id, n.from_account_id FROM notifications n
-           JOIN accounts a ON a.id = n.from_account_id
-             AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
-           WHERE n.account_id = $1 AND n.group_key = $2
-             AND ($3::bigint IS NULL OR n.id < $3)
-             AND ($4::bigint IS NULL OR n.id > $4)
-           ORDER BY n.id DESC
-           LIMIT $5"#,
-        auth.account_id,
-        group_key,
-        parse(&pagination.max_id),
-        parse(&pagination.since_id),
-        limit,
-    )
+    let rows: Vec<(i64, i64)> = sqlx::query_as(concat!(
+        "SELECT n.id, n.from_account_id FROM notifications n
+         JOIN accounts a ON a.id = n.from_account_id
+           AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
+         WHERE n.account_id = $1 AND n.group_key = $2
+           AND ($3::bigint IS NULL OR n.id < $3)
+           AND ($4::bigint IS NULL OR n.id > $4)",
+        not_direct_message_reaction!(),
+        " ORDER BY n.id DESC LIMIT $5",
+    ))
+    .bind(auth.account_id)
+    .bind(&group_key)
+    .bind(parse(&pagination.max_id))
+    .bind(parse(&pagination.since_id))
+    .bind(limit)
     .fetch_all(&state.db)
     .await?;
 
-    let mut ids: Vec<i64> = rows.iter().map(|r| r.from_account_id).collect();
+    let mut ids: Vec<i64> = rows.iter().map(|(_, from)| *from).collect();
     ids.sort_unstable();
     ids.dedup();
     let accounts: Vec<Account> = sqlx::query_as!(
@@ -1847,13 +1863,13 @@ pub async fn get_notification_group_accounts(
     // `@paginated_notifications.map(&:from_account)`: one for each.
     let result: Vec<super::types::Account> = rows
         .iter()
-        .filter_map(|r| rendered.get(&r.from_account_id.to_string()).cloned())
+        .filter_map(|(_, from)| rendered.get(&from.to_string()).cloned())
         .collect();
 
     let bounds = rows
         .first()
         .zip(rows.last())
-        .map(|(n, o)| (n.id.to_string(), o.id.to_string()));
+        .map(|(n, o)| (n.0.to_string(), o.0.to_string()));
     let headers = super::link_headers_continuing(
         &req_headers,
         &uri,

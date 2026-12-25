@@ -1031,6 +1031,23 @@ async fn notify(
         return;
     }
 
+    // A reaction to a direct message is said in its chat, not among the
+    // notifications (the `direct-message-reactions-not-notified`
+    // divergence). An emoji reaction is a favourite too.
+    if let (Some(status_id), "favourite") = (status_id, notification_type) {
+        let direct = sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS (SELECT 1 FROM statuses WHERE id = $1 AND visibility = $2)",
+        )
+        .bind(status_id)
+        .bind(crate::db::models::vis::DIRECT)
+        .fetch_one(&db)
+        .await
+        .unwrap_or(true);
+        if direct {
+            return;
+        }
+    }
+
     // A followers-only post is for its author's followers alone: no one else
     // hears of it, though it mentions or quotes them (the
     // `followers-only-posts-followers-alone` divergence).

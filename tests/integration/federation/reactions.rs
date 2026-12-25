@@ -116,6 +116,47 @@ async fn test_a_misskey_reaction_is_a_favourite_with_its_emoji() {
     assert!(seen.get("pleroma").is_none(), "{seen}");
 }
 
+/// Another server's reaction or plain `Like` of a direct message is kept on
+/// the message and notifies nobody (`direct-message-reactions-not-notified`).
+#[tokio::test]
+async fn test_a_reaction_to_a_direct_message_notifies_nobody() {
+    let ctx = TestContext::new("reactions-direct").await;
+    let (mia_id, mia, mia_key) = seed_remote(&ctx, "mia", "misskey.invalid").await;
+    let (max_id, max, max_key) = seed_remote(&ctx, "max", "mastodon.invalid").await;
+    let message = ctx
+        .api
+        .post_status(&ctx.alice_token, "just between us", "direct")
+        .await;
+    let id = message["id"].as_str().unwrap();
+    let uri = message["uri"].as_str().unwrap();
+    for account_id in [mia_id, max_id] {
+        sqlx::query(
+            "INSERT INTO mentions (status_id, account_id, created_at, updated_at)
+             VALUES ($1, $2, now(), now())",
+        )
+        .bind(id.parse::<i64>().unwrap())
+        .bind(account_id)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    }
+
+    let reaction = like(&mia, 1, uri, json!({ "content": "👍" }));
+    send(&ctx, &mia, &mia_key, &reaction).await;
+    send(&ctx, &max, &max_key, &like(&max, 1, uri, json!({}))).await;
+
+    let seen = status(&ctx, id, &ctx.alice_token).await;
+    assert_eq!(seen["favourites_count"], 2);
+    assert_eq!(seen["pleroma"]["emoji_reactions"][0]["name"], "👍");
+    let notified: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM notifications WHERE account_id = $1")
+            .bind(ctx.alice_id.parse::<i64>().unwrap())
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap();
+    assert_eq!(notified, 0);
+}
+
 /// The red heart and the heart suit, with and without a variation selector,
 /// are shown as one red heart, which takes back whichever of them the member
 /// chose. What is kept is what each account chose, and other hearts stay

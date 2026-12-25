@@ -132,7 +132,12 @@ the number of unread conversations instead. It asks with Pleroma's
 `GET /api/v1/notifications/unread_count` take
 (`notifications-exclude-visibilities` in the divergences): it leaves out
 mentions in posts of the visibilities named. A client that does not pass it
-gets Mastodon's notifications.
+gets those mentions, as from Mastodon.
+
+A like or an emoji reaction to a direct message notifies nobody, whichever
+client asks (`direct-message-reactions-not-notified`). Notifications saved from
+before that was so are kept in the database, and left out of the lists and the
+unread counts.
 
 How far a member has read is Mastodon's `notifications` marker. A service that
 shows the same notifications somewhere else can keep in step with it through

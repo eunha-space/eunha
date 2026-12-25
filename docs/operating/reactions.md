@@ -104,4 +104,6 @@ The API is Pleroma's, which clients that show reactions already use:
     the status. An emoji that is neither Unicode nor one of this instance's is
     refused with 422.
 
-A reaction notifies the post's author as a favourite, as it is one.
+A reaction notifies the post's author as a favourite, as it is one, unless the
+post is a direct message: a like or a reaction to one is no notification
+(`direct-message-reactions-not-notified` in the divergences).

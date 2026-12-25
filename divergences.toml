@@ -3035,6 +3035,28 @@ since = "5.0.0"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "direct-message-reactions-not-notified"
+kind = "behaviour"
+summary = "A like or an emoji reaction to a direct message is no notification"
+mastodon = """
+`FavouriteService` and `ActivityPub::Activity::Like` notify a post's author \
+of every favourite, whatever the post's visibility."""
+eunha = """
+Makes no notification of a favourite of a direct message, with an emoji or \
+without, from this instance or another: nothing in the list, the unread \
+counts, the streaming API, web push or email, for any client. Those saved \
+before are kept in the database and left out of every read. The favourite \
+itself is made, counted and federated as before."""
+why = """
+A direct message is something said in a chat, not a post, and \"liked your \
+post\" among the notifications says otherwise. The web client keeps the \
+messages themselves out of the notifications already \
+(`notifications-exclude-visibilities`)."""
+evidence = "tests/integration/c2s/notifications.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "moderation-email-opt-in"
 kind = "behaviour"
 summary = "The web client's moderation form leaves Notify the user by email unchecked"
