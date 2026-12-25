@@ -115,6 +115,15 @@ COMPARED_VALUES = (
 )
 
 
+# The compared values Eunha means to differ on, each as (eunha's, Mastodon's)
+# and with its entry in divergences.toml. Both are held to: another value on
+# either side is still a difference.
+DELIBERATE_VALUES = {
+    # `more-profile-fields`
+    "configuration.accounts.max_profile_fields": (10, 4),
+}
+
+
 # Field names whose values two servers cannot agree on, however identical the
 # request: identifiers, the hostnames they are built from, and times. Matched on
 # the last segment of the path, so `poll.id` and `account.id` are both covered.
@@ -613,7 +622,8 @@ def main():
         # And the values that are not a matter of instance data.
         e_values, m_values = values_at(e_body), values_at(m_body)
         for field in sorted(set(e_values) & set(m_values)):
-            if e_values[field] != m_values[field]:
+            pair = (e_values[field], m_values[field])
+            if pair[0] != pair[1] and pair != DELIBERATE_VALUES.get(field):
                 findings.append(
                     f"{path}: `{field}` is {e_values[field]!r} on eunha, "
                     f"{m_values[field]!r} on Mastodon"

@@ -71,6 +71,10 @@ instance states about itself, where two servers genuinely should agree. That
 came second, after a shape-only comparison passed `max_display_name_length: 30`
 against Mastodon's 40, both being integers. Comparing values found the media
 description limit still advertised at Mastodon's older 1500 rather than 10,000.
+A limit Eunha sets apart from Mastodon's on purpose is listed in
+`DELIBERATE_VALUES` with both servers' values, and any other value on either
+side is still reported. There is one: a profile's ten fields to Mastodon's four
+(`more-profile-fields`).
 
 Everything else stays shape-only on purpose. `followers_count`, ids and
 timestamps depend on each instance's data, and comparing them would bury real
