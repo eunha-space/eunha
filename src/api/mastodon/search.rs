@@ -14,6 +14,7 @@ use super::{
     accounts::batch_accounts_to_api,
     extractors::FlexBool,
     status_serialize::{build_status, fetch_reblog_data, fetch_status_media},
+    timelines::{feed_reach, FeedKind},
     types::{SearchResults, Tag},
 };
 use crate::{
@@ -170,12 +171,26 @@ pub async fn search(
             crate::fasp::query_post_search_providers(&state, &query).await;
         }
         let parse_id = |v: Option<&str>| present(v).map(ruby_to_i);
+        // What a hashtag's timeline may show the searcher, a search for the
+        // hashtag may too; nothing, when the timeline would refuse them.
+        let tag_feed = feed_reach(
+            &state,
+            auth.as_ref().map(|Extension(a)| a),
+            FeedKind::Topic,
+            false,
+            false,
+        )
+        .await
+        .ok()
+        .filter(|reach| !reach.nothing);
         let options = crate::search::elasticsearch::StatusOptions {
             limit,
             offset,
             account_id: parse_id(q.account_id.as_deref()),
             min_id: parse_id(q.min_id.as_deref()),
             max_id: parse_id(q.max_id.as_deref()),
+            local_tag_feed: tag_feed.as_ref().is_some_and(|r| !r.remote_only),
+            remote_tag_feed: tag_feed.as_ref().is_some_and(|r| !r.local_only),
         };
         use crate::search::elasticsearch::StatusSearchError;
         let ids = if state.search.is_none() {

@@ -529,6 +529,19 @@ impl Query {
         Err(QueryError::NoKeyword)
     }
 
+    /// The words searched for, when they are all the query has: no phrase, no
+    /// exclusion, no filter and no `in:`. Those are the queries the posts
+    /// tagged with the words are added to, as the database could not say
+    /// whether such a post is one the rest of the query leaves out.
+    pub fn only_words(&self) -> Option<Vec<&str>> {
+        let bare = self.must_not_terms.is_empty()
+            && self.must_phrases.is_empty()
+            && self.must_not_phrases.is_empty()
+            && self.filters.is_empty()
+            && self.scope.is_none();
+        bare.then(|| self.must_terms.iter().map(|t| t.term.as_str()).collect())
+    }
+
     /// The `from:` handles that need an account id.
     pub fn from_terms(&self) -> Vec<String> {
         self.filters
@@ -693,6 +706,22 @@ mod tests {
         let q = query("hello world");
         assert_eq!(terms(&q.must_terms), ["hello", "world"]);
         assert!(q.must_not_terms.is_empty() && q.filters.is_empty());
+    }
+
+    #[test]
+    fn only_words() {
+        assert_eq!(
+            query("hello #world").only_words(),
+            Some(vec!["hello", "#world"])
+        );
+        for q in [
+            "hello -world",
+            "hello \"big world\"",
+            "hello is:reply",
+            "hello in:library",
+        ] {
+            assert_eq!(query(q).only_words(), None, "{q}");
+        }
     }
 
     #[test]

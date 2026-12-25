@@ -82,12 +82,21 @@ const SEPARATORS: [char; 4] = ['_', '\u{00B7}', '\u{30FB}', '\u{200C}'];
 pub fn normalize(s: &str) -> String {
     let lowered = s.nfkc().collect::<String>().to_lowercase();
     let folded = ascii_fold(&lowered);
-    folded
-        .chars()
-        .filter(|&c| {
-            c.is_alphanumeric() || ('\u{0E47}'..='\u{0E4E}').contains(&c) || SEPARATORS.contains(&c)
-        })
-        .collect()
+    folded.chars().filter(|&c| in_hashtag(c)).collect()
+}
+
+/// Whether `HASHTAG_INVALID_CHARS_RE` lets `c` be.
+fn in_hashtag(c: char) -> bool {
+    c.is_alphanumeric() || ('\u{0E47}'..='\u{0E4E}').contains(&c) || SEPARATORS.contains(&c)
+}
+
+/// The normalized hashtag a word of a search is, with or without its `#`.
+/// `None` for a word that has anything a hashtag cannot, which [`normalize`]
+/// would drop and so make another word's.
+pub fn name_of(word: &str) -> Option<String> {
+    let word: String = word.nfkc().collect();
+    let name = word.strip_prefix('#').unwrap_or(&word);
+    (!name.is_empty() && name.chars().all(in_hashtag)).then(|| normalize(name))
 }
 
 /// Lucene's `ASCIIFoldingFilter`, which Mastodon's `ASCIIFolding` ports, for
@@ -157,5 +166,16 @@ mod tests {
         assert_eq!(normalize("foo bar!"), "foobar");
         assert_eq!(normalize("한국어"), "한국어");
         assert_eq!(normalize("Straße"), "strasse");
+    }
+
+    #[test]
+    fn a_word_names_a_hashtag_only_whole() {
+        for word in ["연친소", "#연친소", "＃연친소"] {
+            assert_eq!(name_of(word).as_deref(), Some("연친소"), "{word}");
+        }
+        assert_eq!(name_of("#BlåHaj").as_deref(), Some("blahaj"));
+        for word in ["", "#", "100%", "##a", "a-b", "\"연친소\"", "@alice"] {
+            assert_eq!(name_of(word), None, "{word}");
+        }
     }
 }

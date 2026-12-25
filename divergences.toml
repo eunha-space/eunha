@@ -1987,6 +1987,17 @@ since = "4.7.3"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "search-finds-posts-by-hashtag"
+kind = "behaviour"
+summary = "A search for a word finds the public posts tagged with it"
+mastodon = "A public post is found by its text or its hashtags only when its author is `indexable`, or by someone who interacted with it. The hashtag's timeline shows every public post with the hashtag."
+eunha = "A signed-in search of plain words, with or without `#`, also finds the public posts tagged with every one of them, whether or not their authors are `indexable`, with Elasticsearch or without it. The searcher's blocks, mutes and domain blocks, limited accounts, unlisted hashtags and the hashtag feeds' access settings apply. Untagged posts still need an `indexable` author."
+why = "Someone who tags a post means it to be found by the tag, and the hashtag's page already shows it to anyone; leaving it out of a search for the same word looked like the search was broken."
+evidence = "tests/integration/c2s/search.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "web-keyboard-shortcuts"
 kind = "behaviour"
 summary = "The web client's keyboard shortcuts are X's"

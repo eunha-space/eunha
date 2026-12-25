@@ -199,6 +199,49 @@ async fn test_post_search_privacy() {
     s.teardown().await;
 }
 
+/// The posts tagged with the words searched for come from the database, in
+/// order among those the cluster finds, whether or not their author is
+/// `indexable`; a query with more to it than words stays the cluster's.
+#[tokio::test]
+async fn test_post_search_by_hashtag() {
+    let Some(s) = Search::new("es-by-tag").await else {
+        return;
+    };
+    let ctx = &s.ctx;
+    let token = &ctx.alice_token;
+    ctx.api
+        .post_status(&ctx.bob_token, "older #numbat", "public")
+        .await;
+    ctx.api
+        .post_status(token, "a numbat of mine", "public")
+        .await;
+    ctx.api
+        .post_status(&ctx.bob_token, "newer #numbat", "public")
+        .await;
+    ctx.api
+        .post_status(&ctx.bob_token, "an untagged numbat", "public")
+        .await;
+    s.index().await;
+
+    for query in ["numbat", "#numbat"] {
+        let found = s.status_texts(query, token).await;
+        let expected: &[&str] = if query == "numbat" {
+            &["newer", "mine", "older"]
+        } else {
+            &["newer", "older"]
+        };
+        assert_eq!(found.len(), expected.len(), "{query}: {found:?}");
+        for (text, word) in found.iter().zip(expected) {
+            assert!(text.contains(word), "{query}: {found:?}");
+        }
+    }
+    for query in ["numbat in:library", "numbat -newer"] {
+        let found = s.status_texts(query, token).await;
+        assert_eq!(found.len(), 1, "{query}: {found:?}");
+    }
+    s.teardown().await;
+}
+
 /// The operators of `SearchQueryTransformer`.
 #[tokio::test]
 async fn test_post_search_operators() {

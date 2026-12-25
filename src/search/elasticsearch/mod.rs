@@ -475,6 +475,10 @@ pub struct StatusOptions {
     pub account_id: Option<i64>,
     pub min_id: Option<i64>,
     pub max_id: Option<i64>,
+    /// Whether the hashtag feeds show the viewer this server's posts, and
+    /// other servers'.
+    pub local_tag_feed: bool,
+    pub remote_tag_feed: bool,
 }
 
 /// Why a post search answered with an error rather than results.
@@ -511,8 +515,9 @@ fn snowflake_iso8601(id: i64) -> String {
 }
 
 /// `StatusesSearchService#call`: the ids of the posts found, in order, after
-/// `StatusFilter`. Empty without Elasticsearch, when the query does not
-/// parse, or when the search fails.
+/// `StatusFilter`, among them the posts tagged with the words searched for.
+/// Empty without Elasticsearch or when the query does not parse, and only the
+/// tagged ones when the search fails.
 pub async fn statuses(
     state: &AppState,
     query: &str,
@@ -522,8 +527,10 @@ pub async fn statuses(
     let Some(client) = state.search.as_ref() else {
         return Ok(vec![]);
     };
-    // `convert_deprecated_options!`.
+    use crate::search::query::{parse, Query, QueryError};
     let mut query = query.trim().to_string();
+    let as_typed = parse(&query).and_then(Query::new).ok();
+    // `convert_deprecated_options!`.
     let mut syntax = vec![];
     if let Some(account_id) = options.account_id {
         let acct: Option<(String, Option<String>)> =
@@ -547,7 +554,6 @@ pub async fn statuses(
         query = format!("{query} {}", syntax.join(" ")).trim().to_string();
     }
 
-    use crate::search::query::{parse, Query, QueryError};
     let parsed = match parse(&query).and_then(Query::new) {
         Ok(parsed) => parsed,
         Err(QueryError::InvalidDate) => return Err(StatusSearchError::InvalidDate),
@@ -594,6 +600,12 @@ pub async fn statuses(
         .and_then(crate::time_zones::find)
         .map_or_else(|| "UTC".to_string(), |tz| tz.name().to_string());
 
+    let tagged = match as_typed.as_ref().and_then(Query::only_words) {
+        Some(words) => crate::search::tagged::search(state, &words, viewer, options).await?,
+        None => vec![],
+    };
+    let (size, from) = crate::search::tagged::page(&tagged, options);
+
     let indexes: Vec<String> = parsed
         .indexes()
         .iter()
@@ -609,49 +621,38 @@ pub async fn statuses(
         "timeout": client.query_timeout(),
         "collapse": { "field": "id" },
         "sort": [{ "id": { "order": "desc" } }],
-        "size": options.limit,
-        "from": options.offset,
+        "size": size,
+        "from": from,
     });
-    let Some(answer) = client.guarded(client.search(&indexes, &body)).await else {
-        return Ok(vec![]);
-    };
+    let answer = client.guarded(client.search(&indexes, &body)).await;
     let statuses_index = client.index_name(Index::Statuses.base_name());
     let mut ordered = vec![];
     let mut from_statuses_index = vec![];
-    for (id, index) in hits(&answer) {
+    for (id, index) in answer.as_ref().map(hits).unwrap_or_default() {
         let Ok(id) = id.parse::<i64>() else { continue };
         if index == statuses_index {
             from_statuses_index.push(id);
         }
         ordered.push(id);
     }
+    // The tagged posts are in the viewer's reach already, like those of the
+    // `statuses` index.
+    from_statuses_index.extend(&tagged);
+    let ordered = crate::search::tagged::merge(ordered, tagged, options);
     // `objects` through each index's scope, then `StatusFilter#filtered?`.
-    let kept: Vec<i64> = sqlx::query_scalar(
+    let sql = format!(
         "SELECT s.id FROM statuses s JOIN accounts a ON a.id = s.account_id \
          WHERE s.id = ANY($1) AND s.deleted_at IS NULL AND s.reblog_of_id IS NULL \
            AND (s.id = ANY($3) OR (s.visibility = 0 AND a.indexable)) \
-           AND (s.account_id = $2 OR ( \
-             a.suspended_at IS NULL AND a.requested_deletion_at IS NULL \
-             AND (CASE \
-               WHEN s.visibility IN (3, 4) THEN \
-                 EXISTS (SELECT 1 FROM mentions m WHERE m.status_id = s.id AND m.account_id = $2) \
-               WHEN s.visibility = 2 THEN \
-                 EXISTS (SELECT 1 FROM follows f WHERE f.account_id = $2 AND f.target_account_id = s.account_id) \
-               ELSE NOT EXISTS (SELECT 1 FROM blocks b WHERE b.account_id = s.account_id AND b.target_account_id = $2) \
-             END) \
-             AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.account_id = $2 AND b.target_account_id = s.account_id) \
-             AND NOT (a.domain IS NOT NULL AND EXISTS ( \
-               SELECT 1 FROM account_domain_blocks d WHERE d.account_id = $2 AND d.domain = a.domain)) \
-             AND NOT EXISTS (SELECT 1 FROM mutes mu WHERE mu.account_id = $2 AND mu.target_account_id = s.account_id) \
-             AND NOT (a.silenced_at IS NOT NULL AND NOT EXISTS ( \
-               SELECT 1 FROM follows f WHERE f.account_id = $2 AND f.target_account_id = s.account_id)) \
-           ))",
-    )
-    .bind(&ordered)
-    .bind(viewer)
-    .bind(&from_statuses_index)
-    .fetch_all(&state.db)
-    .await?;
+           AND {}",
+        crate::search::statuses::VISIBLE,
+    );
+    let kept: Vec<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
+        .bind(&ordered)
+        .bind(viewer)
+        .bind(&from_statuses_index)
+        .fetch_all(&state.db)
+        .await?;
     let kept: std::collections::HashSet<i64> = kept.into_iter().collect();
     Ok(ordered.into_iter().filter(|id| kept.contains(id)).collect())
 }

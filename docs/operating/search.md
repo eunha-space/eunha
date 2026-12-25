@@ -61,6 +61,9 @@ indexes: public posts by indexable accounts, and the user's own posts, posts
 mentioning them (excluding silent mentions), and posts they favourited,
 boosted, bookmarked or voted in. Anonymous users receive no posts.
 
+Posts tagged with the words are found too, whoever wrote them: see
+[posts by hashtag](#posts-by-hashtag).
+
 This is a deliberate divergence from Mastodon, recorded in
 [the divergence list](../mastodon/divergences). Substring matching can scan
 many database rows; Elasticsearch remains the option for larger instances
@@ -75,6 +78,36 @@ it.
 **Peers.** `GET /api/v1/peers/search` returns up to ten known domains that
 start with the query, after normalizing it as a domain. Blocked domains are
 left out, and a blank query returns `null`.
+
+
+Posts by hashtag
+----------------
+
+A search for a word also finds the posts tagged with it, with or without
+Elasticsearch and with or without a `#` in front: `연친소` and `#연친소` both
+find the posts tagged #연친소. Mastodon finds a public post by its hashtag only
+when its author is `indexable`, though the hashtag's own timeline shows the
+post to anyone. Many accounts are not, on other servers above all, so a post
+could be on the hashtag's page and missing from a search for the hashtag. The
+author's choice still decides whether an untagged post is found, and whether a
+tagged one is found by its other words.
+
+ -  The posts added are the public ones with the hashtag, and those with it
+    that the searcher wrote or interacted with. Blocks, mutes, blocked domains
+    and limited accounts apply as they do to every other post found.
+ -  The word has to be the whole hashtag, normalized as hashtags are.
+ -  A search for several words adds the posts tagged with every one of them.
+ -  With Elasticsearch, only a search of plain words adds them. One with a
+    phrase, an exclusion, a filter such as `from:` or an `in:` finds what
+    Mastodon's does.
+ -  A hashtag that moderators keep out of searches (not `listable`) adds
+    nothing, and neither does this server's or other servers' part of the
+    hashtag timelines when their access setting closes it to the searcher.
+
+They are read from the database in both cases, from the key of
+`statuses_tags`, so the search indexes stay the same as Mastodon's and nothing
+has to be indexed again. They take their places among the others by date, and
+`offset`, `min_id` and `max_id` count over both.
 
 
 The request
@@ -266,7 +299,8 @@ Mastodon's query transformer raises on both and nothing rescues it.
 `account_id` that names no account is a 404. Results are newest first, and are
 filtered for the searcher afterwards as Mastodon's `StatusFilter` does: posts
 they may not see, posts by accounts they block or mute or whose domain they
-block, and posts by limited accounts they do not follow are left out.
+block, and posts by limited accounts they do not follow are left out. A search
+of plain words also finds [posts by hashtag](#posts-by-hashtag).
 
 **Accounts** are searched by username and display name, and from
 `/api/v2/search` also by the bio of a discoverable account, boosted by the
@@ -277,12 +311,11 @@ is the query moved to the front. **Peers** are matched by domain prefix and
 weighed by number of accounts.
 
 If the cluster fails, accounts and hashtags are searched in the database
-instead and posts find nothing, as in Mastodon. The substring backend is
-used only when Elasticsearch is disabled. A peers search answers 500, as
-upstream queries the index there without a rescue and without the stoplight.
-After ten failures in a row the
-instance stops asking the cluster for five minutes (Mastodon's
-`SearchStoplight`); the count is kept per process.
+instead. Posts are found by hashtag only; Mastodon finds none. The substring
+backend is used only when Elasticsearch is disabled. A peers search answers
+500, as upstream queries the index there without a rescue and without the
+stoplight. After ten failures in a row the instance stops asking the cluster
+for five minutes (Mastodon's `SearchStoplight`); the count is kept per process.
 
 ### `eunha search deploy`
 

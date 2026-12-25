@@ -140,6 +140,151 @@ async fn test_search_database_post_scope_and_filters() {
     assert_eq!(body["statuses"][0]["id"], own["id"]);
 }
 
+/// The ids of the posts a search finds, in order.
+async fn posts_found(ctx: &TestContext, token: &str, query: &str, more: &str) -> Vec<String> {
+    let query = urlencoding::encode(query);
+    let resp = ctx
+        .api
+        .get(
+            &format!("/api/v2/search?q={query}&type=statuses{more}"),
+            Some(token),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK, "{query}{more}");
+    let body: Value = resp.json().await.unwrap();
+    body["statuses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["id"].as_str().unwrap().to_string())
+        .collect()
+}
+
+/// Deliberate divergence: a search for a word finds the public posts tagged
+/// with it, as the hashtag's timeline does, whether or not their author is
+/// `indexable`. An untagged post still needs that.
+#[tokio::test]
+async fn test_search_finds_posts_by_hashtag() {
+    let ctx = TestContext::new("search-by-tag").await;
+    let post = async |text: &str, visibility: &str| {
+        ctx.api.post_status(&ctx.bob_token, text, visibility).await["id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let tagged = post("그림 친구 구해요 #연친소", "public").await;
+    let both = post("#연친소 #그림", "public").await;
+    post("연친소 하고 싶다", "public").await;
+    post("조용히 #연친소", "unlisted").await;
+    post("우리끼리 #연친소", "private").await;
+    post("비슷한 말 #연친소2", "public").await;
+    // Another server's post has the `#` and the name in separate elements.
+    sqlx::query("UPDATE statuses SET text = $1 WHERE id = $2")
+        .bind("<p><a href=\"https://remote.example/tags/x\">#<span>연친소</span></a></p>")
+        .bind(tagged.parse::<i64>().unwrap())
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE accounts SET indexable = false WHERE id = $1")
+        .bind(ctx.bob_id.parse::<i64>().unwrap())
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+
+    let alice = ctx.alice_token.as_str();
+    let timeline: Value = ctx
+        .api
+        .get(
+            &format!("/api/v1/timelines/tag/{}", urlencoding::encode("연친소")),
+            Some(alice),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let timeline: Vec<&str> = timeline
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(timeline, [both.as_str(), tagged.as_str()]);
+    for query in ["연친소", "#연친소", "＃연친소"] {
+        assert_eq!(
+            posts_found(&ctx, alice, query, "").await,
+            timeline,
+            "{query}"
+        );
+    }
+
+    // Several words are a post tagged with every one of them.
+    for query in ["연친소 그림", "#그림 #연친소"] {
+        assert_eq!(posts_found(&ctx, alice, query, "").await, [both.as_str()]);
+    }
+    assert!(posts_found(&ctx, alice, "연친소 없는말", "")
+        .await
+        .is_empty());
+
+    // Pages go on where the last ended.
+    let page = posts_found(&ctx, alice, "연친소", "&limit=1").await;
+    assert_eq!(page, [both.as_str()]);
+    let page = posts_found(&ctx, alice, "연친소", "&limit=1&offset=1").await;
+    assert_eq!(page, [tagged.as_str()]);
+    let page = posts_found(&ctx, alice, "연친소", &format!("&max_id={both}")).await;
+    assert_eq!(page, [tagged.as_str()]);
+    let by_alice = format!("&account_id={}", ctx.alice_id);
+    assert!(posts_found(&ctx, alice, "연친소", &by_alice)
+        .await
+        .is_empty());
+
+    // The moderators keep a hashtag out of searches, or its feed closed.
+    sqlx::query("UPDATE tags SET listable = false WHERE name = '연친소'")
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    assert!(posts_found(&ctx, alice, "연친소", "").await.is_empty());
+    sqlx::query("UPDATE tags SET listable = NULL WHERE name = '연친소'")
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(posts_found(&ctx, alice, "연친소", "").await, timeline);
+
+    // A mute hides them, as it does the posts found by their text.
+    ctx.api
+        .post_json(
+            &format!("/api/v1/accounts/{}/mute", ctx.bob_id),
+            Some(alice),
+            &json!({}),
+        )
+        .await;
+    assert!(posts_found(&ctx, alice, "연친소", "").await.is_empty());
+}
+
+/// A hashtag feed closed to the searcher does not open through a search.
+#[tokio::test]
+async fn test_search_by_hashtag_respects_feed_access() {
+    let ctx = TestContext::new("search-tag-access").await;
+    ctx.api
+        .post_status(&ctx.bob_token, "a #closedfeed999 post", "public")
+        .await;
+    sqlx::query("UPDATE accounts SET indexable = false WHERE id = $1")
+        .bind(ctx.bob_id.parse::<i64>().unwrap())
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    crate::helpers::set_setting(&ctx.db, "local_topic_feed_access", "disabled").await;
+    assert!(posts_found(&ctx, &ctx.alice_token, "closedfeed999", "")
+        .await
+        .is_empty());
+    assert_eq!(
+        posts_found(&ctx, &ctx.bob_token, "closedfeed999", "")
+            .await
+            .len(),
+        1,
+        "the author still finds their own"
+    );
+}
+
 /// Search without a type param returns accounts, statuses, and hashtags.
 #[tokio::test]
 async fn test_search_all_types() {
