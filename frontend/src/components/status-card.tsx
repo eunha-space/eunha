@@ -362,30 +362,24 @@ function ActionButton({
   onClick: () => void
 }) {
   const pops = useTurnedOn(active ?? false)
-  const counting = count !== undefined
-  const button = (
-    <Button
-      variant="ghost"
-      size="sm"
-      aria-label={label}
-      title={title}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn('text-muted-foreground gap-1.5', active && activeClass)}
-    >
-      <PoppingIcon pops={pops}>{icon}</PoppingIcon>
-      {count && !list ? <RollingCount value={count} className="text-xs" /> : null}
-    </Button>
-  )
-  return counting ? (
-    <span className={COUNT_SLOT}>
-      {button}
+  return (
+    <span className={ACTION_PLACE}>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={label}
+        title={title}
+        disabled={disabled}
+        onClick={onClick}
+        className={cn('text-muted-foreground gap-1.5', active && activeClass)}
+      >
+        <PoppingIcon pops={pops}>{icon}</PoppingIcon>
+        {count && !list ? <RollingCount value={count} className="text-xs" /> : null}
+      </Button>
       {count && list ? (
         <CountLink to={list.to} label={list.label} value={count} className={cn(active && activeClass)} />
       ) : null}
     </span>
-  ) : (
-    button
   )
 }
 
@@ -394,12 +388,14 @@ function ActionButton({
 // drawn heavier. Neither changes the icon's size.
 const BOOSTED = '[stroke-width:2.75]'
 
-// Where counts are shown, a counted action keeps a slot as wide as its
-// button and a three-digit count, whether its count is 0 or 999, so starring
-// a post with no favourites yet, or one that goes from 9 to 10, never pushes
-// the buttons after it along. On a phone too narrow for every slot they
-// shrink, though never below what they hold.
-const COUNT_SLOT = 'flex w-16 items-center'
+// The buttons are as far from each other all along the row, which is as wide as
+// the post, as on X: each has a place as wide as the others', its icon at the
+// start and any count after it, and the last is only as wide as its icon, at the
+// post's edge. So starring a post with no favourites yet, or one that goes from
+// 9 to 10, moves none of the buttons after it. On a screen too narrow for that a
+// place still holds its count, and the others give way.
+const ACTION_ROW = '-mb-1 -mx-2.5 flex items-center *:flex-1 *:last:flex-none'
+const ACTION_PLACE = 'flex items-center'
 
 // A count beside its button, leading to who is behind it. Mastodon puts these
 // in a line of their own on a post's page ("12 boosts 48 favorites") and the
@@ -1257,7 +1253,7 @@ export function StatusCard({
                 )}
               </p>
             )}
-            <div className="-mb-1 -ml-2.5 flex items-center sm:gap-1">
+            <div data-slot="post-actions" className={ACTION_ROW}>
               <ActionButton
                 icon={<MessageCircle />}
                 count={counted ? status.repliesCount : undefined}
@@ -1277,7 +1273,7 @@ export function StatusCard({
               ) : (
                 // Boosting asks first, and offers quoting beside it, as
                 // Mastodon's `BoostButton` does, with its labels.
-                <span className={counted ? COUNT_SLOT : 'flex items-center'}>
+                <span className={ACTION_PLACE}>
                 <DropdownMenu open={boostOpen} onOpenChange={onBoostMenuOpenChange}>
                   <DropdownMenuTrigger
                     disabled={busy || boostMenuDisabled}
@@ -1349,13 +1345,15 @@ export function StatusCard({
                     : interactRemotely('favourite')
                 }
               />
-              <ReactButton
-                status={status}
-                token={token}
-                disabled={busy}
-                act={(fn) => void act(fn)}
-                onVisitor={() => interactRemotely('favourite')}
-              />
+              <span className={ACTION_PLACE}>
+                <ReactButton
+                  status={status}
+                  token={token}
+                  disabled={busy}
+                  act={(fn) => void act(fn)}
+                  onVisitor={() => interactRemotely('favourite')}
+                />
+              </span>
               <ActionButton
                 icon={<Bookmark className={cn(status.bookmarked && 'fill-current')} />}
                 active={status.bookmarked ?? false}

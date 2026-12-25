@@ -1,0 +1,64 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// The buttons under a post are as far from each other all along the row, which
+// reaches from the post's one edge to the other, whatever counts are beside
+// them.
+
+const bob = {
+  id: '2', username: 'bob', acct: 'bob', display_name: 'Bob', note: '', url: 'https://example.invalid/@bob',
+  uri: 'https://example.invalid/users/bob', avatar: '', avatar_static: '', header: '', header_static: '', emojis: [], fields: [],
+  followers_count: 0, following_count: 0, statuses_count: 1, created_at: '2026-01-01T00:00:00Z', locked: false, bot: false, group: false,
+}
+const post = (counts: Record<string, number> = {}) => ({
+  id: '10', account: bob, content: '<p>A post</p>', created_at: '2026-01-01T00:00:00Z',
+  sensitive: false, spoiler_text: '', visibility: 'public', language: 'en',
+  uri: 'https://example.invalid/s/10', url: 'https://example.invalid/@bob/10',
+  replies_count: 0, reblogs_count: 0, favourites_count: 0, edited_at: null, media_attachments: [],
+  mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null, quote: null, ...counts,
+})
+
+async function open(page: Page, path: string, counts?: Record<string, number>) {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: { ...bob, id: '1', username: 'alice', acct: 'alice', source: { privacy: 'public' } } }))
+  await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [post(counts)] }))
+  await page.route('**/api/v1/statuses/10', (r) => r.fulfill({ json: post(counts) }))
+  await page.route('**/api/v1/statuses/10/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
+  await page.goto(path)
+  await expect(page.locator('[data-slot="post-actions"]')).toBeVisible()
+}
+
+for (const width of [1280, 390, 320]) {
+  test.describe(`${width} wide`, () => {
+    test.use({ viewport: { width, height: 844 } })
+
+    for (const [name, path] of [['in a feed', '/'], ['on its own page', '/@bob/10']]) {
+      test(`the buttons ${name} are evenly spaced`, async ({ page }) => {
+        for (const counts of [{} as Record<string, number>, { replies_count: 1, reblogs_count: 21, favourites_count: 5 }]) {
+          await open(page, path, counts)
+          const { icons, row, frame } = await page.locator('[data-slot="post-actions"]').evaluate((el) => ({
+            icons: [...el.querySelectorAll('button svg')].map((icon) => {
+              const box = icon.getBoundingClientRect()
+              return (box.left + box.right) / 2
+            }),
+            row: el.getBoundingClientRect().right,
+            frame: document.documentElement.scrollWidth - window.innerWidth,
+          }))
+          expect(icons).toHaveLength(6)
+          const gaps = icons.slice(1).map((x, i) => x - icons[i])
+          // The same but for rounding. On the narrowest phones a count may take
+          // more than its share.
+          if (width > 320 || !counts.reblogs_count) {
+            expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(2)
+          }
+          // The last is at the end of the row, and the row in the page.
+          expect(row - icons.at(-1)!).toBeLessThan(gaps[0])
+          expect(frame).toBeLessThanOrEqual(0)
+        }
+      })
+    }
+  })
+}
