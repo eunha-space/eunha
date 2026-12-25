@@ -7,9 +7,9 @@ import {
   Bell,
   Flag,
   Gavel,
+  Heart,
   Pencil,
   Repeat2,
-  Star,
   UserPlus,
   UserX,
 } from 'lucide-react'
@@ -47,7 +47,7 @@ function iconFor(type: string): ReactNode {
     case 'quote':
       return <Repeat2 className="size-4" />
     case 'favourite':
-      return <Star className="size-4" />
+      return <Heart className="size-4" />
     case 'follow':
     case 'follow_request':
     case 'admin.sign_up':

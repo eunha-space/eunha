@@ -104,13 +104,14 @@ Going to a page
 | **G I** | Lists                                       |
 | **G M** | Messages                                    |
 | **G B** | Bookmarks                                   |
+| **G L** | The posts you liked                         |
 | **G T** | Scheduled posts                             |
 | **G S** | Settings                                    |
 | **G D** | Appearance settings                         |
 | **G U** | A profile: asks for a handle, then opens it |
 
-X's **G R** (mentions), **G L** (likes), **G F** (drafts) and **G G** have no
-page in Eunha's web client to go to, so they do nothing.
+X's **G R** (mentions), **G F** (drafts) and **G G** have no page in Eunha's
+web client to go to, so they do nothing.
 
 
 Why X's keys

@@ -7,6 +7,7 @@ import {
   Bell,
   BellOff,
   Bookmark,
+  Heart,
   Link as LinkIcon,
   ExternalLink,
   Hash,
@@ -21,7 +22,6 @@ import {
   Quote,
   Repeat2,
   MessageCircle,
-  Star,
   Trash2,
   Languages,
   VolumeX,
@@ -79,7 +79,6 @@ import { MediaAttachments } from '@/components/media-attachments.tsx'
 import { Poll } from '@/components/poll.tsx'
 import { INTERACTIVE, QuotedStatus } from '@/components/quoted-post.tsx'
 import { useGoBack } from '@/hooks/use-go-back.ts'
-import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { exactTime, RelativeTime } from '@/components/relative-time.tsx'
 import { AnimateEmoji, DisplayName, EmojiText } from '@/components/emoji.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
@@ -513,7 +512,6 @@ export function StatusCard({
   const [translating, setTranslating] = useState(false)
   const translationLanguages = useTranslationLanguages(!!token)
   const navigate = useNavigate()
-  const isMobile = useIsMobile()
   const { openCompose } = useComposeModal()
   const { openInteraction } = useInteractionDialog()
 
@@ -820,17 +818,20 @@ export function StatusCard({
     open: () => navigate(threadPath),
     media: () => postEl.current?.querySelector<HTMLElement>('[data-media-open]')?.click(),
   })
-  // On a phone a tap anywhere on a post that is not one of its controls
-  // opens it, as X's app does; there is no pointer to aim at the time. Not
-  // the post a thread is about, which is already open, nor one being edited.
-  const openOnTap = (event: MouseEvent<HTMLDivElement>) => {
-    if (!isMobile || detailed || editing || event.defaultPrevented || event.button !== 0) return
+  // A tap or a click anywhere on a post that is not one of its controls opens
+  // it, as on X; with Ctrl or Command, in a new tab, as a link would. Not the
+  // post a thread is about, which is already open, nor one being edited.
+  const opens = !detailed && !editing
+  const openOnClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (!opens || event.defaultPrevented || event.button !== 0 || event.shiftKey || event.altKey) return
     const target = event.target as HTMLElement
     // A portal's events bubble through React to here: a menu, dialog or the
     // image viewer opened from the post is not inside it on the page.
     if (!event.currentTarget.contains(target) || target.closest(INTERACTIVE)) return
+    // Dragged over to select its text.
     if (window.getSelection()?.toString()) return
-    navigate(threadPath)
+    if (event.metaKey || event.ctrlKey) window.open(threadPath, '_blank', 'noopener')
+    else navigate(threadPath)
   }
   const setPostEl = (el: HTMLDivElement | null) => {
     postEl.current = el
@@ -871,8 +872,11 @@ export function StatusCard({
       ref={setPostEl}
       data-post=""
       tabIndex={-1}
-      onClick={openOnTap}
-      className="focus-visible:ring-ring gap-0 scroll-mt-16 rounded-none border-0 bg-transparent py-0 shadow-none ring-0 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+      onClick={openOnClick}
+      className={cn(
+        'focus-visible:ring-ring gap-0 scroll-mt-16 rounded-none border-0 bg-transparent py-0 shadow-none ring-0 outline-none focus-visible:ring-2 focus-visible:ring-inset',
+        opens && 'cursor-pointer',
+      )}
     >
       <CardContent className="px-3 py-3 sm:px-4">
         {boostedBy && (
@@ -1307,10 +1311,10 @@ export function StatusCard({
                 </span>
               )}
               <ActionButton
-                icon={<Star className={cn(status.favourited && 'fill-current')} />}
+                icon={<Heart className={cn(status.favourited && 'fill-current')} />}
                 count={counted ? status.favouritesCount : undefined}
                 active={status.favourited ?? false}
-                activeClass="text-yellow-500"
+                activeClass="text-red-500"
                 disabled={busy}
                 label={t({ id: 'eunha.status_card.favourite', defaultMessage: 'Like' })}
                 list={favouritesList}

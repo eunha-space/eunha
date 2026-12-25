@@ -68,9 +68,9 @@ the emoji they reacted with.
 With the member's `show_remote_reactions` off (`web.show_remote_reactions`; on
 unless turned off through `PATCH /api/eunha/v1/preferences`, as the settings
 page has no switch for it), other servers' custom emoji are not drawn. Those
-reactions are then counted together under one star, as Mastodon shows
-every reaction as a favourite, and the **Likes** list shows a star for
-them. Unicode emoji and this instance's custom emoji are still shown.
+reactions are then counted together under one heart, the web client's like, as
+Mastodon shows every reaction as a favourite, and the **Likes** list shows a
+heart for them. Unicode emoji and this instance's custom emoji are still shown.
 
 
 API

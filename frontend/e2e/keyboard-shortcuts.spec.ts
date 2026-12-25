@@ -110,6 +110,9 @@ test('slash goes to search, and G jumps to a page', async ({ page }) => {
   await page.keyboard.press('g')
   await page.keyboard.press('b')
   await expect(page).toHaveURL(/\/bookmarks$/)
+  await page.keyboard.press('g')
+  await page.keyboard.press('l')
+  await expect(page).toHaveURL(/\/favourites$/)
 })
 
 test('question mark lists the shortcuts', async ({ page }) => {

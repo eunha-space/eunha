@@ -15,6 +15,7 @@ import {
   Compass,
   Globe,
   Hash,
+  Heart,
   Home,
   Info,
   List,
@@ -122,6 +123,8 @@ const messages = defineMessages({
   lists: { id: 'column.lists', defaultMessage: 'Lists' },
   followedTags: { id: 'search_results.hashtags', defaultMessage: 'Hashtags' },
   bookmarks: { id: 'column.bookmarks', defaultMessage: 'Bookmarks' },
+  // X's word for Mastodon's Favourites (`words-from-x`).
+  likes: { id: 'eunha.likes.title', defaultMessage: 'Likes' },
   scheduled: { id: 'eunha.scheduled.title', defaultMessage: 'Scheduled posts' },
   invitePeople: { id: 'mastodon.invites.title', defaultMessage: 'Invite people' },
   moderation: { id: 'navigation_bar.administration', defaultMessage: 'Administration' },
@@ -363,6 +366,7 @@ export function useNav(
       { to: '/notifications', icon: Bell, label: t(messages.notifications), badge: unread },
       { to: '/messages', icon: Mail, label: t(messages.messages), badge: unreadMessages },
       { to: '/bookmarks', icon: Bookmark, label: t(messages.bookmarks) },
+      { to: '/favourites', icon: Heart, label: t(messages.likes) },
       ...(account
         ? [{ to: `/@${account.acct}`, icon: CircleUser, label: t(messages.profile) }]
         : []),
@@ -1101,8 +1105,8 @@ function FeedsHeading({ className }: { className?: string }) {
 // The small-screen drawer: the shadcn Sidebar component, which renders inside a
 // portaled Sheet that the header's avatar opens. Only rendered below `md`.
 //
-// Signed in, it lists Profile, Home, Search, Messages and Bookmarks, then
-// Scheduled posts while any wait, in one run. Explore and Notifications are
+// Signed in, it lists Profile, Home, Search, Messages, Bookmarks and Likes,
+// then Scheduled posts while any wait, in one run. Explore and Notifications are
 // left to the tab bar. Then Feeds, which name every list and every followed
 // hashtag, and are left out while there are none (`empty-feeds-hidden`).
 // Settings, installing and the server's pages (About, invites,
@@ -1192,7 +1196,7 @@ function MobileDrawer({
   const all = [...rows, ...more]
   const main: NavItem[] = token
     ? [
-        ...[account && `/@${account.acct}`, '/', '/search', '/messages', '/bookmarks']
+        ...[account && `/@${account.acct}`, '/', '/search', '/messages', '/bookmarks', '/favourites']
           .flatMap((to) => all.find((item) => item.to === to) ?? []),
         ...(hasScheduled ? [{ to: '/scheduled', icon: Clock, label: t(messages.scheduled) }] : []),
       ]

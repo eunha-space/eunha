@@ -794,7 +794,7 @@ Boosts in timelines](#boosts-in-timelines)).
     `GET /api/v1/preferences` does not carry it.
  -  `show_remote_reactions`, Eunha's `web.show_remote_reactions` (on unless
     turned off), draws other servers' custom emoji reactions; off, they are
-    counted together under one star. See [emoji
+    counted together under one heart. See [emoji
     reactions](./reactions.md#in-the-web-client).
  -  `theme_color` is the member's palette, `web.theme_color`: one of
     Eunha's (`mint`, `lilac`, `ocean`, `rose`, `amber`), or null when none

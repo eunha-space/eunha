@@ -48,7 +48,7 @@ test('nothing moves when a timeline is first drawn', async ({ page }) => {
   await expect(page.locator('.motion-pop, .motion-arrive, .motion-reveal, [data-grow], [data-entering]')).toHaveCount(0)
 })
 
-test('favouriting swells the star once and rolls the count up', async ({ page }) => {
+test('favouriting swells the heart once and rolls the count up', async ({ page }) => {
   await showTimeline(page, [status('10')])
   await page.route('**/api/v1/statuses/10/favourite', (r) =>
     r.fulfill({ json: status('10', { favourited: true, favourites_count: 5 }) }),
@@ -78,7 +78,7 @@ test('favouriting a post moves nothing else on it', async ({ page }) => {
   await post.getByRole('button', { name: 'Like', exact: true }).click()
   await expect(post.getByRole('link', { name: '1 like' })).toBeVisible()
   expect(await boxes()).toEqual(before)
-  // The star is filled, not only coloured, so it reads as on at a glance.
+  // The heart is filled, not only coloured, so it reads as on at a glance.
   await expect(post.getByRole('button', { name: 'Like', exact: true }).locator('svg')).toHaveClass(/fill-current/)
 })
 

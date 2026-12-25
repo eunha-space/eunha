@@ -1,4 +1,4 @@
-import { SmilePlus, Star } from 'lucide-react'
+import { Heart, SmilePlus } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { reactionsOf, setReaction, type EmojiReaction } from '../eunha-api.ts'
@@ -13,48 +13,48 @@ import { t } from '@/i18n.tsx'
 const reactable = (reaction: EmojiReaction) => !reaction.url || !reaction.name.includes('@')
 
 /** Another server's custom emoji: the reactions `web.show_remote_reactions`
- *  can put under a star. */
+ *  can put under a heart. */
 export const isRemoteCustom = (reaction: EmojiReaction) =>
   !!reaction.url && reaction.name.includes('@')
 
 // The chip that stands in for other servers' custom emoji when the reader
-// would rather not see them: a star, as Mastodon shows every reaction, since
-// to Mastodon a reaction is a favourite.
-const STARRED = '\u2605'
+// would rather not see them: a heart, the web client's like, since to Mastodon
+// a reaction is a favourite. No emoji's name has colons.
+const HEARTED = ':like:'
 
 /** `reactions`, with other servers' custom emoji counted together under one
- *  star when the reader turned them off, in the place the first of them had. */
+ *  heart when the reader turned them off, in the place the first of them had. */
 function coalesced(reactions: EmojiReaction[], showRemote: boolean): EmojiReaction[] {
   if (showRemote) return reactions
   const out: EmojiReaction[] = []
-  let star: EmojiReaction | null = null
+  let heart: EmojiReaction | null = null
   for (const r of reactions) {
     if (!isRemoteCustom(r)) {
       out.push(r)
-    } else if (star) {
-      star.count += r.count
-      star.me ||= r.me
+    } else if (heart) {
+      heart.count += r.count
+      heart.me ||= r.me
     } else {
-      star = { name: STARRED, count: r.count, me: r.me }
-      out.push(star)
+      heart = { name: HEARTED, count: r.count, me: r.me }
+      out.push(heart)
     }
   }
   return out
 }
 
 /** A reaction's emoji: a Unicode one as text, a custom one as its image, and
- *  another server's under a star when the reader turned those off. Small on a
+ *  another server's under a heart when the reader turned those off. Small on a
  *  post's chips, full size in a post's Favourites list. */
 export function ReactionEmoji({ reaction, small }: { reaction: EmojiReaction; small?: boolean }) {
   const { autoPlayGif, showRemoteReactions } = useReadingPreferences()
-  const star = small ? 'size-4 fill-current' : 'size-5 fill-current'
-  if (reaction.name === STARRED && !reaction.url) {
-    return <Star className={star} aria-hidden />
+  const heart = small ? 'size-4 fill-current' : 'size-5 fill-current'
+  if (reaction.name === HEARTED && !reaction.url) {
+    return <Heart className={heart} aria-hidden />
   }
   if (!showRemoteReactions && isRemoteCustom(reaction)) {
     return (
-      <Star
-        className={star}
+      <Heart
+        className={heart}
         aria-label={t({ id: 'eunha.reactions.remote', defaultMessage: 'Another server’s emoji' })}
       />
     )
@@ -104,9 +104,9 @@ export function ReactionBar({
   return (
     <ul className={cn('flex flex-wrap gap-1', className)} aria-label={t({ id: 'eunha.reactions.label', defaultMessage: 'Reactions' })}>
       {reactions.map((reaction) => {
-        const starred = reaction.name === STARRED && !reaction.url
-        const can = !starred && (reaction.me || reactable(reaction))
-        const label = starred
+        const hearted = reaction.name === HEARTED && !reaction.url
+        const can = !hearted && (reaction.me || reactable(reaction))
+        const label = hearted
           ? t({ id: 'eunha.reactions.remote_together', defaultMessage: 'Other servers’ emoji' })
           : reaction.url ? `:${reaction.name}:` : reaction.name
         return (
@@ -121,7 +121,7 @@ export function ReactionBar({
               )}
               title={label}
               onClick={() => {
-                if (starred) return
+                if (hearted) return
                 if (!token) return onVisitor()
                 act(() => setReaction(token, status.id, reaction.name, !reaction.me))
               }}

@@ -678,6 +678,11 @@ export function setMute(
   return (on ? a.mute(params) : a.unmute()).then(noteHidden)
 }
 
+/** Ends an account's follow of the member, and tells its server so. */
+export function removeFromFollowers(id: string, token: string): Promise<void> {
+  return restClient(token).v1.accounts.$select(id).removeFromFollowers()
+}
+
 // Blocking severs follows in both directions and drops pending requests, which
 // unblocking does not put back — the confirmation before this says so.
 export function setBlock(id: string, token: string, on: boolean) {
@@ -705,6 +710,11 @@ export function getMutes(token: string): mastodon.Paginator<mastodon.v1.Account[
 
 export function getBookmarks(token: string): mastodon.Paginator<mastodon.v1.Status[]> {
   return restClient(token).v1.bookmarks.list()
+}
+
+/** The posts the member has liked, the latest liked first. */
+export function getFavourites(token: string): mastodon.Paginator<mastodon.v1.Status[]> {
+  return restClient(token).v1.favourites.list()
 }
 
 // Trends paginate by `offset` rather than by a cursor, and the server only

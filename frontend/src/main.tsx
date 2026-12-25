@@ -28,6 +28,7 @@ import ScheduledStatuses from './pages/ScheduledStatuses.tsx'
 import Messages from './pages/Messages.tsx'
 import MessageWith from './pages/MessageWith.tsx'
 import Explore from './pages/Explore.tsx'
+import Favourites from './pages/Favourites.tsx'
 import StatusHistory from './pages/StatusHistory.tsx'
 import BlockedAccounts from './pages/BlockedAccounts.tsx'
 import About from './pages/About.tsx'
@@ -177,6 +178,7 @@ const routes = [
   { path: '/settings/export', element: <ImportExport /> },
   { path: '/settings/imports', element: <ImportExport /> },
   { path: '/bookmarks', element: <Bookmarks /> },
+  { path: '/favourites', element: <Favourites /> },
   { path: '/scheduled', element: <ScheduledStatuses /> },
   { path: '/messages', element: <Messages /> },
   // The conversation with one account, `@acct` as a profile's own path has it.

@@ -106,7 +106,7 @@ test('the react button opens the picker, and a pick reacts', async ({ page }) =>
   await expect(page.getByRole('button', { name: '🎉, 1 reaction' })).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('with other servers’ custom emoji turned off, they are counted under one star', async ({ page }) => {
+test('with other servers’ custom emoji turned off, they are counted under one heart', async ({ page }) => {
   await setup(page, true)
   await page.route('**/api/eunha/v1/preferences', (r) =>
     r.fulfill({ json: { notification_emails: {}, show_remote_reactions: false } }),

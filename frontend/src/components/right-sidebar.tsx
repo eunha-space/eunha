@@ -3,9 +3,8 @@
 // them at every size; see `.right-sidebar` in styles.css.
 // Its display is the stylesheet's alone: a `flex` utility here would outrank
 // the rule that hides it in the advanced layout.
-import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Search } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useIntl } from 'react-intl'
 
 import type { mastodon } from '../masto.ts'
@@ -15,6 +14,7 @@ import { useMediaQuery } from '@/hooks/use-media-query.ts'
 import { sharedRequest } from '@/lib/shared-request.ts'
 import { cn } from '@/lib/utils.ts'
 import { FollowButton } from '@/components/follow-button.tsx'
+import { SearchField } from '@/components/search-field.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
 import { Handle } from '@/components/handle.tsx'
@@ -86,10 +86,8 @@ export const useRightSidebar = (): boolean => useMediaQuery(WIDE)
 export function RightSidebar({ token }: { token: string | null }) {
   const intl = useIntl()
   const t = intl.formatMessage
-  const navigate = useNavigate()
   const key = token ?? ''
   const [data, setData] = useState<Data>(() => (cached?.key === key ? cached.data : EMPTY))
-  const [query, setQuery] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -104,12 +102,6 @@ export function RightSidebar({ token }: { token: string | null }) {
       cancelled = true
     }
   }, [key, token])
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    const q = query.trim()
-    navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search')
-  }
 
   const setRelationship = (relationship: mastodon.v1.Relationship) => {
     setData((d) => {
@@ -127,19 +119,7 @@ export function RightSidebar({ token }: { token: string | null }) {
       className="right-sidebar flex-col gap-4"
     >
       {/* Search is a member's, as in the rail (`no-search-for-visitors`). */}
-      {token && <form role="search" onSubmit={submit}>
-        <label className="bg-muted text-muted-foreground focus-within:ring-ring flex h-11 items-center gap-2.5 rounded-full px-4 focus-within:ring-2">
-          <Search className="size-4 shrink-0" aria-hidden />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t({ id: 'search.search_or_paste', defaultMessage: 'Search or paste link…' })}
-            aria-label={t({ id: 'search.placeholder', defaultMessage: 'Search' })}
-            className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
-          />
-        </label>
-      </form>}
+      {token && <SearchField />}
 
       {trends.length > 0 && (
         <section aria-labelledby="right-sidebar-trends" className={cn(card, 'p-2')}>

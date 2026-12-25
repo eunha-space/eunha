@@ -191,7 +191,7 @@ test.describe('the phone navigation', () => {
     // there are none. Explore and Notifications are the tab bar's alone.
     const places = drawer.locator('[data-slot="sidebar-content"]')
     await expect(places.getByRole('link')).toHaveText([
-      'Profile', 'Home', 'Search', 'Messages', 'Bookmarks',
+      'Profile', 'Home', 'Search', 'Messages', 'Bookmarks', 'Likes',
     ])
     await expect(drawer.getByRole('separator')).toHaveCount(0)
     // Signing out is only among the accounts; signed in to one account,

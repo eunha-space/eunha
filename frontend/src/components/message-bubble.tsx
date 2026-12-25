@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ExternalLink, Flag, MoreHorizontal, Pencil, Reply, Star, Trash2 } from 'lucide-react'
+import { ExternalLink, Flag, Heart, MoreHorizontal, Pencil, Reply, Trash2 } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { getStatusSource, setFavourite, updateStatus } from '../api.ts'
@@ -214,9 +214,9 @@ export function MessageBubble({
         aria-pressed={status.favourited ?? false}
         disabled={busy}
         onClick={() => void favourite()}
-        className={cn(status.favourited && 'text-yellow-500')}
+        className={cn(status.favourited && 'text-red-500')}
       >
-        <Star className={cn(status.favourited && 'fill-current')} />
+        <Heart className={cn(status.favourited && 'fill-current')} />
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger

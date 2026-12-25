@@ -206,8 +206,8 @@ Unlike Mastodon's Federated feed, Other servers shows only posts from other
 servers (`remote=true` and the `public:remote` stream), since This server
 already shows the rest; the API is unchanged.
 
-Signed in, the sidebar lists Home, Explore, Notifications, Messages, Bookmarks
-and the member's Profile, then the **New post** button, so that a long list
+Signed in, the sidebar lists Home, Explore, Notifications, Messages, Bookmarks,
+Likes and the member's Profile, then the **New post** button, so that a long list
 of feeds never scrolls it away. This server and Other servers have no rows of
 their own, being tabs over the timeline Home opens, and Home stays marked
 while either is open. Under them, **Feeds** lists each of the member's lists
@@ -242,8 +242,8 @@ app, About, Invite people and Administration, and last Sign
 out and, while more than one account is signed in, Sign out of all accounts.
 Under the avatar are how many people the member follows and how many follow
 them, each a link to the list. Below are Profile, Home, Search, Messages, with
-its unread count, and Bookmarks, then Scheduled posts while there are any, in
-one run; Explore and Notifications are only in the tab bar. Then come
+its unread count, Bookmarks and Likes, then Scheduled posts while there are any,
+in one run; Explore and Notifications are only in the tab bar. Then come
 **Feeds**, with each of the member's lists and followed hashtags, as in the
 desktop sidebar. No rules divide them, and they scroll as one list; only the
 theme and the language stay at the foot. The two live feeds are only tabs over
@@ -268,7 +268,14 @@ gone back to that way is where it was left, with the posts it had loaded; one
 left at its top loads its newest. Neither a swipe nor a tap on a tab adds to
 the history, so going back leaves the timelines. A list that has run out ends
 with **End**, one too short to scroll included. A tap on a post anywhere but
-its links, buttons and media opens it, as a click does in Mastodon's web client.
+its links, buttons and media opens it, on a phone and on a computer, where
+**Ctrl** or **Command** opens it in a new tab and dragging still selects its
+text.
+
+**Likes** (`/favourites`) lists the posts the member has liked, the latest liked
+first. A member removes a follower from the menu on the follower's profile, or
+in their own list of followers: it ends the follow, and tells the follower's
+server so, without blocking them.
 
 On a wider screen the account card at the foot of the sidebar shows the
 member's avatar, name and `@username`, with up and down arrows; the whole
@@ -310,6 +317,8 @@ that it notifies you no more. It shows Mastodon's grouped notifications the same
 way the server would group them: favourites and boosts of one post, follows, and
 sign-ups that arrive within twelve hours of each other read as one entry, even
 with other notifications between them.
+
+On a phone Explore has a search box above its tabs, for a member.
 
 Explore shows the instance's [trends](./moderation#trends), so, as in
 Mastodon's web client, the sidebar shows it only while the `trends` setting is

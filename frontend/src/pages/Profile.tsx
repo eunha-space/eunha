@@ -23,6 +23,7 @@ import {
   Repeat2,
   ShieldUser,
   Trash2,
+  UserMinus,
   UserPlus,
   VolumeX,
   X,
@@ -59,6 +60,7 @@ import { EmptyNote } from '@/components/page-notes.tsx'
 import { FollowButtonIcon, FollowButtonSpinner, FollowLabel } from '@/components/follow-button.tsx'
 import { ConfirmDialog, discardChanges } from '@/components/confirm.tsx'
 import { useConfirmUnfollow } from '@/components/confirm-unfollow.tsx'
+import { removeFollowerLabel, useRemoveFollower } from '@/components/remove-follower.tsx'
 import { calendarDay } from '@/lib/date.ts'
 import { useWidthGlide } from '@/lib/motion.ts'
 import { can } from '../admin-api.ts'
@@ -1435,6 +1437,7 @@ export default function Profile() {
   )
   const [confirmingBlock, setConfirmingBlock] = useState(false)
   const confirmUnfollow = useConfirmUnfollow()
+  const removeFollower = useRemoveFollower()
   const [reporting, setReporting] = useState(false)
   const [noteDraft, setNoteDraft] = useState<string>()
   const { openCompose } = useComposeModal()
@@ -1587,6 +1590,16 @@ export default function Profile() {
     }
   }
 
+  const endTheirFollow = async () => {
+    if (!account || !token || !rel?.followedBy || relationshipBusy) return
+    setRelationshipBusy(true)
+    try {
+      if (await removeFollower(account, token)) setRel((now) => now && { ...now, followedBy: false })
+    } finally {
+      setRelationshipBusy(false)
+    }
+  }
+
   // Unlike a mute, a block is not just a view setting: the server severs any
   // follow in either direction and drops pending requests, and unblocking does
   // not put them back. So blocking asks first; unblocking does not need to.
@@ -1644,6 +1657,11 @@ export default function Profile() {
               <NotebookPen /> {rel.note ? t({ id: 'account.edit_note', defaultMessage: 'Edit personal note' }) : t({ id: 'account.add_note', defaultMessage: 'Add a personal note' })}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
+            {rel.followedBy && (
+              <DropdownMenuItem onClick={endTheirFollow} disabled={relationshipBusy}>
+                <UserMinus /> {removeFollowerLabel()}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onClick={toggleMute}
               disabled={relationshipBusy}

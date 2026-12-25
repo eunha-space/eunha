@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { MoreHorizontal, UserMinus } from 'lucide-react'
 import { NavLink, useLocation, useParams } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
@@ -14,6 +15,14 @@ import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { RemoteHint } from '@/components/remote-hint.tsx'
+import { removeFollowerLabel, useRemoveFollower } from '@/components/remove-follower.tsx'
+import { Button } from '@/components/ui/button.tsx'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu.tsx'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -64,7 +73,12 @@ export default function AccountList() {
         : unknownPages<mastodon.v1.Account>(),
     [account?.id, following, token],
   )
-  const accounts = feed.items
+  // The member's own followers can be removed from the list. The paginator
+  // keeps what it has loaded, so those gone are left out here.
+  const removeFollower = useRemoveFollower()
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set())
+  const mine = !!token && !following && !!account && account.id === getMeId()
+  const accounts = mine ? (feed.items?.filter((a) => !removed.has(a.id)) ?? null) : feed.items
   const error = lookupError ?? feed.error
   // masto types it only on `source`. The member's own lists are shown to them.
   const hidden =
@@ -120,12 +134,40 @@ export default function AccountList() {
             account={a}
             action={
               token && relationships[a.id] ? (
-                <FollowButton
-                  account={a}
-                  relationship={relationships[a.id]}
-                  token={token}
-                  onChange={setRelationship}
-                />
+                <div className="flex items-center gap-1">
+                  <FollowButton
+                    account={a}
+                    relationship={relationships[a.id]}
+                    token={token}
+                    onChange={setRelationship}
+                  />
+                  {mine && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label={t({ id: 'eunha.profile.more_actions_for', defaultMessage: 'More actions for @{acct}' }, { acct: a.acct })}
+                          >
+                            <MoreHorizontal />
+                          </Button>
+                        }
+                      />
+                      <DropdownMenuContent align="end" className="w-auto">
+                        <DropdownMenuItem
+                          onClick={() =>
+                            void removeFollower(a, token).then((gone) => {
+                              if (gone) setRemoved((all) => new Set(all).add(a.id))
+                            })
+                          }
+                        >
+                          <UserMinus /> {removeFollowerLabel()}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </div>
               ) : undefined
             }
           />

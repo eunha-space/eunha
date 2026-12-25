@@ -1964,7 +1964,7 @@ id = "web-keyboard-shortcuts"
 kind = "behaviour"
 summary = "The web client's keyboard shortcuts are X's"
 mastodon = "The web client's hotkeys: `?` help, `s` or `/` search, `n` new post, `1`–`9` columns, `j`/`k` move, `r` reply, `f` favourite, `b` boost, `q` quote, `m` mention, `Enter` or `o` open, `p` profile, `x` content warning, `h` sensitive media, `e` media, `t` translate, and `g` with `h`, `e`, `n`, `l`, `t`, `d`, `s`, `f`, `u`, `b`, `m` or `r` to go to a page."
-eunha = "The web client uses X's keys: `n` new post, `m` new message, `/` search, `.` load new posts, `?` help, `j`/`k` move, `Enter` open, `o` media, `i` messages, `l` favourite, `r` reply, `t` boost or quote, `s` copy link, `b` bookmark, `u` mute and `x` block the author, and `g` with `h`, `e`, `n`, `p`, `i`, `m`, `b`, `t`, `s`, `d` or `u` to go to a page."
+eunha = "The web client uses X's keys: `n` new post, `m` new message, `/` search, `.` load new posts, `?` help, `j`/`k` move, `Enter` open, `o` media, `i` messages, `l` favourite, `r` reply, `t` boost or quote, `s` copy link, `b` bookmark, `u` mute and `x` block the author, and `g` with `h`, `e`, `n`, `p`, `i`, `m`, `b`, `l`, `t`, `s`, `d` or `u` to go to a page."
 why = "Most people who come to the fediverse already know X's keys, and several of Mastodon's mean something else on X (`b`, `m`, `o`, `t`, `x`), so following X keeps their habits working."
 evidence = "frontend/e2e/keyboard-shortcuts.spec.ts"
 since = "5.0.0"
@@ -4137,5 +4137,21 @@ it; that is no reason to miss what it says to them. An account they do not \
 follow reaches them only through notifications, so there a mute that kept \
 those would do nearly nothing."""
 evidence = "tests/integration/surfaces/mute_reach.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "likes-are-hearts"
+kind = "behaviour"
+summary = "A like is a red heart in the web client, not a yellow star"
+mastodon = "The web client's favourite button is a star, which turns yellow."
+eunha = """
+The button is a heart, which turns red and fills, on posts and in messages, and \
+a like among the notifications is a heart. What is sent to other servers is \
+unchanged."""
+why = """
+A heart is what a like looks like on X and nearly everywhere else, and a star \
+reads as saving a post for later, which the bookmark beside it does."""
+evidence = "frontend/e2e/likes.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"

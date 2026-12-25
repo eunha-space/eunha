@@ -392,10 +392,27 @@ test('a tap on a post opens it, but not one on its controls', async ({ page }) =
   await expect(page).toHaveURL(/\/@bob\/11$/)
 })
 
-test('on a wide screen a click on a post does not open it', async ({ page }) => {
+test('on a wide screen a click on a post opens it, but not one that selects its text', async ({ page, context }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await signIn(page)
+  await page.route('**/api/v1/statuses/11**', (r) => r.fulfill({ json: post('11', 'home post') }))
+  await page.route('**/api/v1/statuses/11/context**', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
   await page.goto('/')
-  await page.locator('[data-post]').getByText('home post').click()
+  const text = page.locator('[data-post]').getByText('home post')
+  const box = (await text.boundingBox())!
+  await page.mouse.move(box.x + 1, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 4 })
+  await page.mouse.up()
+  expect(await page.evaluate(() => window.getSelection()!.toString())).not.toBe('')
   await expect(page).toHaveURL(/\/$/)
+
+  // With Ctrl or Command it is a new tab, as a link would be.
+  const tab = context.waitForEvent('page')
+  await text.click({ modifiers: ['ControlOrMeta'] })
+  await expect(await tab).toHaveURL(/\/@bob\/11$/)
+  await expect(page).toHaveURL(/\/$/)
+
+  await text.click()
+  await expect(page).toHaveURL(/\/@bob\/11$/)
 })
