@@ -93,11 +93,13 @@ test('two fingers zoom the picture, which then scrolls, and pinching it back fit
     while (scroller && getComputedStyle(scroller).overflowX !== 'auto') scroller = scroller.parentElement
     scroller!.scrollLeft = to
   }, to)
-  expect(await sides()).toEqual({ left: false, right: false })
+  // Asked until it holds: the picture may still be gliding to where the pinch
+  // left it, which moves its sides.
+  await expect.poll(sides).toEqual({ left: false, right: false })
   await scroll(0)
-  expect(await sides()).toEqual({ left: true, right: false })
+  await expect.poll(sides).toEqual({ left: true, right: false })
   await scroll(10_000)
-  expect(await sides()).toEqual({ left: false, right: true })
+  await expect.poll(sides).toEqual({ left: false, right: true })
 
   // One finger moves the picture now, rather than going to the next one.
   await touch(picture, [[[300, 400]], [[80, 400]]])

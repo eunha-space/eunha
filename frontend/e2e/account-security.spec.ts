@@ -152,5 +152,6 @@ test('sessions and authorized apps can be revoked', async ({ page }) => {
   await page.getByRole('alertdialog', { name: /^Sign out / }).getByRole('button', { name: 'Revoke' }).click()
   await expect(page.getByText('Session successfully revoked')).toBeVisible()
   expect(revoked).toBe('DELETE')
-  await expect(page.getByText('Firefox on macOS')).toBeHidden()
+  // Exactly, as the question about it names it too while it fades out.
+  await expect(page.getByText('Firefox on macOS', { exact: true })).toBeHidden()
 })

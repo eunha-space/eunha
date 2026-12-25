@@ -143,6 +143,9 @@ test('turning the phone keeps the timeline and its place', async ({ page }) => {
   const loads = await open(page)
   await slide(page, 1)
   await on(page, 'This server')
+  // Its posts are there to keep before the phone turns.
+  await expect(page.getByText('local 0.')).toBeInViewport()
+  await expect(page.locator('.timeline-peek')).toHaveCount(0)
   await page.setViewportSize({ width: 844, height: 390 })
   await expect(page.locator('.timeline-place')).toHaveCount(1)
   await page.setViewportSize({ width: 390, height: 844 })
