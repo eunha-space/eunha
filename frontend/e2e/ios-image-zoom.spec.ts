@@ -106,7 +106,7 @@ test('two fingers zoom the picture, which then scrolls, and pinching it back fit
   await expect(viewer.getByText('Image 1 of 2')).toBeVisible()
 
   await touch(picture, back)
-  await expect(viewer.getByRole('button', { name: 'View image at original size' })).toBeVisible()
+  await expect(viewer.getByRole('button', { name: 'Zoom in' })).toBeVisible()
   await expect.poll(wider).toBe(false)
   await expect(picture).toBeInViewport({ ratio: 1 })
   await touch(picture, [[[300, 400]], [[80, 400]]])
@@ -122,14 +122,14 @@ test('a pinch neither changes the picture nor closes the viewer as its fingers l
   // The next picture opens fitted, whatever this one was left at.
   await viewer.getByRole('button', { name: 'Next image' }).click()
   await expect(viewer.getByRole('img', { name: 'A green landscape' })).toBeInViewport({ ratio: 1 })
-  await expect(viewer.getByRole('button', { name: 'View image at original size' })).toBeVisible()
+  await expect(viewer.getByRole('button', { name: 'Zoom in' })).toBeVisible()
 })
 
-test('a picture at its original size pinches back to fit', async ({ page }) => {
+test('a picture zoomed with the button pinches back to fit', async ({ page }) => {
   const picture = await open(page)
   const viewer = page.getByRole('dialog')
-  await viewer.getByRole('button', { name: 'View image at original size' }).click()
+  await viewer.getByRole('button', { name: 'Zoom in' }).click()
   await touch(picture, [[[10, 300], [380, 300]], [[120, 300], [270, 300]], [[180, 300], [210, 300]]])
-  await expect(viewer.getByRole('button', { name: 'View image at original size' })).toBeVisible()
+  await expect(viewer.getByRole('button', { name: 'Zoom in' })).toBeVisible()
   await expect(picture).toBeInViewport({ ratio: 1 })
 })

@@ -991,7 +991,7 @@
   "eunha.image_viewer.open_original_image_in_a_new": "원본 이미지를 새 탭에서 열기",
   "eunha.image_viewer.position": "이미지 {total}개 중 {number}번째",
   "eunha.image_viewer.previous_image": "이전 이미지",
-  "eunha.image_viewer.view_image_at_original_size": "원래 크기로 보기",
+  "eunha.image_viewer.zoom_in": "확대",
   "eunha.import_export.bytes": "{value} 바이트",
   "eunha.import_export.could_not_download_the_failures": "실패 목록을 내려받지 못했습니다",
   "eunha.import_export.could_not_download_the_file": "파일을 내려받지 못했습니다",

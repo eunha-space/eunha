@@ -13,7 +13,8 @@ const GIVE = 0.3
 // Let go this near its fitted size, it fits.
 const NEARLY = 1.03
 const SETTLE_MS = 240
-// How many times its fitted size two taps zoom it to.
+// How many times its fitted size two taps zoom it to, or the viewer's button,
+// which goes to the picture's own size where that is more.
 const TAPPED = 2.5
 // A tap is no longer than this and moves no further than `SLOP`; the second
 // of two follows the first this soon and this near.
@@ -40,12 +41,14 @@ const boxOf = (element: Element): Box => {
 }
 
 export interface PictureGestures {
-  /** Whether the picture is laid out to fit, neither zoomed nor at its own size. */
+  /** Whether the picture is laid out to fit, not zoomed. */
   fitted: boolean
   /** The size it was left at; null for fitted. */
   onSize: (size: ZoomSize | null) => void
   /** It was pulled down and let go. */
   onClose: () => void
+  /** Set to what zooms the picture around the middle of `stage`, or fits it again. */
+  toggle: RefObject<(() => void) | null>
 }
 
 /**
@@ -59,6 +62,8 @@ export interface PictureGestures {
  *
  * Two taps on it zoom it there, or fit it again. While it fits, one finger
  * pulls it down to close the viewer.
+ *
+ * However it is zoomed, a side of it shorter than `stage` stays in the middle.
  *
  * `picture` sits in an element of its own, which has the picture's laid-out
  * size and is never transformed: it is what keeps the scrolled area.
@@ -296,6 +301,17 @@ export function usePictureGestures(
       settle()
     }
 
+    // For a mouse or a keyboard, which have no fingers to put on it.
+    const toggle = latest.current.toggle
+    toggle.current = () => {
+      const element = picture.current
+      if (!element?.naturalWidth) return
+      begin(element)
+      const { left, top } = boxOf(area)
+      middle = { x: left + area.clientWidth / 2, y: top + area.clientHeight / 2 }
+      settle(latest.current.fitted ? Math.max(least * TAPPED, element.naturalWidth) : least)
+    }
+
     // By hand, not in JSX: React's own touch listeners are passive, which
     // cannot keep the gesture from the browser.
     const options = { passive: false }
@@ -304,6 +320,7 @@ export function usePictureGestures(
     area.addEventListener('touchend', onEnd, options)
     area.addEventListener('touchcancel', onCancel)
     return () => {
+      toggle.current = null
       area.removeEventListener('touchstart', onStart)
       area.removeEventListener('touchmove', onMove)
       area.removeEventListener('touchend', onEnd)

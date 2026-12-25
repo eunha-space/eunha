@@ -124,7 +124,7 @@ test('a picture with no description says nothing in its place', async ({ page })
   await expect(caption).toHaveText('A green landscape')
 })
 
-test('mobile viewer fits tall images, swipes between images and supports original size', async ({ page }, testInfo) => {
+test('mobile viewer fits tall images, swipes between images and zooms in', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await setup(page)
   await page.getByRole('button', { name: 'View image: A blue portrait' }).click()
@@ -136,16 +136,57 @@ test('mobile viewer fits tall images, swipes between images and supports origina
   expect(bounds!.height).toBeLessThan(844)
   await swipe(picture, 300, 80)
   await expect(viewer.getByRole('img', { name: 'A green landscape' })).toBeVisible()
-  await viewer.getByRole('button', { name: 'View image at original size' }).click()
+  await viewer.getByRole('button', { name: 'Zoom in' }).click()
   await expect(viewer.getByRole('button', { name: 'Fit image to screen' })).toBeVisible()
-  const original = viewer.getByRole('img', { name: 'A green landscape' })
-  await swipe(original, 80, 300)
-  await expect(original).toBeVisible()
+  const zoomed = viewer.getByRole('img', { name: 'A green landscape' })
+  await swipe(zoomed, 80, 300)
+  await expect(zoomed).toBeVisible()
   await viewer.getByRole('button', { name: 'Fit image to screen' }).click()
-  await expect(viewer.getByRole('button', { name: 'View image at original size' })).toBeVisible()
+  await expect(viewer.getByRole('button', { name: 'Zoom in' })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('image-viewer-mobile.png') })
 })
 
+for (const [kind, width, height] of [
+  ['small', 200, 120], ['large', 3000, 2000], ['very tall', 400, 6000], ['very wide', 6000, 400],
+] as const) {
+  test(`zooming in on a ${kind} picture keeps it in the middle`, async ({ page }) => {
+    await setup(page)
+    await page.route('**/media/1.svg', r => r.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#287da8" /></svg>`,
+    }))
+    await page.getByRole('button', { name: 'View image: A blue portrait' }).click()
+    const viewer = page.getByRole('dialog')
+    const picture = viewer.getByRole('img', { name: 'A blue portrait' })
+    await expect(picture).toHaveCSS('opacity', '1')
+    const size = () => picture.evaluate(element => element.getBoundingClientRect().width)
+    // Whether it covers the middle of the screen, and each way either shows
+    // whole or runs off both sides: never off one side alone.
+    const middle = () => picture.evaluate(element => {
+      const stage = element.parentElement!.parentElement!.getBoundingClientRect()
+      const { left, right, top, bottom } = element.getBoundingClientRect()
+      const x = (stage.left + stage.right) / 2
+      const y = (stage.top + stage.bottom) / 2
+      return {
+        covered: left < x && right > x && top < y && bottom > y,
+        across: left < stage.left === right > stage.right,
+        down: top < stage.top === bottom > stage.bottom,
+      }
+    })
+    const centred = { covered: true, across: true, down: true }
+    const fitted = await size()
+
+    await viewer.getByRole('button', { name: 'Zoom in' }).click()
+    // Asked until it holds: the picture glides to its new size.
+    await expect.poll(size).toBeGreaterThan(fitted)
+    await expect.poll(middle).toEqual(centred)
+
+    await viewer.getByRole('button', { name: 'Fit image to screen' }).click()
+    await expect(viewer.getByRole('button', { name: 'Zoom in' })).toBeVisible()
+    await expect(picture).toBeInViewport({ ratio: 1 })
+    await expect.poll(middle).toEqual(centred)
+  })
+}
 
 test('mixed media keeps inline players and the gallery includes only images', async ({ page }) => {
   await setup(page, { media_attachments: [attachments[0],

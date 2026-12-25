@@ -14,31 +14,32 @@ export interface ViewerImage {
   description?: string | null
 }
 
-// `original` is the picture's own size, from its top left corner; a size is
-// what two fingers or two taps left it at. Both scroll. Null fits the screen.
-type Zoom = 'original' | ZoomSize | null
+// The size the button, two fingers or two taps left the picture at, which
+// scrolls where it is larger than the screen. Null fits the screen.
+type Zoom = ZoomSize | null
 
-function ImageSlide({ image, zoom, stage, onSize, onClose }: {
+function ImageSlide({ image, zoom, stage, toggle, onSize, onClose }: {
   image: ViewerImage
   zoom: Zoom
   stage: RefObject<HTMLDivElement | null>
+  toggle: RefObject<(() => void) | null>
   onSize: (size: ZoomSize | null) => void
   onClose: () => void
 }) {
   const picture = useRef<HTMLImageElement>(null)
-  usePictureGestures(stage, picture, { fitted: zoom === null, onSize, onClose })
+  usePictureGestures(stage, picture, { fitted: zoom === null, onSize, onClose, toggle })
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   return (
-    <div className={zoom === null || failed ? 'flex size-full items-center justify-center' : zoom === 'original' ? 'w-max' : 'm-auto shrink-0'}
-      style={zoom === null || zoom === 'original' ? undefined : zoom}>
+    <div className={zoom === null || failed ? 'flex size-full items-center justify-center' : 'm-auto shrink-0'}
+      style={zoom ?? undefined}>
       {!loaded && !failed && (
         <Skeleton role="status" aria-label={t({ id: 'eunha.image_viewer.loading_image', defaultMessage: 'Loading image' })} className="pointer-events-none absolute aspect-[4/3] w-[min(80vw,40rem)] max-h-[70vh]" />
       )}
       {failed ? <p role="alert" className="p-6 text-center text-sm">{t({ id: 'eunha.image_viewer.could_not_load_this_image_you', defaultMessage: 'Could not load this image. You can try opening the original.' })}</p> : (
         <img ref={picture} src={image.url} alt={image.description || t({ id: 'eunha.image_viewer.image_attachment', defaultMessage: 'Image attachment' })}
           draggable={false} onLoad={() => setLoaded(true)} onError={() => setFailed(true)}
-          className={`block origin-top-left will-change-transform ${zoom === null ? 'max-h-full max-w-full object-contain' : zoom === 'original' ? 'max-w-none' : 'size-full max-w-none'}`}
+          className={`block origin-top-left will-change-transform ${zoom === null ? 'max-h-full max-w-full object-contain' : 'size-full max-w-none'}`}
           style={{ opacity: loaded ? 1 : 0 }} />
       )}
     </div>
@@ -56,6 +57,7 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
   const [zoomed, setZoomed] = useState<{ id: string; zoom: Zoom } | null>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const stage = useRef<HTMLDivElement>(null)
+  const toggle = useRef<(() => void) | null>(null)
   const close = useRef<HTMLButtonElement>(null)
   // The picture stays the one it was while the viewer fades away.
   const shown = useRef(0)
@@ -102,11 +104,8 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
           </DialogTitle>
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="icon"
-              aria-label={zoom ? t({ id: 'eunha.image_viewer.fit_image_to_screen', defaultMessage: 'Fit image to screen' }) : t({ id: 'eunha.image_viewer.view_image_at_original_size', defaultMessage: 'View image at original size' })}
-              onClick={() => {
-                setZoomed(zoom ? null : { id: image.id, zoom: 'original' })
-                stage.current?.scrollTo(0, 0)
-              }}>{zoom ? <Minimize /> : <ZoomIn />}</Button>
+              aria-label={zoom ? t({ id: 'eunha.image_viewer.fit_image_to_screen', defaultMessage: 'Fit image to screen' }) : t({ id: 'eunha.image_viewer.zoom_in', defaultMessage: 'Zoom in' })}
+              onClick={() => toggle.current?.()}>{zoom ? <Minimize /> : <ZoomIn />}</Button>
             <Button variant="ghost" size="icon"
               aria-label={t({ id: 'eunha.image_viewer.open_original_image_in_a_new', defaultMessage: 'Open original image in a new tab' })}
               render={<a href={image.url} target="_blank" rel="noopener noreferrer" />}><ExternalLink /></Button>
@@ -116,7 +115,7 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
         <div className="relative min-h-0 flex-1">
           {/* The browser never zooms the page from here: two fingers zoom the
               picture (`usePictureGestures`), and one scrolls it once it is zoomed. */}
-          <div ref={stage} className={`absolute inset-0 overscroll-contain ${zoom ? 'touch-pan-x touch-pan-y overflow-auto' : 'touch-none overflow-hidden'} ${zoom === 'original' ? '' : 'flex p-2 sm:p-4'}`}
+          <div ref={stage} className={`absolute inset-0 flex overscroll-contain p-2 sm:p-4 ${zoom ? 'touch-pan-x touch-pan-y overflow-auto' : 'touch-none overflow-hidden'}`}
             onClick={event => {
               // The picture fills the screen, so the space around it stands in for a backdrop.
               if (!(event.target instanceof HTMLImageElement)) dismiss()
@@ -134,7 +133,7 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
               const dx = point.clientX - start.x
               if (Math.abs(dx) > 60 && Math.abs(point.clientY - start.y) < Math.abs(dx) / 2) change(index + (dx < 0 ? 1 : -1))
             }}>
-            <ImageSlide key={image.id} image={image} zoom={zoom} stage={stage}
+            <ImageSlide key={image.id} image={image} zoom={zoom} stage={stage} toggle={toggle}
               onSize={size => setZoomed(size && { id: image.id, zoom: size })} onClose={dismiss} />
           </div>
         </div>

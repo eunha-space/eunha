@@ -1111,7 +1111,7 @@
   "eunha.image_viewer.open_original_image_in_a_new": "Open original image in a new tab",
   "eunha.image_viewer.position": "Image {number} of {total}",
   "eunha.image_viewer.previous_image": "Previous image",
-  "eunha.image_viewer.view_image_at_original_size": "View image at original size",
+  "eunha.image_viewer.zoom_in": "Zoom in",
   "eunha.import_export.bytes": "{value} Bytes",
   "eunha.import_export.could_not_download_the_failures": "Could not download the failures",
   "eunha.import_export.could_not_download_the_file": "Could not download the file",
