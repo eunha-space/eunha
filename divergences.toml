@@ -1034,7 +1034,7 @@ account and post. An inbound `Like` with an emoji in `_misskey_reaction` or \
 reaction is sent as a `Like` carrying it, with a custom emoji's `Emoji` tag. \
 Statuses carry their reactions as `pleroma.emoji_reactions` when they have \
 any, and Pleroma's `/api/v1/pleroma/statuses/:id/reactions` lists, adds and \
-removes them."""
+removes them. The red heart and the heart suit show as one red heart."""
 why = """
 Reactions are how Misskey and its forks, a large part of the fediverse, \
 answer posts, and Mastodon drops the emoji they carry. Keeping a reaction a \

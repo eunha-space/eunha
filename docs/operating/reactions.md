@@ -29,6 +29,19 @@ The emoji is kept in `eunha.favourite_reactions`, beside the favourite in
 Mastodon's `favourites` table, and is removed with it.
 
 
+Red hearts that look alike
+--------------------------
+
+The red heart (❤️) and the heart suit (♥️) are shown and counted as one red
+heart, each with or without the variation selector that Misskey leaves off the
+emoji it sends. Otherwise a post would have two chips that look the same.
+
+Only what is shown is merged. The emoji each account chose is what is kept and
+sent, so other servers see it as before. Taking the red heart back takes back
+whichever of them the member had chosen, and choosing its chip reacts with ❤️.
+Every other heart is its own reaction, whatever its colour.
+
+
 Federation
 ----------
 

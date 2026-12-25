@@ -68,6 +68,25 @@ fn is_unicode_emoji(text: &str) -> bool {
     emojis::get(text).is_some()
 }
 
+/// The red heart the look-alike ones are counted as.
+const RED_HEART: &str = "\u{2764}\u{fe0f}";
+
+/// The Unicode reactions that all look like a red heart: the red heart and
+/// the heart suit, each with its variation selector and, as Misskey sends its
+/// emoji, without.
+const RED_HEARTS: [&str; 4] = [RED_HEART, "\u{2764}", "\u{2665}\u{fe0f}", "\u{2665}"];
+
+/// The name a reaction is shown and counted under: the red heart for any that
+/// looks like one, else its own. What is kept and sent is still the emoji the
+/// account chose.
+pub fn shown_name(name: &str) -> &str {
+    if RED_HEARTS.contains(&name) {
+        RED_HEART
+    } else {
+        name
+    }
+}
+
 /// The reaction a member asks for by `name`: a Unicode emoji, or the
 /// shortcode of one of this server's enabled custom emoji, with or without
 /// its colons. Another server's emoji cannot be reacted with, as Misskey
@@ -305,7 +324,8 @@ pub async fn activity_fields(
 }
 
 /// Each status's reactions, most first and then first made first, with
-/// whether `viewer` made each.
+/// whether `viewer` made each. Red hearts that look alike are one reaction
+/// ([`shown_name`]).
 pub async fn for_statuses(
     state: &AppState,
     status_ids: &[i64],
@@ -315,7 +335,7 @@ pub async fn for_statuses(
         return HashMap::new();
     }
     let rows = sqlx::query(
-        r#"SELECT f.status_id, r.name, ce.id AS emoji_id, ce.domain,
+        r#"SELECT f.status_id, shown.name, ce.id AS emoji_id, ce.domain,
                   ce.image_file_name, ce.image_remote_url, ce.image_storage_schema_version,
                   COUNT(*) AS count,
                   BOOL_OR(f.account_id = $2) AS me,
@@ -323,12 +343,17 @@ pub async fn for_statuses(
            FROM eunha.favourite_reactions r
            JOIN favourites f ON f.id = r.favourite_id
            LEFT JOIN custom_emojis ce ON ce.id = r.custom_emoji_id
+           CROSS JOIN LATERAL (
+               SELECT CASE WHEN r.name = ANY($3::text[]) THEN $4::text ELSE r.name END AS name
+           ) shown
            WHERE f.status_id = ANY($1::bigint[])
-           GROUP BY f.status_id, r.name, ce.id
+           GROUP BY f.status_id, shown.name, ce.id
            ORDER BY f.status_id, COUNT(*) DESC, MIN(f.id)"#,
     )
     .bind(status_ids)
     .bind(viewer)
+    .bind(&RED_HEARTS[..])
+    .bind(RED_HEART)
     .fetch_all(&state.db)
     .await;
     let rows = match rows {
@@ -375,7 +400,18 @@ pub async fn for_statuses(
 
 #[cfg(test)]
 mod tests {
-    use super::is_unicode_emoji;
+    use super::{is_unicode_emoji, shown_name, RED_HEART, RED_HEARTS};
+
+    #[test]
+    fn red_hearts_that_look_alike_are_one_reaction() {
+        for heart in RED_HEARTS {
+            assert!(is_unicode_emoji(heart));
+            assert_eq!(shown_name(heart), RED_HEART);
+        }
+        for other in ["💗", "💙", "❣️", "💔", "❤️‍🔥", "👍", "heart"] {
+            assert_eq!(shown_name(other), other);
+        }
+    }
 
     #[test]
     fn only_an_emoji_is_a_unicode_reaction() {

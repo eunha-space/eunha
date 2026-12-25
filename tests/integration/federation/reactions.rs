@@ -116,6 +116,72 @@ async fn test_a_misskey_reaction_is_a_favourite_with_its_emoji() {
     assert!(seen.get("pleroma").is_none(), "{seen}");
 }
 
+/// The red heart and the heart suit, with and without a variation selector,
+/// are shown as one red heart, which takes back whichever of them the member
+/// chose. What is kept is what each account chose, and other hearts stay
+/// apart.
+#[tokio::test]
+async fn test_red_hearts_that_look_alike_are_one_reaction() {
+    let ctx = TestContext::new("reactions-red-hearts").await;
+    let (post_id, post_uri) = alices_post(&ctx).await;
+    let hearts = ["\u{2764}", "\u{2764}\u{fe0f}", "\u{2665}", "💗"];
+    for (i, heart) in hearts.iter().enumerate() {
+        let (_, actor, key) = seed_remote(&ctx, &format!("mia{i}"), "misskey.invalid").await;
+        let reaction = like(&actor, 1, &post_uri, json!({ "content": heart }));
+        send(&ctx, &actor, &key, &reaction).await;
+    }
+
+    let path = |emoji: &str| format!("/api/v1/pleroma/statuses/{post_id}/reactions/{emoji}");
+    let reacted: Value = ctx
+        .api
+        .put_json(
+            &path("\u{2665}\u{fe0f}"),
+            Some(&ctx.alice_token),
+            &json!({}),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        reacted["pleroma"]["emoji_reactions"],
+        json!([
+            { "name": "\u{2764}\u{fe0f}", "count": 4, "me": true },
+            { "name": "💗", "count": 1, "me": false },
+        ])
+    );
+    let kept: Vec<String> = sqlx::query_scalar(
+        "SELECT r.name FROM eunha.favourite_reactions r
+         JOIN favourites f ON f.id = r.favourite_id ORDER BY f.id",
+    )
+    .fetch_all(&ctx.db)
+    .await
+    .unwrap();
+    assert_eq!(kept[..4], hearts);
+    assert_eq!(kept[4], "\u{2665}\u{fe0f}");
+
+    // Any of them names the one shown.
+    let listed: Value = ctx
+        .api
+        .get(&path("\u{2764}"), None)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(listed[0]["accounts"].as_array().unwrap().len(), 4);
+
+    let removed: Value = ctx
+        .api
+        .delete(&path("\u{2764}\u{fe0f}"), &ctx.alice_token)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(removed["favourited"], false);
+    assert_eq!(removed["pleroma"]["emoji_reactions"][0]["count"], 3);
+    assert_eq!(removed["pleroma"]["emoji_reactions"][0]["me"], false);
+}
+
 /// A custom emoji reaction names the emoji in its `content` and draws it in
 /// its `Emoji` tag; it is kept as the reacting server's emoji, and named
 /// with that server, as Akkoma names another server's.
