@@ -5,7 +5,8 @@
 // It is not a post, so it has no replies, reposts or likes: its menu says
 // why it is shown, hides it, or reports it to the staff. How many times this
 // browser showed an ad today is counted here, not on the server.
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Component, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigationType } from 'react-router-dom'
 import { toast } from 'sonner'
 import { EyeOff, Flag, Info, Megaphone, MoreHorizontal } from 'lucide-react'
 
@@ -28,6 +29,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
+import { kept } from '@/lib/kept.ts'
+import { PeekContext, resumedEntry } from '@/lib/resume.ts'
 import { cn } from '@/lib/utils.ts'
 
 const SHOWN_KEY = 'eunha:ads:shown'
@@ -78,40 +81,78 @@ function setHiddenHere(ids: string[]) {
   }
 }
 
+/** An ad in its slot, and what became of it there. */
+export interface PlacedAd {
+  ad: Ad
+  counted: boolean
+  hidden: boolean
+}
+interface TimelineAds {
+  firstAfter: number
+  every: number
+  queue: PlacedAd[]
+}
+
+// The ads each history entry's timeline had, for Back and Forward to bring it
+// back with: asked for again, they would come in among posts already drawn,
+// or not at all, having been shown.
+const placed = kept<{ ads: TimelineAds | null }>(30)
+
+function place(placement: AdPlacement, token: string | null): TimelineAds | null {
+  if (placement.ads.length === 0) return null
+  const shown = shownToday()
+  const hidden = token ? [] : hiddenHere()
+  const left = new Map(
+    placement.ads
+      .filter((ad) => !hidden.includes(ad.id))
+      .map((ad) => [ad.id, Math.max(0, ad.daily_per_member - (shown[ad.id] ?? 0))]),
+  )
+  const queue: PlacedAd[] = []
+  for (let round = 0; ; round++) {
+    const turn = placement.ads.filter((ad) => (left.get(ad.id) ?? 0) > round)
+    if (turn.length === 0) break
+    queue.push(...turn.map((ad) => ({ ad, counted: false, hidden: false })))
+  }
+  if (queue.length === 0) return null
+  return { firstAfter: placement.first_after, every: placement.every, queue }
+}
+
 /**
  * A timeline's ads, in the order its slots take them: each ad as many times
  * as this browser may still show it today, taking turns.
  */
 export function useTimelineAds(kind: AdTimeline, token: string | null) {
-  const [placement, setPlacement] = useState<AdPlacement | null>(null)
+  // The entries `useInfiniteFeed` keeps the timeline's posts by.
+  const location = useLocation()
+  const navigationType = useNavigationType()
+  const peek = useContext(PeekContext)
+  const entry = `${kind}:${peek ? peek.entry : location.key}`
+  const from = peek ? peek.resume : resumedEntry(location, navigationType)
+  const resume = from === null ? null : `${kind}:${from}`
+  const [held, setHeld] = useState(() => ({ kind, ads: (resume && placed.get(resume)?.ads) || null }))
   useEffect(() => {
+    const before = resume ? placed.get(resume) : undefined
+    if (before) {
+      placed.set(entry, before)
+      setHeld({ kind, ads: before.ads })
+      return
+    }
     let live = true
     getAds(kind, currentLocale())
-      .then((p) => live && setPlacement(p))
+      .then((placement) => {
+        if (!live) return
+        const ads = place(placement, token)
+        placed.set(entry, { ads })
+        setHeld({ kind, ads })
+      })
       .catch(() => {})
     return () => {
       live = false
     }
-  }, [kind, token])
-
-  return useMemo(() => {
-    if (!placement || placement.ads.length === 0) return null
-    const shown = shownToday()
-    const hidden = token ? [] : hiddenHere()
-    const left = new Map(
-      placement.ads
-        .filter((ad) => !hidden.includes(ad.id))
-        .map((ad) => [ad.id, Math.max(0, ad.daily_per_member - (shown[ad.id] ?? 0))]),
-    )
-    const queue: Ad[] = []
-    for (let round = 0; ; round++) {
-      const turn = placement.ads.filter((ad) => (left.get(ad.id) ?? 0) > round)
-      if (turn.length === 0) break
-      queue.push(...turn)
-    }
-    if (queue.length === 0) return null
-    return { firstAfter: placement.first_after, every: placement.every, queue }
-  }, [placement, token])
+    // `resume` is where `entry` starts from, once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, token, entry])
+  return held.kind === kind ? held.ads : null
 }
 
 /** The slot after the timeline's `row`th row (from 0), or none. */
@@ -134,16 +175,21 @@ class AdBoundary extends Component<{ children: ReactNode }, { failed: boolean }>
 }
 
 /** An ad's slot: the ad, or the line left where it was hidden. */
-export function AdSlot({ ad, token }: { ad: Ad; token: string | null }) {
+export function AdSlot({ placed, token }: { placed: PlacedAd; token: string | null }) {
   return (
     <AdBoundary>
-      <AdSlotInner ad={ad} token={token} />
+      <AdSlotInner placed={placed} token={token} />
     </AdBoundary>
   )
 }
 
-function AdSlotInner({ ad, token }: { ad: Ad; token: string | null }) {
-  const [hidden, setHidden] = useState(false)
+function AdSlotInner({ placed, token }: { placed: PlacedAd; token: string | null }) {
+  const { ad } = placed
+  const [hidden, setHiddenNow] = useState(placed.hidden)
+  const setHidden = (hidden: boolean) => {
+    placed.hidden = hidden
+    setHiddenNow(hidden)
+  }
 
   const hide = async () => {
     setHidden(true)
@@ -186,18 +232,21 @@ function AdSlotInner({ ad, token }: { ad: Ad; token: string | null }) {
       </div>
     )
   }
-  return <AdCard ad={ad} signedIn={!!token} onHide={() => void hide()} />
+  return <AdCard ad={ad} placed={placed} signedIn={!!token} onHide={() => void hide()} />
 }
 
 /** The card itself, also drawn as the admin's preview. */
 export function AdCard({
   ad,
+  placed,
   signedIn,
   onHide,
   preview = false,
   className,
 }: {
   ad: Ad
+  /** Its place in a timeline, which it is counted in once. */
+  placed?: PlacedAd
   signedIn: boolean
   onHide?: () => void
   /** The admin's preview: nothing is counted or sent. */
@@ -210,11 +259,12 @@ export function AdCard({
   // Counted once, when half of it has been on screen.
   useEffect(() => {
     const el = article.current
-    if (preview || !el || typeof IntersectionObserver === 'undefined') return
+    if (preview || placed?.counted || !el || typeof IntersectionObserver === 'undefined') return
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
           observer.disconnect()
+          if (placed) placed.counted = true
           recordShown(ad.id)
           countAd(ad.id, 'impressions')
         }
@@ -223,7 +273,7 @@ export function AdCard({
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [ad.id, preview])
+  }, [ad.id, placed, preview])
 
   const report = async () => {
     try {

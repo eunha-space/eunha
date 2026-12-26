@@ -22,6 +22,7 @@ import {
   type CarouselApi,
 } from '@/components/ui/carousel.tsx'
 import { localizeLinks } from '@/lib/content.ts'
+import { useKeptState } from '@/lib/kept-state.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
 import { cn } from '@/lib/utils.ts'
 import { currentLocale, t } from '@/i18n.tsx'
@@ -92,10 +93,12 @@ function updateReactionCount(list: Announcement[], update: ReactionUpdate) {
 
 const subscribeUser = (client: mastodon.streaming.Client) => client.user.subscribe()
 
+const NONE: Announcement[] = []
+
 export function useAnnouncements(token: string | null) {
   // Kept in Mastodon's order, oldest first.
-  const [list, setList] = useState<Announcement[]>([])
-  const [shown, setShown] = useState(false)
+  const [list, setList] = useKeptState('announcements', NONE)
+  const [shown, setShown] = useKeptState('announcements:shown', false)
   useEffect(() => {
     if (!token) return
     let live = true
@@ -105,7 +108,7 @@ export function useAnnouncements(token: string | null) {
     return () => {
       live = false
     }
-  }, [token])
+  }, [token, setList])
 
   // Published, edited, reacted to and taken down live, from the user stream
   // Mastodon's home column listens to.

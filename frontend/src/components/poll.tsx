@@ -5,6 +5,7 @@ import type { mastodon } from '../masto.ts'
 import { votePoll } from '../api.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
+import { currentPoll, votedIn } from '@/lib/acted.ts'
 import { dateTime } from '@/lib/date.ts'
 import { useTurnedOn } from '@/lib/motion.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
@@ -24,7 +25,7 @@ export function Poll({
   // A visitor's vote, as Mastodon's poll hands it to the interaction dialog.
   onVisitorVote?: () => void
 }) {
-  const [poll, setPoll] = useState(initial)
+  const [poll, setPoll] = useState(() => currentPoll(initial))
   const [choices, setChoices] = useState<number[]>([])
   const [busy, setBusy] = useState(false)
 
@@ -59,7 +60,9 @@ export function Poll({
     }
     setBusy(true)
     try {
-      setPoll(await votePoll(poll.id, choices, token))
+      const voted = await votePoll(poll.id, choices, token)
+      votedIn(voted)
+      setPoll(voted)
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {

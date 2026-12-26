@@ -43,8 +43,9 @@ An ad is shown in the timelines it was set for, and only:
     as it was set to be.
 
 Each browser shows an ad at most so many times a day, two by default; this is
-counted in the browser, not on the server. Members of the roles the Ads page
-names see no ads at all.
+counted in the browser, not on the server. Going back to a timeline brings back
+the ads it had, where they were, and does not count them again. Members of the
+roles the Ads page names see no ads at all.
 
 Ads are chosen by the timeline, the interface language and whether the reader
 is signed in, never by what the reader reads, likes or follows. Nothing about

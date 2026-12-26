@@ -24,6 +24,7 @@ import { EmojiHtml, type EmojiList } from '@/components/emoji.tsx'
 import { useContentLinks } from '@/hooks/use-content-links.ts'
 import { t } from '@/i18n.tsx'
 import { localizeLinks, truncateHtml, type LinkedMention, type LinkedTag } from '@/lib/content.ts'
+import { useKeptState } from '@/lib/kept-state.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
 import { motionReduced } from '@/lib/motion.ts'
 import { cn } from '@/lib/utils.ts'
@@ -37,6 +38,7 @@ export const MAX_LINES = 35
 export const TEXT_LIMIT = 5000
 
 export function PostContent({
+  id,
   html,
   emojis,
   className,
@@ -46,6 +48,8 @@ export function PostContent({
   mentions,
   tags,
 }: {
+  /** The post's, for "Read more" to stay pressed wherever it is drawn. */
+  id?: string
   /** Server-sanitized HTML, as `EmojiHtml` takes it. */
   html: string
   emojis: EmojiList
@@ -61,7 +65,7 @@ export function PostContent({
   buttonClassName?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useKeptState(id ? `read-more:${id}` : null, false)
   const full = whole || open
   const onLinkClick = useContentLinks()
   const linked = useMemo(() => localizeLinks(html, mentions, tags), [html, mentions, tags])
@@ -134,7 +138,7 @@ export function PostContent({
           aria-expanded={open}
           onClick={() => {
             openedFrom.current = open ? null : (ref.current?.offsetHeight ?? null)
-            setOpen((o) => !o)
+            setOpen(!open)
           }}
           className={cn('text-primary mt-1 text-xs font-medium underline', buttonClassName)}
         >

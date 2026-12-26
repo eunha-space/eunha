@@ -8,6 +8,7 @@ import { profileLanguageOf } from '../eunha-api.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { currentLocale, t } from '@/i18n.tsx'
 import { hasWords } from '@/lib/content.ts'
+import { useKeptState } from '@/lib/kept-state.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 
 // The language the reader reads, as Mastodon's web client compares it: the
@@ -26,19 +27,23 @@ function languageName(code: string): string {
 }
 
 /** What the server will translate between, asked once and shared by all. */
+let knownLanguages: TranslationLanguages | undefined
+const NONE: TranslationLanguages = {}
+
 export function useTranslationLanguages(enabled: boolean): TranslationLanguages {
-  const [languages, setLanguages] = useState<TranslationLanguages>({})
+  const [languages, setLanguages] = useState(knownLanguages)
   useEffect(() => {
     if (!enabled) return
     let live = true
     getTranslationLanguages().then((l) => {
+      knownLanguages = l
       if (live) setLanguages(l)
     })
     return () => {
       live = false
     }
   }, [enabled])
-  return languages
+  return (enabled && languages) || NONE
 }
 
 /**
@@ -53,28 +58,24 @@ export function isForeign(languages: TranslationLanguages, language: string, htm
 }
 
 /**
- * A translation asked for with `request` when first shown, and kept until
- * `of`, what is translated, changes.
+ * A translation asked for with `request` when first shown, and kept for `of`,
+ * what is translated, as is whether it is shown.
  */
 export function useTranslation<T>(of: string, request: () => Promise<T>) {
-  const [translation, setTranslation] = useState<{ of: string; result: T } | null>(null)
-  const [wanted, setWanted] = useState(false)
+  const [translation, setTranslation] = useKeptState<{ result: T; shown: boolean } | null>(
+    `translation:${readerLanguage()}:${of}`,
+    null,
+  )
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    setTranslation(null)
-    setWanted(false)
-  }, [of])
 
-  const kept = translation?.of === of ? translation.result : null
   const toggle = async () => {
-    if (wanted || kept) {
-      setWanted(!wanted)
+    if (translation) {
+      setTranslation({ ...translation, shown: !translation.shown })
       return
     }
     setBusy(true)
     try {
-      setTranslation({ of, result: await request() })
-      setWanted(true)
+      setTranslation({ result: await request(), shown: true })
     } catch (e) {
       const url = e instanceof TranslationRestricted ? e.url : null
       if (e instanceof TranslationRestricted) {
@@ -91,7 +92,7 @@ export function useTranslation<T>(of: string, request: () => Promise<T>) {
       setBusy(false)
     }
   }
-  return { shown: wanted ? kept : null, busy, toggle }
+  return { shown: translation?.shown ? translation.result : null, busy, toggle }
 }
 
 /**

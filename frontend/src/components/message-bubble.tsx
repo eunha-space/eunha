@@ -30,6 +30,7 @@ import { discardChanges, useConfirm } from '@/components/confirm.tsx'
 import { DeletePostDialog } from '@/components/delete-post-dialog.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
+import { actedOn, currentPost } from '@/lib/acted.ts'
 import { localizeLinks, stripQuoteFallback } from '@/lib/content.ts'
 import { useIsDeleted } from '@/lib/deleted-posts.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
@@ -119,7 +120,11 @@ export function MessageBubble({
   focused?: boolean
   onReply: (status: mastodon.v1.Status) => void
 }) {
-  const [status, setStatus] = useState(initial)
+  const [status, setStatus] = useState(() => currentPost(initial))
+  const changed = (next: mastodon.v1.Status) => {
+    actedOn(next)
+    setStatus(next)
+  }
   const deleted = useIsDeleted(status.id)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -146,7 +151,7 @@ export function MessageBubble({
   const [statusBefore, setStatusBefore] = useState(initial)
   if (statusBefore !== initial) {
     setStatusBefore(initial)
-    setStatus(initial)
+    setStatus(currentPost(initial))
   }
 
   if (deleted) return null
@@ -161,7 +166,7 @@ export function MessageBubble({
     if (busy || !token) return
     setBusy(true)
     try {
-      setStatus(await change())
+      changed(await change())
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {
@@ -229,7 +234,7 @@ export function MessageBubble({
         },
         token,
       )
-      setStatus(updated)
+      changed(updated)
       setEditing(false)
     } catch (e) {
       toast.error(errorMessage(e))
@@ -410,6 +415,7 @@ export function MessageBubble({
             {hasText && (
               <PostContent
                 key={status.id}
+                id={status.id}
                 buttonClassName="text-inherit"
                 className="status-content rich-text break-words [&_a]:font-medium"
                 html={content}

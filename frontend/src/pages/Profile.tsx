@@ -57,6 +57,7 @@ import { getToken } from '../auth.ts'
 import { getMeId, loadMe } from '../me.ts'
 import { withoutMessages } from '../lib/statuses.ts'
 import { kept } from '../lib/kept.ts'
+import { useKeptState } from '../lib/kept-state.ts'
 import { knowAccount, knownAccount, relationships } from '../lib/known.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useFollowRequestCount } from '@/hooks/use-follow-request-count.ts'
@@ -1510,7 +1511,7 @@ function ProfilePage() {
   const { openInteraction } = useInteractionDialog()
   const pinsOf = accountId ? `${accountId} ${tagged ?? ''}` : null
   const [pinned, setPinned] = useState<mastodon.v1.Status[] | null>(() => (pinsOf && keptPins.get(pinsOf)) || null)
-  const [showAllPinned, setShowAllPinned] = useState(false)
+  const [showAllPinned, setShowAllPinned] = useKeptState(accountId ? `pins:${accountId}` : null, false)
   const [backfill, setBackfill] = useState<AsyncRefreshHeader | null>(null)
   const featured = useFeatured(account, token ?? undefined)
   const avatar = useAnimatedImage(account?.avatar, account?.avatarStatic)

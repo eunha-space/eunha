@@ -234,8 +234,8 @@ export function StatusFeed({
               ? [post, <HomeSuggestions key="suggestions" token={token} />]
               : [post]
             const slot = ads && adSlotAfter(i, ads.firstAfter, ads.every)
-            const ad = slot != null ? ads?.queue[slot] : undefined
-            if (ad) out.push(<AdSlot key={`ad-${slot}-${ad.id}`} ad={ad} token={token} />)
+            const placed = slot != null ? ads?.queue[slot] : undefined
+            if (placed) out.push(<AdSlot key={`ad-${slot}-${placed.ad.id}`} placed={placed} token={token} />)
             return out
           })}
         </TimelineStack>

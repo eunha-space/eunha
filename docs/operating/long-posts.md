@@ -16,7 +16,8 @@ A post's text is cut in two ways, and **Read more** lifts both at once:
     post is opened. A height cut alone would still have the browser build
     every character hidden under it.
 
-**Show less** cuts the text again. In the composer, a post being quoted is
+**Show less** cuts the text again. A post stays as the reader left it, wherever
+it is drawn, until the page is reloaded. In the composer, a post being quoted is
 previewed in six lines, as in Mastodon.
 
 

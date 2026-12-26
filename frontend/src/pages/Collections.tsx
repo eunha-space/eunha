@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
+import { useKeptState } from '@/lib/kept-state.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { AccountListSkeleton, RowsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -118,7 +119,7 @@ function CollectionDetail({ id, token, accountId }: { id: string; token: string 
   const [acct, setAcct] = useState('')
   const [busy, setBusy] = useState(false)
   const confirm = useConfirm()
-  const [showSensitive, setShowSensitive] = useState(false)
+  const [showSensitive, setShowSensitive] = useKeptState(`collection:${id}`, false)
 
   useEffect(() => {
     let active = true

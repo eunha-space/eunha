@@ -88,8 +88,10 @@ import { DeletePostDialog } from '@/components/delete-post-dialog.tsx'
 import { discardChanges, useConfirm } from '@/components/confirm.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { hasWords, stripQuoteFallback } from '@/lib/content.ts'
+import { actedOn, currentPost } from '@/lib/acted.ts'
 import { useIsDeleted } from '@/lib/deleted-posts.ts'
 import { useIsAccountHidden } from '@/lib/hidden-accounts.ts'
+import { useKeptState } from '@/lib/kept-state.ts'
 import { knowPost } from '@/lib/known.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
 import { mutedMessage } from '@/lib/mute.ts'
@@ -467,7 +469,12 @@ export function StatusCard({
   // In place of leaving the page of a post deleted there.
   onDeleted?: () => void
 }) {
-  const [status, setStatus] = useState(initial)
+  const [status, setStatus] = useState(() => currentPost(initial))
+  // Something done to it here, which other copies of it are to know.
+  const changed = (next: mastodon.v1.Status) => {
+    actedOn(next)
+    setStatus(next)
+  }
   const [menuOpen, setMenuOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const { showStatsInFeed } = useReadingPreferences()
@@ -497,7 +504,7 @@ export function StatusCard({
   const [confirmingBlock, setConfirmingBlock] = useState(false)
   const [blocking, setBlocking] = useState(false)
   const [boostOpen, setBoostOpen] = useState(false)
-  const [showFiltered, setShowFiltered] = useState(false)
+  const [showFiltered, setShowFiltered] = useKeptState(`filtered:${status.id}`, false)
   const translationLanguages = useTranslationLanguages(!!token)
   const openPage = useOpenPage()
   const { openCompose } = useComposeModal()
@@ -552,7 +559,7 @@ export function StatusCard({
   useEffect(() => {
     // Its own change, come back from the page that `onChange` told.
     if (initial === latest.current) return
-    setStatus(initial)
+    setStatus(currentPost(initial))
   }, [initial])
 
   // Its page, and its author's, start from it.
@@ -621,7 +628,7 @@ export function StatusCard({
         },
         token,
       )
-      setStatus(updated)
+      changed(updated)
       setEditing(false)
     } catch (e) {
       toast.error(errorMessage(e))
@@ -670,7 +677,7 @@ export function StatusCard({
     const pinning = !status.pinned
     setBusy(true)
     try {
-      setStatus(await setPin(status.id, token, pinning))
+      changed(await setPin(status.id, token, pinning))
       toast.success(pinning ? t({ id: 'eunha.status_card.pinned_to_your_profile', defaultMessage: 'Pinned to your profile.' }) : t({ id: 'eunha.common.unpinned', defaultMessage: 'Unpinned.' }))
       onPinChange?.()
     } catch (e) {
@@ -689,7 +696,7 @@ export function StatusCard({
     const muting = !status.muted
     setBusy(true)
     try {
-      setStatus(await setConversationMute(token, status.id, muting))
+      changed(await setConversationMute(token, status.id, muting))
       toast.success(
         muting
           ? t({ id: 'eunha.status_card.conversation_muted', defaultMessage: 'Conversation muted. You will not be notified about it.' })
@@ -709,7 +716,7 @@ export function StatusCard({
     setBusy(true)
     try {
       const res = await fn()
-      setStatus(res.reblog ?? res)
+      changed(res.reblog ?? res)
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {
@@ -751,7 +758,7 @@ export function StatusCard({
     else
       openCompose({
         replyTo: status,
-        onPosted: () => setStatus((now) => ({ ...now, repliesCount: now.repliesCount + 1 })),
+        onPosted: () => changed({ ...latest.current, repliesCount: latest.current.repliesCount + 1 }),
       })
   }
   const favourite = () =>
@@ -1119,6 +1126,7 @@ export function StatusCard({
                   <div className={cn('space-y-1.5', revealed && 'motion-reveal')}>
                     <PostContent
                       key={status.id}
+                      id={status.id}
                       whole={detailed}
                       className={cn(
                         'status-content rich-text [&_a]:font-medium [&_a]:text-primary [&_a]:underline',

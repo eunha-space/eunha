@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { getInstance } from '../api.ts'
-import { loadMe } from '../me.ts'
+import { getMeAccount, loadMe, type MeAccount } from '../me.ts'
 import { useRightSidebar } from '@/components/right-sidebar.tsx'
 import { FollowSuggestions } from '@/components/follow-suggestions.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
@@ -13,6 +13,9 @@ import { t } from '@/i18n.tsx'
 // Until a member follows this many, their timeline goes on suggesting people.
 const ENOUGH_FOLLOWS = 5
 
+const followsFew = (me: MeAccount | null) =>
+  me?.followingCount !== undefined && me.followingCount < ENOUGH_FOLLOWS
+
 /**
  * A few people to follow among a new member's first posts: with one or two
  * people followed, the timeline is short and says nothing of where to find
@@ -20,11 +23,12 @@ const ENOUGH_FOLLOWS = 5
  */
 export function HomeSuggestions({ token }: { token: string }) {
   const wide = useRightSidebar()
-  const [few, setFew] = useState(false)
+  // As last known at first: put in later, it would push the posts under it down.
+  const [few, setFew] = useState(() => followsFew(getMeAccount()))
   useEffect(() => {
     let cancelled = false
     void loadMe(token).then((me) => {
-      if (!cancelled) setFew(me?.followingCount !== undefined && me.followingCount < ENOUGH_FOLLOWS)
+      if (!cancelled) setFew(followsFew(me))
     })
     return () => {
       cancelled = true

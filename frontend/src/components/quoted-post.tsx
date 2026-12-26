@@ -8,6 +8,9 @@ import { Button } from '@/components/ui/button.tsx'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { stripQuoteFallback, truncateHtml } from '@/lib/content.ts'
+import { kept } from '@/lib/kept.ts'
+import { useKeptState } from '@/lib/kept-state.ts'
+import { relationships } from '@/lib/known.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
 import { useOpenedWarning } from '@/lib/opened-warnings.ts'
 import { cn } from '@/lib/utils.ts'
@@ -57,11 +60,16 @@ function useAccountHidden(account: mastodon.v1.Account | null, token?: string): 
     if (!limited || !id || !token) return
     let active = true
     getRelationship(id, token)
-      .then((r) => { if (active) setFollowing({ id, following: !!(r?.following || r?.requested) }) })
+      .then((r) => {
+        if (r) relationships.set(id, r)
+        if (active) setFollowing({ id, following: !!(r?.following || r?.requested) })
+      })
       .catch(() => {})
     return () => { active = false }
   }, [limited, id, token])
-  return limited && !(following?.id === id && following?.following)
+  // Until the answer is in, how they stood when last asked.
+  const before = limited && id ? relationships.get(id) : undefined
+  return limited && !(following?.id === id ? following?.following : before?.following || before?.requested)
 }
 
 type Quote = NonNullable<mastodon.v1.Status['quote']>
@@ -75,6 +83,8 @@ function quotedStatusOf(quote: Quote): mastodon.v1.Status | null {
 // (`quoted_status_id`), as Mastodon's `ShallowQuoteSerializer` sends it, and
 // is fetched the way Mastodon's `QuotedStatus` fetches a quote it has not
 // got. `undefined` while that is under way, `null` when there is none.
+const fetchedQuotes = kept<mastodon.v1.Status>(200)
+
 function useQuotedStatus(quote: Quote, token?: string): mastodon.v1.Status | null | undefined {
   const embedded = quotedStatusOf(quote)
   const id = 'quotedStatusId' in quote ? (quote.quotedStatusId ?? null) : null
@@ -84,13 +94,16 @@ function useQuotedStatus(quote: Quote, token?: string): mastodon.v1.Status | nul
     if (!wanted || !id) return
     let active = true
     getStatus(id, token || undefined)
-      .then((status) => { if (active) setFetched({ id, status }) })
+      .then((status) => {
+        fetchedQuotes.set(id, status)
+        if (active) setFetched({ id, status })
+      })
       .catch(() => { if (active) setFetched({ id, status: null }) })
     return () => { active = false }
   }, [wanted, id, token])
   if (embedded) return embedded
   if (!wanted) return null
-  return fetched?.id === id ? fetched.status : undefined
+  return fetched?.id === id ? fetched.status : id ? fetchedQuotes.get(id) : undefined
 }
 
 // Mastodon's "Learn more" beside "Post pending", which says why it waits.
@@ -190,9 +203,9 @@ export function QuotedStatus({
   detailed?: boolean
 }) {
   // Mastodon's "Show anyway", for a filter's warning or a block or mute.
-  const [revealed, setRevealed] = useState(false)
-  const [accountRevealed, setAccountRevealed] = useState(false)
   const quoted = quotedStatusOf(quote)
+  const [revealed, setRevealed] = useKeptState(quoted && `quote:${quoted.id}`, false)
+  const [accountRevealed, setAccountRevealed] = useKeptState(quoted && `quote-account:${quoted.id}`, false)
   const accountHidden = useAccountHidden(quoted?.account ?? null, token)
   const filters = quoted ? quoteFilters(quoted, filterContext) : NO_FILTERS
   const filteredMessage = t(
@@ -245,7 +258,7 @@ export function QuotedStatus({
 // in which case it says so as a quote would.
 function NestedQuote({ quote, token }: { quote: Quote; token?: string }) {
   const quoted = useQuotedStatus(quote, token)
-  const [revealed, setRevealed] = useState(false)
+  const [revealed, setRevealed] = useKeptState(quoted ? `quote:${quoted.id}` : null, false)
   // Nothing to name yet while its post is fetched.
   if (quoted === undefined) return null
   // One by someone the reader blocked or muted says so, as the quote would.
@@ -348,6 +361,7 @@ function CompactBody({
         linked ? (
           <PostContent
             key={status.id}
+            id={status.id}
             wrapperClassName="mt-1"
             className="rich-text text-foreground/90 text-sm [&_a]:underline"
             html={html}
@@ -434,7 +448,7 @@ export function QuotedPost({
   const avatar = useAnimatedImage(status.account.avatar, status.account.avatarStatic)
   // A quoted post's content warning folds it as it would a post of its own.
   const [opened, setOpened] = useOpenedWarning(status)
-  const [showDespiteFilter, setShowDespiteFilter] = useState(false)
+  const [showDespiteFilter, setShowDespiteFilter] = useKeptState(`filtered:${status.id}`, false)
   const filtered = filteredBy.length > 0 && !showDespiteFilter
   const expanded = !filtered && opened
   const threadPath = `/@${status.account.acct}/${status.id}`
@@ -517,6 +531,7 @@ export function QuotedPost({
         <>
           <PostContent
             key={status.id}
+            id={status.id}
             wrapperClassName="mt-1"
             className="rich-text text-foreground/90 text-sm [&_a]:underline"
             html={status.quote ? stripQuoteFallback(status.content) : status.content}
