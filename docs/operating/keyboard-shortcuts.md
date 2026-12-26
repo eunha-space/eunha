@@ -45,13 +45,13 @@ The search and go-to palette
 It lists the pages of the sidebar and its account menu, with Search, Lists,
 Hashtags, Scheduled posts, Settings and Appearance settings; typing narrows
 them by name. A member's words are also searched for people, hashtags and
-posts on this server, five of each, as they type. The last row, **Search for
+posts on this server, five of each, as they type. The first row, **Search for
 “…”**, opens the Search page with the same words, which also looks up a handle
 or a link on another server.
 
 **↑** and **↓** move, **Enter** opens, and **Escape** or **⌘ K** again closes
-it. As results come in, the first row stays selected, so **Enter** opens the
-best match, until the arrows pick another. A phone, with no key to press,
+it. As results come in, the first row stays selected, so **Enter** searches
+for the words, until the arrows pick another. A phone, with no key to press,
 has the drawer's Search row instead. Signed out, it only goes to pages, as
 search is a member's (`no-search-for-visitors`). The palette is the
 `web-command-palette` addition in *divergences.toml*.

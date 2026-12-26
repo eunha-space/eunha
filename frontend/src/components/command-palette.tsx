@@ -26,7 +26,7 @@ import { Handle, NameAndHandle } from '@/components/handle.tsx'
 // The Cmd K palette (Ctrl K off Apple's systems): one box that jumps to a
 // page of the web client and, for a member, searches people, hashtags and
 // posts as they type. Arrows move, Enter opens, Escape closes. The search is
-// the search page's first three parts, on this server only; the last row
+// the search page's first three parts, on this server only; the first row
 // hands the words to the search page, which also looks up handles and links
 // on other servers. Search is a member's (`no-search-for-visitors`), so a
 // visitor's palette only goes to pages.
@@ -164,15 +164,15 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const hashtags = (found.accounts && found.hashtags) ?? []
   const statuses = (found.accounts && found.hashtags && found.statuses) ?? []
 
-  // The first row stays selected as results come in, so Enter opens the
-  // best match rather than whichever row was first a moment earlier — until
-  // the arrows pick another.
+  // The first row stays selected as results come in, until the arrows pick
+  // another. For a member who has typed something that is the row that
+  // searches for it, so Enter does the same whatever has been found so far.
   const values = [
+    ...(token && q ? ['search'] : []),
     ...shownPages.map((page) => `page:${page.to}`),
     ...accounts.map((account) => `account:${account.id}`),
     ...hashtags.map((tag) => `tag:${tag.name}`),
     ...statuses.map((status) => `status:${status.id}`),
-    ...(token && q ? ['search'] : []),
   ]
   const valuesKey = values.join('\n')
   const [selected, setSelected] = useState('')
@@ -183,7 +183,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const now = valuesKey ? valuesKey.split('\n') : []
     setSelected((value) => (picked.current && now.includes(value) ? value : (now[0] ?? '')))
-  }, [valuesKey])
+  }, [query, valuesKey])
 
   const go = (to: string) => {
     onClose()
@@ -221,6 +221,18 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             t({ id: 'eunha.command_palette.nothing', defaultMessage: 'Nothing found.' })
           )}
         </CommandEmpty>
+
+        {token && q && (
+          <CommandGroup>
+            <CommandItem value="search" onSelect={() => go(`/search?q=${encodeURIComponent(q)}`)}>
+              <Search />
+              <span className="truncate">
+                {t({ id: 'eunha.command_palette.search_for', defaultMessage: 'Search for “{q}”' }, { q })}
+              </span>
+              {searching && <Spinner className="ml-auto" />}
+            </CommandItem>
+          </CommandGroup>
+        )}
 
         {shownPages.length > 0 && (
           <CommandGroup heading={t({ id: 'eunha.command_palette.pages', defaultMessage: 'Pages' })}>
@@ -282,18 +294,6 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                 </span>
               </CommandItem>
             ))}
-          </CommandGroup>
-        )}
-
-        {token && q && (
-          <CommandGroup>
-            <CommandItem value="search" onSelect={() => go(`/search?q=${encodeURIComponent(q)}`)}>
-              <Search />
-              <span className="truncate">
-                {t({ id: 'eunha.command_palette.search_for', defaultMessage: 'Search for “{q}”' }, { q })}
-              </span>
-              {searching && <Spinner className="ml-auto" />}
-            </CommandItem>
           </CommandGroup>
         )}
       </CommandList>

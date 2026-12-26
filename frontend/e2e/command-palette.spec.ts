@@ -48,7 +48,11 @@ test('Cmd K opens the palette, and typing a page name goes there', async ({ page
   const box = page.getByRole('dialog').getByRole('combobox')
   await expect(box).toBeFocused()
   await box.fill('notif')
-  await expect(page.getByRole('option', { name: 'Notifications' })).toBeVisible()
+  await expect(page.getByRole('option', { name: 'Search for “notif”' })).toHaveAttribute('aria-selected', 'true')
+  const notifications = page.getByRole('option', { name: 'Notifications' })
+  await expect(notifications).toBeVisible()
+  await page.keyboard.press('ArrowDown')
+  await expect(notifications).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/notifications$/)
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -75,15 +79,19 @@ test('the palette lists people, hashtags and posts, and the arrows pick one', as
   await expect(person).toBeVisible()
   await expect(tag).toBeVisible()
   await expect(found).toBeVisible()
-  await expect(page.getByRole('option', { name: 'Search for “bob”' })).toBeVisible()
-  // The best match is selected as results come in.
-  await expect(person).toHaveAttribute('aria-selected', 'true')
+  // Searching for the words is the first row, and stays selected as results
+  // come in.
+  const words = page.getByRole('option', { name: 'Search for “bob”' })
+  await expect(page.getByRole('option').first()).toHaveAccessibleName('Search for “bob”')
+  await expect(words).toHaveAttribute('aria-selected', 'true')
   // Only the selected row is shaded; cmdk marks the others
   // data-selected="false", which must not count as selected.
   const shade = (o: typeof tag) => o.evaluate((el) => getComputedStyle(el).backgroundColor)
   expect(await shade(tag)).toBe('rgba(0, 0, 0, 0)')
-  expect(await shade(person)).not.toBe('rgba(0, 0, 0, 0)')
+  expect(await shade(words)).not.toBe('rgba(0, 0, 0, 0)')
 
+  await page.keyboard.press('ArrowDown')
+  await expect(person).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('ArrowDown')
   await expect(tag).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('Enter')
@@ -91,7 +99,8 @@ test('the palette lists people, hashtags and posts, and the arrows pick one', as
 
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('dialog').getByRole('combobox').fill('bob')
-  await page.getByRole('option', { name: 'Search for “bob”' }).click()
+  await expect(words).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/search\?q=bob$/)
 })
 
