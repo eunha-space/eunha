@@ -97,8 +97,9 @@ const NONE: Announcement[] = []
 
 export function useAnnouncements(token: string | null) {
   // Kept in Mastodon's order, oldest first.
-  const [list, setList] = useKeptState('announcements', NONE)
-  const [shown, setShown] = useKeptState('announcements:shown', false)
+  const [list, setList] = useKeptState(token && 'announcements', NONE)
+  // Not of a column that has none: those would open with Home's.
+  const [shown, setShown] = useKeptState(token && 'announcements:shown', false)
   useEffect(() => {
     if (!token) return
     let live = true
