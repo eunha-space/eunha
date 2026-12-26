@@ -29,6 +29,7 @@ export default function BlockedAccounts() {
   const feed = useInfinitePaginator<mastodon.v1.Account>(
     () => (muted ? getMutes(token ?? '') : getBlocks(token ?? '')),
     [muted, token],
+    'blocked',
   )
   const accounts = feed.items
 

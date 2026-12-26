@@ -90,6 +90,7 @@ import { ReportDialog } from '@/components/report-dialog.tsx'
 import { hasWords, stripQuoteFallback } from '@/lib/content.ts'
 import { useIsDeleted } from '@/lib/deleted-posts.ts'
 import { useIsAccountHidden } from '@/lib/hidden-accounts.ts'
+import { knowPost } from '@/lib/known.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
 import { mutedMessage } from '@/lib/mute.ts'
 import { boostItemState, quoteItemState } from '@/lib/statuses.ts'
@@ -557,6 +558,9 @@ export function StatusCard({
     setExpanded(expandSpoilers || !initial.spoilerText)
     // Only a new post resets this; a changed setting is handled above.
   }, [initial])
+
+  // Its page, and its author's, start from it.
+  useEffect(() => knowPost(status), [status])
 
   // A post edited since it was translated is translated afresh.
   const { shown, busy: translating, toggle: toggleTranslation } = useTranslation(

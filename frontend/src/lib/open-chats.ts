@@ -5,6 +5,7 @@
 import type { mastodon } from '../masto.ts'
 import { getChatMessages, getStatusContextWithRefresh } from '../api.ts'
 import { getToken } from '../auth.ts'
+import { kept } from './kept.ts'
 
 /** The messages of a chat loaded so far, and the `maxId` of the page before. */
 export type Chat = { messages: mastodon.v1.Status[]; next: string | null }
@@ -38,34 +39,22 @@ type Ahead = {
   context: ReturnType<typeof getStatusContextWithRefresh>
 }
 
-const MOST_MESSAGES = 200
-const MOST_CHATS = 20
-const known = new Map<string, Known>()
-const chats = new Map<string, Kept>()
+const known = kept<Known>(200)
+const chats = kept<Kept>(20)
 const coming = new Map<string, Ahead>()
 
-const keyOf = (id: string) => JSON.stringify([getToken(), id])
-
-// As the newest, for the oldest to make room.
-function put<T>(map: Map<string, T>, key: string, value: T, most: number) {
-  map.delete(key)
-  map.set(key, value)
-  if (map.size > most) map.delete(map.keys().next().value!)
-}
-
 /** A message whose chat may be opened next, and who else is in it, if known. */
-export function knowMessage(message: mastodon.v1.Status, people: mastodon.v1.Account[] = []) {
-  if (message.visibility === 'direct') put(known, keyOf(message.id), { message, people }, MOST_MESSAGES)
+export function knowMessage(message: mastodon.v1.Status, people?: mastodon.v1.Account[]) {
+  if (message.visibility !== 'direct') return
+  known.set(message.id, { message, people: people ?? known.get(message.id)?.people ?? [] })
 }
 
-export const knownMessage = (id: string) => known.get(keyOf(id))
+export const knownMessage = known.get
 
 /** Keeps the chat with `people` (`audienceKey`) as it was last drawn. */
-export function keepChat(people: string, kept: Kept) {
-  put(chats, keyOf(people), kept, MOST_CHATS)
-}
+export const keepChat = chats.set
 
-export const keptChat = (people: string) => chats.get(keyOf(people))
+export const keptChat = chats.get
 
 /**
  * Asks for the chat `message` is in as its row is pressed, which is a moment
@@ -73,26 +62,25 @@ export const keptChat = (people: string) => chats.get(keyOf(people))
  */
 export function fetchAhead(people: string, message: mastodon.v1.Status) {
   const token = getToken()
-  const key = keyOf(people)
-  if (!token || coming.has(key) || keptChat(people)?.chat.messages.some((m) => m.id === message.id)) return
+  if (!token || coming.has(people) || keptChat(people)?.chat.messages.some((m) => m.id === message.id)) return
   const ahead: Ahead = {
     id: message.id,
     page: getChatMessages(token, accountIdsOf(message)),
     context: getStatusContextWithRefresh(message.id, token),
   }
-  coming.set(key, ahead)
+  coming.set(people, ahead)
   Promise.all([ahead.page, ahead.context])
     .then(([page, { context }]) => {
-      const chat = withNewest(chats.get(key)?.chat ?? null, { messages: page.items, next: page.next })
-      put(chats, key, { chat, context }, MOST_CHATS)
+      const chat = withNewest(chats.get(people)?.chat ?? null, { messages: page.items, next: page.next })
+      chats.set(people, { chat, context })
     })
     // The chat asks again as it opens.
     .catch(() => {})
-    .finally(() => coming.delete(key))
+    .finally(() => coming.delete(people))
 }
 
 /** What `fetchAhead` asked for and is still waiting on, for the chat opened at `id`. */
 export function aheadOf(people: string, id: string): Ahead | undefined {
-  const ahead = coming.get(keyOf(people))
+  const ahead = coming.get(people)
   return ahead?.id === id ? ahead : undefined
 }

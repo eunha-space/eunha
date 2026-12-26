@@ -8,9 +8,12 @@ import { AccountRow } from '@/components/account-row.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
 import { Avatar, AvatarFallback, AvatarGroup, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog.tsx'
+import { kept } from '@/lib/kept.ts'
 import { t } from '@/i18n.tsx'
 
 const AVATARS = 3
+
+const familiar = kept<mastodon.v1.Account[]>(50)
 
 function Name({ account }: { account: mastodon.v1.Account }) {
   return (
@@ -32,13 +35,14 @@ function Name({ account }: { account: mastodon.v1.Account }) {
  * Keyed by the account where it is used, so it never shows another's.
  */
 export function FamiliarFollowers({ accountId, token }: { accountId: string; token: string }) {
-  const [accounts, setAccounts] = useState<mastodon.v1.Account[]>([])
+  const [accounts, setAccounts] = useState(() => familiar.get(accountId) ?? [])
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     getFamiliarFollowers(accountId, token)
       .then((found) => {
+        familiar.set(accountId, found)
         if (!cancelled) setAccounts(found)
       })
       .catch(() => {})

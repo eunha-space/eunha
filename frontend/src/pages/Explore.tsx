@@ -25,6 +25,8 @@ import { FollowSuggestions } from '@/components/follow-suggestions.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { AccountListSkeleton, FeedSkeleton, RowsSkeleton, TagsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
+import { kept } from '@/lib/kept.ts'
+import { relationships as knownRelationships } from '@/lib/known.ts'
 import { directoryHasPeople } from '@/lib/server-meta.ts'
 
 const tab =
@@ -33,8 +35,8 @@ const cls = ({ isActive }: { isActive: boolean }) =>
   cn(tab, isActive && 'border-primary text-foreground')
 
 // Each pane owns its own paginator, and only the one on screen is mounted —
-// so switching tabs fetches that tab rather than all of them on arrival, and
-// leaving one drops its feed instead of holding a stale page.
+// so switching tabs fetches that tab rather than all of them on arrival. One
+// gone back to shows what it had until its first page is in.
 function Pane<T>({
   open,
   deps,
@@ -48,7 +50,7 @@ function Pane<T>({
   skeleton: ReactNode
   children: (items: T[]) => ReactNode
 }) {
-  const feed = useInfinitePaginator<T>(open, deps)
+  const feed = useInfinitePaginator<T>(open, deps, 'explore')
   return (
     <div className="space-y-2">
       {feed.error && <FeedError onRetry={feed.reload}>{feed.error}</FeedError>}
@@ -224,6 +226,7 @@ function DirectoryRows({ accounts, token }: { accounts: mastodon.v1.Account[]; t
     let cancelled = false
     getRelationships(unknownKey.split(','), token)
       .then((rels) => {
+        for (const r of rels) knownRelationships.set(r.id, r)
         if (!cancelled) setRelationships((all) => ({ ...all, ...Object.fromEntries(rels.map((r) => [r.id, r])) }))
       })
       .catch(() => {})
@@ -233,31 +236,41 @@ function DirectoryRows({ accounts, token }: { accounts: mastodon.v1.Account[]; t
   }, [unknownKey, token])
   return (
     <div className="space-y-1">
-      {accounts.map((a) => (
-        <AccountRow
-          key={a.id}
-          account={a}
-          action={
-            token && relationships[a.id] ? (
-              <FollowButton
-                account={a}
-                relationship={relationships[a.id]}
-                token={token}
-                onChange={(r) => setRelationships((all) => ({ ...all, [r.id]: r }))}
-              />
-            ) : undefined
-          }
-        />
-      ))}
+      {accounts.map((a) => {
+        const relationship = relationships[a.id] ?? knownRelationships.get(a.id)
+        return (
+          <AccountRow
+            key={a.id}
+            account={a}
+            action={
+              token && relationship && a.id !== meId ? (
+                <FollowButton
+                  account={a}
+                  relationship={relationship}
+                  token={token}
+                  onChange={(r) => {
+                    knownRelationships.set(r.id, r)
+                    setRelationships((all) => ({ ...all, [r.id]: r }))
+                  }}
+                />
+              ) : undefined
+            }
+          />
+        )
+      })}
     </div>
   )
 }
 
+// The tab `/explore` last went on to, drawn there while it is asked again.
+const landing = kept<string>(5)
+
 export default function Explore() {
-  const pathname = useLocation().pathname
+  const address = useLocation().pathname
   const navigate = useNavigate()
   const token = getToken()
-  const bare = pathname.replace(/\/+$/, '') === '/explore'
+  const bare = address.replace(/\/+$/, '') === '/explore'
+  const pathname = (bare && landing.get('')) || address
   // On a phone Explore has Search's place in the tab bar, so the box is here,
   // as X's app has it. The rail has a button for it at every other size.
   const searchHere = useIsMobile() && !!token
@@ -266,7 +279,9 @@ export default function Explore() {
     if (!bare) return
     let cancelled = false
     void firstTabWithContent(token).then((to) => {
-      if (!cancelled) navigate(to, { replace: true })
+      if (cancelled) return
+      landing.set('', to)
+      navigate(to, { replace: true })
     })
     return () => {
       cancelled = true
@@ -320,7 +335,7 @@ export default function Explore() {
         items, having never asked for these. The pane is in `deps` for the same
         reason, so the effect is right even without the remount.
       */}
-      {bare ? (
+      {pathname === address && bare ? (
         <FeedSkeleton />
       ) : pane === 'suggestions' && token ? (
         <>

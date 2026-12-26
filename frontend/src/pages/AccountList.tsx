@@ -23,6 +23,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
+import { knowAccount, knownAccount, relationships as knownRelationships } from '@/lib/known.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -43,15 +44,16 @@ export default function AccountList() {
   const following = useLocation().pathname.endsWith('/following')
   const token = getToken()
 
-  const [account, setAccount] = useState<mastodon.v1.Account | null>(null)
+  const [account, setAccount] = useState(() => knownAccount(handle) ?? null)
   const [lookupError, setLookupError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    setAccount(null)
+    setAccount(knownAccount(handle) ?? null)
     setLookupError(null)
     lookupAccount(handle, token ?? undefined)
       .then((found) => {
+        knowAccount(found)
         if (!cancelled) setAccount(found)
       })
       .catch((e) => {
@@ -72,6 +74,7 @@ export default function AccountList() {
           : getFollowers(account.id, token ?? undefined)
         : unknownPages<mastodon.v1.Account>(),
     [account?.id, following, token],
+    'account-list',
   )
   // The member's own followers can be removed from the list. The paginator
   // keeps what it has loaded, so those gone are left out here.
@@ -100,6 +103,7 @@ export default function AccountList() {
     let cancelled = false
     getRelationships(unknownKey.split(','), token)
       .then((rels) => {
+        for (const r of rels) knownRelationships.set(r.id, r)
         if (cancelled) return
         setRelationships((all) => ({ ...all, ...Object.fromEntries(rels.map((r) => [r.id, r])) }))
       })
@@ -108,8 +112,12 @@ export default function AccountList() {
       cancelled = true
     }
   }, [unknownKey, token])
-  const setRelationship = (r: mastodon.v1.Relationship) =>
+  const setRelationship = (r: mastodon.v1.Relationship) => {
+    knownRelationships.set(r.id, r)
     setRelationships((all) => ({ ...all, [r.id]: r }))
+  }
+  const relationshipOf = (id: string) =>
+    token && id !== meId ? (relationships[id] ?? knownRelationships.get(id)) : undefined
 
   return (
     <div className="page-frame">
@@ -133,11 +141,11 @@ export default function AccountList() {
             key={a.id}
             account={a}
             action={
-              token && relationships[a.id] ? (
+              token && relationshipOf(a.id) ? (
                 <div className="flex items-center gap-1">
                   <FollowButton
                     account={a}
-                    relationship={relationships[a.id]}
+                    relationship={relationshipOf(a.id)!}
                     token={token}
                     onChange={setRelationship}
                   />

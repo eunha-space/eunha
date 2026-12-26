@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
@@ -6,6 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { DisplayName } from '@/components/emoji.tsx'
 import { Handle } from '@/components/handle.tsx'
+import { knowAccount } from '@/lib/known.ts'
 
 export function AccountRow({
   account,
@@ -18,6 +19,8 @@ export function AccountRow({
 }) {
   const name = account.displayName || account.username
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
+  // Its profile starts from it.
+  useEffect(() => knowAccount(account), [account])
   return (
     <div className="flex items-center gap-2 pointer-coarse:select-none">
       <Link

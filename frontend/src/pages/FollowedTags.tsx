@@ -57,7 +57,7 @@ function FollowedTagRow({
 function FollowedTagList({ token }: { token: string }) {
   const [attempt, setAttempt] = useState(0)
   const { items, error, loadingMore, done, loadMore, mutate } =
-    useInfinitePaginator<mastodon.v1.Tag>(() => getFollowedTags(token), [token, attempt])
+    useInfinitePaginator<mastodon.v1.Tag>(() => getFollowedTags(token), [token, attempt], 'followed-tags')
 
   return (
     <div className="space-y-3">

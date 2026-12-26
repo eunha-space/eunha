@@ -20,9 +20,9 @@ import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
 function TagFollowButton({ name, token }: { name: string; token: string }) {
-  const { following, disabled, toggle } = useTagFollow(name, token)
+  const { following, known, disabled, toggle } = useTagFollow(name, token)
   return (
-    <Button size="sm" variant="outline" disabled={disabled} onClick={toggle}>
+    <Button size="sm" variant="outline" disabled={disabled} onClick={toggle} className={known ? undefined : 'invisible'}>
       {following ? t({ id: 'account.unfollow', defaultMessage: 'Unfollow' }) : t({ id: 'account.follow', defaultMessage: 'Follow' })}
     </Button>
   )

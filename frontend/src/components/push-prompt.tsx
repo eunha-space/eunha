@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Bell, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { getActiveAccountId } from '../auth.ts'
@@ -10,8 +10,13 @@ import { installApp, useInstallKind } from '@/lib/install.ts'
 import { fitParticles } from '@/lib/particles.ts'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { kept } from '@/lib/kept.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
+
+// Whether it was last offered, to be there from the start on the next visit
+// rather than push the list down a moment later.
+const offers = kept<boolean>(5)
 
 /**
  * Turn on notifications, a row pinned over the Notifications page's until this
@@ -26,7 +31,11 @@ export function PushPrompt({ token }: { token: string }) {
   const installKind = useInstallKind()
   const supported = browserPushSupported()
   const needsInstall = !supported && installKind === 'ios' && window.isSecureContext
-  const [shown, setShown] = useState(false)
+  const [shown, setShownNow] = useState(() => !!id && offers.get(id) === true && !pushPromptDismissed(id))
+  const setShown = useCallback((value: boolean) => {
+    if (id) offers.set(id, value)
+    setShownNow(value)
+  }, [id])
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -40,7 +49,7 @@ export function PushPrompt({ token }: { token: string }) {
       if (active) setShown(value)
     }).catch(() => {})
     return () => { active = false }
-  }, [id, token, supported, needsInstall])
+  }, [id, token, supported, needsInstall, setShown])
 
   if (!id || !shown || !name) return null
 

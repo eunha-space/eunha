@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/page-header.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
+import { knownPost } from '@/lib/known.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -31,12 +32,12 @@ export default function StatusReactions() {
   const emoji = boosts ? null : params.get('emoji')
   const token = getToken()
 
-  const [status, setStatus] = useState<mastodon.v1.Status | null>(null)
+  const [status, setStatus] = useState(() => knownPost(id) ?? null)
   const [statusError, setStatusError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    setStatus(null)
+    setStatus(knownPost(id) ?? null)
     setStatusError(null)
     getStatus(id, token ?? undefined)
       .then((found) => {
@@ -56,6 +57,7 @@ export default function StatusReactions() {
         ? getRebloggedBy(id, token ?? undefined)
         : getFavouritedBy(id, token ?? undefined),
     [id, boosts, token],
+    'interactions',
   )
 
   // Which emoji each favourite was, where it was a reaction: a reaction is a

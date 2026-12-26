@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react'
 
+import { MastoHttpError } from 'masto'
 import type { mastodon } from '../masto.ts'
 import {
   createFeaturedTag,
@@ -53,8 +54,10 @@ import {
   type AsyncRefreshHeader,
 } from '../api.ts'
 import { getToken } from '../auth.ts'
-import { loadMe } from '../me.ts'
+import { getMeId, loadMe } from '../me.ts'
 import { withoutMessages } from '../lib/statuses.ts'
+import { kept } from '../lib/kept.ts'
+import { knowAccount, knownAccount, relationships } from '../lib/known.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useFollowRequestCount } from '@/hooks/use-follow-request-count.ts'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
@@ -1217,7 +1220,8 @@ function PostsPane({
   replies: boolean
   boosts: boolean
   tagged?: string
-  featuredTags: mastodon.v1.FeaturedTag[]
+  /** These two head the posts, which wait for them: `null` until known. */
+  featuredTags: mastodon.v1.FeaturedTag[] | null
   pinned: mastodon.v1.Status[] | null
   onPinChange: () => void
   showAllPinned: boolean
@@ -1273,7 +1277,9 @@ function PostsPane({
     [account.id, token, replies, boosts, tagged],
     `profile:${handle}`,
   )
-  const statuses = withoutMessages(feed.items)
+  // Coming later, what heads the posts would push them down.
+  const headed = featuredTags !== null && pinned !== null
+  const statuses = headed ? withoutMessages(feed.items) : null
   const { mutate: mutateFeed, peek: latestPosts, reload: reloadFeed } = feed
   const fetchingOlder = readingOn > 0 && (feed.loadingMore || feed.items === null)
 
@@ -1330,13 +1336,13 @@ function PostsPane({
     <div className="space-y-2 pt-3">
       {switches && <div className="frame-bleed -mt-3 flex justify-end border-b px-3">{switches}</div>}
       <div className={cn('space-y-2', switches && 'pt-1')}>
-        <FeaturedTagFilter account={account} featuredTags={featuredTags} tagged={tagged} />
+        <FeaturedTagFilter account={account} featuredTags={featuredTags ?? []} tagged={tagged} />
         {/* The pins, the line under them and the timeline meet with no
             gap, as a stack's rows meet at their rule: each row carries its
             own padding, and a gap here left a blank band under the last
             pin (or its button) and over the first post. */}
         <div className="empty:hidden">
-          {!!pinned?.length && (
+          {headed && !!pinned?.length && (
             // No heading: each pinned card carries its own Pinned badge.
             <section aria-label={t({ id: 'account.timeline.pinned', defaultMessage: 'Pinned' })}>
               <TimelineStack>
@@ -1396,9 +1402,10 @@ function PostsPane({
           <EmptyNote>{t({ id: 'eunha.profile.no_posts_yet', defaultMessage: 'No posts yet.' })}</EmptyNote>
         )}
         {/* Older posts wait for the latest: asked for now, they would only
-            follow the same refresh a second time. */}
+            follow the same refresh a second time. And for those held to be
+            drawn, as the end of an empty list is always in view. */}
         <InfiniteScroll
-          onLoadMore={backfill ? holdOlder : feed.loadMore}
+          onLoadMore={backfill || !headed ? holdOlder : feed.loadMore}
           loading={feed.loadingMore && !fetchingOlder}
           done={feed.done && !backfill}
           hasItems={!!statuses?.length}
@@ -1409,7 +1416,18 @@ function PostsPane({
   )
 }
 
+// What heads a profile's posts, as it was last drawn.
+const keptPins = kept<mastodon.v1.Status[]>(50)
+const keptTags = kept<mastodon.v1.FeaturedTag[]>(50)
+
+// One profile's tabs are one page, and another profile is another: it starts
+// from what is known of it rather than from what this one showed.
 export default function Profile() {
+  const { acct = '' } = useParams()
+  return <ProfilePage key={acct} />
+}
+
+function ProfilePage() {
   const { acct = '', tagged } = useParams()
   const handle = acct.replace(/^@/, '')
   const token = getToken()
@@ -1419,16 +1437,28 @@ export default function Profile() {
   const view = profileView(pathname)
   const [filters, setFilters] = usePostFilters()
   const isMobile = useIsMobile()
-  const [featuredTags, setFeaturedTags] = useState<mastodon.v1.FeaturedTag[]>([])
 
-  const [account, setAccount] = useState<mastodon.v1.Account | null>(null)
+  // Opened from a post or a list, it is mostly known already.
+  const [known] = useState(() => knownAccount(handle))
+  const [account, setAccount] = useState<mastodon.v1.Account | null>(known ?? null)
+  const accountId = account?.id
+  const [featuredTags, setFeaturedTags] = useState<mastodon.v1.FeaturedTag[] | null>(
+    () => (known && keptTags.get(known.id)) ?? null,
+  )
   // Its bio's mentions and hashtags open here (`localizeLinks`).
   const profileTranslation = useProfileTranslation(account, token)
   const translated = profileTranslation.shown
   const bio = translated?.content ?? account?.note ?? ''
   const note = useMemo(() => localizeLinks(bio), [bio])
-  const [rel, setRel] = useState<mastodon.v1.Relationship | null>(null)
-  const [selfId, setSelfId] = useState<string | null>(null)
+  const [rel, setRel] = useState<mastodon.v1.Relationship | null>(
+    () => (token && known && relationships.get(known.id)) || null,
+  )
+  useEffect(() => {
+    if (rel) relationships.set(rel.id, rel)
+  }, [rel])
+  const [selfId, setSelfId] = useState<string | null>(() => (token ? getMeId() : null))
+  // Whether the member's own bio and fields, as they wrote them, are in.
+  const [sourceIn, setSourceIn] = useState(false)
   const [followRequests, setFollowRequests] = useState(0)
   const [sourceNote, setSourceNote] = useState('')
   const [sourceDisplayName, setSourceDisplayName] = useState('')
@@ -1455,7 +1485,8 @@ export default function Profile() {
   const { openCompose } = useComposeModal()
   const navigate = useNavigate()
   const { openInteraction } = useInteractionDialog()
-  const [pinned, setPinned] = useState<mastodon.v1.Status[] | null>(null)
+  const pinsOf = accountId ? `${accountId} ${tagged ?? ''}` : null
+  const [pinned, setPinned] = useState<mastodon.v1.Status[] | null>(() => (pinsOf && keptPins.get(pinsOf)) || null)
   const [showAllPinned, setShowAllPinned] = useState(false)
   const [backfill, setBackfill] = useState<AsyncRefreshHeader | null>(null)
   const featured = useFeatured(account, token ?? undefined)
@@ -1470,28 +1501,34 @@ export default function Profile() {
   // they are fetched apart from the timeline feed rather than paged with it.
   // `loadPinned` is also what a card calls after pinning, so the section above
   // it agrees with the menu that changed it.
+  const latestPins = useRef(pinsOf)
   const loadPinned = useCallback(() => {
-    if (!account) return
-    getPinnedStatuses(account.id, token ?? undefined, tagged)
-      .then(setPinned)
-      .catch(() => setPinned([]))
-  }, [account, token, tagged])
+    if (!accountId || !pinsOf) return
+    getPinnedStatuses(accountId, token ?? undefined, tagged)
+      .then((found) => {
+        keptPins.set(pinsOf, found)
+        if (latestPins.current === pinsOf) setPinned(found)
+      })
+      .catch(() => {
+        if (latestPins.current === pinsOf) setPinned((shown) => shown ?? [])
+      })
+  }, [accountId, pinsOf, token, tagged])
 
   useEffect(() => {
-    setFeaturedTags([])
-    if (!account) return
-    getAccountFeaturedTags(account.id, token ?? undefined)
-      .then(setFeaturedTags)
-      .catch(() => {})
-  }, [account, token])
+    if (!accountId) return
+    getAccountFeaturedTags(accountId, token ?? undefined)
+      .then((found) => {
+        keptTags.set(accountId, found)
+        setFeaturedTags(found)
+      })
+      .catch(() => setFeaturedTags((shown) => shown ?? []))
+  }, [accountId, token])
 
   useEffect(() => {
-    setPinned(null)
+    latestPins.current = pinsOf
+    setPinned((pinsOf && keptPins.get(pinsOf)) || null)
     loadPinned()
-  }, [loadPinned])
-
-  // Another profile starts collapsed again (`PostsPane`).
-  useEffect(() => setShowAllPinned(false), [account?.id])
+  }, [loadPinned, pinsOf])
 
   // Mastodon's profile page carries `<meta name="robots" content="noindex,
   // noarchive">` for an account whose owner asked search engines to stay
@@ -1508,25 +1545,26 @@ export default function Profile() {
   useEffect(() => {
     // An answer about the profile before this one is not shown in its place.
     let cancelled = false
-    setAccount(null)
-    setBackfill(null)
-    setRel(null)
-    setNoteDraft(undefined)
-    setError(null)
+    const askRelationship = (id: string) => {
+      if (!token) return
+      getRelationship(id, token)
+        .then((r) => {
+          if (!cancelled) setRel(r ?? null)
+        })
+        .catch(() => {})
+    }
+    if (known) askRelationship(known.id)
     lookupAccount(handle, token ?? undefined)
       .then((acc) => {
         if (cancelled) return
+        knowAccount(acc)
         setAccount(acc)
-        if (token) {
-          getRelationship(acc.id, token)
-            .then((r) => {
-              if (!cancelled) setRel(r ?? null)
-            })
-            .catch(() => {})
-        }
+        if (acc.id !== known?.id) askRelationship(acc.id)
       })
       .catch((e) => {
-        if (!cancelled) setError(errorMessage(e))
+        if (cancelled) return
+        if (e instanceof MastoHttpError && e.statusCode === 404) setAccount(null)
+        setError(errorMessage(e))
       })
     if (token) {
       getCurrentAccount(token)
@@ -1541,13 +1579,14 @@ export default function Profile() {
               value: f.value,
             })),
           )
+          setSourceIn(true)
         })
         .catch(() => {})
     }
     return () => {
       cancelled = true
     }
-  }, [handle, token])
+  }, [handle, token, known])
 
   const toggleFollow = async () => {
     if (!account || !token || !rel || relationshipBusy) return
@@ -1776,7 +1815,7 @@ export default function Profile() {
         boosts={!replies && filters.boosts}
         tagged={shown ? tagged : undefined}
         featuredTags={replies ? [] : featuredTags}
-        pinned={replies ? null : pinned}
+        pinned={replies ? [] : pinned}
         onPinChange={loadPinned}
         showAllPinned={showAllPinned}
         onShowAllPinned={() => setShowAllPinned(true)}
@@ -1812,7 +1851,7 @@ export default function Profile() {
           </Tooltip>
         )}
       </PageHeader>
-      {editingProfile && token && account && (
+      {editingProfile && sourceIn && token && account && (
         <ProfileEditModal
           token={token}
           account={account}

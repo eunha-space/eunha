@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 
-import { getHostingProvider, getInstance, type HostingProvider } from '../api.ts'
+import { getCachedInstance, getHostingProvider, getInstance, type HostingProvider } from '../api.ts'
 import { getToken } from '../auth.ts'
 import type { mastodon } from '../masto.ts'
 import { TopBar } from '@/components/top-bar.tsx'
@@ -83,18 +83,25 @@ export function signUpAnswer({ registrations }: mastodon.v2.Instance): string {
         : t({ id: 'eunha.about.signup_open', defaultMessage: 'Open to anyone' })
 }
 
+let lastHost: HostingProvider | null = null
+
 // What an instance says about itself when asked. Every field here is optional
 // on the wire — an instance that has configured none of them still renders a
 // page, rather than a stack of empty headings.
 export default function About() {
-  const [instance, setInstance] = useState<mastodon.v2.Instance | null>(null)
-  const [host, setHost] = useState<HostingProvider | null>(null)
+  const [instance, setInstance] = useState<mastodon.v2.Instance | null>(getCachedInstance)
+  const [host, setHost] = useState(lastHost)
   const token = getToken()
   const invitesAdmit = useInvitesAdmit()
 
   useEffect(() => {
     getInstance().then(setInstance).catch(() => {})
-    getHostingProvider().then(setHost).catch(() => {})
+    getHostingProvider()
+      .then((found) => {
+        lastHost = found
+        setHost(found)
+      })
+      .catch(() => {})
   }, [])
 
   if (!instance) {

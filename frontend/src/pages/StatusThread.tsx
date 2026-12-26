@@ -25,6 +25,7 @@ import { MessageComposer } from '@/components/message-composer.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { ChatLoading, FeedSkeleton } from '@/components/skeletons.tsx'
 import { accountIdsOf, aheadOf, byId, keepChat, keptChat, knownMessage, withNewest, type Chat } from '@/lib/open-chats.ts'
+import { knownPost, knowPost, threads } from '@/lib/known.ts'
 import { replyRuns } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
@@ -100,9 +101,13 @@ function Thread({ id }: { id: string }) {
   const [kept] = useState(() => known && keptChat(audienceKey(known.message)))
   const whole = !!kept?.chat.messages.some((m) => m.id === id)
 
-  const [status, setStatus] = useState<mastodon.v1.Status | null>(known?.message ?? null)
-  const [context, setContext] = useState<mastodon.v1.Context | null>(kept?.context ?? null)
-  const [contextDone, setContextDone] = useState(whole)
+  // Any other post is mostly opened from where it was drawn already, and gone
+  // back to with its thread as it was.
+  const [thread] = useState(() => (known ? undefined : threads.get(id)))
+
+  const [status, setStatus] = useState<mastodon.v1.Status | null>(() => known?.message ?? knownPost(id) ?? null)
+  const [context, setContext] = useState<mastodon.v1.Context | null>(kept?.context ?? thread ?? null)
+  const [contextDone, setContextDone] = useState(whole || !!thread)
   const [refresh, setRefresh] = useState<AsyncRefreshHeader | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Bumped whenever the view should land on the newest message: on first load
@@ -120,12 +125,17 @@ function Thread({ id }: { id: string }) {
     const current = () => mine === loads.current
     getStatus(id, token ?? undefined)
       .then((status) => {
-        if (current()) setStatus(status)
+        if (!current()) return
+        setStatus(status)
+        knowPost(status)
       })
       .catch((e) => {
         if (!current()) return
-        // One drawn already goes from its chat; without an answer it stays.
-        if (known && e instanceof MastoHttpError && e.statusCode === 404) markDeleted(id)
+        // One drawn already goes, from its chat too; without an answer it stays.
+        if (e instanceof MastoHttpError && e.statusCode === 404) {
+          if (known) markDeleted(id)
+          else setStatus(null)
+        }
         setError(errorMessage(e))
       })
     const ahead = mine === 1 && known ? aheadOf(audienceKey(known.message), id) : undefined
@@ -142,6 +152,10 @@ function Thread({ id }: { id: string }) {
   }, [id, token, known])
 
   useEffect(load, [load])
+
+  useEffect(() => {
+    if (contextDone && context && !known) threads.set(id, context)
+  }, [contextDone, context, id, known])
 
   const opened = useRef(status)
   useEffect(() => {
@@ -502,9 +516,12 @@ function Thread({ id }: { id: string }) {
     )
   }
 
-  // The rest of the thread may be in before the post itself, and be a chat's.
-  const undecided =
-    !status && !error && [...ancestors, ...(context?.descendants ?? [])].some((s) => s.visibility === 'direct')
+  // Drawn at once, unless it answers something: the posts above it would push
+  // it down as they came. Nor are they, or the replies, drawn before it, as
+  // the thread may turn out to be a chat; without it, they are what there is.
+  const drawn = status
+    ? contextDone || !status.inReplyToId
+    : !!error && (!!ancestors.length || !!context?.descendants.length)
 
   return (
     <div className="page-frame">
@@ -512,8 +529,8 @@ function Thread({ id }: { id: string }) {
       <PageHeader title={t({ id: 'eunha.status_thread.post', defaultMessage: 'Post' })} back="/" />
       {error && <p className="text-destructive text-sm">{error}</p>}
 
-      {!status && !error && <FeedSkeleton count={2} />}
-      {!undecided && (status || !!context?.ancestors.length || !!context?.descendants.length) && (
+      {!drawn && !error && <FeedSkeleton count={2} />}
+      {drawn && (
         <TimelineStack>
           {/* The posts above lead into the focused one, each joined to the
               next by a line between their avatars, as on X. */}

@@ -8,6 +8,7 @@ import { FollowButton } from '@/components/follow-button.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
+import { kept } from '@/lib/kept.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { directoryHasPeople } from '@/lib/server-meta.ts'
 import { getMeId } from '../me.ts'
@@ -31,6 +32,13 @@ function reason(source: mastodon.v1.SuggestionSource | undefined, domain: string
       return null
   }
 }
+
+// The list as it was last drawn, for the next visit to start from.
+const last = kept<{
+  items: mastodon.v1.Suggestion[]
+  suggested: boolean
+  relationships: Record<string, mastodon.v1.Relationship>
+}>(5)
 
 // People to follow, for a member: Mastodon's Explore → People. On an instance
 // too small for anything to trend this is the tab with something in it, since
@@ -57,10 +65,11 @@ export function FollowSuggestions({
   heading?: ReactNode
   empty?: ReactNode
 }) {
-  const [items, setItems] = useState<mastodon.v1.Suggestion[] | null>(null)
+  const [before] = useState(() => last.get(''))
+  const [items, setItems] = useState<mastodon.v1.Suggestion[] | null>(before?.items ?? null)
   // Whether they are suggestions, which can be dismissed, or the directory's.
-  const [suggested, setSuggested] = useState(true)
-  const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>({})
+  const [suggested, setSuggested] = useState(before?.suggested ?? true)
+  const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>(before?.relationships ?? {})
   const [error, setError] = useState<string | null>(null)
   const domain = getCachedInstance()?.domain ?? window.location.host
   const name = getCachedInstance()?.title || domain
@@ -71,6 +80,7 @@ export function FollowSuggestions({
       const suggestions = await getSuggestions(token)
       if (cancelled) return
       if (suggestions.length) {
+        setSuggested(true)
         setItems(suggestions)
         try {
           const found = await getRelationships(suggestions.map((s) => s.account.id), token)
@@ -98,6 +108,10 @@ export function FollowSuggestions({
       cancelled = true
     }
   }, [token])
+
+  useEffect(() => {
+    if (items) last.set('', { items, suggested, relationships })
+  }, [items, suggested, relationships])
 
   // Dropped from the list at once, as upstream's card is; a failure to record
   // it only means the account may come back next time.

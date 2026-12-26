@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 
-import type { mastodon } from '../masto.ts'
 import { lookupAccount } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
@@ -13,6 +12,7 @@ import { PostSearch } from '@/components/search-results.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { Input } from '@/components/ui/input.tsx'
+import { knownAccount } from '@/lib/known.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
@@ -28,11 +28,11 @@ export default function ProfileSearch() {
   const [input, setInput] = useState(query)
   useEffect(() => setInput(query), [query])
 
-  const [account, setAccount] = useState<mastodon.v1.Account | null>(null)
+  const [account, setAccount] = useState(() => knownAccount(handle) ?? null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     let cancelled = false
-    setAccount(null)
+    setAccount(knownAccount(handle) ?? null)
     setError(null)
     lookupAccount(handle, token ?? undefined)
       .then((found) => !cancelled && setAccount(found))

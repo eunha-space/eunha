@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select.tsx'
+import { kept } from '@/lib/kept.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { FeedSkeleton, RowsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -28,7 +29,7 @@ function ListIndex({ token }: { token: string }) {
   const navigate = useNavigate()
   const [title, setTitle] = useState('')
   const [busy, setBusy] = useState(false)
-  const feed = useInfinitePaginator(() => restClient(token).v1.lists.list(), [token])
+  const feed = useInfinitePaginator(() => restClient(token).v1.lists.list(), [token], 'lists')
 
   const create = async () => {
     if (!title.trim()) return
@@ -63,11 +64,13 @@ function ListIndex({ token }: { token: string }) {
   )
 }
 
+const lists = kept<mastodon.v1.List>(50)
+
 function ListDetail({ id, token }: { id: string; token: string }) {
   const navigate = useNavigate()
   const client = restClient(token).v1
   const resource = client.lists.$select(id)
-  const [list, setList] = useState<mastodon.v1.List>()
+  const [list, setList] = useState(() => lists.get(id))
   const [error, setError] = useState(false)
   const [manage, setManage] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -75,12 +78,15 @@ function ListDetail({ id, token }: { id: string; token: string }) {
   const [acct, setAcct] = useState('')
   const [revision, setRevision] = useState(0)
   const members = useInfinitePaginator(() => resource.accounts.list({ limit: 40 }), [id, token, revision])
-  const posts = useInfinitePaginator(() => client.timelines.list.$select(id).list({ limit: 40 }), [id, token, revision])
+  const posts = useInfinitePaginator(() => client.timelines.list.$select(id).list({ limit: 40 }), [id, token, revision], 'list')
 
   useEffect(() => {
     let active = true
     restClient(token).v1.lists.$select(id).fetch()
-      .then((value) => { if (active) setList(value) })
+      .then((value) => {
+        lists.set(id, value)
+        if (active) setList(value)
+      })
       .catch(() => { if (active) setError(true) })
     return () => { active = false }
   }, [id, token])
