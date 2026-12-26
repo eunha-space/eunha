@@ -8,7 +8,8 @@ import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
 import { gatherThreads, THREAD_PREVIEW, threadHasMore, withoutMessages, type TimelineRow } from '../lib/statuses.ts'
 import { useOwnPosts, withOwnPosts } from '../lib/own-posts.ts'
 import { fetchAbove, postsAbove, rowLead, withoutRepeats } from '../lib/posts-above.ts'
-import { EmptyNote } from '@/components/page-notes.tsx'
+import { EmptyNote, FeedError } from '@/components/page-notes.tsx'
+import { lastHome } from '@/lib/last-home.ts'
 import { StatusCard } from '@/components/status-card.tsx'
 import { NewPostsButton } from '@/components/new-posts-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
@@ -70,6 +71,7 @@ export function StatusFeed({
         : getPublicTimeline(kind === 'local' ? 'local' : 'remote', token ?? undefined, maxId),
     [kind, token],
     `timeline:${kind}`,
+    kind === 'home' && token ? lastHome : undefined,
   )
 
   const subscribe = useCallback(
@@ -220,7 +222,7 @@ export function StatusFeed({
       <NewPostsButton fresh={fresh} />
       {/* The column has no padding under the timelines' tabs, since each post
           carries its own; a line of text in the posts' place does too. */}
-      {feed.error && <p className="text-destructive pt-3 text-sm">{feed.error}</p>}
+      {feed.error && <FeedError onRetry={feed.reload}>{feed.error}</FeedError>}
       {statuses === null && !feed.error && (
         <FeedSkeleton />
       )}

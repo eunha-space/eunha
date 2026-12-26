@@ -9,7 +9,7 @@ import { getToken } from '../auth.ts'
 import { useMessageRequestCount } from '../hooks/use-message-request-count.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { useAnimatedImage } from '../hooks/use-animated-image.ts'
-import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
+import { EmptyNote, FeedError, SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
@@ -236,7 +236,7 @@ export function MessagesFeed() {
   return (
     <>
       <MessageRequestsLink token={token} />
-      {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
+      {feed.error && <FeedError onRetry={feed.reload}>{feed.error}</FeedError>}
       <div className="space-y-1">
         {conversations === null && !feed.error && (
           <AccountListSkeleton />

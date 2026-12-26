@@ -14,7 +14,7 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
-import { findChatWith, getCachedInstance, getInstance, getPostingPreferences, getRelationship, markChatRead, postStatus, scheduleStatus, updateMediaDescription, uploadMedia } from '../api.ts'
+import { findChatWith, getCachedInstance, getPostingPreferences, getRelationship, markChatRead, postStatus, scheduleStatus, updateMediaDescription } from '../api.ts'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Toggle } from '@/components/ui/toggle.tsx'
@@ -35,6 +35,8 @@ import { PostingAs } from '@/components/posting-as.tsx'
 import { QuotedPost } from '@/components/quoted-post.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
 import { useLinkCard } from '@/hooks/use-link-card.ts'
+import { useUploads } from '@/hooks/use-uploads.ts'
+import { UploadTile } from '@/components/upload-tile.tsx'
 import { ComposeAudience } from '@/components/compose-audience.tsx'
 import { RecipientsField } from '@/components/recipients-field.tsx'
 import { ComposeHints } from '@/components/compose-hints.tsx'
@@ -263,8 +265,10 @@ export function Compose({
   const [scheduledAt, setScheduledAt] = useState(restored?.scheduledAt ?? '')
   const navigate = useNavigate()
   const isMobile = useIsMobile()
-  const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { uploads, add: addFiles, retry, cancel } = useUploads(token, setAttachments, setError)
+  // One that did not get there too: the post would go without it.
+  const uploading = uploads.length > 0
   const [warningOpen, setWarningOpen] = useState(restored?.warning !== undefined)
   const [warning, setWarning] = useState(restored?.warning ?? '')
   const [sensitive, setSensitive] = useState<boolean | undefined>(saved?.sensitive ?? undefined)
@@ -449,38 +453,12 @@ export function Compose({
     onCancelQuote?.()
   }
 
-  const onFiles = async (e: ChangeEvent<HTMLInputElement>) => {
+  const onFiles = (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
     e.target.value = ''
     if (files.length === 0 || poll) return
-    setUploading(true)
     setError(null)
-    try {
-      const selected = files.slice(0, MAX_ATTACHMENTS - attachments.length)
-      const instance = getCachedInstance() ?? await getInstance().catch(() => null)
-      const limits = instance?.configuration?.mediaAttachments
-      for (const file of selected) {
-        const limit = file.type.startsWith('image/') ? limits?.imageSizeLimit : limits?.videoSizeLimit
-        if (limit !== undefined && file.size > limit) {
-          throw new Error(
-            t(
-              { id: 'eunha.compose.file_too_large', defaultMessage: '{name} exceeds the {size} MiB upload limit.' },
-              { name: file.name, size: limit / 1024 ** 2 },
-            ),
-          )
-        }
-      }
-      for (const file of selected) {
-        const media = await uploadMedia(file, token)
-        setAttachments((prev) =>
-          prev.length < MAX_ATTACHMENTS ? [...prev, media] : prev,
-        )
-      }
-    } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setUploading(false)
-    }
+    void addFiles(files.slice(0, MAX_ATTACHMENTS - attachments.length - uploads.length))
   }
 
   const removeAttachment = (id: string) =>
@@ -911,7 +889,7 @@ export function Compose({
           </div>
         </div>
 
-        {attachments.length > 0 && (
+        {(attachments.length > 0 || uploading) && (
           <div className="grid grid-cols-2 gap-2">
             {attachments.map((a) => (
               <div key={a.id} className="relative rounded-md border p-1">
@@ -941,6 +919,11 @@ export function Compose({
                   placeholder={t({ id: 'eunha.compose.describe_for_the_visually_impaired', defaultMessage: 'Describe for the visually impaired' })}
                   className="mt-1 h-7 text-xs"
                 />
+              </div>
+            ))}
+            {uploads.map((upload) => (
+              <div key={upload.key} className="rounded-md border p-1">
+                <UploadTile upload={upload} onRetry={() => retry(upload)} onCancel={() => cancel(upload)} />
               </div>
             ))}
           </div>
@@ -1009,7 +992,7 @@ export function Compose({
               variant="ghost"
               size="icon"
               aria-label={t({ id: 'eunha.compose.add_media', defaultMessage: 'Add media' })}
-              disabled={uploading || !!poll || attachments.length >= MAX_ATTACHMENTS}
+              disabled={!!poll || attachments.length + uploads.length >= MAX_ATTACHMENTS}
               onClick={() => fileRef.current?.click()}
             >
               <Paperclip />
@@ -1030,11 +1013,6 @@ export function Compose({
             >
               <TriangleAlert />
             </Toggle>
-            {uploading && (
-              <span className="text-muted-foreground motion-safe:animate-pulse text-xs whitespace-nowrap">
-                {t({ id: 'eunha.compose.uploading', defaultMessage: 'Uploading…' })}
-              </span>
-            )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <span aria-label={t({ id: 'eunha.compose.post_character_count', defaultMessage: 'Post character count' })} className={cn(

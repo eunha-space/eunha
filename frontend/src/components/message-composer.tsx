@@ -3,10 +3,12 @@ import { toast } from 'sonner'
 import { Paperclip, Reply, SendHorizontal, X } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
-import { getCachedInstance, getDefaultPostLanguage, getInstance, postStatus, uploadMedia } from '../api.ts'
+import { getCachedInstance, getDefaultPostLanguage, postStatus } from '../api.ts'
 import { getActiveAccountId } from '../auth.ts'
 import { getMeId } from '../me.ts'
 import { statusToTextMentions } from '@/components/compose.tsx'
+import { UploadTile } from '@/components/upload-tile.tsx'
+import { useUploads } from '@/hooks/use-uploads.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { countPostCharacters } from '@/lib/post-length.ts'
@@ -63,7 +65,7 @@ export function MessageComposer({
     setText(readDraft(draftKey)?.text ?? '')
   }
   const [attachments, setAttachments] = useState<mastodon.v1.MediaAttachment[]>([])
-  const [uploading, setUploading] = useState(false)
+  const { uploads, add: addFiles, retry, cancel } = useUploads(token, setAttachments, toast.error)
   const [busy, setBusy] = useState(false)
   const [language, setLanguage] = useState<string>()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -106,7 +108,7 @@ export function MessageComposer({
   const maxLength = limits?.maxCharacters ?? 500
   const length = countPostCharacters(mentions + text, '', limits?.charactersReservedPerUrl)
   const tooLong = length > maxLength
-  const sendable = (!!text.trim() || attachments.length > 0) && !tooLong && !uploading && !busy
+  const sendable = (!!text.trim() || attachments.length > 0) && !tooLong && uploads.length === 0 && !busy
 
   const send = async () => {
     if (!sendable) return
@@ -149,34 +151,10 @@ export function MessageComposer({
     }
   }
 
-  const onFiles = async (e: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []).slice(0, MAX_ATTACHMENTS - attachments.length)
+  const onFiles = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []).slice(0, MAX_ATTACHMENTS - attachments.length - uploads.length)
     e.target.value = ''
-    if (files.length === 0) return
-    setUploading(true)
-    try {
-      const instance = getCachedInstance() ?? (await getInstance().catch(() => null))
-      const sizes = instance?.configuration?.mediaAttachments
-      for (const file of files) {
-        const limit = file.type.startsWith('image/') ? sizes?.imageSizeLimit : sizes?.videoSizeLimit
-        if (limit !== undefined && file.size > limit) {
-          throw new Error(
-            t(
-              { id: 'eunha.compose.file_too_large', defaultMessage: '{name} exceeds the {size} MiB upload limit.' },
-              { name: file.name, size: limit / 1024 ** 2 },
-            ),
-          )
-        }
-      }
-      for (const file of files) {
-        const media = await uploadMedia(file, token)
-        setAttachments((prev) => (prev.length < MAX_ATTACHMENTS ? [...prev, media] : prev))
-      }
-    } catch (err) {
-      toast.error(errorMessage(err))
-    } finally {
-      setUploading(false)
-    }
+    if (files.length > 0) void addFiles(files)
   }
 
   return (
@@ -195,7 +173,7 @@ export function MessageComposer({
           </button>
         </p>
       )}
-      {attachments.length > 0 && (
+      {attachments.length + uploads.length > 0 && (
         <ul className="flex gap-2">
           {attachments.map((a) => (
             <li key={a.id} className="relative size-16 shrink-0 overflow-hidden rounded-md border">
@@ -216,6 +194,11 @@ export function MessageComposer({
               </button>
             </li>
           ))}
+          {uploads.map((upload) => (
+            <li key={upload.key} className="size-16 shrink-0 overflow-hidden rounded-md border">
+              <UploadTile small upload={upload} onRetry={() => retry(upload)} onCancel={() => cancel(upload)} />
+            </li>
+          ))}
         </ul>
       )}
       <form
@@ -231,7 +214,7 @@ export function MessageComposer({
           variant="ghost"
           size="icon"
           className="text-muted-foreground shrink-0 rounded-full"
-          disabled={uploading || attachments.length >= MAX_ATTACHMENTS}
+          disabled={attachments.length + uploads.length >= MAX_ATTACHMENTS}
           onClick={() => fileRef.current?.click()}
           aria-label={t({ id: 'eunha.compose.add_media', defaultMessage: 'Add media' })}
           title={t({ id: 'eunha.compose.add_media', defaultMessage: 'Add media' })}

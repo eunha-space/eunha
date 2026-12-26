@@ -1,6 +1,6 @@
 // First, to catch the browser's offer to install, which comes early.
 import '@/lib/install.ts'
-import { StrictMode } from 'react'
+import { StrictMode, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { SiteBackground } from '@/components/site-background.tsx'
@@ -40,64 +40,7 @@ import { SignUpForm, Start } from './pages/Start.tsx'
 import Settings from './pages/Settings.tsx'
 import { SettingsIndex } from '@/components/settings-layout.tsx'
 import ImportExport from './pages/ImportExport.tsx'
-import AdminIndex from './pages/admin/AdminIndex.tsx'
-import AdminDashboard from './pages/admin/Dashboard.tsx'
-import AdminReports from './pages/admin/Reports.tsx'
-import AdminReportDetail from './pages/admin/ReportDetail.tsx'
-import AdminAccounts from './pages/admin/Accounts.tsx'
-import AdminAccountDetail from './pages/admin/AccountDetail.tsx'
-import AdminDomainBlocks from './pages/admin/DomainBlocks.tsx'
-import AdminDomainAllows from './pages/admin/DomainAllows.tsx'
-import AdminIpBlocks from './pages/admin/IpBlocks.tsx'
-import AdminEmailDomainBlocks from './pages/admin/EmailDomainBlocks.tsx'
-import AdminCanonicalEmailBlocks from './pages/admin/CanonicalEmailBlocks.tsx'
-import AdminTrends from './pages/admin/Trends.tsx'
-import AdminTags from './pages/admin/Tags.tsx'
-import AdminCustomEmojis from './pages/admin/CustomEmojis.tsx'
-import AdminEmailSubscriptions from './pages/admin/EmailSubscriptions.tsx'
-import AdminEmailSubscriptionAccount from './pages/admin/EmailSubscriptionAccount.tsx'
-import {
-  AdminTermsOfServiceDraft,
-  AdminTermsOfServiceGenerate,
-  AdminTermsOfServiceHistory,
-  AdminTermsOfServiceIndex,
-  AdminTermsOfServicePreview,
-} from './pages/admin/TermsOfService.tsx'
 import { TermsOfServiceInterstitial } from './components/terms-of-service-interstitial.tsx'
-import AdminActionLogs from './pages/admin/ActionLogs.tsx'
-import AdminAppeals from './pages/admin/Appeals.tsx'
-import AdminWarningPresets from './pages/admin/WarningPresets.tsx'
-import AdminUsernameBlocks from './pages/admin/UsernameBlocks.tsx'
-import AdminAccountStatuses from './pages/admin/AccountStatuses.tsx'
-import AdminAccountStatusDetail from './pages/admin/AccountStatusDetail.tsx'
-import AdminRelationships from './pages/admin/Relationships.tsx'
-// The server administration Mastodon has only as server-rendered admin pages.
-import AdminSettings from './pages/admin/Settings.tsx'
-import AdminRules from './pages/admin/Rules.tsx'
-import AdminRoles from './pages/admin/Roles.tsx'
-import AdminAnnouncements from './pages/admin/Announcements.tsx'
-import AdminAds from './pages/admin/Ads.tsx'
-import AdminAdEdit from './pages/admin/AdEdit.tsx'
-import AdminInstances from './pages/admin/Instances.tsx'
-import AdminInstanceDetail from './pages/admin/InstanceDetail.tsx'
-import AdminRelays from './pages/admin/Relays.tsx'
-import {
-  FaspDebugCallbacks as AdminFaspDebugCallbacks,
-  FaspProviderEdit as AdminFaspProviderEdit,
-  FaspProviders as AdminFaspProviders,
-  FaspRegistration as AdminFaspRegistration,
-} from './pages/admin/Fasp.tsx'
-import AdminInvites from './pages/admin/AdminInvites.tsx'
-import AdminWebhooks from './pages/admin/Webhooks.tsx'
-import AdminFollowRecommendations from './pages/admin/FollowRecommendations.tsx'
-import AdminSoftwareUpdates from './pages/admin/SoftwareUpdates.tsx'
-import AdminServerChecks from './pages/admin/ServerChecks.tsx'
-import {
-  ModerationSubscriptionDetail as AdminModerationSubscriptionDetail,
-  ModerationSubscriptionLogs as AdminModerationSubscriptionLogs,
-  ModerationSubscriptions as AdminModerationSubscriptions,
-  ModerationSuggestions as AdminModerationSuggestions,
-} from './pages/admin/ModerationSubscriptions.tsx'
 import Strikes from './pages/Strikes.tsx'
 import StrikeDetail from './pages/StrikeDetail.tsx'
 import { ThemeProvider } from './components/theme-provider.tsx'
@@ -115,6 +58,8 @@ import { loadReadingPreferences } from './reading-preferences.ts'
 import { NavigationScroll } from './components/navigation-scroll.tsx'
 import { NotificationsStream } from './components/notifications-stream.tsx'
 import { MessagesStream } from './components/messages-stream.tsx'
+import { lazyPage } from '@/lib/lazy-page.ts'
+import { openForHost } from '@/lib/host.ts'
 import './styles.css'
 // After the styles, so the page's ground can be read at once.
 import '@/lib/system-bars.ts'
@@ -127,6 +72,62 @@ if (token) {
   void loadMe(token)
   void loadReadingPreferences(token)
 }
+
+// The moderation and administration pages come in a file of their own, with the
+// first of them opened (pages/admin/pages.ts).
+type AdminPages = typeof import('./pages/admin/pages.ts')
+const adminPage = (name: keyof AdminPages) =>
+  lazyPage(() => import('./pages/admin/pages.ts').then((pages): ComponentType => pages[name]))
+const AdminIndex = adminPage('AdminIndex')
+const AdminDashboard = adminPage('AdminDashboard')
+const AdminReports = adminPage('AdminReports')
+const AdminReportDetail = adminPage('AdminReportDetail')
+const AdminAccounts = adminPage('AdminAccounts')
+const AdminAccountDetail = adminPage('AdminAccountDetail')
+const AdminDomainBlocks = adminPage('AdminDomainBlocks')
+const AdminDomainAllows = adminPage('AdminDomainAllows')
+const AdminIpBlocks = adminPage('AdminIpBlocks')
+const AdminEmailDomainBlocks = adminPage('AdminEmailDomainBlocks')
+const AdminCanonicalEmailBlocks = adminPage('AdminCanonicalEmailBlocks')
+const AdminTrends = adminPage('AdminTrends')
+const AdminTags = adminPage('AdminTags')
+const AdminCustomEmojis = adminPage('AdminCustomEmojis')
+const AdminEmailSubscriptions = adminPage('AdminEmailSubscriptions')
+const AdminEmailSubscriptionAccount = adminPage('AdminEmailSubscriptionAccount')
+const AdminActionLogs = adminPage('AdminActionLogs')
+const AdminAppeals = adminPage('AdminAppeals')
+const AdminWarningPresets = adminPage('AdminWarningPresets')
+const AdminUsernameBlocks = adminPage('AdminUsernameBlocks')
+const AdminAccountStatuses = adminPage('AdminAccountStatuses')
+const AdminAccountStatusDetail = adminPage('AdminAccountStatusDetail')
+const AdminRelationships = adminPage('AdminRelationships')
+const AdminSettings = adminPage('AdminSettings')
+const AdminRules = adminPage('AdminRules')
+const AdminRoles = adminPage('AdminRoles')
+const AdminAnnouncements = adminPage('AdminAnnouncements')
+const AdminAds = adminPage('AdminAds')
+const AdminAdEdit = adminPage('AdminAdEdit')
+const AdminInstances = adminPage('AdminInstances')
+const AdminInstanceDetail = adminPage('AdminInstanceDetail')
+const AdminRelays = adminPage('AdminRelays')
+const AdminInvites = adminPage('AdminInvites')
+const AdminWebhooks = adminPage('AdminWebhooks')
+const AdminFollowRecommendations = adminPage('AdminFollowRecommendations')
+const AdminSoftwareUpdates = adminPage('AdminSoftwareUpdates')
+const AdminServerChecks = adminPage('AdminServerChecks')
+const AdminTermsOfServiceDraft = adminPage('AdminTermsOfServiceDraft')
+const AdminTermsOfServiceGenerate = adminPage('AdminTermsOfServiceGenerate')
+const AdminTermsOfServiceHistory = adminPage('AdminTermsOfServiceHistory')
+const AdminTermsOfServiceIndex = adminPage('AdminTermsOfServiceIndex')
+const AdminTermsOfServicePreview = adminPage('AdminTermsOfServicePreview')
+const AdminFaspDebugCallbacks = adminPage('AdminFaspDebugCallbacks')
+const AdminFaspProviderEdit = adminPage('AdminFaspProviderEdit')
+const AdminFaspProviders = adminPage('AdminFaspProviders')
+const AdminFaspRegistration = adminPage('AdminFaspRegistration')
+const AdminModerationSubscriptionDetail = adminPage('AdminModerationSubscriptionDetail')
+const AdminModerationSubscriptionLogs = adminPage('AdminModerationSubscriptionLogs')
+const AdminModerationSubscriptions = adminPage('AdminModerationSubscriptions')
+const AdminModerationSuggestions = adminPage('AdminModerationSuggestions')
 
 // Static routes outrank dynamic ones in React Router's ranking, so
 // `/auth/callback`, `/local`, etc. are matched before `/:acct`. `:acct`
@@ -318,6 +319,7 @@ function Root() {
 }
 
 const router = createBrowserRouter([{ element: <Root />, children: routes }])
+openForHost(routes, (path) => void router.navigate(path))
 
 // Signed in on the account pages but not here (after single sign-on, say):
 // the web app signs itself in, leaving this page for a moment.

@@ -69,6 +69,7 @@ export default defineConfig({
           { text: "Long posts", link: "/operating/long-posts" },
           { text: "Drafts", link: "/operating/drafts" },
           { text: "Keyboard shortcuts", link: "/operating/keyboard-shortcuts" },
+          { text: "Apps with a web view", link: "/operating/app-web-views" },
           { text: "Preview cards", link: "/operating/preview-cards" },
           { text: "Emoji reactions", link: "/operating/reactions" },
           { text: "Ads", link: "/operating/ads" },

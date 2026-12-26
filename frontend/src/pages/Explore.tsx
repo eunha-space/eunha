@@ -1,4 +1,4 @@
-import { EmptyNote } from '@/components/page-notes.tsx'
+import { EmptyNote, FeedError } from '@/components/page-notes.tsx'
 import { PageHeader, PageTabs } from '@/components/page-header.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
@@ -51,7 +51,7 @@ function Pane<T>({
   const feed = useInfinitePaginator<T>(open, deps)
   return (
     <div className="space-y-2">
-      {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
+      {feed.error && <FeedError onRetry={feed.reload}>{feed.error}</FeedError>}
       {feed.items === null && !feed.error && skeleton}
       {!!feed.items?.length && children(feed.items)}
       {feed.items?.length === 0 && (

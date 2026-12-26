@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
-import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
+import { EmptyNote, FeedError, SignInNote } from '@/components/page-notes.tsx'
 import { AccountLink } from '@/components/account-hover-card.tsx'
 import {
   AtSign,
@@ -508,7 +508,7 @@ export function NotificationsFeed({ only }: { only?: Only }) {
 
   return (
     <>
-          {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
+          {feed.error && <FeedError onRetry={feed.reload}>{feed.error}</FeedError>}
           {items === null && !feed.error && (
             <NotificationsSkeleton />
           )}

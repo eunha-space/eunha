@@ -3,6 +3,7 @@
 import { restClient } from './masto.ts'
 import { disableBrowserPush } from './lib/browser-push.ts'
 import { forgetDrafts } from './lib/drafts.ts'
+import { forgetLastHome } from './lib/last-home.ts'
 import { clearMe, loadMe, type MeAccount } from './me.ts'
 import { fetchAccountLocale, keepAccountLocale, t } from '@/i18n.tsx'
 
@@ -80,6 +81,7 @@ export function forgetToken(token: string) {
   const saved = getSavedAccounts()
   const dead = saved.find((entry) => entry.token === token)
   if (!dead) return
+  forgetLastHome(dead.account.id)
   localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(saved.filter((entry) => entry.token !== token)))
   if (localStorage.getItem(ACTIVE_ACCOUNT_KEY) !== dead.account.id) return
   localStorage.removeItem(ACTIVE_ACCOUNT_KEY)
@@ -172,7 +174,10 @@ export async function logoutAll() {
 
 async function signOutOf(id: string | null, token: string | null) {
   if (id && token) await disableBrowserPush(id, token).catch(() => {})
-  if (id) forgetDrafts(id)
+  if (id) {
+    forgetDrafts(id)
+    forgetLastHome(id)
+  }
 
   // Mastodon's `logOut` signs the browser out of the server too
   // (`DELETE /auth/sign_out`), which ends the session and its token. Without

@@ -10,7 +10,7 @@ import { useInfiniteFeed, type CursorPage } from '../hooks/use-infinite-feed.ts'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
-import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
+import { EmptyNote, FeedError, SignInNote } from '@/components/page-notes.tsx'
 import { AccountListSkeleton, FeedSkeleton, LinesSkeleton } from '@/components/skeletons.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
@@ -158,7 +158,7 @@ function EndlessResults<T extends { id: string }>({
   const cutShort = !token && items !== null && items.length >= VISITOR_LIMIT
   return (
     <>
-      {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
+      {feed.error && <FeedError onRetry={feed.reload}>{feed.error}</FeedError>}
       {items === null && !feed.error && skeleton}
       {!!items?.length && children(items)}
       {items?.length === 0 && (

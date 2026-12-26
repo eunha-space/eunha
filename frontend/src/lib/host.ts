@@ -1,0 +1,65 @@
+// What an app that shows the web client in a web view of its own, as the
+// account it is signed in to, can say to it
+// (docs/operating/app-web-views.md):
+//
+//  -  `window.eunhaHost`, set before the page's own scripts run;
+//  -  the window event `eunha:open`, to go to a page of the web client without
+//     loading it anew, as for a notification tapped in the app.
+import { matchRoutes, type RouteObject } from 'react-router-dom'
+
+import { getToken } from '../auth.ts'
+import { isOverlayEntry } from '@/hooks/use-back-dismiss.ts'
+import { refreshPage } from '@/lib/refresh.ts'
+
+declare global {
+  interface Window {
+    eunhaHost?: { managesAccounts?: boolean }
+  }
+}
+
+/** The app signs in and switches accounts, so the web client adds none. */
+export const hostManagesAccounts = () => window.eunhaHost?.managesAccounts === true
+
+/** The path of `address` where it is a page of the web client's own, or null. */
+function clientPath(address: string, routes: RouteObject[]): string | null {
+  let url: URL
+  try {
+    url = new URL(address, window.location.href)
+  } catch {
+    return null
+  }
+  if (url.origin !== window.location.origin) return null
+  const path = matchRoutes(routes, url)?.at(-1)?.route.path
+  // Any path at all matches the last route, and any of one or two segments a
+  // profile's or a post's: the server's own pages have such paths too.
+  if (!path || path === '*' || (path.startsWith('/:acct') && !url.pathname.startsWith('/@'))) return null
+  return url.pathname + url.search + url.hash
+}
+
+/**
+ * Answers `eunha:open`, whose `detail` is the page's address, by taking it
+ * (`preventDefault`) where the web client can go there as it is. Otherwise,
+ * signed out or for a page of the server's, the app is to load it.
+ */
+export function openForHost(routes: RouteObject[], navigate: (path: string) => void) {
+  window.addEventListener('eunha:open', (event) => {
+    const address = (event as CustomEvent<unknown>).detail
+    const path = typeof address === 'string' && getToken() ? clientPath(address, routes) : null
+    if (path === null) return
+    event.preventDefault()
+    const go = () => {
+      // What is open over the page closes first, one after another, as Back
+      // closes it, so that none is left over the page gone to.
+      if (isOverlayEntry()) {
+        window.addEventListener('popstate', () => window.setTimeout(go), { once: true })
+        window.history.back()
+        return
+      }
+      const { pathname, search, hash } = window.location
+      // There already, it is asked for to see what is new.
+      if (path === pathname + search + hash) refreshPage()
+      else navigate(path)
+    }
+    go()
+  })
+}

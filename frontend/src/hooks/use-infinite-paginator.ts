@@ -30,7 +30,10 @@ export function useInfinitePaginator<T>(
   restorationId?: string,
 ) {
   const recentKey = restorationId ? JSON.stringify([getToken(), restorationId, deps]) : null
-  const refresh = useRefreshFetch()
+  // `reload` fetches the first page again, as reloading the page does.
+  const [reloads, setReloads] = useState(0)
+  const reload = useCallback(() => setReloads((n) => n + 1), [])
+  const refresh = useRefreshFetch() + reloads
   const lastRefresh = useRef(refresh)
   const [items, setItems] = useState<T[] | null>(
     () => ((recentKey ? recentLists.get(recentKey) : undefined) as T[] | undefined) ?? null,
@@ -148,5 +151,5 @@ export function useInfinitePaginator<T>(
     setItems((prev) => (prev ? fn(prev) : prev))
   }, [])
 
-  return { items, error, loadingMore, done, loadMore, mutate }
+  return { items, error, loadingMore, done, loadMore, mutate, reload }
 }

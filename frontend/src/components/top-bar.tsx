@@ -38,6 +38,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
 import { directoryHasPeople, sidebarLinks, trendsEnabled } from '@/lib/server-meta.ts'
 import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, logoutAll, switchAccount } from '../auth.ts'
+import { hostManagesAccounts } from '@/lib/host.ts'
 import { clearMe, getMeAccount, loadMe, ME_CHANGED, refreshOtherAccounts, type MeAccount } from '../me.ts'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
 import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
@@ -713,9 +714,11 @@ function AccountMenuItems({
     <>
       <CurrentAccount account={account} className="px-2 py-1.5 text-sm" />
       <OtherAccounts current={account.id} />
-      <DropdownMenuItem onClick={() => beginLogin(true).catch(() => toast.error(intl.formatMessage(messages.signInFailed)))}>
-        <Plus /> <FormattedMessage {...messages.addAccount} />
-      </DropdownMenuItem>
+      {!hostManagesAccounts() && (
+        <DropdownMenuItem onClick={() => beginLogin(true).catch(() => toast.error(intl.formatMessage(messages.signInFailed)))}>
+          <Plus /> <FormattedMessage {...messages.addAccount} />
+        </DropdownMenuItem>
+      )}
       <DropdownMenuSeparator />
       <DropdownMenuItem render={<Link to="/settings" onClick={onNavigate} />}>
         <Settings /> <FormattedMessage {...messages.settings} />
@@ -930,14 +933,16 @@ function DrawerAccounts({
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              className={drawerRow}
-              onClick={() => beginLogin(true).catch(() => toast.error(t(messages.signInFailed)))}
-            >
-              <Plus /> <span>{t(messages.addAccount)}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          {!hostManagesAccounts() && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                className={drawerRow}
+                onClick={() => beginLogin(true).catch(() => toast.error(t(messages.signInFailed)))}
+              >
+                <Plus /> <span>{t(messages.addAccount)}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           {places}
           <SidebarMenuItem>
             <SidebarMenuButton

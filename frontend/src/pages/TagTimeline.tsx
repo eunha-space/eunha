@@ -6,7 +6,7 @@ import { getTagTimeline } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
-import { EmptyNote } from '@/components/page-notes.tsx'
+import { EmptyNote, FeedError } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
@@ -59,7 +59,7 @@ export default function TagTimeline() {
       <PageHeader title={`#${name}`}>
         {token && name && <TagFollowButton key={name} name={name} token={token} />}
       </PageHeader>
-      {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
+      {feed.error && <FeedError onRetry={feed.reload}>{feed.error}</FeedError>}
       <div className="space-y-2">
         <NewPostsButton fresh={fresh} />
         {statuses === null && !feed.error && (

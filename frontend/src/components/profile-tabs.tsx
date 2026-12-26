@@ -12,7 +12,7 @@ import {
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useResponsiveImage } from '../hooks/use-responsive-image.ts'
 import { mediaShownByDefault, useReadingPreferences } from '../reading-preferences.ts'
-import { EmptyNote } from '@/components/page-notes.tsx'
+import { EmptyNote, FeedError } from '@/components/page-notes.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { Blurhash } from '@/components/blurhash.tsx'
 import { ImageViewer, viewerImage } from '@/components/image-viewer.tsx'
@@ -401,7 +401,7 @@ export function MediaGrid({ account, token }: { account: mastodon.v1.Account; to
 
   return (
     <div className="space-y-2">
-      {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
+      {feed.error && <FeedError onRetry={feed.reload}>{feed.error}</FeedError>}
       {feed.items === null && !feed.error && <GridSkeleton count={9} className="grid-cols-3 gap-1" />}
       {tiles.length > 0 && (
         <ul className="grid grid-cols-3 gap-1" aria-label={t({ id: 'account.media', defaultMessage: 'Media' })}>

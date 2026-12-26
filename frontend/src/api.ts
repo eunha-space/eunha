@@ -5,7 +5,7 @@ import { t } from '@/i18n.tsx'
 import { sharedRequest } from '@/lib/shared-request.ts'
 import { camelize } from '@/lib/camelize.ts'
 import { setAccountHidden } from '@/lib/hidden-accounts.ts'
-import { responseError } from './eunha-api.ts'
+import { ApiError, responseError } from './eunha-api.ts'
 import type { BackgroundOptions } from './lib/site-background.ts'
 
 let cachedInstance: mastodon.v2.Instance | null = null
@@ -188,8 +188,54 @@ export function cancelScheduledStatus(token: string, id: string) {
 // Leave out what there is no value for: masto.js sends an upload as form data,
 // where an `undefined` description arrives as the word "undefined". The caption
 // is saved afterwards, by `updateMediaDescription`.
-export function uploadMedia(file: File, token: string): Promise<mastodon.v1.MediaAttachment> {
-  return restClient(token).v2.media.create({ file })
+/**
+ * Uploads a file, telling how much of it has gone (0 to 1), which `fetch`, and
+ * so masto.js, cannot. Answers once the server has processed it, as masto.js
+ * does.
+ */
+export async function uploadMedia(
+  file: File,
+  token: string,
+  { onProgress, signal }: { onProgress?: (sent: number) => void; signal?: AbortSignal } = {},
+): Promise<mastodon.v1.MediaAttachment> {
+  const uploaded = await new Promise<mastodon.v1.MediaAttachment>((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open('POST', `${window.location.origin}/api/v2/media`)
+    request.setRequestHeader('Authorization', `Bearer ${token}`) // i18n-ignore
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total) onProgress?.(event.loaded / event.total)
+    }
+    request.onload = () => {
+      let body: unknown = null
+      try {
+        body = JSON.parse(request.responseText)
+      } catch {
+        // A proxy's own page; its status says enough.
+      }
+      if (request.status >= 200 && request.status < 300 && body) {
+        resolve(camelize(body) as mastodon.v1.MediaAttachment)
+        return
+      }
+      const said = (body as { error?: unknown } | null)?.error
+      // Without the server's words, as for one that did not answer.
+      reject(typeof said === 'string' ? new ApiError(request.status, said) : new TypeError(request.statusText))
+    }
+    // What `fetch` fails with for no connection.
+    request.onerror = () => reject(new TypeError('Failed to upload')) // i18n-ignore
+    request.onabort = () => reject(new DOMException('Aborted', 'AbortError')) // i18n-ignore
+    signal?.addEventListener('abort', () => request.abort(), { once: true })
+    const form = new FormData()
+    form.append('file', file)
+    request.send(form)
+  })
+  let media = uploaded
+  // A video has no address until the server has made it ready.
+  while (!media.url) {
+    await new Promise((resolve) => window.setTimeout(resolve, 1000))
+    signal?.throwIfAborted()
+    media = await restClient(token).v1.media.$select(media.id).fetch()
+  }
+  return media
 }
 
 export function updateMediaDescription(

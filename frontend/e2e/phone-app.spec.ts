@@ -1,0 +1,158 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// What makes the web client quick and steady on a phone, in a browser or in an
+// app's web view: the last home timeline at once, a list that could not load
+// asked for again, files that go up each by itself, and what an app that shows
+// the web client can say to it.
+
+const person = (id: string, acct: string) => ({
+  id, username: acct, acct, display_name: acct, note: '', url: `https://example.invalid/@${acct}`,
+  uri: `https://example.invalid/users/${acct}`, avatar: '', avatar_static: '', header: '', header_static: '',
+  followers_count: 0, following_count: 9, statuses_count: 0, created_at: '2026-01-01T00:00:00.000Z',
+  last_status_at: null, emojis: [], fields: [], locked: false, bot: false, group: false,
+})
+const bob = person('2', 'bob')
+const post = (id: string, text: string) => ({
+  id, uri: `https://example.invalid/s/${id}`, url: `https://example.invalid/@bob/${id}`, created_at: new Date().toISOString(),
+  account: bob, content: `<p>${text}</p>`, visibility: 'public', sensitive: false, spoiler_text: '',
+  media_attachments: [], mentions: [], tags: [], emojis: [], reblogs_count: 0, favourites_count: 0, replies_count: 0,
+  reblog: null, poll: null, card: null, language: 'en', in_reply_to_id: null, in_reply_to_account_id: null, edited_at: null,
+})
+
+async function signIn(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({ json: { ...person('1', 'alice'), source: { privacy: 'public' } } }),
+  )
+  await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+  await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
+}
+
+test('the home timeline opens on its last posts while the newest are fetched', async ({ page }) => {
+  await signIn(page)
+  let release = () => {}
+  let hold = false
+  let posts = [post('10', 'from last time')]
+  await page.route('**/api/v1/timelines/home**', async (r) => {
+    if (hold) await new Promise<void>((resolve) => { release = resolve })
+    await r.fulfill({ json: posts })
+  })
+  await page.goto('/')
+  await expect(page.getByText('from last time')).toBeVisible()
+
+  hold = true
+  posts = [post('11', 'brand new'), ...posts]
+  await page.reload()
+  await expect(page.getByText('from last time')).toBeVisible()
+  await expect(page.getByText('brand new')).toHaveCount(0)
+  hold = false
+  release()
+  await expect(page.getByText('brand new')).toBeVisible()
+})
+
+test('signing out forgets the last home timeline', async ({ page }) => {
+  await signIn(page)
+  // The page signs in again as it loads after, for this test's own reasons.
+  let answers = true
+  await page.route('**/api/v1/timelines/home**', (r) => (answers ? r.fulfill({ json: [post('10', 'for followers')] }) : r.abort()))
+  await page.route('**/account/logout', (r) => r.fulfill({ status: 200 }))
+  await page.goto('/')
+  await expect(page.getByText('for followers')).toBeVisible()
+  const kept = () => page.evaluate(() => localStorage.getItem('eunha:last-home'))
+  expect(await kept()).toContain('for followers')
+  answers = false
+
+  await page.getByRole('button', { name: 'Account menu' }).click()
+  await page.getByRole('menuitem', { name: /^Sign out/ }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: /^Sign out/ }).click()
+  await expect.poll(kept).toBeNull()
+})
+
+test('a timeline that could not load is asked for again', async ({ page }) => {
+  await signIn(page)
+  let down = true
+  await page.route('**/api/v1/timelines/home**', (r) =>
+    down ? r.abort() : r.fulfill({ json: [post('10', 'there it is')] }),
+  )
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
+  down = false
+  // Back on a network, it needs no press.
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(page.getByText('there it is')).toBeVisible()
+})
+
+test('one file that fails leaves the others, and can be sent again', async ({ page }) => {
+  await signIn(page)
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+  let fails = true
+  await page.route('**/api/v2/media', (r) => {
+    const body = r.request().postDataBuffer()?.toString('latin1') ?? ''
+    const name = /filename="([^"]+)"/.exec(body)?.[1] ?? ''
+    if (name === 'one.png' && fails) return r.abort()
+    return r.fulfill({ json: {
+      id: name, type: 'image', url: `https://example.invalid/${name}`, preview_url: `https://example.invalid/${name}`,
+      remote_url: null, meta: null, description: null, blurhash: null,
+    } })
+  })
+  let sent: string[] = []
+  await page.route('**/api/v1/statuses', (r) => {
+    sent = r.request().postDataJSON().media_ids
+    return r.fulfill({ json: post('20', 'posted') })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  const png = (name: string) => ({ name, mimeType: 'image/png', buffer: Buffer.from('png') })
+  await page.locator('input[type=file]').setInputFiles([png('one.png'), png('two.png')])
+
+  const captions = page.getByPlaceholder('Describe for the visually impaired')
+  await expect(captions).toHaveCount(1)
+  // The post would go without the one that failed.
+  const submit = page.getByRole('button', { name: 'Post', exact: true })
+  await expect(submit).toBeDisabled()
+  fails = false
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(captions).toHaveCount(2)
+  await submit.click()
+  // In the order they were chosen.
+  await expect.poll(() => sent).toEqual(['one.png', 'two.png'])
+})
+
+test('an app opens a page in the web client already there', async ({ page }) => {
+  await page.route('**/api/v1/notifications**', (r) => r.fulfill({ json: [] }))
+  await signIn(page)
+  await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({ json: [post('10', 'at home')] }))
+  await page.goto('/')
+  await expect(page.getByText('at home')).toBeVisible()
+  await page.evaluate(() => { (window as unknown as { same: boolean }).same = true })
+  // Over the page, the composer closes on the way.
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
+
+  const open = (address: string) => page.evaluate((detail) => {
+    const event = new CustomEvent('eunha:open', { cancelable: true, detail })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  }, address)
+  const origin = new URL(page.url()).origin
+  expect(await open(`${origin}/notifications`)).toBe(true)
+  await expect(page).toHaveURL(/\/notifications$/)
+  await expect(page.getByRole('heading', { name: 'New post' })).toHaveCount(0)
+  expect(await page.evaluate(() => (window as unknown as { same?: boolean }).same)).toBe(true)
+  // The server's own pages, and other sites', are for the app to load.
+  expect(await open(`${origin}/auth/sign_in`)).toBe(false)
+  expect(await open('https://example.invalid/@bob/10')).toBe(false)
+})
+
+test('an app that manages accounts has no Add account in the web client', async ({ page }) => {
+  await signIn(page)
+  await page.addInitScript(() => { window.eunhaHost = { managesAccounts: true } })
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Account menu' }).click()
+  await expect(page.getByRole('menuitem', { name: /^Sign out/ })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Add account' })).toHaveCount(0)
+})

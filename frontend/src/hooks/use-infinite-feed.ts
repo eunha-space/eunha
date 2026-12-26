@@ -16,6 +16,9 @@ export type CursorPage<T> = { items: T[]; next: string | null }
 type Page<T> = { items: T[]; next?: string | null }
 const toPage = <T,>(page: T[] | CursorPage<T>): Page<T> => (Array.isArray(page) ? { items: page } : page)
 
+/** Where a feed's newest page outlasts the tab, to be shown on the next visit. */
+export type KeptFeed<T> = { read: () => T[] | null; write: (items: T[]) => void }
+
 const savedFeeds = new Map<string, Page<{ id: string }> & { done: boolean }>()
 
 // The first page of each feed a finger brought in, on its way or here. The
@@ -43,6 +46,7 @@ export function useInfiniteFeed<T extends { id: string }>(
   fetchPage: (maxId?: string) => Promise<T[] | CursorPage<T>>,
   deps: DependencyList,
   restorationId?: string,
+  kept?: KeptFeed<T>,
 ) {
   const location = useLocation()
   const navigationType = useNavigationType()
@@ -62,8 +66,13 @@ export function useInfiniteFeed<T extends { id: string }>(
   const reload = useCallback(() => setReloads((n) => n + 1), [])
   const refreshes = refresh + reloads
   const lastRefresh = useRef(refreshes)
+  const keptRef = useRef(kept)
+  keptRef.current = kept
+  // Read once, for the feed's first moments in this tab.
+  const startKey = useRef(recentKey)
+  const [atStart] = useState(() => (restored || recent ? null : kept?.read() ?? null))
   const [items, setItems] = useState<T[] | null>(
-    () => (restored?.items as T[] | undefined) ?? (recent as T[] | undefined) ?? null,
+    () => (restored?.items as T[] | undefined) ?? (recent as T[] | undefined) ?? atStart,
   )
   const [error, setError] = useState<string | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -96,6 +105,17 @@ export function useInfiniteFeed<T extends { id: string }>(
     if (savedFeeds.size > 30) savedFeeds.delete(savedFeeds.keys().next().value!)
   }, [cacheKey, recentKey, peeking])
 
+  // Kept again as the reader leaves, with what has come in since.
+  const keeps = kept !== undefined && !peeking && landed > 0
+  useEffect(() => {
+    if (!keeps) return
+    const keep = () => {
+      if (document.visibilityState === 'hidden' && latest.current.items) keptRef.current?.write(latest.current.items)
+    }
+    document.addEventListener('visibilitychange', keep)
+    return () => document.removeEventListener('visibilitychange', keep)
+  }, [keeps])
+
   // A feed brought in by a finger is taken over by a page drawn before this
   // one is taken away, so it is kept as it goes, once it has loaded.
   useLayoutEffect(() => {
@@ -123,7 +143,7 @@ export function useInfiniteFeed<T extends { id: string }>(
     // screen as it is.
     if (!reloading) {
       const recentItems = recentKey ? recentFeeds.get(recentKey) : undefined
-      setItems((recentItems as T[] | undefined) ?? null)
+      setItems((recentItems as T[] | undefined) ?? (recentKey === startKey.current ? atStart : null))
     }
     setError(null)
     setDone(false)
@@ -149,6 +169,7 @@ export function useInfiniteFeed<T extends { id: string }>(
         // a page of posts drawn at one go would hold up.
         if (peeking) startTransition(land)
         else land()
+        keptRef.current?.write(page.items)
       })
       .catch((e) => {
         if (!cancelled) setError(errorMessage(e))

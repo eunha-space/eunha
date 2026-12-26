@@ -5,7 +5,7 @@ import type { mastodon } from '../masto.ts'
 import { getSavedPosts } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
-import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
+import { EmptyNote, FeedError, SignInNote } from '@/components/page-notes.tsx'
 import { HeadingTabs } from '@/components/heading-tabs.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
@@ -48,7 +48,7 @@ function SavedFeed({ likes }: { likes: boolean }) {
 
   return (
     <>
-      {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
+      {feed.error && <FeedError onRetry={feed.reload}>{feed.error}</FeedError>}
       {statuses === null && !feed.error && (
         <FeedSkeleton />
       )}

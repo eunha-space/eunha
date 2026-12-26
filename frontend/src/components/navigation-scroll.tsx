@@ -1,6 +1,6 @@
 import { RefreshBar } from '@/components/refresh-bar.tsx'
 import { loadPage, useRefreshKey } from '@/lib/refresh.ts'
-import { useEffect, useLayoutEffect } from 'react'
+import { Suspense, useEffect, useLayoutEffect } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { getToken } from '../auth.ts'
 import { arrivalPosition, savePosition } from '@/lib/resume.ts'
@@ -65,7 +65,11 @@ export function NavigationScroll() {
   return (
     <>
       <RefreshBar />
-      <Outlet key={refreshKey} />
+      {/* For a page whose code is yet to come (`lazyPage`). Gone to from
+          another, that one stays until it is here. */}
+      <Suspense fallback={null}>
+        <Outlet key={refreshKey} />
+      </Suspense>
     </>
   )
 }
