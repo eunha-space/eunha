@@ -305,6 +305,76 @@ test('a message thread opens at its newest message', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Write a message' })).toBeInViewport()
 })
 
+// Opened from the list, which knows whom it is with, a chat is a chat from the
+// first: not a post, with a post's placeholders, that turns into one. Its
+// messages come all at once, at the newest, and are there at once the next time.
+test('a chat opened from the list goes through nothing else', async ({ page }) => {
+  await signedIn(page)
+  const chat = Array.from({ length: 30 }, (_, i) => ({
+    ...status(String(i + 1), `message ${i + 1}`, 'direct', bob),
+    created_at: `2026-01-01T00:${String(i).padStart(2, '0')}:00.000Z`,
+    mentions: [mention(me)],
+  }))
+  let unread = true
+  await page.route('**/api/eunha/v1/chats?**', (r) =>
+    r.fulfill({ json: [{ id: '7', unread, accounts: [bob], last_status: chat[29] }] }),
+  )
+  await page.route('**/api/eunha/v1/chats/7/read', (r) => {
+    unread = false
+    return r.fulfill({ json: {} })
+  })
+  // The server answers about the chat only once told to.
+  let answer = () => {}
+  let told = new Promise<void>((resolve) => { answer = resolve })
+  await page.route('**/api/eunha/v1/chat_messages**', async (r) => {
+    await told
+    await r.fulfill({ json: [...chat].reverse() })
+  })
+  await page.route('**/api/v1/statuses/30/context', async (r) => {
+    await told
+    await r.fulfill({ json: { ancestors: chat.slice(0, -1), descendants: [] } })
+  })
+  await page.route('**/api/v1/statuses/30', async (r) => {
+    await told
+    await r.fulfill({ json: chat[29] })
+  })
+  // Every heading the page has had.
+  await page.addInitScript(() => {
+    const seen = new Set<string>()
+    Object.assign(window, { headings: seen })
+    new MutationObserver(() => {
+      for (const h1 of document.querySelectorAll('h1')) seen.add(h1.textContent ?? '')
+    }).observe(document, { childList: true, subtree: true, characterData: true })
+  })
+
+  await page.goto('/messages')
+  const row = page.locator('.page-frame').getByRole('link', { name: /message 30/ })
+  await expect(page.getByLabel('Unread', { exact: true })).toHaveCount(1)
+  await row.click()
+  const heading = page.getByRole('heading', { name: 'Bob', exact: true })
+  await expect(heading).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Write a message' })).toBeInViewport()
+  await expect(page.locator('[data-message]')).toHaveCount(0)
+  answer()
+  await expect(page.locator('[data-message]')).toHaveCount(30)
+  await expect(page.getByText('message 30', { exact: true })).toBeInViewport()
+  await expect(page.getByText('message 1', { exact: true })).not.toBeInViewport()
+
+  // Back in the list it is read, and it opens again without the server.
+  told = new Promise<void>((resolve) => { answer = resolve })
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(row).toBeVisible()
+  await expect(page.getByLabel('Unread', { exact: true })).toHaveCount(0)
+  await row.click()
+  await expect(heading).toBeVisible()
+  await expect(page.locator('[data-message]')).toHaveCount(30)
+  await expect(page.getByText('message 30', { exact: true })).toBeInViewport()
+  answer()
+
+  const headings = await page.evaluate(() => [...(window as unknown as { headings: Set<string> }).headings])
+  expect(headings).not.toContain('Post')
+})
+
 const mention = (who: typeof bob) => ({ id: who.id, username: who.username, acct: who.acct, url: who.url })
 const atHtml = (who: typeof bob) =>
   `<span class="h-card" translate="no"><a href="${who.url}" class="u-url mention">@<span>${who.username}</span></a></span>`

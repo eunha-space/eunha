@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react'
 import { restClient } from '../masto.ts'
 
 const POLL_MS = 60_000
+// Shown at once on coming back to the list, which would otherwise move down
+// for the row a moment later.
+let last: { token: string; count: number } | null = null
 
 /**
  * How many people have messages held as requests: those whose newest filtered
@@ -10,7 +13,7 @@ const POLL_MS = 60_000
  * a slow timer, as nothing filtered is streamed.
  */
 export function useMessageRequestCount(token: string): number {
-  const [snapshot, setSnapshot] = useState<{ token: string; count: number } | null>(null)
+  const [snapshot, setSnapshot] = useState(last)
 
   useEffect(() => {
     let cancelled = false
@@ -19,7 +22,8 @@ export function useMessageRequestCount(token: string): number {
         const requests = await restClient(token).v1.notifications.requests.list({ limit: 80 })
         if (cancelled) return
         const count = requests.filter((r) => r.lastStatus?.visibility === 'direct').length
-        setSnapshot({ token, count })
+        last = { token, count }
+        setSnapshot(last)
       } catch {
         // Asked again on the timer.
       }

@@ -10,7 +10,8 @@ import { PageHeader } from '@/components/page-header.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
 import { Handle } from '@/components/handle.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
-import { FeedSkeleton } from '@/components/skeletons.tsx'
+import { ChatLoading } from '@/components/skeletons.tsx'
+import { knowMessage } from '@/lib/open-chats.ts'
 import { t } from '@/i18n.tsx'
 import { errorMessage } from '@/lib/utils.ts'
 
@@ -49,6 +50,7 @@ export default function MessageWith() {
         const last = chat?.lastStatus
         if (chat && last) {
           if (chat.unread) markChatRead(token, chat.id).catch(() => {})
+          knowMessage(last, chat.accounts)
           navigate(`/@${last.account.acct}/${last.id}`, { replace: true })
         } else {
           setFresh(true)
@@ -77,7 +79,7 @@ export default function MessageWith() {
       ) : error ? (
         <p className="text-destructive text-sm">{error}</p>
       ) : !fresh || !account ? (
-        <FeedSkeleton count={2} />
+        <ChatLoading />
       ) : (
         <>
           <p className="text-muted-foreground py-8 text-center text-sm">
@@ -91,7 +93,10 @@ export default function MessageWith() {
             <MessageComposer
               token={token}
               to={account}
-              onPosted={(posted) => navigate(`/@${posted.account.acct}/${posted.id}`, { replace: true })}
+              onPosted={(posted) => {
+                knowMessage(posted, [account])
+                navigate(`/@${posted.account.acct}/${posted.id}`, { replace: true })
+              }}
             />
           </div>
         </>

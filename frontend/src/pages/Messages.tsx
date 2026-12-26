@@ -19,9 +19,10 @@ import { useConfirm } from '@/components/confirm.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { useChatChanges } from '@/lib/chat-changes.ts'
+import { fetchAhead, knowMessage } from '@/lib/open-chats.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
-import { excerpt } from '@/components/message-bubble.tsx'
+import { audienceKey, excerpt } from '@/components/message-bubble.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
@@ -54,10 +55,11 @@ function ConversationRow({
   const href = last ? `/@${last.account.acct}/${last.id}` : null
 
   const open = () => {
+    if (last) knowMessage(last, accounts)
     if (conversation.unread) {
-      markChatRead(token, conversation.id)
-        .then(() => onRead(conversation.id))
-        .catch(() => {})
+      // At once, so that the list has it as read on coming back to it.
+      onRead(conversation.id)
+      markChatRead(token, conversation.id).catch(() => {})
     }
   }
 
@@ -135,6 +137,7 @@ function ConversationRow({
       {href ? (
         <Link
           to={href}
+          onPointerDown={() => last && fetchAhead(audienceKey(last), last)}
           onClick={open}
           className="hover:bg-muted/50 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 no-underline"
         >

@@ -5,6 +5,7 @@ import { getToken } from '../auth.ts'
 import type { mastodon } from '../masto.ts'
 import { useStreamingSubscription } from '../hooks/use-streaming-subscription.ts'
 import { chatChanged } from '@/lib/chat-changes.ts'
+import { knowMessage } from '@/lib/open-chats.ts'
 
 const subscribeMessages = (client: mastodon.streaming.Client) => client.direct.subscribe()
 
@@ -23,7 +24,11 @@ export function MessagesStream() {
     if (chatChanged(conversation)) window.dispatchEvent(new Event(CONVERSATIONS_CHANGED))
   }, [])
   const onEvent = useCallback((event: mastodon.streaming.Event) => {
-    if (event.event === 'conversation') tell(event.payload)
+    if (event.event !== 'conversation') return
+    const { lastStatus, accounts } = event.payload
+    // Its notification may be what is pressed next.
+    if (lastStatus) knowMessage(lastStatus, accounts)
+    tell(event.payload)
   }, [tell])
   const onOpen = useCallback((again: boolean) => {
     if (again) tell(null)

@@ -177,6 +177,13 @@ down with a new message when it was at the newest one, and otherwise stays where
 the reader is. It marks the chat read once its window is in front and at the
 newest message. After a lost connection everything is fetched anew.
 
+A chat opened from the Messages list, or from a message that arrived during the
+visit, is drawn with its header and message box at once, as the list's row says
+whom it is with, and its messages appear together, already at the newest. They
+are asked for as the row is pressed. The last twenty chats are kept until the
+page is reloaded (*frontend/src/lib/open-chats.ts*): one opened again shows what
+it had, and what changed since is put in as it arrives.
+
 An open chat also follows `user`, for the `delete` and `status.update` of its
 messages, which is how reactions to them show as they are made. As upstream, an
 edit of a direct message is sent only to those who follow its author; to others

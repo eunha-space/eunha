@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 import { Skeleton } from '@/components/ui/skeleton.tsx'
+import { Spinner } from '@/components/ui/spinner.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { t } from '@/i18n.tsx'
 
@@ -58,6 +59,26 @@ export function FeedSkeleton({ count = 3 }: { count?: number }) {
           <StatusSkeleton key={i} />
         ))}
       </TimelineStack>
+    </Loading>
+  )
+}
+
+const SLOW_MS = 600
+
+/**
+ * A chat, between its header and its box. They are there from the start and
+ * the messages come a moment later, so their place is left empty: a
+ * placeholder would only flash by. One that is slow to come gets a spinner.
+ */
+export function ChatLoading() {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
+  return (
+    <Loading className="flex flex-1 items-center justify-center">
+      {slow && <Spinner role="presentation" aria-label={undefined} className="text-muted-foreground size-5" />}
     </Loading>
   )
 }

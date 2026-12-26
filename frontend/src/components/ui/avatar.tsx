@@ -23,15 +23,38 @@ function Avatar({
   )
 }
 
-function AvatarImage({ className, ...props }: AvatarPrimitive.Image.Props) {
+// Pictures that have loaded since the page was. Base UI loads each anew
+// wherever it is drawn, with the fallback in its place until then, so without
+// this every avatar on a page flashed its letter as the page opened.
+const loadedPictures = new Set<string>()
+
+function AvatarImage({ className, src, ...props }: React.ComponentProps<"img">) {
+  const [loadedBefore, setLoadedBefore] = React.useState(() => !!src && loadedPictures.has(src))
+  const classes = cn("aspect-square size-full rounded-full object-cover", className)
+  if (loadedBefore) {
+    return (
+      <img
+        data-slot="avatar-image"
+        decoding="sync"
+        className={classes}
+        {...props}
+        src={src}
+        onError={() => {
+          if (src) loadedPictures.delete(src)
+          setLoadedBefore(false)
+        }}
+      />
+    )
+  }
   return (
     <AvatarPrimitive.Image
       data-slot="avatar-image"
-      className={cn(
-        "aspect-square size-full rounded-full object-cover",
-        className
-      )}
+      className={classes}
       {...props}
+      src={src}
+      onLoadingStatusChange={(status) => {
+        if (status === "loaded" && src) loadedPictures.add(src)
+      }}
     />
   )
 }
@@ -44,7 +67,7 @@ function AvatarFallback({
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
       className={cn(
-        "flex size-full items-center justify-center rounded-full bg-muted text-sm text-muted-foreground group-data-[size=sm]/avatar:text-xs",
+        "flex size-full items-center justify-center rounded-full bg-muted text-sm text-muted-foreground group-has-data-[slot=avatar-image]/avatar:hidden group-data-[size=sm]/avatar:text-xs",
         className
       )}
       {...props}

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation, useNavigationType, useParams } from 'react-router-dom'
+import { MastoHttpError } from 'masto'
 import { toast } from 'sonner'
 import { UserPlus } from 'lucide-react'
 
@@ -22,28 +23,11 @@ import { Button } from '@/components/ui/button.tsx'
 import { audienceKey, excerpt, MessageList, readerId } from '@/components/message-bubble.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
-import { FeedSkeleton } from '@/components/skeletons.tsx'
+import { ChatLoading, FeedSkeleton } from '@/components/skeletons.tsx'
+import { accountIdsOf, aheadOf, byId, keepChat, keptChat, knownMessage, withNewest, type Chat } from '@/lib/open-chats.ts'
 import { replyRuns } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
-
-// The messages of a chat loaded so far, and the `maxId` of the page before.
-type Chat = { messages: mastodon.v1.Status[]; next: string | null }
-
-// Each message once, as the last of `messages` has it.
-const byId = (messages: mastodon.v1.Status[]) =>
-  [...new Map(messages.map((m) => [m.id, m])).values()]
-
-// `before` with the chat's newest page in it. The page says what is there from
-// its oldest message on, so one deleted since is gone; what was loaded further
-// back stays, unless more came meanwhile than a page holds, and there is a gap.
-function withNewest(before: Chat | null, page: Chat): Chat {
-  if (!before || !page.next) return page
-  const oldest = BigInt(page.next)
-  const older = before.messages.filter((m) => BigInt(m.id) < oldest)
-  const joined = older.length > 0 && before.messages.some((m) => BigInt(m.id) >= oldest)
-  return joined ? { messages: [...page.messages, ...older], next: before.next } : page
-}
 
 const subscribeUser = (client: mastodon.streaming.Client) => client.user.subscribe()
 
@@ -95,16 +79,30 @@ function participantNames(
 /** How long a thread waits for the posts missing from it. */
 const REFRESH_PATIENCE_MS = 120_000
 
+// Another post is another page, though the address has the same shape: it
+// starts from what is known of it rather than from what this one showed.
 export default function StatusThread() {
   const { id = '' } = useParams()
+  return <Thread key={id} id={id} />
+}
+
+function Thread({ id }: { id: string }) {
   const token = getToken()
   const navigationType = useNavigationType()
   const location = useLocation()
   const { openCompose } = useComposeModal()
 
-  const [status, setStatus] = useState<mastodon.v1.Status | null>(null)
-  const [context, setContext] = useState<mastodon.v1.Context | null>(null)
-  const [contextDone, setContextDone] = useState(false)
+  // A message opened from Messages is drawn as the chat it is in from the
+  // start, and with what was said in it if the chat was kept: with this
+  // message in it, as one without has others missing too, which would then
+  // come in among those on screen.
+  const [known] = useState(() => (token ? knownMessage(id) : undefined))
+  const [kept] = useState(() => known && keptChat(audienceKey(known.message)))
+  const whole = !!kept?.chat.messages.some((m) => m.id === id)
+
+  const [status, setStatus] = useState<mastodon.v1.Status | null>(known?.message ?? null)
+  const [context, setContext] = useState<mastodon.v1.Context | null>(kept?.context ?? null)
+  const [contextDone, setContextDone] = useState(whole)
   const [refresh, setRefresh] = useState<AsyncRefreshHeader | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Bumped whenever the view should land on the newest message: on first load
@@ -125,9 +123,13 @@ export default function StatusThread() {
         if (current()) setStatus(status)
       })
       .catch((e) => {
-        if (current()) setError(errorMessage(e))
+        if (!current()) return
+        // One drawn already goes from its chat; without an answer it stays.
+        if (known && e instanceof MastoHttpError && e.statusCode === 404) markDeleted(id)
+        setError(errorMessage(e))
       })
-    getStatusContextWithRefresh(id, token ?? undefined)
+    const ahead = mine === 1 && known ? aheadOf(audienceKey(known.message), id) : undefined
+    ;(ahead?.context ?? getStatusContextWithRefresh(id, token ?? undefined))
       .then(({ context, refresh }) => {
         if (!current()) return
         setContext(context)
@@ -137,16 +139,9 @@ export default function StatusThread() {
       .finally(() => {
         if (current()) setContextDone(true)
       })
-  }, [id, token])
+  }, [id, token, known])
 
-  useEffect(() => {
-    setStatus(null)
-    setContext(null)
-    setContextDone(false)
-    setRefresh(null)
-    setError(null)
-    load()
-  }, [load])
+  useEffect(load, [load])
 
   const opened = useRef(status)
   useEffect(() => {
@@ -192,55 +187,52 @@ export default function StatusThread() {
   // own in Messages, and are left out. Its posts that are not messages, such as
   // a public one answered in private, go above the chat.
   const direct = status?.visibility === 'direct'
-  const accountIds = direct
-    ? [...new Set([status.account.id, ...status.mentions.map((m) => m.id)])].join(',')
-    : null
-  const [chat, setChat] = useState<Chat | null>(null)
-  const [chatDone, setChatDone] = useState(false)
+  const accountIds = direct ? accountIdsOf(status).join(',') : null
+  const [chat, setChat] = useState<Chat | null>(kept?.chat ?? null)
+  const [chatDone, setChatDone] = useState(whole)
   // Sent from the box below: shown at once, before the server has filed it.
   const [sent, setSent] = useState<mastodon.v1.Status[]>([])
   // Goes up with each message sent or received, for the chat to be asked for
   // again.
   const [changes, setChanges] = useState(0)
-  const held = useRef(chat)
-  useEffect(() => {
-    held.current = chat
-  }, [chat])
+  // Whether the chat is loaded as far back as the message the address names.
+  const reached = useRef(!!kept && (!kept.chat.next || BigInt(kept.chat.next) <= BigInt(id)))
   // Land on the newest message once what is being asked for is in.
   const follow = useRef(false)
 
+  // Reading a chat changes it, which asks for it again while it is still on
+  // its way. The first answer is drawn all the same, rather than keeping the
+  // reader waiting for the last; only one older than what is drawn is not.
+  const asked = useRef({ accountIds, turn: 0, answered: 0 })
   useEffect(() => {
-    setChat(null)
-    setChatDone(false)
-    setSent([])
-  }, [id, token])
-
-  useEffect(() => {
+    const now = asked.current
+    now.accountIds = accountIds
     if (accountIds === null || !token) return
-    let cancelled = false
+    const turn = ++now.turn
+    const stale = () => now.accountIds !== accountIds || turn < now.answered
     const load = async () => {
-      let page = await getChatMessages(token, accountIds.split(','))
+      const ahead = turn === 1 && known ? aheadOf(audienceKey(known.message), id) : undefined
+      let page = await (ahead?.page ?? getChatMessages(token, accountIds.split(',')))
       const messages = [...page.items]
       // At first, as far back as the message the address names, within reason.
-      for (let i = 0; !held.current && i < 10 && page.next && BigInt(page.next) > BigInt(id); i++) {
+      for (let i = 0; !reached.current && i < 10 && page.next && BigInt(page.next) > BigInt(id); i++) {
         page = await getChatMessages(token, accountIds.split(','), page.next)
         messages.push(...page.items)
       }
-      if (cancelled) return
+      if (stale()) return
+      now.answered = turn
+      reached.current = true
       setChat((before) => withNewest(before, { messages, next: page.next }))
+      setChatDone(true)
+      if (turn !== now.turn) return
       if (follow.current) setPin((n) => n + 1)
       follow.current = false
     }
-    load()
+    load().catch(() => {
       // Without it, the thread the message is in is still shown.
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setChatDone(true)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [accountIds, id, token, changes])
+      if (!stale() && turn === now.turn) setChatDone(true)
+    })
+  }, [accountIds, id, token, changes, known])
 
   // A chat is between the people it is with, so with more of them it is another
   // one, which starts from nothing: a new message, to those here and whoever
@@ -303,18 +295,23 @@ export default function StatusThread() {
   const answering = messages.find((m) => m.id === answeringId)
 
   const ready = contextDone && (chatDone || !token)
-  useEffect(() => {
+  // Before the messages are painted, or the oldest would show for a moment.
+  useLayoutEffect(() => {
     if (!direct || !ready || pin === pinned.current) return
     pinned.current = pin
     // The observer, not a dependency on the messages, follows the thread as it
     // grows: rerunning this on every refetch would cut the pin short.
-    return pinToBottom()
+    const stop = pinToBottom()
+    return () => {
+      stop()
+      pinned.current = 0
+    }
   }, [direct, ready, pin])
 
   // The message the address names is ringed among newer ones: those there
   // when the chat opened, not those said since.
   const [ringed, setRinged] = useState(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (ready) setRinged(messages.at(-1)?.id !== id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, id])
@@ -325,6 +322,9 @@ export default function StatusThread() {
   // page stays where it is.
   const unread = useRef<string | null>(null)
   const chatPeople = direct && status ? audienceKey(status) : null
+  useEffect(() => {
+    if (ready && chatPeople !== null && chat?.messages.length) keepChat(chatPeople, { chat, context })
+  }, [ready, chatPeople, chat, context])
   const readSeen = useCallback(() => {
     if (!token || !unread.current || !seesNewest()) return
     markChatRead(token, unread.current).catch(() => {})
@@ -405,7 +405,14 @@ export default function StatusThread() {
 
   if (direct && status) {
     const others = audienceKey(status).split(',').filter(Boolean)
-    const names = participantNames(messages.length ? messages : [status], readerId())
+    // As the Messages list named them. Without it, the names of those who are
+    // only mentioned come with the messages, and none is shown until then
+    // rather than one that changes.
+    const names: [string, { name: string; emojis: EmojiList }][] = known?.people.length
+      ? known.people.map((a) => [a.id, { name: a.displayName || a.username, emojis: a.emojis }])
+      : ready || others.join() === status.account.id
+        ? participantNames(messages.length ? messages : [status], readerId())
+        : []
     return (
       <div className={cn('page-frame flex flex-col', token && latest && 'pb-(--tab-bar-height)')}>
         <TopBar compose={false} />
@@ -438,7 +445,7 @@ export default function StatusThread() {
         </PageHeader>
 
         {!ready ? (
-          <FeedSkeleton count={3} />
+          <ChatLoading />
         ) : (
           <>
             {posts.length > 0 && <TimelineStack>{posts.map((s) => render(s))}</TimelineStack>}
@@ -495,6 +502,10 @@ export default function StatusThread() {
     )
   }
 
+  // The rest of the thread may be in before the post itself, and be a chat's.
+  const undecided =
+    !status && !error && [...ancestors, ...(context?.descendants ?? [])].some((s) => s.visibility === 'direct')
+
   return (
     <div className="page-frame">
       <TopBar />
@@ -502,7 +513,7 @@ export default function StatusThread() {
       {error && <p className="text-destructive text-sm">{error}</p>}
 
       {!status && !error && <FeedSkeleton count={2} />}
-      {(status || !!context?.ancestors.length || !!context?.descendants.length) && (
+      {!undecided && (status || !!context?.ancestors.length || !!context?.descendants.length) && (
         <TimelineStack>
           {/* The posts above lead into the focused one, each joined to the
               next by a line between their avatars, as on X. */}

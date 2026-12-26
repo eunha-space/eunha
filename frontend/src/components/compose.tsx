@@ -48,6 +48,7 @@ import { countGraphemes, countPostCharacters } from '@/lib/post-length.ts'
 import { t } from '@/i18n.tsx'
 import { clearDraft, readDraft, saveDraft, type Draft } from '@/lib/drafts.ts'
 import { deleteDraft, putDraft, type SavedDraft } from '../eunha-api.ts'
+import { knowMessage } from '@/lib/open-chats.ts'
 import { addOwnPost } from '@/lib/own-posts.ts'
 import { NameAndHandle } from '@/components/handle.tsx'
 
@@ -652,7 +653,10 @@ export function Compose({
         onPosted(posted)
         // A message opens as its chat, where the answer will be.
         if (chat?.unread) markChatRead(token, chat.id).catch(() => {})
-        if (isMessage) navigate(path)
+        if (isMessage) {
+          knowMessage(posted, chat?.accounts)
+          navigate(path)
+        }
       }
     } catch (e) {
       failed(errorMessage(e))

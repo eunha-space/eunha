@@ -12,12 +12,18 @@ import { motionReduced } from '@/lib/motion.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
+// Pictures that have loaded since the page was: drawn again, one shows as it
+// arrives instead of fading in once more.
+const loadedPictures = new Set<string>()
+
 function ImageItem({ m, onOpen, disabled }: {
   m: mastodon.v1.MediaAttachment
   onOpen: (trigger: HTMLButtonElement) => void
   disabled: boolean
 }) {
-  const [loaded, setLoaded] = useState(false)
+  const picture = m.previewUrl || m.url || m.remoteUrl
+  const [loadedBefore] = useState(() => !!picture && loadedPictures.has(picture))
+  const [loaded, setLoaded] = useState(loadedBefore)
   // The blurhash stays under the image until it has faded in over it, so
   // the one blurs into the other; a transparent image then loses it.
   const [settled, setSettled] = useState(false)
@@ -43,8 +49,10 @@ function ImageItem({ m, onOpen, disabled }: {
         loading="lazy"
         onLoad={() => {
           setLoaded(true)
-          // No transition runs to end when motion is reduced.
-          if (motionReduced()) setSettled(true)
+          if (picture) loadedPictures.add(picture)
+          // No transition runs to end when motion is reduced, or when there
+          // was none to run.
+          if (loadedBefore || motionReduced()) setSettled(true)
         }}
         onTransitionEnd={() => setSettled(true)}
         className={cn(
