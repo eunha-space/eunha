@@ -93,6 +93,7 @@ import { useIsAccountHidden } from '@/lib/hidden-accounts.ts'
 import { knowPost } from '@/lib/known.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
 import { mutedMessage } from '@/lib/mute.ts'
+import { useOpenedWarning } from '@/lib/opened-warnings.ts'
 import { boostItemState, quoteItemState } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AccountLink } from '@/components/account-hover-card.tsx'
@@ -459,7 +460,7 @@ export function StatusCard({
   threadLine?: boolean | 'gap'
   // Beside its own media in the image viewer (`ViewerPost`), so without it.
   inViewer?: boolean
-  // Its content warning was opened where it was drawn before.
+  // Its content warning was opened on the page under the viewer.
   startExpanded?: boolean
   // The post after something was done to it here, for another card of it.
   onChange?: (status: mastodon.v1.Status) => void
@@ -469,20 +470,17 @@ export function StatusCard({
   const [status, setStatus] = useState(initial)
   const [menuOpen, setMenuOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  // A post with a content warning starts folded, unless the reader always
-  // expands them (Mastodon's `expandSpoilers`, which sets `hidden` false).
-  const { expandSpoilers, showStatsInFeed } = useReadingPreferences()
+  const { showStatsInFeed } = useReadingPreferences()
   // Mastodon's `withCounters`: a post in a feed shows its counts only while
   // `web.show_stats_in_feed` is on; the post's own page always does.
   const counted = detailed || showStatsInFeed
-  const [expanded, setExpanded] = useState(startExpanded || expandSpoilers || !initial.spoilerText)
+  const [expanded, setExpanded] = useOpenedWarning(
+    status,
+    // Folding the post under the viewer would close the viewer.
+    inViewer ? { opened: startExpanded } : undefined,
+  )
   // Shown by the reader's own press, which is when it is drawn in.
   const [revealed, setRevealed] = useState(false)
-  const [expandSpoilersBefore, setExpandSpoilersBefore] = useState(expandSpoilers)
-  if (expandSpoilersBefore !== expandSpoilers) {
-    setExpandSpoilersBefore(expandSpoilers)
-    setExpanded(expandSpoilers || !status.spoilerText)
-  }
   const avatar = useAnimatedImage(status.account.avatar, status.account.avatarStatic)
   const deleted = useIsDeleted(status.id)
   const authorHidden = useIsAccountHidden(status.account.id, boostedBy?.id)
@@ -555,8 +553,6 @@ export function StatusCard({
     // Its own change, come back from the page that `onChange` told.
     if (initial === latest.current) return
     setStatus(initial)
-    setExpanded(expandSpoilers || !initial.spoilerText)
-    // Only a new post resets this; a changed setting is handled above.
   }, [initial])
 
   // Its page, and its author's, start from it.
@@ -626,7 +622,6 @@ export function StatusCard({
         token,
       )
       setStatus(updated)
-      setExpanded(expandSpoilers || !updated.spoilerText)
       setEditing(false)
     } catch (e) {
       toast.error(errorMessage(e))
@@ -1112,7 +1107,7 @@ export function StatusCard({
                       type="button"
                       onClick={() => {
                         setRevealed(!expanded)
-                        setExpanded((e) => !e)
+                        setExpanded(!expanded)
                       }}
                       className="text-primary ml-2 text-xs font-medium underline"
                     >

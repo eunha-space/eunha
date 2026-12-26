@@ -89,6 +89,36 @@ test('signed out, Mastodon defaults fold warnings, hide sensitive media and hold
   await expect(page.getByRole('button', { name: /Sensitive content/ })).toBeVisible()
 })
 
+test('a content warning stays as it was left on the way to the post and back', async ({ page }) => {
+  await page.route('**/api/v2/instance', r => r.fulfill({ json: {
+    title: 'Example', domain: 'example.invalid', registrations: { enabled: false },
+  } }))
+  await page.route('**/api/v1/timelines/public**', r => r.fulfill({
+    json: new URL(r.request().url()).searchParams.has('max_id') ? [] : [post],
+  }))
+  await setup(page, null)
+  await page.goto('/local')
+  await expect(page.getByText('Film spoilers')).toBeVisible()
+  await expect(page.getByText('What happens next')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show more' }).click()
+  await expect(page.getByText('What happens next')).toBeVisible()
+
+  await page.locator('a[href="/@alice/10"]').first().click()
+  await expect(page).toHaveURL(/\/@alice\/10$/)
+  await expect(page.getByText('What happens next')).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/local$/)
+  await expect(page.getByText('What happens next')).toBeVisible()
+
+  // Folded again, it stays folded.
+  await page.getByRole('button', { name: 'Show less' }).click()
+  await expect(page.getByText('What happens next')).toHaveCount(0)
+  await page.goForward()
+  await expect(page).toHaveURL(/\/@alice\/10$/)
+  await expect(page.getByRole('button', { name: 'Show more' })).toBeVisible()
+  await expect(page.getByText('What happens next')).toHaveCount(0)
+})
+
 test('media that is not sensitive has no Hide button', async ({ page }) => {
   await setup(page, null, { sensitive: false, spoiler_text: '' })
   await expect(page.getByRole('button', { name: 'View image: A blue square' })).toBeEnabled()

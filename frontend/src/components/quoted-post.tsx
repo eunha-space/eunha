@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { stripQuoteFallback, truncateHtml } from '@/lib/content.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
+import { useOpenedWarning } from '@/lib/opened-warnings.ts'
 import { cn } from '@/lib/utils.ts'
 import { PostContent, TEXT_LIMIT } from '@/components/post-content.tsx'
 import { AnimateEmoji, DisplayName, EmojiHtml, EmojiText } from '@/components/emoji.tsx'
@@ -18,7 +19,6 @@ import { PreviewCard } from '@/components/preview-card.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { useOpenPage } from '@/hooks/use-open-page.ts'
-import { useReadingPreferences } from '../reading-preferences.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
 import { NameAndHandle } from '@/components/handle.tsx'
@@ -433,11 +433,10 @@ export function QuotedPost({
   const name = status.account.displayName || status.account.username
   const avatar = useAnimatedImage(status.account.avatar, status.account.avatarStatic)
   // A quoted post's content warning folds it as it would a post of its own.
-  const { expandSpoilers } = useReadingPreferences()
-  const [opened, setOpened] = useState<boolean | null>(null)
+  const [opened, setOpened] = useOpenedWarning(status)
   const [showDespiteFilter, setShowDespiteFilter] = useState(false)
   const filtered = filteredBy.length > 0 && !showDespiteFilter
-  const expanded = !filtered && (opened ?? (expandSpoilers || !status.spoilerText))
+  const expanded = !filtered && opened
   const threadPath = `/@${status.account.acct}/${status.id}`
 
   // Mastodon's status opens on a click anywhere that is not a control of its

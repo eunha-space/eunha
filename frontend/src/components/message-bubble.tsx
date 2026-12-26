@@ -8,7 +8,6 @@ import { getStatusSource, setFavourite, updateStatus } from '../api.ts'
 import { setReaction } from '../eunha-api.ts'
 import { getMeId } from '../me.ts'
 import { getActiveAccountId } from '../auth.ts'
-import { useReadingPreferences } from '../reading-preferences.ts'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { useLongPress } from '@/hooks/use-long-press.ts'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
@@ -34,6 +33,7 @@ import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
 import { localizeLinks, stripQuoteFallback } from '@/lib/content.ts'
 import { useIsDeleted } from '@/lib/deleted-posts.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
+import { useOpenedWarning } from '@/lib/opened-warnings.ts'
 import { LIKE, ownReaction } from '@/lib/own-reaction.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { PostContent } from '@/components/post-content.tsx'
@@ -124,8 +124,7 @@ export function MessageBubble({
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const [reporting, setReporting] = useState(false)
-  const { expandSpoilers } = useReadingPreferences()
-  const [expanded, setExpanded] = useState(expandSpoilers || !initial.spoilerText)
+  const [expanded, setExpanded] = useOpenedWarning(status)
   const [editing, setEditing] = useState(false)
   const [editText, setEditText] = useState('')
   const [editSpoiler, setEditSpoiler] = useState('')
@@ -231,7 +230,6 @@ export function MessageBubble({
         token,
       )
       setStatus(updated)
-      setExpanded(expandSpoilers || !updated.spoilerText)
       setEditing(false)
     } catch (e) {
       toast.error(errorMessage(e))
@@ -393,7 +391,7 @@ export function MessageBubble({
               </span>
               <button
                 type="button"
-                onClick={() => setExpanded((e) => !e)}
+                onClick={() => setExpanded(!expanded)}
                 className="ml-2 font-medium underline"
               >
                 {expanded ? t({ id: 'block_modal.show_less', defaultMessage: 'Show less' }) : t({ id: 'eunha.content_warning.show_more', defaultMessage: 'Show more' })}
