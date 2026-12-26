@@ -492,15 +492,35 @@ const timeLabel = (iso: string) =>
 // one name above and one avatar and time below, as chat windows draw them.
 const RUN_GAP_MS = 5 * 60_000
 
-/** A message in one line of plain text; one that is only media, by its description. */
+// What a message without words is: "Photo", "3 videos". Not its captions, which
+// describe a picture to someone who cannot see it and are not what was said.
+function mediaLabel(media: mastodon.v1.MediaAttachment[]): string {
+  const values = { count: media.length }
+  const type = media[0].type
+  switch (media.every((m) => m.type === type) ? type : 'mixed') {
+    case 'image':
+      return t({ id: 'eunha.messages.photos', defaultMessage: '{count, plural, one {Photo} other {# photos}}' }, values)
+    case 'gifv':
+      return t({ id: 'eunha.messages.gifs', defaultMessage: '{count, plural, one {GIF} other {# GIFs}}' }, values)
+    case 'video':
+      return t({ id: 'eunha.messages.videos', defaultMessage: '{count, plural, one {Video} other {# videos}}' }, values)
+    case 'audio':
+      return t({ id: 'eunha.messages.audio', defaultMessage: '{count, plural, one {Audio} other {# audio files}}' }, values)
+    default:
+      return t(
+        { id: 'eunha.scheduled.attachments', defaultMessage: '{count, plural, one {# attachment} other {# attachments}}' },
+        values,
+      )
+  }
+}
+
+/** A message in one line of plain text; one that is only media, by what it is. */
 export function excerpt(status: mastodon.v1.Status): string {
   const el = document.createElement('div')
   el.innerHTML = localizeLinks(messageContent(status), status.mentions)
   const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim()
   if (text || status.spoilerText) return text || status.spoilerText
-  const media = status.mediaAttachments[0]
-  if (!media) return ''
-  return media.description || t({ id: 'eunha.media_attachments.attachment', defaultMessage: 'Attachment' })
+  return status.mediaAttachments.length > 0 ? mediaLabel(status.mediaAttachments) : ''
 }
 
 /**

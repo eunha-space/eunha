@@ -436,10 +436,36 @@ test('a picture sent alone shows no handle', async ({ page }) => {
   await expect(message.locator('[data-bubble]')).toHaveCount(0)
   await expect(message).not.toContainText('@bob')
 
-  // Nor does its row in Messages, which says what the picture is.
+  // Nor does its row in Messages, which says that it is a picture. Its caption
+  // is not something said either.
   await page.goto('/messages')
-  await expect(page.getByText('a photo')).toBeVisible()
+  await expect(page.getByText('Photo', { exact: true })).toBeVisible()
+  await expect(page.getByText('a photo')).toHaveCount(0)
   await expect(page.getByText('@bob')).toHaveCount(0)
+})
+
+test('a message of only media is listed by what it is', async ({ page }) => {
+  await signedIn(page)
+  const chat = (id: string, media: object[]) => {
+    const who = account(id, `p${id}`, `Person ${id}`)
+    return {
+      id, unread: false, accounts: [who],
+      last_status: { ...status(id, '', 'direct', who), content: '', media_attachments: media },
+    }
+  }
+  const video = { ...photo, type: 'video' }
+  await page.route('**/api/eunha/v1/chats**', (r) =>
+    r.fulfill({ json: [
+      chat('11', [photo, { ...photo, id: '10' }]),
+      chat('12', [{ ...video, description: null }]),
+      chat('13', [photo, { ...video, id: '10' }]),
+    ] }),
+  )
+
+  await page.goto('/messages')
+  await expect(page.getByRole('link', { name: /Person 11.*2 photos/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Person 12.*Video/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Person 13.*2 attachments/ })).toBeVisible()
 })
 
 // A message of the reader's can be edited where it sits. The source keeps the
