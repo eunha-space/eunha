@@ -728,6 +728,36 @@ for (const [before, after] of [['private', 'public'], ['public', 'private']]) {
   })
 }
 
+test('a reply starts with the content warning of the post it answers', async ({ page }) => {
+  await signedIn(page, [{ ...privateStatus, visibility: 'public', spoiler_text: 'Plot details', sensitive: true }])
+  const sent = await sentPosts(page)
+  await page.goto('/')
+  const panel = page.locator('.compose-panel')
+  const warning = panel.getByRole('textbox', { name: 'Content warning' })
+  const reply = page.getByRole('button', { name: 'Reply' }).first()
+
+  // Nothing was written yet, so nothing is asked.
+  await reply.click()
+  await expect(warning).toHaveValue('Plot details')
+  await panel.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(panel).toBeHidden()
+  await expect(page.getByRole('alertdialog')).toBeHidden()
+
+  await reply.click()
+  await expect(warning).toHaveValue('Plot details')
+  await panel.getByRole('button', { name: 'Reply', exact: true }).click()
+  await expect.poll(() => sent).toMatchObject([{ spoiler_text: 'Plot details' }])
+
+  // It can be taken off.
+  await page.goto('/')
+  await reply.click()
+  await panel.getByRole('button', { name: 'Content warning', exact: true }).click()
+  await expect(warning).toBeHidden()
+  await panel.getByRole('button', { name: 'Reply', exact: true }).click()
+  await expect.poll(() => sent.length).toBe(2)
+  expect(sent[1]).not.toHaveProperty('spoiler_text')
+})
+
 test('cancelling a reply asks before its draft goes', async ({ page }) => {
   await signedIn(page, [privateStatus])
   await page.goto('/')

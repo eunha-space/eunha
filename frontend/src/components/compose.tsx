@@ -348,6 +348,12 @@ export function Compose({
     setText(seed)
     setCaret(seed.length)
     focusAt(seed.length)
+    // The post's content warning is the reply's too, to change or take off. A
+    // draft picked up again has it as it was left.
+    if (!restored) {
+      setWarning(replyTo.spoilerText)
+      setWarningOpen(!!replyTo.spoilerText)
+    }
     // Reseed only when the reply target changes, never on each keystroke.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replyTo?.id])
@@ -370,6 +376,10 @@ export function Compose({
     // Once, when the composer opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // The warning the composer starts with: that of the post answered or, with
+  // none there, of the one quoted. It is not something the member wrote.
+  const seedWarning = replyTo?.spoilerText || quoteOf?.spoilerText || ''
 
   // Mastodon's `quoteCompose` carries the quoted post's content warning over
   // to the quote, unless the draft has one of its own.
@@ -413,11 +423,9 @@ export function Compose({
     const seed = replyTo
       ? statusToTextMentions(replyTo, getMeId())
       : initialText
-    // A warning carried over from the quoted post is the seed, not a change.
-    const seedWarning = quoteOf?.spoilerText ?? ''
     const addressed = isMessage && (!!recipientQuery.trim() || recipients.map((a) => a.id).join() !== (messageTo ?? []).map((a) => a.id).join())
     onDraftChange?.(addressed || text !== seed || warning !== seedWarning || !!poll || attachments.length > 0 || uploading || busy)
-  }, [onDraftChange, saved, edited, text, warning, poll, attachments.length, uploading, busy, replyTo, messageTo, isMessage, recipients, recipientQuery, initialText, quoteOf?.spoilerText])
+  }, [onDraftChange, saved, edited, text, warning, poll, attachments.length, uploading, busy, replyTo, messageTo, isMessage, recipients, recipientQuery, initialText, seedWarning])
 
   // The draft as this browser keeps it. Only what was typed: an empty draft
   // with a warning turned on, or somebody in its To field, is quicker to make
@@ -429,7 +437,7 @@ export function Compose({
     const written = saved
       ? edited
       : (!!text.trim() && text !== seed) ||
-        (warned && warning !== (quoteOf?.spoilerText ?? '')) ||
+        (warned && warning !== seedWarning) ||
         !!poll?.options.some((option) => option.trim())
     if (!written) {
       clearDraft(draftKey)
@@ -443,11 +451,12 @@ export function Compose({
       poll,
       scheduledAt: scheduledAt || undefined,
     })
-  }, [draftKey, saved, edited, text, warningOpen, warned, warning, visibility, isMessage, recipients, poll, scheduledAt, replyTo, initialText, quoteOf?.spoilerText])
+  }, [draftKey, saved, edited, text, warningOpen, warned, warning, visibility, isMessage, recipients, poll, scheduledAt, replyTo, initialText, seedWarning])
 
-  // The quoted post's warning goes with the quote, unless it was changed.
+  // The quoted post's warning goes with the quote, unless it was changed or
+  // is the answered post's as well.
   const cancelQuote = () => {
-    if (quoteOf?.spoilerText && warning === quoteOf.spoilerText) {
+    if (quoteOf?.spoilerText && warning === quoteOf.spoilerText && !replyTo?.spoilerText) {
       setWarning('')
       setWarningOpen(false)
     }
