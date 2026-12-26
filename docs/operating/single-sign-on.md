@@ -169,6 +169,14 @@ username is taken from exactly: letters and digits joined by hyphens or
 underscores, up to 63 characters. A name that is taken, or one Eunha cannot
 use, makes no account rather than another name.
 
+A deleted account doesn't keep its name from the next person the provider
+gives it to, or its address from someone who comes back with it. When someone
+with no account here signs in, a deleted account with their username is
+renamed to `deleted_<id>`, and one with their verified address gives it up
+(`oidc-username-claim-releases-deleted` in `divergences.toml`). That is once
+its deletion is done: a suspended account keeps both for the 30 days it can
+be brought back, unless it is deleted before.
+
 At every later sign-in an account whose username differs from the claim is
 renamed to it, when the new name is free. Its actor id is numeric, so only
 the handle changes: the username and profile URL, then an `Update` to the

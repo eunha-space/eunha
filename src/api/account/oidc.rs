@@ -757,6 +757,60 @@ async fn username_taken(state: &AppState, username: &str) -> Result<bool, Failur
     })
 }
 
+/// Takes the username, and an address the provider verified, back from
+/// accounts whose deletion is done. Mastodon keeps both reserved for good;
+/// with a `username_claim` the provider says whose they are, and it can give a
+/// deleted account's name to someone new. The old record stays, under
+/// `deleted_<id>`: its key signs the `Delete` still going out, and its reports
+/// and strikes are kept. An account with a deletion request keeps both: it is
+/// suspended and can still be brought back, or its data is still being
+/// deleted. So does the username of one whose actor id is made of it, not
+/// numeric, which a new account must not be taken for.
+async fn release_deleted(
+    state: &AppState,
+    username: &str,
+    verified_email: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    let mut tx = state.db.begin().await?;
+    sqlx::query(
+        "UPDATE accounts a
+         SET username = 'deleted_' || a.id,
+             url = 'https://' || $2 || '/@deleted_' || a.id,
+             updated_at = now()
+         WHERE replace(lower(a.username), '-', '_') = replace(lower($1), '-', '_')
+           AND a.domain IS NULL AND a.id <> -99 AND a.id_scheme = $3
+           AND (a.suspended_at IS NOT NULL OR a.requested_deletion_at IS NOT NULL)
+           AND NOT EXISTS (SELECT 1 FROM account_deletion_requests r WHERE r.account_id = a.id)",
+    )
+    .bind(username)
+    .bind(state.instance.web_domain())
+    .bind(crate::federation::tag::NUMERIC_AP_ID)
+    .execute(&mut *tx)
+    .await?;
+    if let Some(email) = verified_email {
+        let released: Vec<i64> = sqlx::query_scalar(
+            "UPDATE users u
+             SET email = 'deleted-' || a.id || '@deleted.invalid', unconfirmed_email = NULL,
+                 updated_at = now()
+             FROM accounts a
+             WHERE a.id = u.account_id AND lower(u.email) = lower($1)
+               AND a.domain IS NULL AND u.disabled
+               AND (a.suspended_at IS NOT NULL OR a.requested_deletion_at IS NOT NULL)
+               AND NOT EXISTS (SELECT 1 FROM account_deletion_requests r WHERE r.account_id = a.id)
+             RETURNING a.id",
+        )
+        .bind(email)
+        .fetch_all(&mut *tx)
+        .await?;
+        // The block its suspension put on the address.
+        sqlx::query("DELETE FROM canonical_email_blocks WHERE reference_account_id = ANY($1)")
+            .bind(&released)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await
+}
+
 /// `create_for_auth`: a new account for the identity, linked to it.
 async fn create_for_oidc(
     state: &AppState,
@@ -765,6 +819,18 @@ async fn create_for_oidc(
 ) -> Result<i64, Failure> {
     if !state.growth_limits.registrations() {
         return Err(Failure::OverAllowance);
+    }
+    if let Some(username) = identity.username.as_deref() {
+        let verified_email = identity
+            .email
+            .as_deref()
+            .filter(|_| identity.email_verified);
+        release_deleted(state, username, verified_email)
+            .await
+            .map_err(|error| {
+                tracing::error!(%error, "could not release a deleted account's username");
+                Failure::Server
+            })?;
     }
     let username = match identity.username.as_deref() {
         // The provider's username, exactly, or no account.

@@ -3439,6 +3439,32 @@ since = "5.0.0"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "oidc-username-claim-releases-deleted"
+kind = "behaviour"
+summary = "With username_claim, a new account can take the username and address of one whose deletion is done"
+mastodon = """
+Keeps the username of a deleted account reserved for good, and the address \
+too when a moderator deleted it (`DeleteAccountService`'s \
+`reserve_username` and `reserve_email`)."""
+eunha = """
+Does the same, unless `[instance.oidc] username_claim` is set. Then, when \
+the provider signs in someone with no account here, a deleted account with \
+their username is renamed to `deleted_<id>`, and one with their verified \
+address gives it up. Only once its deletion is done: an account with a \
+deletion request, one suspended in the last 30 days say, keeps both, and one \
+whose actor id is not numeric keeps its username."""
+why = """
+The provider says whose a username is, and can give a deleted member's to \
+someone new: Naru (naru.pub) frees a login when its account is deleted. \
+Reserved here, it would keep its next owner, or the same person come back, \
+from ever having an account. The record stays for the key that signs its \
+`Delete` and for its moderation history. Other servers know the two by \
+their actor ids, which are numeric and never reused."""
+evidence = "tests/integration/surfaces/single_sign_on.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "oidc-discovery-and-pkce-always"
 kind = "behaviour"
 summary = "OpenID Connect always discovers the provider and uses PKCE, and does not take the avatar"

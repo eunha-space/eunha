@@ -389,6 +389,114 @@ async fn test_signing_in_makes_links_and_renames_an_account() {
     assert_eq!(made, 0);
 }
 
+/// A provider that frees the name of an account it deletes can give it to a
+/// new one: the account deleted here gives up its name and address, once its
+/// deletion is done.
+#[tokio::test]
+async fn test_a_deleted_account_gives_up_its_username_and_address() {
+    let provider = spawn_provider().await;
+    let ctx = context("oidc-reused", &provider, false).await;
+    crate::helpers::make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    let claims = |sub: &str| {
+        serde_json::json!({
+            "sub": sub,
+            "preferred_username": "my-site",
+            "email": "me@example.com",
+            "email_verified": true,
+        })
+    };
+    let account_of = async |sub: &str| -> Option<i64> {
+        sqlx::query_scalar(
+            "SELECT u.account_id FROM identities i JOIN users u ON u.id = i.user_id
+             WHERE i.uid = $1",
+        )
+        .bind(sub)
+        .fetch_optional(&ctx.db)
+        .await
+        .unwrap()
+    };
+
+    let first = sign_in(&ctx, &provider, claims("first")).await;
+    assert_eq!(first.status(), StatusCode::FOUND);
+    let old = account_of("first").await.unwrap();
+
+    // A live account keeps its name, and so does one only suspended.
+    let live = sign_in(&ctx, &provider, claims("second")).await;
+    assert_eq!(live.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let suspended = ctx
+        .api
+        .post_json(
+            &format!("/api/v1/admin/accounts/{old}/action"),
+            Some(&ctx.alice_token),
+            &serde_json::json!({ "type": "suspend" }),
+        )
+        .await;
+    assert_eq!(suspended.status(), StatusCode::OK);
+    let held = sign_in(&ctx, &provider, claims("second")).await;
+    assert_eq!(held.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    let deleted = ctx
+        .api
+        .http
+        .delete(ctx.api.url(&format!("/api/v1/admin/accounts/{old}")))
+        .header("host", &ctx.api.host)
+        .bearer_auth(&ctx.alice_token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(deleted.status(), StatusCode::OK);
+
+    let second = sign_in(&ctx, &provider, claims("second")).await;
+    assert_eq!(second.status(), StatusCode::FOUND);
+    let new = account_of("second").await.unwrap();
+    assert_ne!(new, old);
+    let names: Vec<(i64, String, String, bool)> = sqlx::query_as(
+        "SELECT a.id, a.username, u.email, a.suspended_at IS NOT NULL
+         FROM accounts a JOIN users u ON u.account_id = a.id
+         WHERE a.id = ANY($1) ORDER BY a.id = $2",
+    )
+    .bind(vec![old, new])
+    .bind(new)
+    .fetch_all(&ctx.db)
+    .await
+    .unwrap();
+    assert_eq!(
+        names,
+        [
+            (
+                old,
+                format!("deleted_{old}"),
+                format!("deleted-{old}@deleted.invalid"),
+                true
+            ),
+            (new, "my-site".into(), "me@example.com".into(), false),
+        ]
+    );
+    let blocks: i64 = sqlx::query_scalar("SELECT count(*) FROM canonical_email_blocks")
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(blocks, 0);
+    // The deleted account's identity is still refused.
+    let first_again = sign_in(&ctx, &provider, claims("first")).await;
+    assert_ne!(first_again.status(), StatusCode::FOUND);
+
+    // One its owner deleted keeps only the name reserved, and gives it up too.
+    sqlx::query("UPDATE accounts SET requested_deletion_at = now() WHERE id = $1")
+        .bind(new)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM users WHERE account_id = $1")
+        .bind(new)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    let third = sign_in(&ctx, &provider, claims("third")).await;
+    assert_eq!(third.status(), StatusCode::FOUND);
+    assert_ne!(account_of("third").await.unwrap(), new);
+}
+
 /// The user an identity is linked to.
 async fn linked_user(ctx: &TestContext, uid: &str) -> Option<i64> {
     sqlx::query_scalar(
