@@ -508,10 +508,11 @@ function ProfileEditModal({
     setFields((cur) => cur.filter((f) => f.id !== id))
 
   const asRows = (rows: EditField[]) => JSON.stringify(rows.map(({ name, value }) => [name, value]))
+  const fieldsChanged = asRows(fields) !== asRows(initialFields.slice(0, FIELD_MAX))
   const changed =
     displayName !== initialDisplayName ||
     note !== initialNote ||
-    asRows(fields) !== asRows(initialFields.slice(0, FIELD_MAX)) ||
+    fieldsChanged ||
     avatarChange !== null ||
     headerChange !== null
   // The close button, the page behind and Escape alike: straight away when
@@ -534,15 +535,20 @@ function ProfileEditModal({
       if (files.avatar || files.header) await updateAccountImages(token, files)
       if (avatarChange === 'remove') await deleteProfileAvatar(token)
       if (headerChange === 'remove') await deleteProfileHeader(token)
-      // Drop rows that are blank on both sides, mirroring Mastodon. Send at
-      // least one blank row so the server clears fields when all were removed.
+      // Only fields the member changed are sent, since what is sent replaces
+      // them all: one added elsewhere meanwhile, as a sign-in provider adds
+      // the link to its page, would go. Drop rows that are blank on both
+      // sides, mirroring Mastodon. Send at least one blank row so the server
+      // clears fields when all were removed.
       const cleaned = fields
         .map((f) => ({ name: f.name.trim(), value: f.value.trim() }))
         .filter((f) => f.name !== '' || f.value !== '')
       const updated = await updateAccountProfile(token, {
         displayName,
         note,
-        fieldsAttributes: cleaned.length > 0 ? cleaned : [{ name: '', value: '' }],
+        ...(fieldsChanged && {
+          fieldsAttributes: cleaned.length > 0 ? cleaned : [{ name: '', value: '' }],
+        }),
       })
       onSaved(updated)
     } catch (e) {
@@ -1464,6 +1470,23 @@ function ProfilePage() {
   const [sourceDisplayName, setSourceDisplayName] = useState('')
   const [sourceFields, setSourceFields] = useState<EditField[]>([])
   const [editingProfile, setEditingProfile] = useState(false)
+  const takeSource = (me: mastodon.v1.AccountCredentials) => {
+    setSourceNote(me.source?.note ?? '')
+    setSourceDisplayName(me.displayName ?? '')
+    setSourceFields((me.source?.fields ?? []).map((f) => ({ name: f.name, value: f.value })))
+  }
+  // The dialog opens on the profile as it is now, which may have changed since
+  // the page loaded, or as it was then if the server does not answer.
+  const editProfile = async () => {
+    if (!token || editingProfile) return
+    try {
+      takeSource(await getCurrentAccount(token))
+      setSourceIn(true)
+    } catch {
+      // What the page loaded with.
+    }
+    setEditingProfile(true)
+  }
   const [error, setError] = useState<string | null>(null)
   const [relationshipBusy, setRelationshipBusy] = useState(false)
   // Only the follow button spins; the other relationship actions are in a menu.
@@ -1571,14 +1594,7 @@ function ProfilePage() {
         .then((me) => {
           setSelfId(me.id)
           setFollowRequests(me.source?.followRequestsCount ?? 0)
-          setSourceNote(me.source?.note ?? '')
-          setSourceDisplayName(me.displayName ?? '')
-          setSourceFields(
-            (me.source?.fields ?? []).map((f) => ({
-              name: f.name,
-              value: f.value,
-            })),
-          )
+          takeSource(me)
           setSourceIn(true)
         })
         .catch(() => {})
@@ -1775,14 +1791,7 @@ function ProfilePage() {
           }
         : updated,
     )
-    setSourceNote(updated.source?.note ?? '')
-    setSourceDisplayName(updated.displayName ?? '')
-    setSourceFields(
-      (updated.source?.fields ?? []).map((f) => ({
-        name: f.name,
-        value: f.value,
-      })),
-    )
+    takeSource(updated)
     setEditingProfile(false)
     if (token) void loadMe(token, true)
   }
@@ -1961,7 +1970,7 @@ function ProfilePage() {
               <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                 {isSelf && (
                   <>
-                    <Button size="sm" variant="outline" onClick={() => setEditingProfile(true)}>
+                    <Button size="sm" variant="outline" onClick={() => void editProfile()}>
                       <Pencil /> {t({ id: 'account.edit_profile', defaultMessage: 'Edit profile' })}
                     </Button>
                     {/* An icon, so that it fits beside "Edit profile" on a

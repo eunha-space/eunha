@@ -837,6 +837,60 @@ test('the header and avatar are changed in the edit profile dialog', async ({ pa
   await expect(page.locator('.page-frame img[src$="/header.svg"]')).toHaveCount(0)
 })
 
+// What is sent replaces every field, so a list from before the provider added
+// its link would take the link away.
+test('editing a profile keeps a field added since the page loaded', async ({ page }) => {
+  const link = { name: 'Home', value: 'https://alice.example', verified_at: null }
+  const me = {
+    ...account,
+    id: '1',
+    username: 'alice',
+    acct: 'alice',
+    display_name: 'Alice',
+    source: { note: '', fields: [] as (typeof link)[], privacy: 'public', sensitive: false, language: null },
+  }
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: me }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) => route.fulfill({ json: me }))
+  await page.route('**/api/v1/accounts/relationships**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/1/statuses**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/featured_tags**', (route) => route.fulfill({ json: [] }))
+  const sent: string[] = []
+  await page.route('**/api/v1/accounts/update_credentials', (route) => {
+    sent.push(route.request().postDataBuffer()?.toString('utf8') ?? '')
+    return route.fulfill({ json: me })
+  })
+
+  await page.goto('/@alice')
+  const edit = page.getByRole('button', { name: 'Edit profile' })
+  await expect(edit).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  me.source.fields = [link]
+
+  const dialog = page.getByRole('dialog', { name: 'Edit profile' })
+  await edit.click()
+  const value = dialog.getByPlaceholder('Content')
+  await expect(value).toHaveValue(link.value)
+  await dialog.getByPlaceholder('Your name').fill('Alice B')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toBeHidden()
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).toContain('Alice B')
+  expect(sent[0]).not.toContain('fields_attributes')
+
+  // One the member changes is sent.
+  await edit.click()
+  await value.fill('https://alicia.example')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toBeHidden()
+  expect(sent).toHaveLength(2)
+  expect(sent[1]).toContain('fields_attributes')
+  expect(sent[1]).toContain('alicia.example')
+})
+
 // Beside four buttons on a phone, the name and handle used to get a column a
 // few letters wide, and a remote handle broke mid-word over two or three
 // lines; wrapped under the name, the buttons took a row of their own. They
