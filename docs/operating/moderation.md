@@ -582,14 +582,19 @@ For a local account:
  -  `PUT …/profile_link`, an Eunha addition, puts a link among the user's
     profile fields; see
     [Single sign-on](single-sign-on.md#a-link-to-the-provider).
+ -  `DELETE /api/v1/admin/accounts/:id` deletes a suspended account's data and,
+    as Mastodon does, keeps its username and address reserved. With
+    `release=true`, an Eunha addition, both are given up once that is done. It
+    needs `delete_user_data`; see
+    [Single sign-on](single-sign-on.md#when-a-member-leaves-the-provider).
  -  `PUT …/username`, an Eunha addition, renames the account (`username`),
     or with `dry_run` only checks that it could be renamed; see
     [Single sign-on](single-sign-on.md#renaming-from-the-admin-api).
 
-All but the role change, the translation grant, the profile link and the rename
-need `manage_user_access`; those last three need `manage_users`. All but
-confirming and the translation grant need the moderator to outrank the user.
-Each but the translation grant is logged.
+All but the role change, the translation grant, the profile link, the rename and
+the deletion need `manage_user_access`; the grant, the link and the rename need
+`manage_users`. All but confirming and the translation grant need the moderator
+to outrank the user. Each but the translation grant is logged.
 
 
 Changes from earlier versions

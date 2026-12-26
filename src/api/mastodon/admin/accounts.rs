@@ -782,12 +782,20 @@ pub async fn unsuspend_account(
 
 // ── DELETE /api/v1/admin/accounts/:id ────────────────────────────────────
 
+#[derive(Debug, Deserialize)]
+pub struct DeleteAccountForm {
+    pub release: Option<FlexBool>,
+}
+
 /// `Admin::AccountDeletionWorker`: purge the data of an account a moderator has
-/// already suspended, keeping both the account and user records.
+/// already suspended, keeping both the account and user records. With
+/// `release`, an Eunha addition, the username and address are then given up
+/// ([`crate::delete_account::release`]), also for one deleted before.
 pub async fn delete_admin_account(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
     Path(id): Path<i64>,
+    Params(form): Params<DeleteAccountForm>,
 ) -> AppResult<Json<serde_json::Value>> {
     require_scope(&auth, true)?;
     let s = subject(&state, &auth, id).await?;
@@ -798,18 +806,24 @@ pub async fn delete_admin_account(
     .fetch_one(&state.db)
     .await?;
     // `AccountPolicy#destroy?`: `suspended_temporarily?` and `delete_user_data`.
+    let release = form.release.is_some_and(|release| release.0);
     authorize(
-        s.account.suspended_at.is_some() && has_request && s.acting.can(&[flag::DELETE_USER_DATA]),
+        s.account.suspended_at.is_some()
+            && (has_request || (release && s.account.is_local()))
+            && s.acting.can(&[flag::DELETE_USER_DATA]),
     )?;
     // `Admin::AccountDeletionWorker`.
-    if crate::feed::sync_fanout() {
-        crate::delete_account::admin_delete(&state, id).await?;
+    let worker = crate::delete_account::AdminAccountDeletionWorker {
+        account_id: id,
+        release,
+    };
+    if !has_request {
+        // Deleted already: only what it kept is left.
+        crate::delete_account::release(&state, id).await?;
+    } else if crate::feed::sync_fanout() {
+        crate::jobs::Job::perform(worker, &state).await?;
     } else {
-        crate::jobs::push(
-            &state,
-            crate::delete_account::AdminAccountDeletionWorker { account_id: id },
-        )
-        .await;
+        crate::jobs::push(&state, worker).await;
     }
     // Logged since Mastodon 4.7.3 (#40572), as "deleted account data for".
     action_log::log(&state.db, auth.account_id, "destroy", &s.account_target()).await?;

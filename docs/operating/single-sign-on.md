@@ -205,6 +205,21 @@ Mastodon's admin API renames nothing (`admin-account-renames` in
 `divergences.toml`).
 
 
+When a member leaves the provider
+---------------------------------
+
+A provider whose member deletes their account there can have the one here
+deleted too: suspend it, then `DELETE /api/v1/admin/accounts/:id` with
+`release=true`, by a moderator with `delete_user_data`. Once its data is gone
+the account is renamed to `deleted_<id>`, and its user record goes with the
+address, the sign-in and the block on the address. The account record stays for
+its key, which signs the `Delete` other servers get, and for its reports and
+strikes. An account whose actor id is not numeric keeps its username.
+
+The same request gives up what an account deleted earlier without `release`
+still keeps, so it can be repeated.
+
+
 A link to the provider
 ----------------------
 

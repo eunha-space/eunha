@@ -772,21 +772,18 @@ async fn release_deleted(
     verified_email: Option<&str>,
 ) -> Result<(), sqlx::Error> {
     let mut tx = state.db.begin().await?;
-    sqlx::query(
-        "UPDATE accounts a
-         SET username = 'deleted_' || a.id,
-             url = 'https://' || $2 || '/@deleted_' || a.id,
-             updated_at = now()
+    let named: Vec<i64> = sqlx::query_scalar(
+        "SELECT a.id FROM accounts a
          WHERE replace(lower(a.username), '-', '_') = replace(lower($1), '-', '_')
-           AND a.domain IS NULL AND a.id <> -99 AND a.id_scheme = $3
+           AND a.domain IS NULL AND a.id <> -99
            AND (a.suspended_at IS NOT NULL OR a.requested_deletion_at IS NOT NULL)
-           AND NOT EXISTS (SELECT 1 FROM account_deletion_requests r WHERE r.account_id = a.id)",
+           AND NOT EXISTS (SELECT 1 FROM account_deletion_requests r WHERE r.account_id = a.id)
+         FOR UPDATE OF a",
     )
     .bind(username)
-    .bind(state.instance.web_domain())
-    .bind(crate::federation::tag::NUMERIC_AP_ID)
-    .execute(&mut *tx)
+    .fetch_all(&mut *tx)
     .await?;
+    crate::delete_account::free_usernames(&mut tx, state.instance.web_domain(), &named).await?;
     if let Some(email) = verified_email {
         let released: Vec<i64> = sqlx::query_scalar(
             "UPDATE users u

@@ -497,6 +497,95 @@ async fn test_a_deleted_account_gives_up_its_username_and_address() {
     assert_ne!(account_of("third").await.unwrap(), new);
 }
 
+/// `DELETE /api/v1/admin/accounts/:id` with `release` keeps neither the
+/// username nor the address, and gives up what an earlier deletion kept.
+#[tokio::test]
+async fn test_a_deletion_with_release_keeps_no_username_or_address() {
+    let provider = spawn_provider().await;
+    let ctx = context("oidc-release", &provider, false).await;
+    crate::helpers::make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    let delete = async |id: i64, query: &str| {
+        ctx.api
+            .http
+            .delete(ctx.api.url(&format!("/api/v1/admin/accounts/{id}{query}")))
+            .header("host", &ctx.api.host)
+            .bearer_auth(&ctx.alice_token)
+            .send()
+            .await
+            .unwrap()
+            .status()
+    };
+    // The username, whether there is a user record, and the blocks on addresses.
+    let kept = async |id: i64| -> (String, bool, i64) {
+        sqlx::query_as(
+            "SELECT username, EXISTS (SELECT 1 FROM users WHERE account_id = a.id),
+                    (SELECT count(*) FROM canonical_email_blocks WHERE reference_account_id = a.id)
+             FROM accounts a WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap()
+    };
+    let mut ids = vec![];
+    for name in ["leaver", "earlier"] {
+        let claims = serde_json::json!({
+            "sub": name,
+            "preferred_username": name,
+            "email": format!("{name}@example.com"),
+            "email_verified": true,
+        });
+        let signed_in = sign_in(&ctx, &provider, claims).await;
+        assert_eq!(signed_in.status(), StatusCode::FOUND);
+        let user = linked_user(&ctx, name).await.unwrap();
+        let id: i64 = sqlx::query_scalar("SELECT account_id FROM users WHERE id = $1")
+            .bind(user)
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap();
+        // Not suspended: refused, and nothing is given up.
+        assert_eq!(delete(id, "?release=true").await, StatusCode::FORBIDDEN);
+        assert_eq!(kept(id).await, (name.into(), true, 0));
+        let suspended = ctx
+            .api
+            .post_json(
+                &format!("/api/v1/admin/accounts/{id}/action"),
+                Some(&ctx.alice_token),
+                &serde_json::json!({ "type": "suspend" }),
+            )
+            .await;
+        assert_eq!(suspended.status(), StatusCode::OK);
+        ids.push(id);
+    }
+    let [leaver, earlier] = ids[..] else {
+        unreachable!()
+    };
+
+    assert_eq!(delete(leaver, "?release=true").await, StatusCode::OK);
+    assert_eq!(kept(leaver).await, (format!("deleted_{leaver}"), false, 0));
+    // Asked again, as when the answer was lost.
+    assert_eq!(delete(leaver, "?release=true").await, StatusCode::OK);
+
+    // Without it both stay, until they are asked for.
+    assert_eq!(delete(earlier, "").await, StatusCode::OK);
+    assert_eq!(kept(earlier).await, ("earlier".into(), true, 1));
+    assert_eq!(delete(earlier, "").await, StatusCode::FORBIDDEN);
+    // Still found by the username it keeps.
+    let found = ctx
+        .api
+        .get(
+            "/api/v1/accounts/lookup?acct=earlier",
+            Some(&ctx.alice_token),
+        )
+        .await;
+    assert_eq!(found.status(), StatusCode::OK);
+    assert_eq!(delete(earlier, "?release=true").await, StatusCode::OK);
+    assert_eq!(
+        kept(earlier).await,
+        (format!("deleted_{earlier}"), false, 0)
+    );
+}
+
 /// The user an identity is linked to.
 async fn linked_user(ctx: &TestContext, uid: &str) -> Option<i64> {
     sqlx::query_scalar(

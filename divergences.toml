@@ -4622,6 +4622,26 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "admin-delete-release"
+kind = "addition"
+summary = "The admin API can delete an account without keeping its username and address"
+mastodon = """
+`DELETE /api/v1/admin/accounts/:id` keeps both for good, and refuses an \
+account it has deleted."""
+eunha = """
+Does the same, unless the request has `release=true`. Then, once the data is \
+gone, the account is renamed to `deleted_<id>` and its user record is \
+deleted, with the address and the block on it. For an account already \
+deleted, that alone is done."""
+why = """
+A sign-on provider (Naru) deletes the account of a member who deleted theirs \
+there. They asked to be forgotten, so their address should not stay, and the \
+provider can give the username to someone else."""
+evidence = "tests/integration/surfaces/single_sign_on.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "more-profile-fields"
 kind = "behaviour"
 summary = "A profile can have ten fields"

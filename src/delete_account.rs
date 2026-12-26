@@ -14,6 +14,9 @@
 //! | admin reject (pending user)  | no               | no            |
 //! | inbound `Delete(actor)`      | no               | (remote)      |
 //!
+//! An admin delete can also ask for both to be given up once it is done
+//! ([`release`]).
+//!
 //! Two deliberate departures from Mastodon, both noted at their call sites:
 //!
 //! * Invite lineage is snapshotted into `eunha.invite_lineage` before the user
@@ -355,6 +358,9 @@ impl crate::jobs::Job for AccountDeletionWorker {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct AdminAccountDeletionWorker {
     pub account_id: i64,
+    /// Then [`release`] what the deleted account keeps reserved.
+    #[serde(default)]
+    pub release: bool,
 }
 
 impl crate::jobs::Job for AdminAccountDeletionWorker {
@@ -366,8 +372,71 @@ impl crate::jobs::Job for AdminAccountDeletionWorker {
         ));
 
     async fn perform(self, state: &AppState) -> Result<()> {
-        admin_delete(state, self.account_id).await
+        admin_delete(state, self.account_id).await?;
+        if self.release {
+            release(state, self.account_id).await?;
+        }
+        Ok(())
     }
+}
+
+/// eunha-specific: gives up what a deleted account keeps reserved, for one
+/// whose person is gone from the sign-on provider too: its username, and its
+/// user record with the address. Nothing for an account that is not deleted,
+/// or whose deletion is not done. The account record stays, under
+/// `deleted_<id>`: its key signs the `Delete` still going out, and its
+/// reports and strikes are kept.
+pub async fn release(state: &AppState, account_id: i64) -> Result<()> {
+    let mut tx = state.db.begin().await?;
+    let deleted: Option<i64> = sqlx::query_scalar(
+        "SELECT a.id FROM accounts a
+         WHERE a.id = $1 AND a.domain IS NULL AND a.id <> -99
+           AND (a.suspended_at IS NOT NULL OR a.requested_deletion_at IS NOT NULL)
+           AND NOT EXISTS (SELECT 1 FROM account_deletion_requests r WHERE r.account_id = a.id)
+         FOR UPDATE OF a",
+    )
+    .bind(account_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    if deleted.is_none() {
+        return Ok(());
+    }
+    free_usernames(&mut tx, state.instance.web_domain(), &[account_id]).await?;
+    // The block its suspension put on the address.
+    sqlx::query("DELETE FROM canonical_email_blocks WHERE reference_account_id = $1")
+        .bind(account_id)
+        .execute(&mut *tx)
+        .await?;
+    snapshot_invite_lineage(&mut tx, account_id).await?;
+    sqlx::query("DELETE FROM users WHERE account_id = $1")
+        .bind(account_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Renames deleted local accounts to `deleted_<id>`, which frees their
+/// usernames. One whose actor id is made of its username, not numeric, keeps
+/// it: a new account must not be taken for it.
+pub async fn free_usernames(
+    db: &mut sqlx::PgConnection,
+    web_domain: &str,
+    account_ids: &[i64],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE accounts
+         SET username = 'deleted_' || id,
+             url = 'https://' || $2 || '/@deleted_' || id,
+             updated_at = now()
+         WHERE id = ANY($1) AND domain IS NULL AND id_scheme = $3",
+    )
+    .bind(account_ids)
+    .bind(web_domain)
+    .bind(crate::federation::tag::NUMERIC_AP_ID)
+    .execute(db)
+    .await?;
+    Ok(())
 }
 
 /// `Admin::AccountDeletionWorker#perform`: nothing for an account that is no
@@ -757,7 +826,7 @@ async fn purge_user(state: &AppState, account: &Account, options: &Options) -> R
         .execute(&state.db)
         .await?;
     } else {
-        snapshot_invite_lineage(state, account.id).await?;
+        snapshot_invite_lineage(&mut *state.db.acquire().await?, account.id).await?;
         sqlx::query!("DELETE FROM users WHERE account_id = $1", account.id)
             .execute(&state.db)
             .await?;
@@ -781,7 +850,7 @@ async fn purge_user(state: &AppState, account: &Account, options: &Options) -> R
 /// it this account's `invites`, and its invitees' `users.invite_id`) is
 /// destroyed. Only account ids are copied — no email, no other user data — into
 /// `eunha.invite_lineage`, which is what the invite tree falls back to.
-async fn snapshot_invite_lineage(state: &AppState, account_id: i64) -> Result<()> {
+async fn snapshot_invite_lineage(db: &mut sqlx::PgConnection, account_id: i64) -> Result<()> {
     sqlx::query!(
         r#"INSERT INTO eunha.invite_lineage (account_id, inviter_account_id, invited_at)
            -- the accounts this one invited
@@ -802,7 +871,7 @@ async fn snapshot_invite_lineage(state: &AppState, account_id: i64) -> Result<()
                  invited_at = COALESCE(EXCLUDED.invited_at, eunha.invite_lineage.invited_at)"#,
         account_id,
     )
-    .execute(&state.db)
+    .execute(db)
     .await?;
     Ok(())
 }
