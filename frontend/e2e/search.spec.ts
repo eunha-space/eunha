@@ -66,6 +66,33 @@ test('search shows each part as it finishes, the remote lookup included', async 
   await expect(page.getByText('A remote post')).toBeVisible()
 })
 
+test('a part of the search that fails says why', async ({ page }) => {
+  await signedIn(page)
+  // HTTP/2 and HTTP/3 have no status text, unlike what the tests are served over.
+  await page.addInitScript(() => Object.defineProperty(Response.prototype, 'statusText', { get: () => '' }))
+  let answer: { status: number; json?: object; body?: string } = { status: 500, json: { error: 'Database error' } }
+  await page.route('**/api/v2/search**', (r) =>
+    new URL(r.request().url()).searchParams.get('type') === 'statuses'
+      ? r.fulfill(answer)
+      : r.fulfill({ json: { accounts: [], hashtags: [], statuses: [] } }),
+  )
+  const posts = page.getByRole('list', { name: 'Search progress' }).getByRole('listitem').filter({ hasText: 'Posts' })
+
+  await page.goto('/search?q=cat')
+  await expect(posts).toHaveText('Posts · Database error')
+
+  // A proxy's own page explains nothing.
+  answer = { status: 502, body: '<h1>Bad gateway</h1>' }
+  await page.reload()
+  await expect(posts).toHaveText('Posts · failed')
+
+  // The page asks to sign in again instead.
+  answer = { status: 401, json: { error: 'The access token is invalid' } }
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Sign in again' })).toBeVisible()
+  await expect(posts).toHaveText('Posts')
+})
+
 test('the boost button offers boosting and quoting, and quoting a found post opens the composer', async ({ page }) => {
   await signedIn(page)
   await page.route('**/api/v2/search**', (r) =>

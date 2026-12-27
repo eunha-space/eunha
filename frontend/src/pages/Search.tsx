@@ -199,6 +199,9 @@ function planSearch(
   return parts
 }
 
+const isUnauthorized = (e: unknown) =>
+  (e instanceof MastoHttpError && e.statusCode === 401) || (e instanceof ApiError && e.status === 401)
+
 function StepIcon({ state }: { state: StepState }) {
   if (state === 'running') return <LoaderCircle className="size-3.5 animate-spin" />
   if (state === 'failed') return <CircleAlert className="text-destructive size-3.5" />
@@ -304,13 +307,7 @@ export default function Search() {
   }
 
   const errors = steps.flatMap((step) => (step.error != null ? [step.error] : []))
-  const needsSignIn =
-    !!token &&
-    errors.some(
-      (e) =>
-        (e instanceof MastoHttpError && e.statusCode === 401) ||
-        (e instanceof ApiError && e.status === 401),
-    )
+  const needsSignIn = !!token && errors.some(isUnauthorized)
   // A section waits for this server's answer to the ones above it, so that
   // none appears above another already on the page.
   const answered = (key: string) => !steps.some((step) => step.key === key && step.state === 'running')
@@ -378,8 +375,8 @@ export default function Search() {
                       : t({ id: 'eunha.search.nothing_found', defaultMessage: 'nothing found' })
                   }`}
                 {step.state === 'failed' &&
-                  !(step.error instanceof MastoHttpError && step.error.statusCode === 401) &&
-                  ` · ${step.error instanceof Error ? step.error.message : t({ id: 'eunha.search.failed', defaultMessage: 'failed' })}`}
+                  !isUnauthorized(step.error) &&
+                  ` · ${(step.error instanceof Error && step.error.message) || t({ id: 'eunha.search.failed', defaultMessage: 'failed' })}`}
               </span>
             </li>
           ))}

@@ -422,7 +422,7 @@ export async function getAccountStatuses(
   const res = await fetch(`${window.location.origin}/api/v1/accounts/${encodeURIComponent(id)}/statuses?${params}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
-  if (!res.ok) throw responseError(res)
+  if (!res.ok) throw await responseError(res)
   return {
     statuses: camelize(await res.json()) as mastodon.v1.Status[],
     refresh: token ? parseAsyncRefresh(res.headers.get('Mastodon-Async-Refresh')) : null,
@@ -688,7 +688,7 @@ export async function getStatusContextWithRefresh(
   const res = await fetch(`${window.location.origin}/api/v1/statuses/${encodeURIComponent(id)}/context`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
-  if (!res.ok) throw responseError(res)
+  if (!res.ok) throw await responseError(res)
   return {
     context: camelize(await res.json()) as mastodon.v1.Context,
     refresh: token ? parseAsyncRefresh(res.headers.get('Mastodon-Async-Refresh')) : null,
@@ -900,7 +900,7 @@ async function cursorPage<T>(
   const res = await fetch(`${window.location.origin}${path}?${params}`, {
     headers: { Authorization: `Bearer ${token}` },
   })
-  if (!res.ok) throw responseError(res)
+  if (!res.ok) throw await responseError(res)
   const next = /[?&]max_id=(\d+)[^>]*>; rel="next"/.exec(res.headers.get('Link') ?? '')
   return { items: camelize(await res.json()) as T[], next: next?.[1] ?? null }
 }
@@ -947,7 +947,7 @@ export async function getUnreadChatCount(token: string): Promise<number> {
   const res = await fetch(`${window.location.origin}/api/eunha/v1/chats/unread_count`, {
     headers: { Authorization: `Bearer ${token}` },
   })
-  if (!res.ok) throw responseError(res)
+  if (!res.ok) throw await responseError(res)
   const { count } = (await res.json()) as { count: number }
   return count
 }
@@ -957,7 +957,7 @@ async function changeChat(token: string, path: string, method: string) {
     method,
     headers: { Authorization: `Bearer ${token}` },
   })
-  if (!res.ok) throw responseError(res)
+  if (!res.ok) throw await responseError(res)
   window.dispatchEvent(new Event(CONVERSATIONS_CHANGED))
 }
 
@@ -1075,7 +1075,7 @@ export async function searchWithRefresh(
   const id = refreshId ?? (type === 'statuses' ? 'posts' : undefined)
   if (id) headers['Mastodon-Async-Refresh-Id'] = id
   const res = await fetch(`${window.location.origin}/api/v2/search?${params}`, { headers })
-  if (!res.ok) throw responseError(res)
+  if (!res.ok) throw await responseError(res)
   return {
     result: camelize(await res.json()) as mastodon.v2.Search,
     refresh: parseAsyncRefresh(res.headers.get('Mastodon-Async-Refresh')),
@@ -1090,7 +1090,7 @@ export async function getAsyncRefresh(
   const res = await fetch(`${window.location.origin}/api/v1_alpha/async_refreshes/${encodeURIComponent(id)}`, {
     headers: { Authorization: `Bearer ${token}` },
   })
-  if (!res.ok) throw responseError(res)
+  if (!res.ok) throw await responseError(res)
   const { async_refresh } = (await res.json()) as {
     async_refresh: { status: 'running' | 'finished'; result_count: number | null }
   }

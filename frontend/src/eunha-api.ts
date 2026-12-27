@@ -21,10 +21,19 @@ export class ApiError extends Error {
   }
 }
 
-/** The error a response that is not `ok` stands for. */
-export function responseError(res: Response): ApiError {
+/** The error a response that is not `ok` stands for, in the server's words. Its
+ *  message is empty when a proxy answered instead: HTTP/2 has no status text. */
+export async function responseError(res: Response): Promise<ApiError> {
   const reset = res.status === 429 ? Date.parse(res.headers.get('X-RateLimit-Reset') ?? '') : NaN
-  return new ApiError(res.status, res.statusText, Number.isNaN(reset) ? undefined : reset)
+  const said = await res.json().then(
+    (body: { error?: unknown } | null) => body?.error,
+    () => undefined,
+  )
+  return new ApiError(
+    res.status,
+    typeof said === 'string' && said ? said : res.statusText,
+    Number.isNaN(reset) ? undefined : reset,
+  )
 }
 
 async function eunhaFetch(

@@ -174,9 +174,10 @@ Elasticsearch that is usually the post search, when the query is one that
 The web app's search page sends each part as a request of its own: people,
 hashtags and posts on this server, and, for a URL or a complete handle, the
 remote lookup. Each shows as a step with whether it is still running and how
-much it found, and what has come back shows while the rest runs. A URL is only
-looked up, not searched for as text. Mastodon's web client sends one request
-and shows one loading indicator; the difference is in
+much it found, and what has come back shows while the rest runs. One that fails
+says why in the server's words, or only that it failed when the server gave no
+reason. A URL is only looked up, not searched for as text. Mastodon's web client
+sends one request and shows one loading indicator; the difference is in
 [the divergence list](../mastodon/divergences).
 
 The page has a tab for each kind of result, at the addresses Mastodon's web
