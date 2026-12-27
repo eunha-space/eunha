@@ -432,6 +432,11 @@ export function AdCard({
   // sidebar cards': their own padding and their rows'.
   if (inSidebar) {
     const title = ad.link.title.trim() === ad.advertiser.trim() ? '' : ad.link.title
+    const lines = [
+      title && <strong key="title" className="line-clamp-2 max-w-full font-semibold group-hover:underline">{title}</strong>,
+      ad.text && <span key="text" className="block max-w-full leading-normal break-words whitespace-pre-line">{ad.text}</span>,
+      ad.link.description && <span key="description" className="text-muted-foreground line-clamp-2 max-w-full text-xs">{ad.link.description}</span>,
+    ].filter(Boolean)
     return (
       <article ref={article} data-ad="" aria-label={ariaLabel} className={cn('space-y-1.5 px-5 py-3 text-sm', className)}>
         <div className="flex items-center gap-2">
@@ -444,10 +449,13 @@ export function AdCard({
         </div>
         <a {...link} className="group block space-y-1 no-underline">
           {picture && <span className="mb-2 block overflow-hidden rounded-lg">{picture}</span>}
-          {title && <strong className="line-clamp-2 font-semibold group-hover:underline">{title}</strong>}
-          {ad.text && <span className="block leading-normal break-words whitespace-pre-line">{ad.text}</span>}
-          {ad.link.description && <span className="text-muted-foreground line-clamp-2 text-xs">{ad.link.description}</span>}
-          <span className="text-muted-foreground block truncate text-xs group-hover:underline">{ad.domain}</span>
+          {lines.slice(0, -1)}
+          {/* The site is at the right of the last line, or on a line of its
+              own under it where the two do not fit beside each other. */}
+          <span className="flex flex-wrap items-baseline-last justify-between gap-x-3 gap-y-1">
+            {lines.at(-1)}
+            <span className="text-muted-foreground max-w-full truncate text-xs group-hover:underline">{ad.domain}</span>
+          </span>
         </a>
         {explanation}
       </article>
