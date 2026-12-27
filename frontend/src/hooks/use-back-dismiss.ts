@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import { isLanguageRemount } from '@/lib/language-remount.ts'
 
 type OverlayState = { eunhaOverlay?: string } | null
@@ -6,6 +6,22 @@ type OverlayState = { eunhaOverlay?: string } | null
 // The entry of an overlay unmounted, still open, by a change of language,
 // for the same overlay to take over when it comes back open.
 let carried: string | null = null
+
+// The overlays open now, for `useOverlayOpen`.
+const opened = new Set<string>()
+const listeners = new Set<() => void>()
+const mark = (id: string, open: boolean) => {
+  if (open) opened.add(id)
+  else opened.delete(id)
+  for (const listener of listeners) listener()
+}
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** Whether any overlay is open over the page. */
+export const useOverlayOpen = () => useSyncExternalStore(subscribe, () => opened.size > 0)
 
 /**
  * Lets the browser's back gesture close an overlay — the phone's drawer, the
@@ -37,7 +53,9 @@ export function useBackDismiss(open: boolean, close: () => void): void {
       if ((window.history.state as OverlayState)?.eunhaOverlay !== id) closeRef.current()
     }
     window.addEventListener('popstate', onPop)
+    mark(id, true)
     return () => {
+      mark(id, false)
       window.removeEventListener('popstate', onPop)
       if ((window.history.state as OverlayState)?.eunhaOverlay !== id) return
       if (isLanguageRemount()) carried = id
@@ -59,4 +77,17 @@ export function isOverlayEntry(): boolean {
 export function afterOverlay(then: () => void): void {
   if (isOverlayEntry()) window.addEventListener('popstate', () => then(), { once: true })
   else then()
+}
+
+/**
+ * Closes what is open over the page, one after another, as Back closes it, and
+ * then runs `then`.
+ */
+export function closeOverlays(then: () => void): void {
+  if (!isOverlayEntry()) {
+    then()
+    return
+  }
+  window.addEventListener('popstate', () => window.setTimeout(() => closeOverlays(then)), { once: true })
+  window.history.back()
 }

@@ -39,7 +39,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
 import { directoryHasPeople, sidebarLinks, trendsEnabled } from '@/lib/server-meta.ts'
 import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, logoutAll, switchAccount } from '../auth.ts'
-import { hostManagesAccounts } from '@/lib/host.ts'
+import { hostDrawsNavigation, hostManagesAccounts } from '@/lib/host.ts'
 import { clearMe, getMeAccount, loadMe, ME_CHANGED, refreshOtherAccounts, type MeAccount } from '../me.ts'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
 import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
@@ -1231,7 +1231,10 @@ function MobileDrawer({
   const all = [...rows, ...more]
   const main: NavItem[] = token
     ? [
-        ...[account && `/@${account.acct}`, '/', '/search', '/messages', '/bookmarks']
+        // Explore and Notifications are left to the tab bar, where there is one.
+        ...(hostDrawsNavigation()
+          ? [account && `/@${account.acct}`, '/', '/explore', '/search', '/notifications', '/messages', '/bookmarks']
+          : [account && `/@${account.acct}`, '/', '/search', '/messages', '/bookmarks'])
           .flatMap((to) => all.find((item) => item.to === to) ?? []),
         ...(hasScheduled ? [{ to: '/scheduled', icon: Clock, label: t(messages.scheduled) }] : []),
       ]
@@ -1602,8 +1605,8 @@ function TopBarInner({
       {/* Straight after the header: in the installed app it holds the
           header's place in the page. */}
       {isMobile && <PullToRefresh />}
-      {isMobile && token && <TabBar token={token} account={account} />}
-      {isMobile && token && compose && <ComposeFab />}
+      {isMobile && token && !hostDrawsNavigation() && <TabBar token={token} account={account} />}
+      {isMobile && token && compose && !hostDrawsNavigation() && <ComposeFab />}
       {token && <SignOutConfirm account={account} />}
       {token && <InstallSteps />}
       {/* Below `xl` the Sidebar renders as a Sheet drawer; above it the

@@ -4,21 +4,47 @@
 //
 //  -  `window.eunhaHost`, set before the page's own scripts run;
 //  -  the window event `eunha:open`, to go to a page of the web client without
-//     loading it anew, as for a notification tapped in the app.
+//     loading it anew, as for a notification tapped in the app;
+//  -  the window event `eunha:compose`, to start a post (compose-modal.tsx).
+//
+// And `eunhaHost.onState` is what the web client tells the app
+// (host-state.tsx).
 import { matchRoutes, type RouteObject } from 'react-router-dom'
 
 import { getToken } from '../auth.ts'
-import { isOverlayEntry } from '@/hooks/use-back-dismiss.ts'
+import { closeOverlays } from '@/hooks/use-back-dismiss.ts'
 import { refreshPage } from '@/lib/refresh.ts'
+
+/** What an app that draws the navigation has to know of the page to draw it. */
+export type HostState = {
+  /** The page's path. */
+  path: string
+  /** Something fills the screen over the page: the composer, a picture, the
+      drawer. The app's own bars get out of its way. */
+  overlay: boolean
+  unreadNotifications: number
+  unreadMessages: number
+}
 
 declare global {
   interface Window {
-    eunhaHost?: { managesAccounts?: boolean }
+    eunhaHost?: {
+      managesAccounts?: boolean
+      drawsNavigation?: boolean
+      onState?: (state: HostState) => void
+    }
   }
 }
 
 /** The app signs in and switches accounts, so the web client adds none. */
 export const hostManagesAccounts = () => window.eunhaHost?.managesAccounts === true
+
+/** The app has tabs and a New post button of its own, so a phone's page has
+    neither, and the drawer holds the places its tabs were. */
+export const hostDrawsNavigation = () => window.eunhaHost?.drawsNavigation === true
+
+// For styles.css: the page keeps clear of the app's bar.
+if (hostDrawsNavigation()) document.documentElement.dataset.hostNavigation = ''
 
 /** The path of `address` where it is a page of the web client's own, or null. */
 function clientPath(address: string, routes: RouteObject[]): string | null {
@@ -47,19 +73,12 @@ export function openForHost(routes: RouteObject[], navigate: (path: string) => v
     const path = typeof address === 'string' && getToken() ? clientPath(address, routes) : null
     if (path === null) return
     event.preventDefault()
-    const go = () => {
-      // What is open over the page closes first, one after another, as Back
-      // closes it, so that none is left over the page gone to.
-      if (isOverlayEntry()) {
-        window.addEventListener('popstate', () => window.setTimeout(go), { once: true })
-        window.history.back()
-        return
-      }
+    // None is left over the page gone to.
+    closeOverlays(() => {
       const { pathname, search, hash } = window.location
       // There already, it is asked for to see what is new.
       if (path === pathname + search + hash) refreshPage()
       else navigate(path)
-    }
-    go()
+    })
   })
 }

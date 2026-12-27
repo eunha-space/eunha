@@ -136,6 +136,12 @@
     /* 3.5rem of tabs, the bar's 1px rule, and the home indicator's inset. */
     --tab-bar-height: calc(3.5rem + 1px + env(safe-area-inset-bottom));
   }
+
+  /* An app's own bar (lib/host.ts) over the foot of the page is part of the
+     inset. */
+  :root[data-host-navigation] {
+    --tab-bar-height: env(safe-area-inset-bottom);
+  }
 }
 
 /* Each palette has a primary and a complement: the second colour that marks a

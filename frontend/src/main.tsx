@@ -60,6 +60,7 @@ import { NotificationsStream } from './components/notifications-stream.tsx'
 import { MessagesStream } from './components/messages-stream.tsx'
 import { lazyPage } from '@/lib/lazy-page.ts'
 import { openForHost } from '@/lib/host.ts'
+import { HostState } from '@/components/host-state.tsx'
 import './styles.css'
 // After the styles, so the page's ground can be read at once.
 import '@/lib/system-bars.ts'
@@ -299,6 +300,7 @@ function Root() {
         <InteractionDialogProvider>
           <SiteBackground />
           <NavigationScroll />
+          <HostState />
           <NotificationsStream />
           <MessagesStream />
           <KeyboardShortcuts />

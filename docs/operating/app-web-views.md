@@ -3,7 +3,7 @@ Apps with a web view
 
 An app may show an instance's web client in a web view of its own, signed in
 through the instance like any browser. The web client is the same there as in a
-browser, and takes two things from the app. Neither gives the app anything a
+browser, but for what the app says to it. None of it gives the app anything a
 page's own script could not do.
 
 
@@ -43,3 +43,56 @@ window.eunhaHost = { managesAccounts: true };
 
 The account menu then has no **Add account**, which would sign the web view out
 of the account the app is using.
+
+
+Navigation
+----------
+
+An app with a tab bar and a **New post** button of its own says so the same way:
+
+~~~~ js
+window.eunhaHost = { managesAccounts: true, drawsNavigation: true };
+~~~~
+
+On a phone's width the web client then draws neither, and its drawer lists the
+pages that were tabs. The page runs to the foot of the web view and keeps clear
+of `safe-area-inset-bottom`, which is to include the app's bar where that lies
+over the web view. From 768 pixels the rail stays.
+
+
+Starting a post
+---------------
+
+The event `eunha:compose` opens the composer, with `text` in it if the app gives
+one:
+
+~~~~ js
+const event = new CustomEvent("eunha:compose", {
+  cancelable: true,
+  detail: { text: "https://alice.example/" },
+});
+window.dispatchEvent(event);
+event.defaultPrevented; // whether the web client took it
+~~~~
+
+A drawer or a picture open over the page closes first. A post already being
+written is kept, and the event changes nothing in it. Signed out, the event is
+left alone.
+
+
+What the page tells the app
+---------------------------
+
+`onState`, if the app gives one, is called with the state of the page as it
+starts and whenever it changes:
+
+~~~~ js
+window.eunhaHost = {
+  drawsNavigation: true,
+  onState: ({ path, overlay, unreadNotifications, unreadMessages }) => {},
+};
+~~~~
+
+`overlay` is whether something covers the page, such as the composer, a picture
+or the drawer: the app hides its bar meanwhile. `unreadNotifications` and
+`unreadMessages` are the counts the web client's own tabs would show.

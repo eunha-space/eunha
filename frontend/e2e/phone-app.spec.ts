@@ -158,3 +158,92 @@ test('an app that manages accounts has no Add account in the web client', async 
   await expect(page.getByRole('menuitem', { name: /^Sign out/ })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Add account' })).toHaveCount(0)
 })
+
+// An app with tabs and a New post button of its own, which keeps what it is
+// told as `told`.
+async function openInApp(page: Page) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page)
+  await page.addInitScript(() => {
+    const told: unknown[] = []
+    Object.assign(window, { told })
+    window.eunhaHost = { drawsNavigation: true, onState: (state) => told.push(state) }
+  })
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [post('10', 'at home')] }))
+  await page.route('**/api/v1/notifications?**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/')
+  await expect(page.getByText('at home')).toBeVisible()
+}
+const lastTold = (page: Page) =>
+  page.evaluate(() => (window as unknown as { told: { path: string; overlay: boolean }[] }).told.at(-1))
+const compose = (page: Page, text?: string) =>
+  page.evaluate((text) => {
+    const event = new CustomEvent('eunha:compose', { cancelable: true, detail: text === undefined ? null : { text } })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  }, text)
+
+test('an app that draws the navigation has no tab bar or New post in the page', async ({ page }) => {
+  await openInApp(page)
+  await expect(page.locator('.tab-bar')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'New post', exact: true })).toHaveCount(0)
+
+  // The places the tab bar had are in the drawer.
+  await page.getByRole('banner').getByRole('button').first().click()
+  const drawer = page.getByRole('dialog')
+  for (const name of ['Home', 'Notifications', 'Messages']) {
+    await expect(drawer.getByRole('link', { name })).toBeVisible()
+  }
+  await drawer.getByRole('link', { name: 'Notifications' }).click()
+  await expect(page).toHaveURL(/\/notifications$/)
+})
+
+test('a phone without such an app keeps its tab bar and New post', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page)
+  await page.addInitScript(() => { window.eunhaHost = { managesAccounts: true } })
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/')
+  await expect(page.locator('.tab-bar')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New post', exact: true })).toBeVisible()
+})
+
+test('an app starts a post, with words of its own', async ({ page }) => {
+  await openInApp(page)
+  expect(await compose(page, 'https://alice.example/ is new')).toBe(true)
+  await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
+  const box = page.locator('.compose-panel textarea').first()
+  await expect(box).toHaveValue('https://alice.example/ is new')
+
+  // Asked again, what is being written stays.
+  await box.fill('my own words')
+  expect(await compose(page)).toBe(true)
+  await expect(box).toHaveValue('my own words')
+})
+
+test('starting a post closes the drawer first', async ({ page }) => {
+  await openInApp(page)
+  await page.getByRole('banner').getByRole('button').first().click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(await compose(page)).toBe(true)
+  await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('signed out, starting a post is left to the app', async ({ page }) => {
+  await page.goto('/about')
+  await expect(page.locator('#root > *').first()).toBeAttached()
+  expect(await compose(page)).toBe(false)
+})
+
+test('an app hears the page gone to, and what covers it', async ({ page }) => {
+  await openInApp(page)
+  await expect.poll(() => lastTold(page)).toMatchObject({ path: '/', overlay: false, unreadNotifications: 0 })
+  await compose(page)
+  await expect.poll(() => lastTold(page)).toMatchObject({ path: '/', overlay: true })
+  await page.goBack()
+  await expect.poll(() => lastTold(page)).toMatchObject({ path: '/', overlay: false })
+  await page.evaluate(() => window.dispatchEvent(
+    new CustomEvent('eunha:open', { cancelable: true, detail: '/notifications' })))
+  await expect.poll(() => lastTold(page)).toMatchObject({ path: '/notifications', overlay: false })
+})
