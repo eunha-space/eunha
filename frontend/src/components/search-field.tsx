@@ -5,7 +5,7 @@ import { Search } from 'lucide-react'
 import { t } from '@/i18n.tsx'
 
 /** A search box that hands what is typed to the search page: the right
- *  sidebar's, and Explore's on a phone. For members (`no-search-for-visitors`). */
+ *  sidebar's, and Explore's where that is not shown. For members (`no-search-for-visitors`). */
 export function SearchField({ className }: { className?: string }) {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')

@@ -414,7 +414,7 @@ export function useNav(
     ],
     // Searching and the timelines that are tabs beside another: for the
     // command palette, with no row in the rail. Search has a box in the
-    // right sidebar, and in Explore on a phone.
+    // right sidebar, and in Explore where that is not shown.
     more: [
       ...(explorable ? [{ to: '/search', icon: Search, label: t(messages.search) }] : []),
       ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),

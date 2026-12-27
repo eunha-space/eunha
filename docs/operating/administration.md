@@ -215,15 +215,15 @@ being tabs over the timeline Home opens, and Home stays marked while either is
 open. Under them, **Feeds** lists each of the member's lists and followed
 hashtags by name, at every window size, and is left out for a member who has
 neither; the open feed's row is square where the places above have a pill.
-Search is the box at the top of the right sidebar. No rules divide the sidebar
-and there is no More menu: its parts are told apart by space. What is the
-server's rather than the member's, About, Invite people while there are invites
-to give and Administration for staff, is in the account menu that the card at
-the foot opens, under Settings and Install app. **Lists** and **Hashtags**, the
-pages that manage the feeds, are under Feeds in Settings, for a member who has
-none yet too. A window too short for all of it scrolls the sidebar, with the
-theme, the language and the account kept at its foot. Signed out, it lists This
-server, Other servers, Explore and About.
+Search is the box at the top of the right sidebar, or in Explore. No rules
+divide the sidebar and there is no More menu: its parts are told apart by
+space. What is the server's rather than the member's, About, Invite people
+while there are invites to give and Administration for staff, is in the account
+menu that the card at the foot opens, under Settings and Install app. **Lists**
+and **Hashtags**, the pages that manage the feeds, are under Feeds in Settings,
+for a member who has none yet too. A window too short for all of it scrolls the
+sidebar, with the theme, the language and the account kept at its foot. Signed
+out, it lists This server, Other servers, Explore and About.
 
 On a phone the top bar has the member's avatar on the left, which opens the
 navigation drawer, and the instance's icon (`site_uploads`‘ `app_icon`, else
@@ -339,7 +339,8 @@ link, or copies the link on a computer. A direct message has none. One picture
 or video by itself is drawn in its own shape, up to a third taller than it is
 wide.
 
-On a phone Explore has a search box above its tabs, for a member.
+Where the right sidebar is not shown, on a phone, in a narrower window or in
+the advanced layout, Explore has a search box above its tabs, for a member.
 
 Explore shows the instance's [trends](./moderation#trends) and its people, so
 the sidebar, and a phone's tab bar, have it while either has something: the

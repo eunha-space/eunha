@@ -496,6 +496,11 @@
     html[data-layout='advanced'] .right-sidebar {
       display: none;
     }
+
+    /* Explore's search box stands in for the sidebar's. */
+    html:not([data-layout='advanced']) .explore-search {
+      display: none;
+    }
   }
 
   .sidebar-frame {

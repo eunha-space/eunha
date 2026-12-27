@@ -13,7 +13,6 @@ import {
 import { getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
-import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { SearchField } from '@/components/search-field.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
@@ -271,9 +270,6 @@ export default function Explore() {
   const token = getToken()
   const bare = address.replace(/\/+$/, '') === '/explore'
   const pathname = (bare && landing.get('')) || address
-  // On a phone Explore has Search's place in the tab bar, so the box is here,
-  // as X's app has it. The right sidebar has it on a wide window.
-  const searchHere = useIsMobile() && !!token
 
   useEffect(() => {
     if (!bare) return
@@ -307,7 +303,9 @@ export default function Explore() {
     <div className="page-frame">
       <TopBar />
       <PageHeader title={t({ id: 'tabs_bar.explore', defaultMessage: 'Explore' })} rule={false} />
-      {searchHere && <SearchField className="mb-2" />}
+      {/* Wherever the right sidebar, which has a box of its own, is not shown
+          (styles.css). Search is a member's (`no-search-for-visitors`). */}
+      {token && <SearchField className="explore-search mb-2" />}
       <PageTabs>
         {/* `/explore/posts`, Mastodon's other address for it: `/explore`
             itself goes on to whichever tab has something. */}

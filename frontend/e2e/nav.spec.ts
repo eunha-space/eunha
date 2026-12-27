@@ -236,7 +236,7 @@ test('in limited federation mode, the federated feed is offered nowhere', async 
 
 // Signed in, the rail lists where you go most, then New post, then the feeds
 // at every window size, with no More menu and no rules between them: Search
-// is a button beside the server's name, the pages that manage lists and
+// is in the right sidebar or Explore, the pages that manage lists and
 // hashtags are links by the Feeds heading, and About is in the account menu.
 // Scheduled posts follows New post only while one waits.
 test('signed in, the rail leads with your places and lists your feeds', async ({ page }) => {
@@ -262,7 +262,6 @@ test('signed in, the rail leads with your places and lists your feeds', async ({
     'Home', 'Explore', 'Notifications', 'Messages', 'Saved', 'Profile', 'Friends', '#rust',
   ])
   await expect(rail.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/@alice')
-  await expect(rail.getByRole('link', { name: 'Search' })).toHaveAttribute('href', '/search')
   await expect(rail.locator('[data-slot="separator"], .border-t')).toHaveCount(0)
   await rail.getByRole('button', { name: 'Account menu' }).click()
   await expect(page.getByRole('menuitem')).toHaveText(['Add account', 'Settings', 'About', 'Sign out @alice'])
