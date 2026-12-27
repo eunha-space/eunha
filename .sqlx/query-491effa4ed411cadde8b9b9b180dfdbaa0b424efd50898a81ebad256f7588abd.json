@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE moderation_subscriptions\n           SET name = $2, url = $3, priority = $4, list_action = $5, apply_automatically = $6,\n               preserve_relationships = $7, retract_automatically = $8,\n               override_unattributed = $9, type = $10, updated_at = now()\n           WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Varchar",
+        "Varchar",
+        "Int4",
+        "Int4",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "491effa4ed411cadde8b9b9b180dfdbaa0b424efd50898a81ebad256f7588abd"
+}

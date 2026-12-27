@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO eunha.moderation_advisory_reasons (advisory_id, comment, labels)\n           SELECT a.id, NULLIF(r.comment, ''), string_to_array(r.labels, E'\\n')\n           FROM unnest($3::text[], $4::text[], $5::text[]) AS r(key, comment, labels)\n           JOIN moderation_subscription_advisories a\n             ON a.moderation_subscription_id = $1 AND a.target_type = $2 AND a.target_key = r.key",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0d37fbd8cf4a09f6afce3a3480456d9ecc99db64396ee634653d03dba73bf350"
+}

@@ -973,6 +973,7 @@ impl TestContext {
                 secret_key_base: None,
                 self_destruct: None,
                 experimental_features: Vec::new(),
+                moderation_lists: Vec::new(),
                 fasp: Default::default(),
                 elasticsearch: Default::default(),
                 donation_campaigns: Default::default(),

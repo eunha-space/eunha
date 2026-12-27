@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO eunha.fires_labels (uri, name)\n           SELECT * FROM unnest($1::text[], $2::text[])\n           ON CONFLICT (uri) DO UPDATE SET name = EXCLUDED.name, fetched_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "32feabac75cf15ab67e64cf662b906a5261cdf82c8e7dc6308e1c478c757ba26"
+}

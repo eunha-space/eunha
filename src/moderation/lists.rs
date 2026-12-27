@@ -14,13 +14,17 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use anyhow::Result;
 use chrono::NaiveDateTime;
+use futures::StreamExt as _;
 use serde::Deserialize;
 
 use crate::{
     api::mastodon::admin::{spawn_block, stricter_than, unallow_domain},
     db::models::domain_severity,
     federation::tag_manager::normalize_domain,
-    moderation::action_log::{log_for_subscription, Target},
+    moderation::{
+        action_log::{log_for_subscription, Target},
+        fires,
+    },
     state::AppState,
 };
 
@@ -78,6 +82,8 @@ pub struct Subscription {
     pub override_unattributed: bool,
     pub last_synced_at: Option<NaiveDateTime>,
     pub created_at: NaiveDateTime,
+    /// Whether the configuration declares it ([`super::declared_lists`]).
+    pub declared: bool,
 }
 
 impl Subscription {
@@ -97,7 +103,10 @@ pub async fn all(state: &AppState) -> Result<Vec<Subscription>> {
         Subscription,
         r#"SELECT id, name, url, priority, type AS kind, list_action, apply_automatically,
                   preserve_relationships, retract_automatically, override_unattributed,
-                  last_synced_at, created_at
+                  last_synced_at, created_at,
+                  EXISTS (SELECT 1 FROM eunha.moderation_declared_subscriptions d
+                          WHERE d.moderation_subscription_id = moderation_subscriptions.id)
+                    AS "declared!"
            FROM moderation_subscriptions ORDER BY priority ASC NULLS LAST, id ASC"#
     )
     .fetch_all(&state.db)
@@ -109,7 +118,10 @@ pub async fn find(state: &AppState, id: i64) -> Result<Option<Subscription>> {
         Subscription,
         r#"SELECT id, name, url, priority, type AS kind, list_action, apply_automatically,
                   preserve_relationships, retract_automatically, override_unattributed,
-                  last_synced_at, created_at
+                  last_synced_at, created_at,
+                  EXISTS (SELECT 1 FROM eunha.moderation_declared_subscriptions d
+                          WHERE d.moderation_subscription_id = moderation_subscriptions.id)
+                    AS "declared!"
            FROM moderation_subscriptions WHERE id = $1"#,
         id,
     )
@@ -119,14 +131,47 @@ pub async fn find(state: &AppState, id: i64) -> Result<Option<Subscription>> {
 
 // ── ModerationSubscriptionSyncService ───────────────────────────────────────
 
+/// Whether a list with this `list_action` advises `action` at all: a
+/// block-list ignores allows, and an allow-list blocks.
+pub(super) fn accepts(list_action: Option<i32>, action: i32) -> bool {
+    match list_action {
+        Some(ACCEPT) => action == ACCEPT,
+        Some(REJECT) => action != ACCEPT,
+        _ => true,
+    }
+}
+
 /// `#action_from_severity`.
 fn action_from_severity(list_action: Option<i32>, severity: Option<&str>) -> Option<i32> {
-    match severity.unwrap_or("") {
-        "" => Some(list_action.unwrap_or(REJECT)),
-        "accept" | "allow" => (list_action != Some(REJECT)).then_some(ACCEPT),
-        "limit" | "silence" => (list_action != Some(ACCEPT)).then_some(LIMIT),
-        "block" | "reject" | "suspend" => (list_action != Some(ACCEPT)).then_some(REJECT),
-        _ => None,
+    let action = match severity.unwrap_or("") {
+        "" => return Some(list_action.unwrap_or(REJECT)),
+        "accept" | "allow" => ACCEPT,
+        "limit" | "silence" => LIMIT,
+        "block" | "reject" | "suspend" => REJECT,
+        _ => return None,
+    };
+    accepts(list_action, action).then_some(action)
+}
+
+/// What a list advises of a domain, and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Advice {
+    pub action: i32,
+    pub comment: Option<String>,
+    /// The ids of FIRES labels.
+    pub labels: Vec<String>,
+}
+
+impl Advice {
+    pub fn new(action: i32, comment: Option<String>, labels: Vec<String>) -> Self {
+        Self {
+            action,
+            // PostgreSQL's text holds no NUL.
+            comment: comment
+                .map(|c| c.replace('\0', "").trim().chars().take(1000).collect())
+                .filter(|c: &String| !c.is_empty()),
+            labels,
+        }
     }
 }
 
@@ -134,7 +179,12 @@ fn action_from_severity(list_action: Option<i32>, severity: Option<&str>) -> Opt
 /// entry, where `upsert_all` would refuse the whole list. A domain that does
 /// not normalize is skipped rather than failing the list, and so is a wildcard
 /// in a CSV list, as Mastodon skips one in a JSON list.
-fn advisory(into: &mut BTreeMap<String, i32>, domain: Option<&str>, action: Option<i32>) {
+fn advisory(
+    into: &mut BTreeMap<String, Advice>,
+    domain: Option<&str>,
+    action: Option<i32>,
+    comment: Option<String>,
+) {
     let (Some(domain), Some(action)) = (domain, action) else {
         return;
     };
@@ -143,14 +193,14 @@ fn advisory(into: &mut BTreeMap<String, i32>, domain: Option<&str>, action: Opti
     }
     if let Ok(domain) = normalize_domain(domain) {
         if !domain.is_empty() {
-            into.insert(domain, action);
+            into.insert(domain, Advice::new(action, comment, vec![]));
         }
     }
 }
 
 /// `#synchronize_csv_moderation_subscription!`'s reading of the body: a header
 /// row when the first column is `#domain`, otherwise domains alone.
-pub fn parse_csv(body: &[u8], list_action: Option<i32>) -> Result<BTreeMap<String, i32>> {
+pub fn parse_csv(body: &[u8], list_action: Option<i32>) -> Result<BTreeMap<String, Advice>> {
     let mut reader = csv::ReaderBuilder::new()
         .has_headers(false)
         .flexible(true)
@@ -168,7 +218,10 @@ pub fn parse_csv(body: &[u8], list_action: Option<i32>) -> Result<BTreeMap<Strin
             None if name == "#domain" => 0,
             None => return None,
         };
-        record.get(at).map(|value| value.trim().to_lowercase())
+        record.get(at).map(str::to_owned)
+    };
+    let word = |record: &csv::StringRecord, name: &str| {
+        column(record, name).map(|value| value.trim().to_lowercase())
     };
     let leading = headers.is_none().then_some(Ok(first));
     for record in leading
@@ -179,8 +232,9 @@ pub fn parse_csv(body: &[u8], list_action: Option<i32>) -> Result<BTreeMap<Strin
         let record = record?;
         advisory(
             &mut advisories,
-            column(&record, "#domain").as_deref(),
-            action_from_severity(list_action, column(&record, "#severity").as_deref()),
+            word(&record, "#domain").as_deref(),
+            action_from_severity(list_action, word(&record, "#severity").as_deref()),
+            column(&record, "#public_comment"),
         );
     }
     Ok(advisories)
@@ -190,10 +244,11 @@ pub fn parse_csv(body: &[u8], list_action: Option<i32>) -> Result<BTreeMap<Strin
 struct JsonEntry {
     domain: Option<String>,
     severity: Option<String>,
+    comment: Option<String>,
 }
 
 /// `#synchronize_json_moderation_subscription!`'s reading of the body.
-pub fn parse_json(body: &[u8], list_action: Option<i32>) -> Result<BTreeMap<String, i32>> {
+pub fn parse_json(body: &[u8], list_action: Option<i32>) -> Result<BTreeMap<String, Advice>> {
     let entries: Vec<JsonEntry> = serde_json::from_slice(body)?;
     let mut advisories = BTreeMap::new();
     for entry in entries {
@@ -201,13 +256,46 @@ pub fn parse_json(body: &[u8], list_action: Option<i32>) -> Result<BTreeMap<Stri
             &mut advisories,
             entry.domain.as_deref(),
             action_from_severity(list_action, entry.severity.as_deref()),
+            entry.comment,
         );
     }
     Ok(advisories)
 }
 
-/// `ModerationSubscriptionSyncService#call`: whether the list could be read,
-/// through the client that keeps a URL from reaching private networks.
+/// A document a list is read from.
+struct Fetched {
+    /// Its media type, without parameters.
+    mime: String,
+    body: Vec<u8>,
+}
+
+/// Fetch a list's document, through the client that keeps a URL from reaching
+/// private networks. A web page is never one: a list's address that now
+/// answers with a sign-in or parking page must not read as an empty list.
+async fn fetch(state: &AppState, url: &url::Url, accept: &str, limit: usize) -> Result<Fetched> {
+    let response = state
+        .fetch
+        .request(reqwest::Method::GET, url)?
+        .header(reqwest::header::ACCEPT, accept)
+        .send()
+        .await?;
+    let status = response.status();
+    anyhow::ensure!(status == reqwest::StatusCode::OK, "answered {status}");
+    let mime = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    let Ok(body) = crate::preview_card::read_body(response, limit, false).await else {
+        anyhow::bail!("the document could not be read, or is over {limit} bytes");
+    };
+    Ok(Fetched { mime, body })
+}
+
+/// `ModerationSubscriptionSyncService#call`: whether the list could be read.
 pub async fn sync(state: &AppState, subscription: &Subscription) -> bool {
     match try_sync(state, subscription).await {
         Ok(synced) => synced,
@@ -219,32 +307,40 @@ pub async fn sync(state: &AppState, subscription: &Subscription) -> bool {
 }
 
 async fn try_sync(state: &AppState, subscription: &Subscription) -> Result<bool> {
-    let json = subscription.kind == TYPE_JSON;
-    let Ok(url) = url::Url::parse(&subscription.url) else {
-        return Ok(false);
-    };
-    let response = state
-        .fetch
-        .request(reqwest::Method::GET, &url)?
-        .header(
-            reqwest::header::ACCEPT,
-            if json { "application/json" } else { "text/csv" },
-        )
-        .send()
-        .await?;
-    if response.status() != reqwest::StatusCode::OK {
-        return Ok(false);
-    }
-    let Ok(body) = crate::preview_card::read_body(response, BODY_LIMIT, false).await else {
-        return Ok(false);
-    };
-    let advisories = if json {
-        parse_json(&body, subscription.list_action)?
+    let url = url::Url::parse(&subscription.url)?;
+    let list_action = subscription.list_action;
+    let advisories = if subscription.kind == TYPE_JSON {
+        let accept = "application/json, application/ld+json";
+        let document = fetch(state, &url, accept, BODY_LIMIT).await?;
+        let value: serde_json::Value = serde_json::from_slice(&document.body)?;
+        // A FIRES dataset is told from an array of blocks by what it is, not
+        // by a type of its own, which Mastodon's column would not know.
+        match fires::dataset(&value) {
+            Some(dataset) => {
+                let limit = fires::SNAPSHOT_LIMIT;
+                let snapshot = fetch(state, &dataset.snapshot, accept, limit).await?;
+                fires::parse_snapshot(&snapshot.body, list_action)?
+            }
+            None => parse_json(&document.body, list_action)?,
+        }
     } else {
-        parse_csv(&body, subscription.list_action)?
+        let document = fetch(state, &url, "text/csv", BODY_LIMIT).await?;
+        anyhow::ensure!(document.mime != "text/html", "answered with a web page");
+        parse_csv(&document.body, list_action)?
     };
+    save(state, subscription, &advisories).await?;
+    name_labels(state, &advisories).await?;
+    Ok(true)
+}
+
+/// `#synchronize_advisories`, and the reasons the list gives.
+async fn save(
+    state: &AppState,
+    subscription: &Subscription,
+    advisories: &BTreeMap<String, Advice>,
+) -> Result<()> {
     let keys: Vec<String> = advisories.keys().cloned().collect();
-    let actions: Vec<i32> = advisories.values().copied().collect();
+    let actions: Vec<i32> = advisories.values().map(|a| a.action).collect();
     let mut tx = state.db.begin().await?;
     sqlx::query!(
         r#"INSERT INTO moderation_subscription_advisories
@@ -271,13 +367,170 @@ async fn try_sync(state: &AppState, subscription: &Subscription) -> Result<bool>
     .execute(&mut *tx)
     .await?;
     sqlx::query!(
+        r#"DELETE FROM eunha.moderation_advisory_reasons
+           WHERE advisory_id IN (SELECT id FROM moderation_subscription_advisories
+                                 WHERE moderation_subscription_id = $1)"#,
+        subscription.id,
+    )
+    .execute(&mut *tx)
+    .await?;
+    let reasoned: Vec<(&String, &Advice)> = advisories
+        .iter()
+        .filter(|(_, advice)| advice.comment.is_some() || !advice.labels.is_empty())
+        .collect();
+    let keys: Vec<String> = reasoned.iter().map(|(key, _)| (*key).clone()).collect();
+    let comments: Vec<String> = reasoned
+        .iter()
+        .map(|(_, advice)| advice.comment.clone().unwrap_or_default())
+        .collect();
+    // One string for each, as PostgreSQL has no arrays of uneven arrays.
+    let labels: Vec<String> = reasoned
+        .iter()
+        .map(|(_, advice)| advice.labels.join("\n"))
+        .collect();
+    sqlx::query!(
+        r#"INSERT INTO eunha.moderation_advisory_reasons (advisory_id, comment, labels)
+           SELECT a.id, NULLIF(r.comment, ''), string_to_array(r.labels, E'\n')
+           FROM unnest($3::text[], $4::text[], $5::text[]) AS r(key, comment, labels)
+           JOIN moderation_subscription_advisories a
+             ON a.moderation_subscription_id = $1 AND a.target_type = $2 AND a.target_key = r.key"#,
+        subscription.id,
+        TARGET_DOMAIN,
+        &keys,
+        &comments,
+        &labels,
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
         "UPDATE moderation_subscriptions SET last_synced_at = now(), updated_at = now() WHERE id = $1",
         subscription.id,
     )
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok(true)
+    Ok(())
+}
+
+/// How many labels one reading of a list looks up; the rest wait for the next.
+const LABELS_AT_ONCE: i64 = 100;
+
+/// Read what the labels are called, those not known or not read for a month.
+/// One that cannot be read is left nameless, and not shown.
+async fn name_labels(state: &AppState, advisories: &BTreeMap<String, Advice>) -> Result<()> {
+    let uris: HashSet<&String> = advisories.values().flat_map(|a| &a.labels).collect();
+    if uris.is_empty() {
+        return Ok(());
+    }
+    let uris: Vec<String> = uris.into_iter().cloned().collect();
+    let unknown = sqlx::query_scalar!(
+        r#"SELECT uri AS "uri!" FROM unnest($1::text[]) AS wanted(uri)
+           WHERE NOT EXISTS (SELECT 1 FROM eunha.fires_labels l
+                             WHERE l.uri = wanted.uri AND l.fetched_at > now() - interval '30 days')
+           ORDER BY uri LIMIT $2"#,
+        &uris,
+        LABELS_AT_ONCE,
+    )
+    .fetch_all(&state.db)
+    .await?;
+    let named = futures::stream::iter(unknown)
+        .map(|uri| async move {
+            let url = url::Url::parse(&uri).ok()?;
+            let accept = "application/json, application/ld+json";
+            let document = fetch(state, &url, accept, 64 * 1024).await.ok()?;
+            Some((uri, fires::label_name(&document.body)?))
+        })
+        .buffer_unordered(4)
+        .filter_map(|named| async move { named })
+        .collect::<Vec<(String, String)>>()
+        .await;
+    let (uris, names): (Vec<String>, Vec<String>) = named.into_iter().unzip();
+    sqlx::query!(
+        r#"INSERT INTO eunha.fires_labels (uri, name)
+           SELECT * FROM unnest($1::text[], $2::text[])
+           ON CONFLICT (uri) DO UPDATE SET name = EXCLUDED.name, fetched_at = now()"#,
+        &uris,
+        &names,
+    )
+    .execute(&state.db)
+    .await?;
+    Ok(())
+}
+
+// ── Admin::ModerationSubscriptionsController#autofill_from_request! ──────────
+
+/// What a list's URL turned out to hold, for the form that subscribes to it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Preflight {
+    pub kind: i32,
+    /// The name a FIRES dataset gives itself.
+    pub name: Option<String>,
+    /// How many domains it advises something of, when it could be read.
+    pub entries: Option<usize>,
+    /// Why it cannot be read as a list, by its key under
+    /// `admin.moderation_subscriptions.errors`.
+    pub error: Option<&'static str>,
+}
+
+/// `#autofill_from_request!`, which Mastodon does after 5.0.4. It also reads a
+/// FIRES dataset, which upstream leaves for later, and counts the entries. A
+/// CSV file served as plain text, as code hosts serve them, is taken for one.
+pub async fn preflight(state: &AppState, url: &url::Url) -> Preflight {
+    let path = url.path().to_ascii_lowercase();
+    let csv_path = path.ends_with(".csv") || path.ends_with(".txt");
+    let guessed = if csv_path { TYPE_CSV_LIST } else { TYPE_JSON };
+    let failed = |kind, error| Preflight {
+        kind,
+        name: None,
+        entries: None,
+        error: Some(error),
+    };
+    let accept = "application/ld+json, application/json, text/csv";
+    let document = match fetch(state, url, accept, BODY_LIMIT).await {
+        Ok(document) => document,
+        Err(error) => {
+            tracing::debug!(%url, %error, "could not fetch a moderation list");
+            return failed(guessed, "unable_to_fetch");
+        }
+    };
+    let (kind, name, read) = match document.mime.as_str() {
+        "text/csv" => (TYPE_CSV_LIST, None, parse_csv(&document.body, None)),
+        "text/plain" if csv_path => (TYPE_CSV_LIST, None, parse_csv(&document.body, None)),
+        "application/json" | "application/ld+json" | "application/activity+json" => {
+            let Ok(value) = serde_json::from_slice::<serde_json::Value>(&document.body) else {
+                return failed(TYPE_JSON, "invalid_json");
+            };
+            if let Some(dataset) = fires::dataset(&value) {
+                match fetch(state, &dataset.snapshot, accept, fires::SNAPSHOT_LIMIT).await {
+                    Ok(snapshot) => (
+                        TYPE_JSON,
+                        dataset.name,
+                        fires::parse_snapshot(&snapshot.body, None),
+                    ),
+                    Err(_) => return failed(TYPE_JSON, "unable_to_fetch"),
+                }
+            } else {
+                let compatible = value
+                    .as_array()
+                    .is_some_and(|list| list.first().is_none_or(|e| e["domain"].is_string()));
+                if !compatible {
+                    return failed(TYPE_JSON, "incompatible_json");
+                }
+                (TYPE_JSON, None, parse_json(&document.body, None))
+            }
+        }
+        _ => return failed(guessed, "incompatible_format"),
+    };
+    match read {
+        Ok(advisories) => Preflight {
+            kind,
+            name,
+            entries: Some(advisories.len()),
+            error: None,
+        },
+        Err(_) if kind == TYPE_JSON => failed(kind, "incompatible_json"),
+        Err(_) => failed(kind, "incompatible_format"),
+    }
 }
 
 // ── ProcessModerationListsService ───────────────────────────────────────────
@@ -962,7 +1215,7 @@ pub async fn run_scheduled(state: &AppState) -> Result<()> {
 
 /// `#mail_suggestions!`, through each moderator's staff alert digest
 /// ([`crate::admin_digest`]).
-async fn mail_suggestions(state: &AppState) -> Result<()> {
+pub(super) async fn mail_suggestions(state: &AppState) -> Result<()> {
     let any_new = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM moderation_suggestions WHERE state = $1) AS "e!""#,
         STATE_NEW,
@@ -1053,18 +1306,28 @@ mod tests {
     fn a_csv_with_headers_reads_its_severity() {
         let body = b"#domain,#severity,#reject_media\nBad.Example, Suspend ,true\nmeh.example,silence,\nfine.example,accept,\n";
         let got = parse_csv(body, None).unwrap();
-        assert_eq!(got.get("bad.example"), Some(&REJECT));
-        assert_eq!(got.get("meh.example"), Some(&LIMIT));
-        assert_eq!(got.get("fine.example"), Some(&ACCEPT));
+        assert_eq!(got.get("bad.example").map(|a| a.action), Some(REJECT));
+        assert_eq!(got.get("meh.example").map(|a| a.action), Some(LIMIT));
+        assert_eq!(got.get("fine.example").map(|a| a.action), Some(ACCEPT));
+    }
+
+    #[test]
+    fn a_list_gives_its_reasons() {
+        let body = b"#domain,#severity,#public_comment\nbad.example,suspend, Spam \nmeh.example,silence,\n";
+        let got = parse_csv(body, None).unwrap();
+        assert_eq!(got["bad.example"].comment.as_deref(), Some("Spam"));
+        assert_eq!(got["meh.example"].comment, None);
+        let got = parse_json(br#"[{"domain":"bad.example","comment":"Spam"}]"#, None).unwrap();
+        assert_eq!(got["bad.example"].comment.as_deref(), Some("Spam"));
     }
 
     #[test]
     fn a_csv_without_headers_is_domains_alone() {
         let got = parse_csv(b"one.example\ntwo.example\n", None).unwrap();
-        assert_eq!(got.get("one.example"), Some(&REJECT));
-        assert_eq!(got.get("two.example"), Some(&REJECT));
+        assert_eq!(got.get("one.example").map(|a| a.action), Some(REJECT));
+        assert_eq!(got.get("two.example").map(|a| a.action), Some(REJECT));
         let got = parse_csv(b"one.example\n", Some(ACCEPT)).unwrap();
-        assert_eq!(got.get("one.example"), Some(&ACCEPT));
+        assert_eq!(got.get("one.example").map(|a| a.action), Some(ACCEPT));
     }
 
     #[test]
@@ -1072,10 +1335,16 @@ mod tests {
         let body = b"#domain,#severity\nbad.example,suspend\nfine.example,allow\n";
         let block_list = parse_csv(body, Some(REJECT)).unwrap();
         assert_eq!(block_list.len(), 1);
-        assert_eq!(block_list.get("bad.example"), Some(&REJECT));
+        assert_eq!(
+            block_list.get("bad.example").map(|a| a.action),
+            Some(REJECT)
+        );
         let allow_list = parse_csv(body, Some(ACCEPT)).unwrap();
         assert_eq!(allow_list.len(), 1);
-        assert_eq!(allow_list.get("fine.example"), Some(&ACCEPT));
+        assert_eq!(
+            allow_list.get("fine.example").map(|a| a.action),
+            Some(ACCEPT)
+        );
     }
 
     #[test]
@@ -1083,7 +1352,7 @@ mod tests {
         let body = br#"[{"domain":"*.example"},{"domain":"bad.example","severity":"limit"}]"#;
         let got = parse_json(body, None).unwrap();
         assert_eq!(got.len(), 1);
-        assert_eq!(got.get("bad.example"), Some(&LIMIT));
+        assert_eq!(got.get("bad.example").map(|a| a.action), Some(LIMIT));
         assert!(parse_json(b"{}", None).is_err());
     }
 }

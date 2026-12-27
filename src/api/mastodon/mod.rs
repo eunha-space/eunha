@@ -1097,6 +1097,10 @@ pub fn router() -> Router {
             get(admin::list_moderation_subscriptions).post(admin::create_moderation_subscription),
         )
         .route(
+            "/api/v1/admin/moderation_subscriptions/preflight",
+            post(admin::preflight_moderation_subscription),
+        )
+        .route(
             "/api/v1/admin/moderation_subscriptions/logs",
             get(admin::list_moderation_subscription_logs),
         )

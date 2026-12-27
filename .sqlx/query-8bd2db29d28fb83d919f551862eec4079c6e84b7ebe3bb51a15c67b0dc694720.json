@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT uri AS \"uri!\" FROM unnest($1::text[]) AS wanted(uri)\n           WHERE NOT EXISTS (SELECT 1 FROM eunha.fires_labels l\n                             WHERE l.uri = wanted.uri AND l.fetched_at > now() - interval '30 days')\n           ORDER BY uri LIMIT $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "uri!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "8bd2db29d28fb83d919f551862eec4079c6e84b7ebe3bb51a15c67b0dc694720"
+}

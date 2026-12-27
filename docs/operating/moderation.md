@@ -659,11 +659,27 @@ federation manages subscriptions and suggestions in the admin pages, or through
 `/api/v1/admin/moderation_subscriptions` and
 `/api/v1/admin/moderation_suggestions`.
 
-A list is a CSV file of up to 20,000 rows: either domains alone, or a header row
-starting with `#domain`, of which `#severity` is read as well. A subscription
-created now is first read when the scheduler next runs, and a list that cannot
-be read, or does not answer 200, is left as it was. It is fetched through the
-client that refuses private networks, and can be at most a mebibyte.
+A list is one of:
+
+ -  a CSV file of up to 20,000 rows: either domains alone, or a header row
+    starting with `#domain`, of which `#severity` and `#public_comment` are
+    read as well;
+ -  a JSON array of blocks, as Mastodon's `/api/v1/instance/domain_blocks`
+    answers with;
+ -  a [FIRES dataset](#fires-datasets).
+
+Adding a subscription starts with its URL alone, which Eunha looks at to tell
+the format and count the domains, as Mastodon does after 5.0.4
+(`POST /api/v1/admin/moderation_subscriptions/preflight`). If the URL cannot be
+read as a list, the form says why and lets the format be chosen by hand.
+
+A subscription created now is first read when the scheduler next runs. A list
+that cannot be read, does not answer 200, or is a web page where CSV was
+expected is left as it was. It is fetched through the client that refuses
+private networks, and can be at most a mebibyte, or eight for a FIRES snapshot.
+
+The comment and labels a list gives a domain are shown with its suggestion, and
+kept in `eunha.moderation_advisory_reasons`.
 
  -  **Subscription type** decides what a row with no severity means: a mixed
     list and a block-list treat it as a block, an allow-list as an allow. A
@@ -696,3 +712,54 @@ not retract automatically; then those blocks stay, belonging to nobody.
 
 Mastodon's 5.0.0-beta.1 cannot apply block suggestions, because of bugs recorded
 as `moderation-lists-fixes-beta-bugs`.
+
+### FIRES datasets
+
+[FIRES] is a protocol for publishing moderation advice that keeps its reasons
+and retractions. Subscribe to a dataset by its address, such as
+`https://fires.example/datasets/shared-list`. Eunha reads the dataset's
+document and then its `snapshot`, whole each time, and takes from it the
+`Recommendation`s about domains:
+
+| Recommended policy | Read as                          |
+| ------------------ | -------------------------------- |
+| `accept`           | allow                            |
+| `filter`           | limit, whatever filters it names |
+| `reject`, `drop`   | suspend                          |
+
+An `Advisory` recommends nothing, so it is passed over, and so are entries about
+single accounts. A `Retraction` counts as the domain leaving the list. A
+snapshot with fewer items than it says it has is not read. The names of the
+labels are fetched from the servers that define them, and kept for a month in
+`eunha.fires_labels`.
+
+The subscription is stored with Mastodon's `json` type. Mastodon does not read
+FIRES, and leaves such a subscription as it was.
+
+[FIRES]: https://fires.fedimod.org/
+
+### Lists set in the configuration
+
+The configuration can name lists too, as a hosting service does for the
+instances it runs:
+
+~~~~ toml
+[instance]
+experimental_features = ["moderation_subscriptions"]
+
+[[instance.moderation_lists]]
+url = "https://lists.example/blocks.csv"
+name = "Example list"
+type = "csv_list"
+~~~~
+
+`type` is `csv_list`, the default, or `json`, for a JSON array or a FIRES
+dataset. Each time the instance starts, and so after a `SIGHUP` that changed its
+configuration, a job subscribes to each list it is not subscribed to and reads
+it at once. The subscription is a block-list of priority 100 that only suggests,
+retractions included. An administrator can change that, but not its URL, and
+cannot delete it. A URL an administrator already subscribed to is left alone.
+
+A list the configuration stops naming is unsubscribed from, as if deleted, and
+so is every such list once the feature is off. Blocks the staff made from it
+stay, unless they set it to retract automatically.

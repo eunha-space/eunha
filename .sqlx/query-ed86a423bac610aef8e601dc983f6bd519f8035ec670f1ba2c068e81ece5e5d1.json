@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO eunha.moderation_declared_subscriptions (moderation_subscription_id, url)\n         VALUES ($1, $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ed86a423bac610aef8e601dc983f6bd519f8035ec670f1ba2c068e81ece5e5d1"
+}

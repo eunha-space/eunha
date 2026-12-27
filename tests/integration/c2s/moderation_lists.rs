@@ -492,3 +492,215 @@ async fn a_list_that_cannot_be_read_changes_nothing() {
     .unwrap();
     assert_eq!(after, 1);
 }
+
+/// A FIRES server with one dataset, whose snapshot the test can change.
+async fn fires_server(items: Value) -> (String, Arc<Mutex<Value>>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let list = Arc::new(Mutex::new(items));
+    let context = json!([
+        "https://www.w3.org/ns/activitystreams",
+        "https://fires.fedimod.org/context/fires.jsonld"
+    ]);
+    let dataset = json!({
+        "@context": context,
+        "type": "Dataset",
+        "name": "Trusted dataset",
+        "endpoints": {"snapshot": format!("{base}/datasets/1/snapshot")},
+    });
+    let served = list.clone();
+    let app = axum::Router::new()
+        .route(
+            "/datasets/1",
+            axum::routing::get(move || async move { axum::Json(dataset) }),
+        )
+        .route(
+            "/datasets/1/snapshot",
+            axum::routing::get(move || async move {
+                let items = served.lock().unwrap().clone();
+                axum::Json(json!({
+                    "totalItems": items.as_array().unwrap().len(),
+                    "orderedItems": items,
+                }))
+            }),
+        )
+        .route(
+            "/labels/spam",
+            axum::routing::get(|| async {
+                axum::Json(json!({"type": "fires:Label", "name": "Spam"}))
+            }),
+        );
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (base, list)
+}
+
+fn recommendation(base: &str, domain: &str, policy: &str) -> Value {
+    json!({
+        "type": "Recommendation",
+        "entityKind": "domain",
+        "entityKey": domain,
+        "recommendedPolicy": policy,
+        "labels": [format!("{base}/labels/spam")],
+    })
+}
+
+async fn preflight(ctx: &TestContext, url: &str) -> Value {
+    let response = ctx
+        .api
+        .post_json(
+            "/api/v1/admin/moderation_subscriptions/preflight",
+            Some(&ctx.alice_token),
+            &json!({"url": url}),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    response.json().await.unwrap()
+}
+
+#[tokio::test]
+async fn a_fires_dataset_is_applied_explained_and_retracted() {
+    let ctx = context("mod_lists_fires").await;
+    let (base, list) = fires_server(json!([])).await;
+    *list.lock().unwrap() = json!([
+        recommendation(&base, "bad.example", "drop"),
+        recommendation(&base, "meh.example", "filter"),
+    ]);
+    let url = format!("{base}/datasets/1");
+    let found = preflight(&ctx, &url).await;
+    assert_eq!(found["type"], "json");
+    assert_eq!(found["name"], "Trusted dataset");
+    assert_eq!(found["entries_count"], 2);
+    assert_eq!(found["error"], Value::Null);
+
+    let id: i64 = subscribe(
+        &ctx,
+        &url,
+        json!({"type": "json", "apply_conditions": "always"}),
+    )
+    .await
+    .parse()
+    .unwrap();
+    lists::run_scheduled(&ctx.state).await.unwrap();
+    assert_eq!(block_of(&ctx, "bad.example").await, Some((1, Some(id))));
+    assert_eq!(block_of(&ctx, "meh.example").await, Some((0, Some(id))));
+    let shown: Value = ctx
+        .api
+        .get(
+            &format!("/api/v1/admin/moderation_subscriptions/{id}"),
+            Some(&ctx.alice_token),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(shown["advisories"][0]["labels"], json!(["Spam"]));
+
+    *list.lock().unwrap() = json!([
+        {"type": "Retraction", "entityKind": "domain", "entityKey": "bad.example"},
+        recommendation(&base, "meh.example", "filter"),
+    ]);
+    lists::run_scheduled(&ctx.state).await.unwrap();
+    assert_eq!(block_of(&ctx, "bad.example").await, None);
+    assert_eq!(block_of(&ctx, "meh.example").await, Some((0, Some(id))));
+}
+
+#[tokio::test]
+async fn a_preflight_says_what_a_url_holds() {
+    let ctx = context("mod_lists_preflight").await;
+    // Served as plain text, as code hosts serve a CSV file.
+    let (url, list) = list_server("#domain,#severity\nbad.example,suspend\n").await;
+    let found = preflight(&ctx, &url).await;
+    assert_eq!(found["type"], "csv_list");
+    assert_eq!(found["entries_count"], 1);
+    assert_eq!(found["error"], Value::Null);
+    list.lock().unwrap().clear();
+
+    let missing = preflight(&ctx, &url.replace("list.csv", "gone.csv")).await;
+    assert_eq!(missing["type"], "csv_list");
+    assert_eq!(missing["error"], "unable_to_fetch");
+
+    let (base, _) = fires_server(json!([])).await;
+    let label = preflight(&ctx, &format!("{base}/labels/spam")).await;
+    assert_eq!(label["type"], "json");
+    assert_eq!(label["error"], "incompatible_json");
+
+    let refused = ctx
+        .api
+        .post_json(
+            "/api/v1/admin/moderation_subscriptions/preflight",
+            Some(&ctx.alice_token),
+            &json!({"url": "ftp://list.example/"}),
+        )
+        .await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn a_declared_list_only_suggests_and_goes_with_its_declaration() {
+    use eunha::moderation::declared_lists;
+    let (url, _list) =
+        list_server("#domain,#severity,#public_comment\nbad.example,suspend,Spam\n").await;
+    let declared = url.clone();
+    let ctx = TestContext::with_config("mod_lists_declared", move |config| {
+        config.allowed_private_networks = vec!["127.0.0.0/8".into()];
+        config.instance.experimental_features = vec!["moderation_subscriptions".into()];
+        config.instance.moderation_lists = vec![eunha::config::DeclaredModerationList {
+            url: declared,
+            name: Some("Host's list".into()),
+            format: Default::default(),
+        }];
+    })
+    .await;
+    make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    grant_admin_scopes(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+
+    declared_lists::reconcile(&ctx.state).await.unwrap();
+    declared_lists::reconcile(&ctx.state).await.unwrap();
+    let path = "/api/v1/admin/moderation_subscriptions";
+    let all: Value = ctx
+        .api
+        .get(path, Some(&ctx.alice_token))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(all.as_array().unwrap().len(), 1);
+    assert_eq!(all[0]["name"], "Host's list");
+    assert_eq!(all[0]["declared"], true);
+    assert_eq!(all[0]["apply_conditions"], "never");
+    assert_eq!(all[0]["retract_automatically"], false);
+
+    // Read at once, and suggested with its reason rather than applied.
+    assert!(block_of(&ctx, "bad.example").await.is_none());
+    let waiting = suggestions(&ctx).await;
+    assert_eq!(waiting[0]["target_key"], "bad.example");
+    assert_eq!(waiting[0]["advisories"][0]["comment"], "Spam");
+
+    let id = all[0]["id"].as_str().unwrap();
+    let refused = ctx
+        .api
+        .delete(&format!("{path}/{id}"), &ctx.alice_token)
+        .await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    // A block the staff made of it outlives the declaration.
+    let suggestion = waiting[0]["suggestions"][0]["id"].as_str().unwrap();
+    ctx.api
+        .post_json(
+            &format!("/api/v1/admin/moderation_suggestions/{suggestion}/apply"),
+            Some(&ctx.alice_token),
+            &json!({"confirm": true}),
+        )
+        .await;
+    let mut state = ctx.state.clone();
+    let mut instance = (*state.instance).clone();
+    instance.moderation_lists.clear();
+    state.instance = Arc::new(instance);
+    declared_lists::reconcile(&state).await.unwrap();
+    assert_eq!(block_of(&ctx, "bad.example").await, Some((1, None)));
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM moderation_subscriptions")
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+}

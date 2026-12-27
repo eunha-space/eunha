@@ -592,6 +592,13 @@ pub struct InstanceConfig {
     /// naming.
     #[serde(default)]
     pub fasp: FaspConfig,
+    /// The moderation lists this instance subscribes to without an
+    /// administrator adding them (`[[instance.moderation_lists]]`,
+    /// docs/operating/moderation.md), while `moderation_subscriptions` is
+    /// among the `experimental_features`. They only suggest, and one the
+    /// configuration stops naming is removed.
+    #[serde(default)]
+    pub moderation_lists: Vec<DeclaredModerationList>,
     /// Mastodon's `ES_*` settings: full-text search with Elasticsearch or
     /// OpenSearch (docs/operating/search.md). Off unless `enabled` is set.
     #[serde(default)]
@@ -693,6 +700,27 @@ impl OidcConfig {
             .filter(|field| !field.is_empty())
             .unwrap_or("sub")
     }
+}
+
+/// One of `[[instance.moderation_lists]]`.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct DeclaredModerationList {
+    pub url: String,
+    /// The name shown for it; its URL when not given.
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default, rename = "type")]
+    pub format: ModerationListFormat,
+}
+
+/// `ModerationSubscription.types`.
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ModerationListFormat {
+    #[default]
+    CsvList,
+    /// An array of blocks, or a FIRES dataset.
+    Json,
 }
 
 /// `[instance.fasp]`: the FASPs the configuration declares.

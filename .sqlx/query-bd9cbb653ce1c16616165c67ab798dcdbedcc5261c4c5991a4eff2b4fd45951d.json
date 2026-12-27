@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM eunha.moderation_advisory_reasons\n           WHERE advisory_id IN (SELECT id FROM moderation_subscription_advisories\n                                 WHERE moderation_subscription_id = $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bd9cbb653ce1c16616165c67ab798dcdbedcc5261c4c5991a4eff2b4fd45951d"
+}

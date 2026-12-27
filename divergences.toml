@@ -2157,6 +2157,64 @@ since = "5.0.0-beta.1"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "moderation-lists-preflight"
+kind = "behaviour"
+summary = "Looks at a list's URL before subscribing, as Mastodon does after 5.0.4"
+mastodon = """
+5.0.4 takes a subscription's URL with the rest of its form and always saves it \
+as a CSV list. The next release fetches the URL first and tells the format from \
+the answer (mastodon/mastodon#42294)."""
+eunha = """
+Does as the next release does, at \
+`POST /api/v1/admin/moderation_subscriptions/preflight`, and also counts the \
+domains, reads a FIRES dataset, and takes a *.csv* or *.txt* file served as \
+plain text for a CSV list."""
+why = """
+Without it a JSON list could not be subscribed to at all, and a mistyped URL \
+went unnoticed until nothing came of it. Code hosts serve CSV files as plain \
+text. Review it when adopting the release that has it."""
+evidence = "tests/integration/c2s/moderation_lists.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "moderation-lists-fires"
+kind = "addition"
+summary = "Subscribes to FIRES datasets, and shows why a list advises what it does"
+mastodon = """
+Reads CSV files and JSON arrays of blocks, keeping only the domain and what is \
+advised of it."""
+eunha = """
+Also reads a FIRES dataset, by its snapshot, under the `json` type. The comment \
+and labels a list of any kind gives a domain are kept in \
+`eunha.moderation_advisory_reasons` and shown with its suggestion."""
+why = """
+FIRES carries retractions and reasons, which a moderator needs to judge a \
+suggestion. A type of its own would be a value Mastodon's enum does not know; \
+under `json`, Mastodon finds no array and leaves the list as it was."""
+evidence = "tests/integration/c2s/moderation_lists.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "moderation-lists-declared"
+kind = "addition"
+summary = "Subscribes to the moderation lists its configuration declares"
+mastodon = "Only an administrator subscribes to a list, in the admin pages."
+eunha = """
+Also subscribes to those in `[[instance.moderation_lists]]`, reads them at \
+once, and unsubscribes from one no longer named. They only suggest until an \
+administrator says otherwise, and cannot be deleted in the admin pages. They \
+are remembered in `eunha.moderation_declared_subscriptions`."""
+why = """
+A hosting service lets an owner choose lists on its own pages, and the \
+configuration it writes is where that choice belongs, as for \
+`fasp-declared-providers`."""
+evidence = "tests/integration/c2s/moderation_lists.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "server-checks-rest-api"
 kind = "addition"
 summary = "Serves the server checks' data, and ignoring them, over the REST API"

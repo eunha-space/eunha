@@ -6,7 +6,9 @@
 pub mod account_action;
 pub mod action_log;
 pub mod appeal;
+pub mod declared_lists;
 pub mod domain_block;
+pub mod fires;
 pub mod history;
 pub mod lists;
 pub mod moderation_action;

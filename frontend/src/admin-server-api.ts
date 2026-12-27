@@ -571,16 +571,29 @@ export interface ModerationSubscription {
   override_unattributed: boolean
   last_synced_at: string | null
   created_at: string
+  /** Set in the server's configuration, so it cannot be deleted here. */
+  declared: boolean
 }
 
 export interface ModerationSubscriptionForm {
   name: string
   url: string
+  type: 'csv_list' | 'json'
   priority: number
   list_action: ListAction | ''
   apply_conditions: ApplyConditions
   retract_automatically: boolean
   override_unattributed: boolean
+}
+
+/** What is at a URL, before subscribing to it. */
+export interface ModerationSubscriptionPreflight {
+  url: string
+  /** Only a guess when there is an `error`. */
+  type: 'csv_list' | 'json'
+  name: string | null
+  entries_count: number | null
+  error: 'unable_to_fetch' | 'incompatible_format' | 'incompatible_json' | 'invalid_json' | null
 }
 
 export interface SubscriptionRef {
@@ -598,7 +611,14 @@ export interface SuggestionTarget {
     state: 'new' | 'mailed' | 'applied' | 'dismissed'
     subscription: SubscriptionRef | null
   }[]
-  advisories: { action: AdvisoryAction; subscription: SubscriptionRef }[]
+  advisories: {
+    action: AdvisoryAction
+    subscription: SubscriptionRef
+    /** Why, in the list's own words. */
+    comment: string | null
+    /** What the FIRES labels it gives are called. */
+    labels: string[]
+  }[]
 }
 
 export type ApplyResult =
@@ -628,10 +648,20 @@ export function listModerationSubscriptions(token: string) {
 export function getModerationSubscription(token: string, id: string, page = 1) {
   return json<{
     subscription: ModerationSubscription
-    advisories: { id: string; target_key: string; action: AdvisoryAction }[]
+    advisories: {
+      id: string
+      target_key: string
+      action: AdvisoryAction
+      comment: string | null
+      labels: string[]
+    }[]
     advisories_count: number
     page_size: number
   }>(token, 'GET', `${SUBSCRIPTIONS}/${id}?page=${page}`)
+}
+
+export function preflightModerationSubscription(token: string, url: string) {
+  return json<ModerationSubscriptionPreflight>(token, 'POST', `${SUBSCRIPTIONS}/preflight`, { url })
 }
 
 export function createModerationSubscription(token: string, form: ModerationSubscriptionForm) {

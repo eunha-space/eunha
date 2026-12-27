@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT moderation_subscription_id FROM eunha.moderation_declared_subscriptions\n          WHERE NOT (url = ANY($1))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "moderation_subscription_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "moderation_declared_subscriptions",
+            "name": "moderation_subscription_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2fed09e47a454918327163b03e8d3f27019efec9cd4107c264206796170fd04c"
+}

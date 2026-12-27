@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, name, url, priority, type AS kind, list_action, apply_automatically,\n                  preserve_relationships, retract_automatically, override_unattributed,\n                  last_synced_at, created_at\n           FROM moderation_subscriptions ORDER BY priority ASC NULLS LAST, id ASC",
+  "query": "SELECT id, name, url, priority, type AS kind, list_action, apply_automatically,\n                  preserve_relationships, retract_automatically, override_unattributed,\n                  last_synced_at, created_at,\n                  EXISTS (SELECT 1 FROM eunha.moderation_declared_subscriptions d\n                          WHERE d.moderation_subscription_id = moderation_subscriptions.id)\n                    AS \"declared!\"\n           FROM moderation_subscriptions ORDER BY priority ASC NULLS LAST, id ASC",
   "describe": {
     "columns": [
       {
@@ -134,6 +134,12 @@
             "name": "created_at"
           }
         }
+      },
+      {
+        "ordinal": 12,
+        "name": "declared!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -151,8 +157,9 @@
       false,
       false,
       true,
-      false
+      false,
+      null
     ]
   },
-  "hash": "25839a41f540714ff7d646d7c208aa395decf034ca654df34c0c96253bf53bab"
+  "hash": "086aef748a2e28a83bd4f4321fcf5a55350cef3fb750146a11746be7a2e3a67f"
 }

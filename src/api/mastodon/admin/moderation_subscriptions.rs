@@ -59,6 +59,17 @@ pub struct ModerationSubscription {
     pub override_unattributed: bool,
     pub last_synced_at: Option<String>,
     pub created_at: String,
+    /// Whether the instance's configuration declares it, and so it cannot be
+    /// deleted or pointed elsewhere here.
+    pub declared: bool,
+}
+
+fn type_name(kind: i32) -> &'static str {
+    if kind == lists::TYPE_JSON {
+        "json"
+    } else {
+        "csv_list"
+    }
 }
 
 impl From<Subscription> for ModerationSubscription {
@@ -69,16 +80,13 @@ impl From<Subscription> for ModerationSubscription {
             name: row.name,
             url: row.url,
             priority: row.priority,
-            kind: if row.kind == lists::TYPE_JSON {
-                "json"
-            } else {
-                "csv_list"
-            },
+            kind: type_name(row.kind),
             list_action: row.list_action.map(lists::action_name),
             retract_automatically: row.retract_automatically,
             override_unattributed: row.override_unattributed,
             last_synced_at: row.last_synced_at.map(mastodon_date),
             created_at: mastodon_date(row.created_at),
+            declared: row.declared,
         }
     }
 }
@@ -97,12 +105,27 @@ pub async fn list_moderation_subscriptions(
 pub struct SubscriptionForm {
     pub name: Option<String>,
     pub url: Option<String>,
+    /// `csv_list`, the default, or `json`, which a FIRES dataset is too.
+    #[serde(rename = "type")]
+    pub kind: Option<String>,
     pub priority: Option<i64>,
     /// `accept`, `reject`, or blank for a mixed list.
     pub list_action: Option<String>,
     pub apply_conditions: Option<String>,
     pub retract_automatically: Option<FlexBool>,
     pub override_unattributed: Option<FlexBool>,
+}
+
+/// `validates :url, url: true`.
+fn valid_url(url: &str) -> AppResult<url::Url> {
+    url::Url::parse(url)
+        .ok()
+        .filter(|url| matches!(url.scheme(), "http" | "https") && url.host().is_some())
+        .ok_or_else(|| AppError::Unprocessable("Validation failed: Url is invalid".into()))
+}
+
+fn declared_by_configuration() -> AppError {
+    AppError::Unprocessable("This subscription is set in the server's configuration".into())
 }
 
 /// The attributes a form leaves a subscription with, validated.
@@ -116,14 +139,20 @@ fn assign(form: SubscriptionForm, current: Option<&Subscription>) -> AppResult<A
         .or_else(|| current.map(|c| c.url.clone()))
         .filter(|url| !url.trim().is_empty())
         .ok_or_else(|| AppError::Unprocessable("Validation failed: Url can't be blank".into()))?;
-    // `validates :url, url: true`.
-    let valid_url = url::Url::parse(&url)
-        .is_ok_and(|url| matches!(url.scheme(), "http" | "https") && url.host().is_some());
-    if !valid_url {
-        return Err(AppError::Unprocessable(
-            "Validation failed: Url is invalid".into(),
-        ));
+    valid_url(&url)?;
+    if current.is_some_and(|c| c.declared && c.url != url) {
+        return Err(declared_by_configuration());
     }
+    let kind = match form.kind.as_deref() {
+        None | Some("") => current.map_or(lists::TYPE_CSV_LIST, |c| c.kind),
+        Some("csv_list") => lists::TYPE_CSV_LIST,
+        Some("json") => lists::TYPE_JSON,
+        Some(_) => {
+            return Err(AppError::Unprocessable(
+                "Validation failed: Type is not included in the list".into(),
+            ))
+        }
+    };
     let priority = form
         .priority
         .or_else(|| current.and_then(|c| c.priority).map(i64::from));
@@ -168,6 +197,7 @@ fn assign(form: SubscriptionForm, current: Option<&Subscription>) -> AppResult<A
     Ok(Assigned {
         name,
         url,
+        kind,
         priority,
         list_action,
         apply_automatically,
@@ -186,6 +216,7 @@ fn assign(form: SubscriptionForm, current: Option<&Subscription>) -> AppResult<A
 struct Assigned {
     name: String,
     url: String,
+    kind: i32,
     priority: i32,
     list_action: Option<i32>,
     apply_automatically: bool,
@@ -201,8 +232,34 @@ async fn found(state: &AppState, id: i64) -> AppResult<Subscription> {
         .ok_or(AppError::NotFound)
 }
 
-/// `POST /api/v1/admin/moderation_subscriptions`: a CSV list, as the page can
-/// only create. It is first read when the scheduler next runs.
+#[derive(Debug, Deserialize)]
+pub struct PreflightForm {
+    pub url: Option<String>,
+}
+
+/// `POST /api/v1/admin/moderation_subscriptions/preflight`: what is at a URL,
+/// before subscribing to it. `error` says why it cannot be read as a list:
+/// `unable_to_fetch`, `incompatible_format`, `incompatible_json` or
+/// `invalid_json`; `type` is then only a guess.
+pub async fn preflight_moderation_subscription(
+    state: AppState,
+    Extension(auth): Extension<AuthenticatedUser>,
+    Params(form): Params<PreflightForm>,
+) -> AppResult<Json<Value>> {
+    gate(&state, &auth, "admin:write").await?;
+    let url = valid_url(form.url.as_deref().unwrap_or("").trim())?;
+    let found = lists::preflight(&state, &url).await;
+    Ok(Json(json!({
+        "url": url.as_str(),
+        "type": type_name(found.kind),
+        "name": found.name,
+        "entries_count": found.entries,
+        "error": found.error,
+    })))
+}
+
+/// `POST /api/v1/admin/moderation_subscriptions`. It is first read when the
+/// scheduler next runs.
 pub async fn create_moderation_subscription(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
@@ -219,7 +276,7 @@ pub async fn create_moderation_subscription(
         new.name,
         new.url,
         new.priority,
-        lists::TYPE_CSV_LIST,
+        new.kind,
         new.list_action,
         new.apply_automatically,
         new.preserve_relationships,
@@ -253,7 +310,7 @@ pub async fn update_moderation_subscription(
         r#"UPDATE moderation_subscriptions
            SET name = $2, url = $3, priority = $4, list_action = $5, apply_automatically = $6,
                preserve_relationships = $7, retract_automatically = $8,
-               override_unattributed = $9, updated_at = now()
+               override_unattributed = $9, type = $10, updated_at = now()
            WHERE id = $1"#,
         id,
         new.name,
@@ -264,6 +321,7 @@ pub async fn update_moderation_subscription(
         new.preserve_relationships,
         new.retract_automatically,
         new.override_unattributed,
+        new.kind,
     )
     .execute(&state.db)
     .await?;
@@ -286,6 +344,9 @@ pub async fn delete_moderation_subscription(
 ) -> AppResult<Json<Value>> {
     gate(&state, &auth, "admin:write").await?;
     let subscription = found(&state, id).await?;
+    if subscription.declared {
+        return Err(declared_by_configuration());
+    }
     lists::destroy(&state, &subscription, auth.account_id)
         .await
         .map_err(AppError::Internal)?;
@@ -317,8 +378,12 @@ pub async fn get_moderation_subscription(
     gate(&state, &auth, "admin:read").await?;
     let subscription = found(&state, id).await?;
     let advisories = sqlx::query!(
-        r#"SELECT id, target_key, action FROM moderation_subscription_advisories
-           WHERE moderation_subscription_id = $1 ORDER BY id ASC LIMIT $2 OFFSET $3"#,
+        r#"SELECT a.id, a.target_key, a.action, r.comment AS "comment?",
+                  ARRAY(SELECT l.name FROM eunha.fires_labels l
+                        WHERE l.uri = ANY(r.labels) ORDER BY l.name) AS "labels!"
+           FROM moderation_subscription_advisories a
+           LEFT JOIN eunha.moderation_advisory_reasons r ON r.advisory_id = a.id
+           WHERE a.moderation_subscription_id = $1 ORDER BY a.id ASC LIMIT $2 OFFSET $3"#,
         id,
         PAGE,
         offset(&query),
@@ -338,6 +403,8 @@ pub async fn get_moderation_subscription(
             "id": a.id.to_string(),
             "target_key": a.target_key,
             "action": lists::action_name(a.action),
+            "comment": a.comment,
+            "labels": a.labels,
         })).collect::<Vec<_>>(),
         "advisories_count": total,
         "page_size": PAGE,
@@ -385,6 +452,10 @@ pub struct SuggestionEntry {
 pub struct AdvisoryEntry {
     pub action: &'static str,
     pub subscription: SubscriptionRef,
+    /// Why, in the list's own words.
+    pub comment: Option<String>,
+    /// What the FIRES labels it gives are called.
+    pub labels: Vec<String>,
 }
 
 /// What the suggestions page shows of one domain.
@@ -419,9 +490,13 @@ pub(super) async fn targets(
     .fetch_all(&state.db)
     .await?;
     let advisories = sqlx::query!(
-        r#"SELECT a.target_key, a.action, s.id AS subscription_id, s.name AS subscription_name
+        r#"SELECT a.target_key, a.action, s.id AS subscription_id, s.name AS subscription_name,
+                  r.comment AS "comment?",
+                  ARRAY(SELECT l.name FROM eunha.fires_labels l
+                        WHERE l.uri = ANY(r.labels) ORDER BY l.name) AS "labels!"
            FROM moderation_subscription_advisories a
            JOIN moderation_subscriptions s ON s.id = a.moderation_subscription_id
+           LEFT JOIN eunha.moderation_advisory_reasons r ON r.advisory_id = a.id
            WHERE a.target_type = $1 AND a.target_key = ANY($2)
            ORDER BY s.priority ASC, a.id ASC"#,
         lists::TARGET_DOMAIN,
@@ -472,6 +547,8 @@ pub(super) async fn targets(
                     id: row.subscription_id.to_string(),
                     name: row.subscription_name,
                 },
+                comment: row.comment,
+                labels: row.labels,
             });
         }
     }

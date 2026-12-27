@@ -11,12 +11,14 @@ import {
   listModerationSubscriptionLogs,
   listModerationSubscriptions,
   listModerationSuggestions,
+  preflightModerationSubscription,
   updateModerationSubscription,
   type AdvisoryAction,
   type ApplyConditions,
   type ListAction,
   type ModerationSubscription,
   type ModerationSubscriptionForm,
+  type ModerationSubscriptionPreflight,
   type SuggestionAction,
   type SuggestionTarget,
 } from '../../admin-server-api.ts'
@@ -83,17 +85,89 @@ const CURRENT_STATES: Record<AdvisoryAction, string> = {
   reject: 'currently suspended',
 }
 
+type ListFormat = ModerationSubscriptionForm['type']
+
+/** `admin.moderation_subscriptions.subscription_types`. */
+const LIST_FORMATS: Record<ListFormat, string> = {
+  csv_list: 'CSV',
+  get json() { return t({ id: 'eunha.admin.moderation_subscriptions.json_or_fires', defaultMessage: 'JSON or FIRES' }) },
+}
+
+/** `admin.moderation_subscriptions.errors`. */
+const PREFLIGHT_ERRORS: Record<NonNullable<ModerationSubscriptionPreflight['error']>, string> = {
+  get unable_to_fetch() { return t({ id: 'eunha.admin.moderation_subscriptions.unable_to_fetch', defaultMessage: 'There was an error trying to fetch the provided URL.' }) },
+  get incompatible_format() { return t({ id: 'eunha.admin.moderation_subscriptions.incompatible_format', defaultMessage: 'The document at the provided URL is not a list Eunha can read.' }) },
+  get incompatible_json() { return t({ id: 'eunha.admin.moderation_subscriptions.incompatible_json', defaultMessage: 'The JSON document at the provided URL is not a list Eunha can read.' }) },
+  get invalid_json() { return t({ id: 'eunha.admin.moderation_subscriptions.invalid_json', defaultMessage: 'The JSON document at the provided URL is malformed.' }) },
+}
+
+/** Why a list advises what it does: its comment, and its labels. */
+function Reasons({ comment, labels }: { comment: string | null; labels: string[] }) {
+  if (!comment && labels.length === 0) return null
+  return (
+    <span className="flex flex-wrap items-center gap-1 text-xs">
+      {labels.map((label) => (
+        <Badge key={label} variant="secondary">{label}</Badge>
+      ))}
+      {comment && <span className="text-muted-foreground break-words">{comment}</span>}
+    </span>
+  )
+}
+
+/** `admin/moderation_subscriptions/preflight`: a new subscription's URL, looked at first. */
+function PreflightFields({ onFound }: { onFound: (found: ModerationSubscriptionPreflight) => void }) {
+  const [url, setUrl] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      onFound(await preflightModerationSubscription(getToken() ?? '', url))
+    } catch (error) {
+      toast.error(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void submit(e)} className="space-y-3 rounded-lg border p-3">
+      <div className="space-y-1">
+        <Label htmlFor="preflight-url">{t({ id: 'eunha.admin.moderation_subscriptions.url', defaultMessage: 'URL' })}</Label>
+        <Input
+          id="preflight-url"
+          type="url"
+          required
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+        <p className="text-muted-foreground text-xs">
+          {t({ id: 'eunha.admin.moderation_subscriptions.the_address_of_a_csv_file', defaultMessage: 'The address of a CSV file, a JSON list of domain blocks, or a FIRES dataset.' })}
+        </p>
+      </div>
+      <Button type="submit" size="sm" disabled={busy || !url.trim()}>
+        {t({ id: 'eunha.admin.moderation_subscriptions.continue', defaultMessage: 'Continue' })}
+      </Button>
+    </form>
+  )
+}
+
 function SubscriptionFields({
   initial,
+  found,
   submitLabel,
   onSubmit,
 }: {
   initial?: ModerationSubscription
+  /** What the pre-flight found, for a new subscription. */
+  found?: ModerationSubscriptionPreflight
   submitLabel: string
   onSubmit: (form: ModerationSubscriptionForm) => Promise<void>
 }) {
-  const [name, setName] = useState(initial?.name ?? '')
-  const [url, setUrl] = useState(initial?.url ?? '')
+  const [name, setName] = useState(initial?.name ?? found?.name ?? '')
+  const [url, setUrl] = useState(initial?.url ?? found?.url ?? '')
+  const [format, setFormat] = useState<ListFormat>(initial?.type ?? found?.type ?? 'csv_list')
   const [priority, setPriority] = useState(String(initial?.priority ?? 0))
   const [listAction, setListAction] = useState<ListAction | 'default'>(
     initial?.list_action ?? 'default',
@@ -112,6 +186,7 @@ function SubscriptionFields({
       await onSubmit({
         name,
         url,
+        type: format,
         priority: Number(priority),
         list_action: listAction === 'default' ? '' : listAction,
         apply_conditions: conditions,
@@ -137,9 +212,31 @@ function SubscriptionFields({
           id="subscription-url"
           type="url"
           value={url}
+          disabled={initial?.declared}
           onChange={(e) => setUrl(e.target.value)}
         />
+        {found && (
+          <p className={found.error ? 'text-destructive text-xs' : 'text-muted-foreground text-xs'}>
+            {found.error
+              ? PREFLIGHT_ERRORS[found.error]
+              : t({ id: 'eunha.admin.moderation_subscriptions.found_domains', defaultMessage: '{count, plural, one {Found # domain.} other {Found # domains.}}' }, { count: found.entries_count ?? 0 })}
+          </p>
+        )}
       </div>
+      {(initial || found?.error) && (
+        <div className="space-y-1">
+          <Label>{t({ id: 'eunha.admin.moderation_subscriptions.format', defaultMessage: 'Format' })}</Label>
+          <ChoiceSelect
+            label={t({ id: 'eunha.admin.moderation_subscriptions.format', defaultMessage: 'Format' })}
+            value={format}
+            items={LIST_FORMATS}
+            onChange={setFormat}
+          />
+          <p className="text-muted-foreground text-xs">
+            {t({ id: 'eunha.admin.moderation_subscriptions.this_defines_which_format', defaultMessage: 'This defines which format to use to fetch this subscription. It normally should not change over the lifetime of a subscription. Only change it if you know what you are doing.' })}
+          </p>
+        </div>
+      )}
       <div className="space-y-1">
         <Label htmlFor="subscription-priority">{t({ id: 'mastodon.simple_form.labels.user_role.position', defaultMessage: 'Priority' })}</Label>
         <Input
@@ -211,6 +308,7 @@ export function ModerationSubscriptions() {
   const [subscriptions, setSubscriptions] = useState<ModerationSubscription[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [found, setFound] = useState<ModerationSubscriptionPreflight | null>(null)
 
   const load = useCallback(() => {
     if (!token) return
@@ -226,14 +324,16 @@ export function ModerationSubscriptions() {
       title={t({ id: 'eunha.admin.moderation_subscriptions.moderation_subscriptions', defaultMessage: 'Moderation subscriptions' })}
       permission="manage_federation"
       actions={
-        <Button size="sm" onClick={() => setAdding((open) => !open)}>
+        <Button size="sm" onClick={() => { setFound(null); setAdding((open) => !open) }}>
           {t({ id: 'eunha.admin.moderation_subscriptions.add_subscription', defaultMessage: 'Add subscription' })}
         </Button>
       }
     >
       <AdminError error={error} />
-      {adding && (
+      {adding && !found && <PreflightFields onFound={setFound} />}
+      {adding && found && (
         <SubscriptionFields
+          found={found}
           submitLabel={t({ id: 'email_subscriptions.form.action', defaultMessage: 'Subscribe' })}
           onSubmit={async (form) => {
             await createModerationSubscription(token ?? '', form)
@@ -260,6 +360,9 @@ export function ModerationSubscriptions() {
               </Link>
               <Badge variant="outline">{LIST_ACTIONS[subscription.list_action ?? 'default']}</Badge>
               <Badge variant="outline">{t({ id: 'eunha.admin.moderation_subscriptions.priority_value', defaultMessage: 'Priority {priority}' }, { priority: subscription.priority })}</Badge>
+              {subscription.declared && (
+                <Badge variant="secondary">{t({ id: 'eunha.admin.moderation_subscriptions.set_in_server_configuration', defaultMessage: 'Set in server configuration' })}</Badge>
+              )}
             </div>
             <p className="text-muted-foreground text-xs break-all">{subscription.url}</p>
             <p className="text-muted-foreground text-xs">
@@ -305,7 +408,7 @@ export function ModerationSubscriptionDetail() {
           <Button size="sm" variant="outline" onClick={() => setEditing((open) => !open)}>
             {t({ id: 'eunha.admin.moderation_subscriptions.edit_subscription', defaultMessage: 'Edit subscription' })}
           </Button>
-          <ConfirmButton
+          {!subscription.declared && <ConfirmButton
             title={t({ id: 'eunha.admin.moderation_subscriptions.delete_this_subscription', defaultMessage: 'Delete this subscription?' })}
             description={t({ id: 'eunha.admin.moderation_subscriptions.are_you_sure_you_want_to', defaultMessage: 'Are you sure you want to delete this moderation subscription?' })}
             confirmLabel={t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}
@@ -316,7 +419,7 @@ export function ModerationSubscriptionDetail() {
             }}
           >
             {t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}
-          </ConfirmButton>
+          </ConfirmButton>}
         </>
       )}
     >
@@ -325,6 +428,11 @@ export function ModerationSubscriptionDetail() {
       {subscription && data && (
         <div className="space-y-3">
           <p className="text-muted-foreground text-sm break-all">{subscription.url}</p>
+          {subscription.declared && (
+            <p className="text-muted-foreground text-sm">
+              {t({ id: 'eunha.admin.moderation_subscriptions.this_subscription_is_set_in', defaultMessage: 'This subscription is set in the server configuration or by your hosting provider, and can only be removed there.' })}
+            </p>
+          )}
           {editing && (
             <SubscriptionFields
               initial={subscription}
@@ -342,7 +450,10 @@ export function ModerationSubscriptionDetail() {
           <ul className="divide-y rounded-lg border">
             {data.advisories.map((advisory) => (
               <li key={advisory.id} className="flex items-center justify-between gap-2 p-2 text-sm">
-                <Link to={`/admin/instances/${advisory.target_key}`}>{advisory.target_key}</Link>
+                <div className="min-w-0 space-y-1">
+                  <Link to={`/admin/instances/${advisory.target_key}`}>{advisory.target_key}</Link>
+                  <Reasons comment={advisory.comment} labels={advisory.labels} />
+                </div>
                 <span className="text-muted-foreground text-xs">
                   {t({ id: 'eunha.admin.moderation_subscriptions.action', defaultMessage: 'Action: {action}' }, { action: ADVISORY_ACTIONS[advisory.action] })}
                 </span>
@@ -461,7 +572,7 @@ export function SuggestionCard({
         <Badge variant="outline">{CURRENT_STATES[target.current_state]}</Badge>
       </div>
       {target.advisories.map((advisory, index) => (
-        <p key={index} className="text-muted-foreground text-xs">
+        <div key={index} className="text-muted-foreground space-y-1 text-xs">
           <FormattedMessage
             id='eunha.admin.moderation_subscriptions.action_suggested_by'
             defaultMessage='Action: {action}, suggested by {subscription}'
@@ -474,7 +585,8 @@ export function SuggestionCard({
               ),
             }}
           />
-        </p>
+          <Reasons comment={advisory.comment} labels={advisory.labels} />
+        </div>
       ))}
       <div className="flex flex-wrap gap-2">
         {waiting.map((suggestion) => {

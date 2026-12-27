@@ -69,6 +69,10 @@ pub fn spawn(state: AppState) -> Vec<JoinHandle<()>> {
         let state = state.clone();
         async move { crate::fasp::declared::reconcile_later(&state).await }
     }));
+    tasks.push(until_stopped(&state, "declared moderation lists", {
+        let state = state.clone();
+        async move { crate::moderation::declared_lists::reconcile_later(&state).await }
+    }));
 
     // Queue loops are sized from `[workers]` in config. Each loop claims work
     // with `FOR UPDATE SKIP LOCKED`, so adding loops within this process scales
