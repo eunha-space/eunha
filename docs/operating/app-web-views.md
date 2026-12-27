@@ -59,6 +59,11 @@ pages that were tabs. The page runs to the foot of the web view and keeps clear
 of `safe-area-inset-bottom`, which is to include the app's bar where that lies
 over the web view. From 768 pixels the rail stays.
 
+An app that draws the navigation on a tablet too, in a sidebar or a bar of its
+own, adds `drawsSidebar: true`. The page then has no rail at any width: it is
+one column in the middle, with the phone's header and the drawer behind it,
+which holds what the rail would.
+
 A page the app's tabs open (`/`, `/local`, `/public`, `/explore`,
 `/notifications` and `/messages`), asked for with `eunha:open`, takes the place
 of every page before it in the web view's history: going back from one tab

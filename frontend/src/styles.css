@@ -129,6 +129,15 @@
    no bar, so each of those reads it unconditionally. */
 :root {
   --tab-bar-height: 0px;
+  /* What the rail takes at the left of a wide page (`.sidebar-frame`). */
+  --rail-room: 15.75rem;
+}
+
+/* An app with a sidebar of its own (lib/host.ts) has no rail beside the page,
+   and its bar may lie over the foot of it at any width. */
+:root[data-host-sidebar] {
+  --tab-bar-height: env(safe-area-inset-bottom);
+  --rail-room: 0px;
 }
 
 @media (max-width: 767px) {
@@ -366,14 +375,14 @@
   @media (min-width: 768px) {
     .page-frame {
       @apply border-x;
-      margin-left: max(50% - 21rem, 15.75rem);
+      margin-left: max(50% - 21rem, var(--rail-room));
       margin-right: auto;
     }
 
     .column-frame {
       @apply my-3 max-w-2xl rounded-lg border;
       min-height: calc(100vh - 1.5rem);
-      margin-left: max(50% - 21rem, 15.75rem);
+      margin-left: max(50% - 21rem, var(--rail-room));
       margin-right: auto;
     }
   }
@@ -468,12 +477,20 @@
     .compose-panel {
       --compose-top: clamp(4rem, 18vh, 11rem);
       /* The middle of `.column-frame` (see above), less half the width. */
-      left: max(calc(max(50% - 21rem, 15.75rem) + 21rem - 18rem), 0.75rem);
+      left: max(calc(max(50% - 21rem, var(--rail-room)) + 21rem - 18rem), 0.75rem);
       right: auto;
       top: var(--compose-top);
       bottom: auto;
       width: min(36rem, calc(100vw - 1.5rem));
       max-height: calc(100dvh - var(--compose-top) - 0.75rem);
+    }
+
+    /* On a tablet lying down, the keyboard takes more than half of the
+       window: the Post button is to stay above it. */
+    @media (pointer: coarse) and (max-height: 56rem) and (orientation: landscape) {
+      .compose-panel {
+        --compose-top: 0.75rem;
+      }
     }
 
     /* The advanced layout has no one reading column: the window's middle. */
@@ -998,9 +1015,9 @@ html[data-drawer-held] [data-slot='sheet-overlay'] {
 
 @media (min-width: 768px) {
   .refresh-bar {
-    left: max(50% - 21rem, 15.75rem);
+    left: max(50% - 21rem, var(--rail-room));
     right: auto;
-    width: min(42rem, 100vw - max(50% - 21rem, 15.75rem));
+    width: min(42rem, 100vw - max(50% - 21rem, var(--rail-room)));
   }
 }
 
@@ -1172,6 +1189,13 @@ html:has(.heading-tabs) {
 @media (min-width: 768px) {
   .page-frame:has(.timeline-tabs) {
     --timeline-bar: 3rem;
+  }
+
+  /* Under an app's own sidebar they are in the phone's header, which stays. */
+  :root[data-host-sidebar] .page-frame {
+    --timeline-bar: var(--mobile-header-height, 0px);
+
+    padding-bottom: calc(0.75rem + var(--tab-bar-height));
   }
 
   .page-frame .timeline-tabs {

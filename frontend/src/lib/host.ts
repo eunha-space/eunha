@@ -34,6 +34,7 @@ declare global {
     eunhaHost?: {
       managesAccounts?: boolean
       drawsNavigation?: boolean
+      drawsSidebar?: boolean
       onState?: (state: HostState) => void
     }
   }
@@ -46,8 +47,14 @@ export const hostManagesAccounts = () => window.eunhaHost?.managesAccounts === t
     neither, and the drawer holds the places its tabs were. */
 export const hostDrawsNavigation = () => window.eunhaHost?.drawsNavigation === true
 
-// For styles.css: the page keeps clear of the app's bar.
+/** It draws the navigation beside a wide page too, in a sidebar of its own, so
+    there the page is as a phone's: a column with the header and its drawer,
+    and no rail. */
+export const hostDrawsSidebar = () => hostDrawsNavigation() && window.eunhaHost?.drawsSidebar === true
+
+// For styles.css: the page keeps clear of the app's bar, and has no rail to.
 if (hostDrawsNavigation()) document.documentElement.dataset.hostNavigation = ''
+if (hostDrawsSidebar()) document.documentElement.dataset.hostSidebar = ''
 
 // The pages an app's own tabs open.
 const PLACES = ['/', '/local', '/public', '/explore', '/notifications', '/messages']

@@ -40,7 +40,8 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
 import { directoryHasPeople, sidebarLinks, trendsEnabled } from '@/lib/server-meta.ts'
 import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, logoutAll, switchAccount } from '../auth.ts'
-import { hostDrawsNavigation, hostManagesAccounts } from '@/lib/host.ts'
+import { useIsMobile } from '@/hooks/use-mobile.ts'
+import { hostDrawsNavigation, hostDrawsSidebar, hostManagesAccounts } from '@/lib/host.ts'
 import { clearMe, getMeAccount, loadMe, ME_CHANGED, refreshOtherAccounts, type MeAccount } from '../me.ts'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
 import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
@@ -1505,7 +1506,7 @@ function MobileHeader({
     // any, under them as part of the same bar. Signed in, nothing sits on the
     // right: New post floats over the page (`ComposeFab`), and Search is a
     // row of the drawer.
-    <header ref={header} className={cn('mobile-header grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-x-2 pt-2 md:hidden', tabs ? '' : 'border-b pb-2')}>
+    <header ref={header} className={cn('mobile-header grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-x-2 pt-2', tabs ? '' : 'border-b pb-2')}>
       <div className="flex items-center">
         <DrawerButton account={token ? account : null} />
       </div>
@@ -1578,18 +1579,21 @@ function TopBarInner({
   compose: boolean
 }) {
   const { isMobile } = useSidebar()
+  const narrow = useIsMobile()
   const wide = useRightSidebar()
 
   return (
     <>
       {wide && <RightSidebar token={token} />}
-      <DesktopRail
-        token={token}
-        title={title}
-        icon={icon}
-        account={account}
-        registrationsOpen={registrationsOpen}
-      />
+      {!hostDrawsSidebar() && (
+        <DesktopRail
+          token={token}
+          title={title}
+          icon={icon}
+          account={account}
+          registrationsOpen={registrationsOpen}
+        />
+      )}
       {isMobile ? (
         <MobileHeader
           token={token}
@@ -1604,7 +1608,7 @@ function TopBarInner({
       )}
       {/* Straight after the header: in the installed app it holds the
           header's place in the page. */}
-      {isMobile && <PullToRefresh />}
+      {narrow && <PullToRefresh />}
       {isMobile && token && !hostDrawsNavigation() && <TabBar token={token} account={account} />}
       {isMobile && token && compose && !hostDrawsNavigation() && <ComposeFab />}
       {token && <SignOutConfirm account={account} />}

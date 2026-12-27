@@ -316,3 +316,31 @@ test('a tab of an app goes back to none of the others, and a page opened from it
   expect(await before()).toBe(0)
   await expect(page.getByRole('heading', { name: 'Notifications' }).first()).toBeVisible()
 })
+
+test.describe('on a tablet, in an app with a sidebar of its own', () => {
+  test.use({ viewport: { width: 1100, height: 744 } })
+
+  test('the page is a column with the phone’s header and drawer, and no rail', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.assign(window, { eunhaHost: { managesAccounts: true, drawsNavigation: true, drawsSidebar: true } })
+    })
+    await signIn(page)
+    await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({ json: [post('10', 'at home')] }))
+    await page.goto('/')
+    await expect(page.getByText('at home')).toBeVisible()
+    await expect(page.locator('.sidebar-frame')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'New post', exact: true })).toHaveCount(0)
+    const column = (await page.locator('.page-frame').boundingBox())!
+    expect(Math.abs(column.x * 2 + column.width - 1100)).toBeLessThan(20)
+    await page.getByRole('button', { name: 'Open menu' }).click()
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Notifications' })).toBeVisible()
+  })
+
+  test('without one, the rail stays', async ({ page }) => {
+    await page.addInitScript(() => { Object.assign(window, { eunhaHost: { drawsNavigation: true } }) })
+    await signIn(page)
+    await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({ json: [post('10', 'at home')] }))
+    await page.goto('/')
+    await expect(page.locator('.sidebar-frame')).toBeVisible()
+  })
+})
