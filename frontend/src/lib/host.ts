@@ -19,9 +19,12 @@ import { refreshPage } from '@/lib/refresh.ts'
 export type HostState = {
   /** The page's path. */
   path: string
-  /** Something fills the screen over the page: the composer, a picture, the
-      drawer. The app's own bars get out of its way. */
+  /** Something fills the screen over the page: the composer, a picture. The
+      app's own bars get out of its way. */
   overlay: boolean
+  /** The drawer is open at the side of the page. The app's bar stays, so that
+      nothing moves as the drawer slides. */
+  drawer: boolean
   unreadNotifications: number
   unreadMessages: number
 }

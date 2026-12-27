@@ -15,11 +15,12 @@ export function HostState() {
 function Teller() {
   const token = getToken()
   const path = useLocation().pathname
-  const overlay = useOverlayOpen()
+  const overlay = useOverlayOpen('screen')
+  const drawer = useOverlayOpen('drawer')
   const unreadNotifications = useUnreadNotifications(token)
   const unreadMessages = useUnreadConversations(token)
   useEffect(() => {
-    window.eunhaHost?.onState?.({ path, overlay, unreadNotifications, unreadMessages })
-  }, [path, overlay, unreadNotifications, unreadMessages])
+    window.eunhaHost?.onState?.({ path, overlay, drawer, unreadNotifications, unreadMessages })
+  }, [path, overlay, drawer, unreadNotifications, unreadMessages])
   return null
 }

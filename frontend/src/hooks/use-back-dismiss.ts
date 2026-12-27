@@ -1,17 +1,21 @@
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import { isLanguageRemount } from '@/lib/language-remount.ts'
 
+/** What an overlay covers: the whole screen, or, as the phone's drawer, only the
+    side of it. */
+type OverlayKind = 'screen' | 'drawer'
+
 type OverlayState = { eunhaOverlay?: string } | null
 
 // The entry of an overlay unmounted, still open, by a change of language,
 // for the same overlay to take over when it comes back open.
 let carried: string | null = null
 
-// The overlays open now, for `useOverlayOpen`.
-const opened = new Set<string>()
+// The overlays open now, for `useOverlayOpen`, and which of them is the drawer.
+const opened = new Map<string, OverlayKind>()
 const listeners = new Set<() => void>()
-const mark = (id: string, open: boolean) => {
-  if (open) opened.add(id)
+const mark = (id: string, open: boolean, kind: OverlayKind = 'screen') => {
+  if (open) opened.set(id, kind)
   else opened.delete(id)
   for (const listener of listeners) listener()
 }
@@ -20,8 +24,9 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener)
 }
 
-/** Whether any overlay is open over the page. */
-export const useOverlayOpen = () => useSyncExternalStore(subscribe, () => opened.size > 0)
+/** Whether an overlay of this kind is open over the page. */
+export const useOverlayOpen = (kind: OverlayKind) =>
+  useSyncExternalStore(subscribe, () => [...opened.values()].includes(kind))
 
 /**
  * Lets the browser's back gesture close an overlay — the phone's drawer, the
@@ -35,7 +40,7 @@ export const useOverlayOpen = () => useSyncExternalStore(subscribe, () => opened
  * says the overlay's entry is the current one, so that going back from where
  * it leads skips the entry and lands on the page the overlay was opened on.
  */
-export function useBackDismiss(open: boolean, close: () => void): void {
+export function useBackDismiss(open: boolean, close: () => void, kind: OverlayKind = 'screen'): void {
   const id = useId()
   const closeRef = useRef(close)
   closeRef.current = close
@@ -53,7 +58,7 @@ export function useBackDismiss(open: boolean, close: () => void): void {
       if ((window.history.state as OverlayState)?.eunhaOverlay !== id) closeRef.current()
     }
     window.addEventListener('popstate', onPop)
-    mark(id, true)
+    mark(id, true, kind)
     return () => {
       mark(id, false)
       window.removeEventListener('popstate', onPop)
@@ -61,7 +66,7 @@ export function useBackDismiss(open: boolean, close: () => void): void {
       if (isLanguageRemount()) carried = id
       else window.history.back()
     }
-  }, [open, id])
+  }, [open, id, kind])
 }
 
 /** Whether the current history entry is an overlay's (`useBackDismiss`). */

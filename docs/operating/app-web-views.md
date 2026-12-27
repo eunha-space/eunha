@@ -89,10 +89,12 @@ starts and whenever it changes:
 ~~~~ js
 window.eunhaHost = {
   drawsNavigation: true,
-  onState: ({ path, overlay, unreadNotifications, unreadMessages }) => {},
+  onState: ({ path, overlay, drawer, unreadNotifications, unreadMessages }) => {},
 };
 ~~~~
 
-`overlay` is whether something covers the page, such as the composer, a picture
-or the drawer: the app hides its bar meanwhile. `unreadNotifications` and
-`unreadMessages` are the counts the web client's own tabs would show.
+`overlay` is whether something covers the page, such as the composer or a
+picture: the app hides its bar meanwhile. `drawer` is whether the drawer is
+open: the bar stays, as moving it would resize the page while the drawer
+slides, but a button that floats over the page is to go. `unreadNotifications`
+and `unreadMessages` are the counts the web client's own tabs would show.

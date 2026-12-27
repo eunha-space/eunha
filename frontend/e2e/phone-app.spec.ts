@@ -175,7 +175,7 @@ async function openInApp(page: Page) {
   await expect(page.getByText('at home')).toBeVisible()
 }
 const lastTold = (page: Page) =>
-  page.evaluate(() => (window as unknown as { told: { path: string; overlay: boolean }[] }).told.at(-1))
+  page.evaluate(() => (window as unknown as { told: { path: string; overlay: boolean; drawer: boolean }[] }).told.at(-1))
 const compose = (page: Page, text?: string) =>
   page.evaluate((text) => {
     const event = new CustomEvent('eunha:compose', { cancelable: true, detail: text === undefined ? null : { text } })
@@ -242,7 +242,12 @@ test('an app hears the page gone to, and what covers it', async ({ page }) => {
   await compose(page)
   await expect.poll(() => lastTold(page)).toMatchObject({ path: '/', overlay: true })
   await page.goBack()
-  await expect.poll(() => lastTold(page)).toMatchObject({ path: '/', overlay: false })
+  await expect.poll(() => lastTold(page)).toMatchObject({ path: '/', overlay: false, drawer: false })
+  // The drawer covers only the side, and the app's bar stays where it is.
+  await page.getByRole('banner').getByRole('button').first().click()
+  await expect.poll(() => lastTold(page)).toMatchObject({ path: '/', overlay: false, drawer: true })
+  await page.goBack()
+  await expect.poll(() => lastTold(page)).toMatchObject({ path: '/', overlay: false, drawer: false })
   await page.evaluate(() => window.dispatchEvent(
     new CustomEvent('eunha:open', { cancelable: true, detail: '/notifications' })))
   await expect.poll(() => lastTold(page)).toMatchObject({ path: '/notifications', overlay: false })

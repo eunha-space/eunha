@@ -1179,7 +1179,7 @@ function MobileDrawer({
   const close = () => setOpenMobile(false)
   const reclick = useReclickRefresh()
   // A back swipe closes the drawer rather than leaving the page under it.
-  useBackDismiss(openMobile, close)
+  useBackDismiss(openMobile, close, 'drawer')
   // No swipe opens it: from the screen's side the same swipe is the system's
   // way back, so one motion would do two things by where it began.
   // Whether the accounts are open over the places. They are closed each time
