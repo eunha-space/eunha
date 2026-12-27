@@ -1,55 +1,27 @@
 // First, to catch the browser's offer to install, which comes early.
 import '@/lib/install.ts'
-import { StrictMode, type ComponentType } from 'react'
+import { StrictMode, type ComponentProps, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { SiteBackground } from '@/components/site-background.tsx'
-import Collections from './pages/Collections.tsx'
-import Filters from './pages/Filters.tsx'
-import Lists from './pages/Lists.tsx'
-import NotificationRequests from './pages/NotificationRequests.tsx'
-import DomainBlocks from './pages/DomainBlocks.tsx'
 import Home from './pages/Home.tsx'
-import AuthorizeInteraction from './pages/AuthorizeInteraction.tsx'
 import Callback from './pages/Callback.tsx'
-import Share from './pages/Share.tsx'
 import Profile from './pages/Profile.tsx'
-import ProfileSearch from './pages/ProfileSearch.tsx'
 import StatusThread from './pages/StatusThread.tsx'
 import Notifications from './pages/Notifications.tsx'
-import FollowRequests from './pages/FollowRequests.tsx'
-import OnboardingProfile from './pages/OnboardingProfile.tsx'
 import SearchPage from './pages/Search.tsx'
-import FollowedTags from './pages/FollowedTags.tsx'
 import TagTimeline from './pages/TagTimeline.tsx'
-import AccountList from './pages/AccountList.tsx'
-import StatusReactions from './pages/StatusReactions.tsx'
-import ScheduledStatuses from './pages/ScheduledStatuses.tsx'
 import Messages from './pages/Messages.tsx'
 import MessageWith from './pages/MessageWith.tsx'
 import Explore from './pages/Explore.tsx'
-import Saved from './pages/Saved.tsx'
-import StatusHistory from './pages/StatusHistory.tsx'
-import BlockedAccounts from './pages/BlockedAccounts.tsx'
 import About from './pages/About.tsx'
-import TermsOfService from './pages/TermsOfService.tsx'
-import PrivacyPolicy from './pages/PrivacyPolicy.tsx'
-import InviteTree from './pages/InviteTree.tsx'
-import Invites from './pages/Invites.tsx'
-import { SignUpForm, Start } from './pages/Start.tsx'
-import Settings from './pages/Settings.tsx'
-import { SettingsIndex } from '@/components/settings-layout.tsx'
-import { Applications, EditApplication, NewApplication } from './pages/Applications.tsx'
-import ImportExport from './pages/ImportExport.tsx'
 import { TermsOfServiceInterstitial } from './components/terms-of-service-interstitial.tsx'
-import Strikes from './pages/Strikes.tsx'
-import StrikeDetail from './pages/StrikeDetail.tsx'
 import { ThemeProvider } from './components/theme-provider.tsx'
 import { bootLocale, LocaleProvider, t } from './i18n.tsx'
 import { ComposeModalProvider } from './components/compose-modal.tsx'
 import { ConfirmProvider } from './components/confirm.tsx'
 import { KeyboardShortcuts } from '@/components/keyboard-shortcuts.tsx'
-import { CommandPalette } from '@/components/command-palette.tsx'
+import { CommandPaletteKey } from '@/components/command-palette-key.tsx'
 import { InteractionDialogProvider } from './components/interaction-dialog.tsx'
 import { toast } from 'sonner'
 import { Toaster } from './components/ui/sonner.tsx'
@@ -59,7 +31,7 @@ import { loadReadingPreferences } from './reading-preferences.ts'
 import { NavigationScroll } from './components/navigation-scroll.tsx'
 import { NotificationsStream } from './components/notifications-stream.tsx'
 import { MessagesStream } from './components/messages-stream.tsx'
-import { lazyPage } from '@/lib/lazy-page.ts'
+import { fetchLater, lazyPage } from '@/lib/lazy-page.ts'
 import { openForHost } from '@/lib/host.ts'
 import { HostState } from '@/components/host-state.tsx'
 import './styles.css'
@@ -74,6 +46,46 @@ if (token) {
   void loadMe(token)
   void loadReadingPreferences(token)
 }
+
+// The pages a visit seldom opens first come in a file of their own, fetched
+// once the page that was opened is there (pages/occasional.ts).
+type OccasionalPages = typeof import('./pages/occasional.ts')
+const occasionalPages = () => import('./pages/occasional.ts')
+const occasionalPage = <Name extends keyof OccasionalPages>(name: Name) =>
+  lazyPage<ComponentProps<OccasionalPages[Name]>>(() =>
+    occasionalPages().then((pages) => pages[name] as ComponentType<ComponentProps<OccasionalPages[Name]>>),
+  )
+const AccountList = occasionalPage('AccountList')
+const Applications = occasionalPage('Applications')
+const AuthorizeInteraction = occasionalPage('AuthorizeInteraction')
+const BlockedAccounts = occasionalPage('BlockedAccounts')
+const Collections = occasionalPage('Collections')
+const DomainBlocks = occasionalPage('DomainBlocks')
+const EditApplication = occasionalPage('EditApplication')
+const Filters = occasionalPage('Filters')
+const FollowRequests = occasionalPage('FollowRequests')
+const FollowedTags = occasionalPage('FollowedTags')
+const ImportExport = occasionalPage('ImportExport')
+const InviteTree = occasionalPage('InviteTree')
+const Invites = occasionalPage('Invites')
+const Lists = occasionalPage('Lists')
+const NewApplication = occasionalPage('NewApplication')
+const NotificationRequests = occasionalPage('NotificationRequests')
+const OnboardingProfile = occasionalPage('OnboardingProfile')
+const PrivacyPolicy = occasionalPage('PrivacyPolicy')
+const ProfileSearch = occasionalPage('ProfileSearch')
+const Saved = occasionalPage('Saved')
+const ScheduledStatuses = occasionalPage('ScheduledStatuses')
+const Settings = occasionalPage('Settings')
+const SettingsIndex = occasionalPage('SettingsIndex')
+const Share = occasionalPage('Share')
+const SignUpForm = occasionalPage('SignUpForm')
+const Start = occasionalPage('Start')
+const StatusHistory = occasionalPage('StatusHistory')
+const StatusReactions = occasionalPage('StatusReactions')
+const StrikeDetail = occasionalPage('StrikeDetail')
+const Strikes = occasionalPage('Strikes')
+const TermsOfService = occasionalPage('TermsOfService')
 
 // The moderation and administration pages come in a file of their own, with the
 // first of them opened (pages/admin/pages.ts).
@@ -311,7 +323,7 @@ function Root() {
           <NotificationsStream />
           <MessagesStream />
           <KeyboardShortcuts />
-          <CommandPalette />
+          <CommandPaletteKey />
           <TermsOfServiceInterstitial />
           {/* On a phone, clear of the tab bar (`--tab-bar-height`, styles.css)
               and, for one shown at the top, of the status bar. */}
@@ -329,6 +341,7 @@ function Root() {
 
 const router = createBrowserRouter([{ element: <Root />, children: routes }])
 openForHost(routes, (path) => void router.navigate(path))
+fetchLater(occasionalPages)
 
 // Signed in on the account pages but not here (after single sign-on, say):
 // the web app signs itself in, leaving this page for a moment.

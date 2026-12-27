@@ -249,6 +249,7 @@ test('the whole bar shows a cursor that says it can be dragged', async ({ page }
   await page.goto('/settings/preferences/appearance')
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
+  await expect(page.locator('.advanced-pane').first()).toBeVisible()
 
   const cursors = await page.evaluate(() => {
     const bar = document.querySelector('.advanced-pane > header')!

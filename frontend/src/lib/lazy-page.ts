@@ -3,11 +3,11 @@ import { lazy, type ComponentType } from 'react'
 const RELOADED_KEY = 'eunha:reloaded-for-page'
 
 /**
- * A page whose code is fetched when it is first opened. The files of the
- * version this tab runs are gone once the server has a newer one, so a page
- * that cannot be fetched loads the tab again, once, to run that.
+ * A page, or a part of one, whose code is fetched when it is first drawn. The
+ * files of the version this tab runs are gone once the server has a newer one,
+ * so code that cannot be fetched loads the tab again, once, to run that.
  */
-export function lazyPage(load: () => Promise<ComponentType>) {
+export function lazyPage<Props = object>(load: () => Promise<ComponentType<Props>>) {
   return lazy(async () => {
     try {
       const page = await load()
@@ -21,4 +21,22 @@ export function lazyPage(load: () => Promise<ComponentType>) {
       return new Promise<never>(() => {})
     }
   })
+}
+
+/**
+ * Fetches code before it is needed, so that a page opened later is there at
+ * once: when the page and its pictures are in and nothing is going on. Not for
+ * somebody saving data. One that fails is fetched again when it is drawn.
+ */
+export function fetchLater(load: () => Promise<unknown>) {
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
+  if (connection?.saveData) return
+  const start = () => void load().catch(() => {})
+  const whenIdle = () => {
+    // Safari has no `requestIdleCallback`.
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(start, { timeout: 10_000 })
+    else window.setTimeout(start, 2000)
+  }
+  if (document.readyState === 'complete') whenIdle()
+  else window.addEventListener('load', whenIdle, { once: true })
 }

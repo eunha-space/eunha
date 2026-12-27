@@ -52,13 +52,62 @@ function emojiDataWithoutSkins(): Plugin {
   }
 }
 
+// The interface's messages are fetched by the app as it starts (src/i18n.tsx),
+// which is a trip to the server after the one for the app itself. The page
+// starts on them along with the app instead, for the language it looks to be
+// in, read as `initialLocale` does; a wrong guess is only a file too many.
+function messagesWithTheApp(): Plugin {
+  return {
+    name: 'eunha-messages-with-the-app',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, { bundle, path: page }) {
+        if (!bundle || page !== '/index.html') return
+        const files: Record<string, string[]> = {}
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type !== 'chunk') continue
+          const locale = chunk.facadeModuleId?.match(/\/src\/locales\/(?:mastodon\/)?(\w+)\.json$/)?.[1]
+          // English is in the code.
+          if (locale && locale !== 'en') (files[locale] ??= []).push(`/${chunk.fileName}`)
+        }
+        return [{
+          tag: 'script',
+          injectTo: 'head',
+          children: `(function (files) {
+  try {
+    var account = localStorage.getItem('eunha:active-account')
+    var known = { en: 1 }
+    for (var locale in files) known[locale] = 1
+    var chosen = [account && localStorage.getItem('eunha:locale:' + account), localStorage.getItem('eunha:locale')]
+      .concat((navigator.languages || [navigator.language]).map(function (tag) { return tag.split(/[_-]/)[0].toLowerCase() }))
+      .filter(function (locale) { return known[locale] })[0]
+    ;(files[chosen] || []).forEach(function (href) {
+      var link = document.createElement('link')
+      link.rel = 'modulepreload'
+      link.crossOrigin = ''
+      link.href = href
+      document.head.appendChild(link)
+    })
+  } catch (e) {}
+})(${JSON.stringify(files)})`,
+        }]
+      },
+    },
+  }
+}
+
+// Only libraries used whole, wherever they are used: one whose parts are for
+// some pages only would bring all of them into every page.
+const LIBRARIES =
+  /\/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|react-intl|intl-messageformat|@formatjs\/[^/]+)\//
+
 // The Rust server (axum) serves the built SPA from `frontend/dist`. In dev we
 // proxy the C2S API and OAuth endpoints to the running eunha server on :3000.
 export default defineConfig({
   define: {
     __COMMIT_HASH__: JSON.stringify(commitHash()),
   },
-  plugins: [react(), tailwindcss(), remoteInteractionHelper(), emojiDataWithoutSkins()],
+  plugins: [react(), tailwindcss(), remoteInteractionHelper(), emojiDataWithoutSkins(), messagesWithTheApp()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -72,6 +121,11 @@ export default defineConfig({
       input: {
         main: path.resolve(__dirname, 'index.html'),
         remote_interaction_helper: path.resolve(__dirname, 'remote_interaction_helper.html'),
+      },
+      output: {
+        // What every page needs of these, apart from the app's own code, so
+        // that a new version of the app leaves a browser the copy it has.
+        manualChunks: (id) => (LIBRARIES.test(id) ? 'libraries' : undefined),
       },
     },
   },

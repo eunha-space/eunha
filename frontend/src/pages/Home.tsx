@@ -8,7 +8,7 @@ import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { StatusFeed, type TimelineKind } from '@/components/status-feed.tsx'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { TimelineTabs, useTimelines } from '@/components/timeline-tabs.tsx'
-import { AdvancedLayout } from '@/components/advanced-layout.tsx'
+import { lazyPage } from '@/lib/lazy-page.ts'
 import {
   AnnouncementsButton,
   AnnouncementsPanel,
@@ -20,6 +20,9 @@ import { LandingFeed } from '@/components/landing-feed.tsx'
 import { landingPage } from '@/lib/server-meta.ts'
 import Cover from './Cover.tsx'
 import { t } from '@/i18n.tsx'
+
+// The columns, which only a wide screen asked for them has.
+const AdvancedLayout = lazyPage(() => import('@/components/advanced-layout.tsx').then((module) => module.AdvancedLayout))
 
 // Signed out there is no home timeline, and what a visitor arrived to look at
 // is the instance's own posts — so "/" is the local timeline unless the

@@ -19,7 +19,6 @@ import {
 } from '@/components/ui/command.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
 import { localizeLinks } from '@/lib/content.ts'
-import { shortcutKey } from '@/lib/shortcut-key.ts'
 import { t } from '@/i18n.tsx'
 import { Handle, NameAndHandle } from '@/components/handle.tsx'
 
@@ -35,9 +34,6 @@ import { Handle, NameAndHandle } from '@/components/handle.tsx'
 const SHOWN = 5
 // How long typing has to pause before the search runs.
 const DEBOUNCE_MS = 200
-// Command on Apple's systems, Control elsewhere: on a Mac, Control-K in a
-// text field deletes to the end of the line.
-const apple = /Mac|iPhone|iPad/.test(navigator.platform)
 
 type Found = {
   accounts: mastodon.v1.Account[]
@@ -116,24 +112,12 @@ function useSearch(query: string, token: string | null) {
   return { found, searching: running > 0 }
 }
 
-export function CommandPalette() {
-  const [open, setOpen] = useState(false)
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (shortcutKey(event).toLowerCase() !== 'k' || !(apple ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey) return
-      if (event.isComposing) return
-      event.preventDefault()
-      setOpen((now) => !now)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
+// The dialog, once it has been asked for (command-palette-key.tsx).
+export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <CommandDialog
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={onOpenChange}
       title={t({ id: 'eunha.command_palette.title', defaultMessage: 'Search and go to' })}
       description={t({
         id: 'eunha.command_palette.description',
@@ -143,7 +127,7 @@ export function CommandPalette() {
       // results in view.
       className="top-4 sm:top-1/4 sm:max-w-lg"
     >
-      <PaletteBody open={open} onClose={() => setOpen(false)} />
+      <PaletteBody open={open} onClose={() => onOpenChange(false)} />
     </CommandDialog>
   )
 }
