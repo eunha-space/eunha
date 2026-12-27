@@ -49,7 +49,7 @@ export function HomeSuggestions({ token }: { token: string }) {
     <FollowSuggestions
       token={token}
       limit={3}
-      className={cn('pb-1', AMONG_POSTS)}
+      className={AMONG_POSTS}
       heading={
         <div className="flex items-baseline justify-between px-2 pt-3">
           <h2 className="font-semibold">

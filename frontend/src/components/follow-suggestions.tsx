@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { can } from '../admin-api.ts'
 import type { mastodon } from '../masto.ts'
 import { dismissSuggestion, getCachedInstance, getRelationships, getSuggestions, setFollow } from '../api.ts'
-import { AccountRow } from '@/components/account-row.tsx'
+import { PersonRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
@@ -24,7 +24,7 @@ import { t } from '@/i18n.tsx'
 import { kept } from '@/lib/kept.ts'
 import { strangersHere } from '@/lib/people-to-follow.ts'
 import { setRecommended, useRecommendationChanges } from '@/lib/recommendations.ts'
-import { cn, errorMessage } from '@/lib/utils.ts'
+import { errorMessage } from '@/lib/utils.ts'
 
 // Why an account is suggested, in the words Mastodon's Explore uses: the
 // first of its reasons, as upstream's card shows only that one. Shown once
@@ -177,10 +177,10 @@ export function FollowSuggestions({
     setFollowingAll(false)
   }
   return (
-    <div className={cn('space-y-1', className)}>
+    <div className={className}>
       {heading}
       {onShowPosts && (followed || strangers.length > 1) && (
-        <div className="px-2 pb-1">
+        <div className="px-2 pb-2">
           {followed && !followingAll ? (
             <Button onClick={onShowPosts}>
               {t({ id: 'eunha.home_welcome.show_posts', defaultMessage: 'Show posts from the people you followed' })}
@@ -201,11 +201,11 @@ export function FollowSuggestions({
         return (
           <div key={account.id}>
             {because && first && (
-              <div className={`text-muted-foreground px-2 text-xs ${i === 0 ? 'pt-1' : 'pt-4'}`}>{because}</div>
+              <div className={`text-muted-foreground px-2 text-xs ${i === 0 ? 'pt-1' : 'pt-2'}`}>{because}</div>
             )}
-            <AccountRow
+            <PersonRow
               account={account}
-              bio
+              line={i > 0 && !(because && first)}
               action={
                 <div className="flex items-center gap-1">
                   {/* An account an administrator named is suggested even when

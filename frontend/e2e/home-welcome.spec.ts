@@ -166,4 +166,17 @@ test('the local timeline introduces who has just joined', async ({ page }) => {
   await expect(introduced.getByText('New to all this.')).toBeVisible()
   // Neither someone already followed nor someone here since long ago.
   await expect(introduced.getByRole('link')).toHaveCount(1)
+  // The whole row leads to the profile, but for the button on it.
+  let followed = false
+  await page.route('**/api/v1/accounts/8/follow', (r) => {
+    followed = true
+    return r.fulfill({ json: { id: '8', following: true, followed_by: false, requested: false } })
+  })
+  await introduced.getByRole('button', { name: 'Follow', exact: true }).click()
+  await expect(introduced.getByRole('button', { name: 'Following', exact: true })).toBeVisible()
+  expect(followed).toBe(true)
+  await expect(page).toHaveURL(/\/local$/)
+  const bio = (await introduced.getByText('New to all this.').boundingBox())!
+  await page.mouse.click(bio.x + 5, bio.y + bio.height / 2)
+  await expect(page).toHaveURL(/\/@wren$/)
 })

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { mastodon } from '../masto.ts'
 import { getNewPeopleHere, getRelationships } from '../api.ts'
 import { getMeId } from '../me.ts'
-import { AccountRow, AMONG_POSTS } from '@/components/account-row.tsx'
+import { AMONG_POSTS, PersonRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { t } from '@/i18n.tsx'
 import { directoryHasPeople } from '@/lib/server-meta.ts'
@@ -45,15 +45,15 @@ export function NewHere({ token }: { token: string }) {
 
   if (!people.length) return null
   return (
-    <section aria-labelledby="new-here" className={cn('space-y-1 pt-3 pb-1', AMONG_POSTS)}>
+    <section aria-labelledby="new-here" className={cn('pt-3', AMONG_POSTS)}>
       <h2 id="new-here" className="px-2 font-semibold">
         {t({ id: 'eunha.new_here.heading', defaultMessage: 'New here, say hello' })}
       </h2>
-      {people.map((account) => (
-        <AccountRow
+      {people.map((account, i) => (
+        <PersonRow
           key={account.id}
           account={account}
-          bio
+          line={i > 0}
           action={
             relationships[account.id] && (
               <FollowButton
