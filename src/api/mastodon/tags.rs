@@ -54,7 +54,7 @@ pub(super) fn tag_url(domain: &str, name: &str) -> String {
 /// The tag `TagsController#set_or_create_tag` sets: the one
 /// `Tag.find_normalized` finds, or an unsaved `Tag.new(name:, display_name:)`
 /// of the name given, which has no id.
-pub(super) struct TagRef {
+pub(crate) struct TagRef {
     pub id: Option<i64>,
     /// The normalized name: the URL's.
     pub name: String,
@@ -64,7 +64,7 @@ pub(super) struct TagRef {
 
 /// `TagsController#set_or_create_tag`: a 404 for a name that is no
 /// hashtag (`HASHTAG_NAME_RE`), else the tag of that name, saved or not.
-pub(super) async fn set_or_create_tag(state: &AppState, param: &str) -> AppResult<TagRef> {
+pub(crate) async fn set_or_create_tag(state: &AppState, param: &str) -> AppResult<TagRef> {
     if !crate::formatter::extractor::HASHTAG_NAME_RE.is_match(param) {
         return Err(AppError::NotFound);
     }

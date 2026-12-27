@@ -25,6 +25,9 @@ use crate::state::AppState;
 /// `AccountSuggestions::BATCH_SIZE`: how many each source gives.
 const BATCH_SIZE: i64 = 40;
 
+/// The setting that names the `featured` accounts.
+const FEATURED_SETTING: &str = "bootstrap_timeline_accounts";
+
 /// How long a viewer's suggestions keep their order, as Mastodon caches the
 /// shuffled list for fifteen minutes.
 const ORDER_KEPT_FOR: i64 = 15 * 60;
@@ -97,33 +100,92 @@ fn local_clause(local: &str) -> String {
     format!("(NOT {local} OR a.domain IS NULL)")
 }
 
+/// The account one entry of `bootstrap_timeline_accounts` names, `username` or
+/// `username@domain`: both in lower case, the domain empty for a local one.
+fn named(state: &AppState, entry: &str) -> Option<(String, String)> {
+    let entry = entry.trim().trim_start_matches('@');
+    let (username, domain) = match entry.split_once('@') {
+        Some((u, d)) => (u, Some(d)),
+        None => (entry, None),
+    };
+    if username.trim().is_empty() {
+        return None;
+    }
+    // `TagManager#local_domain?`.
+    let domain = domain.filter(|d| {
+        !d.eq_ignore_ascii_case(&state.instance.local_domain)
+            && !state
+                .instance
+                .aliases
+                .iter()
+                .any(|a| a.eq_ignore_ascii_case(d))
+    });
+    Some((
+        username.to_lowercase(),
+        domain.map(str::to_lowercase).unwrap_or_default(),
+    ))
+}
+
+/// Whether `bootstrap_timeline_accounts` names an account.
+pub async fn is_featured(state: &AppState, username: &str, domain: Option<&str>) -> bool {
+    let account = (
+        username.to_lowercase(),
+        domain.map(str::to_lowercase).unwrap_or_default(),
+    );
+    crate::settings::string(state, FEATURED_SETTING)
+        .await
+        .split(',')
+        .any(|entry| named(state, entry).as_ref() == Some(&account))
+}
+
+/// Names an account in `bootstrap_timeline_accounts`, or takes it out, leaving
+/// the others as they were written.
+pub async fn set_featured(
+    state: &AppState,
+    username: &str,
+    domain: Option<&str>,
+    featured: bool,
+) -> anyhow::Result<()> {
+    let account = (
+        username.to_lowercase(),
+        domain.map(str::to_lowercase).unwrap_or_default(),
+    );
+    let mut tx = state.db.begin().await?;
+    // Read from the table and locked, so that two at once both count.
+    let stored: Option<Option<String>> =
+        sqlx::query_scalar("SELECT value FROM settings WHERE var = $1 FOR UPDATE")
+            .bind(FEATURED_SETTING)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let setting = crate::settings::from_stored(FEATURED_SETTING, stored);
+    let mut entries: Vec<String> = setting
+        .as_str()
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty() && named(state, entry).as_ref() != Some(&account))
+        .map(str::to_owned)
+        .collect();
+    if featured {
+        entries.push(match domain {
+            Some(domain) => format!("{username}@{domain}"),
+            None => username.to_owned(),
+        });
+    }
+    crate::settings::set_in(&mut *tx, FEATURED_SETTING, entries.join(",").into()).await?;
+    tx.commit().await?;
+    crate::settings::changed(state).await;
+    Ok(())
+}
+
 /// `AccountSuggestions::SettingSource`: the accounts the setting names, as
 /// `username` or `username@domain`.
 async fn featured(state: &AppState, viewer: i64) -> anyhow::Result<Vec<i64>> {
-    let setting = crate::settings::string(state, "bootstrap_timeline_accounts").await;
-    let mut usernames = vec![];
-    let mut domains = vec![];
-    for entry in setting.split(',') {
-        let entry = entry.trim().trim_start_matches('@');
-        let (username, domain) = match entry.split_once('@') {
-            Some((u, d)) => (u, Some(d)),
-            None => (entry, None),
-        };
-        if username.trim().is_empty() {
-            continue;
-        }
-        // `TagManager#local_domain?`.
-        let domain = domain.filter(|d| {
-            !d.eq_ignore_ascii_case(&state.instance.local_domain)
-                && !state
-                    .instance
-                    .aliases
-                    .iter()
-                    .any(|a| a.eq_ignore_ascii_case(d))
-        });
-        usernames.push(username.to_lowercase());
-        domains.push(domain.map(str::to_lowercase).unwrap_or_default());
-    }
+    let setting = crate::settings::string(state, FEATURED_SETTING).await;
+    let (usernames, domains): (Vec<String>, Vec<String>) = setting
+        .split(',')
+        .filter_map(|entry| named(state, entry))
+        .unzip();
     if usernames.is_empty() {
         return Ok(vec![]);
     }
@@ -315,6 +377,10 @@ pub async fn get(
         })
         .collect();
     shuffle(&mut all, viewer);
+    // Those named come first, where a list of three shows them
+    // (divergences.toml, `promoted-accounts`). The sort is stable, so the rest
+    // stay shuffled.
+    all.sort_by_key(|(_, sources)| !sources.iter().any(|s| s == "featured"));
     Ok(all.into_iter().skip(offset).take(limit).collect())
 }
 

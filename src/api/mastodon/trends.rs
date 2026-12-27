@@ -105,7 +105,8 @@ pub struct TagReview {
 
 /// `Trends.tags.query`: the tags in `tag_trends`, `allowed` ones only unless
 /// `staff`, who see those still awaiting review too; those in `languages`
-/// first, then by score.
+/// first, then by score. Those a moderator promoted come before all of them
+/// (divergences.toml, `promoted-hashtags`).
 pub(crate) async fn tags_query(
     state: &AppState,
     domain: &str,
@@ -117,21 +118,34 @@ pub(crate) async fn tags_query(
 ) -> AppResult<Vec<(Tag, TagReview)>> {
     let trendable_by_default = crate::settings::boolean(state, "trendable_by_default").await;
 
-    let rows = sqlx::query!(
-        r#"SELECT t.id, t.name, COALESCE(t.display_name, t.name) AS "display_name!",
-                  COALESCE(t.trendable, $3) AS "trendable!", COALESCE(t.usable, true) AS "usable!",
-                  COALESCE(t.listable, true) AS "listable!", (t.reviewed_at IS NULL) AS "requires_review!"
-           FROM tags t
-           JOIN tag_trends tt ON tt.tag_id = t.id
-           WHERE $4 OR tt.allowed
-           ORDER BY CASE WHEN tt.language = ANY($5) THEN 1 ELSE 0 END DESC, tt.score DESC
-           LIMIT $1 OFFSET $2"#,
-        limit,
-        offset,
-        trendable_by_default,
-        staff,
-        languages,
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        id: i64,
+        name: String,
+        display_name: String,
+        trendable: bool,
+        usable: bool,
+        listable: bool,
+        requires_review: bool,
+    }
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT t.id, t.name, COALESCE(t.display_name, t.name) AS display_name,
+                COALESCE(t.trendable, $3) AS trendable, COALESCE(t.usable, true) AS usable,
+                COALESCE(t.listable, true) AS listable, (t.reviewed_at IS NULL) AS requires_review
+         FROM tags t
+         JOIN tag_trends tt ON tt.tag_id = t.id
+         LEFT JOIN eunha.promoted_tags p ON p.tag_id = t.id
+         WHERE $4 OR tt.allowed
+         ORDER BY p.tag_id IS NOT NULL DESC,
+                  CASE WHEN tt.language = ANY($5) THEN 1 ELSE 0 END DESC, tt.score DESC,
+                  p.created_at DESC, t.id
+         LIMIT $1 OFFSET $2",
     )
+    .bind(limit)
+    .bind(offset)
+    .bind(trendable_by_default)
+    .bind(staff)
+    .bind(languages)
     .fetch_all(&state.db)
     .await?;
 

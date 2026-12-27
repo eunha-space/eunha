@@ -349,11 +349,86 @@ async fn peak_score(
     (decaying, peak)
 }
 
-/// `Trends::Tags#refresh`.
+/// The hashtags a moderator promoted, which trend whatever they score.
+async fn promoted_tags(state: &AppState) -> sqlx::Result<HashSet<i64>> {
+    Ok(
+        sqlx::query_scalar::<_, i64>("SELECT tag_id FROM eunha.promoted_tags")
+            .fetch_all(&state.db)
+            .await?
+            .into_iter()
+            .collect(),
+    )
+}
+
+/// Whether a moderator promoted a hashtag.
+pub async fn tag_promoted(state: &AppState, tag_id: i64) -> sqlx::Result<bool> {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM eunha.promoted_tags WHERE tag_id = $1)")
+        .bind(tag_id)
+        .fetch_one(&state.db)
+        .await
+}
+
+/// Makes a hashtag trend whatever its score, from now until [`demote_tag`],
+/// which approves it too (divergences.toml, `promoted-hashtags`). False for
+/// one that may not be used here, which is left as it is.
+pub async fn promote_tag(state: &AppState, tag_id: i64, by: i64) -> sqlx::Result<bool> {
+    let mut tx = state.db.begin().await?;
+    let approved = sqlx::query(
+        "UPDATE tags SET trendable = true, reviewed_at = now(), updated_at = now()
+         WHERE id = $1 AND COALESCE(usable, true)",
+    )
+    .bind(tag_id)
+    .execute(&mut *tx)
+    .await?;
+    if approved.rows_affected() == 0 {
+        return Ok(false);
+    }
+    sqlx::query(
+        "INSERT INTO eunha.promoted_tags (tag_id, account_id) VALUES ($1, $2)
+         ON CONFLICT (tag_id) DO NOTHING",
+    )
+    .bind(tag_id)
+    .bind(by)
+    .execute(&mut *tx)
+    .await?;
+    // At once, rather than at the next rescoring, which gives it its score.
+    sqlx::query(
+        "INSERT INTO tag_trends (tag_id, score, language, allowed) VALUES ($1, 0, '', true)
+         ON CONFLICT (tag_id, language) DO UPDATE SET allowed = true",
+    )
+    .bind(tag_id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    recalculate_ordered_rank(state, "tag_trends").await?;
+    Ok(true)
+}
+
+/// Leaves a hashtag to its own score again: it stops trending at once unless
+/// that is enough. It stays approved, or not, as it was.
+pub async fn demote_tag(state: &AppState, tag_id: i64) -> sqlx::Result<()> {
+    let demoted = sqlx::query("DELETE FROM eunha.promoted_tags WHERE tag_id = $1")
+        .bind(tag_id)
+        .execute(&state.db)
+        .await?;
+    if demoted.rows_affected() == 0 {
+        return Ok(());
+    }
+    sqlx::query("DELETE FROM tag_trends WHERE tag_id = $1 AND score < $2")
+        .bind(tag_id)
+        .bind(TAGS_DECAY_THRESHOLD)
+        .execute(&state.db)
+        .await?;
+    recalculate_ordered_rank(state, "tag_trends").await
+}
+
+/// `Trends::Tags#refresh`, which keeps the promoted hashtags too.
 async fn refresh_tags(state: &AppState, at: NaiveDateTime) -> anyhow::Result<()> {
-    let trending = sqlx::query_scalar!("SELECT tag_id FROM tag_trends")
+    let mut trending = sqlx::query_scalar!("SELECT tag_id FROM tag_trends")
         .fetch_all(&state.db)
         .await?;
+    let promoted = promoted_tags(state).await?;
+    trending.extend(&promoted);
     let ids = candidates(state, Kind::Tags, trending).await;
     let trendable_by_default = crate::settings::boolean(state, "trendable_by_default").await;
     for batch in ids.chunks(100) {
@@ -387,7 +462,7 @@ async fn refresh_tags(state: &AppState, at: NaiveDateTime) -> anyhow::Result<()>
                 .execute(&state.db)
                 .await?;
             }
-            if score >= TAGS_DECAY_THRESHOLD {
+            if score >= TAGS_DECAY_THRESHOLD || promoted.contains(&tag.id) {
                 insert.push((tag.id, score, tag.trendable));
             } else {
                 delete.push(tag.id);

@@ -535,6 +535,10 @@ pub async fn update_admin_tag(
     .fetch_optional(&state.db)
     .await?
     .ok_or(AppError::NotFound)?;
+    // Kept from trending, or from being used, is not promoted.
+    if form.trendable == Some(false) || form.usable == Some(false) {
+        crate::trends::demote_tag(&state, r.id).await?;
+    }
     // `Tag`'s `update_index('tags', :self)`.
     crate::search::elasticsearch::indexing::tags(&state, &[r.id]).await;
     Ok(Json(AdminTag {

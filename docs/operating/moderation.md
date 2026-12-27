@@ -26,8 +26,16 @@ The author is told only if **Notify the user by email** is ticked. If the action
 is refused, as it is when the author's role is not below the moderator's, the
 post stays as it was and the report is closed.
 
-An account can be kept out of everyone's follow recommendations from its
-profile's menu, or from the list that recommends it; see
+**Mute for everyone** in the **⋯** menu of anyone else's post, in the timeline
+of other servers' posts and everywhere else, is for a role with `manage_users`.
+It *limits* the account, as an [account action](#account-actions) does: only
+those who follow it still see its posts, a strike is recorded, and the open
+reports against it are closed. No email is sent. It asks first, and the message
+that follows undoes it, as **Undo limit** in the profile's menu does later.
+
+An account can be recommended to everyone, or kept out of everyone's follow
+recommendations, from its profile's menu, and kept out from the list that
+recommends it; see
 [follow recommendations](./administration#follow-recommendations).
 
 
@@ -427,6 +435,16 @@ it. **View all** leads to the administration's page. The message that follows a
 decision offers the other one. The moderator's sidebar follows at once,
 everyone else's after the next rescoring. With the `trends` setting off, it
 offers none of this.
+
+They can also make any hashtag trend, however few people use it: **Make it
+trend** on the hashtag's own page puts it in the trends at once, ahead of the
+others, and **Stop trending** there leaves it to its own score again. It stays
+until then, and approves the hashtag too, which it still is afterwards. A
+hashtag that may not be used here cannot be promoted, and keeping one from
+trending, here or in the administration, ends its promotion. Promoted hashtags
+are kept in `eunha.promoted_tags`; `/api/eunha/v1/admin/promoted_tags/:name`
+says whether one is promoted, and `PUT` and `DELETE` there change it. Mastodon
+can only allow a hashtag to trend (`promoted-hashtags`).
 
 Trends are scored as Mastodon scores them. Each use is counted as it
 happens: the distinct people using a hashtag or link each day go into

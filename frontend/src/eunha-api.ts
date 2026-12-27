@@ -664,3 +664,25 @@ export async function deleteDraft(token: string, id: string): Promise<void> {
     if (!(error instanceof ApiError && error.status === 404)) throw error
   }
 }
+
+/** Whether a moderator promoted a hashtag, which then trends whatever its
+ *  score, or an account, which is then recommended to everyone first. */
+export interface Promotion {
+  id: string | null
+  promoted: boolean
+}
+
+/** `tags` by name, `accounts` by id. */
+export type Promotable = 'tags' | 'accounts'
+
+const promotionPath = (kind: Promotable, key: string) =>
+  `/api/eunha/v1/admin/promoted_${kind}/${encodeURIComponent(key)}`
+
+/** Needs `manage_taxonomies`, as changing it does. */
+export async function getPromotion(token: string, kind: Promotable, key: string): Promise<Promotion> {
+  return (await eunhaFetch(promotionPath(kind, key), token)).json()
+}
+
+export async function setPromotion(token: string, kind: Promotable, key: string, promoted: boolean): Promise<Promotion> {
+  return (await eunhaFetch(promotionPath(kind, key), token, { method: promoted ? 'PUT' : 'DELETE' })).json()
+}

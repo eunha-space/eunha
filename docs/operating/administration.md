@@ -1042,7 +1042,9 @@ Only discoverable accounts that are not limited, suspended, moved or a
 memorial are suggested, and never one the user follows, has asked to follow,
 blocks, is blocked by, mutes, dismissed, or whose domain the user blocks. The
 list is shuffled, and keeps its order for a quarter of an hour, so paging
-through it with `offset` sees one list, as Mastodon's cached list does.
+through it with `offset` sees one list, as Mastodon's cached list does. The
+`featured` accounts come before all the others, where Mastodon shuffles them in
+(`promoted-accounts`).
 Mastodon's similar-profiles source needs Elasticsearch, which Eunha does not
 have; its FASP source (`fasp`) joins the others while the `fasp` experimental
 feature is on and a provider recommends accounts (see [FASP](./fasp)).
@@ -1077,6 +1079,15 @@ sensitivity each discoverable, unlocked account mostly posts with
 active local users follow, and those whose posts drew at least five boosts
 and favourites this month (`global_follow_recommendations`), leaving out
 sensitive ones.
+
+A role with `manage_taxonomies` can also name an account from its profile:
+**Recommend to everyone** in the **⋯** menu adds it to
+`bootstrap_timeline_accounts`, and **Stop recommending to everyone** takes it
+out, without `manage_settings`, which the setting itself asks for. An account
+that is not discoverable, or is limited, suspended, moved or a memorial, is
+refused, since it would not be suggested. While an account is named, its menu
+does not offer to hide it from recommendations, which would not. The API is
+`GET`, `PUT` and `DELETE` on `/api/eunha/v1/admin/promoted_accounts/:id`.
 
 `/api/v1/admin/follow_recommendations` lists the recommendations, those in a
 `language` first (the moderator's own by default), or with

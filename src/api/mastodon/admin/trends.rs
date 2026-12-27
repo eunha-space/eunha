@@ -142,6 +142,10 @@ async fn review_tag(
     if updated.rows_affected() == 0 {
         return Err(AppError::NotFound);
     }
+    // Kept from trending is not promoted.
+    if !trendable {
+        crate::trends::demote_tag(state, id).await?;
+    }
     // `Tag`'s `update_index('tags', :self)`.
     crate::search::elasticsearch::indexing::tags(state, &[id]).await;
     Ok(Json(admin_tag(state, domain, id).await?))

@@ -18,6 +18,7 @@ pub mod notifications_read;
 pub mod portability;
 pub mod preferences;
 pub mod profile_translation;
+pub mod promotions;
 pub mod reactions;
 pub mod relay_preferences;
 pub mod sessions;
@@ -53,6 +54,7 @@ pub fn router() -> Router {
         .merge(account_email::routes())
         .merge(link_card::routes())
         .merge(profile_translation::routes())
+        .merge(promotions::routes())
         .merge(reactions::routes())
         .merge(chats::routes())
         .merge(ads::routes())

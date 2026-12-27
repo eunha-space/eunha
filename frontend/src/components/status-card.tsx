@@ -87,6 +87,7 @@ import { PreviewCard } from '@/components/preview-card.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useInteractionDialog, type InteractionIntent } from '@/components/interaction-dialog.tsx'
 import { DeletePostDialog } from '@/components/delete-post-dialog.tsx'
+import { LimitAccountDialog } from '@/components/limit-account-dialog.tsx'
 import { ModeratePostDialog } from '@/components/moderate-post-dialog.tsx'
 import { discardChanges, useConfirm } from '@/components/confirm.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
@@ -506,6 +507,7 @@ export function StatusCard({
   const [reporting, setReporting] = useState(false)
   const [confirmingBlock, setConfirmingBlock] = useState(false)
   const [blocking, setBlocking] = useState(false)
+  const [limiting, setLimiting] = useState(false)
   const [moderating, setModerating] = useState<ModerationActionType>()
   const [boostOpen, setBoostOpen] = useState(false)
   const [showFiltered, setShowFiltered] = useKeptState(`filtered:${status.id}`, false)
@@ -529,6 +531,9 @@ export function StatusCard({
   const canReport = !!token && !isOwn
   // Deleting someone's post, or marking it sensitive, for the whole server.
   const canModerate = canReport && can(getMeAccount()?.permissions ?? 0, 'manage_reports')
+  // Muting its author for the whole server.
+  const canLimit = canReport && can(getMeAccount()?.permissions ?? 0, 'manage_users') &&
+    !(status.account as { limited?: boolean | null }).limited
   // The server marks only a post with something to hide.
   const canMarkSensitive = canModerate && !status.sensitive && (status.mediaAttachments.length > 0 || !!status.card)
   const booster = boostedBy ?? status.account
@@ -1080,7 +1085,12 @@ export function StatusCard({
                         <Ban /> {t({ id: 'account.block', defaultMessage: 'Block @{name}' }, { name: status.account.acct })}
                       </DropdownMenuItem>
                     )}
-                    {canModerate && <DropdownMenuSeparator />}
+                    {(canModerate || canLimit) && <DropdownMenuSeparator />}
+                    {canLimit && (
+                      <DropdownMenuItem variant="destructive" onClick={() => setLimiting(true)}>
+                        <VolumeX /> {t({ id: 'eunha.limit_account.confirm', defaultMessage: 'Mute for everyone' })}
+                      </DropdownMenuItem>
+                    )}
                     {canMarkSensitive && (
                       <DropdownMenuItem onClick={() => setModerating('mark_as_sensitive')}>
                         <EyeOff /> {t({ id: 'eunha.moderate_post.mark', defaultMessage: 'Mark as sensitive for everyone' })}
@@ -1378,6 +1388,7 @@ export function StatusCard({
           onDeleted={inViewer ? onDeleted : detailed ? goBack : undefined}
         />
       )}
+      {limiting && <LimitAccountDialog account={status.account} token={token} onClose={() => setLimiting(false)} />}
       {moderating && (
         <ModeratePostDialog
           status={status}

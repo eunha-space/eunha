@@ -24,6 +24,7 @@ mod poll_semantics;
 mod portability;
 mod preferences;
 mod preview_cards;
+mod promotions;
 mod public_pages;
 mod scheduled_tasks;
 mod schema_compatibility;

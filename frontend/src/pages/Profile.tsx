@@ -26,6 +26,7 @@ import {
   EyeOff,
   ShieldUser,
   Trash2,
+  TrendingUp,
   UserMinus,
   UserPlus,
   VolumeX,
@@ -63,6 +64,7 @@ import { useKeptState } from '../lib/kept-state.ts'
 import { knowAccount, knownAccount, relationships } from '../lib/known.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useFollowRequestCount } from '@/hooks/use-follow-request-count.ts'
+import { usePromotion } from '@/hooks/use-promotion.ts'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
 import { EmptyNote } from '@/components/page-notes.tsx'
 import { FamiliarFollowers } from '@/components/familiar-followers.tsx'
@@ -1722,6 +1724,25 @@ function ProfilePage() {
   }, [token, accountId, asksRecommended])
   const hiddenFromRecommendations = !!accountId &&
     (recommendationChanges.get(accountId) ?? (unrecommended?.id === accountId && unrecommended.hidden))
+  // Recommending the account to everyone, ahead of others: an administrator's
+  // `bootstrap_timeline_accounts`. One's own too.
+  const promotion = usePromotion('accounts', recommends && !account?.suspended ? accountId : undefined, token)
+  const promotes = promotion.promoted !== undefined
+  const togglePromotion = async () => {
+    if (!account) return
+    // The server recommends nobody who asked not to be found.
+    if (!promotion.promoted && !account.discoverable) {
+      toast.error(t({ id: 'eunha.promotion.account_not_discoverable', defaultMessage: '@{acct} has chosen not to be recommended to others.' }, { acct: account.acct }))
+      return
+    }
+    const now = await promotion.set(!promotion.promoted)
+    if (!now) return
+    toast.success(
+      now.promoted
+        ? t({ id: 'eunha.promotion.account_recommended', defaultMessage: '@{acct} is now recommended to everyone, ahead of other accounts.' }, { acct: account.acct })
+        : t({ id: 'eunha.promotion.account_left_to_itself', defaultMessage: '@{acct} is no longer recommended ahead of other accounts.' }, { acct: account.acct }),
+    )
+  }
   // Limiting or suspending the account, on the administration's own form.
   const [acting, setActing] = useState<AdminAccount>()
   const [actingOpen, setActingOpen] = useState(false)
@@ -1758,7 +1779,7 @@ function ProfilePage() {
   // what has federated here.
   const remoteUrl = account?.acct.includes('@') ? account.url : null
   const signedInOther = !!token && !!rel && !isSelf
-  const actionsMenu = account && (signedInOther || remoteUrl) && (
+  const actionsMenu = account && (signedInOther || remoteUrl || promotes) && (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
@@ -1827,7 +1848,8 @@ function ProfilePage() {
                   : t({ id: 'eunha.profile.limit_or_suspend', defaultMessage: 'Limit or suspend…' })}
               </DropdownMenuItem>
             )}
-            {recommends && (
+            {/* One recommended by name is recommended even when hidden. */}
+            {recommends && !promotion.promoted && (
               <DropdownMenuItem
                 variant={hiddenFromRecommendations ? undefined : 'destructive'}
                 onClick={() => void setRecommended(account, token, hiddenFromRecommendations)}
@@ -1839,6 +1861,14 @@ function ProfilePage() {
               </DropdownMenuItem>
             )}
           </>
+        )}
+        {promotes && (
+          <DropdownMenuItem disabled={promotion.busy} onClick={() => void togglePromotion()}>
+            <TrendingUp />{' '}
+            {promotion.promoted
+              ? t({ id: 'eunha.promotion.stop_recommending', defaultMessage: 'Stop recommending to everyone' })
+              : t({ id: 'eunha.promotion.recommend', defaultMessage: 'Recommend to everyone' })}
+          </DropdownMenuItem>
         )}
         {remoteUrl && (
           <DropdownMenuItem

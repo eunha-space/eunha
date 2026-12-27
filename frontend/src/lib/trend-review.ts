@@ -30,6 +30,12 @@ async function firstPage(token: string): Promise<AdminTag[]> {
   return []
 }
 
+/** Draws a hashtag as allowed to trend, or kept from it, from here on. */
+export function noteTagDecision(id: string, allowed: boolean) {
+  decided = new Map(decided).set(id, allowed)
+  listeners.forEach((listener) => listener())
+}
+
 /**
  * What a moderator with `manage_taxonomies` may decide about the trending
  * hashtags: whether they may at all, the hashtags awaiting review, and whether
@@ -77,8 +83,7 @@ export async function reviewTag(
     toast.error(errorMessage(e))
     return
   }
-  decided = new Map(decided).set(tag.id, allow)
-  listeners.forEach((listener) => listener())
+  noteTagDecision(tag.id, allow)
   toast.success(
     allow
       ? t({ id: 'eunha.trend_review.may_trend', defaultMessage: '#{name} may trend. Everyone sees it within a few minutes.' }, { name: tag.name })

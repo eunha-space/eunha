@@ -1135,6 +1135,48 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "promoted-hashtags"
+kind = "addition"
+summary = "A moderator can make any hashtag trend"
+mastodon = """
+A moderator can allow a hashtag to trend or keep it from trending. An allowed \
+one trends only once enough people use it in a day."""
+eunha = """
+A role with `manage_taxonomies` can also promote a hashtag from its page in the \
+web client, or over `/api/eunha/v1/admin/promoted_tags/:name`. It is in the \
+trends at once, whatever its score, ahead of the others, until the promotion is \
+ended or the hashtag is kept from trending. Promotions are kept in \
+`eunha.promoted_tags`."""
+why = """
+On a small instance few hashtags are used by five people in a day, so allowing \
+one shows nothing, and a moderator has no way to point members at a topic."""
+evidence = "tests/integration/surfaces/promotions.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "promoted-accounts"
+kind = "behaviour"
+summary = "Moderators name the accounts recommended to everyone, who come first"
+mastodon = """
+Only a role with `manage_settings` names them, in the \
+`bootstrap_timeline_accounts` setting, and they are shuffled in with the other \
+suggestions."""
+eunha = """
+A role with `manage_taxonomies` can add an account to the setting, or take it \
+out, from its profile's menu, or over \
+`/api/eunha/v1/admin/promoted_accounts/:id`. The accounts the setting names \
+come before every other suggestion."""
+why = """
+`manage_taxonomies` already decides who is kept out of recommendations. The web \
+client's sidebar shows three suggestions, where an account shuffled in among \
+dozens would seldom be seen, and the setting's own hint says they are pinned to \
+the top."""
+evidence = "tests/integration/surfaces/promotions.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "composer-link-card"
 kind = "addition"
 summary = "The composer previews the link card a post will get"
