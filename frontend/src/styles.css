@@ -308,12 +308,15 @@
      the start keeps the middle where it is. The advanced layout never scrolls
      the window, only its panes, so it gets the whole width back. Below `md`
      the frame runs edge to edge and nothing is centred, so there is nothing
-     to keep still, and a narrow window keeps every pixel. */
+     to keep still, and a narrow window keeps every pixel. Nor do the admin
+     pages reserve it: their top bar spans the window, and stopped short of
+     its edge beside an empty strip that nothing can be drawn over. */
   @media (min-width: 768px) {
     html {
       scrollbar-gutter: stable;
     }
-    html[data-layout='advanced'] {
+    html[data-layout='advanced'],
+    html:has(.admin-shell) {
       scrollbar-gutter: auto;
     }
   }

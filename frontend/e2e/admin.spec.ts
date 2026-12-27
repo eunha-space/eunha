@@ -682,6 +682,15 @@ test('on a phone the sections drawer scrolls to its last page', async ({ page })
 
 // The folded groups used to be kept as a list; a browser that has one keeps
 // its folds, and still starts with the technical pages folded.
+test('the top bar reaches the edge of the window', async ({ page }) => {
+  await signIn(page, MANAGE_REPORTS)
+  await page.route('**/api/v1/admin/reports**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/admin/reports')
+  await expect(page.getByText('Nothing to review.')).toBeVisible()
+  const bar = (await page.getByRole('banner').boundingBox())!
+  expect(bar.x + bar.width).toBe(page.viewportSize()!.width)
+})
+
 test('folds kept by an older version still hold', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 })
   await signIn(page, ADMINISTRATOR)
