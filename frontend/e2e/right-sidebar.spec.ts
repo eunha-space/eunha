@@ -120,7 +120,8 @@ test('a moderator reviews trending hashtags in the sidebar', async ({ page }) =>
   await expect(pending).toHaveCount(0)
   await expect.poll(() => asked).toEqual(['11/approve'])
 
-  await trends.getByRole('button', { name: 'Keep #eunha from trending' }).click()
+  await trends.getByRole('button', { name: 'More actions for #eunha' }).click()
+  await page.getByRole('menuitem', { name: 'Keep #eunha from trending' }).click()
   await expect(page.getByRole('link', { name: /#eunha/ })).toHaveCount(0)
   await expect.poll(() => asked).toEqual(['11/approve', '10/reject'])
 

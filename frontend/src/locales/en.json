@@ -1777,6 +1777,7 @@
   "eunha.trend_review.disallow": "Keep #{name} from trending",
   "eunha.trend_review.kept_from_trending": "#{name} is kept from trending. It is gone for everyone within a few minutes.",
   "eunha.trend_review.may_trend": "#{name} may trend. Everyone sees it within a few minutes.",
+  "eunha.trend_review.more_actions_for": "More actions for #{name}",
   "eunha.two_factor_settings.could_not_disable_two_factor_authentication": "Could not disable two-factor authentication",
   "eunha.two_factor_settings.could_not_generate_recovery_codes": "Could not generate recovery codes",
   "eunha.two_factor_settings.could_not_remove_the_authenticator_app": "Could not remove the authenticator app",

@@ -1661,6 +1661,7 @@
   "eunha.trend_review.disallow": "#{name} 유행 금지",
   "eunha.trend_review.kept_from_trending": "#{name} 해시태그의 유행을 금지했습니다. 몇 분 안에 모두에게서 사라집니다.",
   "eunha.trend_review.may_trend": "#{name} 해시태그의 유행을 허용했습니다. 몇 분 안에 모두에게 표시됩니다.",
+  "eunha.trend_review.more_actions_for": "#{name}에 대한 더 많은 동작",
   "eunha.two_factor_settings.could_not_disable_two_factor_authentication": "2단계 인증을 끄지 못했습니다",
   "eunha.two_factor_settings.could_not_generate_recovery_codes": "복구 코드를 만들지 못했습니다",
   "eunha.two_factor_settings.could_not_remove_the_authenticator_app": "인증 앱을 삭제하지 못했습니다",

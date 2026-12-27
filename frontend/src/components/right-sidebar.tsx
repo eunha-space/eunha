@@ -7,7 +7,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useIntl } from 'react-intl'
-import { Check, X } from 'lucide-react'
+import { Check, MoreHorizontal, TrendingDown, X } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { getRelationships, getTrendingTags } from '../api.ts'
@@ -21,6 +21,14 @@ import { FollowButton } from '@/components/follow-button.tsx'
 import { SearchField } from '@/components/search-field.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
 import { Handle } from '@/components/handle.tsx'
 
@@ -113,6 +121,36 @@ function TrendRow({ tag, children }: { tag: Parameters<typeof people>[0] & { nam
   )
 }
 
+// What a moderator may do about a hashtag that trends. A menu rather than a ×,
+// which reads as hiding it for oneself, when this is for everyone.
+function TrendMenu({ tag, token }: { tag: { id: string; name: string }; token: string }) {
+  const intl = useIntl()
+  const [busy, setBusy] = useState(false)
+  const label = intl.formatMessage({ id: 'eunha.trend_review.more_actions_for', defaultMessage: 'More actions for #{name}' }, { name: tag.name })
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={label} title={label} disabled={busy} />}>
+        <MoreHorizontal aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto max-w-(--available-width)">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{intl.formatMessage({ id: 'navigation_bar.moderation', defaultMessage: 'Moderation' })}</DropdownMenuLabel>
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => {
+              setBusy(true)
+              void reviewTag(tag, token, false).finally(() => setBusy(false))
+            }}
+          >
+            <TrendingDown /> {intl.formatMessage({ id: 'eunha.trend_review.disallow', defaultMessage: 'Keep #{name} from trending' }, { name: tag.name })}
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+// One of the two decisions about a hashtag awaiting review.
 function ReviewButton({ tag, token, allow }: { tag: { id: string; name: string }; token: string; allow: boolean }) {
   const intl = useIntl()
   const [busy, setBusy] = useState(false)
@@ -184,7 +222,7 @@ export function RightSidebar({ token }: { token: string | null }) {
           </h2>
           {trends.map((tag) => (
             <TrendRow key={tag.name} tag={tag}>
-              {review.may && token && <ReviewButton tag={tag} token={token} allow={false} />}
+              {review.may && token && <TrendMenu tag={tag} token={token} />}
             </TrendRow>
           ))}
           {pending.length > 0 && token && (
