@@ -72,7 +72,8 @@ import { useConfirmUnfollow } from '@/components/confirm-unfollow.tsx'
 import { removeFollowerLabel, useRemoveFollower } from '@/components/remove-follower.tsx'
 import { calendarDay } from '@/lib/date.ts'
 import { useWidthGlide } from '@/lib/motion.ts'
-import { can, getAccountDetails } from '../admin-api.ts'
+import { can, getAccount, getAccountDetails, undoAccount, type AdminAccount } from '../admin-api.ts'
+import { AccountActionDialog } from '@/components/admin/account-action-dialog.tsx'
 import { useRolePermissions } from '@/components/admin/admin-layout.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { ImageViewer } from '@/components/image-viewer.tsx'
@@ -1721,6 +1722,38 @@ function ProfilePage() {
   }, [token, accountId, asksRecommended])
   const hiddenFromRecommendations = !!accountId &&
     (recommendationChanges.get(accountId) ?? (unrecommended?.id === accountId && unrecommended.hidden))
+  // Limiting or suspending the account, on the administration's own form.
+  const [acting, setActing] = useState<AdminAccount>()
+  const [actingOpen, setActingOpen] = useState(false)
+  const limited = !!(account as { limited?: boolean | null } | null | undefined)?.limited
+  const act = async () => {
+    if (!token || !account) return
+    try {
+      setActing(await getAccount(token, account.id))
+      setActingOpen(true)
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
+  }
+  // The profile as the action left it: marked limited, or gone.
+  const afterAction = () => {
+    lookupAccount(handle, token ?? undefined)
+      .then((acc) => {
+        knowAccount(acc)
+        setAccount((current) => (current && current.id !== acc.id ? current : acc))
+      })
+      .catch(() => {})
+  }
+  const undoLimit = async () => {
+    if (!token || !account) return
+    try {
+      await undoAccount(token, account.id, 'unsilence')
+      toast.success(t({ id: 'eunha.admin.account_detail.limit_lifted', defaultMessage: 'Limit lifted.' }))
+      afterAction()
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
+  }
   // A remote account's own server has the full profile; eunha shows only
   // what has federated here.
   const remoteUrl = account?.acct.includes('@') ? account.url : null
@@ -1780,19 +1813,30 @@ function ProfilePage() {
             >
               <Flag /> {t({ id: 'account.menu.report', defaultMessage: 'Report account' })}
             </DropdownMenuItem>
+            {(moderates || recommends) && <DropdownMenuSeparator />}
+            {moderates && limited && (
+              <DropdownMenuItem onClick={() => void undoLimit()}>
+                <ShieldUser /> {t({ id: 'mastodon.admin.accounts.undo_silenced', defaultMessage: 'Undo limit' })}
+              </DropdownMenuItem>
+            )}
+            {moderates && (
+              <DropdownMenuItem variant="destructive" onClick={() => void act()}>
+                <ShieldUser />{' '}
+                {limited
+                  ? t({ id: 'eunha.profile.suspend', defaultMessage: 'Suspend…' })
+                  : t({ id: 'eunha.profile.limit_or_suspend', defaultMessage: 'Limit or suspend…' })}
+              </DropdownMenuItem>
+            )}
             {recommends && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  variant={hiddenFromRecommendations ? undefined : 'destructive'}
-                  onClick={() => void setRecommended(account, token, hiddenFromRecommendations)}
-                >
-                  {hiddenFromRecommendations ? <Eye /> : <EyeOff />}{' '}
-                  {hiddenFromRecommendations
-                    ? t({ id: 'eunha.recommendations.allow', defaultMessage: 'Allow in recommendations' })
-                    : t({ id: 'eunha.recommendations.hide_for_everyone', defaultMessage: 'Hide from everyone’s recommendations' })}
-                </DropdownMenuItem>
-              </>
+              <DropdownMenuItem
+                variant={hiddenFromRecommendations ? undefined : 'destructive'}
+                onClick={() => void setRecommended(account, token, hiddenFromRecommendations)}
+              >
+                {hiddenFromRecommendations ? <Eye /> : <EyeOff />}{' '}
+                {hiddenFromRecommendations
+                  ? t({ id: 'eunha.recommendations.allow', defaultMessage: 'Allow in recommendations' })
+                  : t({ id: 'eunha.recommendations.hide_for_everyone', defaultMessage: 'Hide from everyone’s recommendations' })}
+              </DropdownMenuItem>
             )}
           </>
         )}
@@ -2245,6 +2289,16 @@ function ProfilePage() {
           open={reporting}
           onOpenChange={setReporting}
           token={token}
+        />
+      )}
+      {acting && token && (
+        <AccountActionDialog
+          account={acting}
+          token={token}
+          open={actingOpen}
+          onOpenChange={setActingOpen}
+          onDone={afterAction}
+          initialType={acting.silenced ? 'suspend' : 'silence'}
         />
       )}
       <AlertDialog open={confirmingBlock} onOpenChange={setConfirmingBlock}>

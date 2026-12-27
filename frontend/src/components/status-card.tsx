@@ -10,6 +10,7 @@ import {
   Heart,
   Link as LinkIcon,
   ExternalLink,
+  EyeOff,
   Hash,
   Globe,
   Lock,
@@ -44,7 +45,8 @@ import {
   updateStatus,
 } from '../api.ts'
 import { languageOf } from '../eunha-api.ts'
-import { getMeId } from '../me.ts'
+import { can, type ModerationActionType } from '../admin-api.ts'
+import { getMeAccount, getMeId } from '../me.ts'
 import { useReadingPreferences } from '../reading-preferences.ts'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { Card, CardContent } from '@/components/ui/card.tsx'
@@ -85,11 +87,12 @@ import { PreviewCard } from '@/components/preview-card.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useInteractionDialog, type InteractionIntent } from '@/components/interaction-dialog.tsx'
 import { DeletePostDialog } from '@/components/delete-post-dialog.tsx'
+import { ModeratePostDialog } from '@/components/moderate-post-dialog.tsx'
 import { discardChanges, useConfirm } from '@/components/confirm.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { hasWords, stripQuoteFallback } from '@/lib/content.ts'
 import { actedOn, currentPost } from '@/lib/acted.ts'
-import { useIsDeleted } from '@/lib/deleted-posts.ts'
+import { markDeleted, useIsDeleted } from '@/lib/deleted-posts.ts'
 import { useIsAccountHidden } from '@/lib/hidden-accounts.ts'
 import { useKeptState } from '@/lib/kept-state.ts'
 import { knowPost } from '@/lib/known.ts'
@@ -503,6 +506,7 @@ export function StatusCard({
   const [reporting, setReporting] = useState(false)
   const [confirmingBlock, setConfirmingBlock] = useState(false)
   const [blocking, setBlocking] = useState(false)
+  const [moderating, setModerating] = useState<ModerationActionType>()
   const [boostOpen, setBoostOpen] = useState(false)
   const [showFiltered, setShowFiltered] = useKeptState(`filtered:${status.id}`, false)
   const translationLanguages = useTranslationLanguages(!!token)
@@ -523,6 +527,10 @@ export function StatusCard({
   // where its full context lives — offer it the way Mastodon's web client does.
   const remoteUrl = status.account.acct.includes('@') ? status.url : null
   const canReport = !!token && !isOwn
+  // Deleting someone's post, or marking it sensitive, for the whole server.
+  const canModerate = canReport && can(getMeAccount()?.permissions ?? 0, 'manage_reports')
+  // The server marks only a post with something to hide.
+  const canMarkSensitive = canModerate && !status.sensitive && (status.mediaAttachments.length > 0 || !!status.card)
   const booster = boostedBy ?? status.account
   // The post's own page on the instance it came from: `url` where it has one,
   // or its ActivityPub id.
@@ -1072,6 +1080,17 @@ export function StatusCard({
                         <Ban /> {t({ id: 'account.block', defaultMessage: 'Block @{name}' }, { name: status.account.acct })}
                       </DropdownMenuItem>
                     )}
+                    {canModerate && <DropdownMenuSeparator />}
+                    {canMarkSensitive && (
+                      <DropdownMenuItem onClick={() => setModerating('mark_as_sensitive')}>
+                        <EyeOff /> {t({ id: 'eunha.moderate_post.mark', defaultMessage: 'Mark as sensitive for everyone' })}
+                      </DropdownMenuItem>
+                    )}
+                    {canModerate && (
+                      <DropdownMenuItem variant="destructive" onClick={() => setModerating('delete')}>
+                        <Trash2 /> {t({ id: 'eunha.moderate_post.delete', defaultMessage: 'Delete as moderator' })}
+                      </DropdownMenuItem>
+                    )}
                     {isOwn && (
                       <DropdownMenuItem variant="destructive" onClick={() => setConfirmingDelete(true)}>
                         <Trash2 /> {t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}
@@ -1357,6 +1376,20 @@ export function StatusCard({
           onClose={() => setConfirmingDelete(false)}
           // The page is about this post, so nothing is left to read on it.
           onDeleted={inViewer ? onDeleted : detailed ? goBack : undefined}
+        />
+      )}
+      {moderating && (
+        <ModeratePostDialog
+          status={status}
+          action={moderating}
+          token={token}
+          onClose={() => setModerating(undefined)}
+          onDone={() => {
+            if (moderating === 'mark_as_sensitive') return changed({ ...status, sensitive: true })
+            markDeleted(status.id)
+            if (inViewer) onDeleted?.()
+            else if (detailed) goBack()
+          }}
         />
       )}
       {confirmingBlock && (

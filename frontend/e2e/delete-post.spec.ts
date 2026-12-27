@@ -97,3 +97,80 @@ test('a post that could not be deleted stays, and says so', async ({ page }) => 
   await expect(page.getByText('It would not go')).toBeVisible()
   await expect(doomed(page)).toBeVisible()
 })
+
+// A moderator deletes someone else's post, or marks it sensitive, from the
+// post itself: a report is made for it and resolved by the action.
+const bob = { ...account, id: '2', username: 'bob', acct: 'bob', display_name: 'Bob' }
+const offending = {
+  ...status('7', 'the offending post'),
+  account: bob,
+  media_attachments: [{ id: '70', type: 'image', url: '/x.png', preview_url: '/x.png', description: 'x', meta: null, blurhash: null }],
+}
+
+async function setUpModerator(page: Page, permissions: number, refused = false) {
+  await setUp(page)
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({
+    json: {
+      ...account,
+      source: { privacy: 'public', sensitive: false, language: 'en', note: '', fields: [] },
+      role: { id: '3', name: 'Moderator', permissions: String(permissions) },
+    },
+  }))
+  await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({ json: [offending, status('1', 'the other post')] }))
+  const asked: [string, unknown][] = []
+  await page.route('**/api/v1/admin/**', (r) => {
+    const { pathname } = new URL(r.request().url())
+    asked.push([pathname.replace('/api/v1/admin/', ''), r.request().postDataJSON()])
+    if (refused && pathname.endsWith('/actions')) {
+      return r.fulfill({ status: 403, json: { error: 'This action is not allowed' } })
+    }
+    return r.fulfill({ json: { id: '9', statuses: [offending] } })
+  })
+  await page.goto('/')
+  const post = page.locator('[data-post]', { hasText: 'the offending post' })
+  await expect(post).toBeVisible()
+  // The role is known once the account menu is.
+  await page.waitForFunction(() => localStorage.getItem('eunha:me-account')?.includes('permissions'))
+  await post.getByRole('button', { name: 'More', exact: true }).click()
+  return { asked, post }
+}
+
+const MANAGE_REPORTS = 1 << 4
+
+test('a moderator deletes a post from its menu', async ({ page }) => {
+  const { asked, post } = await setUpModerator(page, MANAGE_REPORTS)
+  await page.getByRole('menuitem', { name: 'Delete as moderator' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(post).toHaveCount(0)
+  await expect(page.getByText('the other post')).toBeVisible()
+  expect(asked).toEqual([
+    ['accounts/2/statuses/batch', { type: 'report', status_ids: ['7'] }],
+    ['reports/9/actions', { moderation_action: 'delete', send_email_notification: false }],
+  ])
+})
+
+test('a moderator marks a post sensitive from its menu', async ({ page }) => {
+  const { asked, post } = await setUpModerator(page, MANAGE_REPORTS)
+  await page.getByRole('menuitem', { name: 'Mark as sensitive for everyone' }).click()
+  const dialog = page.getByRole('alertdialog')
+  await dialog.getByRole('checkbox', { name: 'Notify the user by email' }).click()
+  await dialog.getByRole('button', { name: 'Mark as sensitive' }).click()
+  await expect(post.getByText('Sensitive content')).toBeVisible()
+  expect(asked[1]).toEqual(['reports/9/actions', { moderation_action: 'mark_as_sensitive', send_email_notification: true }])
+})
+
+test('a refused deletion leaves the post and closes its report', async ({ page }) => {
+  const { asked, post } = await setUpModerator(page, MANAGE_REPORTS, true)
+  await page.getByRole('menuitem', { name: 'Delete as moderator' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByText('This action is not allowed')).toBeVisible()
+  await expect(post).toHaveCount(1)
+  expect(asked.map(([path]) => path)).toEqual(['accounts/2/statuses/batch', 'reports/9/actions', 'reports/9/resolve'])
+})
+
+test('no one else is offered to moderate a post', async ({ page }) => {
+  await setUpModerator(page, 0)
+  await expect(page.getByRole('menuitem', { name: 'Report post' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Delete as moderator' })).toHaveCount(0)
+  await expect(page.getByRole('menuitem', { name: 'Mark as sensitive for everyone' })).toHaveCount(0)
+})

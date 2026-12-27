@@ -150,6 +150,39 @@ test('a profile’s menu hides it from recommendations and allows it again', asy
   await expect.poll(() => suppressed).toBe(false)
 })
 
+test('a profile’s menu limits the account, and lifts the limit', async ({ page }) => {
+  await signIn(page, ADMINISTRATOR)
+  let limited = false
+  let action: unknown = null
+  await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: { ...account('3', 'spammer'), limited } }))
+  await page.route('**/api/v1/accounts/3/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/relationships**', (r) =>
+    r.fulfill({ json: [{ id: '3', following: false, followed_by: false, requested: false }] }))
+  await page.route('**/api/v1/admin/warning_presets', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/admin/accounts/3', (r) => r.fulfill({ json: adminAccount('3', 'spammer', { silenced: limited }) }))
+  await page.route('**/api/v1/admin/accounts/3/action', (r) => {
+    action = r.request().postDataJSON()
+    limited = true
+    return r.fulfill({ json: {} })
+  })
+  await page.route('**/api/v1/admin/accounts/3/unsilence', (r) => {
+    limited = false
+    return r.fulfill({ json: adminAccount('3', 'spammer') })
+  })
+  await page.goto('/@spammer')
+  const menu = page.getByRole('button', { name: 'More actions for @spammer' })
+  await menu.click()
+  await page.getByRole('menuitem', { name: 'Limit or suspend…' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Limit', exact: true }).click()
+  await expect.poll(() => action).toMatchObject({ type: 'silence', send_email_notification: false })
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/@spammer$/)
+
+  await menu.click()
+  await page.getByRole('menuitem', { name: 'Undo limit' }).click()
+  await expect.poll(() => limited).toBe(false)
+})
+
 test('a moderator opens the report queue from the sections and works a report', async ({ page }) => {
   await signIn(page, MANAGE_REPORTS)
   await page.route(/\/api\/v1\/admin\/reports(\?.*)?$/, (r) => r.fulfill({ json: [report] }))

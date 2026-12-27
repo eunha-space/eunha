@@ -1219,6 +1219,33 @@ export function batchAccountStatuses(
   )
 }
 
+/**
+ * Deletes one post or marks it sensitive, as the administration does: the post
+ * goes into a report of its own, which the action then resolves. Refused, the
+ * report is closed again rather than left waiting for someone.
+ */
+export async function moderatePost(
+  token: string,
+  accountId: string,
+  statusId: string,
+  action: ModerationActionType,
+  notify: boolean,
+): Promise<void> {
+  const report = await batchAccountStatuses(token, accountId, { type: 'report', status_ids: [statusId] })
+  const unreachable = () => new Error(t({ id: 'eunha.moderate_post.not_reachable', defaultMessage: 'This post cannot be moderated from here.' }))
+  if (!report.id) throw unreachable()
+  try {
+    // Only the posts the moderator could read are added.
+    if (!report.statuses?.some((s) => s.id === statusId)) {
+      throw unreachable()
+    }
+    await reportModerationAction(token, report.id, action, { send_email_notification: notify })
+  } catch (e) {
+    await transitionReport(token, report.id, 'resolve').catch(() => {})
+    throw e
+  }
+}
+
 export function previewTermsOfService(token: string, id: string) {
   return json<{ terms_of_service: AdminTermsOfService; user_count: number }>(
     token,

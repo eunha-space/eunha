@@ -15,6 +15,17 @@ account's profile, which shows nothing else, has the button too. The Accounts
 page's username filter takes the start of a username, or a whole handle such as
 `@alice@community.example`, which finds that account alone.
 
+The same role finds **Limit or suspend…** in a profile's **⋯** menu, which opens
+the form of [account actions](#account-actions) over the profile, and **Undo
+limit** on a limited one. A role with `manage_reports` finds **Delete as
+moderator** in the **⋯** menu of anyone else's post, and **Mark as sensitive for
+everyone** if the post has media or a link preview. Each asks first, and is
+[acting on a report](#acting-on-what-a-report-cites) that is made for that post
+alone and resolved with it, so it leaves the same strike and audit log entries.
+The author is told only if **Notify the user by email** is ticked. If the action
+is refused, as it is when the author's role is not below the moderator's, the
+post stays as it was and the report is closed.
+
 An account can be kept out of everyone's follow recommendations from its
 profile's menu, or from the list that recommends it; see
 [follow recommendations](./administration#follow-recommendations).
