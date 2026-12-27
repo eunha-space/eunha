@@ -329,14 +329,14 @@ test('moderation notifications shorten only local handles', async ({ page }) => 
   await page.route('**/api/v1/notifications?**', (r) =>
     r.fulfill({
       json: [
-        { id: '200', type: 'admin.sign_up', created_at: '2026-09-30T00:00:00.000Z', account: account('4', 'dave') },
+        report('4', 'dave'),
         report('8', 'erin@remote.example'),
       ],
     }),
   )
   await page.route('**/api/v1/markers**', (r) => r.fulfill({ json: {} }))
   await page.goto('/notifications')
-  await expect(page.getByRole('link', { name: 'Review @dave', exact: true })).toHaveAttribute('href', '/admin/accounts/4')
+  await expect(page.getByRole('link', { name: /Report on @dave ·/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /Report on @erin@remote\.example ·/ })).toBeVisible()
 })
 
@@ -355,7 +355,7 @@ test('Notifications has a Moderation tab of reports and sign-ups for staff', asy
     return r.fulfill({ json: types.length ? [signUp] : [follow, signUp] })
   })
   await page.goto('/notifications/moderation')
-  await expect(page.getByRole('link', { name: 'Review @dave', exact: true })).toBeVisible()
+  await expect(page.getByText('dave signed up')).toBeVisible()
   await expect(page.getByText('followed you')).toHaveCount(0)
   // It says nothing of what else has come, so it leaves that unread.
   expect(marked).toEqual([])

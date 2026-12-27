@@ -1391,7 +1391,6 @@
   "eunha.notifications.relationships_with_severed": "Relationships with {targetName} severed",
   "eunha.notifications.relationships_with_were_severed": "Relationships with {targetName} were severed.",
   "eunha.notifications.report_on": "Report on {target}",
-  "eunha.notifications.review_account": "Review @{acct}",
   "eunha.notifications.sign_in_to_see_your_notifications": "Sign in to see your notifications.",
   "eunha.notifications.unknown_type": "{name} · {type}",
   "eunha.notifications.you_have_blocked_removing": "You have blocked {targetName}, removing {lost}.",
