@@ -41,7 +41,7 @@ pub async fn increment_follow(state: &AppState, reference: Option<&str>) {
         .redis_keys
         .key(format!("activity:feature_usage:follow:{day}"));
     let mut redis = state.redis.clone();
-    let counted: redis::RedisResult<((), ())> = redis::pipe()
+    let counted: redis::RedisResult<()> = redis::pipe()
         .cmd("HINCRBY")
         .arg(&key)
         .arg(field(reference))
