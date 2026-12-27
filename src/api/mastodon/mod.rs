@@ -1115,6 +1115,10 @@ pub fn router() -> Router {
             get(admin::list_moderation_suggestions),
         )
         .route(
+            "/api/v1/admin/moderation_suggestions/apply",
+            post(admin::apply_moderation_suggestions),
+        )
+        .route(
             "/api/v1/admin/moderation_suggestions/{id}",
             delete(admin::dismiss_moderation_suggestion),
         )

@@ -2224,6 +2224,25 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "moderation-lists-apply-all"
+kind = "addition"
+summary = "Applies the waiting moderation suggestions together"
+mastodon = """
+Suggestions are applied one by one, each suspension confirmed by itself."""
+eunha = """
+The suggestions page has an **Apply all** button, over \
+`POST /api/v1/admin/moderation_suggestions/apply`, confirmed once with the \
+number of domains it will suspend and limit. Retractions, downgrades, domains \
+suggested more than one thing and, unless asked for, suspensions of domains \
+with follows are left waiting."""
+why = """
+A list newly subscribed to suggests a hundred domains or more at once, and \
+applying them automatically instead would go on for whatever it lists later."""
+evidence = "tests/integration/c2s/moderation_lists.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "moderation-lists-fires"
 kind = "addition"
 summary = "Subscribes to FIRES datasets, and shows why a list advises what it does"

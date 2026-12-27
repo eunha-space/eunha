@@ -605,6 +605,8 @@ export interface SuggestionTarget {
   target_type: 'domain'
   target_key: string
   current_state: AdvisoryAction
+  /** Whether someone here follows an account there, or is followed by one. */
+  has_follows: boolean
   suggestions: {
     id: string
     action: SuggestionAction
@@ -703,6 +705,28 @@ export function applyModerationSuggestion(
     `/api/v1/admin/moderation_suggestions/${id}/apply`,
     confirmations,
   )
+}
+
+/** How many suggestions go in one request, so a long list does not time out. */
+const APPLIED_AT_ONCE = 100
+
+/** Applies these suggestions together, and says how many it did. */
+export async function applyModerationSuggestions(
+  token: string,
+  ids: string[],
+  breakFollows: boolean,
+): Promise<number> {
+  let applied = 0
+  for (let start = 0; start < ids.length; start += APPLIED_AT_ONCE) {
+    const done = await json<{ applied: number }>(
+      token,
+      'POST',
+      '/api/v1/admin/moderation_suggestions/apply',
+      { ids: ids.slice(start, start + APPLIED_AT_ONCE), break_follows: breakFollows },
+    )
+    applied += done.applied
+  }
+  return applied
 }
 
 let hostedProbe: Promise<boolean> | null = null

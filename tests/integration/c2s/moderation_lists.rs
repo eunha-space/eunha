@@ -353,6 +353,137 @@ async fn suggestions_are_mailed_confirmed_applied_and_dismissed() {
 }
 
 #[tokio::test]
+async fn suggestions_are_applied_together_but_for_those_to_decide_on() {
+    let ctx = context("mod_lists_apply_all").await;
+    // Blocked harder already, so its limit would be a downgrade.
+    sqlx::query(
+        "INSERT INTO domain_blocks (domain, severity, created_at, updated_at)
+         VALUES ('harder.example', 1, now(), now())",
+    )
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    // Alice follows someone on friends.example.
+    let friend: i64 = sqlx::query_scalar(
+        "INSERT INTO accounts (username, domain, uri, url, created_at, updated_at)
+         VALUES ('friend', 'friends.example', 'https://friends.example/u/friend',
+                 'https://friends.example/@friend', now(), now()) RETURNING id",
+    )
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO follows (account_id, target_account_id, created_at, updated_at)
+         VALUES ($1, $2, now(), now())",
+    )
+    .bind(ctx.alice_id.parse::<i64>().unwrap())
+    .bind(friend)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let (first, _a) = list_server(
+        "#domain,#severity\nbad.example,suspend\nmeh.example,limit\nharder.example,limit\n\
+         friends.example,suspend\nboth.example,suspend\nunseen.example,suspend\n\
+         dismissed.example,suspend\n",
+    )
+    .await;
+    let (second, _b) = list_server("#domain,#severity\nboth.example,limit\n").await;
+    subscribe(&ctx, &first, json!({"apply_conditions": "never"})).await;
+    subscribe(&ctx, &second, json!({"apply_conditions": "never"})).await;
+    lists::run_scheduled(&ctx.state).await.unwrap();
+
+    let waiting = suggestions(&ctx).await;
+    let waiting = waiting.as_array().unwrap();
+    let id_of = |domain: &str| {
+        let target = waiting.iter().find(|t| t["target_key"] == domain).unwrap();
+        target["suggestions"][0]["id"].as_str().unwrap().to_owned()
+    };
+    for target in waiting {
+        assert_eq!(
+            target["has_follows"],
+            target["target_key"] == "friends.example"
+        );
+    }
+    let dismissed = id_of("dismissed.example");
+    ctx.api
+        .delete(
+            &format!("/api/v1/admin/moderation_suggestions/{dismissed}"),
+            &ctx.alice_token,
+        )
+        .await;
+    let unseen = id_of("unseen.example");
+    let ids: Vec<&str> = waiting
+        .iter()
+        .flat_map(|t| t["suggestions"].as_array().unwrap())
+        .map(|s| s["id"].as_str().unwrap())
+        .filter(|id| *id != unseen)
+        .collect();
+
+    let path = "/api/v1/admin/moderation_suggestions/apply";
+    let refused = ctx
+        .api
+        .post_json(path, Some(&ctx.bob_token), &json!({"ids": ids}))
+        .await;
+    assert!(matches!(
+        refused.status(),
+        StatusCode::FORBIDDEN | StatusCode::UNAUTHORIZED
+    ));
+    let done: Value = ctx
+        .api
+        .post_json(path, Some(&ctx.alice_token), &json!({"ids": ids}))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(done, json!({"applied": 2}));
+    assert_eq!(block_of(&ctx, "bad.example").await.map(|b| b.0), Some(1));
+    assert_eq!(block_of(&ctx, "meh.example").await.map(|b| b.0), Some(0));
+    assert_eq!(block_of(&ctx, "harder.example").await, Some((1, None)));
+    for left in [
+        "friends.example",
+        "both.example",
+        "unseen.example",
+        "dismissed.example",
+    ] {
+        assert!(block_of(&ctx, left).await.is_none(), "{left}");
+    }
+    let logged: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM admin_action_logs
+         WHERE account_id = $1 AND target_type = 'DomainBlock'",
+    )
+    .bind(ctx.alice_id.parse::<i64>().unwrap())
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    assert_eq!(logged, 2);
+
+    let done: Value = ctx
+        .api
+        .post_json(
+            path,
+            Some(&ctx.alice_token),
+            &json!({"ids": ids, "break_follows": true}),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(done, json!({"applied": 1}));
+    assert_eq!(
+        block_of(&ctx, "friends.example").await.map(|b| b.0),
+        Some(1)
+    );
+    let left = suggestions(&ctx).await;
+    let left: Vec<&str> = left
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["target_key"].as_str().unwrap())
+        .collect();
+    assert_eq!(left, ["both.example", "harder.example", "unseen.example"]);
+}
+
+#[tokio::test]
 async fn a_manual_retraction_is_suggested_and_a_downgrade_confirmed() {
     let ctx = context("mod_lists_retract").await;
     let (url, list) = list_server("#domain,#severity\nbad.example,suspend\n").await;

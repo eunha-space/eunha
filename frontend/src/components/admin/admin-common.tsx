@@ -148,6 +148,7 @@ export function ConfirmButton({
   size = 'sm',
   destructive = true,
   disabled,
+  confirmDisabled = false,
 }: {
   title: string
   description: ReactNode
@@ -158,6 +159,8 @@ export function ConfirmButton({
   size?: React.ComponentProps<typeof Button>['size']
   destructive?: boolean
   disabled?: boolean
+  /** While what `description` asks for is not chosen. */
+  confirmDisabled?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -187,7 +190,7 @@ export function ConfirmButton({
             <AlertDialogCancel disabled={busy}>{t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}</AlertDialogCancel>
             <AlertDialogAction
               variant={destructive ? 'destructive' : 'default'}
-              disabled={busy}
+              disabled={busy || confirmDisabled}
               onClick={() => void run()}
             >
               {confirmLabel}

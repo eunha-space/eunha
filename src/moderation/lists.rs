@@ -617,6 +617,23 @@ pub async fn process(state: &AppState) -> Result<()> {
     Ok(())
 }
 
+/// `Instance.with_domain_follows`: those of these domains with an account that
+/// someone here follows, or that follows someone here.
+pub async fn with_domain_follows(state: &AppState, domains: &[String]) -> Result<HashSet<String>> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT DISTINCT a.domain AS "domain!" FROM accounts a
+           WHERE a.domain = ANY($1) AND (
+             EXISTS (SELECT 1 FROM follows f WHERE f.account_id = a.id)
+             OR EXISTS (SELECT 1 FROM follows f WHERE f.target_account_id = a.id)
+           )"#,
+        domains,
+    )
+    .fetch_all(&state.db)
+    .await?
+    .into_iter()
+    .collect())
+}
+
 async fn process_subscription(
     state: &AppState,
     subscription: &Subscription,
@@ -660,19 +677,7 @@ async fn process_subscription(
                 .filter(|row| row.action == REJECT)
                 .map(|row| row.target_key.clone())
                 .collect();
-            // `Instance.with_domain_follows`.
-            sqlx::query_scalar!(
-                r#"SELECT DISTINCT a.domain AS "domain!" FROM accounts a
-                   WHERE a.domain = ANY($1) AND (
-                     EXISTS (SELECT 1 FROM follows f WHERE f.account_id = a.id)
-                     OR EXISTS (SELECT 1 FROM follows f WHERE f.target_account_id = a.id)
-                   )"#,
-                &rejected,
-            )
-            .fetch_all(&state.db)
-            .await?
-            .into_iter()
-            .collect()
+            with_domain_follows(state, &rejected).await?
         } else {
             HashSet::new()
         };
@@ -1157,6 +1162,56 @@ async fn apply_block(
     spawn_block(state, id, update).await;
     mark_as_applied(state, suggestion).await?;
     Ok(Applied::Applied)
+}
+
+/// eunha's: apply the suggestions of `ids` that take no decision of their own,
+/// on behalf of `actor`, who has confirmed them together, and say how many
+/// were. Left waiting are a retraction, a downgrade, one for a domain that is
+/// suggested something else too, and, unless `break_follows`, a suspension of
+/// a domain with follows.
+pub async fn apply_all(
+    state: &AppState,
+    ids: &[i64],
+    actor: i64,
+    break_follows: bool,
+) -> Result<usize> {
+    let waiting = sqlx::query_as!(
+        Suggestion,
+        r#"SELECT g.id, g.target_key, g.action, g.moderation_subscription_id
+           FROM moderation_suggestions g
+           WHERE g.id = ANY($1) AND g.state = ANY($2) AND g.action <> $3
+             AND NOT EXISTS (
+               SELECT 1 FROM moderation_suggestions o
+               WHERE o.target_type = g.target_type AND o.target_key = g.target_key
+                 AND o.id <> g.id AND o.state = ANY($2)
+             )
+           ORDER BY g.id"#,
+        ids,
+        &[STATE_NEW, STATE_MAILED],
+        RETRACT,
+    )
+    .fetch_all(&state.db)
+    .await?;
+    let kept = if break_follows {
+        HashSet::new()
+    } else {
+        let rejected: Vec<String> = waiting
+            .iter()
+            .filter(|suggestion| suggestion.action == REJECT)
+            .map(|suggestion| suggestion.target_key.clone())
+            .collect();
+        with_domain_follows(state, &rejected).await?
+    };
+    let mut applied = 0;
+    for suggestion in &waiting {
+        if suggestion.action == REJECT && kept.contains(&suggestion.target_key) {
+            continue;
+        }
+        if apply(state, suggestion, actor, false, true).await? == Applied::Applied {
+            applied += 1;
+        }
+    }
+    Ok(applied)
 }
 
 /// `Admin::ModerationSubscriptionsController#destroy`: with its list emptied,

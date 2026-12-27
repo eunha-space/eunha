@@ -465,6 +465,9 @@ pub struct SuggestionTarget {
     pub target_key: String,
     /// `accept`, `limit` or `reject`.
     pub current_state: &'static str,
+    /// eunha's: whether someone here follows an account of the domain, or is
+    /// followed by one, which a suspension undoes.
+    pub has_follows: bool,
     pub suggestions: Vec<SuggestionEntry>,
     pub advisories: Vec<AdvisoryEntry>,
 }
@@ -475,6 +478,9 @@ pub(super) async fn targets(
     domains: Vec<String>,
 ) -> AppResult<Vec<SuggestionTarget>> {
     let current = lists::current_states(state, &domains)
+        .await
+        .map_err(AppError::Internal)?;
+    let followed = lists::with_domain_follows(state, &domains)
         .await
         .map_err(AppError::Internal)?;
     let suggestions = sqlx::query!(
@@ -513,6 +519,7 @@ pub(super) async fn targets(
                 domain.clone(),
                 SuggestionTarget {
                     target_type: "domain",
+                    has_follows: followed.contains(&domain),
                     target_key: domain,
                     current_state,
                     suggestions: vec![],
@@ -630,4 +637,32 @@ pub async fn apply_moderation_suggestion(
         "result": result.name(),
         "target_key": suggestion.target_key,
     })))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ApplyAllForm {
+    #[serde(default)]
+    pub ids: Vec<String>,
+    pub break_follows: Option<FlexBool>,
+}
+
+/// eunha's: `POST /api/v1/admin/moderation_suggestions/apply`, the suggestions
+/// of `ids` together ([`lists::apply_all`]), once confirmed. `applied` is how
+/// many were.
+pub async fn apply_moderation_suggestions(
+    state: AppState,
+    Extension(auth): Extension<AuthenticatedUser>,
+    Params(form): Params<ApplyAllForm>,
+) -> AppResult<Json<Value>> {
+    gate(&state, &auth, "admin:write").await?;
+    let ids: Vec<i64> = form.ids.iter().filter_map(|id| id.parse().ok()).collect();
+    let applied = lists::apply_all(
+        &state,
+        &ids,
+        auth.account_id,
+        form.break_follows.is_some_and(|b| b.0),
+    )
+    .await
+    .map_err(AppError::Internal)?;
+    Ok(Json(json!({ "applied": applied })))
 }

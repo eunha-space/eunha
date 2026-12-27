@@ -728,6 +728,15 @@ alert digest](#staff-alert-digests).
 Applying a suggestion asks for confirmation before suspending or downgrading,
 and leaves other suggestions for the domain dismissed. Dismissing one dismisses
 them all, and a dismissed suggestion stays so when the list is read again.
+
+**Apply all** on the suggestions page applies them together, after one
+confirmation that counts what it will suspend and limit
+(`POST /api/v1/admin/moderation_suggestions/apply` with `ids`, which answers
+how many it applied). It leaves waiting a retraction, a downgrade of an
+existing block, a domain the lists disagree about, and, unless its box is
+ticked (`break_follows`), a suspension of a domain with follows. Mastodon has
+no such button.
+
 Applying over an existing block resets its other settings and comments, as
 Mastodon does. Deleting a subscription retracts what it applied, unless it does
 not retract automatically; then those blocks stay, belonging to nobody.

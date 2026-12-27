@@ -833,6 +833,56 @@ test.describe('on a touch screen', () => {
   })
 })
 
+test('the suggestions that take no decision are applied together', async ({ page }) => {
+  await signIn(page, ADMINISTRATOR)
+  let left = [
+    // key, in force, suggested, with follows
+    ['bad.example', 'accept', ['reject'], false],
+    ['meh.example', 'accept', ['limit'], false],
+    ['friends.example', 'accept', ['reject'], true],
+    ['harder.example', 'reject', ['limit'], false],
+    ['both.example', 'accept', ['reject', 'limit'], false],
+  ].map(([target_key, current_state, actions, has_follows], index) => ({
+    target_type: 'domain',
+    target_key,
+    current_state,
+    has_follows,
+    suggestions: (actions as string[]).map((action, n) => ({ id: `${index}${n}`, action, state: 'mailed', subscription: { id: '1', name: 'Shared list' } })),
+    advisories: (actions as string[]).map((action) => ({ action, subscription: { id: '1', name: 'Shared list' }, comment: null, labels: [] })),
+  }))
+  const sent: unknown[] = []
+  await page.route('**/api/v1/admin/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/admin/moderation_suggestions', (r) => r.fulfill({ json: left }))
+  await page.route('**/api/v1/admin/moderation_suggestions/apply', (r) => {
+    const body = r.request().postDataJSON()
+    sent.push(body)
+    left = left.filter((target) => !body.ids.includes(target.suggestions[0].id))
+    return r.fulfill({ json: { applied: body.ids.length } })
+  })
+  await page.goto('/admin/moderation_suggestions')
+  await page.getByRole('button', { name: 'Apply all' }).click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('1 domain will be suspended')
+  await expect(dialog).toContainText('1 domain will be limited')
+  await expect(dialog).toContainText('3 domains stay here')
+  await dialog.getByRole('checkbox', { name: /Also suspend 1 domain with follows/ }).click()
+  await expect(dialog).toContainText('2 domains will be suspended')
+  await dialog.getByRole('checkbox').click()
+  await dialog.getByRole('button', { name: 'Apply 2' }).click()
+  await expect(page.getByText('Applied 2 suggestions.')).toBeVisible()
+  expect(sent).toEqual([{ ids: ['00', '10'], break_follows: false }])
+  await expect(page.getByRole('link', { name: 'bad.example' })).toHaveCount(0)
+
+  // Only the followed one can still go with the others, once asked for.
+  await page.getByRole('button', { name: 'Apply all' }).click()
+  await expect(dialog.getByRole('button', { name: 'Apply 0' })).toBeDisabled()
+  await dialog.getByRole('checkbox').click()
+  await dialog.getByRole('button', { name: 'Apply 1' }).click()
+  await expect.poll(() => sent[1]).toEqual({ ids: ['20'], break_follows: true })
+  await expect(page.getByRole('link', { name: 'harder.example' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Apply all' })).toHaveCount(0)
+})
+
 // The way back names the server: 으로 after a consonant, 로 after a vowel or ㄹ,
 // and both where the spelling does not say how the name ends.
 test.describe('in Korean', () => {

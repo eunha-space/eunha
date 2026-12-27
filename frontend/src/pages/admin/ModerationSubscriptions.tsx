@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import {
   applyModerationSuggestion,
+  applyModerationSuggestions,
   createModerationSubscription,
   deleteModerationSubscription,
   dismissModerationSuggestion,
@@ -649,6 +650,96 @@ export function SuggestionCard({
   )
 }
 
+/**
+ * The suggestions that can be applied together: the only one waiting for its
+ * domain, and no laxer than what is in force. The rest are decided one by one.
+ */
+function applicable(targets: SuggestionTarget[]) {
+  return targets.flatMap((target) => {
+    const waiting = target.suggestions.filter(({ state }) => state === 'new' || state === 'mailed')
+    if (waiting.length !== 1) return []
+    const [{ id, action }] = waiting
+    const stricter =
+      action === 'accept' ||
+      (action === 'limit' && target.current_state === 'accept') ||
+      (action === 'reject' && target.current_state !== 'reject')
+    return stricter ? [{ id, action, followed: action === 'reject' && target.has_follows }] : []
+  })
+}
+
+/** eunha's: applies every suggestion that takes no decision of its own. */
+function ApplyAllButton({
+  targets,
+  onChanged,
+}: {
+  targets: SuggestionTarget[]
+  onChanged: () => void
+}) {
+  const token = getToken() ?? ''
+  const [breakFollows, setBreakFollows] = useState(false)
+  const all = applicable(targets)
+  if (all.length === 0) return null
+  const followed = all.filter((suggestion) => suggestion.followed).length
+  const chosen = all.filter((suggestion) => breakFollows || !suggestion.followed)
+  const count = (action: SuggestionAction) => chosen.filter((s) => s.action === action).length
+  const [suspended, limited, allowed] = [count('reject'), count('limit'), count('accept')]
+  const left = targets.length - chosen.length
+
+  const apply = async () => {
+    try {
+      const applied = await applyModerationSuggestions(token, chosen.map((s) => s.id), breakFollows)
+      toast.success(t({ id: 'eunha.admin.moderation_subscriptions.applied_suggestions', defaultMessage: '{count, plural, one {Applied # suggestion.} other {Applied # suggestions.}}' }, { count: applied }))
+      setBreakFollows(false)
+    } finally {
+      onChanged()
+    }
+  }
+
+  return (
+    <ConfirmButton
+      title={t({ id: 'eunha.admin.moderation_subscriptions.apply_all_title', defaultMessage: 'Apply all suggestions?' })}
+      description={
+        <span className="block space-y-3">
+          {suspended > 0 && (
+            <span className="block">
+              {t({ id: 'eunha.admin.moderation_subscriptions.apply_all_suspends', defaultMessage: '{count, plural, one {# domain} other {# domains}} will be suspended. Their accounts and content are removed from this server, and follows with them are broken.' }, { count: suspended })}
+            </span>
+          )}
+          {limited > 0 && (
+            <span className="block">
+              {t({ id: 'eunha.admin.moderation_subscriptions.apply_all_limits', defaultMessage: '{count, plural, one {# domain} other {# domains}} will be limited.' }, { count: limited })}
+            </span>
+          )}
+          {allowed > 0 && (
+            <span className="block">
+              {t({ id: 'eunha.admin.moderation_subscriptions.apply_all_allows', defaultMessage: '{count, plural, one {# domain} other {# domains}} will be allowed.' }, { count: allowed })}
+            </span>
+          )}
+          {followed > 0 && (
+            <Label className="text-foreground items-start text-left font-normal">
+              <Checkbox
+                checked={breakFollows}
+                onCheckedChange={(checked) => setBreakFollows(checked === true)}
+              />
+              {t({ id: 'eunha.admin.moderation_subscriptions.apply_all_followed', defaultMessage: 'Also suspend {count, plural, one {# domain} other {# domains}} with follows to or from people here' }, { count: followed })}
+            </Label>
+          )}
+          {left > 0 && (
+            <span className="block">
+              {t({ id: 'eunha.admin.moderation_subscriptions.apply_all_left', defaultMessage: '{count, plural, one {# domain stays} other {# domains stay}} here for you to decide on.' }, { count: left })}
+            </span>
+          )}
+        </span>
+      }
+      confirmLabel={t({ id: 'eunha.admin.moderation_subscriptions.apply_all_confirm', defaultMessage: 'Apply {count}' }, { count: chosen.length })}
+      confirmDisabled={chosen.length === 0}
+      onConfirm={apply}
+    >
+      {t({ id: 'eunha.admin.moderation_subscriptions.apply_all', defaultMessage: 'Apply all' })}
+    </ConfirmButton>
+  )
+}
+
 /** `Admin::ModerationSuggestionsController#index`. */
 export function ModerationSuggestions() {
   const token = getToken()
@@ -671,6 +762,11 @@ export function ModerationSuggestions() {
         {t({ id: 'eunha.admin.moderation_subscriptions.below_are_suggestions_from_your_moderation', defaultMessage: 'Below are suggestions from your moderation subscriptions, ordered by priority.' })}
       </p>
       {targets === null && !error && <RowsSkeleton action />}
+      {targets && (
+        <div className="mt-3 empty:hidden">
+          <ApplyAllButton targets={targets} onChanged={load} />
+        </div>
+      )}
       {targets?.length === 0 && (
         <p className="text-muted-foreground text-sm">
           {t({ id: 'eunha.admin.moderation_subscriptions.there_is_no_moderation_suggestion_at', defaultMessage: 'There is no moderation suggestion at this time.' })}
