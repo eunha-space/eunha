@@ -993,6 +993,48 @@ What is left at the end is the servers that answered 503 or nothing, retried
 with backoff, as it should be.
 
 
+A database with posts in it
+---------------------------
+
+December 2026, 5.0.4, on the same Mac17,2: one instance with 577,000 posts,
+nearly all from other servers, 240,000 mentions and ten members. Each row was
+measured with the old and the new binary in turn, on the same data, and 121
+answers over 31 endpoints were the same from both.
+
+| What                                                 |            Before |  After |
+| ---------------------------------------------------- | ----------------: | -----: |
+| Unread notifications, the badge's count              | 21 ms of database | 0.2 ms |
+| Unread chats, the badge's count                      |     27 statements |      2 |
+| Search for a word no post has, without Elasticsearch |            201 ms | 1.2 ms |
+| Search for a word 616 posts have                     |            2.8 ms | 5.4 ms |
+| The main script, compressed                          |   25 ms of a core | 0.2 ms |
+| A home page of 40 posts, translation on              |  3.2 ms of a core | 2.2 ms |
+| A page of home                                       |     44 statements |     36 |
+| A post, nine followers streaming                     |    310 statements |     92 |
+
+ -  **A plan that reads a whole table.** The unread count tested each
+    notification with a `NOT EXISTS` under an `OR`, which PostgreSQL answered
+    from a hash of every post of a visibility. What a page of notifications is
+    about was read with joins, and with some parameters PostgreSQL merged in
+    all of `mentions` to answer for twenty (14 ms, or 0.1 ms with the other
+    plan). Both now look each row up by its id in a scalar subquery, which
+    leaves the planner no such choice.
+ -  **A render for each reader.** A post was filtered and rendered for each
+    follower who was streaming, 26 statements each. Those for whom it reads
+    the same now share a render ([streaming](../mastodon/streaming.md)), and
+    the count no longer grows with them.
+ -  **Work done again for each request.** The script's compressed copies, by
+    gzip and Brotli, and the language a text was found to be in are kept, for
+    every instance of the process.
+ -  **Tabs nobody looks at.** The web client's badges asked every minute in
+    every open tab. They now ask only in one that is in view, and once when it
+    comes back.
+
+The trigram index that the first search uses is not free for the second:
+PostgreSQL goes through the index where it used to walk the newest posts. A
+word in most posts still does the latter.
+
+
 Not yet measured
 ----------------
 
@@ -1002,7 +1044,7 @@ Not yet measured
     instance meets both at once.
  -  **Media.** Image decoding and blurhash are CPU-bound and bursty.
  -  **Streaming.** What each open WebSocket costs.
- -  **Real data.** Every database here was empty.
+ -  **Real data.** Every database here was empty or filled by a script.
  -  **Dedicated hardware.** Every number was taken on a developer workstation
     already using most of its memory. Run the script on the machine that will
     serve tenants before sizing a fleet from it.
