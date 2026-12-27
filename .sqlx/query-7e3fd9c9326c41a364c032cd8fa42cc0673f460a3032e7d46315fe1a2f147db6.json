@@ -1,0 +1,73 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ids.id AS \"id!\",\n                  EXISTS (SELECT 1 FROM favourites f\n                          WHERE f.account_id = $1 AND f.status_id = s.id) AS \"favourited!\",\n                  EXISTS (SELECT 1 FROM statuses r\n                          WHERE r.account_id = $1 AND r.reblog_of_id = s.id\n                            AND r.deleted_at IS NULL) AS \"reblogged!\",\n                  EXISTS (SELECT 1 FROM bookmarks b\n                          WHERE b.account_id = $1 AND b.status_id = s.id) AS \"bookmarked!\",\n                  EXISTS (SELECT 1 FROM conversation_mutes cm\n                          WHERE cm.account_id = $1\n                            AND cm.conversation_id = s.conversation_id) AS \"muted!\",\n                  EXISTS (SELECT 1 FROM status_pins p\n                          WHERE p.account_id = $1 AND p.status_id = s.id) AS \"pinned!\",\n                  EXISTS (SELECT 1 FROM follows f\n                          WHERE f.account_id = $1\n                            AND f.target_account_id = s.account_id) AS \"follows_author!\",\n                  EXISTS (SELECT 1 FROM follows f\n                          WHERE f.account_id = s.account_id\n                            AND f.target_account_id = $1) AS \"author_follows!\"\n           FROM unnest($2::bigint[]) AS ids(id)\n           LEFT JOIN statuses asked ON asked.id = ids.id\n           LEFT JOIN statuses s ON s.id = COALESCE(asked.reblog_of_id, asked.id)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "favourited!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "reblogged!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "bookmarked!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "muted!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "pinned!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "follows_author!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "author_follows!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "7e3fd9c9326c41a364c032cd8fa42cc0673f460a3032e7d46315fe1a2f147db6"
+}

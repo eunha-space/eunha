@@ -425,6 +425,59 @@ async fn test_reblog_own_private_status_allowed() {
     );
 }
 
+/// A boost asked for by its own id says what the viewer did with the post it
+/// boosts (`status.proper`), on itself and on the post inside it.
+#[tokio::test]
+async fn test_a_boost_shows_what_the_viewer_did_with_the_post() {
+    let ctx = TestContext::new("boost-flags").await;
+
+    let status = ctx
+        .api
+        .post_status(&ctx.alice_token, "boost me", "public")
+        .await;
+    let id = status["id"].as_str().unwrap();
+    let boost: Value = ctx
+        .api
+        .post_json(
+            &format!("/api/v1/statuses/{id}/reblog"),
+            Some(&ctx.alice_token),
+            &json!({}),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let boost = format!("/api/v1/statuses/{}", boost["id"].as_str().unwrap());
+    let flags = ["favourited", "bookmarked", "reblogged"];
+    let shown = || async {
+        let resp = ctx.api.get(&boost, Some(&ctx.bob_token)).await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        resp.json::<Value>().await.unwrap()
+    };
+
+    let before = shown().await;
+    for flag in flags {
+        assert_eq!(before[flag], false, "{flag}");
+        assert_eq!(before["reblog"][flag], false, "{flag} inside");
+    }
+    for action in ["favourite", "bookmark", "reblog"] {
+        let resp = ctx
+            .api
+            .post_json(
+                &format!("/api/v1/statuses/{id}/{action}"),
+                Some(&ctx.bob_token),
+                &json!({}),
+            )
+            .await;
+        assert_eq!(resp.status(), StatusCode::OK, "{action}");
+    }
+    let after = shown().await;
+    for flag in flags {
+        assert_eq!(after[flag], true, "{flag}");
+        assert_eq!(after["reblog"][flag], true, "{flag} inside");
+    }
+}
+
 /// Reblogging a direct status by a non-recipient → 404 (status not visible).
 #[tokio::test]
 async fn test_reblog_direct_returns_404() {

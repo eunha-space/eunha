@@ -2041,32 +2041,33 @@ pub(super) async fn batch_viewer_contexts(
         return Ok(HashMap::new());
     }
 
-    // The follow flags feed `quote_policy_for_account`, which a boost answers
-    // for the post it boosts (`object.proper`), so a boost maps to that
-    // post's author. A status that is gone has no author and no flags.
+    // A boost answers for the post it boosts: `Account#favourited?`,
+    // `#reblogged?` and `#bookmarked?` ask of `status.proper`, and so does
+    // `quote_policy_for_account`, which the follow flags feed. `s` is that
+    // post. A status that is gone has no flags.
     let rows = sqlx::query!(
         r#"SELECT ids.id AS "id!",
                   EXISTS (SELECT 1 FROM favourites f
-                          WHERE f.account_id = $1 AND f.status_id = ids.id) AS "favourited!",
+                          WHERE f.account_id = $1 AND f.status_id = s.id) AS "favourited!",
                   EXISTS (SELECT 1 FROM statuses r
-                          WHERE r.account_id = $1 AND r.reblog_of_id = ids.id
+                          WHERE r.account_id = $1 AND r.reblog_of_id = s.id
                             AND r.deleted_at IS NULL) AS "reblogged!",
                   EXISTS (SELECT 1 FROM bookmarks b
-                          WHERE b.account_id = $1 AND b.status_id = ids.id) AS "bookmarked!",
+                          WHERE b.account_id = $1 AND b.status_id = s.id) AS "bookmarked!",
                   EXISTS (SELECT 1 FROM conversation_mutes cm
                           WHERE cm.account_id = $1
                             AND cm.conversation_id = s.conversation_id) AS "muted!",
                   EXISTS (SELECT 1 FROM status_pins p
-                          WHERE p.account_id = $1 AND p.status_id = ids.id) AS "pinned!",
+                          WHERE p.account_id = $1 AND p.status_id = s.id) AS "pinned!",
                   EXISTS (SELECT 1 FROM follows f
                           WHERE f.account_id = $1
-                            AND f.target_account_id = COALESCE(o.account_id, s.account_id)) AS "follows_author!",
+                            AND f.target_account_id = s.account_id) AS "follows_author!",
                   EXISTS (SELECT 1 FROM follows f
-                          WHERE f.account_id = COALESCE(o.account_id, s.account_id)
+                          WHERE f.account_id = s.account_id
                             AND f.target_account_id = $1) AS "author_follows!"
            FROM unnest($2::bigint[]) AS ids(id)
-           LEFT JOIN statuses s ON s.id = ids.id
-           LEFT JOIN statuses o ON o.id = s.reblog_of_id"#,
+           LEFT JOIN statuses asked ON asked.id = ids.id
+           LEFT JOIN statuses s ON s.id = COALESCE(asked.reblog_of_id, asked.id)"#,
         viewer_id,
         status_ids,
     )
