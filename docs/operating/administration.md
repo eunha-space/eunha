@@ -187,7 +187,8 @@ unlike in Mastodon is `local_feed` until an administrator saves another:
     **Sign in**, and links to the local timeline and the About page. It has no
     navigation and shows no posts. Mastodon's `/overview` is another page,
     with the latest posts and About under tabs.
- -  `trends`: Explore, or the local timeline while nothing is trending.
+ -  `trends`: Explore's Posts tab, or the local timeline while no post is
+    trending, even if hashtags or links are.
  -  `about`: the About page.
 
 Where visitors may not read the local timeline (`local_live_feed_access` is

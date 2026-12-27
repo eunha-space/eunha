@@ -47,7 +47,7 @@ export default function Home() {
   if (kind === 'public' && federated === 'away') return <Navigate to="/" replace />
   if (pathname === '/' && !getToken()) {
     const page = landingPage()
-    if (page === 'trends') return <Navigate to="/explore" replace />
+    if (page === 'trends') return <Navigate to="/explore/posts" replace />
     if (page === 'about') return <Navigate to="/about" replace />
     if (page === 'overview') return <Cover />
   }

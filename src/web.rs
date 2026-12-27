@@ -646,20 +646,23 @@ async fn serve_index(state: &AppState) -> Response {
 
 /// The page a visitor's `/` is, of `Setting.landing_page`'s: `trends`,
 /// `overview`, `local_feed` or `about`. One whose posts a visitor may not
-/// read, or `trends` with nothing trending, gives way to another that has
+/// read, or `trends` with no post trending, gives way to another that has
 /// something to show, `about` in the end, as in Mastodon's `rootRedirect`.
 /// `overview` shows no posts, so it never does.
 pub fn landing_page(
     state: &AppState,
     settings: &crate::settings::Snapshot,
-    trends: bool,
+    posts_trend: bool,
 ) -> &'static str {
     let local = local_feed_for_visitors(state, settings);
     match settings.string("landing_page").as_str() {
         "overview" => "overview",
         // Closed to visitors, the API refuses them trends as it does posts.
-        "trends" if trends && !state.instance.disallows_unauthenticated_api_access() => "trends",
-        // Nothing trends on a small instance, and Explore would be empty.
+        "trends" if posts_trend && !state.instance.disallows_unauthenticated_api_access() => {
+            "trends"
+        }
+        // Posts seldom trend on a small instance, and Explore would be empty
+        // or open on bare hashtags.
         "trends" | "local_feed" if local => "local_feed",
         _ => "about",
     }
@@ -730,9 +733,10 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
     head.push_str(&format!(
         r#"<meta name="trends-setting" content="{trends_setting}" />"#
     ));
+    let posts_trend = trends && crate::trends::any_posts_allowed(state).await;
     head.push_str(&format!(
         r#"<meta name="landing-page" content="{}" />"#,
-        landing_page(state, &settings, trends)
+        landing_page(state, &settings, posts_trend)
     ));
     // Whether the overview has a way to the local timeline.
     head.push_str(&format!(

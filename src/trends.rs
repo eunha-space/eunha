@@ -278,6 +278,23 @@ pub async fn any_allowed(state: &AppState) -> bool {
     .unwrap_or(true)
 }
 
+/// Whether any post is allowed to trend, which the `trends` landing page asks:
+/// Explore with hashtags or links alone is no front page
+/// (`landing-page-local-by-default`).
+pub async fn any_posts_allowed(state: &AppState) -> bool {
+    sqlx::query_scalar::<_, bool>(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM status_trends st
+               JOIN statuses s ON s.id = st.status_id
+               WHERE st.allowed AND s.deleted_at IS NULL
+           )"#,
+    )
+    .fetch_one(&state.db)
+    .await
+    // A failed query leaves the visitor the local timeline.
+    .unwrap_or(false)
+}
+
 // ── Refreshing scores ─────────────────────────────────────────────────────
 
 /// `Trends.refresh!`.

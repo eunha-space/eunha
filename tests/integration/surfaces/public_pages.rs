@@ -759,11 +759,11 @@ async fn media_pages_refuse_what_a_visitor_cannot_see_or_play() {
 #[tokio::test]
 async fn landing_page_is_one_a_visitor_can_read() {
     let ctx = TestContext::new("web-landing-page").await;
-    async fn page(ctx: &TestContext, trends: bool) -> &'static str {
+    async fn page(ctx: &TestContext, posts_trend: bool) -> &'static str {
         // `set_setting` writes past the settings the instance keeps.
         eunha::settings::changed(&ctx.state).await;
         let settings = eunha::settings::Snapshot::load(&ctx.state).await;
-        eunha::web::landing_page(&ctx.state, &settings, trends)
+        eunha::web::landing_page(&ctx.state, &settings, posts_trend)
     }
 
     // Nobody has chosen: the local timeline, whatever trends.

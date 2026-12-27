@@ -183,4 +183,22 @@ async fn test_explore_is_offered_only_once_something_trends() {
         eunha::trends::any_allowed(&ctx.state).await,
         "a hashtag five people used today trends"
     );
+    // Hashtags alone do not make Explore the landing page
+    // (`landing-page-local-by-default`); a post does.
+    assert!(!eunha::trends::any_posts_allowed(&ctx.state).await);
+    for allowed in [false, true] {
+        sqlx::query("DELETE FROM status_trends")
+            .execute(&ctx.db)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO status_trends (status_id, account_id, score, allowed)
+             SELECT id, account_id, 1, $1 FROM statuses LIMIT 1",
+        )
+        .bind(allowed)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+        assert_eq!(eunha::trends::any_posts_allowed(&ctx.state).await, allowed);
+    }
 }
