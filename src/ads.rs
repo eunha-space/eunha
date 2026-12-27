@@ -52,6 +52,10 @@ pub mod setting {
     pub const EXEMPT_ROLE_IDS: &str = "ads_exempt_role_ids";
 }
 
+/// Times a day one browser shows a sidebar ad in timelines, at most: it may
+/// have no limit in the sidebar, but would come up again and again there.
+pub const IN_TIMELINES_DAILY: i32 = 2;
+
 pub const DEFAULT_FIRST_AFTER: i64 = 5;
 pub const DEFAULT_EVERY: i64 = 15;
 /// Bounds on the two: an ad after every post, or before the first, would
@@ -137,6 +141,8 @@ pub struct Ad {
     pub max_impressions: Option<i64>,
     /// Whether readers may hide it.
     pub hideable: bool,
+    /// Whether a sidebar ad also goes in timelines where there is no sidebar.
+    pub in_timelines: bool,
     pub paused: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -145,7 +151,7 @@ pub struct Ad {
 const COLUMNS: &str = "id, advertiser, text, link_url, link_title, link_description, \
      image_file_name, image_blurhash, image_description, placement, timelines, language, \
      signed_out, \
-     starts_at, ends_at, daily_per_member, max_impressions, hideable, paused, \
+     starts_at, ends_at, daily_per_member, max_impressions, hideable, in_timelines, paused, \
      created_at, updated_at";
 
 /// Where an ad stands, as the admin's list says it.
@@ -200,6 +206,7 @@ impl Ad {
     pub fn entity(&self, state: &AppState) -> Entity {
         Entity {
             id: self.id.to_string(),
+            placement: self.placement.clone(),
             advertiser: self.advertiser.clone(),
             domain: self.domain(),
             text: self.text.clone(),
@@ -223,6 +230,8 @@ impl Ad {
 #[derive(Debug, Clone, Serialize)]
 pub struct Entity {
     pub id: String,
+    /// `sidebar` in a timeline too, for a sidebar ad standing in there.
+    pub placement: String,
     pub advertiser: String,
     pub domain: String,
     pub text: String,
@@ -256,7 +265,11 @@ pub struct Reader {
 /// Where the web client is about to draw ads.
 #[derive(Debug, Clone, Copy)]
 pub enum Place<'a> {
-    Timeline(&'a str),
+    Timeline {
+        name: &'a str,
+        /// Whether the right sidebar is on screen beside it.
+        sidebar: bool,
+    },
     Sidebar,
 }
 
@@ -264,6 +277,9 @@ pub enum Place<'a> {
 /// when that placement is off or the reader's role sees none, else every
 /// running ad for that place and language that the reader has not hidden. A
 /// hide of an ad that can no longer be hidden does not count.
+///
+/// A timeline with no sidebar beside it also gets the sidebar ads set to go
+/// there, by the sidebar ads' switch, at most [`IN_TIMELINES_DAILY`] a day.
 pub async fn for_reader(
     state: &AppState,
     reader: &Reader,
@@ -271,15 +287,18 @@ pub async fn for_reader(
     language: Option<&str>,
 ) -> AppResult<(Settings, Vec<Ad>)> {
     let settings = settings(state).await;
-    let (placement, timeline, shown) = match place {
-        Place::Timeline(timeline) => (
-            TIMELINE,
-            Some(timeline),
-            settings.timeline_enabled && TIMELINES.contains(&timeline),
-        ),
-        Place::Sidebar => (SIDEBAR, None, settings.sidebar_enabled),
+    let (timeline, timeline_ads, sidebar_ads) = match place {
+        Place::Timeline { name, sidebar } => {
+            let known = TIMELINES.contains(&name);
+            (
+                Some(name),
+                known && settings.timeline_enabled,
+                known && settings.sidebar_enabled && !sidebar,
+            )
+        }
+        Place::Sidebar => (None, false, settings.sidebar_enabled),
     };
-    if !shown {
+    if !timeline_ads && !sidebar_ads {
         return Ok((settings, vec![]));
     }
     if let Some(account_id) = reader.account_id {
@@ -298,11 +317,11 @@ pub async fn for_reader(
     let language = language
         .map(|l| l.split(['-', '_']).next().unwrap_or(l).to_ascii_lowercase())
         .filter(|l| !l.is_empty());
-    let ads = sqlx::query_as::<_, Ad>(sqlx::AssertSqlSafe(format!(
+    let mut ads = sqlx::query_as::<_, Ad>(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM eunha.ads a
          WHERE NOT a.paused
-           AND a.placement = $4
-           AND ($1::text IS NULL OR $1 = ANY (a.timelines))
+           AND (($4 AND a.placement = '{TIMELINE}' AND $1 = ANY (a.timelines))
+                OR ($5 AND a.placement = '{SIDEBAR}' AND ($1::text IS NULL OR a.in_timelines)))
            AND (a.starts_at IS NULL OR a.starts_at <= now())
            AND (a.ends_at IS NULL OR a.ends_at > now())
            AND (a.language IS NULL OR a.language = $2)
@@ -317,9 +336,18 @@ pub async fn for_reader(
     .bind(timeline)
     .bind(language)
     .bind(reader.account_id)
-    .bind(placement)
+    .bind(timeline_ads)
+    .bind(sidebar_ads)
     .fetch_all(&state.db)
     .await?;
+    if timeline.is_some() {
+        for ad in ads.iter_mut().filter(|ad| ad.placement == SIDEBAR) {
+            ad.daily_per_member = Some(
+                ad.daily_per_member
+                    .map_or(IN_TIMELINES_DAILY, |n| n.min(IN_TIMELINES_DAILY)),
+            );
+        }
+    }
     Ok((settings, ads))
 }
 
@@ -463,6 +491,8 @@ pub struct Fields {
     pub max_impressions: Option<i64>,
     /// Whether readers may hide it.
     pub hideable: bool,
+    /// Whether a sidebar ad also goes in timelines where there is no sidebar.
+    pub in_timelines: bool,
     pub paused: bool,
 }
 
@@ -560,8 +590,9 @@ pub async fn create(state: &AppState, fields: &Fields) -> AppResult<Ad> {
         "INSERT INTO eunha.ads
            (advertiser, text, link_url, link_title, link_description, image_description,
             timelines, language, signed_out, starts_at, ends_at, daily_per_member,
-            max_impressions, paused, placement, hideable)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+            max_impressions, paused, placement, hideable,
+            in_timelines)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
          RETURNING {COLUMNS}"
     )))
     .bind(fields.advertiser.trim())
@@ -580,6 +611,7 @@ pub async fn create(state: &AppState, fields: &Fields) -> AppResult<Ad> {
     .bind(fields.paused)
     .bind(&fields.placement)
     .bind(fields.hideable)
+    .bind(fields.in_timelines)
     .fetch_one(&state.db)
     .await?)
 }
@@ -591,6 +623,7 @@ pub async fn update(state: &AppState, id: i64, fields: &Fields) -> AppResult<Opt
            link_description = $6, image_description = $7, timelines = $8, language = $9,
            signed_out = $10, starts_at = $11, ends_at = $12, daily_per_member = $13,
            max_impressions = $14, paused = $15, placement = $16, hideable = $17,
+           in_timelines = $18,
            updated_at = now()
          WHERE id = $1
          RETURNING {COLUMNS}"
@@ -612,6 +645,7 @@ pub async fn update(state: &AppState, id: i64, fields: &Fields) -> AppResult<Opt
     .bind(fields.paused)
     .bind(&fields.placement)
     .bind(fields.hideable)
+    .bind(fields.in_timelines)
     .fetch_optional(&state.db)
     .await?)
 }
@@ -746,6 +780,7 @@ mod tests {
             daily_per_member: Some(2),
             max_impressions: None,
             hideable: true,
+            in_timelines: false,
             paused: false,
         }
     }
@@ -820,6 +855,7 @@ mod tests {
             daily_per_member: Some(2),
             max_impressions: Some(10),
             hideable: true,
+            in_timelines: false,
             paused: false,
             created_at: now,
             updated_at: now,

@@ -17,6 +17,7 @@ import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { HomeSuggestions, HomeWelcome } from '@/components/home-welcome.tsx'
 import { AdSlot, adSlotAfter, useTimelineAds } from '@/components/ad-card.tsx'
+import { useRightSidebar } from '@/components/right-sidebar.tsx'
 import { scrollerOf } from '@/lib/glide.ts'
 import { PeekContext } from '@/lib/resume.ts'
 import { useArrivedIds, useTurnedOn } from '@/lib/motion.ts'
@@ -56,11 +57,15 @@ export function StatusFeed({
   kind,
   token,
   empty,
+  sidebar,
 }: {
   kind: TimelineKind
   token: string | null
   /** Drawn in place of the line saying there is nothing. */
   empty?: ReactNode
+  /** Whether the right sidebar has the sidebar's ads; by the window's width
+   *  unless said. */
+  sidebar?: boolean
 }) {
   const feed = useInfiniteFeed<mastodon.v1.Status>(
     (maxId) =>
@@ -146,7 +151,9 @@ export function StatusFeed({
   const above = useMemo(() => postsAbove(kind === 'home' && rows ? rows : []), [kind, rows])
   const { groupBoosts } = useReadingPreferences()
   // The server's timeline ads, between the posts where its staff set them to go.
-  const ads = useTimelineAds(kind, token)
+  const wide = useRightSidebar()
+  const besideSidebar = sidebar ?? wide
+  const ads = useTimelineAds(kind, token, besideSidebar)
   const drawn = useMemo(() => rows && withoutRepeats(rows, above, groupBoosts), [rows, above, groupBoosts])
   // The feed's own copy of a post is the one streamed edits reach, so it is
   // drawn above a reply too, now that its own row may be left out.
@@ -235,7 +242,9 @@ export function StatusFeed({
               : [post]
             const slot = ads && adSlotAfter(i, ads.firstAfter, ads.every)
             const placed = slot != null ? ads?.queue[slot] : undefined
-            if (placed) out.push(<AdSlot key={`ad-${slot}-${placed.ad.id}`} placement="timeline" placed={placed} token={token} />)
+            // A sidebar ad that stood in here is the sidebar's once there is one.
+            const elsewhere = besideSidebar && placed?.ad.placement === 'sidebar'
+            if (placed && !elsewhere) out.push(<AdSlot key={`ad-${slot}-${placed.ad.id}`} placement="timeline" placed={placed} token={token} />)
             return out
           })}
         </TimelineStack>

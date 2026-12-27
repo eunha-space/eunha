@@ -76,6 +76,7 @@ function initialParams(ad: AdminAd | null): AdParams {
     daily_per_member: ad?.daily_per_member ?? 2,
     max_impressions: ad?.max_impressions != null ? String(ad.max_impressions) : '',
     hideable: ad?.hideable ?? true,
+    in_timelines: ad?.in_timelines ?? false,
   }
 }
 
@@ -104,6 +105,7 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
   const unlimited = inSidebar && noDailyLimit
   const preview: Ad = {
     id: initial?.id ?? 'preview',
+    placement: params.placement,
     advertiser: params.advertiser || t({ id: 'eunha.admin.ads.advertiser_placeholder', defaultMessage: 'Advertiser' }),
     domain: hostOf(params.link_url),
     text: params.text,
@@ -232,6 +234,20 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
               </p>
             )}
           </div>
+          {inSidebar && (
+            <div className="space-y-1">
+              <Label className="text-sm font-normal">
+                <Checkbox checked={params.in_timelines} onCheckedChange={(on) => set('in_timelines', on === true)} />
+                {t({ id: 'eunha.admin.ads.in_timelines', defaultMessage: 'Also show in timelines where there’s no sidebar' })}
+              </Label>
+              <p className="text-muted-foreground text-xs">
+                {t({
+                  id: 'eunha.admin.ads.in_timelines_hint',
+                  defaultMessage: 'On phones and in narrow windows, between posts, at most twice a day for each person. It shows even while timeline ads are off.',
+                })}
+              </p>
+            </div>
+          )}
           {!inSidebar && <fieldset className="space-y-1.5">
             <legend className="mb-1.5 text-sm font-medium">{t({ id: 'eunha.admin.ads.timelines', defaultMessage: 'Timelines' })}</legend>
             <div className="flex flex-wrap gap-x-5 gap-y-1.5">

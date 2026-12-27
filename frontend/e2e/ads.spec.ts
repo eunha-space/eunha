@@ -100,6 +100,32 @@ test('an ad nobody can hide has no Hide, and shows though it was hidden before',
   await expect(page.getByRole('menuitem', { name: 'Hide this ad' })).toHaveCount(0)
 })
 
+// A sidebar ad stands in between posts where there is no sidebar, and leaves
+// them to the sidebar when the window grows one.
+test('a sidebar ad goes between posts only where there is no sidebar', async ({ page }) => {
+  await page.route('**/api/v1/timelines/public**', (r) =>
+    r.fulfill({
+      json: new URL(r.request().url()).searchParams.get('max_id')
+        ? []
+        : Array.from({ length: 4 }, (_, i) => post(String(100 - i), `post number ${i + 1}.`)),
+    }))
+  const sidebarAd = { ...ad, placement: 'sidebar' }
+  await page.route((url) => url.pathname === '/api/eunha/v1/ads', (r) => {
+    const query = new URL(r.request().url()).searchParams
+    const given = query.get('placement') === 'sidebar' || query.get('sidebar') === 'false'
+    return r.fulfill({ json: { first_after: 2, every: 10, ads: given ? [sidebarAd] : [] } })
+  })
+  await page.route('**/api/eunha/v1/ads/7/impressions', (r) => r.fulfill({ status: 204 }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/local')
+  const card = page.getByRole('article', { name: 'Ad: Hanbit Coffee' })
+  await expect(card).toBeVisible()
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('article', { name: 'Ad: Hanbit Coffee' })).toBeVisible()
+  await expect(card).toHaveCount(1)
+})
+
 test('no ads come between posts when the server has none', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))

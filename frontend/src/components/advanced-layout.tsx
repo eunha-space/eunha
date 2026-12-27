@@ -48,7 +48,9 @@ function PaneBody({
 }) {
   if (id === 'notifications') return <NotificationsFeed />
   if (id === 'messages') return <MessagesFeed />
-  return <StatusFeed kind={id} token={token} />
+  // This layout has no right sidebar, so home alone takes the sidebar's ads,
+  // not every pane at once.
+  return <StatusFeed kind={id} token={token} sidebar={id !== 'home'} />
 }
 
 // One column: a sortable whose header bar is the handle.

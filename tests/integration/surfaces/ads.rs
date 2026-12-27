@@ -296,6 +296,60 @@ async fn test_an_ad_can_be_made_one_nobody_can_hide() {
     assert!(ids(&placement(&ctx, "timeline=home", Some(&ctx.bob_token)).await).is_empty());
 }
 
+/// A sidebar ad set to go in timelines does so only where there is no
+/// sidebar, by the sidebar ads' switch, and at most twice a day there.
+#[tokio::test]
+async fn test_a_sidebar_ad_stands_in_timelines_without_a_sidebar() {
+    let ctx = TestContext::new("ads-in-timelines").await;
+    make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    let mut body = coffee();
+    body["placement"] = json!("sidebar");
+    let ad = create(&ctx, body).await;
+    assert_eq!(ad["in_timelines"], false);
+    let id = ad["id"].as_str().unwrap().to_owned();
+    let path = format!("/api/eunha/v1/admin/ads/{id}");
+    let put = |path: String, body: Value| {
+        let ctx = &ctx;
+        async move {
+            let response = ctx.api.put_json(&path, Some(&ctx.alice_token), &body).await;
+            assert_eq!(response.status(), StatusCode::OK);
+            response.json::<Value>().await.unwrap()
+        }
+    };
+    let settings = "/api/eunha/v1/admin/ads/settings".to_owned();
+    put(settings.clone(), json!({"sidebar_enabled": true})).await;
+    let phone = "timeline=public&sidebar=false";
+    assert!(ids(&placement(&ctx, phone, Some(&ctx.bob_token)).await).is_empty());
+
+    // Timeline ads are off all along.
+    put(path.clone(), json!({"in_timelines": true})).await;
+    let narrow = placement(&ctx, phone, Some(&ctx.bob_token)).await;
+    assert_eq!(ids(&narrow), vec![id.clone()]);
+    assert_eq!(narrow["ads"][0]["placement"], "sidebar");
+    assert_eq!(narrow["ads"][0]["daily_per_member"], 2);
+    let wide = placement(&ctx, "timeline=public", Some(&ctx.bob_token)).await;
+    assert!(ids(&wide).is_empty());
+    let beside = placement(&ctx, "placement=sidebar", Some(&ctx.bob_token)).await;
+    assert_eq!(ids(&beside), vec![id.clone()]);
+    assert_eq!(beside["ads"][0]["daily_per_member"], Value::Null);
+
+    // Its own limit holds when it is lower.
+    put(path.clone(), json!({"daily_per_member": 1})).await;
+    let narrow = placement(&ctx, phone, Some(&ctx.bob_token)).await;
+    assert_eq!(narrow["ads"][0]["daily_per_member"], 1);
+
+    put(settings, json!({"sidebar_enabled": false})).await;
+    assert!(ids(&placement(&ctx, phone, Some(&ctx.bob_token)).await).is_empty());
+
+    // A timeline ad has no use for it.
+    let moved = put(
+        path,
+        json!({"placement": "timeline", "timelines": ["home"]}),
+    )
+    .await;
+    assert_eq!(moved["in_timelines"], false);
+}
+
 /// Only daily totals are kept; an ad stops once it has been shown as many
 /// times as it was meant to be, and a member's hide holds until they undo it.
 #[tokio::test]

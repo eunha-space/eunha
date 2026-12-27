@@ -261,6 +261,8 @@
   "eunha.admin.ads.image": "Picture",
   "eunha.admin.ads.image_description": "Picture description",
   "eunha.admin.ads.image_hint": "Cut to 1.91:1 (1200 by 628), as a link preview is.",
+  "eunha.admin.ads.in_timelines": "Also show in timelines where there’s no sidebar",
+  "eunha.admin.ads.in_timelines_hint": "On phones and in narrow windows, between posts, at most twice a day for each person. It shows even while timeline ads are off.",
   "eunha.admin.ads.label_note": "The Ad label always comes first, in each reader’s language, and can’t be turned off.",
   "eunha.admin.ads.language": "Interface language",
   "eunha.admin.ads.last_30_days": "Totals for the last 30 days",

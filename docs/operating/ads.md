@@ -55,7 +55,13 @@ The right sidebar shows one ad at a time. It stays for five minutes as the
 reader goes from page to page, which counts as shown once, and then the ad that
 browser has shown least that day takes its place. Phones, windows narrower than
 83rem (1328 pixels at the usual text size) and the advanced layout have no right
-sidebar, so they show no sidebar ads.
+sidebar, so they show no sidebar ads, unless an ad is set to **Also show in
+timelines where there's no sidebar**. That one then goes between posts there, in
+every timeline (in the advanced layout, home alone), drawn as a timeline ad and
+in the same places, taking turns with the timeline ads. It is shown there at
+most twice a day in each browser, or fewer if its own limit is lower. It goes by
+the sidebar ads' switch, so it shows even while timeline ads are off, and it is
+counted as the one ad it is.
 
 An ad of either kind is shown only:
 
@@ -106,7 +112,9 @@ API
 
  -  `GET /api/eunha/v1/ads?placement=timeline&timeline=home&language=ko`: a
     timeline's ads, with `first_after` and `every`. With `placement=sidebar`,
-    the sidebar's `ads` alone. `placement` is `timeline` when left out. It
+    the sidebar's `ads` alone. `placement` is `timeline` when left out. With
+    `sidebar=false`, a timeline's ads include the sidebar ads that go there when
+    there is no sidebar, whose `placement` is `sidebar`. It
     answers without a token too, for visitors.
  -  `POST /api/eunha/v1/ads/:id/impressions` and `…/clicks`: one more on the
     day's total.
@@ -119,7 +127,9 @@ API
     `manage_settings`, and `admin:read` or `admin:write`. An ad's `placement`
     is `timeline` or `sidebar`, and its `timelines` are for a timeline ad
     alone. Its `daily_per_member` is 1 to 20, or for a sidebar ad empty for no
-    limit, which is answered as `null`. With `hideable` false, `PUT …/:id/hide`
+    limit, which is answered as `null`. A sidebar ad's
+    `in_timelines` puts it in timelines where there is no sidebar. With
+    `hideable` false, `PUT …/:id/hide`
     answers 403. The settings are `timeline_enabled`,
     `timeline_first_after`, `timeline_every`, `sidebar_enabled` and
     `exempt_role_ids`.

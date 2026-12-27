@@ -72,6 +72,9 @@ pub struct IndexQuery {
     placement: Option<String>,
     timeline: Option<String>,
     language: Option<String>,
+    /// `false` when a timeline has no right sidebar beside it, for the sidebar
+    /// ads that go there then.
+    sidebar: Option<bool>,
 }
 
 /// The ads of a timeline, and where the web client puts them, or of the
@@ -97,7 +100,10 @@ async fn index(
         account_id: auth.map(|Extension(a)| a.account_id),
     };
     let place = match query.placement.as_deref() {
-        None | Some(ads::TIMELINE) => Place::Timeline(query.timeline.as_deref().unwrap_or("home")),
+        None | Some(ads::TIMELINE) => Place::Timeline {
+            name: query.timeline.as_deref().unwrap_or("home"),
+            sidebar: query.sidebar.unwrap_or(true),
+        },
         Some(ads::SIDEBAR) => Place::Sidebar,
         Some(_) => {
             return Err(invalid_error(vec![(
@@ -108,7 +114,7 @@ async fn index(
     };
     let (settings, found) =
         ads::for_reader(&state, &reader, place, query.language.as_deref()).await?;
-    let timeline = matches!(place, Place::Timeline(_));
+    let timeline = matches!(place, Place::Timeline { .. });
     Ok(Json(Placement {
         first_after: timeline.then_some(settings.timeline_first_after),
         every: timeline.then_some(settings.timeline_every),
@@ -201,10 +207,10 @@ async fn require_admin(
 pub struct AdminAd {
     #[serde(flatten)]
     pub ad: ads::Entity,
-    pub placement: String,
     pub timelines: Vec<String>,
     pub language: Option<String>,
     pub signed_out: bool,
+    pub in_timelines: bool,
     pub starts_at: Option<DateTime<Utc>>,
     pub ends_at: Option<DateTime<Utc>>,
     pub max_impressions: Option<i64>,
@@ -219,10 +225,10 @@ pub struct AdminAd {
 fn admin_entity(state: &AppState, ad: &Ad, totals: Totals) -> AdminAd {
     AdminAd {
         ad: ad.entity(state),
-        placement: ad.placement.clone(),
         timelines: ad.timelines.clone(),
         language: ad.language.clone(),
         signed_out: ad.signed_out,
+        in_timelines: ad.in_timelines,
         starts_at: ad.starts_at,
         ends_at: ad.ends_at,
         max_impressions: ad.max_impressions,
@@ -451,6 +457,9 @@ pub struct AdForm {
     max_impressions: Option<String>,
     #[serde(default, deserialize_with = "rails::opt_bool")]
     hideable: Option<bool>,
+    /// For a sidebar ad alone.
+    #[serde(default, deserialize_with = "rails::opt_bool")]
+    in_timelines: Option<bool>,
     #[serde(default, deserialize_with = "rails::opt_bool")]
     paused: Option<bool>,
 }
@@ -524,6 +533,11 @@ impl AdForm {
                 }
             },
         };
+        let in_timelines = placement == ads::SIDEBAR
+            && self
+                .in_timelines
+                .or(base.map(|b| b.in_timelines))
+                .unwrap_or(false);
         let timelines = if placement == ads::SIDEBAR {
             vec![]
         } else {
@@ -545,6 +559,7 @@ impl AdForm {
             link_description: text(self.link_description, base.map(|b| &b.link_description)),
             image_description: text(self.image_description, base.map(|b| &b.image_description)),
             placement,
+            in_timelines,
             timelines,
             language: match self.language {
                 Some(l) if l.trim().is_empty() => None,

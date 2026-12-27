@@ -12,6 +12,8 @@ export type AdTimeline = 'home' | 'local' | 'public'
 /** An ad as a timeline or the sidebar draws it. */
 export interface Ad {
   id: string
+  /** `sidebar` in a timeline too, for one standing in where there is no sidebar. */
+  placement: AdPlacement
   /** Who it is for, beside the label. */
   advertiser: string
   /** The link's host. */
@@ -59,9 +61,10 @@ async function getAds(params: Record<string, string>): Promise<TimelineAdsAnswer
   }
 }
 
-/** The ads that go between a timeline's posts. */
-export const getTimelineAds = (timeline: AdTimeline, language: string): Promise<TimelineAdsAnswer> =>
-  getAds({ placement: 'timeline', timeline, language })
+/** The ads that go between a timeline's posts, `sidebar` being whether the
+ *  right sidebar is beside it: without one, some sidebar ads go there too. */
+export const getTimelineAds = (timeline: AdTimeline, language: string, sidebar: boolean): Promise<TimelineAdsAnswer> =>
+  getAds({ placement: 'timeline', timeline, language, sidebar: String(sidebar) })
 
 /** The ads the right sidebar shows, one at a time. */
 export const getSidebarAds = async (language: string): Promise<Ad[]> =>
@@ -100,7 +103,8 @@ export interface AdSettings {
 export type AdStatus = 'running' | 'paused' | 'scheduled' | 'ended' | 'finished'
 
 export interface AdminAd extends Ad {
-  placement: AdPlacement
+  /** Whether a sidebar ad also goes in timelines where there is no sidebar. */
+  in_timelines: boolean
   /** Empty for a sidebar ad. */
   timelines: AdTimeline[]
   language: string | null
@@ -137,6 +141,8 @@ export interface AdParams {
   /** Empty for no limit. */
   max_impressions: string
   hideable: boolean
+  /** For a sidebar ad alone. */
+  in_timelines: boolean
 }
 
 export function listAdminAds(token: string) {

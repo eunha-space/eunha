@@ -134,9 +134,11 @@ function place(placement: TimelineAdsAnswer, token: string | null): TimelineAds 
 
 /**
  * A timeline's ads, in the order its slots take them: each ad as many times
- * as this browser may still show it today, taking turns.
+ * as this browser may still show it today, taking turns. `sidebar` is whether
+ * the right sidebar is beside the timeline when it loads; the sidebar ads that
+ * stand in without one are left out by the feed if one appears.
  */
-export function useTimelineAds(kind: AdTimeline, token: string | null) {
+export function useTimelineAds(kind: AdTimeline, token: string | null, sidebar: boolean) {
   // The entries `useInfiniteFeed` keeps the timeline's posts by.
   const location = useLocation()
   const navigationType = useNavigationType()
@@ -153,7 +155,7 @@ export function useTimelineAds(kind: AdTimeline, token: string | null) {
       return
     }
     let live = true
-    getTimelineAds(kind, currentLocale())
+    getTimelineAds(kind, currentLocale(), sidebar)
       .then((placement) => {
         if (!live) return
         const ads = place(placement, token)
@@ -164,7 +166,8 @@ export function useTimelineAds(kind: AdTimeline, token: string | null) {
     return () => {
       live = false
     }
-    // `resume` is where `entry` starts from, once.
+    // `resume` is where `entry` starts from, once; a window resized since
+    // brings no new ads in among the posts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, token, entry])
   return held.kind === kind ? held.ads : null
