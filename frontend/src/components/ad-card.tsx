@@ -437,7 +437,8 @@ export function AdCard({
   // The sidebar is narrow, so the ad says each thing once: its label and
   // advertiser on one line, then all the rest as one link, with no preview
   // box to name the site and the advertiser again. Its inset is the other
-  // sidebar cards': their own padding and their rows'.
+  // sidebar cards': their own padding and their rows'. The picture goes out to
+  // the card's padding, as a row's highlight does, with the same gap all round.
   if (inSidebar) {
     const title = ad.link.title.trim() === ad.advertiser.trim() ? '' : ad.link.title
     const lines = [
@@ -446,7 +447,7 @@ export function AdCard({
       ad.link.description && <span key="description" className="text-muted-foreground line-clamp-2 max-w-full text-xs">{ad.link.description}</span>,
     ].filter(Boolean)
     return (
-      <article ref={article} data-ad="" aria-label={ariaLabel} className={cn('space-y-1.5 px-5 py-3 text-sm', className)}>
+      <article ref={article} data-ad="" aria-label={ariaLabel} className={cn('space-y-2 px-5 py-3 text-sm', className)}>
         <div className="flex items-center gap-2">
           <p className="min-w-0 truncate">
             <span className="text-muted-foreground">{label}</span>
@@ -456,7 +457,7 @@ export function AdCard({
           {menu}
         </div>
         <a {...link} className="group block space-y-1 no-underline">
-          {picture && <span className="mb-2 block overflow-hidden rounded-lg">{picture}</span>}
+          {picture && <span className="-mx-3 mb-2 block overflow-hidden rounded-lg">{picture}</span>}
           {lines.slice(0, -1)}
           {/* The site is at the right of the last line, or on a line of its
               own under it where the two do not fit beside each other. */}
