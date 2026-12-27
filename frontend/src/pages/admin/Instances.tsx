@@ -16,12 +16,14 @@ import { getToken } from '../../auth.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AdminError, AdminLayout, useLimitedFederation } from '@/components/admin/admin-layout.tsx'
 import { ChoiceSelect, LimitedFederationNote } from '@/components/admin/admin-common.tsx'
+import { AdminCell, AdminNameCell, AdminTable } from '@/components/admin/admin-table.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
-import { RowsSkeleton } from '@/components/skeletons.tsx'
+import { TableRow } from '@/components/ui/table.tsx'
+import { TableSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
 const MODERATION = { get all() { return t({ id: 'notifications.filter.all', defaultMessage: 'All' }) }, get limited() { return t({ id: 'about.domain_blocks.silenced.title', defaultMessage: 'Limited' }) } }
@@ -34,10 +36,10 @@ export function policyText(block: {
   reject_reports: boolean
 }): string {
   const parts: string[] = []
-  if (block.severity === 'suspend') parts.push('Suspended')
-  else if (block.severity === 'silence') parts.push('Limited')
-  if (block.reject_media) parts.push('Reject media')
-  if (block.reject_reports) parts.push('Reject reports')
+  if (block.severity === 'suspend') parts.push(t({ id: 'about.domain_blocks.suspended.title', defaultMessage: 'Suspended' }))
+  else if (block.severity === 'silence') parts.push(t({ id: 'about.domain_blocks.silenced.title', defaultMessage: 'Limited' }))
+  if (block.reject_media) parts.push(t({ id: 'eunha.admin.domain_blocks.no_media', defaultMessage: 'No media' }))
+  if (block.reject_reports) parts.push(t({ id: 'eunha.admin.domain_blocks.no_reports', defaultMessage: 'No reports' }))
   return parts.join(' · ') || t({ id: 'eunha.admin.instances.no_restrictions', defaultMessage: 'No restrictions' })
 }
 
@@ -129,6 +131,22 @@ function BlockImport({ onDone }: { onDone: () => void }) {
   )
 }
 
+/** What is done to a server, and whether it can be reached. */
+function InstanceBadges({ instance: i }: { instance: AdminInstance }) {
+  return (
+    <>
+      {i.domain_block && <Badge variant="outline">{policyText(i.domain_block)}</Badge>}
+      {i.domain_allow && <Badge variant="outline">{t({ id: 'mastodon.admin.accounts.follow_recommendations.allowed', defaultMessage: 'Allowed' })}</Badge>}
+      {i.unavailable && <Badge variant="destructive">{t({ id: 'mastodon.admin.instances.delivery.unavailable', defaultMessage: 'Unavailable' })}</Badge>}
+      {!i.unavailable && i.failure_days !== null && (
+        <Badge variant="outline">
+          {t({ id: 'eunha.admin.instances.failing_for', defaultMessage: 'Failing for {count, plural, one {# day} other {# days}}' }, { count: i.failure_days })}
+        </Badge>
+      )}
+    </>
+  )
+}
+
 /**
  * Federation: Mastodon's `Admin::InstancesController#index`, every server this
  * one knows, with exports and imports of the block and allow lists.
@@ -211,30 +229,40 @@ export default function Instances() {
         </div>
       </div>
       <AdminError error={error} />
-      {items === null && !error && <RowsSkeleton count={6} />}
+      {items === null && !error && <TableSkeleton rows={8} columns={3} />}
       {items?.length === 0 && <p className="text-muted-foreground text-sm">{t({ id: 'eunha.admin.instances.no_servers_found', defaultMessage: 'No servers found.' })}</p>}
-      <div className="divide-y rounded-lg border">
-        {items?.map((i) => (
-          <Link
-            key={i.domain}
-            to={`/admin/instances/${encodeURIComponent(i.domain)}`}
-            className="hover:bg-muted/50 flex flex-wrap items-center gap-2 px-3 py-2 text-sm no-underline"
-          >
-            <span className="min-w-0 flex-1 truncate font-medium">{i.domain}</span>
-            {i.domain_block && <Badge variant="outline">{policyText(i.domain_block)}</Badge>}
-            {i.domain_allow && <Badge variant="outline">{t({ id: 'mastodon.admin.accounts.follow_recommendations.allowed', defaultMessage: 'Allowed' })}</Badge>}
-            {i.unavailable && <Badge variant="destructive">{t({ id: 'mastodon.admin.instances.delivery.unavailable', defaultMessage: 'Unavailable' })}</Badge>}
-            {!i.unavailable && i.failure_days !== null && (
-              <Badge variant="outline">
-                {t({ id: 'eunha.admin.instances.failing_for', defaultMessage: 'Failing for {count, plural, one {# day} other {# days}}' }, { count: i.failure_days })}
-              </Badge>
-            )}
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {i.accounts_count} {i.accounts_count === 1 ? 'account' : 'accounts'}
-            </span>
-          </Link>
-        ))}
-      </div>
+      {!!items?.length && (
+        <AdminTable
+          actions={false}
+          columns={[
+            { label: t({ id: 'mastodon.admin.domain_blocks.domain', defaultMessage: 'Domain' }), className: 'w-full' },
+            { label: t({ id: 'mastodon.admin.email_subscriptions.accounts.status', defaultMessage: 'Status' }), className: 'hidden @2xl:table-cell' },
+            { label: t({ id: 'mastodon.admin.accounts.title', defaultMessage: 'Accounts' }), className: 'text-right' },
+          ]}
+        >
+          {items.map((i) => (
+            <TableRow key={i.domain} className="relative">
+              <AdminNameCell below={<InstanceBadges instance={i} />}>
+                {/* The link covers its row. */}
+                <Link
+                  to={`/admin/instances/${encodeURIComponent(i.domain)}`}
+                  className="no-underline after:absolute after:inset-0"
+                >
+                  {i.domain}
+                </Link>
+              </AdminNameCell>
+              <AdminCell className="hidden @2xl:table-cell">
+                <span className="flex gap-1">
+                  <InstanceBadges instance={i} />
+                </span>
+              </AdminCell>
+              <AdminCell className="text-muted-foreground text-right text-xs tabular-nums">
+                {i.accounts_count.toLocaleString()}
+              </AdminCell>
+            </TableRow>
+          ))}
+        </AdminTable>
+      )}
       <div className="mt-2 flex gap-2">
         <Button size="sm" variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>
           {t({ id: 'mastodon.pagination.newer', defaultMessage: 'Newer' })}

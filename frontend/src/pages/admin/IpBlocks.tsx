@@ -14,6 +14,7 @@ import { useInfinitePaginator } from '../../hooks/use-infinite-paginator.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { AdminError, AdminLayout } from '@/components/admin/admin-layout.tsx'
 import { ChoiceSelect, ConfirmButton, formatDate } from '@/components/admin/admin-common.tsx'
+import { AdminActionsCell, AdminCell, AdminNameCell, AdminTable } from '@/components/admin/admin-table.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -28,7 +29,8 @@ import {
 } from '@/components/ui/dialog.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
-import { RowsSkeleton } from '@/components/skeletons.tsx'
+import { TableRow } from '@/components/ui/table.tsx'
+import { TableSkeleton } from '@/components/skeletons.tsx'
 import { duration } from '@/lib/duration.ts'
 import { t } from '@/i18n.tsx'
 
@@ -164,6 +166,14 @@ function IpBlockDialog({
   )
 }
 
+function RuleBadge({ block: b }: { block: IpBlock }) {
+  return (
+    <Badge variant={b.severity === 'no_access' ? 'destructive' : 'secondary'}>
+      {IP_SEVERITIES[b.severity] ?? b.severity}
+    </Badge>
+  )
+}
+
 export default function IpBlocks() {
   const token = getToken()
   const feed = useInfinitePaginator<IpBlock>(() => listIpBlocks(token ?? ''), [token])
@@ -180,7 +190,7 @@ export default function IpBlocks() {
 
   return (
     <AdminLayout
-      title="IP rules"
+      title={t({ id: 'mastodon.admin.ip_blocks.title', defaultMessage: 'IP rules' })}
       permission="manage_blocks"
       actions={
         <Button size="sm" onClick={() => setDialog({ editing: null })}>
@@ -190,42 +200,60 @@ export default function IpBlocks() {
     >
       <AdminError error={feed.error} />
       {feed.items === null && !feed.error && (
-        <RowsSkeleton action />
+        <TableSkeleton rows={8} columns={4} />
       )}
-      <div className={feed.items?.length ? 'divide-y rounded-lg border' : ''}>
-        {feed.items?.map((b) => (
-          <div key={b.id} className="flex flex-wrap items-center gap-2 p-2.5">
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-sm">{b.ip}</span>
-                <Badge variant={b.severity === 'no_access' ? 'destructive' : 'secondary'}>
-                  {IP_SEVERITIES[b.severity] ?? b.severity}
-                </Badge>
-              </div>
-              <div className="text-muted-foreground text-xs">
-                {b.comment && <span>{b.comment} · </span>}
-                {b.expires_at ? t({ id: 'eunha.invites.expires_on', defaultMessage: 'Expires {date}' }, { date: formatDate(b.expires_at) }) : t({ id: 'eunha.admin.ip_blocks.never_expires', defaultMessage: 'Never expires' })}
-              </div>
-            </div>
-            <Button size="xs" variant="outline" onClick={() => setDialog({ editing: b })}>
-              {t({ id: 'status.edit', defaultMessage: 'Edit' })}
-            </Button>
-            <ConfirmButton
-              size="xs"
-              title={t({ id: 'eunha.admin.ip_blocks.remove_the_rule_for', defaultMessage: 'Remove the rule for {ip}?' }, { ip: b.ip })}
-              description={t({ id: 'eunha.admin.ip_blocks.the_address_range_is_treated_like', defaultMessage: 'The address range is treated like any other again.' })}
-              confirmLabel={t({ id: 'tag.remove', defaultMessage: 'Remove' })}
-              onConfirm={async () => {
-                await deleteIpBlock(token ?? '', b.id)
-                feed.mutate((items) => items.filter((x) => x.id !== b.id))
-                toast.success(t({ id: 'eunha.admin.ip_blocks.removed_the_rule_for', defaultMessage: 'Removed the rule for {ip}.' }, { ip: b.ip }))
-              }}
-            >
-              {t({ id: 'tag.remove', defaultMessage: 'Remove' })}
-            </ConfirmButton>
-          </div>
-        ))}
-      </div>
+      {!!feed.items?.length && (
+        <AdminTable
+          columns={[
+            { label: t({ id: 'mastodon.admin.accounts.ip', defaultMessage: 'IP' }) },
+            { label: t({ id: 'mastodon.simple_form.labels.ip_block.severity', defaultMessage: 'Rule' }), className: 'hidden @2xl:table-cell' },
+            { label: t({ id: 'mastodon.simple_form.labels.ip_block.comment', defaultMessage: 'Comment' }), className: 'hidden @2xl:table-cell' },
+            { label: t({ id: 'mastodon.invites.table.expires_at', defaultMessage: 'Expires' }), className: 'hidden @2xl:table-cell' },
+          ]}
+        >
+          {feed.items.map((b) => (
+            <TableRow key={b.id}>
+              <AdminNameCell
+                className="font-mono font-normal"
+                below={
+                  <>
+                    <RuleBadge block={b} />
+                    {b.comment && <span>{b.comment} ·</span>}
+                    {b.expires_at ? t({ id: 'eunha.invites.expires_on', defaultMessage: 'Expires {date}' }, { date: formatDate(b.expires_at) }) : t({ id: 'eunha.admin.ip_blocks.never_expires', defaultMessage: 'Never expires' })}
+                  </>
+                }
+              >
+                {b.ip}
+              </AdminNameCell>
+              <AdminCell className="hidden @2xl:table-cell">
+                <RuleBadge block={b} />
+              </AdminCell>
+              <AdminCell className="hidden w-full min-w-40 text-xs wrap-anywhere whitespace-normal @2xl:table-cell">{b.comment}</AdminCell>
+              <AdminCell className="text-muted-foreground hidden text-xs @2xl:table-cell">
+                {b.expires_at ? formatDate(b.expires_at) : t({ id: 'mastodon.invites.expires_in_prompt', defaultMessage: 'Never' })}
+              </AdminCell>
+              <AdminActionsCell>
+                <Button size="xs" variant="outline" onClick={() => setDialog({ editing: b })}>
+                  {t({ id: 'status.edit', defaultMessage: 'Edit' })}
+                </Button>
+                <ConfirmButton
+                  size="xs"
+                  title={t({ id: 'eunha.admin.ip_blocks.remove_the_rule_for', defaultMessage: 'Remove the rule for {ip}?' }, { ip: b.ip })}
+                  description={t({ id: 'eunha.admin.ip_blocks.the_address_range_is_treated_like', defaultMessage: 'The address range is treated like any other again.' })}
+                  confirmLabel={t({ id: 'tag.remove', defaultMessage: 'Remove' })}
+                  onConfirm={async () => {
+                    await deleteIpBlock(token ?? '', b.id)
+                    feed.mutate((items) => items.filter((x) => x.id !== b.id))
+                    toast.success(t({ id: 'eunha.admin.ip_blocks.removed_the_rule_for', defaultMessage: 'Removed the rule for {ip}.' }, { ip: b.ip }))
+                  }}
+                >
+                  {t({ id: 'tag.remove', defaultMessage: 'Remove' })}
+                </ConfirmButton>
+              </AdminActionsCell>
+            </TableRow>
+          ))}
+        </AdminTable>
+      )}
       {feed.items?.length === 0 && (
         <p className="text-muted-foreground text-sm">{t({ id: 'eunha.admin.ip_blocks.no_ip_rules', defaultMessage: 'No IP rules.' })}</p>
       )}

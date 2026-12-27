@@ -12,9 +12,10 @@ import {
 } from '../../admin-api.ts'
 import { getToken } from '../../auth.ts'
 import { useInfinitePaginator } from '../../hooks/use-infinite-paginator.ts'
-import { errorMessage } from '@/lib/utils.ts'
+import { cn, errorMessage } from '@/lib/utils.ts'
 import { AdminError, AdminLayout, useLimitedFederation } from '@/components/admin/admin-layout.tsx'
-import { ChoiceSelect, ConfirmButton, LimitedFederationNote, formatDate } from '@/components/admin/admin-common.tsx'
+import { ChoiceSelect, ConfirmButton, LimitedFederationNote } from '@/components/admin/admin-common.tsx'
+import { AdminActionsCell, AdminCell, AdminDateCell, AdminNameCell, AdminTable } from '@/components/admin/admin-table.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -31,7 +32,8 @@ import {
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
-import { RowsSkeleton } from '@/components/skeletons.tsx'
+import { TableRow } from '@/components/ui/table.tsx'
+import { TableSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
 // Mastodon's labels for `DomainBlock#severity`, and what each does.
@@ -245,6 +247,31 @@ function DomainBlockDialog({
   )
 }
 
+/** How a domain is blocked. */
+function BlockBadges({ block: b }: { block: DomainBlock }) {
+  return (
+    <>
+      <Badge variant={b.severity === 'suspend' ? 'destructive' : 'secondary'}>
+        {SEVERITIES[b.severity]}
+      </Badge>
+      {b.reject_media && <Badge variant="outline">{t({ id: 'eunha.admin.domain_blocks.no_media', defaultMessage: 'No media' })}</Badge>}
+      {b.reject_reports && <Badge variant="outline">{t({ id: 'eunha.admin.domain_blocks.no_reports', defaultMessage: 'No reports' })}</Badge>}
+      {b.obfuscate && <Badge variant="outline">{t({ id: 'eunha.admin.domain_blocks.obfuscated', defaultMessage: 'Obfuscated' })}</Badge>}
+    </>
+  )
+}
+
+/** A block's comments, what everyone may read and then, in italics, the moderators' own. */
+function Comments({ block, className }: { block: DomainBlock; className?: string }) {
+  if (!block.public_comment && !block.private_comment) return null
+  return (
+    <div className={cn('text-xs wrap-anywhere', className)}>
+      {block.public_comment && <p className="text-foreground">{block.public_comment}</p>}
+      {block.private_comment && <p className="text-muted-foreground italic">{block.private_comment}</p>}
+    </div>
+  )
+}
+
 export default function DomainBlocks() {
   const token = getToken()
   const limited = useLimitedFederation()
@@ -280,48 +307,60 @@ export default function DomainBlocks() {
       )}
       <AdminError error={feed.error} />
       {feed.items === null && !feed.error && (
-        <RowsSkeleton action />
+        <TableSkeleton rows={8} columns={4} />
       )}
-      <div className="space-y-2">
-        {feed.items?.map((b) => (
-          <div key={b.id} className="space-y-1.5 rounded-lg border p-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 flex-1 truncate font-medium">{b.domain}</span>
-              <Badge variant={b.severity === 'suspend' ? 'destructive' : 'secondary'}>
-                {SEVERITIES[b.severity]}
-              </Badge>
-              {b.reject_media && <Badge variant="outline">{t({ id: 'eunha.admin.domain_blocks.no_media', defaultMessage: 'No media' })}</Badge>}
-              {b.reject_reports && <Badge variant="outline">{t({ id: 'eunha.admin.domain_blocks.no_reports', defaultMessage: 'No reports' })}</Badge>}
-              {b.obfuscate && <Badge variant="outline">{t({ id: 'eunha.admin.domain_blocks.obfuscated', defaultMessage: 'Obfuscated' })}</Badge>}
-            </div>
-            {b.public_comment && <p className="text-sm">{b.public_comment}</p>}
-            {b.private_comment && (
-              <p className="text-muted-foreground text-sm italic">{b.private_comment}</p>
-            )}
-            <div className="flex items-center gap-2">
-              <span className="text-muted-foreground flex-1 text-xs">
-                {formatDate(b.created_at)}
-              </span>
-              <Button size="xs" variant="outline" onClick={() => setDialog({ editing: b })}>
-                {t({ id: 'status.edit', defaultMessage: 'Edit' })}
-              </Button>
-              <ConfirmButton
-                size="xs"
-                title={t({ id: 'eunha.admin.domain_blocks.unblock', defaultMessage: 'Unblock {domain}?' }, { domain: b.domain })}
-                description={t({ id: 'eunha.admin.domain_blocks.the_domain_can_federate_with_this', defaultMessage: 'The domain can federate with this server again. Anything already removed under a suspension does not come back.' })}
-                confirmLabel={t({ id: 'account.unblock_short', defaultMessage: 'Unblock' })}
-                onConfirm={async () => {
-                  await deleteDomainBlock(token ?? '', b.id)
-                  feed.mutate((items) => items.filter((x) => x.id !== b.id))
-                  toast.success(t({ id: 'eunha.admin.domain_blocks.unblocked', defaultMessage: 'Unblocked {domain}.' }, { domain: b.domain }))
-                }}
+      {!!feed.items?.length && (
+        <AdminTable
+          columns={[
+            { label: t({ id: 'mastodon.admin.domain_blocks.domain', defaultMessage: 'Domain' }) },
+            { label: t({ id: 'mastodon.simple_form.labels.defaults.severity', defaultMessage: 'Severity' }), className: 'hidden @2xl:table-cell' },
+            { label: t({ id: 'mastodon.simple_form.labels.ip_block.comment', defaultMessage: 'Comment' }), className: 'hidden @2xl:table-cell' },
+            { label: t({ id: 'eunha.admin.table.added', defaultMessage: 'Added' }), className: 'hidden @3xl:table-cell' },
+          ]}
+        >
+          {feed.items.map((b) => (
+            <TableRow key={b.id}>
+              <AdminNameCell
+                below={
+                  <>
+                    <BlockBadges block={b} />
+                    <Comments block={b} className="w-full" />
+                  </>
+                }
               >
-                {t({ id: 'account.unblock_short', defaultMessage: 'Unblock' })}
-              </ConfirmButton>
-            </div>
-          </div>
-        ))}
-      </div>
+                {b.domain}
+              </AdminNameCell>
+              <AdminCell className="hidden @2xl:table-cell">
+                <span className="flex w-max max-w-40 flex-wrap gap-1">
+                  <BlockBadges block={b} />
+                </span>
+              </AdminCell>
+              <AdminCell className="hidden w-full min-w-36 whitespace-normal @2xl:table-cell">
+                <Comments block={b} />
+              </AdminCell>
+              <AdminDateCell value={b.created_at} />
+              <AdminActionsCell>
+                <Button size="xs" variant="outline" onClick={() => setDialog({ editing: b })}>
+                  {t({ id: 'status.edit', defaultMessage: 'Edit' })}
+                </Button>
+                <ConfirmButton
+                  size="xs"
+                  title={t({ id: 'eunha.admin.domain_blocks.unblock', defaultMessage: 'Unblock {domain}?' }, { domain: b.domain })}
+                  description={t({ id: 'eunha.admin.domain_blocks.the_domain_can_federate_with_this', defaultMessage: 'The domain can federate with this server again. Anything already removed under a suspension does not come back.' })}
+                  confirmLabel={t({ id: 'account.unblock_short', defaultMessage: 'Unblock' })}
+                  onConfirm={async () => {
+                    await deleteDomainBlock(token ?? '', b.id)
+                    feed.mutate((items) => items.filter((x) => x.id !== b.id))
+                    toast.success(t({ id: 'eunha.admin.domain_blocks.unblocked', defaultMessage: 'Unblocked {domain}.' }, { domain: b.domain }))
+                  }}
+                >
+                  {t({ id: 'account.unblock_short', defaultMessage: 'Unblock' })}
+                </ConfirmButton>
+              </AdminActionsCell>
+            </TableRow>
+          ))}
+        </AdminTable>
+      )}
       {feed.items?.length === 0 && (
         <p className="text-muted-foreground text-sm">{t({ id: 'eunha.admin.domain_blocks.no_domains_are_blocked', defaultMessage: 'No domains are blocked.' })}</p>
       )}

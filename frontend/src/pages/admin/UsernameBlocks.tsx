@@ -13,18 +13,28 @@ import { getToken } from '../../auth.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { AdminError, AdminLayout } from '@/components/admin/admin-layout.tsx'
 import { ChoiceSelect, ConfirmButton } from '@/components/admin/admin-common.tsx'
+import { AdminActionsCell, AdminCell, AdminNameCell, AdminTable } from '@/components/admin/admin-table.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
-import { RowsSkeleton } from '@/components/skeletons.tsx'
+import { TableRow } from '@/components/ui/table.tsx'
+import { TableSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
 // Mastodon's `simple_form` labels for `UsernameBlock#comparison`.
 const COMPARISONS: Record<UsernameComparison, string> = {
   get equals() { return t({ id: 'eunha.admin.username_blocks.is_equal_to', defaultMessage: 'Is equal to' }) },
   get contains() { return t({ id: 'mastodon.admin.username_blocks.comparison.contains', defaultMessage: 'Contains' }) },
+}
+
+function StatusBadge({ block: b }: { block: UsernameBlock }) {
+  return (
+    <Badge variant={b.allow_with_approval ? 'secondary' : 'destructive'}>
+      {b.allow_with_approval ? t({ id: 'eunha.admin.username_blocks.needs_approval', defaultMessage: 'Needs approval' }) : t({ id: 'account.blocked', defaultMessage: 'Blocked' })}
+    </Badge>
+  )
 }
 
 /**
@@ -115,53 +125,69 @@ export default function UsernameBlocks() {
         </Label>
       </form>
       <AdminError error={error} />
-      {blocks === null && !error && <RowsSkeleton action />}
-      <div className={blocks?.length ? 'divide-y rounded-lg border' : ''}>
-        {blocks?.map((b) => (
-          <div key={b.id} className="flex flex-wrap items-center gap-2 p-2.5">
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="truncate font-mono text-sm">{b.username}</span>
-                <Badge variant="outline">{COMPARISONS[b.comparison]}</Badge>
-                <Badge variant={b.allow_with_approval ? 'secondary' : 'destructive'}>
-                  {b.allow_with_approval ? t({ id: 'eunha.admin.username_blocks.needs_approval', defaultMessage: 'Needs approval' }) : t({ id: 'account.blocked', defaultMessage: 'Blocked' })}
-                </Badge>
-              </div>
-            </div>
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() =>
-                void toggle(b, {
-                  comparison: b.comparison === 'equals' ? 'contains' : 'equals',
-                })
-              }
-            >
-              {b.comparison === 'equals' ? t({ id: 'eunha.admin.username_blocks.match_containing', defaultMessage: 'Match containing' }) : t({ id: 'eunha.admin.username_blocks.match_exactly', defaultMessage: 'Match exactly' })}
-            </Button>
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => void toggle(b, { allow_with_approval: !b.allow_with_approval })}
-            >
-              {b.allow_with_approval ? t({ id: 'eunha.admin.username_blocks.block_outright', defaultMessage: 'Block outright' }) : t({ id: 'eunha.admin.username_blocks.allow_with_approval', defaultMessage: 'Allow with approval' })}
-            </Button>
-            <ConfirmButton
-              size="xs"
-              title={t({ id: 'eunha.admin.username_blocks.remove_the_rule_for', defaultMessage: 'Remove the rule for {username}?' }, { username: b.username })}
-              description={t({ id: 'eunha.admin.username_blocks.sign_ups_with_matching_usernames_are', defaultMessage: 'Sign-ups with matching usernames are no longer refused.' })}
-              confirmLabel={t({ id: 'tag.remove', defaultMessage: 'Remove' })}
-              onConfirm={async () => {
-                await deleteUsernameBlock(token ?? '', b.id)
-                setBlocks((list) => (list ?? []).filter((x) => x.id !== b.id))
-                toast.success(t({ id: 'eunha.admin.username_blocks.username_rule_removed', defaultMessage: 'Username rule removed.' }))
-              }}
-            >
-              {t({ id: 'tag.remove', defaultMessage: 'Remove' })}
-            </ConfirmButton>
-          </div>
-        ))}
-      </div>
+      {blocks === null && !error && <TableSkeleton rows={8} columns={4} />}
+      {!!blocks?.length && (
+        <AdminTable
+          columns={[
+            { label: t({ id: 'mastodon.admin.accounts.username', defaultMessage: 'Username' }), className: 'w-full' },
+            { label: t({ id: 'eunha.admin.username_blocks.comparison', defaultMessage: 'Comparison' }), className: 'hidden @2xl:table-cell' },
+            { label: t({ id: 'mastodon.admin.email_subscriptions.accounts.status', defaultMessage: 'Status' }), className: 'hidden @2xl:table-cell' },
+          ]}
+        >
+          {blocks.map((b) => (
+            <TableRow key={b.id}>
+              <AdminNameCell
+                className="font-mono font-normal"
+                below={
+                  <>
+                    <Badge variant="outline">{COMPARISONS[b.comparison]}</Badge>
+                    <StatusBadge block={b} />
+                  </>
+                }
+              >
+                {b.username}
+              </AdminNameCell>
+              <AdminCell className="hidden @2xl:table-cell"><Badge variant="outline">{COMPARISONS[b.comparison]}</Badge></AdminCell>
+              <AdminCell className="hidden @2xl:table-cell">
+                <StatusBadge block={b} />
+              </AdminCell>
+              <AdminActionsCell className="@max-2xl:w-48 @max-2xl:flex-wrap">
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() =>
+                    void toggle(b, {
+                      comparison: b.comparison === 'equals' ? 'contains' : 'equals',
+                    })
+                  }
+                >
+                  {b.comparison === 'equals' ? t({ id: 'eunha.admin.username_blocks.match_containing', defaultMessage: 'Match containing' }) : t({ id: 'eunha.admin.username_blocks.match_exactly', defaultMessage: 'Match exactly' })}
+                </Button>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() => void toggle(b, { allow_with_approval: !b.allow_with_approval })}
+                >
+                  {b.allow_with_approval ? t({ id: 'eunha.admin.username_blocks.block_outright', defaultMessage: 'Block outright' }) : t({ id: 'eunha.admin.username_blocks.allow_with_approval', defaultMessage: 'Allow with approval' })}
+                </Button>
+                <ConfirmButton
+                  size="xs"
+                  title={t({ id: 'eunha.admin.username_blocks.remove_the_rule_for', defaultMessage: 'Remove the rule for {username}?' }, { username: b.username })}
+                  description={t({ id: 'eunha.admin.username_blocks.sign_ups_with_matching_usernames_are', defaultMessage: 'Sign-ups with matching usernames are no longer refused.' })}
+                  confirmLabel={t({ id: 'tag.remove', defaultMessage: 'Remove' })}
+                  onConfirm={async () => {
+                    await deleteUsernameBlock(token ?? '', b.id)
+                    setBlocks((list) => (list ?? []).filter((x) => x.id !== b.id))
+                    toast.success(t({ id: 'eunha.admin.username_blocks.username_rule_removed', defaultMessage: 'Username rule removed.' }))
+                  }}
+                >
+                  {t({ id: 'tag.remove', defaultMessage: 'Remove' })}
+                </ConfirmButton>
+              </AdminActionsCell>
+            </TableRow>
+          ))}
+        </AdminTable>
+      )}
       {blocks?.length === 0 && (
         <p className="text-muted-foreground text-sm">{t({ id: 'eunha.admin.username_blocks.no_usernames_are_blocked', defaultMessage: 'No usernames are blocked.' })}</p>
       )}

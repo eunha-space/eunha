@@ -13,10 +13,12 @@ import { useInfinitePaginator } from '../../hooks/use-infinite-paginator.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { AdminError, AdminLayout } from '@/components/admin/admin-layout.tsx'
 import { ChoiceSelect, ConfirmButton } from '@/components/admin/admin-common.tsx'
+import { AdminActionsCell, AdminCell, AdminTable } from '@/components/admin/admin-table.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
-import { RowsSkeleton } from '@/components/skeletons.tsx'
+import { TableRow } from '@/components/ui/table.tsx'
+import { TableSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
 const MODES = { get email() { return t({ id: 'eunha.admin.canonical_email_blocks.by_email_address', defaultMessage: 'By email address' }) }, get hash() { return t({ id: 'eunha.admin.canonical_email_blocks.by_canonical_hash', defaultMessage: 'By canonical hash' }) } }
@@ -113,30 +115,36 @@ export default function CanonicalEmailBlocks() {
       </div>
       <AdminError error={feed.error} />
       {feed.items === null && !feed.error && (
-        <RowsSkeleton action />
+        <TableSkeleton rows={8} columns={2} />
       )}
-      <div className={feed.items?.length ? 'divide-y rounded-lg border' : ''}>
-        {feed.items?.map((b) => (
-          <div key={b.id} className="flex items-center gap-2 p-2.5">
-            <span className="min-w-0 flex-1 truncate font-mono text-xs">
-              {b.canonical_email_hash}
-            </span>
-            <ConfirmButton
-              size="xs"
-              title={t({ id: 'eunha.admin.canonical_email_blocks.unblock_this_address', defaultMessage: 'Unblock this address?' })}
-              description={t({ id: 'eunha.admin.canonical_email_blocks.whoever_owns_it_can_sign_up', defaultMessage: 'Whoever owns it can sign up again.' })}
-              confirmLabel={t({ id: 'account.unblock_short', defaultMessage: 'Unblock' })}
-              onConfirm={async () => {
-                await deleteCanonicalEmailBlock(token ?? '', b.id)
-                feed.mutate((items) => items.filter((x) => x.id !== b.id))
-                toast.success(t({ id: 'eunha.admin.canonical_email_blocks.address_unblocked', defaultMessage: 'Address unblocked.' }))
-              }}
-            >
-              {t({ id: 'account.unblock_short', defaultMessage: 'Unblock' })}
-            </ConfirmButton>
-          </div>
-        ))}
-      </div>
+      {!!feed.items?.length && (
+        <AdminTable
+          columns={[
+            { label: t({ id: 'eunha.admin.canonical_email_blocks.canonical_hash', defaultMessage: 'Canonical hash' }), className: 'w-full' },
+          ]}
+        >
+          {feed.items.map((b) => (
+            <TableRow key={b.id}>
+              <AdminCell className="font-mono text-xs break-all whitespace-normal">{b.canonical_email_hash}</AdminCell>
+              <AdminActionsCell>
+                <ConfirmButton
+                  size="xs"
+                  title={t({ id: 'eunha.admin.canonical_email_blocks.unblock_this_address', defaultMessage: 'Unblock this address?' })}
+                  description={t({ id: 'eunha.admin.canonical_email_blocks.whoever_owns_it_can_sign_up', defaultMessage: 'Whoever owns it can sign up again.' })}
+                  confirmLabel={t({ id: 'account.unblock_short', defaultMessage: 'Unblock' })}
+                  onConfirm={async () => {
+                    await deleteCanonicalEmailBlock(token ?? '', b.id)
+                    feed.mutate((items) => items.filter((x) => x.id !== b.id))
+                    toast.success(t({ id: 'eunha.admin.canonical_email_blocks.address_unblocked', defaultMessage: 'Address unblocked.' }))
+                  }}
+                >
+                  {t({ id: 'account.unblock_short', defaultMessage: 'Unblock' })}
+                </ConfirmButton>
+              </AdminActionsCell>
+            </TableRow>
+          ))}
+        </AdminTable>
+      )}
       {feed.items?.length === 0 && (
         <p className="text-muted-foreground text-sm">{t({ id: 'eunha.admin.canonical_email_blocks.no_addresses_are_blocked', defaultMessage: 'No addresses are blocked.' })}</p>
       )}

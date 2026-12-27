@@ -341,6 +341,42 @@ test('a domain block that already exists is offered for editing', async ({ page 
   await expect(page.getByText('bad.example', { exact: true })).toBeVisible()
 })
 
+test('domain blocks are listed one line each, with their comments', async ({ page }) => {
+  await signIn(page, ADMINISTRATOR)
+  const block = (id: string, domain: string, rest = {}) => ({
+    id, domain, digest: '', created_at: '2026-09-01T00:00:00.000Z', severity: 'suspend',
+    reject_media: false, reject_reports: false, private_comment: null, public_comment: null,
+    obfuscate: false, ...rest,
+  })
+  const blocks = [
+    block('1', 'bad.example'),
+    block('2', 'loud.example', { severity: 'silence', reject_media: true, public_comment: 'Spam', private_comment: 'Ask again in May' }),
+  ]
+  await page.route('**/api/v1/admin/domain_blocks', (r) => r.fulfill({ json: blocks }))
+  let deleted = false
+  await page.route('**/api/v1/admin/domain_blocks/1', async (r) => {
+    deleted = r.request().method() === 'DELETE'
+    await r.fulfill({ json: {} })
+  })
+
+  await page.goto('/admin/domain_blocks')
+  const bad = page.getByRole('row').filter({ hasText: 'bad.example' })
+  const loud = page.getByRole('row').filter({ hasText: 'loud.example' })
+  await expect(loud.getByRole('cell', { name: 'Limit No media' })).toBeVisible()
+  await expect(loud.getByRole('cell', { name: 'Spam Ask again in May', exact: true })).toBeVisible()
+  expect((await bad.boundingBox())!.height).toBeLessThan(40)
+
+  // A phone has no room for the comments' column, so they go under the domain.
+  await page.setViewportSize({ width: 375, height: 800 })
+  await expect(loud.getByText('Ask again in May').filter({ visible: true })).toHaveCount(1)
+  await expect(bad.getByRole('button', { name: 'Unblock' })).toBeInViewport({ ratio: 1 })
+
+  await bad.getByRole('button', { name: 'Unblock' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Unblock' }).click()
+  await expect(bad).toHaveCount(0)
+  expect(deleted).toBe(true)
+})
+
 test('a report notification links to the report', async ({ page }) => {
   await signIn(page, MANAGE_REPORTS)
   await page.route('**/api/v1/notifications?**', (r) =>

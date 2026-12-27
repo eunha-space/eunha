@@ -11,19 +11,29 @@ import { getToken } from '../../auth.ts'
 import { useInfinitePaginator } from '../../hooks/use-infinite-paginator.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { AdminError, AdminLayout } from '@/components/admin/admin-layout.tsx'
-import { ConfirmButton, formatDate } from '@/components/admin/admin-common.tsx'
+import { ConfirmButton } from '@/components/admin/admin-common.tsx'
+import { AdminActionsCell, AdminCell, AdminDateCell, AdminNameCell, AdminTable } from '@/components/admin/admin-table.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
-import { RowsSkeleton } from '@/components/skeletons.tsx'
+import { TableRow } from '@/components/ui/table.tsx'
+import { TableSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
 /** Sign-up attempts in the last week, from the block's daily history. */
 function attempts(block: EmailDomainBlock): number {
   return block.history.reduce((sum, day) => sum + Number(day.accounts || 0), 0)
+}
+
+function StatusBadge({ block: b }: { block: EmailDomainBlock }) {
+  return (
+    <Badge variant={b.allow_with_approval ? 'secondary' : 'destructive'}>
+      {b.allow_with_approval ? t({ id: 'eunha.admin.email_domain_blocks.needs_approval', defaultMessage: 'Needs approval' }) : t({ id: 'account.blocked', defaultMessage: 'Blocked' })}
+    </Badge>
+  )
 }
 
 /**
@@ -85,38 +95,53 @@ export default function EmailDomainBlocks() {
       </form>
       <AdminError error={feed.error} />
       {feed.items === null && !feed.error && (
-        <RowsSkeleton action />
+        <TableSkeleton rows={8} columns={4} />
       )}
-      <div className={feed.items?.length ? 'divide-y rounded-lg border' : ''}>
-        {feed.items?.map((b) => (
-          <div key={b.id} className="flex flex-wrap items-center gap-2 p-2.5">
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="truncate text-sm font-medium">{b.domain}</span>
-                <Badge variant={b.allow_with_approval ? 'secondary' : 'destructive'}>
-                  {b.allow_with_approval ? t({ id: 'eunha.admin.email_domain_blocks.needs_approval', defaultMessage: 'Needs approval' }) : t({ id: 'account.blocked', defaultMessage: 'Blocked' })}
-                </Badge>
-              </div>
-              <div className="text-muted-foreground text-xs">
-                {t({ id: 'eunha.admin.email_domain_blocks.attempts', defaultMessage: '{count, plural, one {# sign-up attempt} other {# sign-up attempts}} this week' }, { count: attempts(b) })} · {formatDate(b.created_at)}
-              </div>
-            </div>
-            <ConfirmButton
-              size="xs"
-              title={t({ id: 'eunha.admin.email_domain_blocks.unblock', defaultMessage: 'Unblock {domain}?' }, { domain: b.domain })}
-              description={t({ id: 'eunha.admin.email_domain_blocks.people_can_sign_up_with_addresses', defaultMessage: 'People can sign up with addresses at this domain again.' })}
-              confirmLabel={t({ id: 'account.unblock_short', defaultMessage: 'Unblock' })}
-              onConfirm={async () => {
-                await deleteEmailDomainBlock(token ?? '', b.id)
-                feed.mutate((items) => items.filter((x) => x.id !== b.id))
-                toast.success(t({ id: 'eunha.admin.email_domain_blocks.unblocked', defaultMessage: 'Unblocked {domain}.' }, { domain: b.domain }))
-              }}
-            >
-              {t({ id: 'account.unblock_short', defaultMessage: 'Unblock' })}
-            </ConfirmButton>
-          </div>
-        ))}
-      </div>
+      {!!feed.items?.length && (
+        <AdminTable
+          columns={[
+            { label: t({ id: 'mastodon.admin.domain_blocks.domain', defaultMessage: 'Domain' }), className: 'w-full' },
+            { label: t({ id: 'mastodon.admin.email_subscriptions.accounts.status', defaultMessage: 'Status' }), className: 'hidden @2xl:table-cell' },
+            { label: t({ id: 'eunha.admin.email_domain_blocks.attempts_this_week', defaultMessage: 'Attempts this week' }), className: 'hidden text-right @2xl:table-cell' },
+            { label: t({ id: 'eunha.admin.table.added', defaultMessage: 'Added' }), className: 'hidden @3xl:table-cell' },
+          ]}
+        >
+          {feed.items.map((b) => (
+            <TableRow key={b.id}>
+              <AdminNameCell
+                below={
+                  <>
+                    <StatusBadge block={b} />
+                    {t({ id: 'eunha.admin.email_domain_blocks.attempts', defaultMessage: '{count, plural, one {# sign-up attempt} other {# sign-up attempts}} this week' }, { count: attempts(b) })}
+                  </>
+                }
+              >
+                {b.domain}
+              </AdminNameCell>
+              <AdminCell className="hidden @2xl:table-cell">
+                <StatusBadge block={b} />
+              </AdminCell>
+              <AdminCell className="hidden text-right tabular-nums @2xl:table-cell">{attempts(b).toLocaleString()}</AdminCell>
+              <AdminDateCell value={b.created_at} />
+              <AdminActionsCell>
+                <ConfirmButton
+                  size="xs"
+                  title={t({ id: 'eunha.admin.email_domain_blocks.unblock', defaultMessage: 'Unblock {domain}?' }, { domain: b.domain })}
+                  description={t({ id: 'eunha.admin.email_domain_blocks.people_can_sign_up_with_addresses', defaultMessage: 'People can sign up with addresses at this domain again.' })}
+                  confirmLabel={t({ id: 'account.unblock_short', defaultMessage: 'Unblock' })}
+                  onConfirm={async () => {
+                    await deleteEmailDomainBlock(token ?? '', b.id)
+                    feed.mutate((items) => items.filter((x) => x.id !== b.id))
+                    toast.success(t({ id: 'eunha.admin.email_domain_blocks.unblocked', defaultMessage: 'Unblocked {domain}.' }, { domain: b.domain }))
+                  }}
+                >
+                  {t({ id: 'account.unblock_short', defaultMessage: 'Unblock' })}
+                </ConfirmButton>
+              </AdminActionsCell>
+            </TableRow>
+          ))}
+        </AdminTable>
+      )}
       {feed.items?.length === 0 && (
         <p className="text-muted-foreground text-sm">{t({ id: 'eunha.admin.email_domain_blocks.no_email_domains_are_blocked', defaultMessage: 'No email domains are blocked.' })}</p>
       )}

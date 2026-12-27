@@ -11,11 +11,13 @@ import { getToken } from '../../auth.ts'
 import { useInfinitePaginator } from '../../hooks/use-infinite-paginator.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { AdminError, AdminLayout } from '@/components/admin/admin-layout.tsx'
-import { ConfirmButton, formatDate } from '@/components/admin/admin-common.tsx'
+import { ConfirmButton } from '@/components/admin/admin-common.tsx'
+import { AdminActionsCell, AdminDateCell, AdminNameCell, AdminTable } from '@/components/admin/admin-table.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
-import { RowsSkeleton } from '@/components/skeletons.tsx'
+import { TableRow } from '@/components/ui/table.tsx'
+import { TableSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
 /**
@@ -66,34 +68,41 @@ export default function DomainAllows() {
       </form>
       <AdminError error={feed.error} />
       {feed.items === null && !feed.error && (
-        <RowsSkeleton action />
+        <TableSkeleton rows={8} columns={2} />
       )}
-      <div className={feed.items?.length ? 'divide-y rounded-lg border' : ''}>
-        {feed.items?.map((a) => (
-          <div key={a.id} className="flex items-center gap-2 p-2.5">
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">{a.domain}</span>
-            <span className="text-muted-foreground hidden text-xs sm:inline">
-              {formatDate(a.created_at)}
-            </span>
-            <ConfirmButton
-              size="xs"
-              title={t({ id: 'eunha.admin.domain_allows.stop_allowing', defaultMessage: 'Stop allowing {domain}?' }, { domain: a.domain })}
-              description={t({ id: 'eunha.admin.domain_allows.under_limited_federation_the_domain_can', defaultMessage: 'Under limited federation, the domain can no longer federate with this server.' })}
-              confirmLabel={t({ id: 'tag.remove', defaultMessage: 'Remove' })}
-              onConfirm={async () => {
-                await deleteDomainAllow(token ?? '', a.id)
-                feed.mutate((items) => items.filter((x) => x.id !== a.id))
-                toast.success(t({ id: 'eunha.admin.domain_allows.removed', defaultMessage: 'Removed {domain}.' }, { domain: a.domain }))
-              }}
-            >
-              {t({ id: 'tag.remove', defaultMessage: 'Remove' })}
-            </ConfirmButton>
-          </div>
-        ))}
-        {feed.items?.length === 0 && (
-          <p className="text-muted-foreground text-sm">{t({ id: 'eunha.admin.domain_allows.no_domains_are_allowed', defaultMessage: 'No domains are allowed.' })}</p>
-        )}
-      </div>
+      {!!feed.items?.length && (
+        <AdminTable
+          columns={[
+            { label: t({ id: 'mastodon.admin.domain_blocks.domain', defaultMessage: 'Domain' }), className: 'w-full' },
+            { label: t({ id: 'eunha.admin.table.added', defaultMessage: 'Added' }), className: 'hidden @3xl:table-cell' },
+          ]}
+        >
+          {feed.items.map((a) => (
+            <TableRow key={a.id}>
+              <AdminNameCell>{a.domain}</AdminNameCell>
+              <AdminDateCell value={a.created_at} />
+              <AdminActionsCell>
+                <ConfirmButton
+                  size="xs"
+                  title={t({ id: 'eunha.admin.domain_allows.stop_allowing', defaultMessage: 'Stop allowing {domain}?' }, { domain: a.domain })}
+                  description={t({ id: 'eunha.admin.domain_allows.under_limited_federation_the_domain_can', defaultMessage: 'Under limited federation, the domain can no longer federate with this server.' })}
+                  confirmLabel={t({ id: 'tag.remove', defaultMessage: 'Remove' })}
+                  onConfirm={async () => {
+                    await deleteDomainAllow(token ?? '', a.id)
+                    feed.mutate((items) => items.filter((x) => x.id !== a.id))
+                    toast.success(t({ id: 'eunha.admin.domain_allows.removed', defaultMessage: 'Removed {domain}.' }, { domain: a.domain }))
+                  }}
+                >
+                  {t({ id: 'tag.remove', defaultMessage: 'Remove' })}
+                </ConfirmButton>
+              </AdminActionsCell>
+            </TableRow>
+          ))}
+        </AdminTable>
+      )}
+      {feed.items?.length === 0 && (
+        <p className="text-muted-foreground text-sm">{t({ id: 'eunha.admin.domain_allows.no_domains_are_allowed', defaultMessage: 'No domains are allowed.' })}</p>
+      )}
       <InfiniteScroll
         onLoadMore={feed.loadMore}
         loading={feed.loadingMore}
