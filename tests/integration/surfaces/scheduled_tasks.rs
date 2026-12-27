@@ -189,7 +189,7 @@ async fn test_a_missed_cron_slot_is_run_after_a_restart() {
     // Down over today's 04:17, the process starts again at noon. It looks
     // two minutes in, and today's slot has not been run.
     let started = Utc.with_ymd_and_hms(2026, 10, 10, 12, 0, 0).unwrap();
-    let wake = tasks::first_cron_wake(vacuum, started);
+    let wake = tasks::first_cron_wake(vacuum, started, std::time::Duration::ZERO);
     assert_eq!(wake, started + chrono::Duration::minutes(2));
     let slot = vacuum.previous(wake);
     assert_eq!(slot, Utc.with_ymd_and_hms(2026, 10, 10, 4, 17, 0).unwrap());

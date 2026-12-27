@@ -30,7 +30,9 @@
 //!  -  An interval entry fires `first_in` after the process starts, then
 //!     every period, as rufus fires it; one whose last finished run is older
 //!     than its period — a daily interval cut short by restarts — runs
-//!     [`CATCH_UP_DELAY`] after start instead.
+//!     [`CATCH_UP_DELAY`] after start instead. Either is put off by up to five
+//!     minutes, by the domain ([`stagger`]), so that the instances one process
+//!     serves do not all run it at once.
 //!  -  A run takes a lease on its task's row ([`attempt`]): no other process
 //!     runs the task while it is held, as the `until_executed` lock keeps a
 //!     second scheduler from running, and the lease is renewed while the run
@@ -172,10 +174,12 @@ pub const PGHERO: Task = Task {
     },
     runs: Runs::Not("no-pghero-space-stats"),
 };
+/// `cron: '0 * * * *'`, but at a minute of the instance's own, so that every
+/// instance a process serves does not refresh its view at the same moment.
 pub const INSTANCE_REFRESH: Task = task(
     "instance_refresh_scheduler",
     Schedule::Cron {
-        minute: Field::At(0),
+        minute: Field::Random(0, 59),
         hour: None,
     },
 );
@@ -330,9 +334,11 @@ fn pick(domain: &str, task: &str, field: &str, lo: u32, hi: u32) -> u32 {
 
 /// When a process started at `started` first looks at a cron entry: when it
 /// next fires, or [`CATCH_UP_DELAY`] in, whichever is sooner, so that a slot
-/// that passed while the instance was down is made up then.
-pub fn first_cron_wake(cron: Cron, started: DateTime<Utc>) -> DateTime<Utc> {
-    cron.next(started).min(started + delta(CATCH_UP_DELAY))
+/// that passed while the instance was down is made up then. `stagger`
+/// ([`stagger`]) is added to the delay.
+pub fn first_cron_wake(cron: Cron, started: DateTime<Utc>, stagger: Duration) -> DateTime<Utc> {
+    cron.next(started)
+        .min(started + delta(CATCH_UP_DELAY + stagger))
 }
 
 /// How long a process waits before an interval entry's first run: its
@@ -344,6 +350,20 @@ pub fn first_every_wait(first_in: Duration, overdue: bool) -> Duration {
     } else {
         first_in
     }
+}
+
+/// The most [`stagger`] puts a first run off by.
+const STAGGER: Duration = Duration::from_secs(5 * 60);
+
+/// How much later than its `first_in` an interval entry first runs on the
+/// instance at `domain`: up to its period, and no more than [`STAGGER`].
+/// Every instance a process serves starts with it, and would otherwise run
+/// each entry at the same moment as all the others for as long as the
+/// process lives.
+fn stagger(domain: &str, name: &str, every: Duration) -> Duration {
+    let most = every.min(STAGGER).as_secs().saturating_sub(1);
+    let most = u32::try_from(most).unwrap_or(0);
+    Duration::from_secs(pick(domain, name, "stagger", 0, most).into())
 }
 
 /// How much sooner than a full period after the last run an interval entry
@@ -603,7 +623,9 @@ async fn run_every<F, Fut>(
     } else {
         None
     };
-    crate::background::rest(&state.stop, first_every_wait(first_in, overdue)).await;
+    let wait =
+        first_every_wait(first_in, overdue) + stagger(&state.instance.local_domain, name, every);
+    crate::background::rest(&state.stop, wait).await;
     while !state.stop.is_cancelled() {
         if stretched && state.queues.asleep() {
             if let Some(nap) = asleep_nap(last_run) {
@@ -646,7 +668,8 @@ where
     F: Fn(AppState) -> Fut,
     Fut: Future<Output = ()>,
 {
-    let mut wake = first_cron_wake(cron, Utc::now());
+    let stagger = stagger(&state.instance.local_domain, name, STAGGER);
+    let mut wake = first_cron_wake(cron, Utc::now(), stagger);
     // An hourly entry keeps to once a day while the instance is asleep.
     let stretched = cron.hour.is_none();
     let mut last_run = None::<std::time::Instant>;
@@ -728,20 +751,31 @@ mod tests {
 
     #[test]
     fn an_hourly_entry_fires_on_the_hour() {
-        let hourly = Cron::for_instance("example.com", &INSTANCE_REFRESH).unwrap();
-        assert_eq!(
-            hourly,
-            Cron {
-                minute: 0,
-                hour: None
-            }
-        );
+        let hourly = Cron {
+            minute: 0,
+            hour: None,
+        };
         assert_eq!(hourly.next(at(3, 0, 0)), at(4, 0, 0));
         assert_eq!(hourly.next(at(3, 59, 59)), at(4, 0, 0));
         assert_eq!(hourly.previous(at(3, 59, 59)), at(3, 0, 0));
         assert_eq!(
             hourly.next(at(23, 30, 0)),
             at(0, 0, 0) + chrono::Duration::days(1)
+        );
+    }
+
+    #[test]
+    fn instances_sharing_a_process_do_not_run_an_entry_together() {
+        let of = |domain: &str| stagger(domain, "trends", minutes(5));
+        assert_eq!(of("example.com"), of("example.com"));
+        let all: std::collections::HashSet<_> =
+            (0..40).map(|n| of(&format!("t{n}.example.com"))).collect();
+        assert!(all.len() > 30, "{all:?}");
+        assert!(all.iter().all(|&wait| wait < minutes(5)));
+        assert!(stagger("example.com", "indexing", minutes(1)) < minutes(1));
+        assert_eq!(
+            stagger("example.com", "x", Duration::from_secs(1)),
+            Duration::ZERO
         );
     }
 
@@ -773,9 +807,15 @@ mod tests {
     #[test]
     fn a_missed_slot_is_made_up_soon_after_start() {
         // Started at noon, the 04:17 slot long past: look in two minutes.
-        assert_eq!(first_cron_wake(VACUUM_AT_4_17, at(12, 0, 0)), at(12, 2, 0));
+        assert_eq!(
+            first_cron_wake(VACUUM_AT_4_17, at(12, 0, 0), Duration::ZERO),
+            at(12, 2, 0)
+        );
         // Started a minute before the slot: it fires on time.
-        assert_eq!(first_cron_wake(VACUUM_AT_4_17, at(4, 16, 0)), at(4, 17, 0));
+        assert_eq!(
+            first_cron_wake(VACUUM_AT_4_17, at(4, 16, 0), minutes(4)),
+            at(4, 17, 0)
+        );
     }
 
     #[test]

@@ -177,6 +177,10 @@ task, named by its *sidekiq.yml* key:
     is sooner) instead of waiting out a period. A daily interval would
     otherwise never run on an instance that is redeployed more often than
     daily.
+ -  Either wait is lengthened by up to five minutes, and never by more than the
+    task's period, by an amount of the instance's own: the instances one
+    process serves all start with it, and would run each task at the same
+    moment from then on.
  -  A run holds a lease on its row, renewed every minute while it lasts, so no
     two processes run one task at once, as a scheduler's sidekiq-unique-jobs
     `until_executed` lock keeps them from it. A process that dies mid-run
@@ -197,7 +201,7 @@ The tasks:
 | `user_cleanup_scheduler`                       | daily, at a random 04:00–06:59        | daily, at the instance's own time in 04:00–06:59 UTC            |
 | `ip_cleanup_scheduler`                         | daily, at a random 03:00–05:59        | daily, at the instance's own time in 03:00–05:59 UTC            |
 | `pghero_scheduler`                             | daily at 00:00                        | not run: Eunha has no PgHero                                    |
-| `instance_refresh_scheduler`                   | on the hour                           | on the hour, UTC, while in use                                  |
+| `instance_refresh_scheduler`                   | on the hour                           | every hour, at the instance's own minute, while in use          |
 | `accounts_statuses_cleanup_scheduler`          | every minute                          | every minute while any account has a policy                     |
 | `suspended_user_cleanup_scheduler`             | every minute                          | when the next deletion request falls due; one process at a time |
 | `software_update_check_scheduler`              | every 30 minutes                      | at start, then every 30 minutes, once for the whole process     |
