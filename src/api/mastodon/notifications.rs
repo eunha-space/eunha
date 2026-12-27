@@ -221,6 +221,9 @@ pub async fn render_notification(state: &AppState, notification_id: i64) -> Opti
 
 /// Resolve status_id for a batch of notifications from their activity columns.
 /// Returns a map of notification_id → status_id.
+///
+/// Each activity is looked up by its id rather than joined: PostgreSQL may
+/// answer the joins by reading all of `mentions` and `favourites`.
 async fn batch_notification_status_ids(
     state: &AppState,
     notification_ids: &[i64],
@@ -229,30 +232,26 @@ async fn batch_notification_status_ids(
         return std::collections::HashMap::new();
     }
     sqlx::query!(
-        r#"SELECT n.id AS "id!",
-               CASE n.activity_type
-                   -- `status&.reblog` for a boost, the boost being the activity.
-                   WHEN 'Status'    THEN CASE WHEN n."type" = 'reblog' THEN st.reblog_of_id ELSE n.activity_id END
-                   WHEN 'Mention'   THEN m.status_id
-                   WHEN 'Favourite' THEN f.status_id
-                   WHEN 'Poll'      THEN p.status_id
-                   WHEN 'Quote'     THEN q.status_id
-                   ELSE NULL
-               END AS "status_id: i64"
+        r#"SELECT n.id AS "id!", about.status_id AS "status_id: i64"
            FROM notifications n
-           LEFT JOIN statuses  st ON st.id = n.activity_id AND n.activity_type = 'Status' AND n."type" = 'reblog'
-           LEFT JOIN mentions   m ON m.id = n.activity_id AND n.activity_type = 'Mention'
-           LEFT JOIN favourites f ON f.id = n.activity_id AND n.activity_type = 'Favourite'
-           LEFT JOIN polls      p ON p.id = n.activity_id AND n.activity_type = 'Poll'
-           LEFT JOIN quotes     q ON q.id = n.activity_id AND n.activity_type = 'Quote'
+           CROSS JOIN LATERAL (
+               SELECT CASE n.activity_type
+                   -- `status&.reblog` for a boost, the boost being the activity.
+                   WHEN 'Status'    THEN CASE WHEN n."type" = 'reblog'
+                       THEN (SELECT reblog_of_id FROM statuses WHERE id = n.activity_id)
+                       ELSE n.activity_id END
+                   WHEN 'Mention'   THEN (SELECT status_id FROM mentions   WHERE id = n.activity_id)
+                   WHEN 'Favourite' THEN (SELECT status_id FROM favourites WHERE id = n.activity_id)
+                   WHEN 'Poll'      THEN (SELECT status_id FROM polls      WHERE id = n.activity_id)
+                   WHEN 'Quote'     THEN (SELECT status_id FROM quotes     WHERE id = n.activity_id)
+               END AS status_id
+           ) about
            WHERE n.id = ANY($1::bigint[])
              AND n.activity_id IS NOT NULL
              -- Nothing of a followers-only post to who does not follow its author.
              AND NOT EXISTS (
                SELECT 1 FROM statuses ps
-               WHERE ps.id = COALESCE(m.status_id, f.status_id, p.status_id, q.status_id,
-                                      st.reblog_of_id,
-                                      CASE WHEN n.activity_type = 'Status' THEN n.activity_id END)
+               WHERE ps.id = about.status_id
                  AND ps.visibility = 2 AND ps.account_id <> n.account_id
                  AND NOT EXISTS (SELECT 1 FROM follows pf
                                  WHERE pf.account_id = n.account_id
@@ -307,17 +306,22 @@ macro_rules! not_direct_message_reaction {
 /// bound as `$n` (`int[]`) on `notifications n`, any about a followers-only
 /// post of someone the recipient does not follow, and any reaction to a
 /// direct message.
+///
+/// The mention's visibility is looked up for each notification rather than
+/// tested with `NOT EXISTS`: under the `OR`, PostgreSQL answers that from a
+/// hash of every post with one of the visibilities, which it reads the whole
+/// of `statuses` to make.
 macro_rules! not_excluded_visibility {
     ($n:literal) => {
         concat!(
             " AND ($",
             $n,
-            "::int[] IS NULL OR NOT EXISTS (
-                 SELECT 1 FROM mentions em JOIN statuses es ON es.id = em.status_id
-                 WHERE n.activity_type = 'Mention' AND em.id = n.activity_id
-                   AND es.visibility = ANY($",
+            "::int[] IS NULL OR (CASE WHEN n.activity_type = 'Mention' THEN
+                 (SELECT es.visibility FROM mentions em JOIN statuses es ON es.id = em.status_id
+                  WHERE em.id = n.activity_id)
+               END = ANY($",
             $n,
-            "::int[])))
+            "::int[])) IS NOT TRUE)
                AND NOT EXISTS (
                  SELECT 1 FROM statuses ps
                  WHERE ps.id = CASE n.activity_type

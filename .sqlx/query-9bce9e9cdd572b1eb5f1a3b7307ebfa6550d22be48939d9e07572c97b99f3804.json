@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT n.id AS \"id!\", about.status_id AS \"status_id: i64\"\n           FROM notifications n\n           CROSS JOIN LATERAL (\n               SELECT CASE n.activity_type\n                   -- `status&.reblog` for a boost, the boost being the activity.\n                   WHEN 'Status'    THEN CASE WHEN n.\"type\" = 'reblog'\n                       THEN (SELECT reblog_of_id FROM statuses WHERE id = n.activity_id)\n                       ELSE n.activity_id END\n                   WHEN 'Mention'   THEN (SELECT status_id FROM mentions   WHERE id = n.activity_id)\n                   WHEN 'Favourite' THEN (SELECT status_id FROM favourites WHERE id = n.activity_id)\n                   WHEN 'Poll'      THEN (SELECT status_id FROM polls      WHERE id = n.activity_id)\n                   WHEN 'Quote'     THEN (SELECT status_id FROM quotes     WHERE id = n.activity_id)\n               END AS status_id\n           ) about\n           WHERE n.id = ANY($1::bigint[])\n             AND n.activity_id IS NOT NULL\n             -- Nothing of a followers-only post to who does not follow its author.\n             AND NOT EXISTS (\n               SELECT 1 FROM statuses ps\n               WHERE ps.id = about.status_id\n                 AND ps.visibility = 2 AND ps.account_id <> n.account_id\n                 AND NOT EXISTS (SELECT 1 FROM follows pf\n                                 WHERE pf.account_id = n.account_id\n                                   AND pf.target_account_id = ps.account_id))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "notifications",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "status_id: i64",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "9bce9e9cdd572b1eb5f1a3b7307ebfa6550d22be48939d9e07572c97b99f3804"
+}
