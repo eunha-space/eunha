@@ -1816,9 +1816,8 @@ function ProfilePage() {
               <DropdownMenuItem
                 onClick={toggleReblogs}
                 disabled={relationshipBusy}
-                className="wrap-anywhere"
               >
-                <Repeat2 /> {rel.showingReblogs ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute reposts from @{name}' }, { name: account.acct }) : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute reposts from @{name}' }, { name: account.acct })}
+                <Repeat2 /> {rel.showingReblogs ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute reposts' }) : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute reposts' })}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onClick={() => setNoteDraft(rel.note ?? '')}>

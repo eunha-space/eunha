@@ -261,11 +261,11 @@ function RelationshipItems({
     <>
       <DropdownMenuSeparator />
       {boosterRel?.following && (
-        <DropdownMenuItem disabled={busy} closeOnClick={false} onClick={toggleReblogs} className={wrapsHandle}>
+        <DropdownMenuItem disabled={busy} closeOnClick={false} onClick={toggleReblogs}>
           <Repeat2 />{' '}
           {boosterRel.showingReblogs
-            ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute reposts from @{name}' }, { name: booster.acct })
-            : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute reposts from @{name}' }, { name: booster.acct })}
+            ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute reposts' })
+            : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute reposts' })}
         </DropdownMenuItem>
       )}
       {authorRel && (
