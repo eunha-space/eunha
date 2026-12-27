@@ -24,9 +24,10 @@ export function NewPostsButton({ fresh }: { fresh: FreshPosts }) {
   ].slice(0, AVATARS)
   const button = (
     // No height and no margin, so nothing moves as it comes and goes. Held
-    // as far down from the top of the window as it is from the header on a
-    // phone (about 20px), so it never sits against the edge.
-    <div className="pointer-events-none sticky top-5 z-20 mb-0! flex h-0 justify-center max-md:top-[calc(var(--mobile-header-height,0px)+1.25rem)]">
+    // as far down from the top of the window, or from the timelines' tabs
+    // where they stay there, as it is from the header on a phone (about
+    // 20px), so it never sits against the edge.
+    <div className="pointer-events-none sticky top-[calc(var(--timeline-bar,0px)+1.25rem)] z-20 mb-0! flex h-0 justify-center max-md:top-[calc(var(--mobile-header-height,0px)+1.25rem)]">
       <Button size="sm" className="motion-drop-in pointer-events-auto gap-2 rounded-full shadow-md hover:bg-primary" onClick={fresh.show}>
         <ArrowUp />
         {authors.length > 0 && (

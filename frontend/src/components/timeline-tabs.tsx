@@ -50,8 +50,8 @@ export function useTimelines() {
  * timeline's heading: the tab says which feed this is. Signed out, "/" is
  * the local timeline unless the administrator chose another landing page, so
  * its tab owns that path; a feed the reader may not
- * read has no tab. On a phone it rides in the sticky top bar (`TopBar`'s
- * `tabs`), so switching is always a thumb away, and a finger going sideways
+ * read has no tab. The row stays at the top as the page scrolls: on a phone it
+ * rides in the sticky top bar (`TopBar`'s `tabs`), and a finger going sideways
  * across the feed brings in the one beside it (`TimelinePager`). Each timeline is
  * taken up where it was left (`resumeState`), and takes the place of the one
  * before it in the history: going back leaves the timelines, rather than going

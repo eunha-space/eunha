@@ -1124,6 +1124,30 @@ html:has(.heading-tabs) {
   margin-top: calc(var(--frame-gutter, 0px) * -1);
 }
 
+/* On a wide screen they stay at the top of the window as the page scrolls, as
+   the top bar does on a phone, over the posts and the button to new ones,
+   which stops under them (`NewPostsButton`). They are 3rem and their rule. */
+@media (min-width: 768px) {
+  .page-frame:has(.timeline-tabs) {
+    --timeline-bar: 3rem;
+  }
+
+  .page-frame .timeline-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: var(--background);
+  }
+
+  html:has(.page-frame .timeline-tabs) {
+    scroll-padding-top: 3.5rem;
+  }
+
+  .page-frame .timeline-tabs :is(a, button) {
+    scroll-margin-top: -3.5rem;
+  }
+}
+
 /* The admin pages have no frame to step out of: `PageHeader`'s rule already
    spans their content, so the padding that would bring its title back in
    from the frame's edge would only indent it from the text below. */

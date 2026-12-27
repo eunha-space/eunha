@@ -97,6 +97,23 @@ test('posts arriving further down wait behind a button', async ({ page }) => {
   await expect(button(page)).toHaveCount(0)
 })
 
+test("the timelines' tabs stay in sight further down, and the button clear of them", async ({ page }) => {
+  await page.route('**/api/v2/instance', (r) => r.fulfill({ json: {
+    title: 'Example', domain: 'example.invalid', registrations: { enabled: false },
+    configuration: { timelines_access: { live_feeds: { local: 'public', remote: 'public' } } },
+  } }))
+  await page.route('**/api/v1/timelines/public**', (r) => r.fulfill({ json: many(220, 20) }))
+  const server = await serve(page, many(120, 20))
+  await scrollDown(page)
+  const local = page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'This server' })
+  await expect(local).toBeInViewport({ ratio: 1 })
+  server.send('update', post(121))
+  // Clicks fail where something else covers what is clicked.
+  await button(page).click({ trial: true })
+  await local.click()
+  await expect(text(page, 220)).toBeInViewport()
+})
+
 // Every place the window stops on its way, from now on.
 async function watchScroll(page: Page) {
   await page.evaluate(() => {
