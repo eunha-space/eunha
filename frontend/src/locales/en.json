@@ -260,7 +260,7 @@
   "eunha.admin.ads.image": "Picture",
   "eunha.admin.ads.image_description": "Picture description",
   "eunha.admin.ads.image_hint": "Cut to 1.91:1 (1200 by 628), as a link preview is.",
-  "eunha.admin.ads.label_note": "The Ad label and who placed it always come first, in each reader’s language, and can’t be turned off.",
+  "eunha.admin.ads.label_note": "The Ad label always comes first, in each reader’s language, and can’t be turned off.",
   "eunha.admin.ads.language": "Interface language",
   "eunha.admin.ads.last_30_days": "Totals for the last 30 days",
   "eunha.admin.ads.limits": "Limits",

@@ -6,7 +6,7 @@
 // It is not a post, so it has no replies, reposts or likes: its menu says
 // why it is shown, hides it, or reports it to the staff. How many times this
 // browser showed an ad today is counted here, not on the server.
-import { Component, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Component, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { toast } from 'sonner'
 import { EyeOff, Flag, Info, Megaphone, MoreHorizontal } from 'lucide-react'
@@ -351,18 +351,121 @@ export function AdCard({
     }
   }
 
-  // The sidebar is narrow: no gutter for the avatars of posts to line up with.
   const inSidebar = placement === 'sidebar'
   const label = t({ id: 'eunha.ads.label', defaultMessage: 'Ad' })
+  const ariaLabel = t({ id: 'eunha.ads.aria_label', defaultMessage: 'Ad: {advertiser}' }, { advertiser: ad.advertiser })
+  const menu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={t({ id: 'eunha.ads.menu', defaultMessage: 'Ad options' })}
+        className="text-muted-foreground hover:text-foreground ml-auto shrink-0"
+      >
+        <MoreHorizontal className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
+        <DropdownMenuItem onClick={() => setWhy(true)}>
+          <Info />
+          {t({ id: 'eunha.ads.why', defaultMessage: 'Why am I seeing this ad?' })}
+        </DropdownMenuItem>
+        {!preview && (
+          <>
+            <DropdownMenuItem onClick={onHide}>
+              <EyeOff />
+              {t({ id: 'eunha.ads.hide', defaultMessage: 'Hide this ad' })}
+            </DropdownMenuItem>
+            {signedIn && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={() => void report()}>
+                  <Flag />
+                  {t({ id: 'eunha.ads.report', defaultMessage: 'Report this ad' })}
+                </DropdownMenuItem>
+              </>
+            )}
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  const picture = ad.image && (
+    <span className="bg-muted relative block aspect-[1.91/1] w-full overflow-hidden">
+      {ad.image.blurhash && <Blurhash hash={ad.image.blurhash} className="absolute inset-0 h-full w-full" />}
+      <img
+        src={ad.image.url}
+        alt={ad.image.description}
+        loading="lazy"
+        className="relative h-full w-full object-cover"
+      />
+    </span>
+  )
+  const explanation = (
+    <Dialog open={why} onOpenChange={setWhy}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t({ id: 'eunha.ads.why', defaultMessage: 'Why am I seeing this ad?' })}</DialogTitle>
+          <DialogDescription>
+            {inSidebar
+              ? t({
+                  id: 'eunha.ads.why_explained_sidebar',
+                  defaultMessage:
+                    'This server’s staff placed it in the sidebar for everyone using the site in your language. It was not chosen from what you read, like or follow, and nothing about you is sent to the advertiser.',
+                })
+              : t({
+                  id: 'eunha.ads.why_explained',
+                  defaultMessage:
+                    'This server’s staff placed it for everyone reading this timeline in your language. It was not chosen from what you read, like or follow, and nothing about you is sent to the advertiser.',
+                })}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button onClick={() => setWhy(false)}>{t({ id: 'eunha.ads.got_it', defaultMessage: 'Got it' })}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+  const link = {
+    href: preview ? undefined : ad.link.url,
+    target: '_blank',
+    rel: 'sponsored noopener noreferrer',
+    onClick: preview ? (e: MouseEvent) => e.preventDefault() : () => countAd(ad.id, 'clicks'),
+  }
+
+  // The sidebar is narrow, so the ad says each thing once: its label and
+  // advertiser on one line, then all the rest as one link, with no preview
+  // box to name the site and the advertiser again.
+  if (inSidebar) {
+    const title = ad.link.title.trim() === ad.advertiser.trim() ? '' : ad.link.title
+    return (
+      <article ref={article} data-ad="" aria-label={ariaLabel} className={cn('space-y-1.5 px-3 py-3 text-sm', className)}>
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 truncate">
+            <span className="text-muted-foreground">{label}</span>
+            <span className="text-muted-foreground"> · </span>
+            <strong className="font-semibold">{ad.advertiser}</strong>
+          </p>
+          {menu}
+        </div>
+        <a {...link} className="group block space-y-1 no-underline">
+          {picture && <span className="mb-2 block overflow-hidden rounded-lg">{picture}</span>}
+          {title && <strong className="line-clamp-2 font-semibold group-hover:underline">{title}</strong>}
+          {ad.text && <span className="block leading-normal break-words whitespace-pre-line">{ad.text}</span>}
+          {ad.link.description && <span className="text-muted-foreground line-clamp-2 text-xs">{ad.link.description}</span>}
+          <span className="text-muted-foreground block truncate text-xs group-hover:underline">{ad.domain}</span>
+        </a>
+        {explanation}
+      </article>
+    )
+  }
+
   return (
     <article
       ref={article}
       data-ad=""
-      aria-label={t({ id: 'eunha.ads.aria_label', defaultMessage: 'Ad: {advertiser}' }, { advertiser: ad.advertiser })}
-      className={cn('px-3 py-3', !inSidebar && 'sm:px-4', className)}
+      aria-label={ariaLabel}
+      className={cn('px-3 py-3 sm:px-4', className)}
     >
-      <p className={cn('text-muted-foreground mb-1.5 flex items-center text-xs', inSidebar ? 'gap-1.5' : 'gap-3')}>
-        <span className={cn('flex shrink-0 justify-end', !inSidebar && 'w-10')}>
+      <p className="text-muted-foreground mb-1.5 flex items-center gap-3 text-xs">
+        <span className="flex w-10 shrink-0 justify-end">
           <Megaphone className="size-3.5" />
         </span>
         <span className="min-w-0">
@@ -372,71 +475,26 @@ export function AdCard({
         </span>
       </p>
       <div className="flex gap-3">
-        {!inSidebar && (
-          <div
-            aria-hidden
-            className="bg-foreground text-background flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
-          >
-            {Array.from(ad.advertiser.trim())[0]?.toUpperCase() ?? ''}
-          </div>
-        )}
+        <div
+          aria-hidden
+          className="bg-foreground text-background flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+        >
+          {Array.from(ad.advertiser.trim())[0]?.toUpperCase() ?? ''}
+        </div>
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-start gap-2 text-sm">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 leading-tight">
               <span className="truncate font-semibold">{ad.advertiser}</span>
               {ad.domain && <span className="text-muted-foreground truncate">{ad.domain}</span>}
             </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                aria-label={t({ id: 'eunha.ads.menu', defaultMessage: 'Ad options' })}
-                className="text-muted-foreground hover:text-foreground ml-auto shrink-0"
-              >
-                <MoreHorizontal className="size-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
-                <DropdownMenuItem onClick={() => setWhy(true)}>
-                  <Info />
-                  {t({ id: 'eunha.ads.why', defaultMessage: 'Why am I seeing this ad?' })}
-                </DropdownMenuItem>
-                {!preview && (
-                  <>
-                    <DropdownMenuItem onClick={onHide}>
-                      <EyeOff />
-                      {t({ id: 'eunha.ads.hide', defaultMessage: 'Hide this ad' })}
-                    </DropdownMenuItem>
-                    {signedIn && (
-                      <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem variant="destructive" onClick={() => void report()}>
-                          <Flag />
-                          {t({ id: 'eunha.ads.report', defaultMessage: 'Report this ad' })}
-                        </DropdownMenuItem>
-                      </>
-                    )}
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {menu}
           </div>
-          {ad.text && <p className={cn('leading-normal break-words whitespace-pre-line', inSidebar ? 'text-sm' : 'text-[0.9375rem]')}>{ad.text}</p>}
+          {ad.text && <p className="text-[0.9375rem] leading-normal break-words whitespace-pre-line">{ad.text}</p>}
           <a
-            href={preview ? undefined : ad.link.url}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            onClick={preview ? (e) => e.preventDefault() : () => countAd(ad.id, 'clicks')}
+            {...link}
             className="mt-2 flex flex-col overflow-hidden rounded-xl border no-underline"
           >
-            {ad.image && (
-              <span className="bg-muted relative block aspect-[1.91/1] w-full overflow-hidden">
-                {ad.image.blurhash && <Blurhash hash={ad.image.blurhash} className="absolute inset-0 h-full w-full" />}
-                <img
-                  src={ad.image.url}
-                  alt={ad.image.description}
-                  loading="lazy"
-                  className="relative h-full w-full object-cover"
-                />
-              </span>
-            )}
+            {picture}
             <span className="hover:bg-muted/40 flex min-w-0 flex-col gap-0.5 p-3 text-sm">
               <span className="text-muted-foreground truncate text-xs">{ad.domain}</span>
               <strong className="text-foreground line-clamp-2 font-semibold">{ad.link.title}</strong>
@@ -447,29 +505,7 @@ export function AdCard({
           </a>
         </div>
       </div>
-      <Dialog open={why} onOpenChange={setWhy}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t({ id: 'eunha.ads.why', defaultMessage: 'Why am I seeing this ad?' })}</DialogTitle>
-            <DialogDescription>
-              {inSidebar
-                ? t({
-                    id: 'eunha.ads.why_explained_sidebar',
-                    defaultMessage:
-                      'This server’s staff placed it in the sidebar for everyone using the site in your language. It was not chosen from what you read, like or follow, and nothing about you is sent to the advertiser.',
-                  })
-                : t({
-                    id: 'eunha.ads.why_explained',
-                    defaultMessage:
-                      'This server’s staff placed it for everyone reading this timeline in your language. It was not chosen from what you read, like or follow, and nothing about you is sent to the advertiser.',
-                  })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button onClick={() => setWhy(false)}>{t({ id: 'eunha.ads.got_it', defaultMessage: 'Got it' })}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {explanation}
     </article>
   )
 }

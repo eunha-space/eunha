@@ -340,7 +340,7 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
         <p className="text-muted-foreground text-xs">
           {t({
             id: 'eunha.admin.ads.label_note',
-            defaultMessage: 'The Ad label and who placed it always come first, in each reader’s language, and can’t be turned off.',
+            defaultMessage: 'The Ad label always comes first, in each reader’s language, and can’t be turned off.',
           })}
         </p>
       </aside>
