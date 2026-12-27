@@ -51,8 +51,9 @@ zoomed, so that scrolling can pan it.
 
 Close the viewer with its close button, Escape, or by clicking anywhere around
 the picture; clicking the picture itself keeps it open. On a touch screen,
-pulling the fitted picture down closes it too. Media is always shown on Eunha's
-dark navy and cream colours, whichever theme the rest of the client is in, so
-that pictures have a dark surround; the post beside it follows the theme.
-Keyboard focus returns to the image that opened it. **Open original image in a
-new tab** remains an explicit action, including when an image fails to load.
+pulling the fitted picture down closes it too. Keyboard focus returns to the
+image that opened it. **Open original image in a new tab** remains an explicit
+action, including when an image fails to load.
+
+The viewer looks like the rest of the client: it is light or dark with the
+reader's theme, and takes the instance's background colours, palette and font.

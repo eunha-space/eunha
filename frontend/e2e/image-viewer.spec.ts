@@ -81,16 +81,27 @@ test('clicking the picture keeps the viewer open and clicking around it closes i
   await expect(trigger).toBeFocused()
 })
 
-test('the viewer uses the eunha navy and cream palette in light mode', async ({ page }) => {
-  await setup(page)
-  await page.getByRole('button', { name: 'View image: A blue portrait' }).click()
-  const colors = await page.getByRole('dialog').locator('[data-slot=viewer-media]').evaluate(element => {
-    const style = getComputedStyle(element)
-    return { background: style.backgroundColor, color: style.color }
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the viewer follows the instance's look in the ${scheme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme })
+    await setup(page)
+    // As src/site_look.rs writes what an administrator chose.
+    await page.addStyleTag({ content: `
+      :root:not(.dark){--background:rgb(255, 240, 245)}
+      :root.dark{--background:rgb(40, 10, 20)}
+      :root{--font-sans:Georgia, serif}html{font-family:Georgia, serif}` })
+    await page.getByRole('button', { name: 'View image: A blue portrait' }).click()
+    const look = (element: Element) => {
+      const style = getComputedStyle(element)
+      return { background: style.backgroundColor, color: style.color, scheme: style.colorScheme, font: style.fontFamily, primary: style.getPropertyValue('--primary') }
+    }
+    const media = await page.getByRole('dialog').locator('[data-slot=viewer-media]').evaluate(look)
+    expect(media).toEqual(await page.locator('body').evaluate(look))
+    expect(media.background).toBe(scheme === 'light' ? 'rgb(255, 240, 245)' : 'rgb(40, 10, 20)')
+    expect(media.scheme).toBe(scheme)
+    expect(media.font).toBe('Georgia, serif')
   })
-  expect(colors.background).toBe('oklch(0.177 0.059 255.6)')
-  expect(colors.color).toBe('oklch(0.968 0.013 86.8)')
-})
+}
 
 test('sensitive images must be revealed before the viewer opens', async ({ page }) => {
   await setup(page, { sensitive: true })

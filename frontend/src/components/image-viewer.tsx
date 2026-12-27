@@ -251,7 +251,7 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
         className="flex h-dvh w-screen max-w-none gap-0 rounded-none bg-background p-0 text-foreground ring-0 sm:max-w-none"
         onClick={event => event.stopPropagation()}>
         <div ref={root} className="flex min-h-0 min-w-0 flex-1">
-          <div data-slot="viewer-media" className="dark flex min-w-0 flex-1 flex-col bg-background text-foreground">
+          <div data-slot="viewer-media" className="flex min-w-0 flex-1 flex-col bg-background text-foreground">
             <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
               <DialogTitle className="text-sm">
                 {picture
