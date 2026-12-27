@@ -14,6 +14,7 @@ import type { mastodon } from '../masto.ts'
 import { getRelationships, getTrendingTags } from '../api.ts'
 import { restClient } from '../masto.ts'
 import { useMediaQuery } from '@/hooks/use-media-query.ts'
+import { strangersHere } from '@/lib/people-to-follow.ts'
 import { sharedRequest } from '@/lib/shared-request.ts'
 import { reviewTag, useTagReview } from '@/lib/trend-review.ts'
 import { cn } from '@/lib/utils.ts'
@@ -64,14 +65,18 @@ async function load(token: string | null): Promise<Data> {
   if (!token) return { ...EMPTY, trends: await trends }
   const client = restClient(token)
   const suggested = await first(client.v2.suggestions.list({ limit: SUGGESTIONS }))
-  const suggestions = suggested.map((s) => s.account)
+  let suggestions = suggested.map((s) => s.account)
   let relationships: mastodon.v1.Relationship[] = []
-  if (suggestions.length) {
-    try {
+  try {
+    if (suggestions.length) {
       relationships = await getRelationships(suggestions.map((a) => a.id), token)
-    } catch {
-      // No buttons, then; the people still show.
+    } else {
+      const here = await strangersHere(token)
+      suggestions = here.people.slice(0, SUGGESTIONS)
+      relationships = here.relationships
     }
+  } catch {
+    // No buttons, then, or nobody from the directory.
   }
   return {
     trends: await trends,

@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 
 import { can } from '../admin-api.ts'
 import type { mastodon } from '../masto.ts'
-import { dismissSuggestion, getCachedInstance, getPeopleHere, getRelationships, getSuggestions, setFollow } from '../api.ts'
+import { dismissSuggestion, getCachedInstance, getRelationships, getSuggestions, setFollow } from '../api.ts'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -22,10 +22,9 @@ import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { useMyPermissions } from '@/hooks/use-my-permissions.ts'
 import { t } from '@/i18n.tsx'
 import { kept } from '@/lib/kept.ts'
+import { strangersHere } from '@/lib/people-to-follow.ts'
 import { setRecommended, useRecommendationChanges } from '@/lib/recommendations.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
-import { directoryHasPeople } from '@/lib/server-meta.ts'
-import { getMeId } from '../me.ts'
 
 // Why an account is suggested, in the words Mastodon's Explore uses: the
 // first of its reasons, as upstream's card shows only that one. Shown once
@@ -115,15 +114,11 @@ export function FollowSuggestions({
         }
         return
       }
-      const people = directoryHasPeople(true)
-        ? (await getPeopleHere(token)).filter((a) => a.id !== getMeId())
-        : []
-      const found = people.length ? await getRelationships(people.map((a) => a.id), token) : []
+      const { people, relationships: found } = await strangersHere(token)
       if (cancelled) return
-      const strangers = new Set(found.filter((r) => !r.following && !r.requested).map((r) => r.id))
       setSuggested(false)
       setRelationships(Object.fromEntries(found.map((r) => [r.id, r])))
-      setItems(people.filter((a) => strangers.has(a.id)).map((account) => ({ account }) as mastodon.v1.Suggestion))
+      setItems(people.map((account) => ({ account }) as mastodon.v1.Suggestion))
     }
     load()
       .catch((e: unknown) => {

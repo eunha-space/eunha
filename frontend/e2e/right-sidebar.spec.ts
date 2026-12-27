@@ -87,6 +87,29 @@ test('who to follow leads to all the suggestions', async ({ page }) => {
   await expect(page).toHaveURL(/\/explore\/suggestions$/)
 })
 
+// A small server runs out of suggestions; the people of its directory whom the
+// member does not follow yet take their place, as in the timeline.
+test('who to follow falls back to the directory', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signedIn(page)
+  await page.route((url) => url.pathname === '/', async (r) => {
+    const response = await r.fetch()
+    const body = (await response.text()).replace('</head>', '<meta name="directory-has-people" content="true" /></head>')
+    return r.fulfill({ response, body })
+  })
+  await page.route('**/api/v2/suggestions**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/directory**', (r) => r.fulfill({ json: [acct('6', 'mira', 'Mira'), acct('7', 'bora', 'Bora')] }))
+  await page.route('**/api/v1/accounts/relationships**', (r) =>
+    r.fulfill({ json: [{ id: '6', following: true, requested: false }, { id: '7', following: false, requested: false }] }))
+  await page.goto('/')
+  const suggestions = page
+    .getByRole('complementary', { name: 'Sidebar' })
+    .getByRole('region', { name: 'Who to follow' })
+  await expect(suggestions.getByRole('link', { name: /Bora/ })).toBeVisible()
+  await expect(suggestions.getByRole('button', { name: /Follow/ })).toBeVisible()
+  await expect(suggestions.getByText('Mira')).toHaveCount(0)
+})
+
 // A moderator reviews the trending hashtags where they are shown: one awaiting
 // review is allowed, one that trends is stopped, and a slip is taken back.
 test('a moderator reviews trending hashtags in the sidebar', async ({ page }) => {
