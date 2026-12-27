@@ -1422,7 +1422,6 @@
   "eunha.recipients.unfinished": "보내기 전에 목록에서 “{query}”에 해당하는 사람을 고르거나 지우세요.",
   "eunha.recommendations.allow": "추천에 다시 표시",
   "eunha.recommendations.can_be_recommended_again": "@{acct} 계정이 다시 추천될 수 있습니다.",
-  "eunha.recommendations.hide": "@{acct} 숨기기",
   "eunha.recommendations.hide_for_everyone": "모두의 추천에서 숨기기",
   "eunha.recommendations.no_longer_recommended": "@{acct} 계정을 이 서버의 누구에게도 추천하지 않습니다.",
   "eunha.refresh.loading": "불러오는 중",

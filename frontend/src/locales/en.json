@@ -1538,7 +1538,6 @@
   "eunha.recipients.unfinished": "Choose “{query}” from the list, or clear it, before sending.",
   "eunha.recommendations.allow": "Allow in recommendations",
   "eunha.recommendations.can_be_recommended_again": "@{acct} can be recommended again.",
-  "eunha.recommendations.hide": "Hide @{acct}",
   "eunha.recommendations.hide_for_everyone": "Hide from everyone’s recommendations",
   "eunha.recommendations.no_longer_recommended": "@{acct} is no longer recommended to anyone on this server.",
   "eunha.refresh.loading": "Loading",

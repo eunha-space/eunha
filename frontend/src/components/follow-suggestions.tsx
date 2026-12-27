@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { EyeOff, X } from 'lucide-react'
+import { EyeOff, MoreHorizontal, X } from 'lucide-react'
 
 import { can } from '../admin-api.ts'
 import type { mastodon } from '../masto.ts'
@@ -143,7 +143,7 @@ export function FollowSuggestions({
   const people = items.filter((s) => !changes.get(s.account.id))
   if (!people.length) return empty
   const dismissLabel = t({ id: 'follow_suggestions.dismiss', defaultMessage: "Don't show again" })
-  const hideLabel = (acct: string) => t({ id: 'eunha.recommendations.hide', defaultMessage: 'Hide @{acct}' }, { acct })
+  const moreLabel = (acct: string) => t({ id: 'eunha.profile.more_actions_for', defaultMessage: 'More actions for @{acct}' }, { acct })
   // Grouped by reason, each reason said once above its group rather than
   // above every row: on a small instance nearly everyone is "Popular on …".
   // The sort is stable, so each group keeps the server's order.
@@ -177,12 +177,12 @@ export function FollowSuggestions({
                           <Button
                             variant="ghost"
                             size="icon"
-                            aria-label={hideLabel(account.acct)}
-                            title={hideLabel(account.acct)}
+                            aria-label={moreLabel(account.acct)}
+                            title={moreLabel(account.acct)}
                           />
                         }
                       >
-                        <X aria-hidden />
+                        <MoreHorizontal aria-hidden />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-auto max-w-(--available-width)">
                         {suggested && (

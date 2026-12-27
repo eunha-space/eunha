@@ -128,7 +128,7 @@ test('a moderator hides an account from everyone’s recommendations', async ({ 
 
   await page.goto('/explore/suggestions')
   await expect(page.getByRole('button', { name: "Don't show again" })).toHaveCount(1)
-  await page.getByRole('button', { name: 'Hide @sohu@seoul.earth' }).click()
+  await page.getByRole('button', { name: 'More actions for @sohu@seoul.earth' }).click()
   await expect(page.getByRole('menuitem', { name: "Don't show again" })).toBeVisible()
   const moderation = page.getByRole('group', { name: 'Moderation' })
   await expect(moderation.getByRole('menuitem', { name: "Don't show again" })).toHaveCount(0)
