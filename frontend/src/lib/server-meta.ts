@@ -14,6 +14,15 @@ export function trendsEnabled(): boolean {
   return meta('trends-enabled') !== 'false'
 }
 
+/**
+ * The `trends` setting itself, on even while nothing is allowed to trend yet,
+ * which is when a moderator has something to allow. A page without it (the dev
+ * server's) counts as on.
+ */
+export function trendsSettingOn(): boolean {
+  return meta('trends-setting') !== 'false'
+}
+
 /** What a visitor's `/` can be, as `Setting.landing_page` names them. */
 export type LandingPage = 'trends' | 'overview' | 'local_feed' | 'about'
 

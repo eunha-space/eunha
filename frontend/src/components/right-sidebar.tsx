@@ -1,23 +1,26 @@
 // The right sidebar on wide screens: a search box for members, what is
 // trending here, a sidebar ad where the staff placed one, and people to
-// follow. The feeds are the rail's, which lists
+// follow. A moderator allows and disallows trending hashtags here. The feeds are the rail's, which lists
 // them at every size; see `.right-sidebar` in styles.css.
 // Its display is the stylesheet's alone: a `flex` utility here would outrank
 // the rule that hides it in the advanced layout.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useIntl } from 'react-intl'
+import { Check, X } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { getRelationships, getTrendingTags } from '../api.ts'
 import { restClient } from '../masto.ts'
 import { useMediaQuery } from '@/hooks/use-media-query.ts'
 import { sharedRequest } from '@/lib/shared-request.ts'
+import { reviewTag, useTagReview } from '@/lib/trend-review.ts'
 import { cn } from '@/lib/utils.ts'
 import { AdSlot, useSidebarAd } from '@/components/ad-card.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { SearchField } from '@/components/search-field.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
+import { Button } from '@/components/ui/button.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
 import { Handle } from '@/components/handle.tsx'
 
@@ -29,6 +32,9 @@ type Data = {
 
 const EMPTY: Data = { trends: [], suggestions: [], relationships: {} }
 const SUGGESTIONS = 3
+const TRENDS = 5
+// Hashtags awaiting a moderator's review; the rest are on the page for them.
+const PENDING = 3
 
 // Every page draws its own sidebar; one answer serves them for five minutes.
 const request = sharedRequest<Data>(5 * 60_000)
@@ -66,7 +72,7 @@ async function load(token: string | null): Promise<Data> {
 }
 
 // How many people used a tag over the days the server reports.
-function people(tag: mastodon.v1.Tag): { count: number; days: number } {
+function people(tag: { history?: { accounts: string | number }[] | null }): { count: number; days: number } {
   const history = tag.history ?? []
   return {
     count: history.reduce((sum, day) => sum + Number(day.accounts), 0),
@@ -84,6 +90,51 @@ const WIDE = '(min-width: 83rem)'
 /** Whether the window is wide enough for the right sidebar, so it is only
  *  mounted, and only asks the server for anything, where it shows. */
 export const useRightSidebar = (): boolean => useMediaQuery(WIDE)
+
+// A trending hashtag, with a moderator's buttons beside its link.
+function TrendRow({ tag, children }: { tag: Parameters<typeof people>[0] & { name: string }; children?: ReactNode }) {
+  const intl = useIntl()
+  const { count, days } = people(tag)
+  return (
+    <div className="flex items-center">
+      <Link to={`/tags/${encodeURIComponent(tag.name)}`} className={cn(row, 'min-w-0 flex-1 flex-col items-start gap-0')}>
+        <span className="max-w-full truncate font-semibold">#{tag.name}</span>
+        {days > 0 && (
+          <span className="text-muted-foreground text-xs">
+            {intl.formatMessage(
+              { id: 'trends.counter_by_accounts', defaultMessage: '{count, plural, one {{counter} person} other {{counter} people}} in the past {days, plural, one {day} other {# days}}' },
+              { count, counter: intl.formatNumber(count), days },
+            )}
+          </span>
+        )}
+      </Link>
+      {children}
+    </div>
+  )
+}
+
+function ReviewButton({ tag, token, allow }: { tag: { id: string; name: string }; token: string; allow: boolean }) {
+  const intl = useIntl()
+  const [busy, setBusy] = useState(false)
+  const label = allow
+    ? intl.formatMessage({ id: 'eunha.trend_review.allow', defaultMessage: 'Allow #{name} to trend' }, { name: tag.name })
+    : intl.formatMessage({ id: 'eunha.trend_review.disallow', defaultMessage: 'Keep #{name} from trending' }, { name: tag.name })
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={label}
+      title={label}
+      disabled={busy}
+      onClick={() => {
+        setBusy(true)
+        void reviewTag(tag, token, allow).finally(() => setBusy(false))
+      }}
+    >
+      {allow ? <Check aria-hidden /> : <X aria-hidden />}
+    </Button>
+  )
+}
 
 export function RightSidebar({ token }: { token: string | null }) {
   const intl = useIntl()
@@ -113,7 +164,9 @@ export function RightSidebar({ token }: { token: string | null }) {
     })
   }
 
-  const trends = data.trends.slice(0, 5)
+  const review = useTagReview(token)
+  const trends = data.trends.filter((tag) => !review.rejected(tag.id)).slice(0, TRENDS)
+  const pending = review.pending.slice(0, PENDING)
   const ad = useSidebarAd(token)
 
   return (
@@ -124,27 +177,34 @@ export function RightSidebar({ token }: { token: string | null }) {
       {/* Search is a member's, as in the rail (`no-search-for-visitors`). */}
       {token && <SearchField />}
 
-      {trends.length > 0 && (
+      {(trends.length > 0 || pending.length > 0) && (
         <section aria-labelledby="right-sidebar-trends" className={cn(card, 'p-2')}>
           <h2 id="right-sidebar-trends" className={cn(heading, 'pt-1')}>
             {t({ id: 'trends.trending_now', defaultMessage: 'Trending now' })}
           </h2>
-          {trends.map((tag) => {
-            const { count, days } = people(tag)
-            return (
-              <Link key={tag.name} to={`/tags/${encodeURIComponent(tag.name)}`} className={cn(row, 'flex-col items-start gap-0')}>
-                <span className="font-semibold">#{tag.name}</span>
-                {days > 0 && (
-                  <span className="text-muted-foreground text-xs">
-                    {t(
-                      { id: 'trends.counter_by_accounts', defaultMessage: '{count, plural, one {{counter} person} other {{counter} people}} in the past {days, plural, one {day} other {# days}}' },
-                      { count, counter: intl.formatNumber(count), days },
-                    )}
-                  </span>
-                )}
-              </Link>
-            )
-          })}
+          {trends.map((tag) => (
+            <TrendRow key={tag.name} tag={tag}>
+              {review.may && token && <ReviewButton tag={tag} token={token} allow={false} />}
+            </TrendRow>
+          ))}
+          {pending.length > 0 && token && (
+            <div role="group" aria-labelledby="right-sidebar-pending">
+              <div className={cn(heading, 'flex items-baseline justify-between pt-2')}>
+                <h3 id="right-sidebar-pending">
+                  {t({ id: 'mastodon.admin.trends.pending_review', defaultMessage: 'Pending review' })}
+                </h3>
+                <Link to="/admin/trends/tags" className="text-primary font-normal hover:underline">
+                  {t({ id: 'follow_suggestions.view_all', defaultMessage: 'View all' })}
+                </Link>
+              </div>
+              {pending.map((tag) => (
+                <TrendRow key={tag.id} tag={tag}>
+                  <ReviewButton tag={tag} token={token} allow />
+                  <ReviewButton tag={tag} token={token} allow={false} />
+                </TrendRow>
+              ))}
+            </div>
+          )}
         </section>
       )}
 

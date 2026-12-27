@@ -419,6 +419,15 @@ whether approved or not, each marked with `requires_review`, at
 endpoints there decide. Link publishers are reviewed at
 `/api/v1/admin/trends/links/publishers`.
 
+In the web client they can review hashtags without opening the administration.
+On a window wide enough for the right sidebar, **Trending now** has a **×**
+beside each hashtag that keeps it from trending, and under **Pending review**
+the first three awaiting it, with a button to allow each and one to disallow
+it. **View all** leads to the administration's page. The message that follows a
+decision offers the other one. The moderator's sidebar follows at once,
+everyone else's after the next rescoring. With the `trends` setting off, it
+offers none of this.
+
 Trends are scored as Mastodon scores them. Each use is counted as it
 happens: the distinct people using a hashtag or link each day go into
 its history in Redis, and every hashtag, link and post used today is

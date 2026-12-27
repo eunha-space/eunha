@@ -720,9 +720,15 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
     // small instance does not offer an empty page; the directory's people,
     // below, keep Explore there without trends
     // (`explore-only-with-trends`).
-    let trends = settings.boolean("trends") && crate::trends::any_allowed(state).await;
+    let trends_setting = settings.boolean("trends");
+    let trends = trends_setting && crate::trends::any_allowed(state).await;
     head.push_str(&format!(
         r#"<meta name="trends-enabled" content="{trends}" />"#
+    ));
+    // The setting itself: while it is on, the right sidebar has a moderator
+    // review hashtags, the more so while none may trend yet.
+    head.push_str(&format!(
+        r#"<meta name="trends-setting" content="{trends_setting}" />"#
     ));
     head.push_str(&format!(
         r#"<meta name="landing-page" content="{}" />"#,

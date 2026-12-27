@@ -88,6 +88,57 @@ test('who to follow leads to all the suggestions', async ({ page }) => {
   await expect(page).toHaveURL(/\/explore\/suggestions$/)
 })
 
+// A moderator reviews the trending hashtags where they are shown: one awaiting
+// review is allowed, one that trends is stopped, and a slip is taken back.
+test('a moderator reviews trending hashtags in the sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signedIn(page)
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({ json: {
+      ...acct('1', 'alice', 'Alice'), source: { privacy: 'public' },
+      // `manage_taxonomies` alone.
+      role: { id: '3', name: 'Moderator', permissions: String(1 << 8) },
+    } }))
+  await page.route('**/api/v1/trends/tags**', (r) => r.fulfill({ json: [{ ...tag('eunha', 9), id: '10' }] }))
+  const asked: string[] = []
+  await page.route('**/api/v1/admin/trends/tags**', (r) =>
+    r.fulfill({ json: [
+      { ...tag('eunha', 9), id: '10', trendable: true, usable: true, listable: true, requires_review: false },
+      { ...tag('seoul', 6), id: '11', trendable: false, usable: true, listable: true, requires_review: true },
+      { ...tag('spam', 6), id: '12', trendable: false, usable: true, listable: true, requires_review: false },
+    ] }))
+  await page.route('**/api/v1/admin/trends/tags/*/*', (r) => {
+    asked.push(new URL(r.request().url()).pathname.split('/').slice(-2).join('/'))
+    return r.fulfill({ json: {} })
+  })
+  await page.goto('/')
+  const trends = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('region', { name: 'Trending now' })
+  const pending = trends.getByRole('group', { name: 'Pending review' })
+  await expect(pending.getByRole('link', { name: /#seoul/ })).toBeVisible()
+  await expect(trends.getByText('#spam')).toHaveCount(0)
+
+  await pending.getByRole('button', { name: 'Allow #seoul to trend' }).click()
+  await expect(pending).toHaveCount(0)
+  await expect.poll(() => asked).toEqual(['11/approve'])
+
+  await trends.getByRole('button', { name: 'Keep #eunha from trending' }).click()
+  await expect(page.getByRole('link', { name: /#eunha/ })).toHaveCount(0)
+  await expect.poll(() => asked).toEqual(['11/approve', '10/reject'])
+
+  await page.getByRole('listitem').filter({ hasText: '#eunha is kept from trending' }).getByRole('button', { name: 'Allow' }).click()
+  await expect(trends.getByRole('link', { name: /#eunha/ })).toBeVisible()
+  expect(asked).toEqual(['11/approve', '10/reject', '10/approve'])
+})
+
+test('a member who is no moderator has no buttons on trending hashtags', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signedIn(page)
+  await page.goto('/')
+  const trends = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('region', { name: 'Trending now' })
+  await expect(trends.getByText('#eunha')).toBeVisible()
+  await expect(trends.getByRole('button')).toHaveCount(0)
+})
+
 // A sidebar ad is labelled as a timeline's is, stays as the reader goes from
 // page to page, counted once, and can be hidden.
 test('a sidebar ad shows in the right sidebar, is counted once, and can be hidden', async ({ page }) => {
