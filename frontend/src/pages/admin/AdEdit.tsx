@@ -80,7 +80,7 @@ function initialParams(ad: AdminAd | null): AdParams {
   }
 }
 
-function AdForm({ initial }: { initial: AdminAd | null }) {
+function AdForm({ initial, onSaved }: { initial: AdminAd | null; onSaved: (ad: AdminAd) => void }) {
   const token = getToken() ?? ''
   const navigate = useNavigate()
   const [params, setParams] = useState<AdParams>(() => initialParams(initial))
@@ -139,7 +139,15 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
           ? t({ id: 'eunha.admin.ads.saved', defaultMessage: 'Ad saved.' })
           : t({ id: 'eunha.admin.ads.created', defaultMessage: 'Ad created.' }),
       )
-      navigate('/admin/ads')
+      if (!initial) {
+        navigate('/admin/ads')
+        return
+      }
+      // The form stays, for the next change. The picture is the ad's now, so
+      // saving again must not send or remove it again.
+      onSaved(saved)
+      setFile(null)
+      setDropImage(false)
     } catch (err) {
       toast.error(errorMessage(err))
     } finally {
@@ -183,6 +191,8 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
             <div className="space-y-1">
               <Label htmlFor="ad-image">{t({ id: 'eunha.admin.ads.image', defaultMessage: 'Picture' })}</Label>
               <Input
+                // Emptied once its file is the ad's picture.
+                key={initial?.image?.url}
                 id="ad-image"
                 type="file"
                 accept="image/jpeg,image/png,image/gif,image/webp"
@@ -403,7 +413,7 @@ export default function AdEdit() {
     >
       <AdminError error={error} />
       {id && !ad && !error && <RowsSkeleton />}
-      {(!id || ad) && <AdForm key={ad?.id ?? 'new'} initial={ad} />}
+      {(!id || ad) && <AdForm key={ad?.id ?? 'new'} initial={ad} onSaved={setAd} />}
     </AdminLayout>
   )
 }

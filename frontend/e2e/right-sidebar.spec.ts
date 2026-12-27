@@ -247,6 +247,53 @@ test('the ad form gives a new sidebar ad no daily limit', async ({ page }) => {
   await expect.poll(() => sent.at(-1)).toMatchObject({ placement: 'sidebar', daily_per_member: 6 })
 })
 
+// Saving an ad keeps its page open, and a picture is sent once however often
+// the ad is saved after it.
+test('saving an ad stays on its page', async ({ page }) => {
+  await signedIn(page)
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({ json: {
+      ...acct('1', 'alice', 'Alice'), source: { privacy: 'public' }, role: { id: '3', name: 'Owner', permissions: '1' },
+    } }))
+  let ad = {
+    id: '8', placement: 'sidebar', advertiser: 'Hanbit Coffee', domain: 'hanbitcoffee.kr', text: '20% off.',
+    link: { url: 'https://hanbitcoffee.kr/beans', title: 'Browse beans', description: '' }, image: null as unknown,
+    daily_per_member: null, hideable: true, in_timelines: true, timelines: [], language: null, signed_out: false,
+    starts_at: null, ends_at: null, max_impressions: null, paused: false, status: 'running',
+    totals: { shown: 0, clicked: 0, hidden: 0, reported: 0, shown_ever: 0 },
+  }
+  const asked: string[] = []
+  await page.route('**/api/eunha/v1/admin/ads/8', (r) => {
+    if (r.request().method() === 'PUT') {
+      asked.push('ad')
+      ad = { ...ad, text: r.request().postDataJSON().text }
+    }
+    return r.fulfill({ json: ad })
+  })
+  await page.route('**/api/eunha/v1/admin/ads/8/image', (r) => {
+    asked.push('image')
+    ad = { ...ad, image: { url: '/favicon.ico', blurhash: null, description: '' } }
+    return r.fulfill({ json: ad })
+  })
+  await page.goto('/admin/ads/8/edit')
+  const text = page.getByLabel('Text', { exact: true })
+  await text.fill('30% off.')
+  await page.locator('input[type=file]').setInputFiles({ name: 'beans.png', mimeType: 'image/png', buffer: Buffer.from('beans') })
+  const save = page.getByRole('button', { name: 'Save changes' })
+  await save.click()
+  await expect(page.getByText('Ad saved.').first()).toBeVisible()
+  await expect.poll(() => asked).toEqual(['ad', 'image'])
+  await expect(page).toHaveURL(/\/admin\/ads\/8\/edit$/)
+  await expect(text).toHaveValue('30% off.')
+  await expect(page.locator('input[type=file]')).toHaveValue('')
+
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect.poll(() => asked).toEqual(['ad', 'image', 'ad'])
+  await expect(save).toBeEnabled()
+  expect(asked).toEqual(['ad', 'image', 'ad'])
+})
+
 // Explore's box is the only one in a window too narrow for the sidebar, and
 // would be a second one beside it.
 test('explore has a search box where the sidebar is not shown', async ({ page }) => {
