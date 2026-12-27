@@ -901,6 +901,21 @@ html[data-site-background] [data-slot='dropdown-menu-content'].account-menu[data
   }
 }
 
+/* The phone's drawer while a finger has it (`useDrawerSwipe`): where the finger
+   puts it, and until then off the screen, with nothing of its own motion. */
+html[data-drawer-held] [data-slot='sidebar'][data-mobile='true'] {
+  opacity: 1;
+  transform: translateX(-100%);
+  transition: none;
+  translate: none;
+  will-change: transform;
+}
+
+html[data-drawer-held] [data-slot='sheet-overlay'] {
+  opacity: 0;
+  transition: none;
+}
+
 /* The accounts opening in the phone's drawer (`DrawerAccounts`), pushing the
    places down, and closing the way they opened. */
 .drawer-accounts {
@@ -1021,6 +1036,11 @@ html[data-site-background] [data-slot='dropdown-menu-content'].account-menu[data
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
+  }
+
+  /* Before the first is an app's drawer (`useDrawerSwipe`), not a bounce. */
+  html[data-host-navigation] .timeline-scroller[data-first] {
+    overscroll-behavior-x: none;
   }
 
   .timeline-place {

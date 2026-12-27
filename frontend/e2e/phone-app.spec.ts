@@ -221,6 +221,17 @@ test('an app starts a post, with words of its own', async ({ page }) => {
   await expect(box).toHaveValue('my own words')
 })
 
+// An iPhone raises its keyboard only for a focus given while the app's call is
+// being handled.
+test('the post an app starts has the focus by the time the app is answered', async ({ page }) => {
+  await openInApp(page)
+  const focused = await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('eunha:compose', { cancelable: true }))
+    return document.activeElement?.matches('.compose-panel textarea')
+  })
+  expect(focused).toBe(true)
+})
+
 test('starting a post closes the drawer first', async ({ page }) => {
   await openInApp(page)
   await page.getByRole('banner').getByRole('button').first().click()

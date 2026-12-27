@@ -59,6 +59,12 @@ pages that were tabs. The page runs to the foot of the web view and keeps clear
 of `safe-area-inset-bottom`, which is to include the app's bar where that lies
 over the web view. From 768 pixels the rail stays.
 
+A finger going right brings in the drawer, on the pages an app's tabs would open
+and wherever the web client has no page to go back to; one going left puts it
+back. From a timeline that has another before it, the finger goes to that one.
+A swipe from the side of the screen is the app's own for going back, and starts
+the drawer only where there is nothing to go back to.
+
 
 Starting a post
 ---------------
@@ -74,6 +80,11 @@ const event = new CustomEvent("eunha:compose", {
 window.dispatchEvent(event);
 event.defaultPrevented; // whether the web client took it
 ~~~~
+
+The box to write in has the focus by the time the event returns, which is when
+an iPhone raises its keyboard for it: the web view should have the app's focus
+first (`becomeFirstResponder`), and the page know it (`document.hasFocus()`). On
+Android the app shows the keyboard itself.
 
 A drawer or a picture open over the page closes first. A post already being
 written is kept, and the event changes nothing in it. Signed out, the event is

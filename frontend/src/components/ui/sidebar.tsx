@@ -5,6 +5,7 @@ import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import { cva, type VariantProps } from "class-variance-authority"
 
+import { isDrawerHeld } from "@/hooks/use-drawer-swipe"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { t } from "@/i18n.tsx"
 import { cn } from "@/lib/utils"
@@ -183,7 +184,13 @@ function Sidebar({
 
   if (isMobile) {
     return (
-      <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
+      <Sheet
+        open={openMobile}
+        // A finger that drags the drawer lets go over the page, which is no
+        // press there.
+        onOpenChange={(open) => (open || !isDrawerHeld()) && setOpenMobile(open)}
+        {...props}
+      >
         <SheetContent
           dir={dir}
           // Focus goes to the drawer itself, not to its first field as the

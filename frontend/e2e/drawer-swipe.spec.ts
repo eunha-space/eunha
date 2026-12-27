@@ -1,0 +1,192 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// In an app that draws the navigation, a finger going right brings in the
+// drawer where there is no page to go back to, as in X's app.
+
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+const bob = { id: '2', username: 'bob', acct: 'bob', display_name: 'Bob', avatar: '', url: 'https://example.com/@bob', emojis: [], fields: [] }
+const post = (id: string, text: string) => ({
+  id, uri: `https://example.com/s/${id}`, url: `https://example.com/@bob/${id}`, created_at: new Date().toISOString(),
+  account: bob, content: `<p>${text}</p>`, visibility: 'public', sensitive: false, spoiler_text: '',
+  media_attachments: [], mentions: [], tags: [], emojis: [], reblogs_count: 0, favourites_count: 0, replies_count: 0,
+  reblog: null, poll: null, card: null, language: 'en', favourited: false, bookmarked: false,
+})
+
+async function open(page: Page, { app = true, path = '/' } = {}) {
+  await page.addInitScript((app) => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+    if (app) window.eunhaHost = { drawsNavigation: true, onState: (state) => Object.assign(window, { told: state }) }
+  }, app)
+  await page.route('**/api/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: {
+    id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', avatar: '', avatar_static: '', source: { privacy: 'public' },
+  } }))
+  await page.route('**/api/v2/instance', (r) => r.fulfill({ json: {
+    domain: 'community.example', title: 'Community', registrations: { enabled: false },
+    configuration: { translation: { enabled: false }, timelines_access: { live_feeds: { local: 'public', remote: 'public' } } },
+  } }))
+  await page.route('**/api/v1/timelines/**', (r) =>
+    r.fulfill({ json: Array.from({ length: 20 }, (_, i) => post(String(100 - i), `post ${i}.`)) }))
+  await page.goto(path)
+  if (path === '/') await expect(page.getByText('post 0.')).toBeVisible()
+}
+
+// A finger put down and moved along, one step at a time, until it lets go.
+const finger = async (page: Page, x: number, y: number) => {
+  const touch = await page.context().newCDPSession(page)
+  let at = x
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd') =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: at, y }] })
+  await send('touchStart')
+  return {
+    to: async (next: number) => {
+      const step = Math.sign(next - at) * 10
+      while (at !== next) {
+        at = Math.abs(next - at) <= 10 ? next : at + step
+        await send('touchMove')
+      }
+    },
+    up: () => send('touchEnd'),
+    // Long enough at rest that letting go is no flick.
+    rest: () => page.waitForTimeout(150),
+  }
+}
+
+const drawer = (page: Page) => page.locator('[data-slot="sidebar"][data-mobile="true"]')
+/** How much of the drawer is on screen, 0 to 1. */
+const shown = (page: Page) => drawer(page).evaluate((el) => {
+  const { right, width } = el.getBoundingClientRect()
+  return Math.max(0, right) / width
+})
+const told = (page: Page) => page.evaluate(() => (window as unknown as { told: { drawer: boolean } }).told.drawer)
+const entries = (page: Page) => page.evaluate(() => history.length)
+
+test('the drawer follows a finger in, and stays once let go past the middle', async ({ page }) => {
+  await open(page)
+  const touch = await finger(page, 60, 500)
+  await touch.to(150)
+  await expect(drawer(page)).toBeAttached()
+  await touch.to(160)
+  const some = await shown(page)
+  expect(some).toBeGreaterThan(0.1)
+  expect(some).toBeLessThan(0.7)
+  await touch.to(280)
+  expect(await shown(page)).toBeGreaterThan(some)
+  // Not open yet, to the app or to Back.
+  expect(await told(page)).toBe(false)
+  await touch.rest()
+  await touch.up()
+  await expect.poll(() => shown(page)).toBe(1)
+  await expect.poll(() => told(page)).toBe(true)
+  await expect(drawer(page).getByRole('link', { name: 'Messages' })).toBeVisible()
+
+  // Back closes it, on the same page.
+  await page.goBack()
+  await expect(drawer(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/\/$/)
+})
+
+test('let go early the drawer goes back, and has left nothing behind', async ({ page }) => {
+  await open(page)
+  const before = await entries(page)
+  const touch = await finger(page, 100, 500)
+  await touch.to(180)
+  await expect(drawer(page)).toBeAttached()
+  await touch.rest()
+  await touch.up()
+  await expect(drawer(page)).toHaveCount(0)
+  expect(await entries(page)).toBe(before)
+  expect(await page.evaluate(() => document.documentElement.dataset.drawerHeld)).toBeUndefined()
+  // The page is still to be used, and the menu button opens the drawer as ever.
+  await page.getByRole('banner').getByRole('button').first().click()
+  await expect.poll(() => shown(page)).toBe(1)
+})
+
+test('let go, it only ever goes on the way it was let go', async ({ page }) => {
+  await open(page)
+  const touch = await finger(page, 60, 500)
+  await touch.to(260)
+  await expect(drawer(page)).toBeAttached()
+  await page.evaluate(() => {
+    const seen: number[] = []
+    Object.assign(window, { seen })
+    const look = () => {
+      const el = document.querySelector('[data-slot="sidebar"][data-mobile="true"]')
+      if (el) seen.push(el.getBoundingClientRect().right)
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  await touch.rest()
+  await touch.up()
+  await expect.poll(() => told(page)).toBe(true)
+  // Its own transition would take 200 ms.
+  await page.waitForTimeout(300)
+  const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen)
+  expect(seen.length).toBeGreaterThan(5)
+  expect(seen.some((right, i) => i > 0 && right < seen[i - 1] - 1)).toBe(false)
+})
+
+test('a flick opens it, and one the other way closes it', async ({ page }) => {
+  await open(page)
+  let touch = await finger(page, 100, 500)
+  await touch.to(180)
+  await touch.up()
+  await expect.poll(() => shown(page)).toBe(1)
+  await expect.poll(() => told(page)).toBe(true)
+  touch = await finger(page, 200, 500)
+  await touch.to(130)
+  await touch.up()
+  await expect(drawer(page)).toHaveCount(0)
+  await expect.poll(() => told(page)).toBe(false)
+  // And in again, after both.
+  touch = await finger(page, 10, 500)
+  await touch.to(250)
+  await touch.up()
+  await expect.poll(() => shown(page)).toBe(1)
+})
+
+test('it opens from a tab of the app, but where a page comes before, not', async ({ page }) => {
+  await open(page)
+  const go = (path: string) => page.evaluate((detail) => {
+    window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail }))
+  }, path)
+  await go('/bookmarks')
+  await expect(page).toHaveURL(/\/bookmarks$/)
+  let touch = await finger(page, 100, 500)
+  await touch.to(300)
+  await touch.up()
+  await expect(drawer(page)).toHaveCount(0)
+  await go('/messages')
+  await expect(page).toHaveURL(/\/messages$/)
+  touch = await finger(page, 100, 500)
+  await touch.to(300)
+  await touch.up()
+  await expect.poll(() => shown(page)).toBe(1)
+})
+
+test('from the second timeline a finger goes to the first, and only then to the drawer', async ({ page }) => {
+  await open(page, { path: '/local' })
+  await expect(page.getByText('post 0.')).toBeVisible()
+  const swipe = async () => {
+    const touch = await finger(page, 60, 500)
+    await touch.to(330)
+    await touch.up()
+  }
+  await swipe()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(drawer(page)).toHaveCount(0)
+  await expect(page.locator('.timeline-peek')).toHaveCount(0)
+  await swipe()
+  await expect.poll(() => shown(page)).toBe(1)
+})
+
+test('in a browser no swipe opens it', async ({ page }) => {
+  await open(page, { app: false })
+  const touch = await finger(page, 60, 500)
+  await touch.to(330)
+  await touch.up()
+  await expect(drawer(page)).toHaveCount(0)
+})

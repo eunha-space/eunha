@@ -15,6 +15,8 @@ const FIELD = 'input, textarea, select, [contenteditable]'
 // (a row of chips, a wide table) keeps the swipe.
 function scrollsSideways(element: Element | null) {
   for (let el = element; el && el !== document.body; el = el.parentElement) {
+    // The timelines' row on iPhone, which `from` has looked at.
+    if (el.classList.contains('timeline-scroller')) return false
     if (el.scrollWidth > el.clientWidth) {
       const overflow = getComputedStyle(el).overflowX
       if (overflow === 'auto' || overflow === 'scroll') return true
@@ -32,14 +34,31 @@ export interface Swipe {
   onCancel: () => void
 }
 
+export interface SwipeLimits {
+  /** Only a finger going this way: 1 is right, -1 left. */
+  way?: 1 | -1
+  /** Whether the swipe may start here; a drawer open over the page and a row
+      that scrolls sideways may then have a say of their own. */
+  from?: (touch: Touch, target: Element | null) => boolean
+}
+
+/** Not in a field, a row that scrolls sideways, or a selection of text. */
+const isFree = (target: Element | null) =>
+  !target?.closest(FIELD) && !scrollsSideways(target) && !window.getSelection()?.toString()
+
+/** Clear of the screen's sides, where the system's own swipes start. */
+export const isClearOfEdges = (touch: Touch) => touch.clientX > EDGE && touch.clientX < window.innerWidth - EDGE
+
 /**
  * While `enabled`, follows a finger that goes sideways, from wherever on the
  * page it starts. One that goes up or down first is the page's scroll and is
  * left alone, however it goes on. With `inside`, only one that starts there.
  */
-export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTMLElement | null>) {
+export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTMLElement | null>, limits?: SwipeLimits) {
   const latest = useRef(swipe)
   latest.current = swipe
+  const limit = useRef(limits)
+  limit.current = limits
   useEffect(() => {
     if (!enabled) return
     let start: { x: number; y: number } | null = null
@@ -59,13 +78,9 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
       const target = event.target instanceof Element ? event.target : null
       origin = null
       start =
-        touch.clientX > EDGE &&
-        touch.clientX < window.innerWidth - EDGE &&
-        !document.querySelector(OVERLAY) &&
-        !target?.closest(FIELD) &&
+        (limit.current?.from?.(touch, target) ?? (isClearOfEdges(touch) && !document.querySelector(OVERLAY))) &&
         (!inside || !!inside.current?.contains(target)) &&
-        !scrollsSideways(target) &&
-        !window.getSelection()?.toString()
+        isFree(target)
           ? { x: touch.clientX, y: touch.clientY }
           : null
     }
@@ -76,7 +91,7 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
         const dx = Math.abs(x - start.x)
         const dy = Math.abs(y - start.y)
         if (Math.max(dx, dy) < SLOP) return
-        if (dx <= dy) {
+        if (dx <= dy || Math.sign(x - start.x) === -(limit.current?.way ?? 0)) {
           start = null
           return
         }

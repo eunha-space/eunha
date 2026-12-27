@@ -175,7 +175,7 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, c
   return (
     <>
       <div ref={setOverlay} className="timeline-overlay contents" />
-      <div ref={scroller} className="timeline-scroller">
+      <div ref={scroller} className="timeline-scroller" data-first={current === 0 ? '' : undefined}>
         {paths.map((path) => {
           if (path === here) {
             return (

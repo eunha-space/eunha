@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import { toast } from 'sonner'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { X } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
@@ -230,8 +230,11 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
       event.preventDefault()
       const given = (event as CustomEvent<{ text?: unknown } | null>).detail?.text
       const options = typeof given === 'string' && given ? { text: given } : undefined
-      if (open && !closing) startNow.current(options)
-      else closeOverlays(() => startNow.current(options))
+      // At once, while the app's call is still being handled: an iPhone raises
+      // its keyboard only for a focus given then (`focusAt` in compose.tsx).
+      const startAtOnce = () => flushSync(() => startNow.current(options))
+      if (open && !closing) startAtOnce()
+      else closeOverlays(startAtOnce)
     }
     window.addEventListener('eunha:compose', onCompose)
     return () => window.removeEventListener('eunha:compose', onCompose)
