@@ -222,6 +222,14 @@ Creating a block for a domain that already has one, or one that is weaker
 than a block on a parent domain, fails with a 422. The response carries the
 existing block.
 
+The **Domain blocks** page says where each block came from: the moderation
+subscription, or the moderator who made it, by the audit log. A block from
+a subscription whose severity a moderator changed still names the subscription.
+A block the audit log does not know, such as one written straight to the
+database, has an unknown source. The page asks for this with
+`with_origins=true`, which adds `moderation_subscription` and `created_by` to
+`GET /api/v1/admin/domain_blocks`; without it the response is Mastodon's.
+
 `/api/v1/instance/domain_blocks` follows the `show_domain_blocks` and
 `show_domain_blocks_rationale` site settings, which live in Mastodon's
 `settings` table. Both default to `disabled`, so the list is a 404 until an

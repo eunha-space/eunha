@@ -305,6 +305,9 @@ export interface DomainBlock {
   private_comment: string | null
   public_comment: string | null
   obfuscate: boolean
+  /** In the list alone, `with_origins`: the subscription a block came from, or who made it. */
+  moderation_subscription?: { id: string; name: string | null } | null
+  created_by?: { id: string; username: string } | null
 }
 
 export interface DomainAllow {
@@ -546,7 +549,7 @@ export function transitionReport(token: string, id: string, transition: ReportTr
 export type DomainBlockParams = Partial<Omit<DomainBlock, 'id' | 'digest' | 'created_at'>>
 
 export function listDomainBlocks(token: string) {
-  return paginate<DomainBlock>(token, '/api/v1/admin/domain_blocks')
+  return paginate<DomainBlock>(token, '/api/v1/admin/domain_blocks', { with_origins: true })
 }
 
 export function createDomainBlock(token: string, params: DomainBlockParams) {

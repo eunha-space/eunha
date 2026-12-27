@@ -213,7 +213,7 @@ test('a moderator opens the report queue from the sections and works a report', 
   const sections = page.getByRole('navigation', { name: 'Administration sections' })
   await expect(sections.getByRole('link', { name: 'Reports' })).toBeVisible()
   await expect(sections.getByRole('link', { name: 'Dashboard' })).toHaveCount(0)
-  await expect(page.getByText('Selling things in replies')).toBeVisible()
+  await expect(page.getByText('Selling things in replies').filter({ visible: true })).toBeVisible()
 
   await page.getByRole('link', { name: /#7/ }).click()
   await expect(page).toHaveURL(/\/admin\/reports\/7$/)
@@ -276,17 +276,17 @@ test('the account list distinguishes deleted, suspended, remote and pending acco
     adminAccount('13', 'deleting', { account: { ...account('13', 'deleting'), suspended: true } }),
   ] }))
   await page.goto('/admin/accounts')
-  const row = (id: string) => page.locator(`a[href="/admin/accounts/${id}"]`).locator('../..')
-  await expect(row('9').getByText('Deleted', { exact: true })).toBeVisible()
+  const row = (id: string) => page.getByRole('row').filter({ has: page.locator(`a[href="/admin/accounts/${id}"]`) })
+  await expect(row('9').getByRole('cell', { name: 'Deleted', exact: true })).toBeVisible()
   await expect(row('9').getByText('Pending', { exact: true })).toHaveCount(0)
   await expect(row('9').getByText('Unconfirmed', { exact: true })).toHaveCount(0)
   await expect(row('9')).toHaveClass(/opacity-60/)
-  await expect(row('10').getByText('Suspended', { exact: true })).toBeVisible()
+  await expect(row('10').getByRole('cell', { name: 'Suspended', exact: true })).toBeVisible()
   await expect(row('10').getByText('Deleted', { exact: true })).toHaveCount(0)
   await expect(row('11').getByText('Deleted', { exact: true })).toHaveCount(0)
-  await expect(row('12').getByText('Pending', { exact: true })).toBeVisible()
-  await expect(row('12').getByText('Unconfirmed', { exact: true })).toBeVisible()
-  await expect(row('13').getByText('Deleted', { exact: true })).toBeVisible()
+  await expect(row('12').getByRole('cell', { name: 'Pending Unconfirmed', exact: true })).toBeVisible()
+  expect((await row('11').boundingBox())!.height).toBeLessThan(40)
+  await expect(row('13').getByRole('cell', { name: 'Deleted', exact: true })).toBeVisible()
 })
 
 test('the account filters reach the v2 admin account list', async ({ page }) => {
@@ -317,7 +317,7 @@ test('a domain block that already exists is offered for editing', async ({ page 
     public_comment: null,
     obfuscate: false,
   }
-  await page.route('**/api/v1/admin/domain_blocks', (r) =>
+  await page.route(/\/api\/v1\/admin\/domain_blocks(\?|$)/, (r) =>
     r.request().method() === 'POST'
       ? r.fulfill({
           status: 422,
@@ -349,10 +349,11 @@ test('domain blocks are listed one line each, with their comments', async ({ pag
     obfuscate: false, ...rest,
   })
   const blocks = [
-    block('1', 'bad.example'),
-    block('2', 'loud.example', { severity: 'silence', reject_media: true, public_comment: 'Spam', private_comment: 'Ask again in May' }),
+    block('1', 'bad.example', { moderation_subscription: { id: '4', name: 'IFTAS DNI' } }),
+    block('2', 'loud.example', { severity: 'silence', reject_media: true, public_comment: 'Spam', private_comment: 'Ask again in May', created_by: { id: '1', username: 'alice' } }),
+    block('3', 'old.example', { moderation_subscription: null, created_by: null }),
   ]
-  await page.route('**/api/v1/admin/domain_blocks', (r) => r.fulfill({ json: blocks }))
+  await page.route('**/api/v1/admin/domain_blocks?with_origins=true', (r) => r.fulfill({ json: blocks }))
   let deleted = false
   await page.route('**/api/v1/admin/domain_blocks/1', async (r) => {
     deleted = r.request().method() === 'DELETE'
@@ -363,18 +364,36 @@ test('domain blocks are listed one line each, with their comments', async ({ pag
   const bad = page.getByRole('row').filter({ hasText: 'bad.example' })
   const loud = page.getByRole('row').filter({ hasText: 'loud.example' })
   await expect(loud.getByRole('cell', { name: 'Limit No media' })).toBeVisible()
-  await expect(loud.getByRole('cell', { name: 'Spam Ask again in May', exact: true })).toBeVisible()
+  await expect(loud.getByText('Ask again in May')).toBeVisible()
+  await expect(bad.getByRole('link', { name: 'IFTAS DNI' })).toHaveAttribute('href', '/admin/moderation_subscriptions/4')
+  await expect(loud.getByRole('link', { name: '@alice' })).toHaveAttribute('href', '/admin/accounts/1')
+  await expect(page.getByRole('row').filter({ hasText: 'old.example' }).getByRole('cell', { name: 'Unknown', exact: true })).toBeVisible()
   expect((await bad.boundingBox())!.height).toBeLessThan(40)
 
-  // A phone has no room for the comments' column, so they go under the domain.
+  // A phone has room for one column, so the rest goes under the domain.
   await page.setViewportSize({ width: 375, height: 800 })
-  await expect(loud.getByText('Ask again in May').filter({ visible: true })).toHaveCount(1)
+  await expect(loud.getByRole('link', { name: '@alice' })).toBeVisible()
   await expect(bad.getByRole('button', { name: 'Unblock' })).toBeInViewport({ ratio: 1 })
 
   await bad.getByRole('button', { name: 'Unblock' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Unblock' }).click()
   await expect(bad).toHaveCount(0)
   expect(deleted).toBe(true)
+})
+
+test('reports are listed in a line, linking to the report and to who it is about', async ({ page }) => {
+  await signIn(page, MANAGE_REPORTS)
+  await page.route('**/api/v1/admin/reports?**', (r) => r.fulfill({ json: [report] }))
+  await page.route('**/api/v1/admin/reports', (r) => r.fulfill({ json: [report] }))
+  await page.goto('/admin/reports')
+  const row = page.getByRole('row').filter({ hasText: 'spammer' })
+  await expect(row.getByRole('cell', { name: 'Selling things in replies', exact: true })).toBeVisible()
+  await expect(row.getByRole('cell', { name: '@carol', exact: true })).toBeVisible()
+  expect((await row.boundingBox())!.height).toBeLessThan(40)
+  await expect(row.getByRole('link', { name: /@spammer$/ }).first()).toHaveAttribute('href', '/admin/accounts/3')
+  // Anywhere else in the row opens the report.
+  await row.click()
+  await expect(page).toHaveURL(/\/admin\/reports\/7$/)
 })
 
 test('a report notification links to the report', async ({ page }) => {

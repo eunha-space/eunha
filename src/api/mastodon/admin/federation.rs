@@ -6,6 +6,8 @@
 //! Mastodon: app/serializers/rest/admin/domain_allow_serializer.rb
 //! Mastodon: app/serializers/rest/admin/existing_domain_block_error_serializer.rb
 
+use std::collections::HashMap;
+
 use axum::{
     extract::{Extension, Path},
     http::{HeaderMap, StatusCode, Uri},
@@ -14,13 +16,17 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::super::extractors::{FlexBool, Params};
+use super::super::extractors::{FlexBool, FlexId, Params};
+use super::moderation_subscriptions::SubscriptionRef;
 use super::{perm, require_permission, sha256_hex, PageParams};
 use crate::{
     db::models::domain_severity,
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
-    moderation::action_log::{self, Target},
+    moderation::{
+        action_log::{self, Target},
+        lists::REPRESENTATIVE_ID,
+    },
     state::AppState,
 };
 
@@ -80,6 +86,65 @@ impl From<BlockRow> for AdminDomainBlock {
     }
 }
 
+/// A block in the list `with_origins`, with where it came from (`domain-block-origins`).
+#[derive(Debug, Serialize)]
+struct ListedDomainBlock {
+    #[serde(flatten)]
+    block: AdminDomainBlock,
+    /// The moderation subscription it came from.
+    moderation_subscription: Option<SubscriptionRef>,
+    /// The moderator who made it.
+    created_by: Option<BlockCreator>,
+}
+
+#[derive(Debug, Serialize)]
+struct BlockCreator {
+    id: String,
+    username: String,
+}
+
+type BlockOrigin = (Option<SubscriptionRef>, Option<BlockCreator>);
+
+/// Where each block came from: the subscription it belongs to, or else what
+/// the audit log says of its making, which still names the subscription once
+/// a moderator has changed the severity. Neither for a block nobody logged.
+async fn block_origins(state: &AppState, ids: Vec<i64>) -> AppResult<HashMap<i64, BlockOrigin>> {
+    Ok(sqlx::query!(
+        r#"SELECT b.id AS "id!", s.id AS "subscription_id?", s.name AS subscription_name,
+                  a.id AS "account_id?", a.username AS "username?"
+           FROM domain_blocks b
+           LEFT JOIN LATERAL (
+             SELECT account_id, moderation_subscription_id FROM admin_action_logs
+             WHERE target_type = 'DomainBlock' AND target_id = b.id AND action = 'create'
+             ORDER BY id DESC LIMIT 1
+           ) l ON TRUE
+           LEFT JOIN moderation_subscriptions s
+             ON s.id = COALESCE(b.moderation_subscription_id, l.moderation_subscription_id)
+           LEFT JOIN accounts a ON a.id = l.account_id AND a.id <> $2
+           WHERE b.id = ANY($1)"#,
+        &ids,
+        REPRESENTATIVE_ID,
+    )
+    .fetch_all(&state.db)
+    .await?
+    .into_iter()
+    .map(|r| {
+        let subscription = r.subscription_id.map(|id| SubscriptionRef {
+            id: id.to_string(),
+            name: r.subscription_name,
+        });
+        let creator = r
+            .account_id
+            .zip(r.username)
+            .map(|(id, username)| BlockCreator {
+                id: id.to_string(),
+                username,
+            });
+        (r.id, (subscription, creator))
+    })
+    .collect())
+}
+
 async fn find_block(state: &AppState, id: i64) -> AppResult<BlockRow> {
     sqlx::query_as!(
         BlockRow,
@@ -117,15 +182,31 @@ fn with_links<'a, T: Serialize>(
 
 // ── GET /api/v1/admin/domain_blocks ──────────────────────────────────────
 
+#[derive(Debug, Deserialize)]
+pub struct DomainBlockListParams {
+    pub limit: Option<FlexId>,
+    pub max_id: Option<FlexId>,
+    pub since_id: Option<FlexId>,
+    pub min_id: Option<FlexId>,
+    /// Eunha's own: say where each block came from as well.
+    pub with_origins: Option<FlexBool>,
+}
+
 pub async fn list_domain_blocks(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
     uri: Uri,
     req_headers: HeaderMap,
-    Params(page): Params<PageParams>,
+    Params(params): Params<DomainBlockListParams>,
 ) -> AppResult<Response> {
     auth.require_scope("admin:read:domain_blocks")?;
     require_permission(&state, auth.account_id, perm::MANAGE_FEDERATION).await?;
+    let page = PageParams {
+        limit: params.limit,
+        max_id: params.max_id,
+        since_id: params.since_id,
+        min_id: params.min_id,
+    };
     let min_id = page.min_id.map(|i| i.0);
     let mut rows = sqlx::query_as!(
         BlockRow,
@@ -147,7 +228,25 @@ pub async fn list_domain_blocks(
     if min_id.is_some() {
         rows.reverse();
     }
-    let items: Vec<(i64, AdminDomainBlock)> = rows.into_iter().map(|r| (r.id, r.into())).collect();
+    if !params.with_origins.is_some_and(|b| b.0) {
+        let items: Vec<(i64, AdminDomainBlock)> =
+            rows.into_iter().map(|r| (r.id, r.into())).collect();
+        return Ok(with_links(&req_headers, &uri, &items).into_response());
+    }
+    let mut origins = block_origins(&state, rows.iter().map(|r| r.id).collect()).await?;
+    let items: Vec<(i64, ListedDomainBlock)> = rows
+        .into_iter()
+        .map(|r| {
+            let id = r.id;
+            let (moderation_subscription, created_by) = origins.remove(&id).unwrap_or_default();
+            let block = ListedDomainBlock {
+                moderation_subscription,
+                created_by,
+                block: AdminDomainBlock::from(r),
+            };
+            (id, block)
+        })
+        .collect();
     Ok(with_links(&req_headers, &uri, &items).into_response())
 }
 

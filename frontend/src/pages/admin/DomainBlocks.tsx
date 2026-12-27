@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import {
@@ -10,12 +11,12 @@ import {
   type DomainBlock,
   type DomainBlockSeverity,
 } from '../../admin-api.ts'
-import { getToken } from '../../auth.ts'
+import { getActiveAccountId, getSavedAccounts, getToken } from '../../auth.ts'
 import { useInfinitePaginator } from '../../hooks/use-infinite-paginator.ts'
-import { cn, errorMessage } from '@/lib/utils.ts'
+import { errorMessage } from '@/lib/utils.ts'
 import { AdminError, AdminLayout, useLimitedFederation } from '@/components/admin/admin-layout.tsx'
 import { ChoiceSelect, ConfirmButton, LimitedFederationNote } from '@/components/admin/admin-common.tsx'
-import { AdminActionsCell, AdminCell, AdminDateCell, AdminNameCell, AdminTable } from '@/components/admin/admin-table.tsx'
+import { AdminActionsCell, AdminCell, AdminDateCell, AdminTable } from '@/components/admin/admin-table.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -261,11 +262,22 @@ function BlockBadges({ block: b }: { block: DomainBlock }) {
   )
 }
 
+/** Where a block came from: a moderation subscription, or the moderator who made it. */
+function BlockSource({ block: b }: { block: DomainBlock }) {
+  const { moderation_subscription: list, created_by: creator } = b
+  if (list) {
+    const name = list.name || t({ id: 'eunha.admin.domain_blocks.a_subscription', defaultMessage: 'A moderation subscription' })
+    return <Link to={`/admin/moderation_subscriptions/${list.id}`} title={name} className="block max-w-44 truncate @2xl:max-w-52">{name}</Link>
+  }
+  if (creator) return <Link to={`/admin/accounts/${creator.id}`}>@{creator.username}</Link>
+  return <span>{t({ id: 'eunha.admin.domain_blocks.unknown_source', defaultMessage: 'Unknown' })}</span>
+}
+
 /** A block's comments, what everyone may read and then, in italics, the moderators' own. */
-function Comments({ block, className }: { block: DomainBlock; className?: string }) {
+function Comments({ block }: { block: DomainBlock }) {
   if (!block.public_comment && !block.private_comment) return null
   return (
-    <div className={cn('text-xs wrap-anywhere', className)}>
+    <div className="text-xs wrap-anywhere">
       {block.public_comment && <p className="text-foreground">{block.public_comment}</p>}
       {block.private_comment && <p className="text-muted-foreground italic">{block.private_comment}</p>}
     </div>
@@ -281,11 +293,14 @@ export default function DomainBlocks() {
   )
   const [dialog, setDialog] = useState<{ editing: DomainBlock | null } | null>(null)
 
+  // Who makes a block here, which the answer to making one does not say.
+  const me = getSavedAccounts().find((a) => a.account.id === getActiveAccountId())?.account
+
   const saved = (block: DomainBlock, created: boolean) => {
     feed.mutate((items) =>
       items.some((b) => b.id === block.id)
-        ? items.map((b) => (b.id === block.id ? block : b))
-        : [block, ...items],
+        ? items.map((b) => (b.id === block.id ? { ...b, ...block } : b))
+        : [{ ...block, created_by: me && { id: me.id, username: me.acct } }, ...items],
     )
     toast.success(created ? t({ id: 'eunha.admin.domain_blocks.blocked', defaultMessage: 'Blocked {domain}.' }, { domain: block.domain }) : t({ id: 'eunha.admin.domain_blocks.updated', defaultMessage: 'Updated {domain}.' }, { domain: block.domain }))
   }
@@ -314,29 +329,27 @@ export default function DomainBlocks() {
           columns={[
             { label: t({ id: 'mastodon.admin.domain_blocks.domain', defaultMessage: 'Domain' }) },
             { label: t({ id: 'mastodon.simple_form.labels.defaults.severity', defaultMessage: 'Severity' }), className: 'hidden @2xl:table-cell' },
-            { label: t({ id: 'mastodon.simple_form.labels.ip_block.comment', defaultMessage: 'Comment' }), className: 'hidden @2xl:table-cell' },
+            { label: t({ id: 'eunha.admin.domain_blocks.source', defaultMessage: 'Source' }), className: 'hidden @2xl:table-cell' },
             { label: t({ id: 'eunha.admin.table.added', defaultMessage: 'Added' }), className: 'hidden @3xl:table-cell' },
           ]}
         >
           {feed.items.map((b) => (
             <TableRow key={b.id}>
-              <AdminNameCell
-                below={
-                  <>
-                    <BlockBadges block={b} />
-                    <Comments block={b} className="w-full" />
-                  </>
-                }
-              >
-                {b.domain}
-              </AdminNameCell>
+              <AdminCell className="w-full min-w-36 whitespace-normal">
+                <div className="font-medium wrap-anywhere">{b.domain}</div>
+                <div className="text-muted-foreground flex flex-wrap items-center gap-1 text-xs @2xl:hidden">
+                  <BlockBadges block={b} />
+                  <BlockSource block={b} />
+                </div>
+                <Comments block={b} />
+              </AdminCell>
               <AdminCell className="hidden @2xl:table-cell">
                 <span className="flex w-max max-w-40 flex-wrap gap-1">
                   <BlockBadges block={b} />
                 </span>
               </AdminCell>
-              <AdminCell className="hidden w-full min-w-36 whitespace-normal @2xl:table-cell">
-                <Comments block={b} />
+              <AdminCell className="text-muted-foreground hidden text-xs @2xl:table-cell">
+                <BlockSource block={b} />
               </AdminCell>
               <AdminDateCell value={b.created_at} />
               <AdminActionsCell>

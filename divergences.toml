@@ -2224,6 +2224,24 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "domain-block-origins"
+kind = "addition"
+summary = "The list of domain blocks says where each came from"
+mastodon = """
+Which subscription a block came from is only on the page of its domain, and \
+who made one only in the audit log."""
+eunha = """
+`GET /api/v1/admin/domain_blocks?with_origins=true` adds \
+`moderation_subscription` and `created_by`, which the web client's list shows \
+as its source. Without the parameter the answer is Mastodon's."""
+why = """
+A moderator with list subscriptions has to tell the blocks somebody decided on \
+from the ones a list brought in."""
+evidence = "tests/integration/c2s/moderation_lists.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "moderation-lists-apply-all"
 kind = "addition"
 summary = "Applies the waiting moderation suggestions together"

@@ -1,20 +1,24 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
-import { listAccounts, type AccountFilters, type AdminAccount } from '../../admin-api.ts'
+import { listAccounts, publicAccount, type AccountFilters, type AdminAccount } from '../../admin-api.ts'
 import { getToken } from '../../auth.ts'
 import { useInfinitePaginator } from '../../hooks/use-infinite-paginator.ts'
 import { AdminError, AdminLayout } from '@/components/admin/admin-layout.tsx'
 import {
   AccountStateBadges,
-  AdminAccountLink,
+  AdminAvatar,
   ChoiceSelect,
 } from '@/components/admin/admin-common.tsx'
+import { AdminCell, AdminTable } from '@/components/admin/admin-table.tsx'
+import { Handle } from '@/components/handle.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
-import { AccountListSkeleton } from '@/components/skeletons.tsx'
+import { TableRow } from '@/components/ui/table.tsx'
+import { cn } from '@/lib/utils.ts'
+import { TableSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
 
@@ -39,40 +43,52 @@ const TEXT_FILTERS: { key: keyof AccountFilters; label: string; remoteOnly?: boo
   { key: 'ip', label: 'IP' },
 ]
 
-function AccountRowItem({ account }: { account: AdminAccount }) {
+/** An account in a line: `contact` when the table has anyone's email and IP to show. */
+function AccountTableRow({ account, contact }: { account: AdminAccount; contact: boolean }) {
+  const pub = publicAccount(account)
+  const joined = <RelativeTime value={account.created_at} />
   return (
-    <div className={`hover:bg-muted/40 flex flex-wrap items-center gap-2 rounded-lg border p-2 ${
+    <TableRow className={cn((
         account.suspended || account.account.suspended ||
         (account.domain === null && (account.approved === null || account.confirmed === false))
-          ? 'opacity-60' : ''
-      }`}>
-      <div className="min-w-0 flex-1">
-        <AdminAccountLink account={account} />
-      </div>
-      <AccountStateBadges account={account} />
-      <div className="text-muted-foreground w-full text-xs sm:w-auto sm:text-right">
-        {account.domain === null ? (
-          <>
-            {account.email && <span className="block truncate">{account.email}</span>}
-            {account.ip && <span className="block">{account.ip}</span>}
-          </>
-        ) : (
-          <span className="block">{account.domain}</span>
+      ) && 'opacity-60')}>
+      <AdminCell className="w-full whitespace-normal">
+        <Link to={`/admin/accounts/${pub.id}`} className="flex min-w-0 items-center gap-2 no-underline hover:underline">
+          <AdminAvatar account={pub} className="size-6" />
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            <span className="line-clamp-1 font-medium break-all">{pub.display_name || pub.username}</span>
+            <Handle acct={pub.acct} className="text-muted-foreground text-xs" />
+          </span>
+        </Link>
+        <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 pl-8 text-xs wrap-anywhere @2xl:hidden">
+          <AccountStateBadges account={account} />
+          {account.email && <span>{account.email}</span>}
+          {account.ip && <span>{account.ip}</span>}
+          <span>
+            <FormattedMessage id='eunha.admin.accounts.joined' defaultMessage='Joined {when}' values={{ when: joined }} />
+          </span>
+        </div>
+        {account.domain === null && account.approved === false && account.invite_request && (
+          <p className="text-muted-foreground pl-8 text-xs wrap-anywhere italic">
+            “{account.invite_request}”
+          </p>
         )}
-        <span className="block">
-          <FormattedMessage
-            id='eunha.admin.accounts.joined'
-            defaultMessage='Joined {when}'
-            values={{ when: <RelativeTime value={account.created_at} /> }}
-          />
-        </span>
-      </div>
-      {account.domain === null && account.approved === false && account.invite_request && (
-        <p className="text-muted-foreground w-full text-sm italic">
-          “{account.invite_request}”
-        </p>
+      </AdminCell>
+      <AdminCell className="hidden @2xl:table-cell">
+        <AccountStateBadges account={account} />
+      </AdminCell>
+      {contact && (
+        <AdminCell className="text-muted-foreground hidden text-xs @2xl:table-cell">
+          <span className="block max-w-44 truncate" title={account.email ?? undefined}>{account.email}</span>
+        </AdminCell>
       )}
-    </div>
+      {contact && (
+        <AdminCell className="text-muted-foreground hidden text-xs tabular-nums @2xl:table-cell">
+          <span className="block max-w-28 truncate" title={account.ip ?? undefined}>{account.ip}</span>
+        </AdminCell>
+      )}
+      <AdminCell className="text-muted-foreground hidden text-xs @2xl:table-cell">{joined}</AdminCell>
+    </TableRow>
   )
 }
 
@@ -108,6 +124,9 @@ export default function Accounts() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [token, key],
   )
+
+  // Only this server's own accounts have an email address and an IP.
+  const contact = !!feed.items?.some((a) => a.email || a.ip)
 
   const set = (name: string, value: string) => {
     const next = new URLSearchParams(params)
@@ -163,11 +182,24 @@ export default function Accounts() {
       </div>
       <AdminError error={feed.error} />
       {feed.items === null && !feed.error && (
-        <AccountListSkeleton />
+        <TableSkeleton rows={10} columns={4} />
       )}
-      <div className="space-y-2">
-        {feed.items?.map((a) => <AccountRowItem key={a.id} account={a} />)}
-      </div>
+      {!!feed.items?.length && (
+        <AdminTable
+          actions={false}
+          columns={[
+            { label: t({ id: 'mastodon.admin.email_subscriptions.accounts.account', defaultMessage: 'Account' }) },
+            { label: t({ id: 'mastodon.admin.email_subscriptions.accounts.status', defaultMessage: 'Status' }), className: 'hidden @2xl:table-cell' },
+            ...(contact ? [
+              { label: t({ id: 'email_subscriptions.email', defaultMessage: 'Email' }), className: 'hidden @2xl:table-cell' },
+              { label: t({ id: 'mastodon.admin.accounts.ip', defaultMessage: 'IP' }), className: 'hidden @2xl:table-cell' },
+            ] : []),
+            { label: t({ id: 'mastodon.admin.accounts.joined', defaultMessage: 'Joined' }), className: 'hidden @2xl:table-cell' },
+          ]}
+        >
+          {feed.items.map((a) => <AccountTableRow key={a.id} account={a} contact={contact} />)}
+        </AdminTable>
+      )}
       {feed.items?.length === 0 && (
         <p className="text-muted-foreground text-sm">{t({ id: 'eunha.admin.accounts.no_accounts_match', defaultMessage: 'No accounts match.' })}</p>
       )}

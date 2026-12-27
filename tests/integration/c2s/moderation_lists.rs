@@ -483,6 +483,89 @@ async fn suggestions_are_applied_together_but_for_those_to_decide_on() {
     assert_eq!(left, ["both.example", "harder.example", "unseen.example"]);
 }
 
+/// The admin client's list says which list or moderator each block came from;
+/// Mastodon's own answer stays as it is (`domain-block-origins`).
+#[tokio::test]
+async fn the_block_list_says_where_each_block_came_from() {
+    let ctx = context("mod_lists_origins").await;
+    let (url, _body) = list_server("#domain,#severity\nlisted.example,limit\n").await;
+    let subscription = subscribe(
+        &ctx,
+        &url,
+        json!({"apply_conditions": "always", "name": "Some list"}),
+    )
+    .await;
+    lists::run_scheduled(&ctx.state).await.unwrap();
+    ctx.api
+        .post_json(
+            "/api/v1/admin/domain_blocks",
+            Some(&ctx.alice_token),
+            &json!({"domain": "manual.example", "severity": "silence"}),
+        )
+        .await;
+    sqlx::query(
+        "INSERT INTO domain_blocks (domain, severity, created_at, updated_at)
+         VALUES ('unlogged.example', 0, now(), now())",
+    )
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+
+    let list = async |query: &str| -> Vec<Value> {
+        ctx.api
+            .get(
+                &format!("/api/v1/admin/domain_blocks{query}"),
+                Some(&ctx.alice_token),
+            )
+            .await
+            .json()
+            .await
+            .unwrap()
+    };
+    let of = |blocks: &[Value], domain: &str| {
+        blocks
+            .iter()
+            .find(|b| b["domain"] == domain)
+            .unwrap()
+            .clone()
+    };
+    let blocks = list("?with_origins=true").await;
+    let listed = of(&blocks, "listed.example");
+    assert_eq!(
+        listed["moderation_subscription"],
+        json!({"id": subscription, "name": "Some list"})
+    );
+    // The subscription made it by itself, not a moderator.
+    assert_eq!(listed["created_by"], Value::Null);
+    let manual = of(&blocks, "manual.example");
+    assert_eq!(manual["moderation_subscription"], Value::Null);
+    assert_eq!(manual["created_by"]["id"], ctx.alice_id.as_str());
+    let unlogged = of(&blocks, "unlogged.example");
+    assert_eq!(unlogged["moderation_subscription"], Value::Null);
+    assert_eq!(unlogged["created_by"], Value::Null);
+
+    // A moderator's change of severity takes the block from the subscription,
+    // but it still came from there.
+    let id = listed["id"].as_str().unwrap();
+    ctx.api
+        .patch_json(
+            &format!("/api/v1/admin/domain_blocks/{id}"),
+            Some(&ctx.alice_token),
+            &json!({"severity": "noop"}),
+        )
+        .await;
+    assert_eq!(block_of(&ctx, "listed.example").await, Some((2, None)));
+    let blocks = list("?with_origins=true").await;
+    assert_eq!(
+        of(&blocks, "listed.example")["moderation_subscription"]["id"],
+        subscription.as_str()
+    );
+
+    let plain = of(&list("").await, "manual.example");
+    assert!(plain.get("created_by").is_none());
+    assert!(plain.get("moderation_subscription").is_none());
+}
+
 #[tokio::test]
 async fn a_manual_retraction_is_suggested_and_a_downgrade_confirmed() {
     let ctx = context("mod_lists_retract").await;

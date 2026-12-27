@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id AS \"id!\", s.id AS \"subscription_id?\", s.name AS subscription_name,\n                  a.id AS \"account_id?\", a.username AS \"username?\"\n           FROM domain_blocks b\n           LEFT JOIN LATERAL (\n             SELECT account_id, moderation_subscription_id FROM admin_action_logs\n             WHERE target_type = 'DomainBlock' AND target_id = b.id AND action = 'create'\n             ORDER BY id DESC LIMIT 1\n           ) l ON TRUE\n           LEFT JOIN moderation_subscriptions s\n             ON s.id = COALESCE(b.moderation_subscription_id, l.moderation_subscription_id)\n           LEFT JOIN accounts a ON a.id = l.account_id AND a.id <> $2\n           WHERE b.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "domain_blocks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "subscription_id?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "moderation_subscriptions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "subscription_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "moderation_subscriptions",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "account_id?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "accounts",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "username?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "accounts",
+            "name": "username"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "6407efe340342cfdab303f7215df546f26a92a554bc51cf1755c2a8fa383f27d"
+}
