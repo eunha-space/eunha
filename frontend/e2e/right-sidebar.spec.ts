@@ -171,6 +171,8 @@ test('a sidebar ad shows in the right sidebar, is counted once, and can be hidde
   await expect(ad.getByText('Ad', { exact: true })).toBeVisible()
   await expect(ad.getByRole('link', { name: /Browse beans/ })).toHaveAttribute('rel', /sponsored/)
   await expect.poll(() => counted).toBe(1)
+  // After every other card.
+  expect(await sidebar.locator('section, article').last().getAttribute('aria-label')).toBe('Ad: Hanbit Coffee')
 
   // Another page draws another sidebar, with the same ad.
   await page.locator('aside.sidebar-frame').getByRole('link', { name: 'Explore' }).click()

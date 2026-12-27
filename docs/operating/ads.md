@@ -25,11 +25,12 @@ picture above the site's address and the link's title. A title that only
 repeats the advertiser is left out. It has no replies, reposts or likes. Its
 menu says why it is shown, hides it, and reports it to the staff.
 
-A sidebar ad is shorter, between what is trending and who to follow: the **Ad**
-label and the advertiser on one line, then the picture, the link's title, the
-text and the site's address as one link. A title that only repeats the
-advertiser is left out here too, and an ad kept to the sidebar needs none. That
-the staff placed it is said in its menu, under **Why am I seeing this ad?**
+A sidebar ad is shorter, at the bottom of the sidebar, under what is trending
+and who to follow: the **Ad** label and the advertiser on one line, then the
+picture, the link's title, the text and the site's address as one link. A title
+that only repeats the advertiser is left out here too, and an ad kept to the
+sidebar needs none. That the staff placed it is said in its menu, under **Why
+am I seeing this ad?**
 
 A hidden ad leaves a line in its place with **Undo**, and is not shown to that
 member again on any device. A visitor who is not signed in can hide an ad too,

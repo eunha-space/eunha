@@ -1,7 +1,8 @@
 // The right sidebar on wide screens: a search box for members, what is
-// trending here, a sidebar ad where the staff placed one, and people to
-// follow. A moderator allows and disallows trending hashtags here. The feeds are the rail's, which lists
-// them at every size; see `.right-sidebar` in styles.css.
+// trending here, people to follow, and last a sidebar ad where the staff
+// placed one. A moderator allows and disallows trending hashtags here. The
+// feeds are the rail's, which lists them at every size; see `.right-sidebar`
+// in styles.css.
 // Its display is the stylesheet's alone: a `flex` utility here would outrank
 // the rule that hides it in the advanced layout.
 import { useEffect, useState, type ReactNode } from 'react'
@@ -246,8 +247,6 @@ export function RightSidebar({ token }: { token: string | null }) {
         </section>
       )}
 
-      {ad && <AdSlot key={ad.ad.id} placement="sidebar" placed={ad} token={token} className={cn(card, 'shrink-0')} />}
-
       {token && data.suggestions.length > 0 && (
         <section aria-labelledby="right-sidebar-follow" className={cn(card, 'flex flex-col gap-1 p-2')}>
           <h2 id="right-sidebar-follow" className={cn(heading, 'pt-1')}>
@@ -280,6 +279,9 @@ export function RightSidebar({ token }: { token: string | null }) {
           </Link>
         </section>
       )}
+
+      {/* Under everything the reader came for. */}
+      {ad && <AdSlot key={ad.ad.id} placement="sidebar" placed={ad} token={token} className={cn(card, 'shrink-0')} />}
     </aside>
   )
 }
