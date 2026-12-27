@@ -5,6 +5,7 @@
 pub mod account_reach_filter;
 pub mod accounts;
 pub mod activity_tracker;
+pub mod ad_reports;
 pub mod admin_digest;
 pub mod ads;
 pub mod announcements;

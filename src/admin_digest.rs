@@ -62,6 +62,14 @@ pub enum Alert {
         reporter_domain: Option<String>,
         target: String,
     },
+    /// A member's report of an ad (`crate::ad_reports`), which only a local
+    /// member can make.
+    AdReport {
+        reporter: String,
+        advertiser: String,
+        category: String,
+        comment: String,
+    },
     /// `AdminMailer#new_appeal`. `action` is the strike's
     /// `AccountWarning#action` key.
     Appeal {
@@ -227,6 +235,16 @@ async fn send_now(state: &AppState, to: &str, alert: &Alert) {
                     reporter_domain.as_deref(),
                     target,
                 )
+                .await
+        }
+        Alert::AdReport {
+            reporter,
+            advertiser,
+            category,
+            comment,
+        } => {
+            mailer
+                .send_new_ad_report(to, instance, reporter, advertiser, category, comment)
                 .await
         }
         Alert::Appeal {

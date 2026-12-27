@@ -81,14 +81,23 @@ export function countAd(id: string, event: 'impressions' | 'clicks'): void {
   }).catch(() => {})
 }
 
-async function signedIn(method: string, path: string): Promise<void> {
-  const res = await fetch(`${window.location.origin}${path}`, { method, headers: headers() })
+async function signedIn(method: string, path: string, body?: object): Promise<void> {
+  const res = await fetch(`${window.location.origin}${path}`, {
+    method,
+    headers: body ? { ...headers(), 'Content-Type': 'application/json' } : headers(),
+    body: body && JSON.stringify(body),
+  })
   if (!res.ok) throw new Error(`${path} failed: ${res.status}`)
 }
 
 export const hideAd = (id: string) => signedIn('PUT', `/api/eunha/v1/ads/${encodeURIComponent(id)}/hide`)
 export const unhideAd = (id: string) => signedIn('DELETE', `/api/eunha/v1/ads/${encodeURIComponent(id)}/hide`)
-export const reportAd = (id: string) => signedIn('POST', `/api/eunha/v1/ads/${encodeURIComponent(id)}/report`)
+
+export type AdReportCategory = 'misleading' | 'inappropriate' | 'legal' | 'other'
+
+/** Tell the staff what is wrong with an ad. Again, it changes what was said. */
+export const reportAd = (id: string, report: { category: AdReportCategory; comment: string }) =>
+  signedIn('POST', `/api/eunha/v1/ads/${encodeURIComponent(id)}/report`, report)
 
 // ── administration ─────────────────────────────────────────────────────────
 
@@ -115,7 +124,7 @@ export interface AdminAd extends Ad {
   paused: boolean
   status: AdStatus
   /** The last 30 days, and every time it was shown. */
-  totals: { shown: number; clicked: number; hidden: number; reported: number; shown_ever: number }
+  totals: { shown: number; clicked: number; hidden: number; reported: number; shown_ever: number; /** Not resolved yet. */ open_reports: number }
   created_at: string
   updated_at: string
 }
@@ -181,4 +190,34 @@ export function setAdImage(token: string, id: string, file: File) {
 
 export function removeAdImage(token: string, id: string) {
   return json<AdminAd>(token, 'DELETE', `/api/eunha/v1/admin/ads/${encodeURIComponent(id)}/image`)
+}
+
+/** A member's report of an ad. */
+export interface AdReport {
+  id: string
+  ad: { id: string; advertiser: string }
+  account: { id: string; acct: string }
+  category: AdReportCategory
+  comment: string
+  created_at: string
+  action_taken_at: string | null
+  action_taken_by: { id: string; acct: string } | null
+}
+
+/** The open reports, or the resolved ones, newest first. */
+export async function* listAdReports(token: string, params: { resolved: boolean; adId?: string }): AsyncIterable<AdReport[]> {
+  for (let maxId: string | undefined; ; ) {
+    const query = new URLSearchParams({ resolved: String(params.resolved) })
+    if (params.adId) query.set('ad_id', params.adId)
+    if (maxId) query.set('max_id', maxId)
+    const page = await json<AdReport[]>(token, 'GET', `/api/eunha/v1/admin/ads/reports?${query}`)
+    if (maxId && !page.length) return
+    yield page
+    if (!page.length) return
+    maxId = page.at(-1)!.id
+  }
+}
+
+export async function setAdReportResolved(token: string, id: string, resolved: boolean) {
+  await request(token, 'POST', `/api/eunha/v1/admin/ads/reports/${encodeURIComponent(id)}/${resolved ? 'resolve' : 'reopen'}`)
 }

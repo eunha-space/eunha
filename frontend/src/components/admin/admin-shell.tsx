@@ -96,6 +96,7 @@ function usePendingCounts(): Counts {
       .then((d) => {
         const all: [string, number, Permission][] = [
           ['/admin/reports', d.pending_reports_count, 'manage_reports'],
+          ['/admin/ads', d.pending_ad_reports_count, 'manage_settings'],
           ['/admin/accounts', d.pending_users_count, 'manage_users'],
           ['/admin/trends/tags', d.pending_tags_count, 'manage_taxonomies'],
           ['/admin/disputes/appeals', d.pending_appeals_count, 'manage_appeals'],

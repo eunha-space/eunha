@@ -418,6 +418,8 @@ pub struct Totals {
     pub hidden: i64,
     pub reported: i64,
     pub shown_ever: i64,
+    /// Reports of it nobody has resolved yet, however old.
+    pub open_reports: i64,
 }
 
 pub async fn all(state: &AppState) -> AppResult<Vec<(Ad, Totals)>> {
@@ -450,7 +452,9 @@ pub async fn totals(state: &AppState, id: i64) -> AppResult<Totals> {
            coalesce(sum(clicked) FILTER (WHERE day > current_date - 30), 0)::bigint AS clicked,
            coalesce(sum(hidden) FILTER (WHERE day > current_date - 30), 0)::bigint AS hidden,
            coalesce(sum(reported) FILTER (WHERE day > current_date - 30), 0)::bigint AS reported,
-           coalesce(sum(shown), 0)::bigint AS shown_ever
+           coalesce(sum(shown), 0)::bigint AS shown_ever,
+           (SELECT count(*) FROM eunha.ad_reports
+            WHERE ad_id = $1 AND action_taken_at IS NULL) AS open_reports
          FROM eunha.ad_counts WHERE ad_id = $1",
     )
     .bind(id)

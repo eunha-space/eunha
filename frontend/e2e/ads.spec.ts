@@ -79,6 +79,67 @@ test('an ad sits after the posts its staff set, and can be hidden and brought ba
   await expect.poll(() => hidden).toBe(0)
 })
 
+// A report asks why, and something else has to be said in words.
+test('a member reports an ad with a reason', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/timelines/home**', (r) =>
+    r.fulfill({ json: new URL(r.request().url()).searchParams.get('max_id') ? [] : [post('100', 'post number 1.')] }))
+  await page.route((url) => url.pathname === '/api/eunha/v1/ads', (r) => r.fulfill({ json: { first_after: 1, every: 10, ads: [ad] } }))
+  await page.route('**/api/eunha/v1/ads/7/impressions', (r) => r.fulfill({ status: 204 }))
+  const sent: unknown[] = []
+  await page.route('**/api/eunha/v1/ads/7/report', (r) => {
+    sent.push(r.request().postDataJSON())
+    return r.fulfill({ status: 204 })
+  })
+  await page.goto('/')
+  await page.getByRole('article', { name: 'Ad: Hanbit Coffee' }).getByRole('button', { name: 'Ad options' }).click()
+  await page.getByRole('menuitem', { name: 'Report this ad' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Report this ad' })
+  const send = dialog.getByRole('button', { name: 'Report', exact: true })
+  await expect(send).toBeDisabled()
+  await dialog.getByRole('radio', { name: 'Something else' }).click()
+  await expect(send).toBeDisabled()
+  await dialog.getByRole('textbox', { name: 'Say what it is' }).fill('The shop has closed.')
+  await send.click()
+  await expect(dialog).toHaveCount(0)
+  expect(sent).toEqual([{ category: 'other', comment: 'The shop has closed.' }])
+})
+
+// The staff see who reported which ad and why, and work it off the list.
+test('an administrator resolves a report of an ad', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({ json: { ...acct('1', 'alice', 'Alice'), source: { privacy: 'public' }, role: { id: '3', name: 'Owner', permissions: '1' } } }))
+  const report = {
+    id: '5', ad: { id: '7', advertiser: 'Hanbit Coffee' }, account: { id: '6', acct: 'mira' }, category: 'misleading',
+    comment: 'No beans arrived.', created_at: '2026-01-01T00:00:00Z', action_taken_at: null as string | null, action_taken_by: null as unknown,
+  }
+  await page.route((url) => url.pathname === '/api/eunha/v1/admin/ads/reports', (r) => {
+    const query = new URL(r.request().url()).searchParams
+    const here = (query.get('resolved') === 'true') === (report.action_taken_at !== null)
+    return r.fulfill({ json: here && !query.get('max_id') ? [report] : [] })
+  })
+  await page.route('**/api/eunha/v1/admin/ads/reports/5/resolve', (r) => {
+    report.action_taken_at = '2026-01-02T00:00:00Z'
+    report.action_taken_by = { id: '1', acct: 'alice' }
+    return r.fulfill({ status: 204 })
+  })
+  await page.goto('/admin/ads/reports')
+  const item = page.getByRole('listitem').filter({ hasText: 'No beans arrived.' })
+  await expect(item.getByText('Misleading or a scam')).toBeVisible()
+  await expect(item.getByRole('link', { name: '@mira' })).toBeVisible()
+  await item.getByRole('button', { name: 'Mark as resolved' }).click()
+  await expect(item).toHaveCount(0)
+  await page.getByRole('link', { name: 'Resolved', exact: true }).click()
+  await expect(item.getByText('Resolved by @alice')).toBeVisible()
+})
+
 // The advertiser and the site are each named once, whatever the link's title.
 test('an ad does not repeat its advertiser or its site', async ({ page }) => {
   await page.route('**/api/v1/timelines/public**', (r) =>

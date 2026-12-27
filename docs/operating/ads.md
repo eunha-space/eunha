@@ -96,11 +96,36 @@ What is counted
 An ad's impressions, clicks, hides and reports are each added to the ad's total
 for the day in `eunha.ad_counts`, which keeps nothing about who. The Ads page
 shows the last 30 days, with hides and reports per 1,000 times shown, and
-marks an ad whose reports pass 2 per 1,000. The one thing kept per member is
-the list of ads they hid, in `eunha.ad_hides`, so that a hidden ad stays
-hidden; it goes when the ad or the account does.
+marks an ad whose reports pass 2 per 1,000. Two things are kept per member: the
+list of ads they hid, in `eunha.ad_hides`, so that a hidden ad stays hidden, and
+their [reports](#reports). Both go when the ad or the account does.
 
 A server that shows ads may want to say so in its privacy policy.
+
+
+Reports
+-------
+
+**Report this ad** asks what is wrong with it, *Misleading or a scam*,
+*Offensive or inappropriate*, *Illegal content* or *Something else*, and for
+more in the member's own words, which *Something else* needs. It says that the
+staff will see their name. A member has one open report of an ad: reporting it
+again before it is resolved changes what the report says.
+
+**Administration** › **Ads** › **Reports** lists the open reports, each with the
+ad, the reason, the comment and who sent it, to mark as resolved, and the
+resolved ones, to reopen. The Ads page counts the open reports of each ad, and
+the administration's menu those of all of them. This takes `manage_settings`, as
+the ads do, and not `manage_reports`: they are not among the reports of
+accounts, and Mastodon's API and apps do not see them.
+
+Everyone with `manage_settings` is mailed about a report, unless they turned
+report emails off or an earlier report of the same ad is still open. It goes
+through the [staff alert digests](./moderation#staff-alert-digests), as a report
+of an account does. There is no in-app notification, which Mastodon's apps would
+have no type for.
+
+They are kept in `eunha.ad_reports`.
 
 
 Pictures
@@ -123,11 +148,17 @@ API
  -  `POST /api/eunha/v1/ads/:id/impressions` and `…/clicks`: one more on the
     day's total.
  -  `PUT` and `DELETE /api/eunha/v1/ads/:id/hide`, and
-    `POST /api/eunha/v1/ads/:id/report`: a member's, with `write:accounts`.
+    `POST /api/eunha/v1/ads/:id/report`: a member's, with `write:accounts`. A
+    report takes a `category`, `misleading`, `inappropriate`, `legal` or
+    `other`, which it is when left out, and a `comment` of up to 1,000
+    characters.
  -  `GET`, `POST /api/eunha/v1/admin/ads`; `GET`, `PUT`,
     `DELETE /api/eunha/v1/admin/ads/:id`; `POST …/:id/pause` and
     `…/:id/resume`; `PUT` and `DELETE …/:id/image` (a multipart `image`); and
-    `GET`, `PUT /api/eunha/v1/admin/ads/settings`. These take
+    `GET`, `PUT /api/eunha/v1/admin/ads/settings`;
+    `GET /api/eunha/v1/admin/ads/reports`, the open reports, or the others with
+    `resolved=true`, of one ad with `ad_id`, 40 at a time by `max_id`; and
+    `POST …/reports/:id/resolve` and `…/reopen`. These take
     `manage_settings`, and `admin:read` or `admin:write`. An ad's `placement`
     is `timeline` or `sidebar`, and its `timelines` are for a timeline ad
     alone. Its `daily_per_member` is 1 to 20, or for a sidebar ad empty for no

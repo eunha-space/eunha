@@ -73,7 +73,8 @@ at a time, or between posts where there is no sidebar if the staff say so, under
 menu to see why, hide or report one; the staff may make an ad one nobody \
 can hide. Ads are chosen by placement, timeline, interface language and \
 whether the reader is signed in, never by what the reader did; only daily \
-totals are kept, and the ads a member hid."""
+totals are kept, the ads a member hid, and the reports they sent, each with \
+its reason, which the staff see under Ads and are mailed about."""
 why = """
 A server that pays its own bills may want a way to, without selling what its \
 members do. Ads are not posts, so the Mastodon API, apps and other servers \

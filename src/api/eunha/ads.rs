@@ -1,9 +1,10 @@
 //! The web client's ads, and their administration (`crate::ads`).
 //!
 //! `GET /api/eunha/v1/ads` gives the web client a timeline's ads and where to
-//! put them, or the right sidebar's; the client reports back what was shown, clicked, hidden and
-//! reported, each as one more on the ad's total for the day. Administrators
-//! with `manage_settings` write the ads and their settings under
+//! put them, or the right sidebar's; the client reports back what was shown,
+//! clicked, hidden and reported, each as one more on the ad's total for the
+//! day. Administrators with `manage_settings` write the ads and their
+//! settings, and work members' reports of them (`crate::ad_reports`), under
 //! `/api/eunha/v1/admin/ads`.
 //!
 //! Mastodon: none
@@ -19,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_yaml::Value as Yaml;
 
 use crate::{
+    ad_reports::{self, Reopened},
     ads::{self, Ad, Event, Fields, Place, Reader, Totals},
     api::mastodon::{
         admin,
@@ -46,6 +48,15 @@ pub fn routes() -> Router {
         .route(
             "/api/eunha/v1/admin/ads/settings",
             get(admin_settings).put(admin_update_settings),
+        )
+        .route("/api/eunha/v1/admin/ads/reports", get(admin_reports))
+        .route(
+            "/api/eunha/v1/admin/ads/reports/{id}/resolve",
+            post(admin_resolve_report),
+        )
+        .route(
+            "/api/eunha/v1/admin/ads/reports/{id}/reopen",
+            post(admin_reopen_report),
         )
         .route(
             "/api/eunha/v1/admin/ads/{id}",
@@ -176,15 +187,45 @@ async fn unhide(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Debug, Deserialize)]
+pub struct ReportForm {
+    /// One of [`ad_reports::CATEGORIES`], or `other` when it is left out.
+    #[serde(default, deserialize_with = "rails::opt_string")]
+    category: Option<String>,
+    #[serde(default, deserialize_with = "rails::opt_string")]
+    comment: Option<String>,
+}
+
 /// POST /api/eunha/v1/ads/:id/report: tell the staff something is wrong
-/// with this ad. It is counted on the ad, where the Ads page shows it.
+/// with this ad, and what.
 async fn report(
     state: AppState,
     Path(id): Path<i64>,
     auth: Option<Extension<AuthenticatedUser>>,
+    Params(form): Params<ReportForm>,
 ) -> AppResult<StatusCode> {
-    reader(auth)?;
-    counted(&state, id, Event::Reported).await
+    let auth = reader(auth)?;
+    let ad = found(&state, id).await?;
+    let category = form.category.filter(|c| !c.is_empty());
+    let category = category.as_deref().unwrap_or("other");
+    let comment = form.comment.unwrap_or_default();
+    let comment = comment.trim();
+    let mut errors = vec![];
+    if !ad_reports::CATEGORIES.contains(&category) {
+        errors.push(("category", "is not included in the list".into()));
+    }
+    if comment.chars().count() > ad_reports::COMMENT_LIMIT {
+        errors.push((
+            "comment",
+            format!(
+                "is too long (maximum is {} characters)",
+                ad_reports::COMMENT_LIMIT
+            ),
+        ));
+    }
+    invalid(errors)?;
+    ad_reports::file(&state, auth.account_id, &ad, category, comment).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 // ── administration ────────────────────────────────────────────────────────
@@ -601,6 +642,58 @@ async fn admin_create(
     invalid(errors)?;
     let ad = ads::create(&state, &fields).await?;
     Ok(Json(admin_entity(&state, &ad, Totals::default())))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ReportsQuery {
+    resolved: Option<bool>,
+    ad_id: Option<i64>,
+    max_id: Option<i64>,
+}
+
+/// GET /api/eunha/v1/admin/ads/reports: the open reports, or with
+/// `resolved=true` the others, newest first.
+async fn admin_reports(
+    state: AppState,
+    auth: Option<Extension<AuthenticatedUser>>,
+    Query(query): Query<ReportsQuery>,
+) -> AppResult<Json<Vec<ad_reports::Entity>>> {
+    require_admin(&state, auth, "admin:read").await?;
+    let resolved = query.resolved.unwrap_or(false);
+    Ok(Json(
+        ad_reports::list(&state, resolved, query.ad_id, query.max_id).await?,
+    ))
+}
+
+/// POST /api/eunha/v1/admin/ads/reports/:id/resolve
+async fn admin_resolve_report(
+    state: AppState,
+    Path(id): Path<i64>,
+    auth: Option<Extension<AuthenticatedUser>>,
+) -> AppResult<StatusCode> {
+    let auth = require_admin(&state, auth, "admin:write").await?;
+    if ad_reports::resolve(&state, id, auth.account_id).await? {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(AppError::NotFound)
+    }
+}
+
+/// POST /api/eunha/v1/admin/ads/reports/:id/reopen
+async fn admin_reopen_report(
+    state: AppState,
+    Path(id): Path<i64>,
+    auth: Option<Extension<AuthenticatedUser>>,
+) -> AppResult<StatusCode> {
+    require_admin(&state, auth, "admin:write").await?;
+    match ad_reports::reopen(&state, id).await? {
+        Reopened::Done => Ok(StatusCode::NO_CONTENT),
+        Reopened::Missing => Err(AppError::NotFound),
+        Reopened::Superseded => Err(invalid_error(vec![(
+            "account",
+            "has a newer open report of this ad".into(),
+        )])),
+    }
 }
 
 async fn found(state: &AppState, id: i64) -> AppResult<Ad> {

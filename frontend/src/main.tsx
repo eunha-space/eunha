@@ -109,6 +109,7 @@ const AdminRoles = adminPage('AdminRoles')
 const AdminAnnouncements = adminPage('AdminAnnouncements')
 const AdminAds = adminPage('AdminAds')
 const AdminAdEdit = adminPage('AdminAdEdit')
+const AdminAdReports = adminPage('AdminAdReports')
 const AdminInstances = adminPage('AdminInstances')
 const AdminInstanceDetail = adminPage('AdminInstanceDetail')
 const AdminRelays = adminPage('AdminRelays')
@@ -255,6 +256,7 @@ const routes = [
   { path: '/admin/announcements', element: <AdminAnnouncements /> },
   { path: '/admin/ads', element: <AdminAds /> },
   { path: '/admin/ads/new', element: <AdminAdEdit /> },
+  { path: '/admin/ads/reports', element: <AdminAdReports /> },
   { path: '/admin/ads/:id/edit', element: <AdminAdEdit /> },
   { path: '/admin/instances', element: <AdminInstances /> },
   { path: '/admin/instances/:domain', element: <AdminInstanceDetail /> },

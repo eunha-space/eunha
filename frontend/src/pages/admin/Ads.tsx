@@ -191,14 +191,22 @@ export default function Ads() {
     }
   }
 
+  const openReports = data?.ads.reduce((sum, ad) => sum + ad.totals.open_reports, 0) ?? 0
+
   return (
     <AdminLayout
       title={t({ id: 'eunha.admin.ads.title', defaultMessage: 'Ads' })}
       permission="manage_settings"
       actions={
-        <Button render={<Link to="/admin/ads/new" />} size="sm">
-          {t({ id: 'eunha.admin.ads.new', defaultMessage: 'New ad' })}
-        </Button>
+        <>
+          <Button render={<Link to="/admin/ads/reports" />} size="sm" variant="outline">
+            {t({ id: 'mastodon.admin.reports.title', defaultMessage: 'Reports' })}
+            {openReports > 0 && <Badge variant="destructive">{openReports.toLocaleString()}</Badge>}
+          </Button>
+          <Button render={<Link to="/admin/ads/new" />} size="sm">
+            {t({ id: 'eunha.admin.ads.new', defaultMessage: 'New ad' })}
+          </Button>
+        </>
       }
     >
       <AdminError error={error} />
@@ -268,6 +276,11 @@ export default function Ads() {
                                 {t({ id: 'eunha.admin.ads.many_reports', defaultMessage: 'Many reports' })}
                               </Badge>
                             )}
+                            {ad.totals.open_reports > 0 && (
+                              <Link to={`/admin/ads/reports?ad_id=${ad.id}`} className="text-primary block text-xs whitespace-nowrap hover:underline">
+                                {t({ id: 'eunha.admin.ads.open_reports', defaultMessage: '{count, plural, one {# open report} other {# open reports}}' }, { count: ad.totals.open_reports })}
+                              </Link>
+                            )}
                           </TableCell>
                           <TableCell className="text-right whitespace-nowrap">
                             {(ad.status === 'running' || ad.status === 'paused' || ad.status === 'scheduled') && (
@@ -280,7 +293,7 @@ export default function Ads() {
                             <ConfirmButton
                               size="xs"
                               title={t({ id: 'eunha.admin.ads.delete_title', defaultMessage: 'Delete this ad?' })}
-                              description={t({ id: 'eunha.admin.ads.delete_description', defaultMessage: 'It stops showing at once, and its totals go with it.' })}
+                              description={t({ id: 'eunha.admin.ads.delete_description', defaultMessage: 'It stops showing at once, and its totals and reports go with it.' })}
                               confirmLabel={t({ id: 'eunha.admin.ads.delete', defaultMessage: 'Delete' })}
                               onConfirm={async () => {
                                 await deleteAd(token, ad.id)

@@ -912,6 +912,8 @@ export interface AdminDashboard {
   pending_appeals_count: number
   pending_reports_count: number
   pending_tags_count: number
+  /** Open reports of ads. */
+  pending_ad_reports_count: number
   pending_users_count: number
   /** Server health checks that are pending and critical or a warning. */
   pending_server_checks: number

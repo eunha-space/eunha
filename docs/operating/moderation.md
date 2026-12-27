@@ -348,7 +348,8 @@ review on …*, when the hour ends. The summary lists each report, appeal and
 account with its link, in the order they came in, then the trends to review as
 one list and the moderation suggestions as one link. It starts another hour,
 so a busy stretch makes one mail an hour; an hour with nothing held ends
-quietly, and the next report, appeal or sign-up is again mailed at once.
+quietly, and the next report, appeal or sign-up is again mailed at once. A
+[report of an ad](./ads#reports) counts as a report here, with the same opt-out.
 
 Trends and moderation suggestions are never urgent, so they are never mailed
 at once. One that comes in during a quiet hour is held without starting an

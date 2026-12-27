@@ -20,6 +20,8 @@ pub struct Dashboard {
     pub pending_appeals_count: i64,
     pub pending_reports_count: i64,
     pub pending_tags_count: i64,
+    /// Open reports of ads, which are Eunha's own.
+    pub pending_ad_reports_count: i64,
     pub pending_users_count: i64,
     /// How many of the server health checks the role may see are pending and
     /// critical or a warning, which the dashboard sends to that page for.
@@ -45,11 +47,16 @@ pub async fn get_admin_dashboard(
     )
     .fetch_one(&state.db)
     .await?;
+    let ad_reports =
+        sqlx::query_scalar("SELECT count(*) FROM eunha.ad_reports WHERE action_taken_at IS NULL")
+            .fetch_one(&state.db)
+            .await?;
     let pending_server_checks = crate::server_checks::important_count(&state, &acting).await?;
     Ok(Json(Dashboard {
         pending_appeals_count: counts.appeals,
         pending_reports_count: counts.reports,
         pending_tags_count: counts.tags,
+        pending_ad_reports_count: ad_reports,
         pending_users_count: counts.users,
         pending_server_checks,
     }))

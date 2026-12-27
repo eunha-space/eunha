@@ -624,6 +624,31 @@ impl EmailSender {
         self.send_admin(to, &subject, &body, false).await
     }
 
+    /// A member reported an ad (`crate::ad_reports`), sent as
+    /// `AdminMailer#new_report` is.
+    pub async fn send_new_ad_report(
+        &self,
+        to: &str,
+        instance: &crate::config::InstanceConfig,
+        reporter: &str,
+        advertiser: &str,
+        category: &str,
+        comment: &str,
+    ) -> anyhow::Result<()> {
+        let subject = format!(
+            "New ad report for {} ({advertiser})",
+            instance.local_domain.as_str()
+        );
+        let body = ad_report(
+            instance.web_domain(),
+            reporter,
+            advertiser,
+            category,
+            comment,
+        );
+        self.send_admin(to, &subject, &body, false).await
+    }
+
     /// `AdminMailer#auto_close_registrations`.
     pub async fn send_auto_close_registrations(
         &self,
@@ -763,7 +788,7 @@ impl EmailSender {
             .iter()
             .any(|a| matches!(a, Alert::ModerationSuggestions));
         let counts = digest_counts(
-            count(|a| matches!(a, Alert::Report { .. })),
+            count(|a| matches!(a, Alert::Report { .. } | Alert::AdReport { .. })),
             count(|a| matches!(a, Alert::Appeal { .. })),
             count(|a| matches!(a, Alert::PendingAccount { .. })),
             trends.links.len() + trends.tags.len() + trends.statuses.len(),
@@ -788,6 +813,12 @@ impl EmailSender {
                         report_line(reporter.as_deref(), reporter_domain.as_deref(), target)
                     )
                 }
+                Alert::AdReport {
+                    reporter,
+                    advertiser,
+                    category,
+                    comment,
+                } => ad_report(web_domain, reporter, advertiser, category, comment),
                 Alert::Appeal {
                     strike_id,
                     target,
@@ -1685,6 +1716,31 @@ fn report_line(reporter: Option<&str>, reporter_domain: Option<&str>, target: &s
         ),
         (None, None) => format!("Someone has reported {}", html_escape(target)),
     }
+}
+
+/// Who reported whose ad, why, and where to look at it.
+fn ad_report(
+    web_domain: &str,
+    reporter: &str,
+    advertiser: &str,
+    category: &str,
+    comment: &str,
+) -> String {
+    let url = format!("https://{web_domain}/admin/ads/reports");
+    let comment = if comment.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<blockquote>{}</blockquote>",
+            html_escape(comment).replace('\n', "<br>")
+        )
+    };
+    format!(
+        "<p>{} has reported the ad from {}: {}</p>{comment}<p><a href=\"{url}\">{url}</a></p>",
+        html_escape(reporter),
+        html_escape(advertiser),
+        crate::ad_reports::reason(category),
+    )
 }
 
 /// `admin_mailer.new_appeal.actions`: what a strike's action did, for a

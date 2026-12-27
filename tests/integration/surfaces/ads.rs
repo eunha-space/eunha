@@ -433,12 +433,145 @@ async fn test_counts_limits_and_hides() {
     assert_eq!(listed["totals"]["hidden"], 0, "the hide was undone");
     assert_eq!(listed["totals"]["reported"], 1);
 
-    // Nothing in the database says who.
+    // Nothing in the database says who hid it.
     let hides: i64 = sqlx::query_scalar("SELECT count(*) FROM eunha.ad_hides")
         .fetch_one(&ctx.db)
         .await
         .unwrap();
     assert_eq!(hides, 0);
+}
+
+/// A member's report says why, reaches the staff who write ads by mail once
+/// while it is open, and is listed with its reporter until it is resolved.
+#[tokio::test]
+async fn test_reports_are_listed_mailed_and_resolved() {
+    let ctx = TestContext::new("ads-reports").await;
+    make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    let id = create(&ctx, coffee()).await["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let report = |token: String, body: Value| {
+        let (ctx, id) = (&ctx, &id);
+        async move {
+            let path = format!("/api/eunha/v1/ads/{id}/report");
+            ctx.api.post_json(&path, Some(&token), &body).await.status()
+        }
+    };
+    let list = |query: &'static str| {
+        let ctx = &ctx;
+        async move {
+            let path = format!("/api/eunha/v1/admin/ads/reports{query}");
+            ctx.api
+                .get(&path, Some(&ctx.alice_token))
+                .await
+                .json::<Vec<Value>>()
+                .await
+                .unwrap()
+        }
+    };
+    let work = |report: String, action: &'static str| {
+        let ctx = &ctx;
+        async move {
+            let path = format!("/api/eunha/v1/admin/ads/reports/{report}/{action}");
+            ctx.api
+                .post_json(&path, Some(&ctx.alice_token), &json!({}))
+                .await
+                .status()
+        }
+    };
+
+    for refused in [
+        json!({"category": "boring"}),
+        json!({"category": "other", "comment": "a".repeat(1001)}),
+    ] {
+        assert_eq!(
+            report(ctx.bob_token.clone(), refused).await,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+    assert_eq!(
+        report(
+            ctx.bob_token.clone(),
+            json!({"category": "misleading", "comment": "No beans <arrived>"}),
+        )
+        .await,
+        StatusCode::NO_CONTENT
+    );
+    eunha::jobs::drain(&ctx.state).await.unwrap();
+    let subject = format!("New ad report for {} (Hanbit Coffee)", ctx.domain);
+    let mail = ctx
+        .mail_to("alice@test.invalid", &subject)
+        .await
+        .expect("the staff are told");
+    assert!(mail
+        .text
+        .contains("bob has reported the ad from Hanbit Coffee: Misleading or a scam"));
+    assert!(mail.text.contains("No beans <arrived>"));
+    assert!(mail.text.contains("/admin/ads/reports"));
+
+    // Again while it is open, it changes what the report says.
+    assert_eq!(
+        report(ctx.bob_token.clone(), json!({"category": "legal"})).await,
+        StatusCode::NO_CONTENT
+    );
+    let open = list("").await;
+    assert_eq!(open.len(), 1);
+    assert_eq!(open[0]["category"], "legal");
+    assert_eq!(open[0]["comment"], "");
+    assert_eq!(open[0]["account"]["acct"], "bob");
+    assert_eq!(open[0]["ad"]["advertiser"], "Hanbit Coffee");
+    let first = open[0]["id"].as_str().unwrap().to_owned();
+
+    // Another member's is a report of its own, but no second alert.
+    let (_, carol) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
+    assert_eq!(report(carol, json!({})).await, StatusCode::NO_CONTENT);
+    let alice: i64 = ctx.alice_id.parse().unwrap();
+    assert!(eunha::admin_digest::held(&ctx.state, alice)
+        .await
+        .is_empty());
+    let ad: Value = ctx
+        .api
+        .get(
+            &format!("/api/eunha/v1/admin/ads/{id}"),
+            Some(&ctx.alice_token),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(ad["totals"]["reported"], 2);
+    assert_eq!(ad["totals"]["open_reports"], 2);
+
+    assert_eq!(work(first.clone(), "resolve").await, StatusCode::NO_CONTENT);
+    assert_eq!(list("").await.len(), 1);
+    let resolved = list("?resolved=true").await;
+    assert_eq!(resolved.len(), 1);
+    assert_eq!(resolved[0]["action_taken_by"]["acct"], "alice");
+
+    // It can be reopened, unless they have reported the ad again since.
+    assert_eq!(work(first.clone(), "reopen").await, StatusCode::NO_CONTENT);
+    assert_eq!(list("").await.len(), 2);
+    work(first.clone(), "resolve").await;
+    report(ctx.bob_token.clone(), json!({})).await;
+    assert_eq!(
+        work(first, "reopen").await,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        work("999999".into(), "resolve").await,
+        StatusCode::NOT_FOUND
+    );
+
+    // Only those who write the ads may see who reported one.
+    assert_eq!(
+        ctx.api
+            .get("/api/eunha/v1/admin/ads/reports", Some(&ctx.bob_token))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
 }
 
 /// Members of a role the staff exempted see no ads, and only staff with

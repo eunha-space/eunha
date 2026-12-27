@@ -16,13 +16,13 @@ import {
   getSidebarAds,
   getTimelineAds,
   hideAd,
-  reportAd,
   unhideAd,
   type Ad,
   type AdPlacement,
   type AdTimeline,
   type TimelineAdsAnswer,
 } from '../ads-api.ts'
+import { AdReportDialog } from '@/components/ad-report-dialog.tsx'
 import { Blurhash } from '@/components/blurhash.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import {
@@ -333,6 +333,7 @@ export function AdCard({
   className?: string
 }) {
   const [why, setWhy] = useState(false)
+  const [reporting, setReporting] = useState(false)
   const article = useRef<HTMLElement>(null)
 
   // Counted once, when half of it has been on screen.
@@ -353,15 +354,6 @@ export function AdCard({
     observer.observe(el)
     return () => observer.disconnect()
   }, [ad.id, placed, preview])
-
-  const report = async () => {
-    try {
-      await reportAd(ad.id)
-      toast.success(t({ id: 'eunha.ads.reported', defaultMessage: 'Reported to this server’s staff.' }))
-    } catch {
-      toast.error(t({ id: 'eunha.ads.could_not_report', defaultMessage: 'Could not report the ad. Try again.' }))
-    }
-  }
 
   const inSidebar = placement === 'sidebar'
   const label = t({ id: 'eunha.ads.label', defaultMessage: 'Ad' })
@@ -390,7 +382,7 @@ export function AdCard({
             {signedIn && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onClick={() => void report()}>
+                <DropdownMenuItem variant="destructive" onClick={() => setReporting(true)}>
                   <Flag />
                   {t({ id: 'eunha.ads.report', defaultMessage: 'Report this ad' })}
                 </DropdownMenuItem>
@@ -412,20 +404,23 @@ export function AdCard({
       />
     </span>
   )
-  const explanation = (
-    <Dialog open={why} onOpenChange={setWhy}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t({ id: 'eunha.ads.why', defaultMessage: 'Why am I seeing this ad?' })}</DialogTitle>
-          <DialogDescription>
-            {t({ id: 'eunha.ads.why_explained', defaultMessage: 'This ad was placed by this server’s staff.' })}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button onClick={() => setWhy(false)}>{t({ id: 'eunha.ads.got_it', defaultMessage: 'Got it' })}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+  const dialogs = (
+    <>
+      <Dialog open={why} onOpenChange={setWhy}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t({ id: 'eunha.ads.why', defaultMessage: 'Why am I seeing this ad?' })}</DialogTitle>
+            <DialogDescription>
+              {t({ id: 'eunha.ads.why_explained', defaultMessage: 'This ad was placed by this server’s staff.' })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button onClick={() => setWhy(false)}>{t({ id: 'eunha.ads.got_it', defaultMessage: 'Got it' })}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {signedIn && !preview && <AdReportDialog ad={ad} open={reporting} onOpenChange={setReporting} />}
+    </>
   )
   const link = {
     href: preview ? undefined : ad.link.url,
@@ -468,7 +463,7 @@ export function AdCard({
             <span className="text-muted-foreground max-w-full truncate text-xs group-hover:underline">{ad.domain}</span>
           </span>
         </a>
-        {explanation}
+        {dialogs}
       </article>
     )
   }
@@ -519,7 +514,7 @@ export function AdCard({
           </a>
         </div>
       </div>
-      {explanation}
+      {dialogs}
     </article>
   )
 }
