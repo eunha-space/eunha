@@ -447,7 +447,7 @@ async fn name_labels(state: &AppState, advisories: &BTreeMap<String, Advice>) ->
     let (uris, names): (Vec<String>, Vec<String>) = named.into_iter().unzip();
     sqlx::query!(
         r#"INSERT INTO eunha.fires_labels (uri, name)
-           SELECT * FROM unnest($1::text[], $2::text[])
+           SELECT uri, name FROM unnest($1::text[], $2::text[]) AS named(uri, name)
            ON CONFLICT (uri) DO UPDATE SET name = EXCLUDED.name, fetched_at = now()"#,
         &uris,
         &names,
