@@ -392,6 +392,9 @@ async fn received_now(state: &AppState, activity: Value) -> AppResult<()> {
         body = %activity,
         "received ActivityPub activity"
     );
+    if crate::background::activity_is_use(&activity_type) {
+        state.queues.mark_in_use();
+    }
     // A portable actor is named with the gateways it can be fetched from,
     // and known by its canonical id: it is fetched now, while the hints are
     // there, and every handler after sees the canonical id.

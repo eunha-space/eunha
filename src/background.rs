@@ -372,7 +372,7 @@ pub struct QueueWakes {
     publishing: [std::sync::atomic::AtomicBool; Wake::ALL.len()],
 }
 
-/// How long after its last request an instance counts as in use. Past it,
+/// How long after it was last used ([`mark_in_use`]) an instance counts as in use. Past it,
 /// the timed tasks that run more often than daily keep to once a day
 /// ([`QueueWakes::asleep`]).
 pub const IN_USE_FOR: Duration = Duration::from_secs(60 * 60);
@@ -497,8 +497,8 @@ impl QueueWakes {
         });
     }
 
-    /// Note that the instance is in use: a request, or work another process
-    /// queued for it.
+    /// Note that the instance is in use: a member's request, a change
+    /// somebody made, or an activity from another server ([`mark_in_use`]).
     pub fn mark_in_use(&self) {
         // At least one second, so that zero still means never.
         let now = process_clock().as_secs().max(1);
@@ -542,17 +542,56 @@ impl QueueWakes {
     }
 }
 
-/// Every request but the control plane's health check puts the instance in
-/// use ([`QueueWakes::asleep`]).
+/// Whether a request puts the instance in use ([`QueueWakes::asleep`]): one a
+/// member signed, or one that changed something, such as a sign-up or a
+/// sign-in. Reading without signing in does not, since crawlers, scanners and
+/// a control plane's checks reach every instance, used or not. Nor does a
+/// delivery to an inbox, which counts by what it brings
+/// ([`activity_is_use`]), nor a provider arranging what it is sent
+/// ([`crate::fasp`]). A streaming connection, which signs in for itself, is
+/// marked where it does.
+fn request_is_use(
+    method: &axum::http::Method,
+    path: &str,
+    member: bool,
+    status: axum::http::StatusCode,
+) -> bool {
+    member
+        || (!method.is_safe()
+            && (status.is_success() || status.is_redirection())
+            && !path.ends_with("/inbox")
+            && !path.starts_with("/api/fasp/"))
+}
+
+/// Whether an activity that arrived puts the instance in use. A `Delete` does
+/// not: a server that deletes an account tells every server it knows of,
+/// whether or not anyone there had heard of it.
+pub fn activity_is_use(activity_type: &str) -> bool {
+    activity_type != "Delete"
+}
+
+/// Mark the instance in use for the requests that say it is
+/// ([`request_is_use`]). A member's is marked before it is answered.
 pub async fn mark_in_use(
     state: AppState,
     req: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
-    if req.uri().path() != "/api/eunha/v1/health" {
+    let member = req
+        .extensions()
+        .get::<crate::middleware::AuthenticatedUser>()
+        .is_some();
+    if member {
+        state.queues.mark_in_use();
+        return next.run(req).await;
+    }
+    let method = req.method().clone();
+    let path = req.uri().path().to_owned();
+    let response = next.run(req).await;
+    if request_is_use(&method, &path, member, response.status()) {
         state.queues.mark_in_use();
     }
-    next.run(req).await
+    response
 }
 
 /// Pass on to this process's loops the wake-ups the instance's other
@@ -591,7 +630,9 @@ pub async fn relay_wakes(state: AppState) {
                 else {
                     continue;
                 };
-                state.queues.mark_in_use();
+                // Woken, but not in use: a process that starts queues work of
+                // its own, and the one it replaces is still running. What
+                // uses the instance is counted by the process it reaches.
                 state.queues.notify(wake).notify_one();
                 if wake == Wake::Delivery {
                     state.deliverer.wake();
@@ -1356,6 +1397,63 @@ mod idle_tests {
         )
         .await
         .expect("an instance in use is not waited for");
+    }
+
+    #[test]
+    fn only_members_and_changes_put_an_instance_in_use() {
+        use super::{activity_is_use, request_is_use};
+        use axum::http::{Method, StatusCode};
+
+        let ok = StatusCode::OK;
+        // A member's, whatever came of it.
+        assert!(request_is_use(
+            &Method::GET,
+            "/api/v1/timelines/home",
+            true,
+            ok
+        ));
+        assert!(request_is_use(
+            &Method::POST,
+            "/api/v1/statuses",
+            true,
+            StatusCode::UNPROCESSABLE_ENTITY
+        ));
+        // Reading without signing in: visitors, crawlers, health checks.
+        assert!(!request_is_use(&Method::GET, "/", false, ok));
+        assert!(!request_is_use(&Method::GET, "/api/v2/instance", false, ok));
+        assert!(!request_is_use(&Method::HEAD, "/@alice", false, ok));
+        // Signing up or in, but not a scanner's attempts.
+        assert!(request_is_use(&Method::POST, "/api/v1/accounts", false, ok));
+        assert!(request_is_use(
+            &Method::POST,
+            "/auth/sign_in",
+            false,
+            StatusCode::FOUND
+        ));
+        assert!(!request_is_use(
+            &Method::POST,
+            "/wp-login.php",
+            false,
+            StatusCode::NOT_FOUND
+        ));
+        // Other machines' business.
+        let accepted = StatusCode::ACCEPTED;
+        assert!(!request_is_use(&Method::POST, "/inbox", false, accepted));
+        assert!(!request_is_use(
+            &Method::POST,
+            "/users/alice/inbox",
+            false,
+            accepted
+        ));
+        assert!(!request_is_use(
+            &Method::POST,
+            "/api/fasp/data_sharing/v0/event_subscriptions",
+            false,
+            StatusCode::CREATED
+        ));
+        assert!(activity_is_use("Create"));
+        assert!(activity_is_use("Follow"));
+        assert!(!activity_is_use("Delete"));
     }
 
     #[tokio::test]

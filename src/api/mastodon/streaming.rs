@@ -834,6 +834,7 @@ async fn event_stream(
         options,
     )
     .await;
+    state.queues.mark_in_use();
     tracing::debug!(
         ?channel_ids,
         account_id = session.account_id,
@@ -930,6 +931,7 @@ async fn websocket(
     let span = tracing::Span::current();
     ws.on_upgrade(move |socket| {
         async move {
+            state.queues.mark_in_use();
             tracing::debug!(account_id = session.account_id, "streaming: websocket open");
             on_connection(socket, state, session, query).await;
             tracing::debug!("streaming: websocket closed");

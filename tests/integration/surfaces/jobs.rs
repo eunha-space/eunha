@@ -389,8 +389,8 @@ async fn test_wake_ups_reach_the_instances_other_processes() {
         .await
         .expect("the other process was woken");
     assert!(
-        !other_process.queues.asleep(),
-        "work queued by another process puts the instance in use"
+        other_process.queues.asleep(),
+        "a process that starts queues work, which is not the instance being used"
     );
     assert!(
         tokio::time::timeout(

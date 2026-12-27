@@ -140,9 +140,10 @@ pub fn build_app() -> Router {
         .layer(axum_middleware::from_fn(middleware::log_failures))
         // `Rack::Attack`, once the token a request carries is known.
         .layer(axum_middleware::from_fn(rate_limit::layer))
+        // Once who is asking is known, since only a member's reading counts.
+        .layer(axum_middleware::from_fn(background::mark_in_use))
         .layer(axum_middleware::from_fn(middleware::authenticate))
         .layer(axum_middleware::from_fn(telemetry::observe))
-        .layer(axum_middleware::from_fn(background::mark_in_use))
         .layer(axum_middleware::from_fn(middleware::force_default_locale))
         // `check_self_destruct!`, once the request's instance is known.
         .layer(axum_middleware::from_fn(self_destruct::gate))

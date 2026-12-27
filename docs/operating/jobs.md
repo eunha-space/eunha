@@ -232,10 +232,15 @@ of mostly idle tenants that is most of what a tenant costs:
     published.
  -  Scheduled posts and account deletions sleep until the next is due, and
     are woken when one is made.
- -  An instance is *in use* for an hour after any request but the control
-    plane's health check, or after another process queues work for it. While
-    it is not, the tasks marked “while in use” run once a day instead, and
-    pick up their schedule again, within a minute, when it is next used.
+ -  An instance is *in use* for an hour after a signed-in member's request, a
+    request that changed something (a sign-up, a sign-in), or an activity from
+    another server other than a `Delete`, which servers send to every server
+    they know. Reading without signing in does not count: crawlers, scanners
+    and health checks reach every instance. Nor does work another process
+    queues, since each release starts a process that queues some. While it is
+    not in use, the tasks marked “while in use” run once a day instead, and
+    pick up their schedule again, within a minute, when it is next used. What
+    a visitor sees of trends on such an instance can be a day old.
 
 An instance nobody uses therefore touches its database once a day for each of
 its daily tasks and for these, and otherwise not at all.

@@ -664,8 +664,10 @@ remaining 22 minutes it opened none.
 
 In production the health sweep still costs one `SELECT 1` every five minutes
 per tenant, which does not count as use. A federated instance is rarely asleep:
-inbound activities are requests, and keep it in use. This is for instances
-nobody follows yet, trials, and the abandoned.
+inbound activities keep it in use. This is for instances nobody follows yet,
+trials, and the abandoned. (Since 2026-12-27 a request read without signing in,
+a `Delete` and another process's wake-up no longer count as use either; see
+*jobs.md*.)
 
 Spikes
 ======
