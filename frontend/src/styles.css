@@ -504,7 +504,7 @@
   }
 
   /* A button dips 1px while it is pressed (`Button`), and the rail's last row
-     is one: New post, or a visitor's Sign in. The rail's upper half scrolls,
+     can be one: New post, or a visitor's Sign in. The rail's upper half scrolls,
      so without a pixel to dip into it overflowed for as long as the press
      lasted, and flashed a scrollbar. Over the instance's background it is a
      card, whose own padding is more than enough. */

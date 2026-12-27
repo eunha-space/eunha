@@ -260,6 +260,28 @@ test.describe('the administrator’s own look', () => {
     await expect(drawer.getByRole('link', { name: 'Blog' })).toHaveAttribute('href', 'https://blog.example/')
   })
 
+  // The links once came before a visitor's buttons and after a member's.
+  for (const [who, name] of [['a visitor', 'Sign in'], ['a member', 'New post']] as const) {
+    test(`the sidebar's links come after ${name} for ${who}`, async ({ page }) => {
+      if (who === 'a member') {
+        await page.addInitScript(() => {
+          localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+          localStorage.setItem('eunha:active-account', '1')
+        })
+      }
+      await look(page)
+      await page.goto('/local')
+      const rail = page.locator('aside.sidebar-frame')
+      const button = rail.getByRole('button', { name, exact: true })
+      await expect(button).toBeVisible()
+      const link = await rail.getByRole('link', { name: 'Blog' }).elementHandle()
+      expect(await button.evaluate(
+        (el, other) => !!(el.compareDocumentPosition(other!) & Node.DOCUMENT_POSITION_FOLLOWING),
+        link,
+      )).toBe(true)
+    })
+  }
+
   // A new tab of the app installed on an iPhone is a sheet over the app.
   test('installed on an iPhone, the links open in Safari', async ({ browser }) => {
     const context = await browser.newContext({ ...devices['iPhone 15'], locale: 'en-US' })

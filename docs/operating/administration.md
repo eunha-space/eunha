@@ -479,11 +479,12 @@ wants to look like itself rather than like every other Eunha
     file is fetched from anyone. A font of your own goes in `custom_css`,
     with an `@font-face`.
  -  `sidebar_links`, one link a line as `Label | https://example.com`, puts up
-    to eight links of your own in the sidebar, under its rows, and in the
-    phone's navigation drawer, as a section of their own. Each opens in a
-    new tab, or in Safari from the web client installed on an iPhone or iPad,
-    where a new tab would be a sheet over the app. Only `http` and `https`
-    addresses are saved.
+    to eight links of your own at the end of the sidebar, under **New post**
+    and the feeds, or under **Create account** and **Sign in** for a visitor,
+    and in the phone's navigation drawer, as a section of their own. Each
+    opens in a new tab, or in Safari from the web client installed on an iPhone
+    or iPad, where a new tab would be a sheet over the app. Only `http` and
+    `https` addresses are saved.
 
 The page carries them in its head, before the `custom_css` stylesheet, which
 can still override any of them.

@@ -973,15 +973,9 @@ function DrawerAccounts({
 // server takes sign-ups; otherwise signing in is the only way in, and leads.
 // The sign-up form is a server page, as Mastodon's is, so apps and links
 // made for Mastodon reach the same one.
-function SignedOutActions({
-  registrationsOpen,
-  className,
-}: {
-  registrationsOpen: boolean
-  className?: string
-}) {
+function SignedOutActions({ registrationsOpen }: { registrationsOpen: boolean }) {
   return (
-    <div className={cn('flex flex-col gap-2', className)}>
+    <div className="flex flex-col gap-2">
       {registrationsOpen && (
         <Button size="lg" className="w-full rounded-full" onClick={() => window.location.assign('/auth/signup')}>
           <UserPlus /> <FormattedMessage {...messages.createAccount} />
@@ -1105,13 +1099,13 @@ function DesktopRail({
 
         <nav className="mt-5 flex flex-col gap-0.5">
           {rows.map((item) => row(item))}
-          {token && (
-            // 14px and the nav's 2px: New post stands 16px apart, under the
-            // places, so a long list of feeds never scrolls it away.
-            <div className="mt-3.5">
-              <ComposeActions token={token} />
-            </div>
-          )}
+          {/* 14px and the nav's 2px: New post stands 16px apart, under the
+              places, so a long list of feeds never scrolls it away. A
+              visitor's ways in stand in the same place, so that the
+              administrator's links come after the buttons for everyone. */}
+          <div className="mt-3.5">
+            {token ? <ComposeActions token={token} /> : <SignedOutActions registrationsOpen={registrationsOpen} />}
+          </div>
           {feeds.length > 0 && (
             <div
               role="group"
@@ -1133,7 +1127,6 @@ function DesktopRail({
             one: with none uploaded the instance's thumbnail is eunha's own
             link-preview art, which read as out of place. The About page
             leads with it. */}
-        {!token && <SignedOutActions registrationsOpen={registrationsOpen} className="mt-5" />}
       </div>
 
       {/* The theme and language at the foot, over the account when signed
