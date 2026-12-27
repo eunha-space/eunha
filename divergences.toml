@@ -1939,24 +1939,28 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "scheduled-tasks-on-the-utc-clock"
 kind = "behaviour"
-summary = "Runs the daily cron schedules in UTC, at a time picked once per instance"
+summary = "Runs the cron schedules in UTC, at a time picked once per instance"
 mastodon = """
 sidekiq-scheduler runs `config/sidekiq.yml`'s `cron:` entries in the Sidekiq \
 process's local time zone, which the official image sets to `Etc/UTC` and a \
 source install leaves to the host. The vacuum, IP cleanup, user cleanup and \
 follow recommendations pick their minute and hour with `Random.rand` each time \
-the file is read, at every boot."""
+the file is read, at every boot. The instance refresh runs on the hour, and \
+interval entries count from boot."""
 eunha = """
 Runs them on the UTC clock whatever the host's zone, at a minute and hour \
 picked from the same ranges by a hash of the instance's domain and the entry, \
-so that the time stays the same across restarts and processes."""
+so that the time stays the same across restarts and processes. The instance \
+refresh runs every hour at such a minute too, and an interval entry first runs \
+up to five minutes later than its `first_in`, by the same kind of pick."""
 why = """
 Several processes serve an instance, on hosts that need not share a zone, and \
 blue/green deploys restart them often; a slot that moved at each boot, or \
 differed between processes, could not be run once per day by whichever process \
 reaches it. UTC is what Mastodon's own image runs in, and a per-instance pick \
 still spreads many instances on one host over the range, as the random pick \
-spreads Mastodon servers."""
+spreads Mastodon servers. One process also serves many instances, which would \
+otherwise all refresh on the hour and run each interval entry together."""
 evidence = "src/scheduled_tasks.rs"
 since = "4.7.3"
 reviewed_for = "5.0.4"

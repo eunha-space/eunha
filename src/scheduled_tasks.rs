@@ -895,11 +895,12 @@ mod tests {
                     hour: Some(Field::At(0)),
                 },
             ),
-            // cron: '0 * * * *'
+            // cron: '0 * * * *', but at the instance's own minute
+            // (`scheduled-tasks-on-the-utc-clock` in the divergences).
             (
                 "instance_refresh_scheduler",
                 Schedule::Cron {
-                    minute: Field::At(0),
+                    minute: random(0, 59),
                     hour: None,
                 },
             ),
