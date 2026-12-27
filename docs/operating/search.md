@@ -75,28 +75,42 @@ the URL is resolved instead of searched for, as Mastodon's `ResolveURLService`
 does, and the result is the post or account it names, if the searcher may see
 it.
 
-`eunha migrate` builds an index for this, `eunha_statuses_text_trgm`, over the
-trigrams of each post's text and content warning, so that a word few posts
-have is found without reading every post. On 577,000 posts such a search took
-190 ms without it, and takes under a millisecond.
+`eunha migrate` builds two indexes for this, so that a word few posts have is
+found without reading every post:
 
- -  It needs PostgreSQL's `pg_trgm` extension, which a database's owner may
-    create. Where it is missing or may not be created, `eunha migrate` warns,
-    and search works as it did before.
- -  On those posts it took 15 seconds to build, during which posts can be
-    written, and 180 MB beside the 513 MB of the posts themselves. Each new
-    post is added to it.
- -  A query of one or two characters has no trigram to look for, and still
-    reads the posts.
+ -  `eunha_statuses_text_trgm`, over the trigrams of each post's text and
+    content warning: every three letters or digits in a row. On 577,000 posts
+    a rare word took 190 ms without it, and takes under a millisecond.
+ -  `eunha_statuses_text_pairs`, over every two Korean, Chinese or Japanese
+    letters in a row, since a word of two, such as 은하, has no trigram. On
+    481,000 posts, a third of them in Korean, a rare one took 1.2 seconds
+    without it, and takes 5 ms; the commonest took 20 ms.
+
+What to know of them:
+
+ -  The first needs PostgreSQL's `pg_trgm` extension, which a database's owner
+    may create. Where it is missing or may not be created, `eunha migrate`
+    warns, and search works without that index. The second needs nothing.
+ -  On those posts the first took 15 seconds to build and 180 MB, beside the
+    513 MB of the posts themselves, and the second 23 seconds and 27 MB. Posts
+    can be written meanwhile. Each new post is added to both, which takes
+    about a tenth of a millisecond each for one in Korean.
+ -  A query of one letter, or of two outside those scripts, such as *AI*, is in
+    neither, and still reads the posts, newest first, until it has found
+    enough.
  -  Which characters are letters is the database's `LC_CTYPE` to say. In one
-    created with `C`, Korean, Japanese and other letters outside ASCII have no
-    trigrams, so a search for them reads every post. `SHOW lc_ctype` tells;
-    `en_US.UTF-8` and `C.UTF-8` index them.
- -  An instance with Elasticsearch has no use for it, and `eunha migrate` drops
-    it there. If you turn Elasticsearch on or off, run `eunha migrate` again.
+    created with `C`, letters outside ASCII have no trigrams, and Korean,
+    Chinese and Japanese words of any length are searched for with the pairs.
+    Those in other scripts, such as Cyrillic, read every post. `SHOW lc_ctype`
+    tells; `en_US.UTF-8` and `C.UTF-8` index them.
+ -  An instance with Elasticsearch has no use for them, and `eunha migrate`
+    drops them there. If you turn Elasticsearch on or off, run `eunha migrate`
+    again.
 
-It is Eunha's own index on a Mastodon table. Mastodon ignores it, and the
-schema check knows it.
+They are Eunha's own indexes on a Mastodon table. Mastodon ignores them, and
+the schema check knows them. The second is of a function in the `eunha` schema,
+`eunha.letter_pairs`, which every write to `statuses` calls: to go back to
+Mastodon and drop that schema, drop the index first.
 
 **Peers.** `GET /api/v1/peers/search` returns up to ten known domains that
 start with the query, after normalizing it as a domain. Blocked domains are
@@ -154,10 +168,8 @@ Typographic quotes (`“”„«»「」『』《》`) in `q` are read as `"`.
 
 Without `type`, the three searches run at the same time, so the response
 waits for the slowest of them rather than for all three in turn. Without
-Elasticsearch that is usually the post search: on a copy of a server with a
-million posts, a word few posts contain takes about two seconds, because
-`ILIKE` reads every post that could match. A trigram index does not help with
-short words, such as two-syllable Korean ones.
+Elasticsearch that is usually the post search, when the query is one that
+[the indexes](#without-elasticsearch) do not help with.
 
 The web app's search page sends each part as a request of its own: people,
 hashtags and posts on this server, and, for a URL or a complete handle, the

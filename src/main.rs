@@ -1056,16 +1056,20 @@ async fn migrate_databases(
                 // with Elasticsearch keeps whatever index it has.
                 if let Ok(instance) = &instance {
                     use eunha::search::index::{ensure, Ensured};
-                    match ensure(&db, !instance.elasticsearch.enabled).await? {
-                        Ensured::AsItWas => {}
-                        Ensured::Built => println!("{label}Search index built."),
-                        Ensured::Dropped => println!(
-                            "{label}Search index dropped: Elasticsearch searches the posts."
-                        ),
-                        Ensured::Unavailable(reason) => println!(
-                            "{label}Warning: search goes without its index, and reads every \
-                             post for a rare word: {reason}"
-                        ),
+                    for done in ensure(&db, !instance.elasticsearch.enabled).await? {
+                        match done {
+                            Ensured::Built(index) => {
+                                println!("{label}Search index {index} built.");
+                            }
+                            Ensured::Dropped(index) => println!(
+                                "{label}Search index {index} dropped: Elasticsearch searches \
+                                 the posts."
+                            ),
+                            Ensured::Unavailable(index, reason) => println!(
+                                "{label}Warning: search goes without its index {index}, and \
+                                 reads every post for some words: {reason}"
+                            ),
+                        }
                     }
                 }
                 if let Some(encryptor) = &encryptor {

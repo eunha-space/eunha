@@ -140,6 +140,65 @@ async fn test_search_database_post_scope_and_filters() {
     assert_eq!(body["statuses"][0]["id"], own["id"]);
 }
 
+/// Words of two Korean, Chinese or Japanese letters are found by their index,
+/// and just the same without it. `ensure` builds both and drops both.
+#[tokio::test]
+async fn test_search_finds_words_of_two_letters() {
+    use eunha::search::index::{ensure, Ensured, PAIRS, TRIGRAMS};
+
+    let ctx = TestContext::new("search-pairs").await;
+    let mut ids = Vec::new();
+    for text in [
+        "은하수를 건너",
+        "작은 은하 하수구",
+        "銀河鉄道 AI",
+        "은 하나",
+        "Milky way 100%",
+    ] {
+        let post = ctx.api.post_status(&ctx.alice_token, text, "public").await;
+        ids.push(post["id"].as_str().unwrap().to_string());
+    }
+    let warned = ctx
+        .api
+        .post_json(
+            "/api/v1/statuses",
+            Some(&ctx.alice_token),
+            &json!({"status": "hidden", "spoiler_text": "은하 이야기"}),
+        )
+        .await;
+    let warned: Value = warned.json().await.unwrap();
+    ids.push(warned["id"].as_str().unwrap().to_string());
+    let expected: [(&str, &[usize]); 9] = [
+        ("은하", &[5, 1, 0]),
+        ("은하수", &[0]),
+        // Both pairs are in the second post, but not the words in a row.
+        ("은하 하수", &[1]),
+        ("하수 은하", &[]),
+        ("銀河", &[2]),
+        ("ai", &[2]),
+        ("은하%", &[]),
+        ("0%", &[4]),
+        ("milky", &[4]),
+    ];
+
+    for built in [false, true, false] {
+        let done = ensure(&ctx.db, built).await.unwrap();
+        if built {
+            assert!(done.contains(&Ensured::Built(PAIRS)), "{done:?}");
+            assert!(ensure(&ctx.db, true)
+                .await
+                .unwrap()
+                .iter()
+                .all(|again| matches!(again, Ensured::Unavailable(TRIGRAMS, _))));
+        }
+        for (query, posts) in &expected {
+            let posts: Vec<&String> = posts.iter().map(|&i| &ids[i]).collect();
+            let found = posts_found(&ctx, &ctx.alice_token, query, "").await;
+            assert_eq!(found.iter().collect::<Vec<_>>(), posts, "{query} {built}");
+        }
+    }
+}
+
 /// The ids of the posts a search finds, in order.
 async fn posts_found(ctx: &TestContext, token: &str, query: &str, more: &str) -> Vec<String> {
     let query = urlencoding::encode(query);

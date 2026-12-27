@@ -3,7 +3,7 @@
 //!
 //! Mastodon: app/services/statuses_search_service.rb
 
-use super::{elasticsearch::StatusOptions, tagged};
+use super::{elasticsearch::StatusOptions, index, tagged};
 use crate::{error::AppResult, state::AppState};
 
 /// The posts `searchable_by` the viewer, `$2`: their own, and those they are
@@ -59,9 +59,28 @@ pub async fn search(
     let tagged = tagged::search(state, &words, viewer, options).await?;
     let (limit, offset) = tagged::page(&tagged, options);
     let pattern = format!("%{}%", super::sanitize_sql_like(query));
+    // Trigrams where the query has one that the index holds, and otherwise
+    // pairs of letters. `|| ''` keeps PostgreSQL from the trigram index, which
+    // it may read from end to end for a query with no trigram in it.
+    let trigram = index::has_latin_trigram(query)
+        || (index::has_trigram(query) && index::knows_every_letter(&state.db).await?);
+    let mut pairs = index::pairs(query);
+    if trigram || (!pairs.is_empty() && !index::has_pairs(&state.db).await?) {
+        pairs.clear();
+    }
+    let matching = if pairs == [query] {
+        "eunha.letter_pairs(s.text, s.spoiler_text) @> $8 AND $1::text IS NOT NULL"
+    } else if !pairs.is_empty() {
+        "eunha.letter_pairs(s.text, s.spoiler_text) @> $8 \
+         AND (s.text || '' ILIKE $1 OR s.spoiler_text || '' ILIKE $1)"
+    } else if trigram {
+        "(s.text ILIKE $1 OR s.spoiler_text ILIKE $1) AND $8::text[] IS NOT NULL"
+    } else {
+        "(s.text || '' ILIKE $1 OR s.spoiler_text || '' ILIKE $1) AND $8::text[] IS NOT NULL"
+    };
     let sql = format!(
         "SELECT s.id FROM statuses s JOIN accounts a ON a.id = s.account_id \
-         WHERE (s.text ILIKE $1 OR s.spoiler_text ILIKE $1) \
+         WHERE {matching} \
            AND s.deleted_at IS NULL AND s.reblog_of_id IS NULL \
            AND ({INTERACTED} OR (s.visibility = 0 AND a.indexable)) \
            AND {VISIBLE} \
@@ -78,6 +97,11 @@ pub async fn search(
         .bind(options.max_id)
         .bind(limit)
         .bind(offset)
+        .bind(pairs)
+        // Planned for these words every time: a plan kept for any words does
+        // not know a common one, whose newest posts are soon found, from a
+        // rare one, and can take seconds.
+        .persistent(false)
         .fetch_all(&state.db)
         .await?;
     Ok(tagged::merge(found, tagged, options))

@@ -79,24 +79,25 @@ read one, it says so, migrates anyway, and leaves the import for the next
 gains no settings.
 
 
-The search index
-----------------
+The search indexes
+------------------
 
-After the migrations, `eunha migrate` builds the index that posts are searched
-with on an instance without Elasticsearch, and drops it on one with
+After the migrations, `eunha migrate` builds the indexes that posts are searched
+with on an instance without Elasticsearch, and drops them on one with
 ([search](./search#without-elasticsearch)):
 
 ~~~~ console
 $ eunha migrate
 Migrations applied.
-Search index built.
+Search index eunha_statuses_text_trgm built.
+Search index eunha_statuses_text_pairs built.
 ~~~~
 
-It is built `CONCURRENTLY`, so the instance can go on serving, and a build that
-was cut short is started over by the next `eunha migrate`. If it cannot be
-built, for want of the `pg_trgm` extension or the right to create it, that is a
-warning and not a failure. Without an `[instance]` configuration it is left as
-it is.
+They are built `CONCURRENTLY`, so the instance can go on serving, and a build
+that was cut short is started over by the next `eunha migrate`. If one cannot
+be built, as for want of the `pg_trgm` extension or the right to create it,
+that is a warning and not a failure. Without an `[instance]` configuration they
+are left as they are.
 
 
 Sign-ups waiting before migration 025

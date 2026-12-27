@@ -528,7 +528,7 @@ pub fn diff(live: &Schema, upstream: &Schema) -> Vec<Finding> {
         }
         for index_name in actual.indexes.keys() {
             // eunha's own, which a Mastodon running on this database can ignore.
-            if index_name == crate::search::index::NAME {
+            if crate::search::index::is_own(index_name) {
                 continue;
             }
             if !expected.indexes.contains_key(index_name) {
