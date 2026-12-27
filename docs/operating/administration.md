@@ -356,10 +356,13 @@ search box. `/explore` itself still answers. Explore comes back on the next
 page load after someone in the directory posts, or after a trend is allowed,
 which the five-minute rescoring decides.
 
-A bare `/explore` opens on the first tab with something in it, in the tabs'
-order (Posts, Hashtags, People, Links), rather than always on Posts as
-Mastodon's does; with nothing anywhere, it opens on Posts. The Posts tab
-itself is at `/explore/posts`.
+A bare `/explore` opens on the first tab with enough in it: Posts with five
+trending, People with three suggested or, failing that, three in the directory,
+then Hashtags and Links with three trending. While a server is small that is
+mostly People, and once enough posts trend it is Posts, with nothing to set.
+With enough in none, it opens on the first of them with anything, and with
+nothing anywhere on Posts, where Mastodon's always opens. The Posts tab itself
+is at `/explore/posts`.
 
 Signed in, Explore also has Mastodon's **People** tab
 (`/explore/suggestions`): the member's follow suggestions from

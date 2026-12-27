@@ -140,25 +140,30 @@ function LinkRow({ card }: { card: mastodon.v1.TrendLink }) {
   )
 }
 
-// Where a bare `/explore` opens: the first tab, in the tabs' order, with
-// something in it, rather than Posts whatever it holds. Each is asked for one
-// item at once; one that fails counts as empty. With nothing anywhere it is
-// Posts, as in Mastodon (`explore-opens-on-a-tab-with-content`).
-async function firstTabWithContent(token: string | null): Promise<string> {
+// Where a bare `/explore` opens: the first of these with enough in it to be
+// worth opening on, rather than Posts whatever it holds. People come before
+// hashtags, unlike in the tabs: on a small server one hashtag may trend for
+// days, while a growing one has posts enough to open there by itself. With
+// enough nowhere it is the first with anything, and with nothing at all it is
+// Posts, as in Mastodon (`explore-opens-on-a-tab-with-content`). Each is asked
+// for only as many as are enough, at once; one that fails counts as empty.
+const ENOUGH_POSTS = 5
+const ENOUGH = 3
+async function landingTab(token: string | null): Promise<string> {
   const client = restClient(token ?? undefined)
-  const has = (page: PromiseLike<unknown[]>) =>
-    Promise.resolve(page).then((items) => items.length > 0, () => false)
-  const tabs: [string, Promise<boolean>][] = [
-    ['/explore/posts', has(client.v1.trends.statuses.list({ limit: 1 }))],
-    ['/explore/tags', has(client.v1.trends.tags.list({ limit: 1 }))],
-    ...(token ? [['/explore/suggestions', has(client.v2.suggestions.list({ limit: 1 }))] as [string, Promise<boolean>]] : []),
+  const tab = (path: string, enough: number, ask: (limit: number) => PromiseLike<unknown[]>) =>
+    Promise.resolve(ask(enough)).then((items) => ({ path, enough, count: items.length }), () => ({ path, enough, count: 0 }))
+  const tabs = await Promise.all([
+    tab('/explore/posts', ENOUGH_POSTS, (limit) => client.v1.trends.statuses.list({ limit })),
+    ...(token ? [tab('/explore/suggestions', ENOUGH, (limit) => client.v2.suggestions.list({ limit }))] : []),
     ...(directoryHasPeople(!!token)
-      ? [['/explore/directory', has(client.v1.directory.list({ local: true, order: 'active', limit: 1 }).then(havePosted))] as [string, Promise<boolean>]]
+      ? [tab('/explore/directory', ENOUGH, (limit) => client.v1.directory.list({ local: true, order: 'active', limit }).then(havePosted))]
       : []),
-    ['/explore/links', has(client.v1.trends.links.list({ limit: 1 }))],
-  ]
-  const found = await Promise.all(tabs.map(([, p]) => p))
-  return tabs[found.indexOf(true)]?.[0] ?? '/explore/posts'
+    tab('/explore/tags', ENOUGH, (limit) => client.v1.trends.tags.list({ limit })),
+    tab('/explore/links', ENOUGH, (limit) => client.v1.trends.links.list({ limit })),
+  ])
+  const to = tabs.find((t) => t.count >= t.enough) ?? tabs.find((t) => t.count > 0)
+  return to?.path ?? '/explore/posts'
 }
 
 // Those of a directory page who have ever posted. The API lists the others
@@ -274,7 +279,7 @@ export default function Explore() {
   useEffect(() => {
     if (!bare) return
     let cancelled = false
-    void firstTabWithContent(token).then((to) => {
+    void landingTab(token).then((to) => {
       if (cancelled) return
       landing.set('', to)
       navigate(to, { replace: true })

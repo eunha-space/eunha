@@ -3395,15 +3395,18 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "explore-opens-on-a-tab-with-content"
 kind = "behaviour"
-summary = "A bare /explore opens on the first tab with something in it"
+summary = "A bare /explore opens on the first tab with enough in it"
 mastodon = "`/explore` always shows the trending posts, whether or not any trend."
 eunha = """
-A bare `/explore` asks each tab (Posts, Hashtags, People for a member, \
-Links) for one item, and goes on to the first that has one, or to Posts at \
-`/explore/posts` when none does. The Posts tab links to `/explore/posts`."""
+A bare `/explore` goes on to the first of Posts (five trending), People (three \
+suggested to a member, or three in the directory), Hashtags and Links (three \
+trending) with that many, or else the first with anything, or to Posts at \
+`/explore/posts` when none has. The Posts tab links to `/explore/posts`."""
 why = """
 On a small instance the posts are the least likely to trend, so opening \
-there showed an empty page while another tab had something."""
+there showed an empty page while another tab had something, and one hashtag \
+trending for days is little to open on. Going by how much there is, it opens \
+on Posts by itself once the instance has grown."""
 evidence = "frontend/e2e/explore.spec.ts"
 since = "5.0.0"
 reviewed_for = "5.0.4"

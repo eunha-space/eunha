@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Route } from '@playwright/test'
 
 const tag = (name: string, uses: number, accounts: number) => ({
   id: name,
@@ -11,7 +11,7 @@ const tag = (name: string, uses: number, accounts: number) => ({
 // Explore is public: trends need no token, and a signed-out visitor has little
 // else to browse. Each pane also has to fetch only its own endpoint — three
 // hooks mounted at once would pull all three feeds on arrival. (A bare
-// `/explore` asks each for one item first; see below.)
+// `/explore` asks each for a few items first; see below.)
 test('explore shows trends to a signed-out visitor, one endpoint per tab', async ({
   page,
 }) => {
@@ -149,8 +149,8 @@ test('a signed-out visitor has no People tab', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'People' })).toHaveCount(0)
 })
 
-// A bare /explore opens on the first tab with something in it, and Posts,
-// at its own address, stays where it is when clicked.
+// With enough in no tab, a bare /explore opens on the first with anything, and
+// Posts, at its own address, stays where it is when clicked.
 test('explore opens on the first tab with content', async ({ page }) => {
   await page.route('**/api/v1/trends/statuses*', (r) => r.fulfill({ json: [] }))
   await page.route('**/api/v1/trends/tags*', (r) => r.fulfill({ json: [tag('japan', 8, 3)] }))
@@ -164,6 +164,42 @@ test('explore opens on the first tab with content', async ({ page }) => {
   await expect(page).toHaveURL(/\/explore\/posts$/)
   await expect(page.getByText('No posts are trending yet.')).toBeVisible()
 })
+
+// Posts once enough trend, then people, then hashtags: a hashtag alone, or a
+// post or two, does not keep a member from a fuller tab.
+for (const [posts, people, tags, opensOn] of [
+  [5, 3, 3, 'posts'],
+  [4, 3, 3, 'suggestions'],
+  [0, 3, 1, 'suggestions'],
+  [1, 2, 3, 'tags'],
+  [0, 1, 2, 'suggestions'],
+] as const) {
+  test(`with ${posts} posts, ${people} people and ${tags} hashtags, explore opens on ${opensOn}`, async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+      localStorage.setItem('eunha:active-account', '1')
+    })
+    const some = <T,>(count: number, make: (i: number) => T) => Array.from({ length: count }, (_, i) => make(i))
+    // As the server does, no more than were asked for.
+    const answer = <T,>(items: T[]) => (r: Route) => {
+      const asked = new URL(r.request().url()).searchParams
+      return r.fulfill({ json: asked.get('offset') && asked.get('offset') !== '0' ? [] : items.slice(0, Number(asked.get('limit') ?? 20)) })
+    }
+    const person = (i: number) => acct(String(10 + i), `person${i}`, `Person ${i}`)
+    await page.route('**/api/v1/trends/statuses*', answer(some(posts, (i) => ({
+      id: String(100 + i), account: person(i), content: `<p>post ${i}.</p>`, created_at: '2026-01-01T00:00:00Z',
+      in_reply_to_id: null, in_reply_to_account_id: null, sensitive: false, spoiler_text: '', visibility: 'public',
+      language: 'en', uri: '', url: '', replies_count: 0, reblogs_count: 0, favourites_count: 0, edited_at: null,
+      media_attachments: [], mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null,
+    }))))
+    await page.route('**/api/v1/trends/tags*', answer(some(tags, (i) => tag(`tag${i}`, 8, 3))))
+    await page.route('**/api/v1/trends/links*', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v2/suggestions**', answer(some(people, (i) => ({ source: 'global', sources: ['most_followed'], account: person(i) }))))
+    await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
+    await page.goto('/explore')
+    await expect(page).toHaveURL(new RegExp(`/explore/${opensOn}$`))
+  })
+}
 
 test('with nothing anywhere, explore opens on Posts', async ({ page }) => {
   await page.route('**/api/v1/trends/**', (r) => r.fulfill({ json: [] }))
