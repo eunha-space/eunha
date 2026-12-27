@@ -7,6 +7,10 @@
 //!
 //! Mastodon: none
 
+use std::collections::HashMap;
+use std::hash::{BuildHasher, RandomState};
+use std::sync::{LazyLock, Mutex};
+
 use whatlang::{Lang, Script};
 
 /// How much of a text is looked at, in characters: enough to be sure of, and
@@ -24,7 +28,60 @@ const CJK_WEIGHT: usize = 5;
 /// a code of [`crate::languages::SUPPORTED_LOCALES`], or `und` when all that
 /// can be told is that it is not `tag`. None when the tag holds, or when there
 /// is too little to go by.
+///
+/// Telling takes most of the time a timeline of short posts takes to render,
+/// so what was told of a text is kept ([`Told`]).
 pub fn differing_from_tag(html: &str, tag: Option<&str>) -> Option<&'static str> {
+    static TOLD: LazyLock<Told> = LazyLock::new(Told::default);
+    TOLD.get(html, tag, || tell(html, tag))
+}
+
+/// How many answers a generation of [`Told`] holds.
+const GENERATION: usize = 16 * 1024;
+
+/// What [`tell`] said of the texts read lately, by a hash of the text and its
+/// tag, so that an edit is another entry. It says nothing of who posted a
+/// text or where, so the instances of a process share it, as they do the
+/// posts that reach several of them. It holds two generations: the older is
+/// let go of when the newer is full, and what is still read moves up.
+#[derive(Default)]
+struct Told {
+    hasher: RandomState,
+    generations: Mutex<[HashMap<u64, Option<&'static str>>; 2]>,
+}
+
+impl Told {
+    fn get(
+        &self,
+        html: &str,
+        tag: Option<&str>,
+        tell: impl FnOnce() -> Option<&'static str>,
+    ) -> Option<&'static str> {
+        let key = self.hasher.hash_one((html, tag));
+        let kept = self.generations.lock().ok().and_then(|generations| {
+            let [newer, older] = &*generations;
+            match newer.get(&key) {
+                Some(&told) => Some((told, true)),
+                None => older.get(&key).map(|&told| (told, false)),
+            }
+        });
+        let told = match kept {
+            Some((told, true)) => return told,
+            Some((told, false)) => told,
+            None => tell(),
+        };
+        if let Ok(mut generations) = self.generations.lock() {
+            if generations[0].len() >= GENERATION {
+                let [newer, older] = &mut *generations;
+                *older = std::mem::take(newer);
+            }
+            generations[0].insert(key, told);
+        }
+        told
+    }
+}
+
+fn tell(html: &str, tag: Option<&str>) -> Option<&'static str> {
     let text = prose(html);
     let tag = tag.map(primary);
     let detected = detect(&text, tag)?;
@@ -224,6 +281,35 @@ fn code(lang: Lang) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_text_is_told_once_until_it_is_long_unread() {
+        let told = Told::default();
+        let asked = std::cell::Cell::new(0);
+        let ask = |text: &str, tag| {
+            told.get(text, tag, || {
+                asked.set(asked.get() + 1);
+                Some("ko")
+            })
+        };
+        assert_eq!(ask("a", None), Some("ko"));
+        assert_eq!(ask("a", None), Some("ko"));
+        assert_eq!(asked.get(), 1);
+        ask("a", Some("en"));
+        assert_eq!(asked.get(), 2, "another tag is another question");
+        for n in 0..GENERATION {
+            ask(&format!("text {n}"), None);
+        }
+        let before = asked.get();
+        ask("a", None);
+        assert_eq!(asked.get(), before, "kept in the older generation");
+        for n in 0..3 * GENERATION {
+            ask(&format!("other {n}"), None);
+        }
+        let before = asked.get();
+        ask("a", None);
+        assert_eq!(asked.get(), before + 1, "and let go of at last");
+    }
 
     #[test]
     fn a_wrong_tag_is_noticed() {
