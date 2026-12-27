@@ -508,16 +508,17 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
               aria-labelledby={headingId}
               data-mode={isMessage ? 'message' : 'post'}
               className={cn(
-                'compose-panel text-card-foreground fixed z-50 md:rounded-xl md:border md:shadow-xl',
+                'compose-panel text-foreground fixed z-50 md:rounded-xl md:border md:shadow-xl',
                 // Where it sits and how wide: `.compose-panel` in styles.css.
                 // Motion eunha adds: upstream swaps the panel in with none.
                 closing
                   ? 'motion-safe:animate-out motion-safe:fade-out md:motion-safe:zoom-out-95 motion-safe:slide-out-to-bottom-2 md:motion-safe:slide-out-to-top-2 motion-safe:duration-150'
                   : 'motion-safe:animate-in motion-safe:fade-in md:motion-safe:zoom-in-95 motion-safe:slide-in-from-bottom-4 md:motion-safe:slide-in-from-top-4 motion-safe:duration-200',
+                // The page's own ground: on a phone the window is a page.
                 // The ground changes in message mode, which is the whole
                 // point of it being a mode: you can see what you are writing
                 // into without reading a label.
-                isMessage ? 'bg-secondary' : 'bg-card',
+                isMessage ? 'bg-secondary' : 'bg-background',
                 'flex flex-col',
               )}
             >
