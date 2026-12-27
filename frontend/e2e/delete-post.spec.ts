@@ -139,6 +139,10 @@ const MANAGE_REPORTS = 1 << 4
 
 test('a moderator deletes a post from its menu', async ({ page }) => {
   const { asked, post } = await setUpModerator(page, MANAGE_REPORTS)
+  // What only a moderator may do is under a heading of its own.
+  const moderation = page.getByRole('group', { name: 'Moderation' })
+  await expect(moderation.getByRole('menuitem', { name: 'Delete as moderator' })).toBeVisible()
+  await expect(moderation.getByRole('menuitem', { name: 'Report post' })).toHaveCount(0)
   await page.getByRole('menuitem', { name: 'Delete as moderator' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
   await expect(post).toHaveCount(0)
@@ -171,6 +175,7 @@ test('a refused deletion leaves the post and closes its report', async ({ page }
 test('no one else is offered to moderate a post', async ({ page }) => {
   await setUpModerator(page, 0)
   await expect(page.getByRole('menuitem', { name: 'Report post' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Moderation' })).toHaveCount(0)
   await expect(page.getByRole('menuitem', { name: 'Delete as moderator' })).toHaveCount(0)
   await expect(page.getByRole('menuitem', { name: 'Mark as sensitive for everyone' })).toHaveCount(0)
 })

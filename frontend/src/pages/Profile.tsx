@@ -133,7 +133,9 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/compone
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
@@ -1779,6 +1781,7 @@ function ProfilePage() {
   // what has federated here.
   const remoteUrl = account?.acct.includes('@') ? account.url : null
   const signedInOther = !!token && !!rel && !isSelf
+  const moderatesOther = signedInOther && (moderates || recommends)
   const actionsMenu = account && (signedInOther || remoteUrl || promotes) && (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -1793,6 +1796,20 @@ function ProfilePage() {
         }
       />
       <DropdownMenuContent align="end" className="w-auto max-w-(--available-width)">
+        {remoteUrl && (
+          <DropdownMenuItem
+            className="no-underline"
+            render={
+              <a
+                href={remoteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              />
+            }
+          >
+            <ExternalLink /> {t({ id: 'account.open_original_page', defaultMessage: 'Open original page' })}
+          </DropdownMenuItem>
+        )}
         {signedInOther && rel && (
           <>
             {rel.following && (
@@ -1834,55 +1851,52 @@ function ProfilePage() {
             >
               <Flag /> {t({ id: 'account.menu.report', defaultMessage: 'Report account' })}
             </DropdownMenuItem>
-            {(moderates || recommends) && <DropdownMenuSeparator />}
-            {moderates && limited && (
-              <DropdownMenuItem onClick={() => void undoLimit()}>
-                <ShieldUser /> {t({ id: 'mastodon.admin.accounts.undo_silenced', defaultMessage: 'Undo limit' })}
-              </DropdownMenuItem>
-            )}
-            {moderates && (
-              <DropdownMenuItem variant="destructive" onClick={() => void act()}>
-                <ShieldUser />{' '}
-                {limited
-                  ? t({ id: 'eunha.profile.suspend', defaultMessage: 'Suspend…' })
-                  : t({ id: 'eunha.profile.limit_or_suspend', defaultMessage: 'Limit or suspend…' })}
-              </DropdownMenuItem>
-            )}
-            {/* One recommended by name is recommended even when hidden. */}
-            {recommends && !promotion.promoted && (
-              <DropdownMenuItem
-                variant={hiddenFromRecommendations ? undefined : 'destructive'}
-                onClick={() => void setRecommended(account, token, hiddenFromRecommendations)}
-              >
-                {hiddenFromRecommendations ? <Eye /> : <EyeOff />}{' '}
-                {hiddenFromRecommendations
-                  ? t({ id: 'eunha.recommendations.allow', defaultMessage: 'Allow in recommendations' })
-                  : t({ id: 'eunha.recommendations.hide_for_everyone', defaultMessage: 'Hide from everyone’s recommendations' })}
-              </DropdownMenuItem>
-            )}
           </>
         )}
-        {promotes && (
-          <DropdownMenuItem disabled={promotion.busy} onClick={() => void togglePromotion()}>
-            <TrendingUp />{' '}
-            {promotion.promoted
-              ? t({ id: 'eunha.promotion.stop_recommending', defaultMessage: 'Stop recommending to everyone' })
-              : t({ id: 'eunha.promotion.recommend', defaultMessage: 'Recommend to everyone' })}
-          </DropdownMenuItem>
-        )}
-        {remoteUrl && (
-          <DropdownMenuItem
-            className="no-underline"
-            render={
-              <a
-                href={remoteUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              />
-            }
-          >
-            <ExternalLink /> {t({ id: 'account.open_original_page', defaultMessage: 'Open original page' })}
-          </DropdownMenuItem>
+        {(moderatesOther || promotes) && (
+          <>
+            {(remoteUrl || signedInOther) && <DropdownMenuSeparator />}
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{t({ id: 'navigation_bar.moderation', defaultMessage: 'Moderation' })}</DropdownMenuLabel>
+              {moderatesOther && (
+                <>
+                  {moderates && limited && (
+                    <DropdownMenuItem onClick={() => void undoLimit()}>
+                      <ShieldUser /> {t({ id: 'mastodon.admin.accounts.undo_silenced', defaultMessage: 'Undo limit' })}
+                    </DropdownMenuItem>
+                  )}
+                  {moderates && (
+                    <DropdownMenuItem variant="destructive" onClick={() => void act()}>
+                      <ShieldUser />{' '}
+                      {limited
+                        ? t({ id: 'eunha.profile.suspend', defaultMessage: 'Suspend…' })
+                        : t({ id: 'eunha.profile.limit_or_suspend', defaultMessage: 'Limit or suspend…' })}
+                    </DropdownMenuItem>
+                  )}
+                  {/* One recommended by name is recommended even when hidden. */}
+                  {recommends && !promotion.promoted && (
+                    <DropdownMenuItem
+                      variant={hiddenFromRecommendations ? undefined : 'destructive'}
+                      onClick={() => void setRecommended(account, token, hiddenFromRecommendations)}
+                    >
+                      {hiddenFromRecommendations ? <Eye /> : <EyeOff />}{' '}
+                      {hiddenFromRecommendations
+                        ? t({ id: 'eunha.recommendations.allow', defaultMessage: 'Allow in recommendations' })
+                        : t({ id: 'eunha.recommendations.hide_for_everyone', defaultMessage: 'Hide from everyone’s recommendations' })}
+                    </DropdownMenuItem>
+                  )}
+                </>
+              )}
+              {promotes && (
+                <DropdownMenuItem disabled={promotion.busy} onClick={() => void togglePromotion()}>
+                  <TrendingUp />{' '}
+                  {promotion.promoted
+                    ? t({ id: 'eunha.promotion.stop_recommending', defaultMessage: 'Stop recommending to everyone' })
+                    : t({ id: 'eunha.promotion.recommend', defaultMessage: 'Recommend to everyone' })}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuGroup>
+          </>
         )}
       </DropdownMenuContent>
     </DropdownMenu>

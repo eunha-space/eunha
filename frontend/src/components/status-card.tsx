@@ -68,7 +68,9 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   DropdownMenuSub,
@@ -1090,21 +1092,28 @@ export function StatusCard({
                         <Ban /> {t({ id: 'account.block', defaultMessage: 'Block @{name}' }, { name: status.account.acct })}
                       </DropdownMenuItem>
                     )}
-                    {(canModerate || canLimit) && <DropdownMenuSeparator />}
-                    {canLimit && (
-                      <DropdownMenuItem variant="destructive" onClick={() => setLimiting(true)}>
-                        <VolumeX /> {t({ id: 'eunha.limit_account.confirm', defaultMessage: 'Mute for everyone' })}
-                      </DropdownMenuItem>
-                    )}
-                    {canMarkSensitive && (
-                      <DropdownMenuItem onClick={() => setModerating('mark_as_sensitive')}>
-                        <EyeOff /> {t({ id: 'eunha.moderate_post.mark', defaultMessage: 'Mark as sensitive for everyone' })}
-                      </DropdownMenuItem>
-                    )}
-                    {canModerate && (
-                      <DropdownMenuItem variant="destructive" onClick={() => setModerating('delete')}>
-                        <Trash2 /> {t({ id: 'eunha.moderate_post.delete', defaultMessage: 'Delete as moderator' })}
-                      </DropdownMenuItem>
+                    {(canModerate || canLimit) && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuGroup>
+                          <DropdownMenuLabel>{t({ id: 'navigation_bar.moderation', defaultMessage: 'Moderation' })}</DropdownMenuLabel>
+                          {canLimit && (
+                            <DropdownMenuItem variant="destructive" onClick={() => setLimiting(true)}>
+                              <VolumeX /> {t({ id: 'eunha.limit_account.confirm', defaultMessage: 'Mute for everyone' })}
+                            </DropdownMenuItem>
+                          )}
+                          {canMarkSensitive && (
+                            <DropdownMenuItem onClick={() => setModerating('mark_as_sensitive')}>
+                              <EyeOff /> {t({ id: 'eunha.moderate_post.mark', defaultMessage: 'Mark as sensitive for everyone' })}
+                            </DropdownMenuItem>
+                          )}
+                          {canModerate && (
+                            <DropdownMenuItem variant="destructive" onClick={() => setModerating('delete')}>
+                              <Trash2 /> {t({ id: 'eunha.moderate_post.delete', defaultMessage: 'Delete as moderator' })}
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuGroup>
+                      </>
                     )}
                     {isOwn && (
                       <DropdownMenuItem variant="destructive" onClick={() => setConfirmingDelete(true)}>
