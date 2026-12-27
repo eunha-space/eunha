@@ -87,3 +87,51 @@ test('who to follow leads to all the suggestions', async ({ page }) => {
   await sidebar.getByRole('region', { name: 'Who to follow' }).getByRole('link', { name: 'View all' }).click()
   await expect(page).toHaveURL(/\/explore\/suggestions$/)
 })
+
+// A sidebar ad is labelled as a timeline's is, stays as the reader goes from
+// page to page, counted once, and can be hidden.
+test('a sidebar ad shows in the right sidebar, is counted once, and can be hidden', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signedIn(page)
+  await page.route((url) => url.pathname === '/api/eunha/v1/ads', (r) =>
+    r.fulfill({
+      json: new URL(r.request().url()).searchParams.get('placement') === 'sidebar'
+        ? { ads: [{
+            id: '8', advertiser: 'Hanbit Coffee', domain: 'hanbitcoffee.kr', text: '20% off.',
+            link: { url: 'https://hanbitcoffee.kr/beans', title: 'Browse beans', description: '' },
+            image: null, daily_per_member: 1,
+          }] }
+        : { first_after: 5, every: 15, ads: [] },
+    }))
+  let counted = 0
+  await page.route('**/api/eunha/v1/ads/8/impressions', (r) => {
+    counted++
+    return r.fulfill({ status: 204 })
+  })
+  let hidden = 0
+  await page.route('**/api/eunha/v1/ads/8/hide', (r) => {
+    hidden += r.request().method() === 'PUT' ? 1 : -1
+    return r.fulfill({ status: 204 })
+  })
+  await page.goto('/')
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+  const ad = sidebar.getByRole('article', { name: 'Ad: Hanbit Coffee' })
+  await expect(ad).toBeVisible()
+  await expect(ad.getByText('Ad', { exact: true })).toBeVisible()
+  await expect(ad.getByRole('link', { name: /Browse beans/ })).toHaveAttribute('rel', /sponsored/)
+  await expect.poll(() => counted).toBe(1)
+
+  // Another page draws another sidebar, with the same ad.
+  await page.locator('aside.sidebar-frame').getByRole('link', { name: 'Explore' }).click()
+  await expect(page).toHaveURL(/\/explore/)
+  await expect(ad).toBeVisible()
+
+  await ad.getByRole('button', { name: 'Ad options' }).click()
+  await page.getByRole('menuitem', { name: 'Hide this ad' }).click()
+  await expect(ad).toHaveCount(0)
+  await expect.poll(() => hidden).toBe(1)
+  await sidebar.getByRole('button', { name: 'Undo' }).click()
+  await expect(ad).toBeVisible()
+  await expect.poll(() => hidden).toBe(0)
+  expect(counted).toBe(1)
+})

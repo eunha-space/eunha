@@ -145,7 +145,7 @@ export function StatusFeed({
   // answers, as X does; the other timelines show posts alone.
   const above = useMemo(() => postsAbove(kind === 'home' && rows ? rows : []), [kind, rows])
   const { groupBoosts } = useReadingPreferences()
-  // The server's ads, between the posts where its staff set them to go.
+  // The server's timeline ads, between the posts where its staff set them to go.
   const ads = useTimelineAds(kind, token)
   const drawn = useMemo(() => rows && withoutRepeats(rows, above, groupBoosts), [rows, above, groupBoosts])
   // The feed's own copy of a post is the one streamed edits reach, so it is
@@ -235,7 +235,7 @@ export function StatusFeed({
               : [post]
             const slot = ads && adSlotAfter(i, ads.firstAfter, ads.every)
             const placed = slot != null ? ads?.queue[slot] : undefined
-            if (placed) out.push(<AdSlot key={`ad-${slot}-${placed.ad.id}`} placed={placed} token={token} />)
+            if (placed) out.push(<AdSlot key={`ad-${slot}-${placed.ad.id}`} placement="timeline" placed={placed} token={token} />)
             return out
           })}
         </TimelineStack>

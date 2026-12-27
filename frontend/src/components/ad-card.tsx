@@ -1,6 +1,7 @@
-// An ad between a timeline's posts (`crate::ads`), as the admin's Ads page
-// places it: the label first, saying what it is and who placed it, then the
-// advertiser, their words, and a link drawn as a post's link preview is.
+// An ad between a timeline's posts or in the right sidebar (`crate::ads`), as
+// the admin's Ads page places it: the label first, saying what it is and who
+// placed it, then the advertiser, their words, and a link drawn as a post's
+// link preview is.
 //
 // It is not a post, so it has no replies, reposts or likes: its menu says
 // why it is shown, hides it, or reports it to the staff. How many times this
@@ -10,7 +11,18 @@ import { useLocation, useNavigationType } from 'react-router-dom'
 import { toast } from 'sonner'
 import { EyeOff, Flag, Info, Megaphone, MoreHorizontal } from 'lucide-react'
 
-import { countAd, getAds, hideAd, reportAd, unhideAd, type Ad, type AdPlacement, type AdTimeline } from '../ads-api.ts'
+import {
+  countAd,
+  getSidebarAds,
+  getTimelineAds,
+  hideAd,
+  reportAd,
+  unhideAd,
+  type Ad,
+  type AdPlacement,
+  type AdTimeline,
+  type TimelineAdsAnswer,
+} from '../ads-api.ts'
 import { Blurhash } from '@/components/blurhash.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import {
@@ -31,6 +43,7 @@ import {
 import { currentLocale, t } from '@/i18n.tsx'
 import { kept } from '@/lib/kept.ts'
 import { PeekContext, resumedEntry } from '@/lib/resume.ts'
+import { sharedRequest } from '@/lib/shared-request.ts'
 import { cn } from '@/lib/utils.ts'
 
 const SHOWN_KEY = 'eunha:ads:shown'
@@ -98,7 +111,7 @@ interface TimelineAds {
 // or not at all, having been shown.
 const placed = kept<{ ads: TimelineAds | null }>(30)
 
-function place(placement: AdPlacement, token: string | null): TimelineAds | null {
+function place(placement: TimelineAdsAnswer, token: string | null): TimelineAds | null {
   if (placement.ads.length === 0) return null
   const shown = shownToday()
   const hidden = token ? [] : hiddenHere()
@@ -138,7 +151,7 @@ export function useTimelineAds(kind: AdTimeline, token: string | null) {
       return
     }
     let live = true
-    getAds(kind, currentLocale())
+    getTimelineAds(kind, currentLocale())
       .then((placement) => {
         if (!live) return
         const ads = place(placement, token)
@@ -155,6 +168,41 @@ export function useTimelineAds(kind: AdTimeline, token: string | null) {
   return held.kind === kind ? held.ads : null
 }
 
+// Every page draws its own sidebar, so the ad picked for it stays for five
+// minutes, counted once, instead of a new one at every page the reader opens.
+const sidebarAd = sharedRequest<PlacedAd | null>(5 * 60_000)
+
+async function pickSidebarAd(token: string | null): Promise<PlacedAd | null> {
+  const ads = await getSidebarAds(currentLocale())
+  const shown = shownToday()
+  const times = (ad: Ad) => shown[ad.id] ?? 0
+  const hidden = token ? [] : hiddenHere()
+  // The one this browser showed least today, so that they take turns.
+  const [ad] = ads
+    .filter((ad) => !hidden.includes(ad.id) && times(ad) < ad.daily_per_member)
+    .sort((a, b) => times(a) - times(b))
+  return ad ? { ad, counted: false, hidden: false } : null
+}
+
+/** The right sidebar's ad, or none. */
+export function useSidebarAd(token: string | null): PlacedAd | null {
+  const key = `${token ?? ''}:${currentLocale()}`
+  const [held, setHeld] = useState<{ key: string; placed: PlacedAd | null }>({ key, placed: null })
+  useEffect(() => {
+    let live = true
+    sidebarAd
+      .get(key, () => pickSidebarAd(token))
+      .then((placed) => {
+        if (live) setHeld({ key, placed })
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [key, token])
+  return held.key === key ? held.placed : null
+}
+
 /** The slot after the timeline's `row`th row (from 0), or none. */
 export function adSlotAfter(row: number, firstAfter: number, every: number): number | null {
   const first = firstAfter - 1
@@ -163,7 +211,7 @@ export function adSlotAfter(row: number, firstAfter: number, every: number): num
 }
 
 /** Draws nothing in place of an ad that failed to draw: an ad must never
- *  take the timeline around it down. */
+ *  take the timeline or sidebar around it down. */
 class AdBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -174,16 +222,23 @@ class AdBoundary extends Component<{ children: ReactNode }, { failed: boolean }>
   }
 }
 
+interface AdSlotProps {
+  placed: PlacedAd
+  token: string | null
+  placement: AdPlacement
+  className?: string
+}
+
 /** An ad's slot: the ad, or the line left where it was hidden. */
-export function AdSlot({ placed, token }: { placed: PlacedAd; token: string | null }) {
+export function AdSlot(props: AdSlotProps) {
   return (
     <AdBoundary>
-      <AdSlotInner placed={placed} token={token} />
+      <AdSlotInner {...props} />
     </AdBoundary>
   )
 }
 
-function AdSlotInner({ placed, token }: { placed: PlacedAd; token: string | null }) {
+function AdSlotInner({ placed, token, placement, className }: AdSlotProps) {
   const { ad } = placed
   const [hidden, setHiddenNow] = useState(placed.hidden)
   const setHidden = (hidden: boolean) => {
@@ -217,10 +272,11 @@ function AdSlotInner({ placed, token }: { placed: PlacedAd; token: string | null
     }
   }
 
+  const inSidebar = placement === 'sidebar'
   if (hidden) {
     return (
-      <div role="status" data-ad-hidden="" className="text-muted-foreground flex items-center gap-3 px-3 py-2 text-sm sm:px-4">
-        <span className="flex w-10 shrink-0 justify-end">
+      <div role="status" data-ad-hidden="" className={cn('text-muted-foreground flex items-center gap-3 px-3 py-2 text-sm', !inSidebar && 'sm:px-4', className)}>
+        <span className={cn('flex shrink-0 justify-end', !inSidebar && 'w-10')}>
           <EyeOff className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
@@ -232,12 +288,22 @@ function AdSlotInner({ placed, token }: { placed: PlacedAd; token: string | null
       </div>
     )
   }
-  return <AdCard ad={ad} placed={placed} signedIn={!!token} onHide={() => void hide()} />
+  return (
+    <AdCard
+      ad={ad}
+      placement={placement}
+      placed={placed}
+      signedIn={!!token}
+      onHide={() => void hide()}
+      className={className}
+    />
+  )
 }
 
 /** The card itself, also drawn as the admin's preview. */
 export function AdCard({
   ad,
+  placement,
   placed,
   signedIn,
   onHide,
@@ -245,7 +311,8 @@ export function AdCard({
   className,
 }: {
   ad: Ad
-  /** Its place in a timeline, which it is counted in once. */
+  placement: AdPlacement
+  /** Its slot, which it is counted in once. */
   placed?: PlacedAd
   signedIn: boolean
   onHide?: () => void
@@ -284,16 +351,18 @@ export function AdCard({
     }
   }
 
+  // The sidebar is narrow: no gutter for the avatars of posts to line up with.
+  const inSidebar = placement === 'sidebar'
   const label = t({ id: 'eunha.ads.label', defaultMessage: 'Ad' })
   return (
     <article
       ref={article}
       data-ad=""
       aria-label={t({ id: 'eunha.ads.aria_label', defaultMessage: 'Ad: {advertiser}' }, { advertiser: ad.advertiser })}
-      className={cn('px-3 py-3 sm:px-4', className)}
+      className={cn('px-3 py-3', !inSidebar && 'sm:px-4', className)}
     >
-      <p className="text-muted-foreground mb-1.5 flex items-center gap-3 text-xs">
-        <span className="flex w-10 shrink-0 justify-end">
+      <p className={cn('text-muted-foreground mb-1.5 flex items-center text-xs', inSidebar ? 'gap-1.5' : 'gap-3')}>
+        <span className={cn('flex shrink-0 justify-end', !inSidebar && 'w-10')}>
           <Megaphone className="size-3.5" />
         </span>
         <span className="min-w-0">
@@ -303,12 +372,14 @@ export function AdCard({
         </span>
       </p>
       <div className="flex gap-3">
-        <div
-          aria-hidden
-          className="bg-foreground text-background flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
-        >
-          {Array.from(ad.advertiser.trim())[0]?.toUpperCase() ?? ''}
-        </div>
+        {!inSidebar && (
+          <div
+            aria-hidden
+            className="bg-foreground text-background flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+          >
+            {Array.from(ad.advertiser.trim())[0]?.toUpperCase() ?? ''}
+          </div>
+        )}
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-start gap-2 text-sm">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 leading-tight">
@@ -347,7 +418,7 @@ export function AdCard({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          {ad.text && <p className="text-[0.9375rem] leading-normal break-words whitespace-pre-line">{ad.text}</p>}
+          {ad.text && <p className={cn('leading-normal break-words whitespace-pre-line', inSidebar ? 'text-sm' : 'text-[0.9375rem]')}>{ad.text}</p>}
           <a
             href={preview ? undefined : ad.link.url}
             target="_blank"
@@ -381,11 +452,17 @@ export function AdCard({
           <DialogHeader>
             <DialogTitle>{t({ id: 'eunha.ads.why', defaultMessage: 'Why am I seeing this ad?' })}</DialogTitle>
             <DialogDescription>
-              {t({
-                id: 'eunha.ads.why_explained',
-                defaultMessage:
-                  'This server’s staff placed it for everyone reading this timeline in your language. It was not chosen from what you read, like or follow, and nothing about you is sent to the advertiser.',
-              })}
+              {inSidebar
+                ? t({
+                    id: 'eunha.ads.why_explained_sidebar',
+                    defaultMessage:
+                      'This server’s staff placed it in the sidebar for everyone using the site in your language. It was not chosen from what you read, like or follow, and nothing about you is sent to the advertiser.',
+                  })
+                : t({
+                    id: 'eunha.ads.why_explained',
+                    defaultMessage:
+                      'This server’s staff placed it for everyone reading this timeline in your language. It was not chosen from what you read, like or follow, and nothing about you is sent to the advertiser.',
+                  })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

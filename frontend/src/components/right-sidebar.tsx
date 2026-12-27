@@ -1,5 +1,6 @@
 // The right sidebar on wide screens: a search box for members, what is
-// trending here, and people to follow. The feeds are the rail's, which lists
+// trending here, a sidebar ad where the staff placed one, and people to
+// follow. The feeds are the rail's, which lists
 // them at every size; see `.right-sidebar` in styles.css.
 // Its display is the stylesheet's alone: a `flex` utility here would outrank
 // the rule that hides it in the advanced layout.
@@ -13,6 +14,7 @@ import { restClient } from '../masto.ts'
 import { useMediaQuery } from '@/hooks/use-media-query.ts'
 import { sharedRequest } from '@/lib/shared-request.ts'
 import { cn } from '@/lib/utils.ts'
+import { AdSlot, useSidebarAd } from '@/components/ad-card.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { SearchField } from '@/components/search-field.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
@@ -112,6 +114,7 @@ export function RightSidebar({ token }: { token: string | null }) {
   }
 
   const trends = data.trends.slice(0, 5)
+  const ad = useSidebarAd(token)
 
   return (
     <aside
@@ -144,6 +147,8 @@ export function RightSidebar({ token }: { token: string | null }) {
           })}
         </section>
       )}
+
+      {ad && <AdSlot key={ad.ad.id} placement="sidebar" placed={ad} token={token} className={cn(card, 'shrink-0')} />}
 
       {token && data.suggestions.length > 0 && (
         <section aria-labelledby="right-sidebar-follow" className={cn(card, 'flex flex-col gap-1 p-2')}>

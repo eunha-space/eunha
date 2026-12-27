@@ -46,8 +46,8 @@ function perThousand(count: number, shown: number): string {
 function SettingsCard({ settings, onSaved }: { settings: AdSettings; onSaved: (s: AdSettings) => void }) {
   const token = getToken() ?? ''
   const [roles, setRoles] = useState<AdminRole[]>([])
-  const [firstAfter, setFirstAfter] = useState(String(settings.first_after))
-  const [every, setEvery] = useState(String(settings.every))
+  const [firstAfter, setFirstAfter] = useState(String(settings.timeline_first_after))
+  const [every, setEvery] = useState(String(settings.timeline_every))
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -80,16 +80,33 @@ function SettingsCard({ settings, onSaved }: { settings: AdSettings; onSaved: (s
       <div className="space-y-1.5">
         <Label className="font-semibold">
           <Switch
-            checked={settings.enabled}
+            checked={settings.timeline_enabled}
             disabled={saving}
-            onCheckedChange={(enabled) => void save({ enabled })}
+            onCheckedChange={(timeline_enabled) => void save({ timeline_enabled })}
           />
-          {t({ id: 'eunha.admin.ads.show_ads', defaultMessage: 'Show ads in timelines' })}
+          {t({ id: 'eunha.admin.ads.show_timeline_ads', defaultMessage: 'Show timeline ads' })}
+        </Label>
+        <p className="text-muted-foreground text-xs">
+          {t({ id: 'eunha.admin.ads.show_timeline_ads_hint', defaultMessage: 'Between the posts of a timeline.' })}
+        </p>
+        <Label className="pt-1.5 font-semibold">
+          <Switch
+            checked={settings.sidebar_enabled}
+            disabled={saving}
+            onCheckedChange={(sidebar_enabled) => void save({ sidebar_enabled })}
+          />
+          {t({ id: 'eunha.admin.ads.show_sidebar_ads', defaultMessage: 'Show sidebar ads' })}
         </Label>
         <p className="text-muted-foreground text-xs">
           {t({
+            id: 'eunha.admin.ads.show_sidebar_ads_hint',
+            defaultMessage: 'In the right sidebar, one at a time, on windows wide enough to have one.',
+          })}
+        </p>
+        <p className="text-muted-foreground text-xs">
+          {t({
             id: 'eunha.admin.ads.show_ads_hint',
-            defaultMessage: 'Off until you turn it on. Only this web client shows ads; apps and other servers never see them.',
+            defaultMessage: 'Both are off until you turn them on. Only this web client shows ads; apps and other servers never see them.',
           })}
         </p>
       </div>
@@ -117,10 +134,10 @@ function SettingsCard({ settings, onSaved }: { settings: AdSettings; onSaved: (s
         className="space-y-1.5"
         onSubmit={(e) => {
           e.preventDefault()
-          void save({ first_after: Number(firstAfter), every: Number(every) })
+          void save({ timeline_first_after: Number(firstAfter), timeline_every: Number(every) })
         }}
       >
-        <p className="text-sm font-semibold">{t({ id: 'eunha.admin.ads.how_often', defaultMessage: 'How often' })}</p>
+        <p className="text-sm font-semibold">{t({ id: 'eunha.admin.ads.how_often_timeline', defaultMessage: 'How often in timelines' })}</p>
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
             <Label htmlFor="ads-first-after" className="text-xs font-normal">
@@ -145,7 +162,7 @@ function SettingsCard({ settings, onSaved }: { settings: AdSettings; onSaved: (s
 }
 
 /**
- * Ads: what the web client shows between posts, and how often. eunha's own,
+ * Ads: what the web client shows between posts and in its right sidebar. eunha's own,
  * under `manage_settings` as the server's other settings are.
  */
 export default function Ads() {
@@ -206,6 +223,7 @@ export default function Ads() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>{t({ id: 'eunha.admin.ads.ad', defaultMessage: 'Ad' })}</TableHead>
+                      <TableHead>{t({ id: 'eunha.admin.ads.placement', defaultMessage: 'Placement' })}</TableHead>
                       <TableHead>{t({ id: 'eunha.admin.ads.status', defaultMessage: 'Status' })}</TableHead>
                       <TableHead>{t({ id: 'eunha.admin.ads.runs', defaultMessage: 'Runs' })}</TableHead>
                       <TableHead className="text-right">{t({ id: 'eunha.admin.ads.shown', defaultMessage: 'Shown' })}</TableHead>
@@ -226,6 +244,11 @@ export default function Ads() {
                               {ad.advertiser}
                             </Link>
                             <div className="text-muted-foreground truncate text-xs">{ad.link.title}</div>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {ad.placement === 'sidebar'
+                              ? t({ id: 'eunha.admin.ads.placement_sidebar', defaultMessage: 'Sidebar' })
+                              : t({ id: 'eunha.admin.ads.placement_timeline', defaultMessage: 'Timeline' })}
                           </TableCell>
                           <TableCell>
                             <Badge variant={status.variant}>{status.label()}</Badge>

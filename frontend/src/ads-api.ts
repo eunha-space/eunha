@@ -4,9 +4,12 @@
 import { getToken } from './auth.ts'
 import { json, request } from './admin-api.ts'
 
+/** Between a timeline's posts, or in the right sidebar. */
+export type AdPlacement = 'timeline' | 'sidebar'
+
 export type AdTimeline = 'home' | 'local' | 'public'
 
-/** An ad as the timelines draw it. */
+/** An ad as a timeline or the sidebar draws it. */
 export interface Ad {
   id: string
   /** Who it is for, beside the label. */
@@ -21,7 +24,7 @@ export interface Ad {
 }
 
 /** A timeline's ads, and where they go between its posts. */
-export interface AdPlacement {
+export interface TimelineAdsAnswer {
   first_after: number
   every: number
   ads: Ad[]
@@ -32,20 +35,19 @@ function headers(): HeadersInit {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
-export async function getAds(timeline: AdTimeline, language: string): Promise<AdPlacement> {
-  const params = new URLSearchParams({ timeline, language })
-  const none: AdPlacement = { first_after: 0, every: 0, ads: [] }
-  const res = await fetch(`${window.location.origin}/api/eunha/v1/ads?${params}`, { headers: headers() })
+async function getAds(params: Record<string, string>): Promise<TimelineAdsAnswer> {
+  const none: TimelineAdsAnswer = { first_after: 0, every: 0, ads: [] }
+  const res = await fetch(`${window.location.origin}/api/eunha/v1/ads?${new URLSearchParams(params)}`, { headers: headers() })
   if (!res.ok) return none
   // A server too old to know ads, or a proxy's page, answers something else.
   const body: unknown = await res.json().catch(() => null)
-  if (typeof body !== 'object' || body === null || !Array.isArray((body as AdPlacement).ads)) return none
-  const placement = body as AdPlacement
+  if (typeof body !== 'object' || body === null || !Array.isArray((body as TimelineAdsAnswer).ads)) return none
+  const placement = body as TimelineAdsAnswer
   return {
     first_after: Number(placement.first_after) || 0,
     every: Number(placement.every) || 0,
-    // An ad the card could not draw is left out rather than taking the
-    // timeline down with it.
+    // An ad the card could not draw is left out rather than taking what is
+    // around it down with it.
     ads: placement.ads.filter(
       (ad) =>
         typeof ad === 'object' && ad !== null &&
@@ -54,6 +56,14 @@ export async function getAds(timeline: AdTimeline, language: string): Promise<Ad
     ),
   }
 }
+
+/** The ads that go between a timeline's posts. */
+export const getTimelineAds = (timeline: AdTimeline, language: string): Promise<TimelineAdsAnswer> =>
+  getAds({ placement: 'timeline', timeline, language })
+
+/** The ads the right sidebar shows, one at a time. */
+export const getSidebarAds = async (language: string): Promise<Ad[]> =>
+  (await getAds({ placement: 'sidebar', language })).ads
 
 /**
  * Count that an ad was on screen, or that its link was opened. Kept alive
@@ -78,15 +88,18 @@ export const reportAd = (id: string) => signedIn('POST', `/api/eunha/v1/ads/${en
 // ── administration ─────────────────────────────────────────────────────────
 
 export interface AdSettings {
-  enabled: boolean
-  first_after: number
-  every: number
+  timeline_enabled: boolean
+  timeline_first_after: number
+  timeline_every: number
+  sidebar_enabled: boolean
   exempt_role_ids: string[]
 }
 
 export type AdStatus = 'running' | 'paused' | 'scheduled' | 'ended' | 'finished'
 
 export interface AdminAd extends Ad {
+  placement: AdPlacement
+  /** Empty for a sidebar ad. */
   timelines: AdTimeline[]
   language: string | null
   signed_out: boolean
@@ -108,6 +121,8 @@ export interface AdParams {
   link_title: string
   link_description: string
   image_description: string
+  placement: AdPlacement
+  /** Empty for a sidebar ad. */
   timelines: AdTimeline[]
   /** Empty for any language. */
   language: string

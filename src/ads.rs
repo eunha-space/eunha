@@ -1,8 +1,9 @@
-//! Ads an administrator places in the web client's timelines.
+//! Ads an administrator places in the web client: timeline ads, between a
+//! timeline's posts, and sidebar ads, in its right sidebar.
 //!
 //! Mastodon has none. An ad here is the server's own: its staff write it in
-//! the admin's Ads page, and only eunha's web client draws it, between posts,
-//! under a label that says what it is and who placed it. It is not a post, so
+//! the admin's Ads page, and only eunha's web client draws it, under a label
+//! that says what it is and who placed it. It is not a post, so
 //! the Mastodon API, apps and other servers never see one; nothing there
 //! would label it.
 //!
@@ -25,7 +26,11 @@ use sqlx::FromRow;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
-/// The timelines an ad can go in: the web client's home, this server's and
+/// Where an ad goes, as `eunha.ads.placement` keeps it.
+pub const TIMELINE: &str = "timeline";
+pub const SIDEBAR: &str = "sidebar";
+
+/// The timelines a timeline ad can go in: the web client's home, this server's and
 /// other servers' timelines.
 pub const TIMELINES: [&str; 3] = ["home", "local", "public"];
 
@@ -34,12 +39,15 @@ pub const IMAGE_SIZE: (u32, u32) = (1200, 628);
 
 /// The settings, kept in `settings` with the server's others.
 pub mod setting {
-    /// Whether any ad is shown at all. Off until an administrator turns it on.
-    pub const ENABLED: &str = "ads_enabled";
-    /// Posts before the first ad.
-    pub const FIRST_AFTER: &str = "ads_first_after";
-    /// Posts between one ad and the next, at the least.
-    pub const EVERY: &str = "ads_every";
+    /// Whether timeline ads are shown. Off until an administrator turns them
+    /// on, as sidebar ads are.
+    pub const TIMELINE_ENABLED: &str = "timeline_ads_enabled";
+    /// Whether sidebar ads are shown.
+    pub const SIDEBAR_ENABLED: &str = "sidebar_ads_enabled";
+    /// Posts before a timeline's first ad.
+    pub const TIMELINE_FIRST_AFTER: &str = "timeline_ads_first_after";
+    /// Posts between one timeline ad and the next, at the least.
+    pub const TIMELINE_EVERY: &str = "timeline_ads_every";
     /// Roles whose members see no ads.
     pub const EXEMPT_ROLE_IDS: &str = "ads_exempt_role_ids";
 }
@@ -54,9 +62,10 @@ pub const EVERY_RANGE: std::ops::RangeInclusive<i64> = 5..=100;
 /// What an administrator set for ads.
 #[derive(Debug, Clone, Serialize)]
 pub struct Settings {
-    pub enabled: bool,
-    pub first_after: i64,
-    pub every: i64,
+    pub timeline_enabled: bool,
+    pub timeline_first_after: i64,
+    pub timeline_every: i64,
+    pub sidebar_enabled: bool,
     pub exempt_role_ids: Vec<String>,
 }
 
@@ -68,14 +77,15 @@ pub async fn settings(state: &AppState) -> Settings {
             .filter(|n| range.contains(n))
             .unwrap_or(default)
     };
-    let enabled = crate::settings::boolean(state, setting::ENABLED).await;
-    let first_after = integer(
-        crate::settings::get(state, setting::FIRST_AFTER).await,
+    let timeline_enabled = crate::settings::boolean(state, setting::TIMELINE_ENABLED).await;
+    let sidebar_enabled = crate::settings::boolean(state, setting::SIDEBAR_ENABLED).await;
+    let timeline_first_after = integer(
+        crate::settings::get(state, setting::TIMELINE_FIRST_AFTER).await,
         DEFAULT_FIRST_AFTER,
         &FIRST_AFTER_RANGE,
     );
-    let every = integer(
-        crate::settings::get(state, setting::EVERY).await,
+    let timeline_every = integer(
+        crate::settings::get(state, setting::TIMELINE_EVERY).await,
         DEFAULT_EVERY,
         &EVERY_RANGE,
     );
@@ -95,9 +105,10 @@ pub async fn settings(state: &AppState) -> Settings {
         _ => vec![],
     };
     Settings {
-        enabled,
-        first_after,
-        every,
+        timeline_enabled,
+        timeline_first_after,
+        timeline_every,
+        sidebar_enabled,
         exempt_role_ids,
     }
 }
@@ -114,6 +125,8 @@ pub struct Ad {
     pub image_file_name: Option<String>,
     pub image_blurhash: Option<String>,
     pub image_description: String,
+    pub placement: String,
+    /// Empty for a sidebar ad.
     pub timelines: Vec<String>,
     pub language: Option<String>,
     pub signed_out: bool,
@@ -127,7 +140,8 @@ pub struct Ad {
 }
 
 const COLUMNS: &str = "id, advertiser, text, link_url, link_title, link_description, \
-     image_file_name, image_blurhash, image_description, timelines, language, signed_out, \
+     image_file_name, image_blurhash, image_description, placement, timelines, language, \
+     signed_out, \
      starts_at, ends_at, daily_per_member, max_impressions, paused, created_at, updated_at";
 
 /// Where an ad stands, as the admin's list says it.
@@ -231,17 +245,32 @@ pub struct Reader {
     pub account_id: Option<i64>,
 }
 
-/// The ads to draw in `timeline` for `reader`, in the interface `language`:
-/// none when ads are off or the reader's role sees none, else every running
-/// ad for that timeline and language that the reader has not hidden.
+/// Where the web client is about to draw ads.
+#[derive(Debug, Clone, Copy)]
+pub enum Place<'a> {
+    Timeline(&'a str),
+    Sidebar,
+}
+
+/// The ads to draw in `place` for `reader`, in the interface `language`: none
+/// when that placement is off or the reader's role sees none, else every
+/// running ad for that place and language that the reader has not hidden.
 pub async fn for_reader(
     state: &AppState,
     reader: &Reader,
-    timeline: &str,
+    place: Place<'_>,
     language: Option<&str>,
 ) -> AppResult<(Settings, Vec<Ad>)> {
     let settings = settings(state).await;
-    if !settings.enabled || !TIMELINES.contains(&timeline) {
+    let (placement, timeline, shown) = match place {
+        Place::Timeline(timeline) => (
+            TIMELINE,
+            Some(timeline),
+            settings.timeline_enabled && TIMELINES.contains(&timeline),
+        ),
+        Place::Sidebar => (SIDEBAR, None, settings.sidebar_enabled),
+    };
+    if !shown {
         return Ok((settings, vec![]));
     }
     if let Some(account_id) = reader.account_id {
@@ -263,7 +292,8 @@ pub async fn for_reader(
     let ads = sqlx::query_as::<_, Ad>(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM eunha.ads a
          WHERE NOT a.paused
-           AND $1 = ANY (a.timelines)
+           AND a.placement = $4
+           AND ($1::text IS NULL OR $1 = ANY (a.timelines))
            AND (a.starts_at IS NULL OR a.starts_at <= now())
            AND (a.ends_at IS NULL OR a.ends_at > now())
            AND (a.language IS NULL OR a.language = $2)
@@ -277,6 +307,7 @@ pub async fn for_reader(
     .bind(timeline)
     .bind(language)
     .bind(reader.account_id)
+    .bind(placement)
     .fetch_all(&state.db)
     .await?;
     Ok((settings, ads))
@@ -421,6 +452,8 @@ pub struct Fields {
     pub link_title: String,
     pub link_description: String,
     pub image_description: String,
+    pub placement: String,
+    /// Empty for a sidebar ad.
     pub timelines: Vec<String>,
     pub language: Option<String>,
     pub signed_out: bool,
@@ -480,7 +513,11 @@ impl Fields {
                 ));
             }
         }
-        if self.timelines.is_empty() {
+        if self.placement == SIDEBAR {
+            // In every page's sidebar: it has no timelines to be wrong.
+        } else if self.placement != TIMELINE {
+            errors.push(("placement", "is not included in the list".into()));
+        } else if self.timelines.is_empty() {
             errors.push(("timelines", "can't be blank".into()));
         } else if self
             .timelines
@@ -516,8 +553,8 @@ pub async fn create(state: &AppState, fields: &Fields) -> AppResult<Ad> {
         "INSERT INTO eunha.ads
            (advertiser, text, link_url, link_title, link_description, image_description,
             timelines, language, signed_out, starts_at, ends_at, daily_per_member,
-            max_impressions, paused)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+            max_impressions, paused, placement)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
          RETURNING {COLUMNS}"
     )))
     .bind(fields.advertiser.trim())
@@ -534,6 +571,7 @@ pub async fn create(state: &AppState, fields: &Fields) -> AppResult<Ad> {
     .bind(fields.daily_per_member)
     .bind(fields.max_impressions)
     .bind(fields.paused)
+    .bind(&fields.placement)
     .fetch_one(&state.db)
     .await?)
 }
@@ -544,7 +582,7 @@ pub async fn update(state: &AppState, id: i64, fields: &Fields) -> AppResult<Opt
            advertiser = $2, text = $3, link_url = $4, link_title = $5,
            link_description = $6, image_description = $7, timelines = $8, language = $9,
            signed_out = $10, starts_at = $11, ends_at = $12, daily_per_member = $13,
-           max_impressions = $14, paused = $15, updated_at = now()
+           max_impressions = $14, paused = $15, placement = $16, updated_at = now()
          WHERE id = $1
          RETURNING {COLUMNS}"
     )))
@@ -563,6 +601,7 @@ pub async fn update(state: &AppState, id: i64, fields: &Fields) -> AppResult<Opt
     .bind(fields.daily_per_member)
     .bind(fields.max_impressions)
     .bind(fields.paused)
+    .bind(&fields.placement)
     .fetch_optional(&state.db)
     .await?)
 }
@@ -688,6 +727,7 @@ mod tests {
             link_title: "Browse beans".into(),
             link_description: String::new(),
             image_description: String::new(),
+            placement: TIMELINE.into(),
             timelines: vec!["home".into()],
             language: Some("ko".into()),
             signed_out: false,
@@ -719,6 +759,16 @@ mod tests {
     }
 
     #[test]
+    fn a_sidebar_ad_needs_no_timeline() {
+        let mut f = fields();
+        f.placement = SIDEBAR.into();
+        f.timelines = vec![];
+        assert!(f.errors().is_empty());
+        f.placement = "footer".into();
+        assert_eq!(f.errors()[0].0, "placement");
+    }
+
+    #[test]
     fn an_end_before_the_start_is_refused() {
         let mut f = fields();
         f.starts_at = Some(Utc::now());
@@ -739,6 +789,7 @@ mod tests {
             image_file_name: None,
             image_blurhash: None,
             image_description: String::new(),
+            placement: TIMELINE.into(),
             timelines: vec![],
             language: None,
             signed_out: false,

@@ -1,23 +1,31 @@
 Ads
 ===
 
-An instance's staff can place ads in the web client's timelines: the home
-timeline, this server's and other servers'. They are written and turned on in
-**Administration** › **Ads**, which takes `manage_settings`, as the server's
-other settings do. Mastodon has no ads, so this is Eunha's own
-(`web-client-ads` in the divergences).
+An instance's staff can place two kinds of ad in the web client:
 
-Ads are off until an administrator turns them on.
+ -  **Timeline ads** go between the posts of a timeline: the home timeline,
+    this server's and other servers'.
+ -  **Sidebar ads** go in the right sidebar, beside every page that has one.
+
+They are written and turned on in **Administration** › **Ads**, which takes
+`manage_settings`, as the server's other settings do. Mastodon has no ads, so
+this is Eunha's own (`web-client-ads` in the divergences).
+
+Both kinds are off until an administrator turns them on, each by its own
+switch.
 
 
 What members see
 ----------------
 
-An ad is drawn between posts as a post is, but it is not one. It starts with
-an **Ad** label and *From staff*, in the reader's own language, then the
+A timeline ad is drawn between posts as a post is, but it is not one. It starts
+with an **Ad** label and *From staff*, in the reader's own language, then the
 advertiser, the ad's text, and its link drawn as a link preview, with the
 picture above the link's title. It has no replies, reposts or likes. Its menu
 says why it is shown, hides it, and reports it to the staff.
+
+A sidebar ad says the same in a narrower card, between what is trending and who
+to follow.
 
 A hidden ad leaves a line in its place with **Undo**, and is not shown to that
 member again on any device. A visitor who is not signed in can hide an ad too,
@@ -30,11 +38,18 @@ see one: nothing there would label it.
 Where they go
 -------------
 
-The first ad comes after a number of posts, five by default, and the next ones
-at most every so many posts after it, fifteen by default; both are set on the
-Ads page. With more than one ad, they take turns.
+A timeline's first ad comes after a number of posts, five by default, and the
+next ones at most every so many posts after it, fifteen by default; both are
+set on the Ads page. With more than one ad, they take turns. A timeline ad is
+shown in the timelines it was set for.
 
-An ad is shown in the timelines it was set for, and only:
+The right sidebar shows one ad at a time. It stays for five minutes as the
+reader goes from page to page, which counts as shown once, and then the ad that
+browser has shown least that day takes its place. Phones, windows narrower than
+83rem (1328 pixels at the usual text size) and the advanced layout have no right
+sidebar, so they show no sidebar ads.
+
+An ad of either kind is shown only:
 
  -  between its start and end dates, when it has them;
  -  in one interface language, when it is set to one;
@@ -47,10 +62,10 @@ counted in the browser, not on the server. Going back to a timeline brings back
 the ads it had, where they were, and does not count them again. Members of the
 roles the Ads page names see no ads at all.
 
-Ads are chosen by the timeline, the interface language and whether the reader
-is signed in, never by what the reader reads, likes or follows. Nothing about
-the reader is sent to the advertiser, and the link is marked
-`rel="sponsored"`.
+Ads are chosen by the placement, the timeline, the interface language and
+whether the reader is signed in, never by what the reader reads, likes or
+follows. Nothing about the reader is sent to the advertiser, and the link is
+marked `rel="sponsored"`.
 
 
 What is counted
@@ -77,8 +92,10 @@ removing it, or deleting the ad, deletes the file.
 API
 ---
 
- -  `GET /api/eunha/v1/ads?timeline=home&language=ko`: a timeline's ads, with
-    `first_after` and `every`. It answers without a token too, for visitors.
+ -  `GET /api/eunha/v1/ads?placement=timeline&timeline=home&language=ko`: a
+    timeline's ads, with `first_after` and `every`. With `placement=sidebar`,
+    the sidebar's `ads` alone. `placement` is `timeline` when left out. It
+    answers without a token too, for visitors.
  -  `POST /api/eunha/v1/ads/:id/impressions` and `…/clicks`: one more on the
     day's total.
  -  `PUT` and `DELETE /api/eunha/v1/ads/:id/hide`, and
@@ -87,4 +104,7 @@ API
     `DELETE /api/eunha/v1/admin/ads/:id`; `POST …/:id/pause` and
     `…/:id/resume`; `PUT` and `DELETE …/:id/image` (a multipart `image`); and
     `GET`, `PUT /api/eunha/v1/admin/ads/settings`. These take
-    `manage_settings`, and `admin:read` or `admin:write`.
+    `manage_settings`, and `admin:read` or `admin:write`. An ad's `placement`
+    is `timeline` or `sidebar`, and its `timelines` are for a timeline ad
+    alone. The settings are `timeline_enabled`, `timeline_first_after`,
+    `timeline_every`, `sidebar_enabled` and `exempt_role_ids`.

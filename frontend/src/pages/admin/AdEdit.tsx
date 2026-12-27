@@ -11,6 +11,7 @@ import {
   type Ad,
   type AdminAd,
   type AdParams,
+  type AdPlacement,
   type AdTimeline,
 } from '../../ads-api.ts'
 import { getToken } from '../../auth.ts'
@@ -21,6 +22,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { RowsSkeleton } from '@/components/skeletons.tsx'
@@ -64,7 +66,9 @@ function initialParams(ad: AdminAd | null): AdParams {
     link_title: ad?.link.title ?? '',
     link_description: ad?.link.description ?? '',
     image_description: ad?.image?.description ?? '',
-    timelines: ad?.timelines ?? ['home', 'local'],
+    placement: ad?.placement ?? 'timeline',
+    // A sidebar ad has none; these are what it starts with if it is moved.
+    timelines: ad?.timelines.length ? ad.timelines : ['home', 'local'],
     language: ad?.language ?? '',
     signed_out: ad?.signed_out ?? false,
     starts_at: toDateInput(ad?.starts_at ?? null),
@@ -93,6 +97,7 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
     if (fileUrl) URL.revokeObjectURL(fileUrl)
   }, [fileUrl])
 
+  const inSidebar = params.placement === 'sidebar'
   const preview: Ad = {
     id: initial?.id ?? 'preview',
     advertiser: params.advertiser || t({ id: 'eunha.admin.ads.advertiser_placeholder', defaultMessage: 'Advertiser' }),
@@ -195,7 +200,33 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
 
         <section className="space-y-3 rounded-xl border p-4">
           <h2 className="font-semibold">{t({ id: 'eunha.admin.ads.where_and_when', defaultMessage: 'Where and when' })}</h2>
-          <fieldset className="space-y-1.5">
+          <div className="space-y-1.5">
+            <p id="ad-placement" className="text-sm font-medium">{t({ id: 'eunha.admin.ads.placement', defaultMessage: 'Placement' })}</p>
+            <RadioGroup
+              aria-labelledby="ad-placement"
+              value={params.placement}
+              onValueChange={(value) => set('placement', value as AdPlacement)}
+              className="flex flex-wrap gap-x-5 gap-y-1.5"
+            >
+              <Label className="text-sm font-normal">
+                <RadioGroupItem value="timeline" />
+                {t({ id: 'eunha.admin.ads.placement_timeline', defaultMessage: 'Timeline' })}
+              </Label>
+              <Label className="text-sm font-normal">
+                <RadioGroupItem value="sidebar" />
+                {t({ id: 'eunha.admin.ads.placement_sidebar', defaultMessage: 'Sidebar' })}
+              </Label>
+            </RadioGroup>
+            {inSidebar && (
+              <p className="text-muted-foreground text-xs">
+                {t({
+                  id: 'eunha.admin.ads.placement_sidebar_hint',
+                  defaultMessage: 'On every page with a right sidebar. Phones and narrow windows have none.',
+                })}
+              </p>
+            )}
+          </div>
+          {!inSidebar && <fieldset className="space-y-1.5">
             <legend className="mb-1.5 text-sm font-medium">{t({ id: 'eunha.admin.ads.timelines', defaultMessage: 'Timelines' })}</legend>
             <div className="flex flex-wrap gap-x-5 gap-y-1.5">
               {TIMELINES.map((tl) => (
@@ -210,7 +241,7 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
                 </Label>
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1">
               <Label htmlFor="ad-language">{t({ id: 'eunha.admin.ads.language', defaultMessage: 'Interface language' })}</Label>
@@ -249,7 +280,7 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
         </section>
 
         <div className="flex gap-2">
-          <Button type="submit" disabled={saving || params.timelines.length === 0}>
+          <Button type="submit" disabled={saving || (!inSidebar && params.timelines.length === 0)}>
             {initial
               ? t({ id: 'eunha.admin.ads.save_changes', defaultMessage: 'Save changes' })
               : t({ id: 'eunha.admin.ads.create', defaultMessage: 'Create ad' })}
@@ -267,14 +298,16 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
             <Switch checked={dark} onCheckedChange={setDark} />
             {t({ id: 'eunha.admin.ads.preview_dark', defaultMessage: 'Dark' })}
           </Label>
-          <Label className="text-xs font-normal">
-            <Switch checked={phone} onCheckedChange={setPhone} />
-            {t({ id: 'eunha.admin.ads.preview_phone', defaultMessage: 'Phone width' })}
-          </Label>
+          {!inSidebar && (
+            <Label className="text-xs font-normal">
+              <Switch checked={phone} onCheckedChange={setPhone} />
+              {t({ id: 'eunha.admin.ads.preview_phone', defaultMessage: 'Phone width' })}
+            </Label>
+          )}
         </div>
         <div className={dark ? 'dark' : undefined}>
-          <div className={phone ? 'max-w-[22rem]' : undefined}>
-            <AdCard ad={preview} signedIn preview className="bg-background text-foreground rounded-xl border" />
+          <div className={inSidebar ? 'max-w-[18rem]' : phone ? 'max-w-[22rem]' : undefined}>
+            <AdCard ad={preview} placement={params.placement} signedIn preview className="bg-background text-foreground rounded-xl border" />
           </div>
         </div>
         <p className="text-muted-foreground text-xs">

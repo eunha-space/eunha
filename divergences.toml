@@ -62,14 +62,15 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "web-client-ads"
 kind = "addition"
-summary = "Lets the staff place ads in the web client's timelines"
+summary = "Lets the staff place ads in the web client's timelines and right sidebar"
 mastodon = "Has no ads."
 eunha = """
 Administrators with `manage_settings` write ads on the Ads page and turn \
-them on (`/api/eunha/v1/admin/ads`). The web client asks \
-`/api/eunha/v1/ads` for a timeline's ads and draws them between posts under \
-an Ad label naming the staff as who placed them, with a menu to see why, \
-hide or report one. Ads are chosen by timeline, interface language and \
+timeline ads and sidebar ads on, each by its own switch \
+(`/api/eunha/v1/admin/ads`). The web client asks `/api/eunha/v1/ads` for a \
+timeline's ads, drawn between posts, or for the right sidebar's, drawn one \
+at a time, under an Ad label naming the staff as who placed them, with a \
+menu to see why, hide or report one. Ads are chosen by placement, timeline, interface language and \
 whether the reader is signed in, never by what the reader did; only daily \
 totals are kept, and the ads a member hid."""
 why = """

@@ -1,7 +1,7 @@
 //! The web client's ads, and their administration (`crate::ads`).
 //!
 //! `GET /api/eunha/v1/ads` gives the web client a timeline's ads and where to
-//! put them; the client reports back what was shown, clicked, hidden and
+//! put them, or the right sidebar's; the client reports back what was shown, clicked, hidden and
 //! reported, each as one more on the ad's total for the day. Administrators
 //! with `manage_settings` write the ads and their settings under
 //! `/api/eunha/v1/admin/ads`.
@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_yaml::Value as Yaml;
 
 use crate::{
-    ads::{self, Ad, Event, Fields, Reader, Totals},
+    ads::{self, Ad, Event, Fields, Place, Reader, Totals},
     api::mastodon::{
         admin,
         extractors::{rails, Params},
@@ -68,21 +68,26 @@ pub fn routes() -> Router {
 
 #[derive(Debug, Deserialize)]
 pub struct IndexQuery {
+    /// `sidebar`, or `timeline` when it is left out.
+    placement: Option<String>,
     timeline: Option<String>,
     language: Option<String>,
 }
 
-/// A timeline's ads, and where the web client puts them.
+/// The ads of a timeline, and where the web client puts them, or of the
+/// sidebar, which has only the one place.
 #[derive(Debug, Serialize)]
 pub struct Placement {
-    /// Posts before the first ad.
-    pub first_after: i64,
-    /// Posts between one ad and the next.
-    pub every: i64,
+    /// Posts before a timeline's first ad.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_after: Option<i64>,
+    /// Posts between one timeline ad and the next.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub every: Option<i64>,
     pub ads: Vec<ads::Entity>,
 }
 
-/// GET /api/eunha/v1/ads?timeline=home&language=ko
+/// GET /api/eunha/v1/ads?placement=timeline&timeline=home&language=ko
 async fn index(
     state: AppState,
     auth: Option<Extension<AuthenticatedUser>>,
@@ -91,12 +96,22 @@ async fn index(
     let reader = Reader {
         account_id: auth.map(|Extension(a)| a.account_id),
     };
-    let timeline = query.timeline.as_deref().unwrap_or("home");
+    let place = match query.placement.as_deref() {
+        None | Some(ads::TIMELINE) => Place::Timeline(query.timeline.as_deref().unwrap_or("home")),
+        Some(ads::SIDEBAR) => Place::Sidebar,
+        Some(_) => {
+            return Err(invalid_error(vec![(
+                "placement",
+                "is not included in the list".into(),
+            )]))
+        }
+    };
     let (settings, found) =
-        ads::for_reader(&state, &reader, timeline, query.language.as_deref()).await?;
+        ads::for_reader(&state, &reader, place, query.language.as_deref()).await?;
+    let timeline = matches!(place, Place::Timeline(_));
     Ok(Json(Placement {
-        first_after: settings.first_after,
-        every: settings.every,
+        first_after: timeline.then_some(settings.timeline_first_after),
+        every: timeline.then_some(settings.timeline_every),
         ads: found.iter().map(|ad| ad.entity(&state)).collect(),
     }))
 }
@@ -185,6 +200,7 @@ async fn require_admin(
 pub struct AdminAd {
     #[serde(flatten)]
     pub ad: ads::Entity,
+    pub placement: String,
     pub timelines: Vec<String>,
     pub language: Option<String>,
     pub signed_out: bool,
@@ -202,6 +218,7 @@ pub struct AdminAd {
 fn admin_entity(state: &AppState, ad: &Ad, totals: Totals) -> AdminAd {
     AdminAd {
         ad: ad.entity(state),
+        placement: ad.placement.clone(),
         timelines: ad.timelines.clone(),
         language: ad.language.clone(),
         signed_out: ad.signed_out,
@@ -256,11 +273,13 @@ async fn admin_settings(
 #[derive(Debug, Deserialize)]
 pub struct SettingsForm {
     #[serde(default, deserialize_with = "rails::opt_bool")]
-    enabled: Option<bool>,
+    timeline_enabled: Option<bool>,
     #[serde(default, deserialize_with = "rails::opt_int")]
-    first_after: Option<i64>,
+    timeline_first_after: Option<i64>,
     #[serde(default, deserialize_with = "rails::opt_int")]
-    every: Option<i64>,
+    timeline_every: Option<i64>,
+    #[serde(default, deserialize_with = "rails::opt_bool")]
+    sidebar_enabled: Option<bool>,
     #[serde(default, deserialize_with = "rails::opt_strings")]
     exempt_role_ids: Option<Vec<String>>,
 }
@@ -314,11 +333,11 @@ async fn admin_update_settings(
     require_admin(&state, auth, "admin:write").await?;
     let mut errors = vec![];
     if form
-        .first_after
+        .timeline_first_after
         .is_some_and(|n| !ads::FIRST_AFTER_RANGE.contains(&n))
     {
         errors.push((
-            "first_after",
+            "timeline_first_after",
             format!(
                 "must be between {} and {}",
                 ads::FIRST_AFTER_RANGE.start(),
@@ -326,9 +345,12 @@ async fn admin_update_settings(
             ),
         ));
     }
-    if form.every.is_some_and(|n| !ads::EVERY_RANGE.contains(&n)) {
+    if form
+        .timeline_every
+        .is_some_and(|n| !ads::EVERY_RANGE.contains(&n))
+    {
         errors.push((
-            "every",
+            "timeline_every",
             format!(
                 "must be between {} and {}",
                 ads::EVERY_RANGE.start(),
@@ -358,18 +380,23 @@ async fn admin_update_settings(
 
     let mut tx = state.db.begin().await?;
     let save = |e: anyhow::Error| AppError::Internal(e);
-    if let Some(enabled) = form.enabled {
-        crate::settings::set_in(&mut *tx, ads::setting::ENABLED, Yaml::from(enabled))
+    for (key, enabled) in [
+        (ads::setting::TIMELINE_ENABLED, form.timeline_enabled),
+        (ads::setting::SIDEBAR_ENABLED, form.sidebar_enabled),
+    ] {
+        if let Some(enabled) = enabled {
+            crate::settings::set_in(&mut *tx, key, Yaml::from(enabled))
+                .await
+                .map_err(save)?;
+        }
+    }
+    if let Some(n) = form.timeline_first_after {
+        crate::settings::set_in(&mut *tx, ads::setting::TIMELINE_FIRST_AFTER, Yaml::from(n))
             .await
             .map_err(save)?;
     }
-    if let Some(n) = form.first_after {
-        crate::settings::set_in(&mut *tx, ads::setting::FIRST_AFTER, Yaml::from(n))
-            .await
-            .map_err(save)?;
-    }
-    if let Some(n) = form.every {
-        crate::settings::set_in(&mut *tx, ads::setting::EVERY, Yaml::from(n))
+    if let Some(n) = form.timeline_every {
+        crate::settings::set_in(&mut *tx, ads::setting::TIMELINE_EVERY, Yaml::from(n))
             .await
             .map_err(save)?;
     }
@@ -401,6 +428,9 @@ pub struct AdForm {
     link_description: Option<String>,
     #[serde(default, deserialize_with = "rails::opt_string")]
     image_description: Option<String>,
+    /// `timeline` or `sidebar`.
+    #[serde(default, deserialize_with = "rails::opt_string")]
+    placement: Option<String>,
     #[serde(default, deserialize_with = "rails::opt_strings")]
     timelines: Option<Vec<String>>,
     /// An empty one for any language.
@@ -470,15 +500,14 @@ impl AdForm {
         let text = |given: Option<String>, had: Option<&String>| {
             given.or_else(|| had.cloned()).unwrap_or_default()
         };
-        let fields = Fields {
-            advertiser: text(self.advertiser, base.map(|b| &b.advertiser)),
-            text: text(self.text, base.map(|b| &b.text)),
-            link_url: text(self.link_url, base.map(|b| &b.link_url)),
-            link_title: text(self.link_title, base.map(|b| &b.link_title)),
-            link_description: text(self.link_description, base.map(|b| &b.link_description)),
-            image_description: text(self.image_description, base.map(|b| &b.image_description)),
-            timelines: self
-                .timelines
+        let placement = self
+            .placement
+            .or_else(|| base.map(|b| b.placement.clone()))
+            .unwrap_or_else(|| ads::TIMELINE.into());
+        let timelines = if placement == ads::SIDEBAR {
+            vec![]
+        } else {
+            self.timelines
                 .map(|t| {
                     t.into_iter()
                         .map(|s| s.trim().to_owned())
@@ -486,7 +515,17 @@ impl AdForm {
                         .collect()
                 })
                 .or_else(|| base.map(|b| b.timelines.clone()))
-                .unwrap_or_else(|| vec!["home".into(), "local".into()]),
+                .unwrap_or_else(|| vec!["home".into(), "local".into()])
+        };
+        let fields = Fields {
+            advertiser: text(self.advertiser, base.map(|b| &b.advertiser)),
+            text: text(self.text, base.map(|b| &b.text)),
+            link_url: text(self.link_url, base.map(|b| &b.link_url)),
+            link_title: text(self.link_title, base.map(|b| &b.link_title)),
+            link_description: text(self.link_description, base.map(|b| &b.link_description)),
+            image_description: text(self.image_description, base.map(|b| &b.image_description)),
+            placement,
+            timelines,
             language: match self.language {
                 Some(l) if l.trim().is_empty() => None,
                 Some(l) => Some(l.trim().to_ascii_lowercase()),

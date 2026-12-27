@@ -1,4 +1,4 @@
-//! Ads in the web client's timelines — eunha's own, which Mastodon has no
+//! Ads in the web client's timelines and right sidebar — eunha's own, which Mastodon has no
 //! equivalent of (`crate::ads`).
 
 use reqwest::StatusCode;
@@ -39,13 +39,17 @@ async fn turn_on(ctx: &TestContext) {
         .put_json(
             "/api/eunha/v1/admin/ads/settings",
             Some(&ctx.alice_token),
-            &json!({"enabled": true, "first_after": 3, "every": 10}),
+            &json!({
+                "timeline_enabled": true,
+                "timeline_first_after": 3,
+                "timeline_every": 10,
+            }),
         )
         .await;
     assert_eq!(response.status(), StatusCode::OK);
     let settings: Value = response.json().await.unwrap();
-    assert_eq!(settings["enabled"], true);
-    assert_eq!(settings["first_after"], 3);
+    assert_eq!(settings["timeline_enabled"], true);
+    assert_eq!(settings["timeline_first_after"], 3);
 }
 
 fn coffee() -> Value {
@@ -119,6 +123,76 @@ async fn test_ads_are_shown_where_they_were_placed() {
     assert!(
         ids(&placement(&ctx, "timeline=home&language=ko", Some(&ctx.bob_token)).await).is_empty()
     );
+}
+
+/// A sidebar ad is given for the sidebar alone, and a timeline ad for its
+/// timelines alone, each once its own switch is on.
+#[tokio::test]
+async fn test_sidebar_ads_are_apart_from_timeline_ads() {
+    let ctx = TestContext::new("ads-sidebar").await;
+    make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    let timeline = create(&ctx, coffee()).await;
+    assert_eq!(timeline["placement"], "timeline");
+    let timeline = timeline["id"].as_str().unwrap().to_owned();
+    let mut body = coffee();
+    body["placement"] = json!("sidebar");
+    let sidebar = create(&ctx, body).await;
+    assert_eq!(sidebar["placement"], "sidebar");
+    assert_eq!(sidebar["timelines"], json!([]));
+    let sidebar = sidebar["id"].as_str().unwrap().to_owned();
+
+    // Timeline ads on, sidebar ads still off.
+    turn_on(&ctx).await;
+    let beside = placement(&ctx, "placement=sidebar", Some(&ctx.bob_token)).await;
+    assert!(ids(&beside).is_empty());
+    assert_eq!(
+        ids(&placement(&ctx, "timeline=home", Some(&ctx.bob_token)).await),
+        vec![timeline.clone()]
+    );
+
+    // Sidebar ads on, timeline ads off.
+    let settings: Value = ctx
+        .api
+        .put_json(
+            "/api/eunha/v1/admin/ads/settings",
+            Some(&ctx.alice_token),
+            &json!({"timeline_enabled": false, "sidebar_enabled": true}),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(settings["sidebar_enabled"], true);
+    assert_eq!(settings["timeline_enabled"], false);
+    let beside = placement(&ctx, "placement=sidebar", Some(&ctx.bob_token)).await;
+    assert_eq!(ids(&beside), vec![sidebar.clone()]);
+    assert!(beside.get("first_after").is_none());
+    assert!(ids(&placement(&ctx, "timeline=home", Some(&ctx.bob_token)).await).is_empty());
+    // Visitors see only one that says they may.
+    assert!(ids(&placement(&ctx, "placement=sidebar", None).await).is_empty());
+
+    // Moved between a timeline's posts, it needs a timeline.
+    let path = format!("/api/eunha/v1/admin/ads/{sidebar}");
+    let response = ctx
+        .api
+        .put_json(
+            &path,
+            Some(&ctx.alice_token),
+            &json!({"placement": "timeline"}),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let response = ctx
+        .api
+        .put_json(
+            &path,
+            Some(&ctx.alice_token),
+            &json!({"placement": "timeline", "timelines": ["home"]}),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let beside = placement(&ctx, "placement=sidebar", Some(&ctx.bob_token)).await;
+    assert!(ids(&beside).is_empty());
 }
 
 /// Only daily totals are kept; an ad stops once it has been shown as many
