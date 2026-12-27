@@ -75,6 +75,29 @@ the URL is resolved instead of searched for, as Mastodon's `ResolveURLService`
 does, and the result is the post or account it names, if the searcher may see
 it.
 
+`eunha migrate` builds an index for this, `eunha_statuses_text_trgm`, over the
+trigrams of each post's text and content warning, so that a word few posts
+have is found without reading every post. On 577,000 posts such a search took
+190 ms without it, and takes under a millisecond.
+
+ -  It needs PostgreSQL's `pg_trgm` extension, which a database's owner may
+    create. Where it is missing or may not be created, `eunha migrate` warns,
+    and search works as it did before.
+ -  On those posts it took 15 seconds to build, during which posts can be
+    written, and 180 MB beside the 513 MB of the posts themselves. Each new
+    post is added to it.
+ -  A query of one or two characters has no trigram to look for, and still
+    reads the posts.
+ -  Which characters are letters is the database's `LC_CTYPE` to say. In one
+    created with `C`, Korean, Japanese and other letters outside ASCII have no
+    trigrams, so a search for them reads every post. `SHOW lc_ctype` tells;
+    `en_US.UTF-8` and `C.UTF-8` index them.
+ -  An instance with Elasticsearch has no use for it, and `eunha migrate` drops
+    it there. If you turn Elasticsearch on or off, run `eunha migrate` again.
+
+It is Eunha's own index on a Mastodon table. Mastodon ignores it, and the
+schema check knows it.
+
 **Peers.** `GET /api/v1/peers/search` returns up to ten known domains that
 start with the query, after normalizing it as a domain. Blocked domains are
 left out, and a blank query returns `null`.

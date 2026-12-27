@@ -11,6 +11,7 @@
 
 pub mod accounts;
 pub mod elasticsearch;
+pub mod index;
 pub mod peers;
 pub mod query;
 pub mod statuses;

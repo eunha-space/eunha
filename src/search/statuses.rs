@@ -61,7 +61,7 @@ pub async fn search(
     let pattern = format!("%{}%", super::sanitize_sql_like(query));
     let sql = format!(
         "SELECT s.id FROM statuses s JOIN accounts a ON a.id = s.account_id \
-         WHERE (coalesce(s.text, '') ILIKE $1 OR coalesce(s.spoiler_text, '') ILIKE $1) \
+         WHERE (s.text ILIKE $1 OR s.spoiler_text ILIKE $1) \
            AND s.deleted_at IS NULL AND s.reblog_of_id IS NULL \
            AND ({INTERACTED} OR (s.visibility = 0 AND a.indexable)) \
            AND {VISIBLE} \
