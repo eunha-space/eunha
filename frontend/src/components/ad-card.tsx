@@ -86,6 +86,9 @@ function hiddenHere(): string[] {
   return readJson<string[]>(HIDDEN_KEY, [])
 }
 
+/** Whether a visitor hid the ad in this browser, and it can still be hidden. */
+const isHiddenHere = (ad: Ad) => ad.hideable !== false && hiddenHere().includes(ad.id)
+
 function setHiddenHere(ids: string[]) {
   try {
     localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids))
@@ -114,10 +117,9 @@ const placed = kept<{ ads: TimelineAds | null }>(30)
 function place(placement: TimelineAdsAnswer, token: string | null): TimelineAds | null {
   if (placement.ads.length === 0) return null
   const shown = shownToday()
-  const hidden = token ? [] : hiddenHere()
   const left = new Map(
     placement.ads
-      .filter((ad) => !hidden.includes(ad.id))
+      .filter((ad) => token || !isHiddenHere(ad))
       .map((ad) => [ad.id, Math.max(0, (ad.daily_per_member ?? 1) - (shown[ad.id] ?? 0))]),
   )
   const queue: PlacedAd[] = []
@@ -176,10 +178,9 @@ async function pickSidebarAd(token: string | null): Promise<PlacedAd | null> {
   const ads = await getSidebarAds(currentLocale())
   const shown = shownToday()
   const times = (ad: Ad) => shown[ad.id] ?? 0
-  const hidden = token ? [] : hiddenHere()
   // The one this browser showed least today, so that they take turns.
   const [ad] = ads
-    .filter((ad) => !hidden.includes(ad.id) && (ad.daily_per_member === null || times(ad) < ad.daily_per_member))
+    .filter((ad) => (token || !isHiddenHere(ad)) && (ad.daily_per_member === null || times(ad) < ad.daily_per_member))
     .sort((a, b) => times(a) - times(b))
   return ad ? { ad, counted: false, hidden: false } : null
 }
@@ -369,10 +370,12 @@ export function AdCard({
         </DropdownMenuItem>
         {!preview && (
           <>
-            <DropdownMenuItem onClick={onHide}>
-              <EyeOff />
-              {t({ id: 'eunha.ads.hide', defaultMessage: 'Hide this ad' })}
-            </DropdownMenuItem>
+            {ad.hideable !== false && (
+              <DropdownMenuItem onClick={onHide}>
+                <EyeOff />
+                {t({ id: 'eunha.ads.hide', defaultMessage: 'Hide this ad' })}
+              </DropdownMenuItem>
+            )}
             {signedIn && (
               <>
                 <DropdownMenuSeparator />

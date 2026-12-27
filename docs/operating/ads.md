@@ -34,6 +34,11 @@ A hidden ad leaves a line in its place with **Undo**, and is not shown to that
 member again on any device. A visitor who is not signed in can hide an ad too,
 in that browser only.
 
+An ad can be made one nobody can hide, by turning off **Let people hide this
+ad** on its form. Its menu then has no **Hide this ad**, and those who hid it
+before see it again; their hides come back if it is made hideable again.
+Members can still report it.
+
 Only the web client draws ads. The Mastodon API, apps and other servers never
 see one: nothing there would label it.
 
@@ -114,6 +119,7 @@ API
     `manage_settings`, and `admin:read` or `admin:write`. An ad's `placement`
     is `timeline` or `sidebar`, and its `timelines` are for a timeline ad
     alone. Its `daily_per_member` is 1 to 20, or for a sidebar ad empty for no
-    limit, which is answered as `null`. The settings are `timeline_enabled`,
+    limit, which is answered as `null`. With `hideable` false, `PUT …/:id/hide`
+    answers 403. The settings are `timeline_enabled`,
     `timeline_first_after`, `timeline_every`, `sidebar_enabled` and
     `exempt_role_ids`.

@@ -248,6 +248,54 @@ async fn test_only_a_sidebar_ad_goes_without_a_daily_limit() {
     }
 }
 
+/// An ad nobody can hide refuses a hide, and is shown to who hid it before.
+#[tokio::test]
+async fn test_an_ad_can_be_made_one_nobody_can_hide() {
+    let ctx = TestContext::new("ads-unhideable").await;
+    make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    turn_on(&ctx).await;
+    let ad = create(&ctx, coffee()).await;
+    assert_eq!(ad["hideable"], true);
+    let id = ad["id"].as_str().unwrap().to_owned();
+    let hide = || {
+        let ctx = &ctx;
+        let path = format!("/api/eunha/v1/ads/{id}/hide");
+        async move {
+            ctx.api
+                .put_json(&path, Some(&ctx.bob_token), &json!({}))
+                .await
+                .status()
+        }
+    };
+    let set = |hideable: bool| {
+        let ctx = &ctx;
+        let path = format!("/api/eunha/v1/admin/ads/{id}");
+        async move {
+            let response = ctx
+                .api
+                .put_json(
+                    &path,
+                    Some(&ctx.alice_token),
+                    &json!({"hideable": hideable}),
+                )
+                .await;
+            assert_eq!(response.status(), StatusCode::OK);
+        }
+    };
+    assert_eq!(hide().await, StatusCode::NO_CONTENT);
+    assert!(ids(&placement(&ctx, "timeline=home", Some(&ctx.bob_token)).await).is_empty());
+
+    set(false).await;
+    let home = placement(&ctx, "timeline=home", Some(&ctx.bob_token)).await;
+    assert_eq!(ids(&home), vec![id.clone()]);
+    assert_eq!(home["ads"][0]["hideable"], false);
+    assert_eq!(hide().await, StatusCode::FORBIDDEN);
+
+    // Hideable again, their hide holds as before.
+    set(true).await;
+    assert!(ids(&placement(&ctx, "timeline=home", Some(&ctx.bob_token)).await).is_empty());
+}
+
 /// Only daily totals are kept; an ad stops once it has been shown as many
 /// times as it was meant to be, and a member's hide holds until they undo it.
 #[tokio::test]

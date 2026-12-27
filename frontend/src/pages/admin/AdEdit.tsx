@@ -75,6 +75,7 @@ function initialParams(ad: AdminAd | null): AdParams {
     ends_at: toDateInput(ad?.ends_at ?? null),
     daily_per_member: ad?.daily_per_member ?? 2,
     max_impressions: ad?.max_impressions != null ? String(ad.max_impressions) : '',
+    hideable: ad?.hideable ?? true,
   }
 }
 
@@ -113,6 +114,7 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
         ? { ...initial.image, description: params.image_description }
         : null,
     daily_per_member: unlimited ? null : Number(params.daily_per_member),
+    hideable: params.hideable,
   }
 
   const submit = async (e: FormEvent) => {
@@ -303,6 +305,20 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
                 {t({ id: 'eunha.admin.ads.max_impressions_hint', defaultMessage: 'The ad stops once it has been shown this many times.' })}
               </p>
             </div>
+          </div>
+          <div className="space-y-1">
+            <Label className="text-sm font-normal">
+              <Switch checked={params.hideable} onCheckedChange={(on) => set('hideable', on)} />
+              {t({ id: 'eunha.admin.ads.hideable', defaultMessage: 'Let people hide this ad' })}
+            </Label>
+            {!params.hideable && (
+              <p className="text-muted-foreground text-xs">
+                {t({
+                  id: 'eunha.admin.ads.unhideable_hint',
+                  defaultMessage: 'Its menu has no Hide, and people who hid it before see it again. Members can still report it.',
+                })}
+              </p>
+            )}
           </div>
         </section>
 

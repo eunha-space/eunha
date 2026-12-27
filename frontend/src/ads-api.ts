@@ -21,6 +21,8 @@ export interface Ad {
   image: { url: string; blurhash: string | null; description: string } | null
   /** Times one browser shows it a day; null for no limit, as only a sidebar ad may have. */
   daily_per_member: number | null
+  /** False for one its menu does not offer to hide. */
+  hideable: boolean
 }
 
 /** A timeline's ads, and where they go between its posts. */
@@ -134,6 +136,7 @@ export interface AdParams {
   daily_per_member: number | ''
   /** Empty for no limit. */
   max_impressions: string
+  hideable: boolean
 }
 
 export function listAdminAds(token: string) {

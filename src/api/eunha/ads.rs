@@ -142,15 +142,16 @@ fn reader(auth: Option<Extension<AuthenticatedUser>>) -> AppResult<Authenticated
     Ok(auth)
 }
 
-/// PUT /api/eunha/v1/ads/:id/hide: never show this ad to me again.
+/// PUT /api/eunha/v1/ads/:id/hide: never show this ad to me again. Refused
+/// for an ad the staff made one nobody can hide.
 async fn hide(
     state: AppState,
     Path(id): Path<i64>,
     auth: Option<Extension<AuthenticatedUser>>,
 ) -> AppResult<StatusCode> {
     let auth = reader(auth)?;
-    if !ads::exists(&state, id).await? {
-        return Err(AppError::NotFound);
+    if !found(&state, id).await?.hideable {
+        return Err(AppError::Forbidden);
     }
     if ads::hide(&state, auth.account_id, id).await? {
         ads::count(&state, id, Event::Hidden).await?;
@@ -449,6 +450,8 @@ pub struct AdForm {
     #[serde(default, deserialize_with = "rails::opt_string")]
     max_impressions: Option<String>,
     #[serde(default, deserialize_with = "rails::opt_bool")]
+    hideable: Option<bool>,
+    #[serde(default, deserialize_with = "rails::opt_bool")]
     paused: Option<bool>,
 }
 
@@ -564,6 +567,7 @@ impl AdForm {
             },
             daily_per_member,
             max_impressions,
+            hideable: self.hideable.or(base.map(|b| b.hideable)).unwrap_or(true),
             paused: self.paused.or(base.map(|b| b.paused)).unwrap_or(false),
         };
         (fields, errors)

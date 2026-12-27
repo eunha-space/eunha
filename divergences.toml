@@ -70,7 +70,8 @@ timeline ads and sidebar ads on, each by its own switch \
 (`/api/eunha/v1/admin/ads`). The web client asks `/api/eunha/v1/ads` for a \
 timeline's ads, drawn between posts, or for the right sidebar's, drawn one \
 at a time, under an Ad label naming the staff as who placed them, with a \
-menu to see why, hide or report one. Ads are chosen by placement, timeline, interface language and \
+menu to see why, hide or report one; the staff may make an ad one nobody \
+can hide. Ads are chosen by placement, timeline, interface language and \
 whether the reader is signed in, never by what the reader did; only daily \
 totals are kept, and the ads a member hid."""
 why = """

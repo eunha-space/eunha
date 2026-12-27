@@ -135,6 +135,8 @@ pub struct Ad {
     /// None for no limit, which only a sidebar ad may have.
     pub daily_per_member: Option<i32>,
     pub max_impressions: Option<i64>,
+    /// Whether readers may hide it.
+    pub hideable: bool,
     pub paused: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -143,7 +145,8 @@ pub struct Ad {
 const COLUMNS: &str = "id, advertiser, text, link_url, link_title, link_description, \
      image_file_name, image_blurhash, image_description, placement, timelines, language, \
      signed_out, \
-     starts_at, ends_at, daily_per_member, max_impressions, paused, created_at, updated_at";
+     starts_at, ends_at, daily_per_member, max_impressions, hideable, paused, \
+     created_at, updated_at";
 
 /// Where an ad stands, as the admin's list says it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -211,6 +214,7 @@ impl Ad {
                 description: self.image_description.clone(),
             }),
             daily_per_member: self.daily_per_member,
+            hideable: self.hideable,
         }
     }
 }
@@ -226,6 +230,8 @@ pub struct Entity {
     pub image: Option<Image>,
     /// None for no limit.
     pub daily_per_member: Option<i32>,
+    /// Whether its menu offers to hide it.
+    pub hideable: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -256,7 +262,8 @@ pub enum Place<'a> {
 
 /// The ads to draw in `place` for `reader`, in the interface `language`: none
 /// when that placement is off or the reader's role sees none, else every
-/// running ad for that place and language that the reader has not hidden.
+/// running ad for that place and language that the reader has not hidden. A
+/// hide of an ad that can no longer be hidden does not count.
 pub async fn for_reader(
     state: &AppState,
     reader: &Reader,
@@ -302,8 +309,9 @@ pub async fn for_reader(
            AND ($3::bigint IS NOT NULL OR a.signed_out)
            AND (a.max_impressions IS NULL OR a.max_impressions >
                 (SELECT coalesce(sum(shown), 0) FROM eunha.ad_counts c WHERE c.ad_id = a.id))
-           AND NOT EXISTS (SELECT 1 FROM eunha.ad_hides h
-                           WHERE h.ad_id = a.id AND h.account_id = $3)
+           AND (NOT a.hideable OR NOT EXISTS
+                (SELECT 1 FROM eunha.ad_hides h
+                 WHERE h.ad_id = a.id AND h.account_id = $3))
          ORDER BY a.id"
     )))
     .bind(timeline)
@@ -348,17 +356,6 @@ pub async fn count(state: &AppState, ad_id: i64, event: Event) -> AppResult<bool
     .execute(&state.db)
     .await?;
     Ok(result.rows_affected() > 0)
-}
-
-/// Whether an ad is one a member could have been shown, which is what may be
-/// hidden or reported.
-pub async fn exists(state: &AppState, ad_id: i64) -> AppResult<bool> {
-    Ok(
-        sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT 1 FROM eunha.ads WHERE id = $1)")
-            .bind(ad_id)
-            .fetch_one(&state.db)
-            .await?,
-    )
 }
 
 /// Hide an ad from a member; true when it was not hidden already.
@@ -464,6 +461,8 @@ pub struct Fields {
     /// None for no limit, which only a sidebar ad may have.
     pub daily_per_member: Option<i32>,
     pub max_impressions: Option<i64>,
+    /// Whether readers may hide it.
+    pub hideable: bool,
     pub paused: bool,
 }
 
@@ -561,8 +560,8 @@ pub async fn create(state: &AppState, fields: &Fields) -> AppResult<Ad> {
         "INSERT INTO eunha.ads
            (advertiser, text, link_url, link_title, link_description, image_description,
             timelines, language, signed_out, starts_at, ends_at, daily_per_member,
-            max_impressions, paused, placement)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+            max_impressions, paused, placement, hideable)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
          RETURNING {COLUMNS}"
     )))
     .bind(fields.advertiser.trim())
@@ -580,6 +579,7 @@ pub async fn create(state: &AppState, fields: &Fields) -> AppResult<Ad> {
     .bind(fields.max_impressions)
     .bind(fields.paused)
     .bind(&fields.placement)
+    .bind(fields.hideable)
     .fetch_one(&state.db)
     .await?)
 }
@@ -590,7 +590,8 @@ pub async fn update(state: &AppState, id: i64, fields: &Fields) -> AppResult<Opt
            advertiser = $2, text = $3, link_url = $4, link_title = $5,
            link_description = $6, image_description = $7, timelines = $8, language = $9,
            signed_out = $10, starts_at = $11, ends_at = $12, daily_per_member = $13,
-           max_impressions = $14, paused = $15, placement = $16, updated_at = now()
+           max_impressions = $14, paused = $15, placement = $16, hideable = $17,
+           updated_at = now()
          WHERE id = $1
          RETURNING {COLUMNS}"
     )))
@@ -610,6 +611,7 @@ pub async fn update(state: &AppState, id: i64, fields: &Fields) -> AppResult<Opt
     .bind(fields.max_impressions)
     .bind(fields.paused)
     .bind(&fields.placement)
+    .bind(fields.hideable)
     .fetch_optional(&state.db)
     .await?)
 }
@@ -743,6 +745,7 @@ mod tests {
             ends_at: None,
             daily_per_member: Some(2),
             max_impressions: None,
+            hideable: true,
             paused: false,
         }
     }
@@ -816,6 +819,7 @@ mod tests {
             ends_at: None,
             daily_per_member: Some(2),
             max_impressions: Some(10),
+            hideable: true,
             paused: false,
             created_at: now,
             updated_at: now,

@@ -79,6 +79,27 @@ test('an ad sits after the posts its staff set, and can be hidden and brought ba
   await expect.poll(() => hidden).toBe(0)
 })
 
+// An ad its staff made one nobody can hide: a visitor's hide from before does
+// not hold, and its menu only says why it is there.
+test('an ad nobody can hide has no Hide, and shows though it was hidden before', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('eunha:ads:hidden', JSON.stringify(['7'])))
+  await page.route('**/api/v1/timelines/public**', (r) =>
+    r.fulfill({
+      json: new URL(r.request().url()).searchParams.get('max_id')
+        ? []
+        : Array.from({ length: 4 }, (_, i) => post(String(100 - i), `post number ${i + 1}.`)),
+    }))
+  await page.route((url) => url.pathname === '/api/eunha/v1/ads', (r) =>
+    r.fulfill({ json: { first_after: 2, every: 10, ads: [{ ...ad, hideable: false }] } }))
+  await page.route('**/api/eunha/v1/ads/7/impressions', (r) => r.fulfill({ status: 204 }))
+  await page.goto('/local')
+  const card = page.getByRole('article', { name: 'Ad: Hanbit Coffee' })
+  await expect(card).toBeVisible()
+  await card.getByRole('button', { name: 'Ad options' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Why am I seeing this ad?' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Hide this ad' })).toHaveCount(0)
+})
+
 test('no ads come between posts when the server has none', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
