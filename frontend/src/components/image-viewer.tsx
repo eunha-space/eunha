@@ -248,15 +248,22 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
       if (!open) dismiss()
     }}>
       <DialogContent showCloseButton={false} initialFocus={close} finalFocus={returnFocus}
-        className="flex h-dvh w-screen max-w-none gap-0 rounded-none bg-background p-0 text-foreground ring-0 sm:max-w-none"
+        // Not w-screen, which counts the page's scrollbar gutter and so sets the
+        // viewer off to the left, its edge out of the window.
+        className="flex h-dvh w-full max-w-none gap-0 rounded-none bg-background p-0 text-foreground ring-0 sm:max-w-none"
         onClick={event => event.stopPropagation()}>
         <div ref={root} className="flex min-h-0 min-w-0 flex-1">
           <div data-slot="viewer-media" className="flex min-w-0 flex-1 flex-col bg-background text-foreground">
-            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-              <DialogTitle className="text-sm">
-                {picture
-                  ? t({ id: 'eunha.image_viewer.position', defaultMessage: 'Image {number} of {total}' }, position)
-                  : t({ id: 'eunha.image_viewer.media_position', defaultMessage: 'Media {number} of {total}' }, position)}
+            <header className="flex shrink-0 items-center justify-end gap-2 border-b border-border p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+              {/* Read out and not drawn: the count between the arrows says it. */}
+              <DialogTitle className="sr-only">
+                {position.total > 1
+                  ? picture
+                    ? t({ id: 'eunha.image_viewer.position', defaultMessage: 'Image {number} of {total}' }, position)
+                    : t({ id: 'eunha.image_viewer.media_position', defaultMessage: 'Media {number} of {total}' }, position)
+                  : picture
+                    ? t({ id: 'eunha.image_viewer.image', defaultMessage: 'Image' })
+                    : t({ id: 'eunha.image_viewer.media', defaultMessage: 'Media' })}
               </DialogTitle>
               <div className="flex items-center gap-1">
                 {picture && !cover && <Button variant="ghost" size="icon"

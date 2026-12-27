@@ -66,6 +66,14 @@ test('images open in-app with gallery navigation and return keyboard focus', asy
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
+test('the viewer is all in the window beside a scrollbar', async ({ page }) => {
+  await setup(page)
+  await page.getByRole('button', { name: 'View image: A blue portrait' }).click()
+  const viewer = page.getByRole('dialog')
+  await expect(viewer).toBeVisible()
+  await expect(viewer).toBeInViewport({ ratio: 1 })
+})
+
 test('clicking the picture keeps the viewer open and clicking around it closes it', async ({ page }) => {
   await setup(page)
   const trigger = page.getByRole('button', { name: 'View image: A green landscape' })
@@ -118,6 +126,7 @@ test('single image handles a missing description and failed original', async ({ 
   await page.getByRole('button', { name: 'View image attachment' }).click()
   const viewer = page.getByRole('dialog')
   await expect(viewer.getByRole('alert')).toContainText('Could not load this image')
+  await expect(viewer).toHaveAccessibleName('Image')
   // Nothing under the picture: no caption, and no other pictures to go to.
   await expect(viewer.locator('footer')).toHaveCount(0)
   await expect(viewer.getByRole('button', { name: 'Next image' })).toHaveCount(0)
