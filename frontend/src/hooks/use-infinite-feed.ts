@@ -89,6 +89,13 @@ export function useInfiniteFeed<T extends { id: string }>(
   itemsRef.current = items
   const busyRef = useRef(false)
   const runRef = useRef(0)
+  // The run whose page landed last. The feed is busy until that page is drawn:
+  // asked for more before, it would go on from the end of the list it had
+  // held, and could take there being nothing after that for its own end.
+  const landedRun = useRef(0)
+  useLayoutEffect(() => {
+    if (landed > 0 && landedRun.current === runRef.current) busyRef.current = false
+  }, [landed])
 
   const peeking = peek !== null
   const latest = useRef({ items, done })
@@ -160,6 +167,7 @@ export function useInfiniteFeed<T extends { id: string }>(
       .then((page) => {
         if (cancelled) return
         nextRef.current = page.next
+        landedRun.current = run
         const land = () => {
           setItems(page.items)
           setLanded((n) => n + 1)
@@ -172,10 +180,9 @@ export function useInfiniteFeed<T extends { id: string }>(
         keptRef.current?.write(page.items)
       })
       .catch((e) => {
-        if (!cancelled) setError(errorMessage(e))
-      })
-      .finally(() => {
-        if (!cancelled) busyRef.current = false
+        if (cancelled) return
+        setError(errorMessage(e))
+        busyRef.current = false
       })
     return () => {
       if (run === runRef.current) runRef.current++
@@ -192,6 +199,7 @@ export function useInfiniteFeed<T extends { id: string }>(
     const run = runRef.current
     busyRef.current = true
     setLoadingMore(true)
+    let landing = false
     try {
       const page = await fetchRef.current(nextRef.current ?? cur[cur.length - 1].id)
       if (run !== runRef.current) return
@@ -205,6 +213,8 @@ export function useInfiniteFeed<T extends { id: string }>(
       const fresh = page.items.filter((item) => !held.has(item.id))
       if (page.items.length === 0 || page.next === null || (fresh.length === 0 && page.next === undefined)) setDone(true)
       if (fresh.length > 0 || page.next) {
+        landing = true
+        landedRun.current = run
         setLanded((n) => n + 1)
         setItems((prev) => {
           const shown = new Set((prev ?? []).map((item) => item.id))
@@ -215,7 +225,7 @@ export function useInfiniteFeed<T extends { id: string }>(
       if (run === runRef.current) return false
     } finally {
       if (run === runRef.current) {
-        busyRef.current = false
+        if (!landing) busyRef.current = false
         setLoadingMore(false)
       }
     }

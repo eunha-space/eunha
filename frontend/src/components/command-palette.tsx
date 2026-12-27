@@ -143,16 +143,25 @@ export function CommandPalette() {
       // results in view.
       className="top-4 sm:top-1/4 sm:max-w-lg"
     >
-      {open && <PaletteBody onClose={() => setOpen(false)} />}
+      <PaletteBody open={open} onClose={() => setOpen(false)} />
     </CommandDialog>
   )
 }
 
-// Mounted only while open, so each opening starts from an empty box.
-function PaletteBody({ onClose }: { onClose: () => void }) {
+// Mounted for as long as the dialog is drawn, which is until it has faded out.
+// Taken away as it closes, the box would leave the focus to the dialog itself,
+// and one opened again meanwhile would not get it back: what is typed would go
+// nowhere.
+function PaletteBody({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate()
   const token = getToken()
   const [query, setQuery] = useState('')
+  // Each opening starts from an empty box.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setQuery('')
+  }
   const pages = usePages(token)
   const { found, searching } = useSearch(query, token)
 
@@ -179,13 +188,14 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const picked = useRef(false)
   useEffect(() => {
     picked.current = false
-  }, [query])
+  }, [query, open])
   useEffect(() => {
     const now = valuesKey ? valuesKey.split('\n') : []
     setSelected((value) => (picked.current && now.includes(value) ? value : (now[0] ?? '')))
-  }, [query, valuesKey])
+  }, [query, open, valuesKey])
 
   const go = (to: string) => {
+    if (!open) return
     onClose()
     navigate(to)
   }

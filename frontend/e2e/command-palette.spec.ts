@@ -104,6 +104,26 @@ test('the palette lists people, hashtags and posts, and the arrows pick one', as
   await expect(page).toHaveURL(/\/search\?q=bob$/)
 })
 
+// Quicker than it fades out, which a slower machine makes likelier.
+test('the palette opened again at once takes what is typed', async ({ page }) => {
+  await signIn(page)
+  await searching(page)
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Notifications' }).first()).toBeVisible()
+  const box = page.getByRole('dialog').getByRole('combobox')
+
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(box).toBeFocused()
+  await page.keyboard.type('bob')
+  await expect(box).toHaveValue('bob')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(box).toHaveValue('')
+  await expect(box).toBeFocused()
+  await page.keyboard.type('shed')
+  await expect(box).toHaveValue('shed')
+})
+
 test('signed out, the palette only goes to pages', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   let searched = false

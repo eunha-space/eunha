@@ -415,7 +415,28 @@ test('a remote profile links to its original page', async ({ page }) => {
   await expect(page.getByRole('menuitem', { name: 'Mute', exact: true })).toBeHidden()
 })
 
-test("a remote profile takes in its latest posts as they are fetched", async ({ page }) => {
+// On a busy machine the page is drawn some time after the posts come, and the
+// list can be found to end in view between the two.
+for (const busy of [false, true]) test(`a remote profile takes in its latest posts as they are fetched${busy ? ', on a busy machine' : ''}`, async ({ page }) => {
+  if (busy) await page.addInitScript(() => {
+    const send = MessagePort.prototype.postMessage as (...args: unknown[]) => void
+    // What React's scheduler waits for before it draws.
+    MessagePort.prototype.postMessage = function (...args: unknown[]) {
+      setTimeout(() => send.apply(this, args), 40)
+    }
+    window.IntersectionObserver = class extends IntersectionObserver {
+      gone = false
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        super((entries, observer) => {
+          setTimeout(() => this.gone || callback(entries, observer), 20)
+        }, options)
+      }
+      disconnect() {
+        this.gone = true
+        super.disconnect()
+      }
+    }
+  })
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
     localStorage.setItem('eunha:active-account', '1')
