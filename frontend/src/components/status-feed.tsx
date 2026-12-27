@@ -16,6 +16,7 @@ import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { HomeSuggestions, HomeWelcome } from '@/components/home-welcome.tsx'
+import { NewHere } from '@/components/new-here.tsx'
 import { AdSlot, adSlotAfter, useTimelineAds } from '@/components/ad-card.tsx'
 import { useRightSidebar } from '@/components/right-sidebar.tsx'
 import { scrollerOf } from '@/lib/glide.ts'
@@ -58,6 +59,7 @@ export function StatusFeed({
   token,
   empty,
   sidebar,
+  newHere = true,
 }: {
   kind: TimelineKind
   token: string | null
@@ -66,6 +68,8 @@ export function StatusFeed({
   /** Whether the right sidebar has the sidebar's ads; by the window's width
    *  unless said. */
   sidebar?: boolean
+  /** Whether a member's local timeline introduces who has just joined. */
+  newHere?: boolean
 }) {
   const feed = useInfiniteFeed<mastodon.v1.Status>(
     (maxId) =>
@@ -237,9 +241,11 @@ export function StatusFeed({
         <TimelineStack ref={top} className={settle ? 'motion-settle' : undefined}>
           {drawn!.flatMap((row, i) => {
             const post = drawRow(row)
-            const out = kind === 'home' && token && i === Math.min(SUGGESTIONS_AFTER, drawn!.length) - 1
-              ? [post, <HomeSuggestions key="suggestions" token={token} />]
-              : [post]
+            const out = [post]
+            if (token && i === Math.min(SUGGESTIONS_AFTER, drawn!.length) - 1) {
+              if (kind === 'home') out.push(<HomeSuggestions key="suggestions" token={token} />)
+              if (kind === 'local' && newHere) out.push(<NewHere key="new-here" token={token} />)
+            }
             const slot = ads && adSlotAfter(i, ads.firstAfter, ads.every)
             const placed = slot != null ? ads?.queue[slot] : undefined
             // A sidebar ad that stood in here is the sidebar's once there is one.

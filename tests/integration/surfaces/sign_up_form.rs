@@ -225,3 +225,35 @@ async fn test_signing_in_after_confirming_goes_into_the_app() {
         .filter_map(|v| v.to_str().ok())
         .any(|v| v.starts_with("account_return_to=")));
 }
+
+/// The password is asked for once, with its length said beforehand, and a
+/// language that came in the address holds on the pages after the form.
+#[tokio::test]
+async fn test_the_form_says_its_rules_and_keeps_its_language() {
+    let ctx = TestContext::new("signup-form-rules").await;
+    let body = page(&ctx, "/auth/signup").await;
+    assert!(body.contains("At least 8 characters."), "{body}");
+    assert!(!body.contains("password_confirmation"), "{body}");
+
+    let response = ctx
+        .api
+        .post_json(
+            "/auth?lang=ko",
+            None,
+            &json!({
+                "username": "carol", "email": "carol@example.com",
+                "password": "correct-horse-battery", "agreement": true,
+            }),
+        )
+        .await;
+    let cookies: Vec<&str> = response
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .collect();
+    assert!(
+        cookies.iter().any(|c| c.starts_with("eunha_locale=ko;")),
+        "{cookies:?}"
+    );
+}

@@ -8,16 +8,39 @@ import { TextSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
 /**
- * The local timeline as a visitor's `/`. While it has no posts the server's
- * introduction stands in for them, so that a new server's front page says
- * whose it is rather than that it has nothing.
+ * The local timeline as a visitor's `/`, under a few lines saying what server
+ * this is. While it has no posts the whole introduction stands in for them, so
+ * that a new server's front page says whose it is rather than that it has
+ * nothing.
  */
 export function LandingFeed() {
-  return <StatusFeed kind="local" token={null} empty={<ServerIntro />} />
+  const [empty, setEmpty] = useState(false)
+  return (
+    <>
+      {!empty && <ServerSummary />}
+      <StatusFeed kind="local" token={null} empty={<ServerIntro onShown={setEmpty} />} />
+    </>
+  )
 }
 
-/** Whose server this is, who runs it and who may join; the rest is on About. */
-function ServerIntro() {
+/** The server's name and description, over its posts. One without a
+ *  description has nothing to add to the name already in the bar. */
+function ServerSummary() {
+  const instance = useInstance().instance
+  if (!instance?.description) return null
+  return (
+    <section aria-labelledby="server-summary" className="space-y-1 border-b px-3 py-3 sm:px-4">
+      <h1 id="server-summary" className="text-lg font-bold">{instance.title}</h1>
+      <p className="text-foreground/90 line-clamp-3 text-sm">{instance.description}</p>
+      <Link to="/about" className="text-primary inline-block text-sm hover:underline">
+        {t({ id: 'eunha.landing.more_about', defaultMessage: 'More about this server' })}
+      </Link>
+    </section>
+  )
+}
+
+/** The instance as last known, then as the server has it. */
+function useInstance() {
   const [instance, setInstance] = useState(getCachedInstance)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -29,6 +52,17 @@ function ServerIntro() {
       cancelled = true
     }
   }, [])
+  return { instance, failed }
+}
+
+/** Whose server this is, who runs it and who may join; the rest is on About. */
+function ServerIntro({ onShown }: { onShown: (shown: boolean) => void }) {
+  const { instance, failed } = useInstance()
+  // The summary over the posts says the same, so it goes while this is here.
+  useEffect(() => {
+    onShown(true)
+    return () => onShown(false)
+  }, [onShown])
 
   if (!instance) return failed ? null : <TextSkeleton />
   return (

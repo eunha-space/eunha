@@ -6,18 +6,23 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { DisplayName } from '@/components/emoji.tsx'
 import { Handle } from '@/components/handle.tsx'
+import { plainText } from '@/lib/content.ts'
 import { knowAccount } from '@/lib/known.ts'
 
 export function AccountRow({
   account,
   action,
+  bio = false,
 }: {
   account: mastodon.v1.Account
   // Optional trailing controls (e.g. accept/reject) rendered outside the link
   // so clicking them doesn't navigate to the profile.
   action?: ReactNode
+  // Two lines of the account's bio, where people are offered to a stranger.
+  bio?: boolean
 }) {
   const name = account.displayName || account.username
+  const about = bio ? plainText(account.note) : ''
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
   // Its profile starts from it.
   useEffect(() => knowAccount(account), [account])
@@ -34,6 +39,7 @@ export function AccountRow({
         <div className="min-w-0">
           <DisplayName account={account} className="block truncate font-medium" />
           <Handle acct={account.acct} className="text-muted-foreground block text-sm" />
+          {about && <p className="text-foreground/80 mt-0.5 line-clamp-2 text-sm wrap-anywhere">{about}</p>}
         </div>
       </Link>
       {action && <div className="shrink-0 pr-2">{action}</div>}

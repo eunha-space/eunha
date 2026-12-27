@@ -1,12 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { EyeOff, MoreHorizontal, X } from 'lucide-react'
+import { toast } from 'sonner'
 
 import { can } from '../admin-api.ts'
 import type { mastodon } from '../masto.ts'
-import { dismissSuggestion, getCachedInstance, getPeopleHere, getRelationships, getSuggestions } from '../api.ts'
+import { dismissSuggestion, getCachedInstance, getPeopleHere, getRelationships, getSuggestions, setFollow } from '../api.ts'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { Spinner } from '@/components/ui/spinner.tsx'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,8 +59,10 @@ const last = kept<{
 // suggestions come from who is followed and active here rather than from a
 // threshold. One page, as `/api/v2/suggestions` has no more.
 //
-// `onFollow` hears of each follow or request made from the list, so a page
-// that shows it in place of an empty timeline can offer the new posts.
+// `onShowPosts` is for the page that shows the list in place of an empty
+// timeline. A button above the list follows everyone in it at once, and once
+// anyone is followed offers the posts they brought: one place for both, so that
+// the list does not move under a finger on its way to the next person.
 //
 // A new or small server may have no suggestions; the people of its directory
 // whom the member does not follow yet take their place. With nobody at all it
@@ -69,13 +73,13 @@ const last = kept<{
 // the button that dismisses one offers that too.
 export function FollowSuggestions({
   token,
-  onFollow,
+  onShowPosts,
   limit,
   heading,
   empty = null,
 }: {
   token: string
-  onFollow?: () => void
+  onShowPosts?: () => void
   limit?: number
   heading?: ReactNode
   empty?: ReactNode
@@ -86,6 +90,8 @@ export function FollowSuggestions({
   const [suggested, setSuggested] = useState(before?.suggested ?? true)
   const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>(before?.relationships ?? {})
   const [error, setError] = useState<string | null>(null)
+  const [followed, setFollowed] = useState(false)
+  const [followingAll, setFollowingAll] = useState(false)
   const mayHide = can(useMyPermissions(token).permissions, 'manage_taxonomies')
   const changes = useRecommendationChanges()
   const domain = getCachedInstance()?.domain ?? window.location.host
@@ -138,8 +144,9 @@ export function FollowSuggestions({
   }
 
   // A short list beside something else says nothing while it loads or fails.
-  if (error) return limit ? null : <p className="text-destructive text-sm">{error}</p>
-  if (items === null) return limit ? null : <AccountListSkeleton />
+  const aside = limit !== undefined && !onShowPosts
+  if (error) return aside ? null : <p className="text-destructive text-sm">{error}</p>
+  if (items === null) return aside ? null : <AccountListSkeleton />
   const people = items.filter((s) => !changes.get(s.account.id))
   if (!people.length) return empty
   const dismissLabel = t({ id: 'follow_suggestions.dismiss', defaultMessage: "Don't show again" })
@@ -151,9 +158,44 @@ export function FollowSuggestions({
   const shown = limit === undefined ? people : people.slice(0, limit)
   const reasons = [...new Set(shown.map(why))]
   const grouped = [...shown].sort((a, b) => reasons.indexOf(why(a)) - reasons.indexOf(why(b)))
+  const strangers = shown.filter(({ account }) => {
+    const r = relationships[account.id]
+    return r && !r.following && !r.requested
+  })
+  // One at a time: a server limits how fast it is asked. Whoever cannot be
+  // followed keeps their button, and the rest are followed all the same.
+  const followAll = async () => {
+    setFollowingAll(true)
+    let failure: unknown = null
+    for (const { account } of strangers) {
+      try {
+        const r = await setFollow(account.id, token, true)
+        setRelationships((all) => ({ ...all, [r.id]: r }))
+        setFollowed(true)
+      } catch (e) {
+        failure = e
+      }
+    }
+    if (failure) toast.error(errorMessage(failure))
+    setFollowingAll(false)
+  }
   return (
     <div className="space-y-1">
       {heading}
+      {onShowPosts && (followed || strangers.length > 1) && (
+        <div className="px-2 pb-1">
+          {followed && !followingAll ? (
+            <Button onClick={onShowPosts}>
+              {t({ id: 'eunha.home_welcome.show_posts', defaultMessage: 'Show posts from the people you followed' })}
+            </Button>
+          ) : (
+            <Button variant="outline" disabled={followingAll} onClick={() => void followAll()}>
+              {followingAll && <Spinner />}
+              {t({ id: 'eunha.follow_suggestions.follow_all', defaultMessage: 'Follow everyone below' })}
+            </Button>
+          )}
+        </div>
+      )}
       {grouped.map((suggestion, i) => {
         const { account } = suggestion
         const relationship = relationships[account.id]
@@ -166,6 +208,7 @@ export function FollowSuggestions({
             )}
             <AccountRow
               account={account}
+              bio
               action={
                 <div className="flex items-center gap-1">
                   {/* An account an administrator named is suggested even when
@@ -216,7 +259,7 @@ export function FollowSuggestions({
                       relationship={relationship}
                       token={token}
                       onChange={(r) => {
-                        if ((r.following || r.requested) && !(relationship.following || relationship.requested)) onFollow?.()
+                        if ((r.following || r.requested) && !(relationship.following || relationship.requested)) setFollowed(true)
                         setRelationships((all) => ({ ...all, [r.id]: r }))
                       }}
                     />

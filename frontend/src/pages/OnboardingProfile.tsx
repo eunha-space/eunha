@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { SectionSkeleton } from '@/components/skeletons.tsx'
+import { takeSignUpOrigin } from '@/lib/sign-up.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
@@ -75,7 +76,8 @@ function ImageInput({
  * `/start/profile`, Mastodon's onboarding profile step (`Onboarding::Profile`):
  * a new account's name, bio and pictures. Mastodon also asks whether it is
  * discoverable; eunha's accounts start so, and "Protect your posts" in the
- * settings is what takes one out.
+ * settings is what takes one out. It leads to the post, profile or hashtag they
+ * signed up from, or home.
  */
 export default function OnboardingProfile() {
   const token = getToken()
@@ -124,7 +126,7 @@ export default function OnboardingProfile() {
         header,
       })
       void loadMe(token, true)
-      navigate('/', { replace: true })
+      navigate(takeSignUpOrigin() ?? '/', { replace: true })
     } catch (e) {
       setError(errorMessage(e))
       setSaving(false)

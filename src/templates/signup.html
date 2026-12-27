@@ -13,7 +13,7 @@
   {% endif %}
   <div id="signup-error" class="error" role="alert" hidden></div>
   <form id="signup-form" method="POST" action="/auth{% if post_lang %}?lang={{ post_lang }}{% endif %}" novalidate
-        data-pw-mismatch="{{ t_err_password_mismatch }}"
+        data-taken="{{ t_err_username_taken }}"
         data-server-error="{{ t_err_server }}"
         data-available="{{ t_username_available }}">
     {% if invite %}<input type="hidden" name="invite_code" value="{{ invite }}">{% endif %}
@@ -37,14 +37,10 @@
     <div class="field">
       <label for="password">{{ t_password }}</label>
       <input type="password" id="password" name="password" required minlength="8" maxlength="72"
-             autocomplete="new-password" aria-describedby="password-error">
+             autocomplete="new-password" aria-describedby="password-hint password-error">
+      <p class="field-note" id="password-hint">{{ t_password_hint }}</p>
       <p class="field-note field-error" id="password-error" hidden></p>
-    </div>
-    <div class="field">
-      <label for="password_confirmation">{{ t_confirm_password }}</label>
-      <input type="password" id="password_confirmation" required minlength="8" maxlength="72"
-             autocomplete="new-password" aria-describedby="password_confirmation-error">
-      <p class="field-note field-error" id="password_confirmation-error" hidden></p>
+      <label class="agreement"><input type="checkbox" id="show-password"> {{ t_show_password }}</label>
     </div>
     {% if min_age is not none %}
     <div class="field">
@@ -101,6 +97,13 @@
     if (input) input.setAttribute('aria-invalid', text ? 'true' : 'false');
     return true;
   }
+  // What the server found wrong with a field, in a sentence of its own where
+  // Mastodon's words are the end of one ("has already been taken").
+  function describe(name, problems) {
+    return problems.map(function (p) {
+      return name === 'username' && p.error === 'ERR_TAKEN' ? msgs.taken : p.description;
+    }).join(', ');
+  }
   function showGeneral(text) {
     general.textContent = text || '';
     general.hidden = !text;
@@ -137,7 +140,7 @@
           if (!body || asked !== username.value.trim()) return;
           var problems = (body.details && body.details.username) || [];
           if (problems.length) {
-            note('username', problems.map(function (p) { return p.description; }).join(', '));
+            note('username', describe('username', problems));
           } else {
             ok.textContent = msgs.available;
             ok.hidden = false;
@@ -148,8 +151,11 @@
   }
   username.addEventListener('input', checkUsername);
 
-  var confirmation = document.getElementById('password_confirmation');
-  confirmation.addEventListener('input', function () { note('password_confirmation', ''); });
+  // Typed once, and shown to check it, rather than typed twice.
+  var password = document.getElementById('password');
+  document.getElementById('show-password').addEventListener('change', function () {
+    password.type = this.checked ? 'text' : 'password';
+  });
   ['email', 'password', 'date_of_birth', 'reason', 'agreement'].forEach(function (name) {
     var input = document.getElementById(name);
     if (input) input.addEventListener('input', function () { note(name, ''); });
@@ -162,11 +168,9 @@
       form.reportValidity();
       return;
     }
-    if (document.getElementById('password').value !== confirmation.value) {
-      note('password_confirmation', msgs.pwMismatch);
-      confirmation.focus();
-      return;
-    }
+    // Back to a password field, which is what a browser offers to save.
+    password.type = 'password';
+    document.getElementById('show-password').checked = false;
     button.disabled = true;
     // `HX-Request` asks `POST /auth` to say where to go next rather than
     // send the browser there, which may be an app's own address.
@@ -188,7 +192,7 @@
           var left = [];
           var first = null;
           Object.keys(details).forEach(function (name) {
-            var text = details[name].map(function (p) { return p.description; }).join(', ');
+            var text = describe(name, details[name]);
             if (note(name, text)) {
               if (!first) first = name;
             } else {

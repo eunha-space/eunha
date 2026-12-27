@@ -1,17 +1,26 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { getInstance } from '../api.ts'
+import { can } from '../admin-api.ts'
+import { getInstance, limitedFederation } from '../api.ts'
 import { getMeAccount, loadMe, type MeAccount } from '../me.ts'
 import { useRightSidebar } from '@/components/right-sidebar.tsx'
 import { FollowSuggestions } from '@/components/follow-suggestions.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
 import { localFeedOpenToMembers } from '@/components/top-bar.tsx'
-import { Button } from '@/components/ui/button.tsx'
+import { useComposeModal } from '@/components/compose-modal.tsx'
+import { Button, buttonVariants } from '@/components/ui/button.tsx'
+import { useAvailableInvites } from '@/hooks/use-available-invites.ts'
+import { useMyPermissions } from '@/hooks/use-my-permissions.ts'
 import { t } from '@/i18n.tsx'
+import { cn } from '@/lib/utils.ts'
 
 // Until a member follows this many, their timeline goes on suggesting people.
 const ENOUGH_FOLLOWS = 5
+
+// On the empty timeline: few enough to follow them all, and to have what people
+// here are posting come soon after.
+const WELCOME_SUGGESTIONS = 10
 
 const followsFew = (me: MeAccount | null) =>
   me?.followingCount !== undefined && me.followingCount < ENOUGH_FOLLOWS
@@ -67,9 +76,11 @@ export function HomeSuggestions({ token }: { token: string }) {
  * Following someone does not reach the timeline by itself: the server merges
  * their posts into it without a stream event, so once a follow is made the
  * panel offers to load the timeline again.
+ *
+ * On a server with nobody to suggest, as every new one is, the ways to change
+ * that take the people's place (`NobodyYet`).
  */
 export function HomeWelcome({ token, onShowPosts }: { token: string; onShowPosts: () => void }) {
-  const [followed, setFollowed] = useState(false)
   // Whether members may read the local timeline is in the instance document,
   // which may not have come yet on a first sign-in.
   const [localOpen, setLocalOpen] = useState(localFeedOpenToMembers)
@@ -89,20 +100,13 @@ export function HomeWelcome({ token, onShowPosts }: { token: string; onShowPosts
           {t({ id: 'eunha.home_welcome.fill_it', defaultMessage: 'Fill it with what you like.' })}
         </p>
       </div>
-      {followed && (
-        <div className="px-2">
-          <Button onClick={onShowPosts}>
-            {t({ id: 'eunha.home_welcome.show_posts', defaultMessage: 'Show posts from the people you followed' })}
-          </Button>
-        </div>
-      )}
-      <FollowSuggestions token={token} onFollow={() => setFollowed(true)} />
+      <FollowSuggestions token={token} limit={WELCOME_SUGGESTIONS} onShowPosts={onShowPosts} empty={<NobodyYet token={token} />} />
       {localOpen ? (
         <section className="space-y-2 pt-2">
           <h2 className="px-2 text-lg font-semibold">
             {t({ id: 'eunha.home_welcome.local_heading', defaultMessage: 'What people here are posting' })}
           </h2>
-          <StatusFeed kind="local" token={token} />
+          <StatusFeed kind="local" token={token} newHere={false} />
         </section>
       ) : (
         <p className="px-2 text-sm">
@@ -111,6 +115,39 @@ export function HomeWelcome({ token, onShowPosts }: { token: string; onShowPosts
           </Link>
         </p>
       )}
+    </div>
+  )
+}
+
+/** What to do on a server with nobody to suggest: find people on others by
+ *  their handle, invite some, or be the first to post. */
+function NobodyYet({ token }: { token: string }) {
+  const { openCompose } = useComposeModal()
+  const { hasAvailable } = useAvailableInvites(token)
+  const mayInvite = can(useMyPermissions(token).permissions, 'invite_users') || hasAvailable
+  return (
+    <div className="space-y-3 px-2">
+      <p className="text-sm">
+        {limitedFederation()
+          ? t({ id: 'eunha.home_welcome.nobody_here', defaultMessage: 'There is nobody to suggest here yet.' })
+          : t({
+              id: 'eunha.home_welcome.nobody_here_yet',
+              defaultMessage: 'There is nobody to suggest here yet, but you can follow people on other servers. Search for their handle, such as {example}.',
+            }, { example: '@name@example.com' })}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Link to="/search" className={cn(buttonVariants(), 'no-underline')}>
+          {t({ id: 'eunha.home_welcome.find_people', defaultMessage: 'Find people' })}
+        </Link>
+        {mayInvite && (
+          <Link to="/invites" className={cn(buttonVariants({ variant: 'outline' }), 'no-underline')}>
+            {t({ id: 'mastodon.invites.title', defaultMessage: 'Invite people' })}
+          </Link>
+        )}
+        <Button variant="outline" onClick={() => openCompose()}>
+          {t({ id: 'eunha.home_welcome.write_first_post', defaultMessage: 'Write your first post' })}
+        </Button>
+      </div>
     </div>
   )
 }

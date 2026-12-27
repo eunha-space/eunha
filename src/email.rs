@@ -132,9 +132,13 @@ impl EmailSender {
     /// Devise's `confirmation_instructions`: the code to type
     /// ([`crate::email_codes`]) and the link that does the same, good for
     /// `CONFIRM_WITHIN_DAYS`. `code_url` is the page that takes the code.
+    /// The subject and the first line name the server by its `domain`, as the
+    /// mail may be read long after the page that asked for it.
+    #[allow(clippy::too_many_arguments)]
     pub async fn send_confirmation(
         &self,
         to: &str,
+        domain: &str,
         name: &str,
         code: &str,
         confirm_url: &str,
@@ -143,15 +147,17 @@ impl EmailSender {
     ) -> anyhow::Result<()> {
         let name = html_escape(name);
         let subject_code = code;
+        let subject_domain = domain;
+        let domain = html_escape(domain);
         let code = code_block(code);
         let confirm_url = html_escape(confirm_url);
         let code_url = html_escape(code_url);
         let (subject, body) = if locale.starts_with("ko") {
             (
-                format!("이메일 주소를 인증해 주세요: {subject_code}"),
+                format!("{subject_domain} 계정의 이메일 주소를 인증해 주세요: {subject_code}"),
                 format!(
                     "<p>안녕하세요 {name},</p>\
-                     <p>아래 인증 코드를 입력하세요.</p>{code}\
+                     <p>{domain} 계정의 이메일 주소를 인증하려면 아래 코드를 입력하세요.</p>{code}\
                      <p>코드는 이틀 동안 쓸 수 있습니다. 코드를 입력할 화면을 닫았다면 \
                      <a href=\"{code_url}\">{code_url}</a>에서 입력하세요.</p>\
                      <p>또는 아래 링크를 눌러 인증하세요.</p>\
@@ -160,10 +166,10 @@ impl EmailSender {
             )
         } else {
             (
-                format!("Confirm your email address: {subject_code}"),
+                format!("Confirm your email address for {subject_domain}: {subject_code}"),
                 format!(
                     "<p>Hi {name},</p>\
-                     <p>Enter this code to confirm your email address.</p>{code}\
+                     <p>Enter this code to confirm your email address for {domain}.</p>{code}\
                      <p>The code works for two days. If you closed the page that asks for it, \
                      enter it at <a href=\"{code_url}\">{code_url}</a>.</p>\
                      <p>Or follow the link below to confirm.</p>\

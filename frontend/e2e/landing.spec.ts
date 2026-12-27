@@ -51,10 +51,46 @@ test('an empty front page introduces the server', async ({ page }) => {
   await expect(page).toHaveURL(/\/about$/)
 })
 
-test('a front page with posts shows them alone', async ({ page }) => {
+test('a front page with posts says what the server is over them', async ({ page }) => {
   await arrive(page, 'local_feed', [post])
   await expect(page.getByText('First tomatoes!')).toBeVisible()
+  await expect(intro(page).getByText('A place for gardeners.')).toBeVisible()
+  // The short of it: who runs it and who may join are on About.
+  await expect(intro(page).getByText('Open, each account reviewed')).toHaveCount(0)
+  await intro(page).getByRole('link', { name: 'More about this server' }).click()
+  await expect(page).toHaveURL(/\/about$/)
+})
+
+test('a front page has nothing over its posts without a description', async ({ page }) => {
+  await arrive(page, 'local_feed', [post], '/', '', { description: '' })
+  await expect(page.getByText('First tomatoes!')).toBeVisible()
   await expect(intro(page)).toHaveCount(0)
+})
+
+// The sign-up form is the server's, which these tests do not run.
+test('signing up from a post comes back to it', async ({ page }) => {
+  await page.route('**/api/v1/statuses/10', (r) => r.fulfill({ json: post }))
+  await page.route('**/api/v1/statuses/10/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
+  await page.route('**/auth/signup', (r) => r.fulfill({ contentType: 'text/html', body: '<h1>The form</h1>' }))
+  await page.route('**/api/v1/accounts/verify_credentials', (r) => r.fulfill({ json: { ...account, source: { note: '' } } }))
+  await page.route('**/api/v1/accounts/update_credentials', (r) => r.fulfill({ json: account }))
+  await arrive(page, 'local_feed', [post], '/@alice/10')
+  await page.getByRole('button', { name: 'Reply' }).first().click()
+  await page.getByTestId('interaction-dialog').getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByRole('heading', { name: 'The form' })).toBeVisible()
+
+  await page.evaluate(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.goto('/start/profile')
+  await page.getByRole('button', { name: 'Finish' }).click()
+  await expect(page).toHaveURL(/\/@alice\/10$/)
+
+  // Once: the next time through leads home.
+  await page.goto('/start/profile')
+  await page.getByRole('button', { name: 'Finish' }).click()
+  await expect(page).toHaveURL(/\/$/)
 })
 
 test('the overview is a cover page with the ways in, and no posts', async ({ page }) => {

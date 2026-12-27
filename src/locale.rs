@@ -104,6 +104,14 @@ impl Locale {
         }
     }
 
+    /// The cookie that keeps this choice, as the switcher sets it.
+    pub fn cookie(self) -> String {
+        format!(
+            "{COOKIE}={}; Path=/; Max-Age=31536000; SameSite=Lax",
+            self.as_str()
+        )
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::En => "en",
@@ -340,8 +348,10 @@ impl Locale {
             (Self::Ko, "create_account") => "계정 만들기",
             (Self::En, "username") => "Username",
             (Self::Ko, "username") => "사용자 이름",
-            (Self::En, "confirm_password") => "Confirm password",
-            (Self::Ko, "confirm_password") => "비밀번호 확인",
+            (Self::En, "password_hint") => "At least 8 characters.",
+            (Self::Ko, "password_hint") => "8자 이상이어야 합니다.",
+            (Self::En, "show_password") => "Show password",
+            (Self::Ko, "show_password") => "비밀번호 보기",
             (Self::En, "already_account") => "Already have an account?",
             (Self::Ko, "already_account") => "이미 계정이 있으신가요?",
             (Self::En, "registrations_closed") => "Registrations are currently by invite only.",
@@ -375,8 +385,6 @@ impl Locale {
             (Self::Ko, "err_invalid_email") => "유효한 이메일 주소를 입력해주세요.",
             (Self::En, "err_password_short") => "Password must be at least 8 characters.",
             (Self::Ko, "err_password_short") => "비밀번호는 8자 이상이어야 합니다.",
-            (Self::En, "err_password_mismatch") => "Passwords do not match.",
-            (Self::Ko, "err_password_mismatch") => "비밀번호가 일치하지 않습니다.",
             (Self::En, "err_username_taken") => "That username is already taken.",
             (Self::Ko, "err_username_taken") => "이미 사용 중인 사용자 이름입니다.",
             (Self::En, "err_email_taken") => "An account with that email already exists.",

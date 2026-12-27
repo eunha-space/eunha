@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 // A new member's first home timeline is empty, and on a phone there is no
 // sidebar of suggestions beside it: the timeline itself offers people to
@@ -11,8 +11,8 @@ const post = (id: string, account: ReturnType<typeof acct>, text: string) => ({
   replies_count: 0, reblogs_count: 0, favourites_count: 0, edited_at: null,
   media_attachments: [], mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null,
 })
-const acct = (id: string, username: string, name: string) => ({
-  id, username, acct: username, display_name: name, note: '',
+const acct = (id: string, username: string, name: string, note = '') => ({
+  id, username, acct: username, display_name: name, note,
   url: `https://example.invalid/@${username}`, uri: `https://example.invalid/users/${username}`,
   avatar: '', avatar_static: '', header: '', header_static: '', emojis: [], fields: [],
   followers_count: 3, following_count: 0, statuses_count: 1,
@@ -97,3 +97,73 @@ for (const [following, shown] of [[1, 1], [5, 0]] as const) {
     await expect(page.getByRole('link', { name: /Nori/ })).toHaveCount(shown)
   })
 }
+
+const signedIn = (page: Page) =>
+  page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+
+test('everyone suggested can be followed at once, and says who they are', async ({ page }) => {
+  await signedIn(page)
+  const followed: string[] = []
+  const relationship = (id: string) => ({ id, following: followed.includes(id), followed_by: false, requested: false })
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v2/suggestions**', (r) =>
+    r.fulfill({
+      json: [acct('6', 'mira', 'Mira', '<p>Paints birds.</p><p>And boats.</p>'), acct('7', 'nori', 'Nori')]
+        .map((account) => ({ source: 'staff', sources: ['featured'], account })),
+    }))
+  await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: ['6', '7'].map(relationship) }))
+  await page.route('**/api/v1/accounts/*/follow', (r) => {
+    const id = new URL(r.request().url()).pathname.split('/').at(-2)!
+    followed.push(id)
+    return r.fulfill({ json: relationship(id) })
+  })
+  await page.goto('/')
+  await expect(page.getByText('Paints birds. And boats.')).toBeVisible()
+  await page.getByRole('button', { name: 'Follow everyone below' }).click()
+  await expect(page.getByRole('button', { name: 'Show posts from the people you followed' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Following', exact: true })).toHaveCount(2)
+  expect(followed).toEqual(['6', '7'])
+})
+
+test('a server with nobody to suggest leads somewhere', async ({ page }) => {
+  await signedIn(page)
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v2/suggestions**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/')
+  await expect(page.getByText('you can follow people on other servers')).toBeVisible()
+  await page.getByRole('button', { name: 'Write your first post' }).click()
+  const composer = page.getByRole('region', { name: 'New post' })
+  await expect(composer.getByRole('textbox')).toBeVisible()
+  await composer.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('link', { name: 'Find people' }).click()
+  await expect(page).toHaveURL(/\/search$/)
+})
+
+test('the local timeline introduces who has just joined', async ({ page }) => {
+  await signedIn(page)
+  await page.route((url) => url.pathname === '/local', async (r) => {
+    const response = await r.fetch()
+    const body = (await response.text()).replace('</head>', '<meta name="directory-has-people" content="true" /></head>')
+    await r.fulfill({ response, body })
+  })
+  const today = new Date().toISOString()
+  const people = [
+    { ...acct('8', 'wren', 'Wren', '<p>New to all this.</p>'), created_at: today },
+    { ...acct('9', 'known', 'Known'), created_at: today },
+    acct('6', 'mira', 'Mira'),
+  ]
+  await page.route('**/api/v1/directory**', (r) => r.fulfill({ json: people }))
+  await page.route('**/api/v1/accounts/relationships**', (r) =>
+    r.fulfill({ json: people.map(({ id }) => ({ id, following: id === '9', followed_by: false, requested: false })) }))
+  await page.route('**/api/v1/timelines/public**', (r) =>
+    r.fulfill({ json: new URL(r.request().url()).searchParams.get('max_id') ? [] : [post('90', acct('7', 'nori', 'Nori'), 'hello.')] }))
+  await page.goto('/local')
+  const introduced = page.getByRole('region', { name: 'New here, say hello' })
+  await expect(introduced.getByRole('link', { name: /Wren/ })).toBeVisible()
+  await expect(introduced.getByText('New to all this.')).toBeVisible()
+  // Neither someone already followed nor someone here since long ago.
+  await expect(introduced.getByRole('link')).toHaveCount(1)
+})

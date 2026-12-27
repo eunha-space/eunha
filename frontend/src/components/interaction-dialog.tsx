@@ -16,6 +16,7 @@ import {
 } from 'react'
 
 import { beginLogin } from '../auth.ts'
+import { startSignUp } from '@/lib/sign-up.ts'
 import { getCachedInstance, getInstance } from '../api.ts'
 import { Button } from '@/components/ui/button.tsx'
 import {
@@ -294,7 +295,7 @@ export function InteractionDialogProvider({ children }: { children: ReactNode })
               {registrationsOpen && (
                 <p className="text-muted-foreground flex items-center gap-2 text-sm">
                   {t({ id: 'interaction_modal.no_account_yet', defaultMessage: "Don't have an account yet?" })}
-                  <Button size="sm" variant="outline" onClick={() => window.location.assign('/auth/signup')}>
+                  <Button size="sm" variant="outline" onClick={startSignUp}>
                     {t({ id: 'sign_in_banner.create_account', defaultMessage: 'Create account' })}
                   </Button>
                 </p>

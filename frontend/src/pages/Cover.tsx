@@ -9,6 +9,7 @@ import { ModeToggle } from '@/components/mode-toggle.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { localFeedForVisitors, serverName } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
+import { startSignUp } from '@/lib/sign-up.ts'
 
 /**
  * A visitor's `/` with `overview` as the landing page: the server's picture,
@@ -56,7 +57,7 @@ export default function Cover() {
         )}
         <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           {open && (
-            <Button className="h-11 rounded-full px-6 text-base" onClick={() => window.location.assign('/auth/signup')}>
+            <Button className="h-11 rounded-full px-6 text-base" onClick={startSignUp}>
               {t({ id: 'sign_in_banner.create_account', defaultMessage: 'Create account' })}
             </Button>
           )}

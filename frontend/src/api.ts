@@ -849,6 +849,12 @@ export async function getPeopleHere(token: string): Promise<mastodon.v1.Account[
   return restClient(token).v1.directory.list(params)
 }
 
+// The newest of them, for the local timeline to introduce.
+export async function getNewPeopleHere(token: string): Promise<mastodon.v1.Account[]> {
+  const params = { local: true, order: 'new' as const, limit: 20, hasPosts: true }
+  return restClient(token).v1.directory.list(params)
+}
+
 // Who to follow, as Mastodon's Explore asks for them: one page of up to 40,
 // each with the reasons it is suggested. `/api/v2/suggestions` does not
 // paginate, so there is nothing to scroll for.

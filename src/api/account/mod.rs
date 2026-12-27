@@ -159,11 +159,17 @@ fn clear_cookie() -> &'static str {
 /// `I18n.default_locale`: the `lang` parameter, then `Accept-Language`, when
 /// either names one of `I18n.available_locales`.
 fn requested_locale(state: &AppState, query: Option<&str>, headers: &HeaderMap) -> &'static str {
-    url::form_urlencoded::parse(query.unwrap_or_default().as_bytes())
-        .find(|(key, _)| key == "lang")
-        .and_then(|(_, lang)| crate::languages::available_locale(&lang))
+    query_lang(query)
+        .and_then(|lang| crate::languages::available_locale(&lang))
         .or_else(|| accept_language(headers).and_then(crate::languages::accept_language_locale))
         .unwrap_or_else(|| state.instance.default_locale())
+}
+
+/// The address's `lang`.
+fn query_lang(query: Option<&str>) -> Option<String> {
+    url::form_urlencoded::parse(query.unwrap_or_default().as_bytes())
+        .find(|(key, _)| key == "lang")
+        .map(|(_, lang)| lang.into_owned())
 }
 
 fn accept_language(headers: &HeaderMap) -> Option<&str> {
@@ -1156,6 +1162,13 @@ pub async fn registration_post(
         };
     let mut h = HeaderMap::new();
     h.append(header::SET_COOKIE, set_cookie(&session_id).parse().unwrap());
+    // A language that came in the address alone, as from a link, holds on the
+    // pages that follow, as one picked with the switcher does.
+    if let Some(locale) = query_lang(uri.query()).and_then(|lang| Locale::parse(&lang)) {
+        if let Ok(value) = locale.cookie().parse() {
+            h.append(header::SET_COOKIE, value);
+        }
+    }
     // `session[:created_by_app_id] = session.delete(:registration_app_id)`.
     use crate::api::mastodon::oauth::{CREATED_BY_APP_COOKIE, REGISTRATION_APP_COOKIE};
     if let Some(app_id) = cookie(&headers, REGISTRATION_APP_COOKIE) {

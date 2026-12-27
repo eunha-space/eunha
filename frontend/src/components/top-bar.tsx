@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
+import { startSignUp } from '@/lib/sign-up.ts'
 import { refreshPage } from '@/lib/refresh.ts'
 import {
   Bell,
@@ -977,7 +978,7 @@ function SignedOutActions({ registrationsOpen }: { registrationsOpen: boolean })
   return (
     <div className="flex flex-col gap-2">
       {registrationsOpen && (
-        <Button size="lg" className="w-full rounded-full" onClick={() => window.location.assign('/auth/signup')}>
+        <Button size="lg" className="w-full rounded-full" onClick={startSignUp}>
           <UserPlus /> <FormattedMessage {...messages.createAccount} />
         </Button>
       )}
@@ -1522,7 +1523,7 @@ function MobileHeader({
             title={wayIn}
             // Colours alone: a width under way would be measured as it is.
             className="group/way-in transition-colors data-compact:size-8 data-compact:p-0"
-            onClick={() => (registrationsOpen ? window.location.assign('/auth/signup') : beginLogin())}
+            onClick={() => (registrationsOpen ? startSignUp() : beginLogin())}
           >
             {registrationsOpen ? <UserPlus /> : <LogIn />}
             <span className="group-data-compact/way-in:sr-only">{wayIn}</span>

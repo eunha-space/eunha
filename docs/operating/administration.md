@@ -178,7 +178,8 @@ What a visitor finds at `/` is **Landing page for new visitors**
 (`landing_page`), on the Visitors page beside the feed access settings, which
 unlike in Mastodon is `local_feed` until an administrator saves another:
 
- -  `local_feed`: the local timeline. While it has no posts, the server's
+ -  `local_feed`: the local timeline, under the server's name and description
+    if it has one, and a link to About. While it has no posts, the server's
     introduction is in their place: its banner, title and description, who
     runs it, and who may sign up.
  -  `overview`: a cover page at `/` with the server's thumbnail, or its icon
@@ -388,12 +389,23 @@ may not read the local timeline, a link to Explore takes its place. It is what
 a new member sees on their first sign-in, single sign-on included, and on a
 phone, which has no sidebar. Following someone there brings a button that
 loads the timeline again, since the server merges the posts of someone newly
-followed without telling the stream. Until they follow five people, three of
+followed without telling the stream. Up to ten people are suggested there, with
+the start of their bios, and **Follow everyone below** follows them all at once.
+With nobody to suggest, as on a new server, it says how to follow people on
+other servers and leads to Search, to the invites of a member who may invite,
+and to the composer. Until they follow five people, three of
 the suggestions stay in the timeline after its first posts, where there is no
 right sidebar to show them. Search shows them too before anything is searched
 for: on a phone it has Explore's place in the tab bar while Explore is empty.
 Mastodon instead sends a new account to `/start`, an onboarding page of
 suggestions, once.
+
+A new member's posts reach nobody's home timeline, and only the staff are told
+of a sign-up, so the local timeline introduces new members to the others: after
+its first posts, **New here, say hello** names up to three people who joined in
+the last week and have posted, leaving out those the reader follows. They come
+from the [profile directory], so nobody is named who is not discoverable, was
+suppressed by a moderator, or is on a server whose `profile_directory` is off.
 
 Signed out, the People tab is the directory alone, at either address;
 Mastodon has no People tab for visitors. The directory lists only

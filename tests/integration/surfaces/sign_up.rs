@@ -79,7 +79,7 @@ async fn test_a_sign_up_is_an_unconfirmed_user_at_once() {
     assert!(owner.is_some());
 
     let mail = ctx
-        .mail_to("carol@example.com", "Confirm your email address")
+        .mail_to("carol@example.com", "Confirm your email address for ")
         .await
         .expect("the confirmation mail");
     assert!(mail

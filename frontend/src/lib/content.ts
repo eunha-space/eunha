@@ -10,6 +10,13 @@ export function stripQuoteFallback(html: string): string {
   return wrapper.innerHTML
 }
 
+/** `html`'s text on one line, for a bio shown in a list. */
+export function plainText(html: string): string {
+  const template = document.createElement('template')
+  template.innerHTML = html.replace(/<(?=br\b|\/p\b|\/li\b|\/div\b)/gi, ' <')
+  return (template.content.textContent ?? '').replace(/\s+/g, ' ').trim()
+}
+
 /**
  * Whether `html` says anything in words, rather than only linking, mentioning
  * people, and naming hashtags and emoji. A link that has a title for its text

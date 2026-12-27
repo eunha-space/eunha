@@ -468,17 +468,18 @@ links and the web app's old `/signup` all reach it. It asks only what the
 instance needs: a date of birth when `Setting.min_age` is set, a reason when
 sign-ups are reviewed and the invite, if any, does not skip review, and
 agreement to the terms of service only when there are any (the privacy policy
-otherwise). It shows the handle the username will make, `@username@domain`,
-and checks the username as it is typed against
-`GET /auth/signup/username?username=`, which answers with the same `details`
-a sign-up would (an empty object when nothing is wrong) and is limited to 100
+otherwise). The password is typed once, with **Show password** to check it, and
+the form says how long it has to be. It shows the handle the username will
+make, `@username@domain`, and checks the username as it is typed against
+`GET /auth/signup/username?username=`, which answers with the same `details` a
+sign-up would (an empty object when nothing is wrong) and is limited to 100
 checks per address every five minutes. A refused sign-up shows each problem
 under its field. The form needs no script from elsewhere.
 
 The sign-up and sign-in forms mark the email field with
 `autocomplete="username"`, because the email address is the login identifier
 password managers should save. The public handle on the sign-up form uses
-`autocomplete="off"`, and both password fields use `new-password`. Password
+`autocomplete="off"`, and the password field uses `new-password`. Password
 managers may apply their own heuristics, so these hints cannot guarantee what
 every manager saves.
 
@@ -519,7 +520,9 @@ There are two ways in, as on Mastodon:
     in and lands on `/start/profile`, Mastodon's onboarding profile step; a
     browser already on its way to an app's authorization page goes there
     instead. The profile step takes a display name, a bio, a picture and a
-    header, and goes on to the home timeline. Mastodon's also asks whether the
+    header, and goes on to the home timeline, or to the post, profile or
+    hashtag that **Create account** was pressed on, which the browser keeps for
+    two days (`eunha:sign-up-from`). Mastodon's also asks whether the
     profile is discoverable; Eunha's accounts start so
     (`discoverable-indexable-by-default`).
  -  `POST /auth`, which the sign-up page posts to (form-encoded or JSON, no

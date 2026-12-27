@@ -1103,7 +1103,15 @@ pub async fn send_confirmation_instructions(
             .await
     } else {
         email
-            .send_confirmation(&user.to, &user.username, &code, &url, &code_url, &locale)
+            .send_confirmation(
+                &user.to,
+                &domain.local_domain,
+                &user.username,
+                &code,
+                &url,
+                &code_url,
+                &locale,
+            )
             .await
     };
     if let Err(error) = sent {
