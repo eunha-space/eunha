@@ -38,6 +38,24 @@ pub async fn hydrate(state: &AppState, viewer: i64, value: &mut Value) {
     }
 }
 
+/// [`hydrate`] for one value handed to several viewers: read once for them
+/// all, then put in for each.
+pub(crate) struct Approvals(HashMap<i64, HashMap<i64, &'static str>>);
+
+impl Approvals {
+    pub(crate) async fn read(state: &AppState, viewers: &[i64], value: &Value) -> Self {
+        let mut ids = Vec::new();
+        collect(value, &mut ids);
+        Self(answers_for(state, viewers, ids).await.unwrap_or_default())
+    }
+
+    pub(crate) fn apply(&self, viewer: i64, value: &mut Value) {
+        if let Some(answers) = self.0.get(&viewer) {
+            apply(value, answers);
+        }
+    }
+}
+
 /// Marks a response whose accounts were already hydrated as they were
 /// rendered, by [`hydrate_statuses`], so [`for_viewer`] passes it on without
 /// reading it back.
@@ -147,24 +165,37 @@ fn apply_account(account: &mut Account, answers: &HashMap<i64, &'static str>) {
 async fn answers(
     state: &AppState,
     viewer: i64,
-    mut ids: Vec<i64>,
+    ids: Vec<i64>,
 ) -> Option<HashMap<i64, &'static str>> {
+    answers_for(state, &[viewer], ids).await?.remove(&viewer)
+}
+
+/// [`answers`] for each of `viewers`.
+async fn answers_for(
+    state: &AppState,
+    viewers: &[i64],
+    mut ids: Vec<i64>,
+) -> Option<HashMap<i64, HashMap<i64, &'static str>>> {
     if ids.is_empty() {
         return None;
     }
     ids.sort_unstable();
     ids.dedup();
     let rows = match sqlx::query!(
-        r#"SELECT a.id, (a.domain IS NULL) AS "local!",
+        r#"SELECT v.id AS "viewer!", a.id, (a.domain IS NULL) AS "local!",
                   COALESCE(a.discoverable, false) AS "discoverable!",
                   a.locked, a.feature_approval_policy,
-                  EXISTS (SELECT 1 FROM follows f
-                          WHERE f.account_id = $2 AND f.target_account_id = a.id) AS "viewer_follows!",
-                  EXISTS (SELECT 1 FROM follows f
-                          WHERE f.account_id = a.id AND f.target_account_id = $2) AS "follows_viewer!"
-           FROM accounts a WHERE a.id = ANY($1)"#,
+                  -- Not `EXISTS`, which PostgreSQL may answer by reading all of `follows`.
+                  (SELECT true FROM follows f
+                   WHERE f.account_id = v.id AND f.target_account_id = a.id) IS NOT NULL
+                      AS "viewer_follows!",
+                  (SELECT true FROM follows f
+                   WHERE f.account_id = a.id AND f.target_account_id = v.id) IS NOT NULL
+                      AS "follows_viewer!"
+           FROM accounts a CROSS JOIN unnest($2::bigint[]) AS v(id)
+           WHERE a.id = ANY($1)"#,
         &ids,
-        viewer,
+        viewers,
     )
     .fetch_all(&state.db)
     .await
@@ -175,24 +206,25 @@ async fn answers(
             return None;
         }
     };
-    let answers: HashMap<i64, &'static str> = rows
-        .into_iter()
-        .map(|row| {
-            let ctx = AccountViewerContext {
-                is_self: row.id == viewer,
-                viewer_follows: row.viewer_follows,
-                follows_viewer: row.follows_viewer,
-            };
-            let answer = feature_policy_for_viewer(
-                row.local,
-                row.discoverable,
-                row.locked,
-                row.feature_approval_policy,
-                Some(&ctx),
-            );
-            (row.id, answer)
-        })
-        .collect();
+    let mut answers: HashMap<i64, HashMap<i64, &'static str>> = HashMap::new();
+    for row in rows {
+        let ctx = AccountViewerContext {
+            is_self: row.id == row.viewer,
+            viewer_follows: row.viewer_follows,
+            follows_viewer: row.follows_viewer,
+        };
+        let answer = feature_policy_for_viewer(
+            row.local,
+            row.discoverable,
+            row.locked,
+            row.feature_approval_policy,
+            Some(&ctx),
+        );
+        answers
+            .entry(row.viewer)
+            .or_default()
+            .insert(row.id, answer);
+    }
     Some(answers)
 }
 

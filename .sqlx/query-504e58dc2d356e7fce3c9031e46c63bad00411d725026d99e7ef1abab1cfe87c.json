@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.id AS \"viewer!\", a.id, (a.domain IS NULL) AS \"local!\",\n                  COALESCE(a.discoverable, false) AS \"discoverable!\",\n                  a.locked, a.feature_approval_policy,\n                  -- Not `EXISTS`, which PostgreSQL may answer by reading all of `follows`.\n                  (SELECT true FROM follows f\n                   WHERE f.account_id = v.id AND f.target_account_id = a.id) IS NOT NULL\n                      AS \"viewer_follows!\",\n                  (SELECT true FROM follows f\n                   WHERE f.account_id = a.id AND f.target_account_id = v.id) IS NOT NULL\n                      AS \"follows_viewer!\"\n           FROM accounts a CROSS JOIN unnest($2::bigint[]) AS v(id)\n           WHERE a.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "viewer!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "accounts",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "local!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "discoverable!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "locked",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "accounts",
+            "name": "locked"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "feature_approval_policy",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "accounts",
+            "name": "feature_approval_policy"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "viewer_follows!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "follows_viewer!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null,
+      null,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "504e58dc2d356e7fce3c9031e46c63bad00411d725026d99e7ef1abab1cfe87c"
+}

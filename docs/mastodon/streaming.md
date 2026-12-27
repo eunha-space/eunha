@@ -129,6 +129,17 @@ The hashtag in a subscription is normalized as the streaming server's
     never reaches a client; on the system channel it drops the connection's
     cached filters.
 
+What each receiver is to a post (whom they follow, block and mute, and the
+rest of `FeedManager#build_crutches`) is read in one query for all of them,
+and those for whom nothing in the post is their own share one render of it,
+with only `feature_approval` put in for each. A receiver gets a render of
+their own when they wrote the post, have favourited, boosted, bookmarked or
+muted it, voted in its poll, are named as its link's author without having
+allowed the site, or have any keyword filter. So does everyone, for a direct
+post, a quote or a post with collections in it. A field added to the API that
+says something of the viewer has to be added to `sharing` in
+*src/streaming/fan\_out.rs* too.
+
 
 Filtering for the viewer
 ------------------------

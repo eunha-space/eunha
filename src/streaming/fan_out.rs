@@ -18,8 +18,11 @@
 //! Mastodon: app/models/account_conversation.rb
 //! Mastodon: app/workers/publish_scheduled_announcement_worker.rb
 
+use std::collections::HashMap;
+
 use serde_json::{json, Value};
 
+use crate::api::mastodon::feature_approval::Approvals;
 use crate::db::models::{vis, Status as DbStatus};
 use crate::state::AppState;
 
@@ -176,6 +179,19 @@ async fn subject(state: &AppState, status_id: i64) -> anyhow::Result<Option<Subj
 /// what `StatusCacheHydrator#hydrate` reproduces; or for nobody, as
 /// `InlineRenderer.render(status, nil, :status)` renders it.
 async fn render(state: &AppState, status: &DbStatus, viewer: Option<i64>) -> Option<Value> {
+    let mut payload = render_unapproved(state, status, viewer).await?;
+    if let Some(viewer) = viewer {
+        crate::api::mastodon::feature_approval::hydrate(state, viewer, &mut payload).await;
+    }
+    Some(payload)
+}
+
+/// [`render`] with `feature_approval.current_user` left as for nobody.
+async fn render_unapproved(
+    state: &AppState,
+    status: &DbStatus,
+    viewer: Option<i64>,
+) -> Option<Value> {
     let rendered = crate::api::mastodon::timelines::build_status_list_with_filters(
         state,
         vec![status.clone()],
@@ -183,11 +199,136 @@ async fn render(state: &AppState, status: &DbStatus, viewer: Option<i64>) -> Opt
     )
     .await
     .ok()?;
-    let mut payload = serde_json::to_value(rendered.into_iter().next()?).ok()?;
-    if let Some(viewer) = viewer {
-        crate::api::mastodon::feature_approval::hydrate(state, viewer, &mut payload).await;
+    serde_json::to_value(rendered.into_iter().next()?).ok()
+}
+
+/// One status rendered for each of several accounts, as [`render`] renders it.
+///
+/// Mastodon renders a status once and has `StatusCacheHydrator` put in what is
+/// each receiver's own. Here the accounts for whom nothing in it is their own
+/// share one render, and `feature_approval` is put in for each; a render is
+/// some twenty queries, and a post reaches everyone who is streaming. The rest
+/// (its author, whoever has favourited it, filters words…) each get theirs.
+struct Renders<'a> {
+    state: &'a AppState,
+    status: &'a DbStatus,
+    /// The accounts that can share a render, with whether they follow the
+    /// author of what is shown and are followed by them, which its
+    /// `quote_approval` tells: one render for each.
+    shared: HashMap<i64, (bool, bool)>,
+    rendered: HashMap<(bool, bool), Option<(Value, Approvals)>>,
+}
+
+impl<'a> Renders<'a> {
+    async fn new(
+        state: &'a AppState,
+        status: &'a DbStatus,
+        mut viewers: Vec<i64>,
+    ) -> anyhow::Result<Self> {
+        viewers.sort_unstable();
+        viewers.dedup();
+        let shared = if viewers.len() > 1 {
+            sharing(state, status, &viewers).await?
+        } else {
+            HashMap::new()
+        };
+        Ok(Self {
+            state,
+            status,
+            shared,
+            rendered: HashMap::new(),
+        })
     }
-    Some(payload)
+
+    async fn for_viewer(&mut self, viewer: i64) -> Option<Value> {
+        let Some(&standing) = self.shared.get(&viewer) else {
+            return render(self.state, self.status, Some(viewer)).await;
+        };
+        if let std::collections::hash_map::Entry::Vacant(entry) = self.rendered.entry(standing) {
+            let rendered = match render_unapproved(self.state, self.status, Some(viewer)).await {
+                Some(payload) => {
+                    let viewers: Vec<i64> = self
+                        .shared
+                        .iter()
+                        .filter(|(_, other)| **other == standing)
+                        .map(|(&viewer, _)| viewer)
+                        .collect();
+                    let approvals = Approvals::read(self.state, &viewers, &payload).await;
+                    Some((payload, approvals))
+                }
+                None => None,
+            };
+            entry.insert(rendered);
+        }
+        let (payload, approvals) = self.rendered.get(&standing)?.as_ref()?;
+        let mut payload = payload.clone();
+        approvals.apply(viewer, &mut payload);
+        Some(payload)
+    }
+}
+
+/// Which of `viewers` read `status` alike but for `feature_approval`, for
+/// [`Renders`]. Everything the serializers ask of the viewer has to be here;
+/// a post they ask more of (a direct one, a quote, one with collections) is
+/// shared by nobody.
+async fn sharing(
+    state: &AppState,
+    status: &DbStatus,
+    viewers: &[i64],
+) -> anyhow::Result<HashMap<i64, (bool, bool)>> {
+    if !matches!(
+        status.visibility,
+        vis::PUBLIC | vis::UNLISTED | vis::PRIVATE
+    ) {
+        return Ok(HashMap::new());
+    }
+    let ids: Vec<i64> = std::iter::once(status.id)
+        .chain(status.reblog_of_id)
+        .collect();
+    let rows: Vec<(i64, bool, bool)> = sqlx::query_as(
+        r#"WITH shown AS (
+             SELECT id, account_id, conversation_id, reblog_of_id
+             FROM statuses WHERE id = ANY($2)
+           )
+           SELECT v.id,
+                  EXISTS (SELECT 1 FROM follows f JOIN shown o ON o.id = $3
+                          WHERE f.account_id = v.id AND f.target_account_id = o.account_id),
+                  EXISTS (SELECT 1 FROM follows f JOIN shown o ON o.id = $3
+                          WHERE f.account_id = o.account_id AND f.target_account_id = v.id)
+           FROM unnest($1::bigint[]) AS v(id)
+           WHERE NOT EXISTS (SELECT 1 FROM quotes q WHERE q.status_id = ANY($2))
+             AND NOT EXISTS (SELECT 1 FROM tagged_objects t WHERE t.status_id = ANY($2))
+             AND NOT EXISTS (SELECT 1 FROM shown o WHERE o.id = $3 AND o.reblog_of_id IS NOT NULL)
+             AND NOT EXISTS (SELECT 1 FROM shown o WHERE o.account_id = v.id)
+             AND NOT EXISTS (SELECT 1 FROM favourites f
+                             WHERE f.account_id = v.id AND f.status_id = ANY($2))
+             AND NOT EXISTS (SELECT 1 FROM statuses b
+                             WHERE b.account_id = v.id AND b.reblog_of_id = ANY($2)
+                               AND b.deleted_at IS NULL)
+             AND NOT EXISTS (SELECT 1 FROM bookmarks b
+                             WHERE b.account_id = v.id AND b.status_id = ANY($2))
+             AND NOT EXISTS (SELECT 1 FROM conversation_mutes m
+                             JOIN shown o ON o.conversation_id = m.conversation_id
+                             WHERE m.account_id = v.id)
+             AND NOT EXISTS (SELECT 1 FROM poll_votes pv JOIN polls p ON p.id = pv.poll_id
+                             WHERE pv.account_id = v.id AND p.status_id = ANY($2))
+             AND NOT EXISTS (SELECT 1 FROM custom_filters cf
+                             WHERE cf.account_id = v.id
+                               AND (cf.expires_at IS NULL OR cf.expires_at > now()))
+             AND NOT EXISTS (SELECT 1 FROM preview_cards_statuses ps
+                             JOIN preview_cards c ON c.id = ps.preview_card_id
+                             WHERE ps.status_id = ANY($2)
+                               AND c.unverified_author_account_id = v.id)"#,
+    )
+    .bind(viewers)
+    .bind(&ids)
+    .bind(status.reblog_of_id.unwrap_or(status.id))
+    .fetch_all(&state.db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(viewer, follows, followed)| (viewer, (follows, followed)))
+        .collect())
 }
 
 fn status_event(update: bool) -> &'static str {
@@ -339,75 +480,35 @@ async fn try_distribute(
     )
     .fetch_all(&state.db)
     .await?;
-    let receivers = bus.subscribed_ids("timeline:", candidates).await;
-    for receiver in receivers {
-        for kind in home_deliveries(state, &s, receiver, broadcastable).await? {
-            let pushed = match kind {
-                // `push_to_home`'s `own_post?` and `own_boost?`.
-                Delivery::Self_ => {
-                    crate::feed::displays_own_status(
-                        &state.db,
-                        receiver,
-                        s.status.reblog_of_id.is_some(),
-                    )
-                    .await
-                }
-                Delivery::Follower => filter_from_home(state, &s, receiver, None).await?.is_none(),
-                Delivery::Tags => !filter_from_tags(state, &s, receiver).await?,
-            };
-            if pushed && fed.home(receiver) {
-                if let Some(payload) = render(state, &s.status, Some(receiver)).await {
-                    bus.publish(
-                        &format!("timeline:{receiver}"),
-                        json!({"event": event, "payload": payload}),
-                    )
-                    .await;
-                }
-            }
-        }
-    }
+    // A home gets the update only where the status went into its feed.
+    let mut receivers = bus.subscribed_ids("timeline:", candidates).await;
+    receivers.retain(|&receiver| fed.home(receiver));
 
     // `deliver_to_lists!`.
+    let mut lists = vec![];
     if matches!(
         s.status.visibility,
         vis::PUBLIC | vis::UNLISTED | vis::PRIVATE
     ) {
-        let lists = sqlx::query_scalar!(
+        let holding = sqlx::query_scalar!(
             "SELECT DISTINCT list_id FROM list_accounts WHERE account_id = $1",
             s.status.account_id
         )
         .fetch_all(&state.db)
         .await?;
-        for list_id in bus.subscribed_ids("timeline:list:", lists).await {
-            let Some(list) = distributing_list(state, list_id, s.status.account_id).await? else {
-                continue;
-            };
-            if filter_from_list(state, &s, &list).await? {
-                continue;
-            }
-            if filter_from_home(state, &s, list.account_id, Some(&list))
-                .await?
-                .is_some()
-            {
-                continue;
-            }
+        for list_id in bus.subscribed_ids("timeline:list:", holding).await {
             if !fed.list(list_id) {
                 continue;
             }
-            if let Some(payload) = render(state, &s.status, Some(list.account_id)).await {
-                bus.publish(
-                    &format!("timeline:list:{list_id}"),
-                    json!({"event": event, "payload": payload}),
-                )
-                .await;
-            }
+            lists.extend(distributing_list(state, list_id, s.status.account_id).await?);
         }
     }
 
     // `notify_mentioned_accounts!` on an edit: the edit reaches the mentioned
     // accounts' notification streams, whether or not it reached their homes.
+    let mut mentioned = vec![];
     if update {
-        let mentioned = sqlx::query_scalar!(
+        let accounts = sqlx::query_scalar!(
             r#"SELECT m.account_id FROM mentions m JOIN accounts a ON a.id = m.account_id
                JOIN statuses s ON s.id = m.status_id
                WHERE m.status_id = $1 AND NOT m.silent AND a.domain IS NULL
@@ -418,17 +519,77 @@ async fn try_distribute(
         )
         .fetch_all(&state.db)
         .await?;
-        for account_id in mentioned {
-            if !bus.is_online(account_id).await {
+        for account_id in accounts {
+            if bus.is_online(account_id).await {
+                mentioned.push(account_id);
+            }
+        }
+    }
+
+    let mut viewers: Vec<i64> = receivers.clone();
+    viewers.extend(lists.iter().map(|list| list.account_id));
+    let crutches = crutches(state, &s, &viewers).await?;
+    viewers.extend(&mentioned);
+    let mut renders = Renders::new(state, &s.status, viewers).await?;
+
+    for receiver in receivers {
+        let Some(c) = crutches.get(&receiver) else {
+            continue;
+        };
+        for kind in home_deliveries(&s, receiver, broadcastable, c) {
+            let pushed = match kind {
+                // `push_to_home`'s `own_post?` and `own_boost?`.
+                Delivery::Self_ => {
+                    crate::feed::displays_own_status(
+                        &state.db,
+                        receiver,
+                        s.status.reblog_of_id.is_some(),
+                    )
+                    .await
+                }
+                Delivery::Follower => filter_from_home(state, &s, receiver, None, c)
+                    .await?
+                    .is_none(),
+                Delivery::Tags => !filter_from_tags(&s, receiver, c),
+            };
+            if !pushed {
                 continue;
             }
-            if let Some(payload) = render(state, &s.status, Some(account_id)).await {
+            if let Some(payload) = renders.for_viewer(receiver).await {
                 bus.publish(
-                    &format!("timeline:{account_id}:notifications"),
-                    json!({"event": "status.update", "payload": payload}),
+                    &format!("timeline:{receiver}"),
+                    json!({"event": event, "payload": payload}),
                 )
                 .await;
             }
+        }
+    }
+    for list in lists {
+        let Some(c) = crutches.get(&list.account_id) else {
+            continue;
+        };
+        if filter_from_list(state, &s, &list).await?
+            || filter_from_home(state, &s, list.account_id, Some(&list), c)
+                .await?
+                .is_some()
+        {
+            continue;
+        }
+        if let Some(payload) = renders.for_viewer(list.account_id).await {
+            bus.publish(
+                &format!("timeline:list:{}", list.id),
+                json!({"event": event, "payload": payload}),
+            )
+            .await;
+        }
+    }
+    for account_id in mentioned {
+        if let Some(payload) = renders.for_viewer(account_id).await {
+            bus.publish(
+                &format!("timeline:{account_id}:notifications"),
+                json!({"event": "status.update", "payload": payload}),
+            )
+            .await;
         }
     }
 
@@ -507,56 +668,31 @@ enum Delivery {
 /// local account signed in recently. One account can get two — a follower
 /// who also follows one of the post's hashtags — and Mastodon then pushes the
 /// update twice.
-async fn home_deliveries(
-    state: &AppState,
+fn home_deliveries(
     s: &Subject,
     receiver: i64,
     broadcastable: bool,
-) -> anyhow::Result<Vec<Delivery>> {
+    crutches: &Crutches,
+) -> Vec<Delivery> {
     let mut deliveries = vec![];
     if receiver == s.status.account_id {
         // `deliver_to_self!` (`if @account.local?`; the receiver is local).
         deliveries.push(Delivery::Self_);
     } else {
-        let follows = sqlx::query_scalar!(
-            r#"SELECT EXISTS (SELECT 1 FROM follows WHERE account_id = $1 AND target_account_id = $2) AS "e!""#,
-            receiver,
-            s.status.account_id
-        )
-        .fetch_one(&state.db)
-        .await?;
-        let to_followers = match s.status.visibility {
-            vis::PUBLIC | vis::UNLISTED | vis::PRIVATE => follows,
-            // `deliver_to_mentioned_followers!`.
-            _ => {
-                follows
-                    && sqlx::query_scalar!(
-                        r#"SELECT EXISTS (SELECT 1 FROM mentions WHERE status_id = $1 AND account_id = $2) AS "e!""#,
-                        s.status.id,
-                        receiver
-                    )
-                    .fetch_one(&state.db)
-                    .await?
-            }
-        };
-        if to_followers {
+        let reaches_followers = matches!(
+            s.status.visibility,
+            vis::PUBLIC | vis::UNLISTED | vis::PRIVATE
+        );
+        // Otherwise `deliver_to_mentioned_followers!`.
+        if crutches.follows && (reaches_followers || crutches.mentioned) {
             deliveries.push(Delivery::Follower);
         }
     }
     // `deliver_to_hashtag_followers!`, the author included.
-    if broadcastable && !s.tag_ids.is_empty() {
-        let follows_tag = sqlx::query_scalar!(
-            r#"SELECT EXISTS (SELECT 1 FROM tag_follows WHERE account_id = $1 AND tag_id = ANY($2)) AS "e!""#,
-            receiver,
-            &s.tag_ids
-        )
-        .fetch_one(&state.db)
-        .await?;
-        if follows_tag {
-            deliveries.push(Delivery::Tags);
-        }
+    if broadcastable && crutches.follows_tag {
+        deliveries.push(Delivery::Tags);
     }
-    Ok(deliveries)
+    deliveries
 }
 
 struct DistributingList {
@@ -627,51 +763,100 @@ enum Filtered {
     SkipHome,
 }
 
-async fn blocks_or_mutes_any(
-    state: &AppState,
+/// `FeedManager#build_crutches` for one status and one account it may reach:
+/// everything the filters ask of what is between the two.
+#[derive(Debug, sqlx::FromRow)]
+struct Crutches {
     receiver: i64,
-    targets: &[i64],
-) -> anyhow::Result<bool> {
-    // `crutches[:blocking]` and `crutches[:muting]`: every mute, expired or
-    // not, as the crutches read them.
-    Ok(sqlx::query_scalar!(
-        r#"SELECT EXISTS (
-             SELECT 1 FROM blocks WHERE account_id = $1 AND target_account_id = ANY($2)
-             UNION ALL
-             SELECT 1 FROM mutes WHERE account_id = $1 AND target_account_id = ANY($2)
-           ) AS "e!""#,
-        receiver,
-        targets
-    )
-    .fetch_one(&state.db)
-    .await?)
+    /// Of the receiver's follow of the author, if any.
+    follows: bool,
+    languages: Vec<String>,
+    hides_reblogs: bool,
+    /// Whether the status mentions the receiver, silently or not.
+    mentioned: bool,
+    /// Whether they follow one of its hashtags.
+    follows_tag: bool,
+    /// `crutches[:exclusive_list_users]`: the author is in an exclusive list
+    /// of theirs.
+    exclusive: bool,
+    /// `crutches[:blocking]` and `crutches[:muting]`, every mute, expired or
+    /// not: of the author or anyone mentioned, and then of the boosted
+    /// post's author too.
+    blocks_any: bool,
+    blocks_any_or_boosted: bool,
+    blocked_by_author: bool,
+    blocked_by_boosted: bool,
+    blocks_author_domain: bool,
+    blocks_boosted_domain: bool,
+    /// `crutches[:following]`, of those a reply is to.
+    following: Vec<i64>,
 }
 
-async fn blocked_by(state: &AppState, receiver: i64, account_id: i64) -> anyhow::Result<bool> {
-    Ok(sqlx::query_scalar!(
-        r#"SELECT EXISTS (SELECT 1 FROM blocks WHERE account_id = $1 AND target_account_id = $2) AS "e!""#,
-        account_id,
-        receiver
-    )
-    .fetch_one(&state.db)
-    .await?)
-}
-
-async fn domain_blocking(
+/// The [`Crutches`] of each of `receivers`, read together.
+async fn crutches(
     state: &AppState,
-    receiver: i64,
-    domain: Option<&str>,
-) -> anyhow::Result<bool> {
-    let Some(domain) = domain else {
-        return Ok(false);
-    };
-    Ok(sqlx::query_scalar!(
-        r#"SELECT EXISTS (SELECT 1 FROM account_domain_blocks WHERE account_id = $1 AND domain = $2) AS "e!""#,
-        receiver,
-        domain
+    s: &Subject,
+    receivers: &[i64],
+) -> anyhow::Result<HashMap<i64, Crutches>> {
+    if receivers.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let mut targets = s.mentions.clone();
+    targets.push(s.status.account_id);
+    let boosted = s.reblog.as_ref();
+    let mut addressees: Vec<i64> = s.addressee().into_iter().collect();
+    if let Some(thread) = &s.self_thread {
+        addressees.extend(&thread.addressees);
+    }
+    let rows: Vec<Crutches> = sqlx::query_as(
+        r#"SELECT r.id AS receiver,
+                  f.id IS NOT NULL AS follows,
+                  COALESCE(f.languages, '{}')::text[] AS languages,
+                  COALESCE(NOT f.show_reblogs, false) AS hides_reblogs,
+                  EXISTS (SELECT 1 FROM mentions m
+                          WHERE m.status_id = $3 AND m.account_id = r.id) AS mentioned,
+                  EXISTS (SELECT 1 FROM tag_follows t
+                          WHERE t.account_id = r.id AND t.tag_id = ANY($4)) AS follows_tag,
+                  EXISTS (SELECT 1 FROM list_accounts la JOIN lists l ON l.id = la.list_id
+                          WHERE l.account_id = r.id AND l.exclusive
+                            AND la.account_id = $2) AS exclusive,
+                  b.hit AS blocks_any,
+                  b.hit OR EXISTS (SELECT 1 FROM blocks
+                                   WHERE account_id = r.id AND target_account_id = $6)
+                        OR EXISTS (SELECT 1 FROM mutes
+                                   WHERE account_id = r.id AND target_account_id = $6)
+                      AS blocks_any_or_boosted,
+                  EXISTS (SELECT 1 FROM blocks
+                          WHERE account_id = $2 AND target_account_id = r.id) AS blocked_by_author,
+                  EXISTS (SELECT 1 FROM blocks
+                          WHERE account_id = $6 AND target_account_id = r.id) AS blocked_by_boosted,
+                  EXISTS (SELECT 1 FROM account_domain_blocks
+                          WHERE account_id = r.id AND domain = $7) AS blocks_author_domain,
+                  EXISTS (SELECT 1 FROM account_domain_blocks
+                          WHERE account_id = r.id AND domain = $8) AS blocks_boosted_domain,
+                  ARRAY(SELECT target_account_id FROM follows
+                        WHERE account_id = r.id AND target_account_id = ANY($9)) AS following
+           FROM (SELECT DISTINCT unnest($1::bigint[]) AS id) r
+           LEFT JOIN follows f ON f.account_id = r.id AND f.target_account_id = $2
+           CROSS JOIN LATERAL (
+               SELECT EXISTS (SELECT 1 FROM blocks
+                              WHERE account_id = r.id AND target_account_id = ANY($5))
+                   OR EXISTS (SELECT 1 FROM mutes
+                              WHERE account_id = r.id AND target_account_id = ANY($5)) AS hit
+           ) b"#,
     )
-    .fetch_one(&state.db)
-    .await?)
+    .bind(receivers)
+    .bind(s.status.account_id)
+    .bind(s.status.id)
+    .bind(&s.tag_ids)
+    .bind(&targets)
+    .bind(boosted.map(|(id, _)| *id))
+    .bind(s.author_domain.as_deref())
+    .bind(boosted.and_then(|(_, domain)| domain.as_deref()))
+    .bind(&addressees)
+    .fetch_all(&state.db)
+    .await?;
+    Ok(rows.into_iter().map(|c| (c.receiver, c)).collect())
 }
 
 /// `FeedManager#filter_from_home`, with the crutches `build_crutches` makes
@@ -681,6 +866,7 @@ async fn filter_from_home(
     s: &Subject,
     receiver: i64,
     list: Option<&DistributingList>,
+    crutches: &Crutches,
 ) -> anyhow::Result<Option<Filtered>> {
     let st = &s.status;
     if receiver == st.account_id {
@@ -690,33 +876,12 @@ async fn filter_from_home(
     if is_reply && (st.in_reply_to_id.is_none() || st.in_reply_to_account_id.is_none()) {
         return Ok(Some(Filtered::Filter));
     }
-    if list.is_none() {
-        // `crutches[:exclusive_list_users]`.
-        let exclusive = sqlx::query_scalar!(
-            r#"SELECT EXISTS (
-                 SELECT 1 FROM list_accounts la JOIN lists l ON l.id = la.list_id
-                 WHERE l.account_id = $1 AND l.exclusive AND la.account_id = $2
-               ) AS "e!""#,
-            receiver,
-            st.account_id
-        )
-        .fetch_one(&state.db)
-        .await?;
-        if exclusive {
-            return Ok(Some(Filtered::SkipHome));
-        }
+    if list.is_none() && crutches.exclusive {
+        return Ok(Some(Filtered::SkipHome));
     }
     // `crutches[:languages]`.
     if let Some(language) = st.language.as_deref().filter(|l| !l.is_empty()) {
-        let languages = sqlx::query_scalar!(
-            "SELECT languages FROM follows WHERE account_id = $1 AND target_account_id = $2",
-            receiver,
-            st.account_id
-        )
-        .fetch_optional(&state.db)
-        .await?
-        .flatten()
-        .unwrap_or_default();
+        let languages = &crutches.languages;
         if !languages.is_empty() && !languages.iter().any(|l| l == language) {
             return Ok(Some(Filtered::Filter));
         }
@@ -724,15 +889,7 @@ async fn filter_from_home(
     if st.reblog_of_id.is_some() && s.reblog.is_none() {
         return Ok(Some(Filtered::Filter));
     }
-    let mut check_for_blocks = s.mentions.clone();
-    check_for_blocks.push(st.account_id);
-    if let Some((reblog_author, _)) = &s.reblog {
-        check_for_blocks.push(*reblog_author);
-    }
-    if blocks_or_mutes_any(state, receiver, &check_for_blocks).await? {
-        return Ok(Some(Filtered::Filter));
-    }
-    if blocked_by(state, receiver, st.account_id).await? {
+    if crutches.blocks_any_or_boosted || crutches.blocked_by_author {
         return Ok(Some(Filtered::Filter));
     }
     let should_filter = if s.addressed() && s.mentions.contains(&receiver) {
@@ -743,53 +900,22 @@ async fn filter_from_home(
         // thread of one's own (`crate::feed::SelfThread`).
         match &s.self_thread {
             Some(thread) => {
-                let followed = following_any(state, receiver, list, &thread.addressees).await?;
+                let followed = following_any(state, list, &thread.addressees, crutches).await?;
                 thread.filtered(receiver, |a| followed.contains(&a))
             }
             None => true,
         }
     } else if let (true, Some(reply_to)) = (s.addressed(), s.addressee()) {
-        // `crutches[:following]`.
-        let following = match list {
-            Some(list) if list.replies_policy == 0 => {
-                sqlx::query_scalar!(
-                    r#"SELECT EXISTS (SELECT 1 FROM list_accounts WHERE list_id = $1 AND account_id = $2) AS "e!""#,
-                    list.id,
-                    reply_to
-                )
-                .fetch_one(&state.db)
-                .await?
-            }
-            Some(list) if list.replies_policy != 1 => false,
-            _ => {
-                sqlx::query_scalar!(
-                    r#"SELECT EXISTS (SELECT 1 FROM follows WHERE account_id = $1 AND target_account_id = $2) AS "e!""#,
-                    receiver,
-                    reply_to
-                )
-                .fetch_one(&state.db)
-                .await?
-            }
-        };
+        let following = following_any(state, list, &[reply_to], crutches)
+            .await?
+            .contains(&reply_to);
         !following && receiver != reply_to && st.account_id != reply_to
     } else if s.addressed() {
         // It opens by mentioning an account that is not known here, whom
         // nobody here follows.
         true
-    } else if let Some((reblog_author, reblog_domain)) = &s.reblog {
-        let hiding_reblogs = sqlx::query_scalar!(
-            r#"SELECT EXISTS (
-                 SELECT 1 FROM follows
-                 WHERE account_id = $1 AND target_account_id = $2 AND NOT show_reblogs
-               ) AS "e!""#,
-            receiver,
-            st.account_id
-        )
-        .fetch_one(&state.db)
-        .await?;
-        hiding_reblogs
-            || blocked_by(state, receiver, *reblog_author).await?
-            || domain_blocking(state, receiver, reblog_domain.as_deref()).await?
+    } else if s.reblog.is_some() {
+        crutches.hides_reblogs || crutches.blocked_by_boosted || crutches.blocks_boosted_domain
     } else {
         false
     };
@@ -801,9 +927,9 @@ async fn filter_from_home(
 /// `replies_policy` says.
 async fn following_any(
     state: &AppState,
-    receiver: i64,
     list: Option<&DistributingList>,
     targets: &[i64],
+    crutches: &Crutches,
 ) -> anyhow::Result<Vec<i64>> {
     if targets.is_empty() {
         return Ok(Vec::new());
@@ -819,29 +945,20 @@ async fn following_any(
             .await?
         }
         Some(list) if list.replies_policy != 1 => Vec::new(),
-        _ => {
-            sqlx::query_scalar!(
-                "SELECT target_account_id FROM follows WHERE account_id = $1 AND target_account_id = ANY($2)",
-                receiver,
-                targets
-            )
-            .fetch_all(&state.db)
-            .await?
-        }
+        _ => targets
+            .iter()
+            .copied()
+            .filter(|target| crutches.following.contains(target))
+            .collect(),
     })
 }
 
 /// `FeedManager#filter_from_tags?`.
-async fn filter_from_tags(state: &AppState, s: &Subject, receiver: i64) -> anyhow::Result<bool> {
-    let st = &s.status;
-    if receiver == st.account_id {
-        return Ok(true);
-    }
-    let mut targets: Vec<i64> = s.mentions.clone();
-    targets.push(st.account_id);
-    Ok(blocks_or_mutes_any(state, receiver, &targets).await?
-        || blocked_by(state, receiver, st.account_id).await?
-        || domain_blocking(state, receiver, s.author_domain.as_deref()).await?)
+fn filter_from_tags(s: &Subject, receiver: i64, crutches: &Crutches) -> bool {
+    receiver == s.status.account_id
+        || crutches.blocks_any
+        || crutches.blocked_by_author
+        || crutches.blocks_author_domain
 }
 
 /// `RemoveStatusService#call`, for its streaming messages: `delete` to the
