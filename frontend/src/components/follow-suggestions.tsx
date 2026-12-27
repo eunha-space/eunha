@@ -23,7 +23,7 @@ import { useMyPermissions } from '@/hooks/use-my-permissions.ts'
 import { t } from '@/i18n.tsx'
 import { kept } from '@/lib/kept.ts'
 import { setRecommended, useRecommendationChanges } from '@/lib/recommendations.ts'
-import { errorMessage } from '@/lib/utils.ts'
+import { cn, errorMessage } from '@/lib/utils.ts'
 import { directoryHasPeople } from '@/lib/server-meta.ts'
 import { getMeId } from '../me.ts'
 
@@ -77,12 +77,14 @@ export function FollowSuggestions({
   limit,
   heading,
   empty = null,
+  className,
 }: {
   token: string
   onShowPosts?: () => void
   limit?: number
   heading?: ReactNode
   empty?: ReactNode
+  className?: string
 }) {
   const [before] = useState(() => last.get(''))
   const [items, setItems] = useState<mastodon.v1.Suggestion[] | null>(before?.items ?? null)
@@ -180,7 +182,7 @@ export function FollowSuggestions({
     setFollowingAll(false)
   }
   return (
-    <div className="space-y-1">
+    <div className={cn('space-y-1', className)}>
       {heading}
       {onShowPosts && (followed || strangers.length > 1) && (
         <div className="px-2 pb-1">

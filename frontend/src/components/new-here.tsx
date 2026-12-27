@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react'
 import type { mastodon } from '../masto.ts'
 import { getNewPeopleHere, getRelationships } from '../api.ts'
 import { getMeId } from '../me.ts'
-import { AccountRow } from '@/components/account-row.tsx'
+import { AccountRow, AMONG_POSTS } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { t } from '@/i18n.tsx'
 import { directoryHasPeople } from '@/lib/server-meta.ts'
+import { cn } from '@/lib/utils.ts'
 
 const NEW_FOR = 7 * 24 * 60 * 60_000
 const SHOWN = 3
@@ -44,7 +45,7 @@ export function NewHere({ token }: { token: string }) {
 
   if (!people.length) return null
   return (
-    <section aria-labelledby="new-here" className="space-y-1 py-3">
+    <section aria-labelledby="new-here" className={cn('space-y-1 pt-3 pb-1', AMONG_POSTS)}>
       <h2 id="new-here" className="px-2 font-semibold">
         {t({ id: 'eunha.new_here.heading', defaultMessage: 'New here, say hello' })}
       </h2>

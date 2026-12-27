@@ -9,6 +9,11 @@ import { Handle } from '@/components/handle.tsx'
 import { plainText } from '@/lib/content.ts'
 import { knowAccount } from '@/lib/known.ts'
 
+/** What a list of `AccountRow`s among posts is inset by, so that its pictures
+ *  and names are in the posts' columns: a row's own 0.5rem and this make a
+ *  post's padding (`StatusCard`). */
+export const AMONG_POSTS = 'px-1 sm:px-2'
+
 export function AccountRow({
   account,
   action,
