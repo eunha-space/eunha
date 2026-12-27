@@ -355,7 +355,7 @@ function ActionButton({
         disabled={disabled}
         onClick={onClick}
         {...longPress}
-        className={cn('text-muted-foreground gap-1.5', active && activeClass)}
+        className={cn('text-muted-foreground gap-1.5', count && list && BESIDE_COUNT, active && activeClass)}
       >
         <PoppingIcon pops={pops}>{icon}</PoppingIcon>
         {count && !list ? <RollingCount value={count} className="text-xs" /> : null}
@@ -381,6 +381,11 @@ const BOOSTED = '[stroke-width:2.75]'
 const ACTION_ROW = '-mb-1 -mx-2.5 flex items-center *:flex-1 *:last:flex-none'
 const ACTION_PLACE = 'flex items-center'
 
+// A button with a `CountLink` after it is narrower, so that its background on
+// hover ends before the number. The margin keeps its icon where it is without
+// a count.
+const BESIDE_COUNT = 'ml-1 px-1.5'
+
 // A count beside its button, leading to who is behind it. Mastodon puts these
 // in a line of their own on a post's page ("12 boosts 48 favorites") and the
 // bare numbers on the buttons in feeds; here the number on the button is the
@@ -404,7 +409,7 @@ function CountLink({
       className={cn(
         // As tall as the buttons, so the row does not grow the moment a
         // post gets its first count.
-        'text-muted-foreground -ml-2 flex h-7 items-center rounded-md pr-2.5 pl-1 text-xs no-underline underline-offset-2 hover:underline',
+        'text-muted-foreground flex h-7 items-center rounded-md pr-2 pl-0.5 text-xs no-underline underline-offset-2 hover:underline',
         className,
       )}
     >
@@ -1276,6 +1281,7 @@ export function StatusCard({
                         {...reblogsLongPress}
                         className={cn(
                           'text-muted-foreground gap-1.5',
+                          counted && status.reblogsCount && BESIDE_COUNT,
                           status.reblogged && 'text-primary',
                         )}
                       />

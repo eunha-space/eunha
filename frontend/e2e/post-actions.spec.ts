@@ -63,6 +63,16 @@ for (const width of [1280, 390, 320]) {
   })
 }
 
+// The button's background shows on hover, and would run under the number.
+test('the count beside a button is not covered by it', async ({ page }) => {
+  await open(page, '/', { reblogs_count: 21, favourites_count: 5 })
+  for (const [button, count] of [['Repost or quote', '21 reposts'], ['Like', '5 likes']]) {
+    const at = (await page.getByRole('button', { name: button, exact: true }).boundingBox())!
+    const number = (await page.getByRole('link', { name: count }).boundingBox())!
+    expect(at.x + at.width).toBeLessThanOrEqual(number.x + 0.5)
+  }
+})
+
 test.describe('with a finger', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
