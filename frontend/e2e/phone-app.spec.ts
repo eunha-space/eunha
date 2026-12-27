@@ -68,7 +68,9 @@ test('signing out forgets the last home timeline', async ({ page }) => {
   await page.getByRole('button', { name: 'Account menu' }).click()
   await page.getByRole('menuitem', { name: /^Sign out/ }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: /^Sign out/ }).click()
-  await expect.poll(kept).toBeNull()
+  // Signing out loads the page again, and reading its storage meanwhile
+  // throws, which `expect.poll` would not try again after.
+  await expect(async () => expect(await kept()).toBeNull()).toPass({ timeout: 5000 })
 })
 
 test('a timeline that could not load is asked for again', async ({ page }) => {
