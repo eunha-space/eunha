@@ -93,6 +93,53 @@ test('a member finds people to follow under Explore, and can dismiss one', async
   await expect.poll(() => dismissed).toEqual(['DELETE /api/v1/suggestions/5'])
 })
 
+// A moderator hides an account from everyone's recommendations where it is
+// recommended, and can take it back. One an administrator named would still be
+// suggested, so it can only be dismissed.
+test('a moderator hides an account from everyone’s recommendations', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({
+      json: {
+        ...acct('1', 'alice', 'Alice'),
+        source: { privacy: 'public', sensitive: false, language: 'en', note: '', fields: [] },
+        // `manage_taxonomies` alone.
+        role: { id: '3', name: 'Moderator', permissions: String(1 << 8) },
+      },
+    }))
+  await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+  await page.route('**/api/v1/trends/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v2/suggestions**', (r) =>
+    r.fulfill({
+      json: [
+        { source: 'global', sources: ['most_followed'], account: acct('5', 'sohu@seoul.earth', 'Sohu') },
+        { source: 'staff', sources: ['featured'], account: acct('6', 'mira', 'Mira') },
+      ],
+    }))
+  await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
+  const asked: string[] = []
+  await page.route('**/api/v1/admin/accounts/5/follow_recommendations/suppression', (r) => {
+    asked.push(r.request().method())
+    return r.fulfill({ json: { registration_application: null, trendable: false, follow_recommendation_suppressed: true } })
+  })
+
+  await page.goto('/explore/suggestions')
+  await expect(page.getByRole('button', { name: "Don't show again" })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Hide @sohu@seoul.earth' }).click()
+  await expect(page.getByRole('menuitem', { name: "Don't show again" })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Hide from everyone’s recommendations' }).click()
+  await expect(page.getByRole('link', { name: /Sohu/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Mira/ })).toBeVisible()
+  expect(asked).toEqual(['POST'])
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('link', { name: /Sohu/ })).toBeVisible()
+  expect(asked).toEqual(['POST', 'DELETE'])
+})
+
 test('a signed-out visitor has no People tab', async ({ page }) => {
   await page.route('**/api/v1/trends/**', (r) => r.fulfill({ json: [] }))
   await page.goto('/explore/suggestions')

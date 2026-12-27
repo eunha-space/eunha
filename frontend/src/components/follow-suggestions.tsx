@@ -1,14 +1,23 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { EyeOff, X } from 'lucide-react'
 
+import { can } from '../admin-api.ts'
 import type { mastodon } from '../masto.ts'
 import { dismissSuggestion, getCachedInstance, getPeopleHere, getRelationships, getSuggestions } from '../api.ts'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
+import { useMyPermissions } from '@/hooks/use-my-permissions.ts'
 import { t } from '@/i18n.tsx'
 import { kept } from '@/lib/kept.ts'
+import { setRecommended, useRecommendationChanges } from '@/lib/recommendations.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { directoryHasPeople } from '@/lib/server-meta.ts'
 import { getMeId } from '../me.ts'
@@ -52,6 +61,9 @@ const last = kept<{
 // whom the member does not follow yet take their place. With nobody at all it
 // draws `empty`, or nothing. `limit` shows only the first few, and `heading`
 // comes above them, and only with them.
+//
+// To a moderator who may keep accounts out of the server's recommendations,
+// the button that dismisses one offers that too.
 export function FollowSuggestions({
   token,
   onFollow,
@@ -71,6 +83,8 @@ export function FollowSuggestions({
   const [suggested, setSuggested] = useState(before?.suggested ?? true)
   const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>(before?.relationships ?? {})
   const [error, setError] = useState<string | null>(null)
+  const mayHide = can(useMyPermissions(token).permissions, 'manage_taxonomies')
+  const changes = useRecommendationChanges()
   const domain = getCachedInstance()?.domain ?? window.location.host
   const name = getCachedInstance()?.title || domain
 
@@ -123,13 +137,15 @@ export function FollowSuggestions({
   // A short list beside something else says nothing while it loads or fails.
   if (error) return limit ? null : <p className="text-destructive text-sm">{error}</p>
   if (items === null) return limit ? null : <AccountListSkeleton />
-  if (!items.length) return empty
+  const people = items.filter((s) => !changes.get(s.account.id))
+  if (!people.length) return empty
   const dismissLabel = t({ id: 'follow_suggestions.dismiss', defaultMessage: "Don't show again" })
+  const hideLabel = (acct: string) => t({ id: 'eunha.recommendations.hide', defaultMessage: 'Hide @{acct}' }, { acct })
   // Grouped by reason, each reason said once above its group rather than
   // above every row: on a small instance nearly everyone is "Popular on …".
   // The sort is stable, so each group keeps the server's order.
   const why = (s: mastodon.v1.Suggestion) => reason(s.sources?.[0], domain, name)
-  const shown = limit === undefined ? items : items.slice(0, limit)
+  const shown = limit === undefined ? people : people.slice(0, limit)
   const reasons = [...new Set(shown.map(why))]
   const grouped = [...shown].sort((a, b) => reasons.indexOf(why(a)) - reasons.indexOf(why(b)))
   return (
@@ -149,7 +165,34 @@ export function FollowSuggestions({
               account={account}
               action={
                 <div className="flex items-center gap-1">
-                  {suggested && (
+                  {/* An account an administrator named is suggested even when
+                      it is kept out of the recommendations. */}
+                  {mayHide && !suggestion.sources?.includes('featured') ? (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={hideLabel(account.acct)}
+                            title={hideLabel(account.acct)}
+                          />
+                        }
+                      >
+                        <X aria-hidden />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-auto max-w-(--available-width)">
+                        {suggested && (
+                          <DropdownMenuItem onClick={() => dismiss(account.id)}>
+                            <X /> {dismissLabel}
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem variant="destructive" onClick={() => void setRecommended(account, token, false)}>
+                          <EyeOff /> {t({ id: 'eunha.recommendations.hide_for_everyone', defaultMessage: 'Hide from everyone’s recommendations' })}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : suggested && (
                     <Button
                       variant="ghost"
                       size="icon"

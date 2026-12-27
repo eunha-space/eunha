@@ -124,6 +124,32 @@ for (const [who, permissions, suspended, offered] of [
   })
 }
 
+test('a profile’s menu hides it from recommendations and allows it again', async ({ page }) => {
+  await signIn(page, ADMINISTRATOR)
+  await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: account('3', 'spammer') }))
+  await page.route('**/api/v1/accounts/3/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/relationships**', (r) =>
+    r.fulfill({ json: [{ id: '3', following: false, followed_by: false, requested: false }] }))
+  let suppressed = false
+  const details = () => ({ registration_application: null, trendable: false, follow_recommendation_suppressed: suppressed })
+  await page.route('**/api/v1/admin/accounts/3/details', (r) => r.fulfill({ json: details() }))
+  await page.route('**/api/v1/admin/accounts/3/follow_recommendations/suppression', (r) => {
+    suppressed = r.request().method() === 'POST'
+    return r.fulfill({ json: details() })
+  })
+  await page.goto('/@spammer')
+  const menu = page.getByRole('button', { name: 'More actions for @spammer' })
+  await menu.click()
+  await page.getByRole('menuitem', { name: 'Hide from everyone’s recommendations' }).click()
+  await expect.poll(() => suppressed).toBe(true)
+
+  // Still known once the page is loaded again.
+  await page.reload()
+  await menu.click()
+  await page.getByRole('menuitem', { name: 'Allow in recommendations' }).click()
+  await expect.poll(() => suppressed).toBe(false)
+})
+
 test('a moderator opens the report queue from the sections and works a report', async ({ page }) => {
   await signIn(page, MANAGE_REPORTS)
   await page.route(/\/api\/v1\/admin\/reports(\?.*)?$/, (r) => r.fulfill({ json: [report] }))

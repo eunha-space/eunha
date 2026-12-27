@@ -22,6 +22,8 @@ import {
   Pencil,
   Repeat2,
   Search,
+  Eye,
+  EyeOff,
   ShieldUser,
   Trash2,
   UserMinus,
@@ -70,7 +72,7 @@ import { useConfirmUnfollow } from '@/components/confirm-unfollow.tsx'
 import { removeFollowerLabel, useRemoveFollower } from '@/components/remove-follower.tsx'
 import { calendarDay } from '@/lib/date.ts'
 import { useWidthGlide } from '@/lib/motion.ts'
-import { can } from '../admin-api.ts'
+import { can, getAccountDetails } from '../admin-api.ts'
 import { useRolePermissions } from '@/components/admin/admin-layout.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { ImageViewer } from '@/components/image-viewer.tsx'
@@ -92,6 +94,7 @@ import {
 import { useProfileTranslation } from '@/components/translation.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
+import { setRecommended, useRecommendationChanges } from '@/lib/recommendations.ts'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useInteractionDialog } from '@/components/interaction-dialog.tsx'
 import { InfiniteScroll, ListFetching } from '@/components/infinite-scroll.tsx'
@@ -1697,6 +1700,27 @@ function ProfilePage() {
   const approvesFollowers = isSelf && account.locked
   useFollowRequestCount(approvesFollowers ? token : null, setFollowRequests)
   const moderates = !!token && can(permissions, 'manage_users')
+  // Keeping the account out of everyone's recommendations. Whether it already
+  // is takes `manage_users` to read; a role without it is offered to hide it,
+  // which does no harm twice.
+  const recommends = !!token && can(permissions, 'manage_taxonomies')
+  const [unrecommended, setUnrecommended] = useState<{ id: string; hidden: boolean }>()
+  const recommendationChanges = useRecommendationChanges()
+  const asksRecommended = moderates && recommends && !isSelf
+  useEffect(() => {
+    if (!token || !accountId || !asksRecommended) return
+    let cancelled = false
+    getAccountDetails(token, accountId)
+      .then((d) => {
+        if (!cancelled) setUnrecommended({ id: accountId, hidden: d.follow_recommendation_suppressed })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [token, accountId, asksRecommended])
+  const hiddenFromRecommendations = !!accountId &&
+    (recommendationChanges.get(accountId) ?? (unrecommended?.id === accountId && unrecommended.hidden))
   // A remote account's own server has the full profile; eunha shows only
   // what has federated here.
   const remoteUrl = account?.acct.includes('@') ? account.url : null
@@ -1756,6 +1780,20 @@ function ProfilePage() {
             >
               <Flag /> {t({ id: 'account.menu.report', defaultMessage: 'Report account' })}
             </DropdownMenuItem>
+            {recommends && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant={hiddenFromRecommendations ? undefined : 'destructive'}
+                  onClick={() => void setRecommended(account, token, hiddenFromRecommendations)}
+                >
+                  {hiddenFromRecommendations ? <Eye /> : <EyeOff />}{' '}
+                  {hiddenFromRecommendations
+                    ? t({ id: 'eunha.recommendations.allow', defaultMessage: 'Allow in recommendations' })
+                    : t({ id: 'eunha.recommendations.hide_for_everyone', defaultMessage: 'Hide from everyone’s recommendations' })}
+                </DropdownMenuItem>
+              </>
+            )}
           </>
         )}
         {remoteUrl && (

@@ -15,6 +15,10 @@ account's profile, which shows nothing else, has the button too. The Accounts
 page's username filter takes the start of a username, or a whole handle such as
 `@alice@community.example`, which finds that account alone.
 
+An account can be kept out of everyone's follow recommendations from its
+profile's menu, or from the list that recommends it; see
+[follow recommendations](./administration#follow-recommendations).
+
 
 Who may do what
 ---------------
