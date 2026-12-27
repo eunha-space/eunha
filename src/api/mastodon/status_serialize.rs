@@ -12,7 +12,7 @@
 //! Mastodon: app/presenters/status_relationships_presenter.rb
 
 use super::accounts::{
-    batch_account_stats, fetch_account, fetch_account_emojis, fetch_account_roles,
+    batch_account_extras, fetch_account, fetch_account_emojis, fetch_account_roles,
 };
 use crate::db::models::Account;
 use crate::error::AppResult;
@@ -698,75 +698,122 @@ pub async fn fetch_status_mentions(
         .collect())
 }
 
-pub async fn batch_statuses_tags(
-    state: &AppState,
-    status_ids: &[i64],
-) -> AppResult<std::collections::HashMap<i64, Vec<super::types::StatusTag>>> {
-    if status_ids.is_empty() {
-        return Ok(std::collections::HashMap::new());
-    }
-    let domain = &state.instance.web_domain();
-    let rows = sqlx::query!(
-        r#"SELECT st.status_id, t.name
-           FROM tags t
-           JOIN statuses_tags st ON st.tag_id = t.id
-           WHERE st.status_id = ANY($1::bigint[])
-           ORDER BY t.name ASC"#,
-        status_ids,
-    )
-    .fetch_all(&state.db)
-    .await?;
-    let mut map: std::collections::HashMap<i64, Vec<super::types::StatusTag>> =
-        std::collections::HashMap::new();
-    for r in rows {
-        map.entry(r.status_id)
-            .or_default()
-            .push(super::types::StatusTag {
-                url: crate::formatter::text::tag_url(domain, &r.name),
-                name: r.name,
-            });
-    }
-    Ok(map)
+/// What [`batch_status_parts`] reads of some statuses, each by status id.
+pub struct StatusParts {
+    pub tags: std::collections::HashMap<i64, Vec<super::types::StatusTag>>,
+    pub mentions: std::collections::HashMap<i64, Vec<super::types::StatusMention>>,
+    pub polls: std::collections::HashMap<i64, super::types::Poll>,
+    pub cards: std::collections::HashMap<i64, super::types::PreviewCard>,
 }
 
-pub async fn batch_status_mentions(
+/// The hashtags, mentions, polls and preview cards of `status_ids`, as
+/// `viewer_id` sees them. What each status has is read in one query, and most
+/// have no poll or card to read any more of.
+pub async fn batch_status_parts(
     state: &AppState,
     status_ids: &[i64],
-) -> AppResult<std::collections::HashMap<i64, Vec<super::types::StatusMention>>> {
-    if status_ids.is_empty() {
-        return Ok(std::collections::HashMap::new());
+    viewer_id: Option<i64>,
+) -> AppResult<StatusParts> {
+    #[derive(sqlx::FromRow)]
+    struct Part {
+        kind: i32,
+        status_id: i64,
+        /// The account mentioned, or the preview card.
+        id: Option<i64>,
+        /// The hashtag, or the account's username.
+        name: Option<String>,
+        domain: Option<String>,
+        url: Option<String>,
     }
-    let rows = sqlx::query!(
-        r#"SELECT m.status_id, a.id as account_id, a.username, a.domain, a.url
-           FROM accounts a
-           JOIN mentions m ON m.account_id = a.id
-           WHERE m.status_id = ANY($1::bigint[]) AND NOT m.silent
-           ORDER BY m.id ASC"#,
-        status_ids,
+    const TAG: i32 = 0;
+    const MENTION: i32 = 1;
+    const POLL: i32 = 2;
+    const CARD: i32 = 3;
+
+    let mut parts = StatusParts {
+        tags: Default::default(),
+        mentions: Default::default(),
+        polls: Default::default(),
+        cards: Default::default(),
+    };
+    if status_ids.is_empty() {
+        return Ok(parts);
+    }
+    let rows: Vec<Part> = sqlx::query_as(
+        r#"SELECT 0 AS kind, st.status_id, NULL::bigint AS id, t.name::text AS name,
+                  NULL::text AS domain, NULL::text AS url, 0::bigint AS place
+           FROM statuses_tags st JOIN tags t ON t.id = st.tag_id
+           WHERE st.status_id = ANY($1)
+           UNION ALL
+           SELECT 1, m.status_id, a.id, a.username::text, a.domain::text, a.url::text, m.id
+           FROM mentions m JOIN accounts a ON a.id = m.account_id
+           WHERE m.status_id = ANY($1) AND NOT m.silent
+           UNION ALL
+           SELECT 2, p.status_id, NULL, NULL, NULL, NULL, p.id
+           FROM polls p WHERE p.status_id = ANY($1)
+           UNION ALL
+           SELECT 3, c.status_id, c.preview_card_id, NULL, NULL, c.url::text, c.preview_card_id
+           FROM preview_cards_statuses c WHERE c.status_id = ANY($1)
+           ORDER BY kind, place, name"#,
     )
+    .bind(status_ids)
     .fetch_all(&state.db)
     .await?;
-    let mut map: std::collections::HashMap<i64, Vec<super::types::StatusMention>> =
-        std::collections::HashMap::new();
-    for r in rows {
-        map.entry(r.status_id)
-            .or_default()
-            .push(super::types::StatusMention {
-                id: r.account_id.to_string(),
-                acct: match &r.domain {
-                    Some(d) => format!("{}@{}", r.username, d),
-                    None => r.username.clone(),
-                },
-                // `ActivityPub::TagManager#url_for`.
-                url: if r.domain.is_none() {
-                    format!("https://{}/@{}", state.urls.web_domain, r.username)
-                } else {
-                    r.url.unwrap_or_default()
-                },
-                username: r.username,
-            });
+    let mut polled = Vec::new();
+    let mut links = Vec::new();
+    for row in rows {
+        match (row.kind, row.id, row.name) {
+            (TAG, _, Some(name)) => parts
+                .tags
+                .entry(row.status_id)
+                .or_default()
+                .push(status_tag(state, name)),
+            (MENTION, Some(id), Some(username)) => parts
+                .mentions
+                .entry(row.status_id)
+                .or_default()
+                .push(status_mention(state, id, username, row.domain, row.url)),
+            (POLL, ..) => polled.push(row.status_id),
+            (CARD, Some(card), _) => links.push((row.status_id, card, row.url)),
+            _ => {}
+        }
     }
-    Ok(map)
+    parts.polls = batch_status_polls(state, &polled, viewer_id).await?;
+    parts.cards = super::preview_cards::from_links(state, links, viewer_id).await?;
+    Ok(parts)
+}
+
+/// `REST::ShallowTagSerializer`: `tag_url(object)`, by the tag's name as it is
+/// stored.
+fn status_tag(state: &AppState, name: String) -> super::types::StatusTag {
+    super::types::StatusTag {
+        url: crate::formatter::text::tag_url(state.instance.web_domain(), &name),
+        name,
+    }
+}
+
+/// `REST::StatusSerializer::MentionSerializer`.
+fn status_mention(
+    state: &AppState,
+    id: i64,
+    username: String,
+    domain: Option<String>,
+    url: Option<String>,
+) -> super::types::StatusMention {
+    super::types::StatusMention {
+        id: id.to_string(),
+        acct: match &domain {
+            Some(d) => format!("{username}@{d}"),
+            None => username.clone(),
+        },
+        // `ActivityPub::TagManager#url_for`.
+        url: if domain.is_none() {
+            format!("https://{}/@{username}", state.urls.web_domain)
+        } else {
+            url.unwrap_or_default()
+        },
+        username,
+    }
 }
 
 pub async fn batch_status_emojis(
@@ -777,7 +824,18 @@ pub async fn batch_status_emojis(
         return Ok(std::collections::HashMap::new());
     }
     // `CustomEmoji.from_text([spoiler_text, text].join(' '), account.domain)`.
-    let account_ids: Vec<i64> = statuses.iter().map(|s| s.account_id).collect();
+    let account_ids: Vec<i64> = statuses
+        .iter()
+        .filter(|s| {
+            [&s.spoiler_text, &s.text]
+                .iter()
+                .any(|t| super::convert::has_shortcode(t))
+        })
+        .map(|s| s.account_id)
+        .collect();
+    if account_ids.is_empty() {
+        return Ok(std::collections::HashMap::new());
+    }
     let domains: std::collections::HashMap<i64, Option<String>> = sqlx::query!(
         "SELECT id, domain FROM accounts WHERE id = ANY($1)",
         &account_ids,
@@ -824,16 +882,6 @@ pub async fn batch_status_polls(
         .iter()
         .filter_map(|poll| Some((poll.status_id, serialized.remove(&poll.id)?)))
         .collect())
-}
-
-/// Batch-fetch preview cards for a list of status IDs. Returns map from status_id → PreviewCard.
-/// `viewer_id` is the signed-in account, for `missing_attribution`.
-pub async fn batch_status_cards(
-    state: &AppState,
-    status_ids: &[i64],
-    viewer_id: Option<i64>,
-) -> AppResult<std::collections::HashMap<i64, super::types::PreviewCard>> {
-    super::preview_cards::for_statuses(state, status_ids, viewer_id).await
 }
 
 /// Builds a `Status` API object with tags and mentions populated from the DB.
@@ -1049,9 +1097,8 @@ pub(crate) async fn hydrate_without_quotes(
     if status_ids.is_empty() {
         return;
     }
-    let account_stats = batch_account_stats(state, &account_ids).await;
+    let (account_stats, noindex) = batch_account_extras(state, &account_ids).await;
     let status_stats = batch_status_stats(state, &status_ids).await;
-    let noindex = super::accounts::batch_noindex(state, &account_ids).await;
     let tagged_collections = super::collections::tagged_collections(state, &status_ids, viewer)
         .await
         .unwrap_or_default();

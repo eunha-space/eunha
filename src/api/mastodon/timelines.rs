@@ -16,8 +16,8 @@ use super::{
     accounts::{batch_account_emojis, batch_account_roles},
     convert::status_from_db,
     status_serialize::{
-        batch_reblog_data, batch_status_cards, batch_status_emojis, batch_status_media,
-        batch_status_mentions, batch_status_polls, batch_statuses_tags, hydrate_status_stats,
+        batch_reblog_data, batch_status_emojis, batch_status_media, batch_status_parts,
+        hydrate_status_stats, StatusParts,
     },
     types::{PaginationParams, Status},
 };
@@ -192,7 +192,8 @@ pub async fn public_timeline(
                           AND EXISTS (SELECT 1 FROM mentions om
                                       WHERE om.status_id = s.id AND NOT om.silent
                                         AND om.account_id <> s.account_id))
-                 AND (NOT $1::bool OR a.domain IS NULL)
+                 -- As `index_statuses_local_20190824` has it, so that it is used.
+                 AND (NOT $1::bool OR ((s.local OR s.uri IS NULL) AND a.domain IS NULL))
                  AND (NOT $4::bool OR a.domain IS NOT NULL)
                  AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
                  AND a.silenced_at IS NULL
@@ -250,7 +251,8 @@ pub async fn public_timeline(
                           AND EXISTS (SELECT 1 FROM mentions om
                                       WHERE om.status_id = s.id AND NOT om.silent
                                         AND om.account_id <> s.account_id))
-                 AND (NOT $1::bool OR a.domain IS NULL)
+                 -- As `index_statuses_local_20190824` has it, so that it is used.
+                 AND (NOT $1::bool OR ((s.local OR s.uri IS NULL) AND a.domain IS NULL))
                  AND (NOT $5::bool OR a.domain IS NOT NULL)
                  AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
                  AND a.silenced_at IS NULL
@@ -971,8 +973,12 @@ pub(crate) async fn build_status_list_unhydrated(
     let reblog_ids: Vec<i64> = reblog_map.values().map(|(rs, _, _)| rs.id).collect();
     let mut enrich_ids = all_status_ids.clone();
     enrich_ids.extend_from_slice(&reblog_ids);
-    let tags_map = batch_statuses_tags(state, &enrich_ids).await?;
-    let mentions_map = batch_status_mentions(state, &enrich_ids).await?;
+    let StatusParts {
+        tags: tags_map,
+        mentions: mentions_map,
+        polls: polls_map,
+        cards: cards_map,
+    } = batch_status_parts(state, &enrich_ids, viewer_id).await?;
     let applications_map =
         super::status_serialize::fetch_status_applications(state, &enrich_ids, viewer_id).await;
     let all_statuses_for_emoji: Vec<DbStatus> = statuses
@@ -981,8 +987,6 @@ pub(crate) async fn build_status_list_unhydrated(
         .chain(reblog_map.values().map(|(rs, _, _)| rs.clone()))
         .collect();
     let emojis_map = batch_status_emojis(state, &all_statuses_for_emoji).await?;
-    let polls_map = batch_status_polls(state, &enrich_ids, viewer_id).await?;
-    let cards_map = batch_status_cards(state, &enrich_ids, viewer_id).await?;
 
     // Collect all unique accounts (main + reblog) for emoji and role batch-fetch
     let all_accounts_for_emoji: Vec<Account> = {

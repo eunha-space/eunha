@@ -32,8 +32,8 @@ use super::{
     },
     convert::{account_from_db, status_from_db},
     status_serialize::{
-        batch_reblog_data, batch_status_cards, batch_status_emojis, batch_status_media,
-        batch_status_mentions, batch_status_polls, batch_statuses_tags, hydrate_status_stats,
+        batch_reblog_data, batch_status_emojis, batch_status_media, batch_status_parts,
+        hydrate_status_stats, StatusParts,
     },
     types::{
         Notification, NotificationGroup, NotificationGroupsResponse, NotificationPagination,
@@ -532,16 +532,18 @@ pub async fn get_notifications(
         let reblog_ids: Vec<i64> = reblog_map.values().map(|(rs, _, _)| rs.id).collect();
         let mut enrich_ids = all_ids.clone();
         enrich_ids.extend_from_slice(&reblog_ids);
-        let tags_map = batch_statuses_tags(&state, &enrich_ids).await?;
-        let mentions_map = batch_status_mentions(&state, &enrich_ids).await?;
+        let StatusParts {
+            tags: tags_map,
+            mentions: mentions_map,
+            polls: polls_map,
+            cards: cards_map,
+        } = batch_status_parts(&state, &enrich_ids, Some(auth.account_id)).await?;
         let all_statuses_for_emoji: Vec<crate::db::models::Status> = statuses
             .iter()
             .cloned()
             .chain(reblog_map.values().map(|(rs, _, _)| rs.clone()))
             .collect();
         let emojis_map = batch_status_emojis(&state, &all_statuses_for_emoji).await?;
-        let polls_map = batch_status_polls(&state, &enrich_ids, Some(auth.account_id)).await?;
-        let cards_map = batch_status_cards(&state, &enrich_ids, Some(auth.account_id)).await?;
         let viewer_ctxs =
             super::statuses::batch_viewer_contexts(&state, auth.account_id, &all_ids).await?;
         let notif_filter_map =
@@ -1299,16 +1301,18 @@ async fn notification_statuses(
         let reblog_ids: Vec<i64> = reblog_map.values().map(|(rs, _, _)| rs.id).collect();
         let mut enrich_ids = all_ids.clone();
         enrich_ids.extend_from_slice(&reblog_ids);
-        let tags_map = batch_statuses_tags(state, &enrich_ids).await?;
-        let mentions_map = batch_status_mentions(state, &enrich_ids).await?;
+        let StatusParts {
+            tags: tags_map,
+            mentions: mentions_map,
+            polls: polls_map,
+            cards: cards_map,
+        } = batch_status_parts(state, &enrich_ids, Some(viewer)).await?;
         let all_statuses_for_emoji: Vec<crate::db::models::Status> = statuses
             .iter()
             .cloned()
             .chain(reblog_map.values().map(|(rs, _, _)| rs.clone()))
             .collect();
         let emojis_map = batch_status_emojis(state, &all_statuses_for_emoji).await?;
-        let polls_map = batch_status_polls(state, &enrich_ids, Some(viewer)).await?;
-        let cards_map = batch_status_cards(state, &enrich_ids, Some(viewer)).await?;
         let viewer_ctxs = super::statuses::batch_viewer_contexts(state, viewer, &all_ids).await?;
         let notif_filter_map =
             super::timelines::compute_filter_results(&state.db, viewer, &statuses).await;
@@ -2257,18 +2261,18 @@ pub async fn get_notification_requests(
         let ls_reblog_ids: Vec<i64> = ls_reblog_map.values().map(|(rs, _, _)| rs.id).collect();
         let mut ls_enrich_ids = last_status_ids.clone();
         ls_enrich_ids.extend_from_slice(&ls_reblog_ids);
-        let ls_tags_map = batch_statuses_tags(&state, &ls_enrich_ids).await?;
-        let ls_mentions_map = batch_status_mentions(&state, &ls_enrich_ids).await?;
+        let StatusParts {
+            tags: ls_tags_map,
+            mentions: ls_mentions_map,
+            polls: ls_polls_map,
+            cards: ls_cards_map,
+        } = batch_status_parts(&state, &ls_enrich_ids, Some(auth.account_id)).await?;
         let ls_all_for_emoji: Vec<crate::db::models::Status> = ls_statuses
             .iter()
             .cloned()
             .chain(ls_reblog_map.values().map(|(rs, _, _)| rs.clone()))
             .collect();
         let ls_emojis_map = batch_status_emojis(&state, &ls_all_for_emoji).await?;
-        let ls_polls_map =
-            batch_status_polls(&state, &ls_enrich_ids, Some(auth.account_id)).await?;
-        let ls_cards_map =
-            batch_status_cards(&state, &ls_enrich_ids, Some(auth.account_id)).await?;
 
         let ls_account_ids: Vec<i64> = ls_statuses
             .iter()

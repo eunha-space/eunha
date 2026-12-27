@@ -14,8 +14,8 @@ use super::{
     convert::status_from_db,
     extractors::RubyInt,
     status_serialize::{
-        batch_reblog_data, batch_status_cards, batch_status_emojis, batch_status_media,
-        batch_status_mentions, batch_status_polls, batch_statuses_tags, hydrate_status_stats,
+        batch_reblog_data, batch_status_emojis, batch_status_media, batch_status_parts,
+        hydrate_status_stats, StatusParts,
     },
     types::{Status, Tag},
 };
@@ -298,16 +298,18 @@ pub(crate) async fn statuses_query(
     let reblog_ids: Vec<i64> = reblog_map.values().map(|(rs, _, _)| rs.id).collect();
     let mut enrich_ids = all_ids.clone();
     enrich_ids.extend_from_slice(&reblog_ids);
-    let tags_map = batch_statuses_tags(&state, &enrich_ids).await?;
-    let mentions_map = batch_status_mentions(&state, &enrich_ids).await?;
+    let StatusParts {
+        tags: tags_map,
+        mentions: mentions_map,
+        polls: polls_map,
+        cards: cards_map,
+    } = batch_status_parts(&state, &enrich_ids, viewer_id).await?;
     let all_statuses_for_emoji: Vec<crate::db::models::Status> = rows
         .iter()
         .cloned()
         .chain(reblog_map.values().map(|(rs, _, _)| rs.clone()))
         .collect();
     let emojis_map = batch_status_emojis(&state, &all_statuses_for_emoji).await?;
-    let polls_map = batch_status_polls(&state, &enrich_ids, viewer_id).await?;
-    let cards_map = batch_status_cards(&state, &enrich_ids, viewer_id).await?;
     let ctxs = if let Some(vid) = viewer_id {
         super::statuses::batch_viewer_contexts(&state, vid, &all_ids).await?
     } else {

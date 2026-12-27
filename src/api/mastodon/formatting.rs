@@ -237,6 +237,8 @@ pub async fn link_profile_mentions<'a>(
     let mut accounts: Vec<&mut types::Account> = accounts
         .into_iter()
         .filter(|a| !a.acct.contains('@'))
+        // Rendered, a mention still has its `@`.
+        .filter(|a| a.note.contains('@') || a.fields.iter().any(|f| f.value.contains('@')))
         .collect();
     let ids: Vec<i64> = accounts.iter().filter_map(|a| a.id.parse().ok()).collect();
     if ids.is_empty() {
@@ -342,7 +344,8 @@ pub async fn quote_fallback_urls(state: &AppState, status_ids: &[i64]) -> HashMa
 /// quotes another.
 pub async fn apply_quote_fallbacks(state: &AppState, statuses: &mut [&mut types::Status]) {
     fn collect(s: &types::Status, ids: &mut Vec<i64>) {
-        if let Ok(id) = s.id.parse() {
+        // Only a post made here gets one ([`quote_fallback_urls`]).
+        if let Some(id) = s.id.parse().ok().filter(|_| !s.account.acct.contains('@')) {
             ids.push(id);
         }
         if let Some(rb) = s.reblog.as_deref() {

@@ -373,6 +373,11 @@ pub fn custom_emoji_entity(
     }
 }
 
+/// Whether `text` has a shortcode [`emojis_from_texts`] would look up.
+pub(super) fn has_shortcode(text: &str) -> bool {
+    !scan_emoji_shortcodes(text).is_empty()
+}
+
 /// `CustomEmoji.from_text` for many texts at once: each text's emojis, the
 /// enabled ones its owner's domain has under the shortcodes the text uses,
 /// keyed by the caller's key.

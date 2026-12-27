@@ -565,16 +565,18 @@ pub async fn get_account_statuses(
     let reblog_ids: Vec<i64> = reblog_map.values().map(|(rs, _, _)| rs.id).collect();
     let mut enrich_ids = all_status_ids.clone();
     enrich_ids.extend_from_slice(&reblog_ids);
-    let tags_map = batch_statuses_tags(&state, &enrich_ids).await?;
-    let mentions_map = batch_status_mentions(&state, &enrich_ids).await?;
+    let StatusParts {
+        tags: tags_map,
+        mentions: mentions_map,
+        polls: polls_map,
+        cards: cards_map,
+    } = batch_status_parts(&state, &enrich_ids, viewer_id).await?;
     let all_statuses_for_emoji: Vec<crate::db::models::Status> = statuses
         .iter()
         .cloned()
         .chain(reblog_map.values().map(|(rs, _, _)| rs.clone()))
         .collect();
     let emojis_map = batch_status_emojis(&state, &all_statuses_for_emoji).await?;
-    let polls_map = batch_status_polls(&state, &enrich_ids, viewer_id).await?;
-    let cards_map = batch_status_cards(&state, &enrich_ids, viewer_id).await?;
 
     let all_accounts_for_emoji: Vec<crate::db::models::Account> = {
         let mut seen = std::collections::HashSet::new();
@@ -1652,6 +1654,60 @@ pub async fn batch_account_stats(
     .collect()
 }
 
+/// [`batch_account_stats`] and [`batch_noindex`] in one query, for what
+/// renders many accounts.
+pub async fn batch_account_extras(
+    state: &AppState,
+    account_ids: &[i64],
+) -> (
+    std::collections::HashMap<i64, AccountStats>,
+    std::collections::HashMap<i64, bool>,
+) {
+    let mut stats = std::collections::HashMap::new();
+    let mut noindex = std::collections::HashMap::new();
+    if account_ids.is_empty() {
+        return (stats, noindex);
+    }
+    let rows = sqlx::query!(
+        r#"SELECT ids.id AS "id!", st.id IS NOT NULL AS "counted!",
+                  COALESCE(st.statuses_count, 0) AS "statuses_count!",
+                  COALESCE(st.following_count, 0) AS "following_count!",
+                  COALESCE(st.followers_count, 0) AS "followers_count!",
+                  st.last_status_at AS "last_status_at?",
+                  u.id IS NOT NULL AS "member!", u.settings AS "settings?"
+           FROM (SELECT DISTINCT unnest($1::bigint[]) AS id) ids
+           LEFT JOIN account_stats st ON st.account_id = ids.id
+           LEFT JOIN users u ON u.account_id = ids.id"#,
+        account_ids,
+    )
+    .fetch_all(&state.db)
+    .await
+    .unwrap_or_default();
+    // `Setting.noindex`, which only a member's own setting falls back on.
+    let site_default =
+        rows.iter().any(|r| r.member) && crate::settings::boolean(state, "noindex").await;
+    for r in rows {
+        if r.member {
+            noindex.insert(
+                r.id,
+                crate::accounts::user_setting_bool(r.settings.as_deref(), "noindex", site_default),
+            );
+        }
+        if r.counted {
+            stats.insert(
+                r.id,
+                AccountStats {
+                    statuses_count: r.statuses_count,
+                    following_count: r.following_count,
+                    followers_count: r.followers_count,
+                    last_status_at: r.last_status_at,
+                },
+            );
+        }
+    }
+    (stats, noindex)
+}
+
 /// `Account#user_prefers_noindex?` for each local account among `account_ids`:
 /// the user's `noindex` setting, or `Setting.noindex` when they never chose.
 pub async fn batch_noindex(
@@ -1706,8 +1762,7 @@ pub async fn batch_accounts_to_api(
     let emojis_map = batch_account_emojis(state, accounts).await;
     let roles_map = batch_account_roles(state, accounts).await;
     let ids: Vec<i64> = accounts.iter().map(|a| a.id).collect();
-    let stats_map = batch_account_stats(state, &ids).await;
-    let noindex_map = batch_noindex(state, &ids).await;
+    let (stats_map, noindex_map) = batch_account_extras(state, &ids).await;
     // `AccountSerializer#email_subscriptions`, while the feature is enabled.
     let email_subscriptions = if crate::email_subscriptions::enabled(state).await {
         let local: Vec<i64> = accounts

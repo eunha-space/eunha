@@ -30,9 +30,8 @@ use super::{
     accounts::{batch_account_emojis, batch_account_roles, batch_accounts_to_api},
     convert::{account_from_db, status_from_db},
     status_serialize::{
-        batch_reblog_data, batch_status_cards, batch_status_emojis, batch_status_media,
-        batch_status_mentions, batch_status_polls, batch_statuses_tags, build_status,
-        fetch_reblog_data, fetch_status_media, hydrate_status_stats,
+        batch_reblog_data, batch_status_emojis, batch_status_media, batch_status_parts,
+        build_status, fetch_reblog_data, fetch_status_media, hydrate_status_stats, StatusParts,
     },
     types::{PaginationParams, Status, StatusContext, StatusEdit, StatusSource},
 };
@@ -352,16 +351,18 @@ pub async fn get_statuses_batch(
     let reblog_ids: Vec<i64> = reblog_map.values().map(|(rs, _, _)| rs.id).collect();
     let mut enrich_ids = all_ids.clone();
     enrich_ids.extend_from_slice(&reblog_ids);
-    let tags_map = batch_statuses_tags(&state, &enrich_ids).await?;
-    let mentions_map = batch_status_mentions(&state, &enrich_ids).await?;
+    let StatusParts {
+        tags: tags_map,
+        mentions: mentions_map,
+        polls: polls_map,
+        cards: cards_map,
+    } = batch_status_parts(&state, &enrich_ids, viewer_id).await?;
     let all_for_emoji: Vec<DbStatus> = visible
         .iter()
         .cloned()
         .chain(reblog_map.values().map(|(rs, _, _)| rs.clone()))
         .collect();
     let emojis_map = batch_status_emojis(&state, &all_for_emoji).await?;
-    let polls_map = batch_status_polls(&state, &enrich_ids, viewer_id).await?;
-    let cards_map = batch_status_cards(&state, &enrich_ids, viewer_id).await?;
     let viewer_ctxs = if let Some(vid) = viewer_id {
         batch_viewer_contexts(&state, vid, &all_ids).await?
     } else {

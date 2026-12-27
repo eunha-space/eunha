@@ -13,8 +13,8 @@ use super::{
     accounts::{batch_account_emojis, batch_account_roles},
     convert::status_from_db,
     status_serialize::{
-        batch_reblog_data, batch_status_cards, batch_status_emojis, batch_status_media,
-        batch_status_mentions, batch_status_polls, batch_statuses_tags, hydrate_status_stats,
+        batch_reblog_data, batch_status_emojis, batch_status_media, batch_status_parts,
+        hydrate_status_stats, StatusParts,
     },
     types::PaginationParams,
 };
@@ -126,16 +126,18 @@ pub async fn get_bookmarks(
     let reblog_ids: Vec<i64> = reblog_map.values().map(|(rs, _, _)| rs.id).collect();
     let mut enrich_ids = all_ids.clone();
     enrich_ids.extend_from_slice(&reblog_ids);
-    let tags_map = batch_statuses_tags(&state, &enrich_ids).await?;
-    let mentions_map = batch_status_mentions(&state, &enrich_ids).await?;
+    let StatusParts {
+        tags: tags_map,
+        mentions: mentions_map,
+        polls: polls_map,
+        cards: cards_map,
+    } = batch_status_parts(&state, &enrich_ids, Some(auth.account_id)).await?;
     let all_statuses_for_emoji: Vec<crate::db::models::Status> = statuses
         .iter()
         .cloned()
         .chain(reblog_map.values().map(|(rs, _, _)| rs.clone()))
         .collect();
     let emojis_map = batch_status_emojis(&state, &all_statuses_for_emoji).await?;
-    let polls_map = batch_status_polls(&state, &enrich_ids, Some(auth.account_id)).await?;
-    let cards_map = batch_status_cards(&state, &enrich_ids, Some(auth.account_id)).await?;
     let ctxs = super::statuses::batch_viewer_contexts(&state, auth.account_id, &all_ids).await?;
 
     let accounts: Vec<crate::db::models::Account> = {

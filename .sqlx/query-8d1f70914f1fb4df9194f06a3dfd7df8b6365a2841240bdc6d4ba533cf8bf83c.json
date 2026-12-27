@@ -1,0 +1,82 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ids.id AS \"id!\", st.id IS NOT NULL AS \"counted!\",\n                  COALESCE(st.statuses_count, 0) AS \"statuses_count!\",\n                  COALESCE(st.following_count, 0) AS \"following_count!\",\n                  COALESCE(st.followers_count, 0) AS \"followers_count!\",\n                  st.last_status_at AS \"last_status_at?\",\n                  u.id IS NOT NULL AS \"member!\", u.settings AS \"settings?\"\n           FROM (SELECT DISTINCT unnest($1::bigint[]) AS id) ids\n           LEFT JOIN account_stats st ON st.account_id = ids.id\n           LEFT JOIN users u ON u.account_id = ids.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "counted!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "statuses_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "following_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "followers_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "last_status_at?",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "account_stats",
+            "name": "last_status_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "member!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "settings?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "settings"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      null,
+      null,
+      null,
+      true,
+      null,
+      true
+    ]
+  },
+  "hash": "8d1f70914f1fb4df9194f06a3dfd7df8b6365a2841240bdc6d4ba533cf8bf83c"
+}

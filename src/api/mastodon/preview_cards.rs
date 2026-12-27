@@ -157,12 +157,26 @@ pub async fn for_statuses(
         status_ids,
     )
     .fetch_all(&state.db)
-    .await?;
+    .await?
+    .into_iter()
+    .map(|link| (link.status_id, link.preview_card_id, link.url))
+    .collect();
+    from_links(state, links, viewer_id).await
+}
+
+/// [`for_statuses`], given the `preview_cards_statuses` as `(status_id,
+/// preview_card_id, url)`, a status's first card first.
+pub(super) async fn from_links(
+    state: &AppState,
+    links: Vec<(i64, i64, Option<String>)>,
+    viewer_id: Option<i64>,
+) -> AppResult<HashMap<i64, PreviewCard>> {
+    if links.is_empty() {
+        return Ok(HashMap::new());
+    }
     let mut first: HashMap<i64, (i64, Option<String>)> = HashMap::new();
-    for link in links {
-        first
-            .entry(link.status_id)
-            .or_insert((link.preview_card_id, link.url));
+    for (status_id, card_id, url) in links {
+        first.entry(status_id).or_insert((card_id, url));
     }
     let card_ids: Vec<i64> = first.values().map(|(id, _)| *id).collect();
     let cards = by_ids(state, &card_ids, viewer_id).await?;
