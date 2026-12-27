@@ -365,20 +365,20 @@ group, each with a follow button and **Don't show again**, which removes it
 from their suggestions. They come from who is followed and active here, not
 from a threshold, so this tab has people in it even when nothing trends yet;
 the right sidebar's **Who to follow** links to it with **View all**, even
-while the sidebar leaves Explore out. While `profile_directory` is on and someone
-in it has posted, chips under the tab switch between **Suggested** and
+while the sidebar leaves Explore out. While `profile_directory` is on and
+someone in it has posted, chips under the tab switch between **Suggested** and
 **Directory** (`/explore/directory`): the local [profile directory], the most
 recently active first, with a follow button on each, leaving out whom the
 member blocks or mutes and anyone who has never posted. Direct messages do not
 count as posting. `/api/v1/directory`, which other apps use, lists those who
 never posted last, as Mastodon's does. A new member who follows no one may have
 no suggestions yet, so people in the directory whom they do not follow are
-shown in their place, wherever suggestions are, those with nothing of their
-own to read, and those a moderator suppressed, left out as
-[suggestions](#follow-recommendations) leave them out:
-the web client asks for them with `has_posts=true`, a parameter of Eunha's on
-`/api/v1/directory`. Mastodon's web client offers members no directory from
-Explore, and its `/directory` page redirects here.
+shown in their place, wherever suggestions are, those with nothing of their own
+to read, and those a moderator suppressed, left out as
+[suggestions](#follow-recommendations) leave them out: the web client asks for
+them with `has_posts=true`, a parameter of Eunha's on `/api/v1/directory`.
+Mastodon's web client offers members no directory from Explore, and its
+`/directory` page redirects here.
 
 A member's empty home timeline shows the same suggestions in its place, under
 **Your timeline is empty**, and under them the local timeline, **What people
