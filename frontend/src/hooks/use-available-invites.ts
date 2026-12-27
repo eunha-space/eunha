@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { getInvites, INVITES_CHANGED, type Invite } from '../eunha-api.ts'
 import { availableInviteCount, inviteDate, inviteStatus } from '../lib/invites.ts'
+import { pollWhileVisible } from '../lib/poll.ts'
 import { sharedRequest } from '../lib/shared-request.ts'
 
 type InviteSnapshot = { token: string; invites: Invite[] }
@@ -43,12 +44,12 @@ export function useAvailableInvites(token: string | null): { count: number | nul
     const refresh = () => void load()
     const changed = () => void load(true)
     refresh()
-    const timer = window.setInterval(refresh, 60_000)
+    const stopPolling = pollWhileVisible(refresh, 60_000)
     window.addEventListener(INVITES_CHANGED, changed)
     window.addEventListener('focus', refresh)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
+      stopPolling()
       window.removeEventListener(INVITES_CHANGED, changed)
       window.removeEventListener('focus', refresh)
     }

@@ -936,10 +936,14 @@ export function getChatMessages(token: string, accountIds: string[], maxId?: str
 /** Fired when a chat is read, so the Messages badge asks again. */
 export const CONVERSATIONS_CHANGED = 'eunha:conversations-changed'
 
-/** How many of the newest chats are unread, for the Messages badge. */
+/** How many chats are unread, for the Messages badge. */
 export async function getUnreadChatCount(token: string): Promise<number> {
-  const { items } = await cursorPage<mastodon.v1.Conversation>('/api/eunha/v1/chats', token, { limit: 40 })
-  return items.filter((c) => c.unread).length
+  const res = await fetch(`${window.location.origin}/api/eunha/v1/chats/unread_count`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw responseError(res)
+  const { count } = (await res.json()) as { count: number }
+  return count
 }
 
 async function changeChat(token: string, path: string, method: string) {

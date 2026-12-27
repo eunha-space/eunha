@@ -40,6 +40,7 @@ import { dateTime } from '@/lib/date.ts'
 import { t } from '@/i18n.tsx'
 import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
 import { duration } from '@/lib/duration.ts'
+import { pollWhileVisible } from '@/lib/poll.ts'
 import { Handle } from '@/components/handle.tsx'
 
 const uses = (count: number) =>
@@ -202,12 +203,12 @@ function InvitesPage() {
             t({ id: 'eunha.invites.could_not_load_permissions', defaultMessage: 'Could not load invite permissions. Reload this page to try again.' }),
           )
       })
-    const timer = window.setInterval(load, 60_000)
+    const stopPolling = pollWhileVisible(load, 60_000)
     window.addEventListener(INVITES_CHANGED, load)
     window.addEventListener('focus', load)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
+      stopPolling()
       window.removeEventListener(INVITES_CHANGED, load)
       window.removeEventListener('focus', load)
     }

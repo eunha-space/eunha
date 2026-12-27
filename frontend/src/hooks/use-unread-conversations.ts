@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { CONVERSATIONS_CHANGED, getUnreadChatCount } from '../api.ts'
+import { pollWhileVisible } from '../lib/poll.ts'
 import { sharedRequest } from '../lib/shared-request.ts'
 
 const POLL_MS = 60_000
@@ -42,12 +43,12 @@ export function useUnreadConversations(token: string | null): number {
         .catch(() => {})
     }
     void load()
-    const timer = window.setInterval(() => void load(), POLL_MS)
+    const stopPolling = pollWhileVisible(() => void load(), POLL_MS)
     const changed = () => void load(true)
     window.addEventListener(CONVERSATIONS_CHANGED, changed)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
+      stopPolling()
       window.removeEventListener(CONVERSATIONS_CHANGED, changed)
     }
   }, [token, pathname])

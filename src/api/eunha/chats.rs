@@ -7,6 +7,8 @@
 //!  -  `GET /api/eunha/v1/chats`: the chats, newest first, each as a
 //!     `Conversation` whose `id` is that of its newest conversation.
 //!     `account_ids[]` asks for the chat with exactly those people;
+//!  -  `GET /api/eunha/v1/chats/unread_count`: `{"count": n}`, how many of the
+//!     chats are unread, for a badge that asks every minute;
 //!  -  `POST /api/eunha/v1/chats/:id/read` and `DELETE /api/eunha/v1/chats/:id`:
 //!     every conversation of the chat that conversation is in;
 //!  -  `GET /api/eunha/v1/chat_messages`: the messages of the chat with
@@ -43,6 +45,7 @@ use crate::{
 pub fn routes() -> Router {
     Router::new()
         .route("/api/eunha/v1/chats", get(index))
+        .route("/api/eunha/v1/chats/unread_count", get(unread_count))
         .route("/api/eunha/v1/chats/{id}", axum::routing::delete(remove))
         .route("/api/eunha/v1/chats/{id}/read", post(read))
         .route("/api/eunha/v1/chat_messages", get(messages))
@@ -113,6 +116,22 @@ async fn index(
     let bounds = cursor(rows.first()).zip(cursor(rows.last()));
     let bounds = bounds.as_ref().map(|(n, o)| (n.as_str(), o.as_str()));
     Ok((link_headers(&headers, &uri, bounds), Json(chats)))
+}
+
+/// `GET /api/eunha/v1/chats/unread_count`
+async fn unread_count(
+    state: AppState,
+    Extension(auth): Extension<AuthenticatedUser>,
+) -> AppResult<Json<serde_json::Value>> {
+    auth.require_scope("read:statuses")?;
+    let count: i64 = sqlx::query_scalar(
+        "SELECT count(DISTINCT participant_account_ids) FROM account_conversations
+         WHERE account_id = $1 AND unread",
+    )
+    .bind(auth.account_id)
+    .fetch_one(&state.db)
+    .await?;
+    Ok(Json(serde_json::json!({ "count": count })))
 }
 
 /// `GET /api/eunha/v1/chat_messages`. A message the member may not see any

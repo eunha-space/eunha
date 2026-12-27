@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 import { FOLLOW_REQUESTS_CHANGED, getCurrentAccount } from '../api.ts'
+import { pollWhileVisible } from '../lib/poll.ts'
 
 const POLL_MS = 60_000
 
@@ -34,11 +35,11 @@ export function useFollowRequestCount(
         })
         .catch(() => {})
     }
-    const timer = window.setInterval(load, POLL_MS)
+    const stopPolling = pollWhileVisible(load, POLL_MS)
     window.addEventListener(FOLLOW_REQUESTS_CHANGED, load)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
+      stopPolling()
       window.removeEventListener(FOLLOW_REQUESTS_CHANGED, load)
     }
   }, [token])

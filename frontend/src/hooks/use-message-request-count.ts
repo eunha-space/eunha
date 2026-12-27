@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { pollWhileVisible } from '../lib/poll.ts'
 import { restClient } from '../masto.ts'
 
 const POLL_MS = 60_000
@@ -29,10 +30,10 @@ export function useMessageRequestCount(token: string): number {
       }
     }
     void load()
-    const timer = window.setInterval(() => void load(), POLL_MS)
+    const stopPolling = pollWhileVisible(() => void load(), POLL_MS)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
+      stopPolling()
     }
   }, [token])
 

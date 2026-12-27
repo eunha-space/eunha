@@ -109,6 +109,42 @@ test('notification count survives a remount and a failed refresh', async ({ page
   await expect(badge).toBeVisible()
 })
 
+test('a hidden tab does not poll, and catches up once it is looked at', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+    let hidden = false
+    Object.defineProperty(document, 'hidden', { get: () => hidden })
+    Object.assign(window, { setHidden(value: boolean) {
+      hidden = value
+      document.dispatchEvent(new Event('visibilitychange'))
+    } })
+  })
+  let asked = 0
+  let count = 1
+  await page.route('**/api/v1/timelines/**', r => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/invites', r => r.fulfill({ json: [] }))
+  await page.route('**/api/eunha/v1/chats/unread_count', r => {
+    asked++
+    return r.fulfill({ json: { count } })
+  })
+  await page.route('**/api/v1/notifications/unread_count**', r => r.fulfill({ json: { count: 0 } }))
+  await page.clock.install()
+  await page.goto('/local')
+  await expect(page.locator('aside').getByLabel('1 unread')).toBeVisible()
+  const setHidden = (value: boolean) =>
+    page.evaluate((v) => (window as unknown as { setHidden(v: boolean): void }).setHidden(v), value)
+
+  await setHidden(true)
+  const before = asked
+  count = 2
+  await page.clock.runFor(180_000)
+  expect(asked).toBe(before)
+
+  await setHidden(false)
+  await expect(page.locator('aside').getByLabel('2 unread')).toBeVisible()
+})
+
 test('direct messages badge Messages, and stay out of the notifications', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
@@ -121,10 +157,7 @@ test('direct messages badge Messages, and stay out of the notifications', async 
     asked.push(new URL(r.request().url()).search)
     return r.fulfill({ json: { count: 0 } })
   })
-  await page.route('**/api/eunha/v1/chats**', r => r.fulfill({ json: [
-    { id: '1', unread: true, accounts: [], last_status: null },
-    { id: '2', unread: false, accounts: [], last_status: null },
-  ] }))
+  await page.route('**/api/eunha/v1/chats/unread_count', r => r.fulfill({ json: { count: 1 } }))
   await page.goto('/local')
   await expect(page.locator('aside').getByLabel('1 unread')).toBeVisible()
   await expect.poll(() => asked.some((q) => decodeURIComponent(q).includes('exclude_visibilities[]=direct'))).toBe(true)

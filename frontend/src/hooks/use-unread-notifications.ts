@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { getNotificationsUnreadCount, NOTIFICATIONS_CHANGED } from '../api.ts'
+import { pollWhileVisible } from '../lib/poll.ts'
 import { sharedRequest } from '../lib/shared-request.ts'
 
 const POLL_MS = 60_000
@@ -54,7 +55,7 @@ export function useUnreadNotifications(token: string | null): number {
     }
 
     const first = window.setTimeout(() => void load(onNotifications), delay)
-    const timer = window.setInterval(() => void load(), POLL_MS)
+    const stopPolling = pollWhileVisible(() => void load(), POLL_MS)
     // A notification streamed in, or the marker moved: ask the server now
     // rather than at the next tick, so the badge moves with the page.
     const changed = () => void load(true)
@@ -62,7 +63,7 @@ export function useUnreadNotifications(token: string | null): number {
     return () => {
       cancelled = true
       window.clearTimeout(first)
-      window.clearInterval(timer)
+      stopPolling()
       window.removeEventListener(NOTIFICATIONS_CHANGED, changed)
     }
   }, [token, pathname])

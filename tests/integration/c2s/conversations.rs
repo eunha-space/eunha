@@ -952,7 +952,11 @@ async fn test_writing_to_someone_lets_their_messages_in() {
 #[tokio::test]
 async fn test_chats_need_a_sign_in() {
     let ctx = TestContext::new("conv-chats-auth").await;
-    for path in ["/api/eunha/v1/chats", "/api/eunha/v1/chat_messages"] {
+    for path in [
+        "/api/eunha/v1/chats",
+        "/api/eunha/v1/chats/unread_count",
+        "/api/eunha/v1/chat_messages",
+    ] {
         for token in [None, Some("no-such-token")] {
             let resp = ctx.api.get(path, token).await;
             assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "{path}");
@@ -1020,6 +1024,15 @@ async fn test_chats_gather_the_threads_between_the_same_people() {
     assert_eq!(chats[0]["unread"], true);
     assert_eq!(chats[0]["accounts"].as_array().unwrap().len(), 1);
     assert_eq!(chats[1]["last_status"]["id"], group);
+    let unread = || async {
+        let resp = ctx
+            .api
+            .get("/api/eunha/v1/chats/unread_count", Some(&ctx.bob_token))
+            .await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        resp.json::<Value>().await.unwrap()["count"].clone()
+    };
+    assert_eq!(unread().await, 2, "chats, not the four threads");
     let older = list(format!("/api/eunha/v1/chats?max_id={third}"), bob.clone()).await;
     assert_eq!(
         older.len(),
@@ -1089,6 +1102,7 @@ async fn test_chats_gather_the_threads_between_the_same_people() {
     let chats = list("/api/eunha/v1/chats".into(), bob.clone()).await;
     assert_eq!(chats[0]["unread"], false);
     assert_eq!(chats[1]["unread"], true);
+    assert_eq!(unread().await, 1);
     let resp = ctx
         .api
         .delete(&format!("/api/eunha/v1/chats/{chat}"), bob)

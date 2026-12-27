@@ -788,6 +788,9 @@ test('an open chat shows messages as they arrive', async ({ page }) => {
   let reads = 0
   const row = () => ({ id: '7', unread, accounts: [bob], last_status: chat.at(-1) })
   await page.route('**/api/eunha/v1/chats?**', (r) => r.fulfill({ json: [row()] }))
+  await page.route('**/api/eunha/v1/chats/unread_count', (r) =>
+    r.fulfill({ json: { count: unread ? 1 : 0 } }),
+  )
   await page.route('**/api/eunha/v1/chats/7/read', (r) => {
     reads++
     unread = false

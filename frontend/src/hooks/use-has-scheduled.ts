@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { hasScheduledStatuses, SCHEDULED_CHANGED } from '../api.ts'
+import { pollWhileVisible } from '../lib/poll.ts'
 import { sharedRequest } from '../lib/shared-request.ts'
 
 const POLL_MS = 60_000
@@ -39,12 +40,12 @@ export function useHasScheduled(token: string | null): boolean {
         .catch(() => {})
     }
     void load()
-    const timer = window.setInterval(() => void load(true), POLL_MS)
+    const stopPolling = pollWhileVisible(() => void load(true), POLL_MS)
     const changed = () => void load(true)
     window.addEventListener(SCHEDULED_CHANGED, changed)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
+      stopPolling()
       window.removeEventListener(SCHEDULED_CHANGED, changed)
     }
   }, [token, pathname])
