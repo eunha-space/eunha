@@ -279,7 +279,7 @@ function AdSlotInner({ placed, token, placement, className }: AdSlotProps) {
   const inSidebar = placement === 'sidebar'
   if (hidden) {
     return (
-      <div role="status" data-ad-hidden="" className={cn('text-muted-foreground flex items-center gap-3 px-3 py-2 text-sm', !inSidebar && 'sm:px-4', className)}>
+      <div role="status" data-ad-hidden="" className={cn('text-muted-foreground flex items-center gap-3 py-2 text-sm', inSidebar ? 'px-5' : 'px-3 sm:px-4', className)}>
         <span className={cn('flex shrink-0 justify-end', !inSidebar && 'w-10')}>
           <EyeOff className="size-4" />
         </span>
@@ -428,11 +428,12 @@ export function AdCard({
 
   // The sidebar is narrow, so the ad says each thing once: its label and
   // advertiser on one line, then all the rest as one link, with no preview
-  // box to name the site and the advertiser again.
+  // box to name the site and the advertiser again. Its inset is the other
+  // sidebar cards': their own padding and their rows'.
   if (inSidebar) {
     const title = ad.link.title.trim() === ad.advertiser.trim() ? '' : ad.link.title
     return (
-      <article ref={article} data-ad="" aria-label={ariaLabel} className={cn('space-y-1.5 px-3 py-3 text-sm', className)}>
+      <article ref={article} data-ad="" aria-label={ariaLabel} className={cn('space-y-1.5 px-5 py-3 text-sm', className)}>
         <div className="flex items-center gap-2">
           <p className="min-w-0 truncate">
             <span className="text-muted-foreground">{label}</span>
