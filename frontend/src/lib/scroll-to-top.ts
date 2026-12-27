@@ -11,8 +11,9 @@ import { motionReduced } from '@/lib/motion.ts'
  * refresh), it is left alone, and `done` is called at once. A wheel, touch,
  * click or key on the way stops it where it is, and `done` is not called.
  * `floor` stops it that far down instead, for a page whose list starts there.
+ * `settle` moves as iOS's own scroll to the top does (`glide`).
  */
-export function scrollToTop(target: Scroller = window, done?: () => void, floor = 0) {
+export function scrollToTop(target: Scroller = window, done?: () => void, floor = 0, settle = false) {
   stopGlide()
   if (scrollTopOf(target) <= floor) {
     done?.()
@@ -23,5 +24,5 @@ export function scrollToTop(target: Scroller = window, done?: () => void, floor 
     done?.()
     return
   }
-  glide(target, floor, { done })
+  glide(target, floor, { done, settle })
 }

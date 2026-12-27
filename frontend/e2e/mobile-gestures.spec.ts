@@ -416,3 +416,23 @@ test('on a wide screen a click on a post opens it, but not one that selects its 
   await text.click()
   await expect(page).toHaveURL(/\/@bob\/11$/)
 })
+
+test('tapping the open tab goes to the top, and tapping it again does not stop it', async ({ page }) => {
+  await signIn(page)
+  await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({
+    json: r.request().url().includes('max_id') ? [] : Array.from({ length: 40 }, (_, i) => post(String(1000 - i), `home ${i}.`)),
+  }))
+  await page.goto('/')
+  await expect(page.getByText('home 0.')).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await expect(page.getByText('home 0.')).not.toBeInViewport()
+  const tab = page.locator('.tab-bar').getByRole('link', { name: 'Home', exact: true })
+  await tab.tap()
+  // A finger put down on the tab again, and not lifted.
+  await tab.evaluate(async (el) => {
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+  })
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+  await expect(page.getByText('home 0.')).toBeInViewport()
+})

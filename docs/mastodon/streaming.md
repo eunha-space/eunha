@@ -217,6 +217,11 @@ further down than a screen and a half it starts that far from the top, so it
 is as quick from a long way down. A reader who asked for less motion is taken
 straight there, and a wheel, touch, click or key on the way stops it.
 
+On a touch screen, tapping the tab for the page already open moves as iOS's own
+scroll to the top does instead: over the whole way, setting off at full speed
+and settling for the better part of a second. Tapping the tab again on the way
+does not interrupt it.
+
 What the reader posts themselves does not wait for the stream, which has it only
 once the post has gone to every follower: it is drawn on the home timeline, and
 on the local one where it belongs there, as soon as the server has taken it. It
