@@ -436,11 +436,32 @@ pub async fn activity_fields(
 
 /// Each status's reactions, most first and then first made first, with
 /// whether `viewer` made each. Red hearts that look alike are one reaction
-/// ([`shown_name`]).
+/// ([`shown_name`]). `account_ids` is left empty: [`with_accounts`] fills it.
 pub async fn for_statuses(
     state: &AppState,
     status_ids: &[i64],
     viewer: Option<i64>,
+) -> HashMap<i64, Vec<EmojiReaction>> {
+    read(state, status_ids, viewer, false).await
+}
+
+/// [`for_statuses`] for one status, with who made each reaction.
+pub async fn with_accounts(
+    state: &AppState,
+    status_id: i64,
+    viewer: Option<i64>,
+) -> Vec<EmojiReaction> {
+    read(state, &[status_id], viewer, true)
+        .await
+        .remove(&status_id)
+        .unwrap_or_default()
+}
+
+async fn read(
+    state: &AppState,
+    status_ids: &[i64],
+    viewer: Option<i64>,
+    accounts: bool,
 ) -> HashMap<i64, Vec<EmojiReaction>> {
     if status_ids.is_empty() {
         return HashMap::new();
@@ -450,7 +471,8 @@ pub async fn for_statuses(
                   ce.image_file_name, ce.image_remote_url, ce.image_storage_schema_version,
                   COUNT(*) AS count,
                   BOOL_OR(f.account_id = $2) AS me,
-                  ARRAY_AGG(f.account_id ORDER BY f.id) AS account_ids
+                  COALESCE(ARRAY_AGG(f.account_id ORDER BY f.id) FILTER (WHERE $5), '{}')
+                      AS account_ids
            FROM eunha.favourite_reactions r
            JOIN favourites f ON f.id = r.favourite_id
            LEFT JOIN custom_emojis ce ON ce.id = r.custom_emoji_id
@@ -465,6 +487,7 @@ pub async fn for_statuses(
     .bind(viewer)
     .bind(&RED_HEARTS[..])
     .bind(RED_HEART)
+    .bind(accounts)
     .fetch_all(&state.db)
     .await;
     let rows = match rows {

@@ -33,22 +33,40 @@ pub struct WebApp {
     pub scopes: String,
 }
 
+/// The web app's application: its id, client id, scopes and name.
+async fn application(
+    db: impl sqlx::PgExecutor<'_>,
+    redirect_uri: &str,
+) -> sqlx::Result<Option<(i64, String, String, String)>> {
+    sqlx::query_as(
+        "SELECT id, uid, scopes, name FROM oauth_applications
+         WHERE superapp AND NOT confidential AND redirect_uri = $1
+         ORDER BY id LIMIT 1",
+    )
+    .bind(redirect_uri)
+    .fetch_optional(db)
+    .await
+}
+
 /// GET /api/eunha/v1/web_app: public, as registering an app is.
 pub async fn show(state: AppState) -> AppResult<Json<WebApp>> {
     let redirect_uri = format!("https://{}/auth/callback", state.instance.web_domain());
+    // Nearly every time, it is there and as it should be: nothing to lock.
+    if let Some((_, client_id, scopes, name)) = application(&state.db, &redirect_uri).await? {
+        if scopes == SCOPES && name != "eunha" {
+            return Ok(Json(WebApp {
+                client_id,
+                redirect_uri,
+                scopes,
+            }));
+        }
+    }
     let mut tx = state.db.begin().await?;
     // One at a time, so two first visits make one application.
     sqlx::query("SELECT pg_advisory_xact_lock(hashtext('eunha web app'))")
         .execute(&mut *tx)
         .await?;
-    let existing: Option<(i64, String, String, String)> = sqlx::query_as(
-        "SELECT id, uid, scopes, name FROM oauth_applications
-         WHERE superapp AND NOT confidential AND redirect_uri = $1
-         ORDER BY id LIMIT 1",
-    )
-    .bind(&redirect_uri)
-    .fetch_optional(&mut *tx)
-    .await?;
+    let existing = application(&mut *tx, &redirect_uri).await?;
     let client_id = match existing {
         Some((id, uid, scopes, name)) => {
             // The web app asks for more as it grows, and was called `eunha`

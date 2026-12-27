@@ -91,10 +91,7 @@ async fn reactions(
     id: i64,
     viewer: Option<i64>,
 ) -> AppResult<Vec<EmojiReaction>> {
-    let mut found = crate::reactions::for_statuses(state, &[id], viewer)
-        .await
-        .remove(&id)
-        .unwrap_or_default();
+    let mut found = crate::reactions::with_accounts(state, id, viewer).await;
     let ids: Vec<i64> = found.iter().flat_map(|r| r.account_ids.clone()).collect();
     let accounts = shown_accounts(state, &ids, viewer).await?;
     for reaction in &mut found {
