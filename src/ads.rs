@@ -526,7 +526,10 @@ impl Fields {
             Ok(url) if matches!(url.scheme(), "https" | "http") && url.host_str().is_some() => {}
             _ => errors.push(("link_url", "is invalid".into())),
         }
-        if blank(&self.link_title) {
+        // A timeline ad's link is drawn as a preview, which is nothing without
+        // a title; the sidebar's ad does without.
+        let previewed = self.placement != SIDEBAR || self.in_timelines;
+        if previewed && blank(&self.link_title) {
             errors.push(("link_title", "can't be blank".into()));
         } else if too_long(&self.link_title, TITLE_LIMIT) {
             errors.push((
@@ -812,6 +815,17 @@ mod tests {
         assert!(f.errors().is_empty());
         f.placement = "footer".into();
         assert_eq!(f.errors()[0].0, "placement");
+    }
+
+    #[test]
+    fn only_an_ad_kept_to_the_sidebar_may_have_no_link_title() {
+        let mut f = fields();
+        f.link_title = String::new();
+        assert_eq!(f.errors()[0].0, "link_title");
+        f.placement = SIDEBAR.into();
+        assert!(f.errors().is_empty());
+        f.in_timelines = true;
+        assert_eq!(f.errors()[0].0, "link_title");
     }
 
     #[test]

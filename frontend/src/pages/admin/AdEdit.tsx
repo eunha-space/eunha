@@ -103,13 +103,15 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
 
   const inSidebar = params.placement === 'sidebar'
   const unlimited = inSidebar && noDailyLimit
+  // Only a link drawn as a preview, as in a timeline, needs a title.
+  const titleOptional = inSidebar && !params.in_timelines
   const preview: Ad = {
     id: initial?.id ?? 'preview',
     placement: params.placement,
     advertiser: params.advertiser || t({ id: 'eunha.admin.ads.advertiser_placeholder', defaultMessage: 'Advertiser' }),
     domain: hostOf(params.link_url),
     text: params.text,
-    link: { url: params.link_url, title: params.link_title || t({ id: 'eunha.admin.ads.link_title_placeholder', defaultMessage: 'Link title' }), description: params.link_description },
+    link: { url: params.link_url, title: params.link_title || (titleOptional ? '' : t({ id: 'eunha.admin.ads.link_title_placeholder', defaultMessage: 'Link title' })), description: params.link_description },
     image: fileUrl
       ? { url: fileUrl, blurhash: null, description: params.image_description }
       : initial?.image && !dropImage
@@ -170,7 +172,7 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="ad-link-title">{t({ id: 'eunha.admin.ads.link_title', defaultMessage: 'Link title' })}</Label>
-              <Input id="ad-link-title" required maxLength={100} value={params.link_title} onChange={(e) => set('link_title', e.target.value)} />
+              <Input id="ad-link-title" required={!titleOptional} placeholder={titleOptional ? t({ id: 'eunha.admin.ads.optional', defaultMessage: 'Optional' }) : undefined} maxLength={100} value={params.link_title} onChange={(e) => set('link_title', e.target.value)} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="ad-link-description">{t({ id: 'eunha.admin.ads.link_description', defaultMessage: 'Link description' })}</Label>
