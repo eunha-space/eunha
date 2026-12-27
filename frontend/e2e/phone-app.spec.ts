@@ -263,3 +263,56 @@ test('an app hears the page gone to, and what covers it', async ({ page }) => {
     new CustomEvent('eunha:open', { cancelable: true, detail: '/notifications' })))
   await expect.poll(() => lastTold(page)).toMatchObject({ path: '/notifications', overlay: false })
 })
+
+test('a tab of an app goes back to none of the others, and a page opened from it goes back to it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    const paths: string[] = []
+    Object.assign(window, {
+      paths,
+      eunhaHost: { drawsNavigation: true, onState: ({ path }: { path: string }) => { if (paths.at(-1) !== path) paths.push(path) } },
+    })
+  })
+  await signIn(page)
+  await page.route('**/api/v1/notifications**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({ json: [post('10', 'at home')] }))
+  await page.route('**/api/v1/statuses/10**', (r) => r.fulfill({ json: post('10', 'at home') }))
+  await page.route('**/api/v1/statuses/10/context**', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
+  const open = (...paths: string[]) => page.evaluate((all) => {
+    for (const path of all) {
+      window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail: location.origin + path }))
+    }
+  }, paths)
+  const told = () => page.evaluate(() => (window as unknown as { paths: string[] }).paths)
+  const before = () => page.evaluate(() => (history.state as { idx: number }).idx)
+
+  await page.goto('/')
+  await expect(page.getByText('at home')).toBeVisible()
+  await open('/notifications')
+  await expect.poll(async () => (await told()).at(-1)).toBe('/notifications')
+  expect(await before()).toBe(0)
+
+  // A page of another kind goes on top, and the way back is to the tab.
+  await open('/@bob/10')
+  await expect.poll(async () => (await told()).at(-1)).toBe('/@bob/10')
+  await page.goBack()
+  await expect(page).toHaveURL('/notifications')
+  await expect.poll(async () => (await told()).at(-1)).toBe('/notifications')
+
+  // From a page within a tab, straight to another: the first is not drawn on the way.
+  await open('/@bob/10')
+  await expect.poll(async () => (await told()).at(-1)).toBe('/@bob/10')
+  await open('/messages')
+  await expect(page).toHaveURL('/messages')
+  expect(await before()).toBe(0)
+  await expect.poll(told).toEqual(['/', '/notifications', '/@bob/10', '/notifications', '/@bob/10', '/messages'])
+
+  // Two tabs in a hurry: the last one.
+  await open('/@bob/10')
+  await expect.poll(async () => (await told()).at(-1)).toBe('/@bob/10')
+  await open('/explore', '/notifications')
+  await expect(page).toHaveURL('/notifications')
+  expect(await before()).toBe(0)
+  await expect(page.getByRole('heading', { name: 'Notifications' }).first()).toBeVisible()
+})

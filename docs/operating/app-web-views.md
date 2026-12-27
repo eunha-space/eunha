@@ -59,6 +59,13 @@ pages that were tabs. The page runs to the foot of the web view and keeps clear
 of `safe-area-inset-bottom`, which is to include the app's bar where that lies
 over the web view. From 768 pixels the rail stays.
 
+A page the app's tabs open (`/`, `/local`, `/public`, `/explore`,
+`/notifications` and `/messages`), asked for with `eunha:open`, takes the place
+of every page before it in the web view's history: going back from one tab
+doesn't lead to another. Any other page goes on top, and going back from it
+leads to the tab it was opened over. The web view can't go back from a tab's
+page, so there the app decides what Back does.
+
 A finger going right brings in the drawer, on the pages an app's tabs would open
 and wherever the web client has no page to go back to; one going left puts it
 back. From a timeline that has another before it, the finger goes to that one.

@@ -2,18 +2,12 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { isClearOfEdges, OVERLAY, useSwipe } from '@/hooks/use-swipe.ts'
-import { hostDrawsNavigation } from '@/lib/host.ts'
+import { hostDrawsNavigation, isFirstPage, isPlace } from '@/lib/host.ts'
 import { motionReduced } from '@/lib/motion.ts'
 
 // Faster than this, in pixels a millisecond, a finger letting go is a flick.
 const FLICK = 0.3
 const SETTLE = { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' as const }
-
-// The pages an app's own tabs open, which have none before them there.
-const PLACES = ['/', '/local', '/public', '/explore', '/notifications', '/messages']
-
-/** Nothing in the web client comes before this page. */
-const isFirst = () => !((window.history.state as { idx?: number } | null)?.idx ?? 0)
 
 /**
  * Whether a finger going right on this page opens the drawer, as in X's app:
@@ -23,7 +17,7 @@ const isFirst = () => !((window.history.state as { idx?: number } | null)?.idx ?
  */
 export const swipeOpensDrawer = () =>
   hostDrawsNavigation() &&
-  (isFirst() || PLACES.includes(window.location.pathname)) &&
+  (isFirstPage() || isPlace(window.location.pathname)) &&
   // From another timeline or tab it goes to the one before.
   !document.querySelector('.timeline-pager:not([data-first]), .timeline-scroller:not([data-first])')
 
@@ -134,7 +128,7 @@ export function useDrawerSwipe(open: boolean, setOpen: (open: boolean) => void):
   useSwipe(canSwipe && (!open || arriving), follow(true), undefined, {
     way: 1,
     from: (touch) =>
-      !held && !document.querySelector(OVERLAY) && swipeOpensDrawer() && (isClearOfEdges(touch) || isFirst()),
+      !held && !document.querySelector(OVERLAY) && swipeOpensDrawer() && (isClearOfEdges(touch) || isFirstPage()),
   })
   useSwipe(canSwipe && open && !arriving, follow(false), undefined, { way: -1, from: () => !held })
   return arriving
