@@ -398,6 +398,11 @@ and to the composer. Until they follow five people, three of
 the suggestions stay in the timeline after its first posts, where there is no
 right sidebar to show them. Search shows them too before anything is searched
 for: on a phone it has Explore's place in the tab bar while Explore is empty.
+Until then, too, a timeline that has posts goes on where it ends with the local
+timeline, under **What people here are posting** and without the posts already
+shown above, where members may read it: a new member's own first post is not
+all they see. The home timeline of the API is as it was, so other apps do not
+show these.
 Mastodon instead sends a new account to `/start`, an onboarding page of
 suggestions, once.
 

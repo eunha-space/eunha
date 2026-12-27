@@ -180,3 +180,58 @@ test('the local timeline introduces who has just joined', async ({ page }) => {
   await page.mouse.click(bio.x + 5, bio.y + bio.height / 2)
   await expect(page).toHaveURL(/\/@wren$/)
 })
+
+const localOpen = (page: Page) =>
+  page.route('**/api/v2/instance', (r) =>
+    r.fulfill({
+      json: {
+        domain: 'example.invalid', title: 'Example', registrations: { enabled: false },
+        configuration: { timelines_access: { live_feeds: { local: 'authenticated', remote: 'authenticated' } } },
+      },
+    }))
+
+// A member's first post takes the empty timeline's place, and must not leave
+// them alone with it.
+for (const [following, goesOn] of [[0, true], [5, false]] as const) {
+  test(`the home timeline of a member following ${following} ${goesOn ? 'goes on with' : 'ends without'} the local one`, async ({ page }) => {
+    await signedIn(page)
+    await localOpen(page)
+    const alice = acct('1', 'alice', 'Alice')
+    const own = post('100', alice, 'my first post.')
+    await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+      r.fulfill({ json: { ...alice, following_count: following, source: { privacy: 'public' } } }))
+    await page.route('**/api/v2/suggestions**', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v1/timelines/home**', (r) =>
+      r.fulfill({ json: new URL(r.request().url()).searchParams.get('max_id') ? [] : [own] }))
+    // The first page is all above already; what follows is not.
+    await page.route('**/api/v1/timelines/public**', (r) => {
+      const max = new URL(r.request().url()).searchParams.get('max_id')
+      return r.fulfill({ json: !max ? [own] : max === '100' ? [post('90', acct('7', 'nori', 'Nori'), 'hello from nori.')] : [] })
+    })
+    await page.goto('/')
+    await expect(page.getByText('End', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'What people here are posting' })).toHaveCount(goesOn ? 1 : 0)
+    await expect(page.getByText('hello from nori.')).toHaveCount(goesOn ? 1 : 0)
+    await expect(page.getByText('my first post.')).toHaveCount(1)
+    await expect(page.getByText('End', { exact: true })).toHaveCount(1)
+    await page.screenshot({ path: `test-results/home-goes-on-${following}.png` })
+  })
+}
+
+test('with no other local posts, the home timeline just ends', async ({ page }) => {
+  await signedIn(page)
+  await localOpen(page)
+  const alice = acct('1', 'alice', 'Alice')
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({ json: { ...alice, following_count: 0, source: { privacy: 'public' } } }))
+  await page.route('**/api/v2/suggestions**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/timelines/**', (r) =>
+    r.fulfill({ json: new URL(r.request().url()).searchParams.get('max_id') ? [] : [post('100', alice, 'my first post.')] }))
+  // Asked for, so that its having nothing more is why it is not shown.
+  const asked = page.waitForRequest((r) => r.url().includes('/timelines/public') && r.url().includes('max_id'))
+  await page.goto('/')
+  await asked
+  await expect(page.getByText('End', { exact: true })).toBeVisible()
+  await expect(page.getByText('my first post.')).toHaveCount(1)
+  await expect(page.getByRole('heading', { name: 'What people here are posting' })).toHaveCount(0)
+})

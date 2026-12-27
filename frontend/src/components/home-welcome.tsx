@@ -7,6 +7,7 @@ import { getMeAccount, loadMe, type MeAccount } from '../me.ts'
 import { AMONG_POSTS } from '@/components/account-row.tsx'
 import { useRightSidebar } from '@/components/right-sidebar.tsx'
 import { FollowSuggestions } from '@/components/follow-suggestions.tsx'
+import { ListEnd } from '@/components/infinite-scroll.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
 import { localFeedOpenToMembers } from '@/components/top-bar.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
@@ -26,16 +27,13 @@ const WELCOME_SUGGESTIONS = 10
 const followsFew = (me: MeAccount | null) =>
   me?.followingCount !== undefined && me.followingCount < ENOUGH_FOLLOWS
 
-/**
- * A few people to follow among a new member's first posts: with one or two
- * people followed, the timeline is short and says nothing of where to find
- * more. Not beside the right sidebar, which suggests people already.
- */
-export function HomeSuggestions({ token }: { token: string }) {
-  const wide = useRightSidebar()
-  // As last known at first: put in later, it would push the posts under it down.
+/** Whether the member follows only a few people; not asked without a token. */
+function useFollowsFew(token: string | null): boolean {
+  // As last known at first: put in later, what this brings in would push the
+  // posts under it down.
   const [few, setFew] = useState(() => followsFew(getMeAccount()))
   useEffect(() => {
+    if (!token) return
     let cancelled = false
     void loadMe(token).then((me) => {
       if (!cancelled) setFew(followsFew(me))
@@ -44,6 +42,65 @@ export function HomeSuggestions({ token }: { token: string }) {
       cancelled = true
     }
   }, [token])
+  return !!token && few
+}
+
+/** Whether members may read the local timeline, which is in the instance
+ *  document: it may not have come yet on a first sign-in. */
+function useLocalFeedOpen(): boolean {
+  const [open, setOpen] = useState(localFeedOpenToMembers)
+  useEffect(() => {
+    getInstance()
+      .then(() => setOpen(localFeedOpenToMembers()))
+      .catch(() => {})
+  }, [])
+  return open
+}
+
+/** Whether the local timeline goes on where the member's home timeline ends:
+ *  `token` is null for any other timeline. */
+export function useGoesOnLocally(token: string | null): boolean {
+  const few = useFollowsFew(token)
+  const open = useLocalFeedOpen()
+  return few && open
+}
+
+const localHeading = () => t({ id: 'eunha.home_welcome.local_heading', defaultMessage: 'What people here are posting' })
+
+/**
+ * The local timeline, where the home timeline of a member who follows few
+ * people ends. Without it, a new member's first post would take the place of
+ * all that the empty timeline offers (`HomeWelcome`) and leave them alone with
+ * it. Under a heading, as these are not by people they follow, and without
+ * the posts in `shown`, which are above.
+ */
+export function LocalAfterHome({ token, shown }: { token: string; shown: ReadonlySet<string> }) {
+  return (
+    <section aria-labelledby="local-after-home" className="space-y-2">
+      <StatusFeed
+        kind="local"
+        token={token}
+        newHere={false}
+        after={shown}
+        heading={
+          <h2 id="local-after-home" className="frame-bleed border-t px-3 pt-3 text-lg font-semibold sm:px-4">
+            {localHeading()}
+          </h2>
+        }
+        empty={<ListEnd />}
+      />
+    </section>
+  )
+}
+
+/**
+ * A few people to follow among a new member's first posts: with one or two
+ * people followed, the timeline is short and says nothing of where to find
+ * more. Not beside the right sidebar, which suggests people already.
+ */
+export function HomeSuggestions({ token }: { token: string }) {
+  const wide = useRightSidebar()
+  const few = useFollowsFew(token)
   if (!few || wide) return null
   return (
     <FollowSuggestions
@@ -83,14 +140,7 @@ export function HomeSuggestions({ token }: { token: string }) {
  * that take the people's place (`NobodyYet`).
  */
 export function HomeWelcome({ token, onShowPosts }: { token: string; onShowPosts: () => void }) {
-  // Whether members may read the local timeline is in the instance document,
-  // which may not have come yet on a first sign-in.
-  const [localOpen, setLocalOpen] = useState(localFeedOpenToMembers)
-  useEffect(() => {
-    getInstance()
-      .then(() => setLocalOpen(localFeedOpenToMembers()))
-      .catch(() => {})
-  }, [])
+  const localOpen = useLocalFeedOpen()
   const link = 'text-primary hover:underline'
   return (
     <div className="space-y-4 py-2">
@@ -108,9 +158,7 @@ export function HomeWelcome({ token, onShowPosts }: { token: string; onShowPosts
       </div>
       {localOpen ? (
         <section className="space-y-2 pt-2">
-          <h2 className="frame-bleed px-3 text-lg font-semibold sm:px-4">
-            {t({ id: 'eunha.home_welcome.local_heading', defaultMessage: 'What people here are posting' })}
-          </h2>
+          <h2 className="frame-bleed px-3 text-lg font-semibold sm:px-4">{localHeading()}</h2>
           <StatusFeed kind="local" token={token} newHere={false} />
         </section>
       ) : (

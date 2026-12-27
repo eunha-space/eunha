@@ -4,6 +4,7 @@ import { LinesSkeleton } from '@/components/skeletons.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
 import { t } from '@/i18n.tsx'
+import { cn } from '@/lib/utils.ts'
 
 /** Says a list has run out, for one with no `InfiniteScroll` to say it. */
 export function ListEnd() {
@@ -39,12 +40,16 @@ export function InfiniteScroll({
   loading,
   done,
   hasItems,
+  continued = false,
 }: {
   /** Answers `false` when the page could not be fetched. */
   onLoadMore: () => void | Promise<boolean | void>
   loading: boolean
   done: boolean
   hasItems: boolean
+  /** Another list takes up where this one ends: it takes no room, and says
+   *  neither that it is loading nor that it has ended. */
+  continued?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
   // The `onLoadMore` that failed, as another list, or a page landing, has
@@ -75,8 +80,8 @@ export function InfiniteScroll({
     // Never what the browser keeps still as the page changes: it would follow
     // this up as a short list takes its placeholder's place, and the page
     // would go back to its top.
-    <div ref={ref} className="text-muted-foreground py-4 text-center text-sm [overflow-anchor:none]">
-      {loading ? <LinesSkeleton count={2} className="px-3 sm:px-4" /> : done && hasItems ? t({ id: 'eunha.infinite_scroll.end', defaultMessage: 'End' }) : ''}
+    <div ref={ref} className={cn('text-muted-foreground text-center text-sm [overflow-anchor:none]', continued ? 'mt-0!' : 'py-4')}>
+      {continued ? null : loading ? <LinesSkeleton count={2} className="px-3 sm:px-4" /> : done && hasItems ? t({ id: 'eunha.infinite_scroll.end', defaultMessage: 'End' }) : ''}
       {failed && (
         <div role="alert" className="flex items-center justify-center gap-3">
           <span>{t({ id: 'eunha.infinite_scroll.failed', defaultMessage: 'Could not load more.' })}</span>

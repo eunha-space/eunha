@@ -1,4 +1,4 @@
-import { useCallback, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
@@ -15,7 +15,7 @@ import { NewPostsButton } from '@/components/new-posts-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
-import { HomeSuggestions, HomeWelcome } from '@/components/home-welcome.tsx'
+import { HomeSuggestions, HomeWelcome, LocalAfterHome, useGoesOnLocally } from '@/components/home-welcome.tsx'
 import { NewHere } from '@/components/new-here.tsx'
 import { AdSlot, adSlotAfter, useTimelineAds } from '@/components/ad-card.tsx'
 import { useRightSidebar } from '@/components/right-sidebar.tsx'
@@ -60,6 +60,8 @@ export function StatusFeed({
   empty,
   sidebar,
   newHere = true,
+  after,
+  heading,
 }: {
   kind: TimelineKind
   token: string | null
@@ -70,6 +72,12 @@ export function StatusFeed({
   sidebar?: boolean
   /** Whether a member's local timeline introduces who has just joined. */
   newHere?: boolean
+  /** For a timeline that goes on where another ends: the ids of the posts
+   *  that one shows, left out here. It takes in no new posts by itself, as
+   *  they would go in further down the page than its top. */
+  after?: ReadonlySet<string>
+  /** Drawn above the posts, and not without them. */
+  heading?: ReactNode
 }) {
   const feed = useInfiniteFeed<mastodon.v1.Status>(
     (maxId) =>
@@ -104,7 +112,7 @@ export function StatusFeed({
   const top = useRef<HTMLDivElement>(null)
   const fresh = useStatusStreaming({
     // Brought in beside another, it may yet go back unread.
-    enabled: !peeking && (kind !== 'home' || !!token),
+    enabled: !peeking && !after && (kind !== 'home' || !!token),
     token: token ?? undefined,
     subscribe,
     feed,
@@ -136,7 +144,10 @@ export function StatusFeed({
 
   // Messages are kept out of the home timeline; the public ones never carry
   // them, so the filter is harmless there and applied uniformly.
-  const statuses = useMemo(() => withoutMessages(feed.items), [feed.items])
+  const statuses = useMemo(() => {
+    const posts = withoutMessages(feed.items)
+    return after && posts ? posts.filter((s) => !after.has((s.reblog ?? s).id)) : posts
+  }, [feed.items, after])
   // Posts that come in at the top while the reader is there settle into
   // place; the first page takes its placeholder's place with a fade.
   const ids = useMemo(() => statuses?.map((s) => s.id) ?? null, [statuses])
@@ -162,6 +173,22 @@ export function StatusFeed({
   // The feed's own copy of a post is the one streamed edits reach, so it is
   // drawn above a reply too, now that its own row may be left out.
   const held = useMemo(() => new Map(statuses?.map((s) => [s.id, s])), [statuses])
+  // Where the home timeline of someone who follows few people ends, the local
+  // one goes on. While the timeline is loaded again it stays, as long as the
+  // same post is the last, rather than go and come back.
+  const goesOn = useGoesOnLocally(kind === 'home' ? token : null)
+  const last = statuses?.at(-1)?.id
+  const [endedAt, setEndedAt] = useState<string>()
+  if (feed.done && last !== endedAt) setEndedAt(last)
+  const continued = goesOn && !!last && (feed.done || last === endedAt)
+  const shown = useMemo(
+    () =>
+      new Set([
+        ...(statuses ?? []).map((s) => (s.reblog ?? s).id),
+        ...[...above.values()].flatMap(({ posts }) => posts.map((s) => s.id)),
+      ]),
+    [statuses, above],
+  )
   const card = (s: mastodon.v1.Status, threadLine: boolean | 'gap' = false) => (
     <StatusCard
       key={s.id}
@@ -233,6 +260,7 @@ export function StatusFeed({
       <NewPostsButton fresh={fresh} />
       {/* The column has no padding under the timelines' tabs, since each post
           carries its own; a line of text in the posts' place does too. */}
+      {statuses?.length !== 0 && heading}
       {feed.error && <FeedError onRetry={feed.reload}>{feed.error}</FeedError>}
       {statuses === null && !feed.error && (
         <FeedSkeleton />
@@ -255,7 +283,8 @@ export function StatusFeed({
           })}
         </TimelineStack>
       )}
-      {statuses?.length === 0 &&
+      {/* All of a page may be above already, with more to come after it. */}
+      {statuses?.length === 0 && (!after || feed.done) &&
         (empty !== undefined ? (
           empty
         ) : kind === 'home' && token ? (
@@ -268,7 +297,9 @@ export function StatusFeed({
         loading={feed.loadingMore}
         done={feed.done}
         hasItems={!!statuses?.length}
+        continued={continued}
       />
+      {continued && token && <LocalAfterHome token={token} shown={shown} />}
     </>
   )
 }
