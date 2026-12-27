@@ -410,17 +410,7 @@ export function AdCard({
         <DialogHeader>
           <DialogTitle>{t({ id: 'eunha.ads.why', defaultMessage: 'Why am I seeing this ad?' })}</DialogTitle>
           <DialogDescription>
-            {inSidebar
-              ? t({
-                  id: 'eunha.ads.why_explained_sidebar',
-                  defaultMessage:
-                    'This server’s staff placed it in the sidebar for everyone using the site in your language. It was not chosen from what you read, like or follow, and nothing about you is sent to the advertiser.',
-                })
-              : t({
-                  id: 'eunha.ads.why_explained',
-                  defaultMessage:
-                    'This server’s staff placed it for everyone reading this timeline in your language. It was not chosen from what you read, like or follow, and nothing about you is sent to the advertiser.',
-                })}
+            {t({ id: 'eunha.ads.why_explained', defaultMessage: 'This ad was placed by this server’s staff.' })}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
