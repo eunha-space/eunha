@@ -19,6 +19,7 @@ import { Blurhash } from '@/components/blurhash.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
 import { decodeIdna } from '@/lib/punycode.ts'
+import { notePictureLoaded, pictureLoaded } from '@/lib/loaded-pictures.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
@@ -121,7 +122,7 @@ export function PreviewCard({ card: raw, sensitive }: { card: mastodon.v1.Previe
     setShownBefore(shownByDefault)
     setRevealed(shownByDefault)
   }
-  const [loaded, setLoaded] = useState(false)
+  const [loaded, setLoaded] = useState(() => pictureLoaded(card.image))
   const [embedded, setEmbedded] = useState(false)
   const embed = useMemo(() => (card.type === 'video' ? embedSrc(card) : null), [card])
 
@@ -146,7 +147,10 @@ export function PreviewCard({ card: raw, sensitive }: { card: mastodon.v1.Previe
           title={description || undefined}
           lang={card.language || undefined}
           loading="lazy"
-          onLoad={() => setLoaded(true)}
+          onLoad={() => {
+            setLoaded(true)
+            notePictureLoaded(image)
+          }}
           className={cn('relative h-full w-full object-cover', !loaded && 'opacity-0')}
         />
       )}

@@ -4,6 +4,7 @@ import type { mastodon } from '../masto.ts'
 import { useStreamingSubscription } from './use-streaming-subscription.ts'
 import { forgetOwnPost } from '@/lib/own-posts.ts'
 import { keepAbove } from '@/lib/posts-above.ts'
+import { loadButtonAvatars, loadPostPictures } from '@/lib/post-pictures.ts'
 import { scrollerOf } from '@/lib/glide.ts'
 import { scrollToTop } from '@/lib/scroll-to-top.ts'
 
@@ -58,6 +59,10 @@ const NONE: Held = { live: [], missed: [], more: false }
 // How many pages are fetched to close a gap before loading the feed anew.
 const CATCH_UP_PAGES = 5
 
+// How many of the posts put in together at the top have their pictures loaded
+// first: about what a window shows. The rest load theirs as they are reached.
+const IN_VIEW = 5
+
 const isMessage = (s: mastodon.v1.Status) => (s.reblog ?? s).visibility === 'direct'
 
 function atTop(node: HTMLElement | null) {
@@ -87,7 +92,8 @@ function withHeld(items: mastodon.v1.Status[], held: Held) {
  * Keeps a timeline up to date from its stream. A post that arrives while the
  * reader is at the top is drawn there; further down it is held back, so the
  * page does not move under them, until they ask for it (`NewPostsButton`) or
- * scroll up to the top.
+ * scroll up to the top. Either way it is drawn once its pictures are here, or
+ * have taken too long, so that it comes in whole.
  *
  * Events sent while the connection was down are gone, so each time it is made
  * again the newest pages are fetched, until one reaches a post the feed had.
@@ -129,6 +135,17 @@ export function useStatusStreaming({
   const run = useRef(0)
   // Posts from the stream still being prepared, as they are now.
   const preparing = useRef(new Map<string, mastodon.v1.Status>())
+  // Posts waiting for their pictures are drawn in the order they came, so one
+  // that is slow holds back the ones after it, which wait no longer for it
+  // than for their own.
+  const line = useRef({ length: 0, end: Promise.resolve() })
+  // Whether what is held waits for its pictures, to be put in at the top.
+  const taking = useRef(false)
+  const loadPictures = useCallback(
+    (posts: mastodon.v1.Status[]) =>
+      loadPostPictures(posts, top.current?.clientWidth || window.innerWidth),
+    [top],
+  )
 
   const onEvent = useCallback(
     (event: mastodon.streaming.Event) => {
@@ -156,7 +173,8 @@ export function useStatusStreaming({
         const add = (status: mastodon.v1.Status) => {
           const has = (list: mastodon.v1.Status[]) => list.some((item) => hasStatusId(item, status.id))
           const merged = (list: mastodon.v1.Status[]) => list.map((item) => mergeStatus(item, status))
-          if (has(latest.current.items ?? []) || atTop(top.current)) {
+          // While those held are about to go in, it joins them, to stay above.
+          if (has(latest.current.items ?? []) || (atTop(top.current) && !taking.current)) {
             mutate((list) => (has(list) ? merged(list) : [status, ...list]))
             return
           }
@@ -166,21 +184,41 @@ export function useStatusStreaming({
               : { ...h, live: [status, ...h.live] },
           )
         }
-        const ready = prepare?.(status)
-        if (!ready) {
-          add(status)
-          return
-        }
         const mine = run.current
         const waiting = preparing.current
         waiting.set(status.id, status)
-        void ready.then((prepared) => {
+        const finish = (prepared: mastodon.v1.Status) => {
           // Deleted meanwhile, it is not there; edited, it is the new one.
           const now = waiting.get(status.id)
           if (mine !== run.current || !now) return
           waiting.delete(status.id)
           add(keepAbove(now, prepared))
-        })
+        }
+        const draw = (prepared: mastodon.v1.Status) => {
+          if (mine !== run.current || !waiting.has(status.id)) return
+          // One to be held back may never be looked at: only what the button
+          // shows of it is loaded now, and the rest when it is asked for
+          // (`show`).
+          const seen = atTop(top.current)
+          const loading = seen ? loadPictures([prepared]) : loadButtonAvatars([prepared])
+          const queue = line.current
+          if (!loading && !queue.length) {
+            finish(prepared)
+            return
+          }
+          queue.length++
+          queue.end = queue.end
+            .then(() => loading)
+            // The reader may have come up to the top meanwhile.
+            .then(() => (!seen && atTop(top.current) ? loadPictures([prepared]) : null))
+            .then(() => {
+              queue.length--
+              finish(prepared)
+            })
+        }
+        const ready = prepare?.(status)
+        if (ready) void ready.then(draw)
+        else draw(status)
         return
       }
 
@@ -197,7 +235,7 @@ export function useStatusStreaming({
         everywhere((items) => items.filter((item) => !hasStatusId(item, event.payload)))
       }
     },
-    [mutate, hold, bogusQuotePolicy, top, prepare],
+    [mutate, hold, bogusQuotePolicy, top, prepare, loadPictures],
   )
 
   const take = useCallback(
@@ -209,10 +247,31 @@ export function useStatusStreaming({
     [mutate, reload, hold],
   )
 
+  // Puts in what is held once the pictures of the newest are here, if the
+  // reader is still at the top by then; if not, it stays held.
+  const takeHeld = useCallback(() => {
+    if (taking.current || now.current === NONE) return
+    const { live, missed, more } = now.current
+    const loading = more ? null : loadPictures([...live, ...missed].slice(0, IN_VIEW))
+    if (!loading) {
+      take(now.current)
+      return
+    }
+    const mine = run.current
+    taking.current = true
+    void loading.then(() => {
+      if (mine !== run.current) return
+      taking.current = false
+      if (now.current !== NONE && atTop(top.current)) take(now.current)
+    })
+  }, [take, loadPictures, top])
+
   useEffect(
     () => () => {
       run.current++
       preparing.current.clear()
+      line.current = { length: 0, end: Promise.resolve() }
+      taking.current = false
       hold(() => NONE)
     },
     [subscribe, token, hold],
@@ -243,9 +302,14 @@ export function useStatusStreaming({
     }
     if (mine !== run.current || (!missed.length && !more)) return
     const found = { live: [], missed: bogusQuotePolicy ? missed.map(withoutQuoteApproval) : missed, more }
-    if (atTop(top.current)) take(found)
+    await (atTop(top.current) && !more
+      ? loadPictures(found.missed.slice(0, IN_VIEW))
+      : loadButtonAvatars(found.missed))
+    if (mine !== run.current) return
+    // Any held at the top are about to go in, and these go with them.
+    if (atTop(top.current) && now.current === NONE) take(found)
     else hold((h) => ({ live: h.live, missed: [...found.missed, ...h.missed], more: h.more || more }))
-  }, [peek, take, hold, top, bogusQuotePolicy])
+  }, [peek, take, hold, top, bogusQuotePolicy, loadPictures])
 
   const onOpen = useCallback(
     (again: boolean) => {
@@ -273,20 +337,21 @@ export function useStatusStreaming({
     if (!waiting) return
     const target: HTMLElement | Window = scrollerOf(top.current) ?? window
     const onScroll = () => {
-      if (atTop(top.current)) take(now.current)
+      if (atTop(top.current)) takeHeld()
     }
     target.addEventListener('scroll', onScroll, { passive: true })
     return () => target.removeEventListener('scroll', onScroll)
-  }, [waiting, take, top])
+  }, [waiting, takeHeld, top])
 
   // Glides up first and shows them once there, so they come in at the top,
   // in view, as X has it. Reaching the top on the way may have shown them
   // already.
   const show = useCallback(() => {
-    scrollToTop(scrollerOf(top.current) ?? window, () => {
-      if (now.current !== NONE) take(now.current)
-    })
-  }, [take, top])
+    // Loading on the way up, they have less to wait for there.
+    const { live, missed, more } = now.current
+    if (!more) void loadPictures([...live, ...missed].slice(0, IN_VIEW))
+    scrollToTop(scrollerOf(top.current) ?? window, takeHeld)
+  }, [takeHeld, loadPictures, top])
 
   return { posts, more: held.more, show }
 }

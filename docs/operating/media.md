@@ -113,6 +113,12 @@ original rather than the small style stretched. Mastodon gives the box's
 width; Eunha gives the width the image is drawn at once cropped to fill
 the box, which is wider for a wide image in a square or tall box.
 
+A post that streams into the top of a timeline is put there once its avatar,
+custom emoji and media have loaded, or after three seconds without them, so
+that it comes in whole. **Show new posts** waits the same way for the avatars it
+shows, the posts behind it load the rest when they are asked for, and media
+behind a cover is not fetched until it is shown.
+
 `meta.original` is `image_geometry` for an image and `video_metadata` for
 the rest — width, height, the frame rate as Ruby writes a rational
 (`"30/1"`), duration and bitrate — read from the uploaded file for a video

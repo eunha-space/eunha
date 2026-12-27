@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import type { mastodon } from '../masto.ts'
+import { responsiveSource } from '@/lib/responsive-source.ts'
 
 /**
  * Mastodon's `MediaGalleryItem` offers the browser an image's original
@@ -39,23 +40,6 @@ export function useResponsiveImage<T extends HTMLElement>(
   }, [])
 
   const preview = m.previewUrl || m.url || ''
-  const original = m.url
-  const originalWidth = m.meta?.original?.width
-  const previewWidth = m.meta?.small?.width
-  // A video's or GIF's `url` is the video, which an `<img>` cannot draw.
-  const hasSizes = m.type === 'image' && !!original && !!m.previewUrl && original !== m.previewUrl &&
-    typeof originalWidth === 'number' && originalWidth > 0 &&
-    typeof previewWidth === 'number' && previewWidth > 0
 
-  let srcSet: string | undefined
-  let sizes: string | undefined
-  if (hasSizes && box && box.width > 0) {
-    const aspect = m.meta?.original?.aspect ||
-      (m.meta?.original?.height ? originalWidth / m.meta.original.height : 0)
-    const drawn = aspect > 0 ? Math.max(box.width, box.height * aspect) : box.width
-    srcSet = `${original} ${originalWidth}w, ${m.previewUrl} ${previewWidth}w`
-    sizes = `${Math.ceil(drawn)}px`
-  }
-
-  return { ref, src: preview, srcSet, sizes }
+  return { ref, src: preview, ...responsiveSource(m, box) }
 }

@@ -301,3 +301,116 @@ test('a reply keeps the posts above it when it is edited', async ({ page }) => {
   await expect(text(page, 50)).toBeVisible()
   expect(above.asked()).toBe(1)
 })
+
+// Holds every picture under /media/ back until `answer`, and says which were
+// asked for.
+async function pictures(page: Page) {
+  let answer = () => {}
+  const gate = new Promise<void>((resolve) => { answer = resolve })
+  const asked: string[] = []
+  await page.route('**/media/**', async (r) => {
+    const { pathname } = new URL(r.request().url())
+    asked.push(pathname)
+    if (pathname.includes('missing')) return r.fulfill({ status: 404 })
+    await gate
+    return r.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#287da8" /></svg>',
+    })
+  })
+  return { answer: () => answer(), asked }
+}
+const pictured = (id: number, name = 'dave') => ({
+  ...post(id, { ...account('4', name), avatar: `/media/${name}.png`, avatar_static: `/media/${name}.png` }),
+  content: `<p>post ${id}.</p><p>:blob:</p>`,
+  emojis: [{ shortcode: 'blob', url: '/media/blob.png', static_url: '/media/blob.png', visible_in_picker: true }],
+})
+
+test('a post arriving is drawn once its avatar and emoji are here', async ({ page }) => {
+  const { answer, asked } = await pictures(page)
+  const server = await serve(page, many(120, 20))
+  server.send('update', pictured(121))
+  await expect.poll(() => [...asked].sort()).toEqual(['/media/blob.png', '/media/dave.png'])
+  // The one after it has nothing to wait for but its turn.
+  server.send('update', post(122))
+  await page.waitForTimeout(200)
+  await expect(text(page, 121)).toHaveCount(0)
+  await expect(text(page, 122)).toHaveCount(0)
+  // What is in the post the moment it is on the page.
+  await page.evaluate(() => {
+    const w = window as unknown as { whole?: boolean }
+    new MutationObserver(() => {
+      const card = [...document.querySelectorAll('[data-post]')].find((p) => p.textContent?.includes('post 121.'))
+      if (card) w.whole ??= !!card.querySelector('[data-slot="avatar-image"]') && !!card.querySelector('.custom-emoji')
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  answer()
+  await expect(text(page, 121)).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { whole?: boolean }).whole)).toBe(true)
+  await expect(page.locator('[data-post]').first()).toContainText('post 122.')
+  await expect(page.locator('[data-post]').nth(1)).toContainText('post 121.')
+})
+
+test('a post whose pictures do not come is drawn without them', async ({ page }) => {
+  const { asked } = await pictures(page)
+  const server = await serve(page, many(120, 20))
+  server.send('update', pictured(121, 'missing'))
+  await expect.poll(() => asked.length).toBe(2)
+  // Its avatar is gone and its emoji never answers.
+  await expect(text(page, 121)).toBeVisible({ timeout: 10_000 })
+})
+
+test('a post’s hidden media is not fetched as it arrives', async ({ page }) => {
+  const { answer, asked } = await pictures(page)
+  answer()
+  const server = await serve(page, many(120, 20))
+  server.send('update', {
+    ...pictured(121),
+    sensitive: true,
+    media_attachments: [{
+      id: '1', type: 'image', url: '/media/secret.png', preview_url: '/media/secret-small.png', remote_url: null,
+      description: null, blurhash: null, meta: {},
+    }],
+  })
+  await expect(text(page, 121)).toBeVisible()
+  expect(asked.filter((path) => path.includes('secret'))).toEqual([])
+})
+
+test('posts held back load their pictures when asked for', async ({ page }) => {
+  const { answer, asked } = await pictures(page)
+  const server = await serve(page, many(120, 20))
+  await scrollDown(page)
+  server.send('update', { ...pictured(121), account: account('5', 'erin') })
+  await expect(button(page)).toHaveText(/Show 1 new post$/)
+  expect(asked).not.toContain('/media/blob.png')
+  await button(page).click()
+  await expect.poll(() => asked).toContain('/media/blob.png')
+  // One that comes meanwhile stays above it.
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+  server.send('update', post(122))
+  answer()
+  await expect(text(page, 121)).toBeInViewport()
+  await expect(page.locator('[data-post]').first()).toContainText('post 122.')
+  await expect(button(page)).toHaveCount(0)
+})
+
+test('the button comes with its avatars loaded', async ({ page }) => {
+  const { answer, asked } = await pictures(page)
+  const server = await serve(page, many(120, 20))
+  await scrollDown(page)
+  server.send('update', pictured(121))
+  // Only what the button shows is fetched.
+  await expect.poll(() => asked).toEqual(['/media/dave.png'])
+  await page.waitForTimeout(200)
+  await expect(button(page)).toHaveCount(0)
+  await page.evaluate(() => {
+    const w = window as unknown as { whole?: boolean }
+    new MutationObserver(() => {
+      const avatar = document.querySelector('.motion-drop-in [data-slot="avatar"]')
+      if (avatar) w.whole ??= !!avatar.querySelector('[data-slot="avatar-image"]')
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  answer()
+  await expect(button(page)).toHaveText(/Show 1 new post$/)
+  expect(await page.evaluate(() => (window as unknown as { whole?: boolean }).whole)).toBe(true)
+})

@@ -8,13 +8,11 @@ import { Button } from '@/components/ui/button.tsx'
 import { ImageViewer, viewerImage } from '@/components/image-viewer.tsx'
 import { MediaCover } from '@/components/media-cover.tsx'
 import type { PostOfMedia } from '@/components/viewer-post.tsx'
+import { notePictureLoaded, pictureLoaded } from '@/lib/loaded-pictures.ts'
+import { MAX_HEIGHT, ownShape } from '@/lib/media-shape.ts'
 import { motionReduced } from '@/lib/motion.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
-
-// Pictures that have loaded since the page was: drawn again, one shows as it
-// arrives instead of fading in once more.
-const loadedPictures = new Set<string>()
 
 function ImageItem({ m, onOpen, disabled }: {
   m: mastodon.v1.MediaAttachment
@@ -22,7 +20,8 @@ function ImageItem({ m, onOpen, disabled }: {
   disabled: boolean
 }) {
   const picture = m.previewUrl || m.url || m.remoteUrl
-  const [loadedBefore] = useState(() => !!picture && loadedPictures.has(picture))
+  // Then it shows as it arrives instead of fading in.
+  const [loadedBefore] = useState(() => pictureLoaded(picture))
   const [loaded, setLoaded] = useState(loadedBefore)
   // The blurhash stays under the image until it has faded in over it, so
   // the one blurs into the other; a transparent image then loses it.
@@ -49,7 +48,7 @@ function ImageItem({ m, onOpen, disabled }: {
         loading="lazy"
         onLoad={() => {
           setLoaded(true)
-          if (picture) loadedPictures.add(picture)
+          notePictureLoaded(picture)
           // No transition runs to end when motion is reduced, or when there
           // was none to run.
           if (loadedBefore || motionReduced()) setSettled(true)
@@ -131,19 +130,6 @@ function MediaItem({ m, onOpen, disabled }: {
         </a>
       )
   }
-}
-
-// One picture or video by itself is drawn in its own shape, from this tall to
-// this wide, and cropped past either; several share a grid. A tall one is drawn
-// narrower than the post rather than taller than this many rem, as X draws it.
-const TALLEST = 3 / 4
-const WIDEST = 3
-const MAX_HEIGHT = 32
-
-function ownShape(m: mastodon.v1.MediaAttachment): number {
-  const size = m.meta?.original ?? m.meta?.small
-  const aspect = size?.width && size.height ? size.width / size.height : 16 / 10
-  return Math.min(WIDEST, Math.max(TALLEST, aspect))
 }
 
 export function MediaAttachments({

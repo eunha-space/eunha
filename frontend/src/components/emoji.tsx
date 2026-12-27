@@ -22,6 +22,7 @@ import {
 } from 'react'
 
 import { useReadingPreferences } from '../reading-preferences.ts'
+import { pictureLoaded } from '@/lib/loaded-pictures.ts'
 
 /** A custom emoji as masto.js (camelCase) or a raw API response gives it. */
 export interface EmojiLike {
@@ -76,6 +77,14 @@ function toMap(emojis: EmojiList): EmojiMap {
   }
   return map
 }
+
+/** The files `emojis` are drawn from, for what loads them ahead of the text. */
+export function emojiPictures(emojis: EmojiList, animate: boolean): string[] {
+  return [...toMap(emojis).values()].map((files) => (animate ? files.url : files.still))
+}
+
+// One that is here already is drawn with its text, not a moment after it.
+const loadingOf = (src: string) => (pictureLoaded(src) ? 'eager' : 'lazy')
 
 // Split a text into its runs of text and the emoji among them.
 function tokenize(text: string, map: EmojiMap): (string | { code: string; files: EmojiFiles })[] {
@@ -172,7 +181,7 @@ export function EmojiText({ text, emojis }: { text: string; emojis: EmojiList })
             alt={`:${token.code}:`}
             title={`:${token.code}:`}
             className={EMOJI_CLASS}
-            loading="lazy"
+            loading={loadingOf(animate ? token.files.url : token.files.still)}
             draggable={false}
           />
         ),
@@ -207,7 +216,7 @@ export function emojifyHtml(html: string, emojis: EmojiList | EmojiMap, animate:
       img.setAttribute('alt', `:${token.code}:`)
       img.setAttribute('title', `:${token.code}:`)
       img.setAttribute('class', EMOJI_CLASS)
-      img.setAttribute('loading', 'lazy')
+      img.setAttribute('loading', loadingOf(animate ? token.files.url : token.files.still))
       img.setAttribute('draggable', 'false')
       img.dataset.original = token.files.url
       img.dataset.static = token.files.still

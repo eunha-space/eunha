@@ -6,22 +6,20 @@ import { Avatar, AvatarFallback, AvatarGroup, AvatarImage } from '@/components/u
 import { Button } from '@/components/ui/button.tsx'
 import type { FreshPosts } from '@/hooks/use-status-streaming.ts'
 import { FeedOverlayContext } from '@/lib/feed-overlay.ts'
+import { buttonAuthors } from '@/lib/post-pictures.ts'
 import { t } from '@/i18n.tsx'
-
-const AVATARS = 3
 
 /**
  * The way to the posts that came in while the reader was further down a
  * timeline, over its top, with who wrote them, as X has it: at most three,
  * and no one for a boost. Goes before the timeline, in what scrolls with it.
- * It comes down from above the window as it appears.
+ * It comes down from above the window as it appears, with their avatars loaded
+ * (`useStatusStreaming`).
  */
 export function NewPostsButton({ fresh }: { fresh: FreshPosts }) {
   const overlay = useContext(FeedOverlayContext)
   if ((!fresh.posts.length && !fresh.more) || overlay === null) return null
-  const authors = [
-    ...new Map(fresh.posts.filter((s) => !s.reblog).map((s) => [s.account.id, s.account])).values(),
-  ].slice(0, AVATARS)
+  const authors = buttonAuthors(fresh.posts)
   const button = (
     // No height and no margin, so nothing moves as it comes and goes. Held
     // as far down from the top of the window, or from the timelines' tabs

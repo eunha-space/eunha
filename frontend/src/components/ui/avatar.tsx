@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Avatar as AvatarPrimitive } from "@base-ui/react/avatar"
 
+import { forgetPicture, notePictureLoaded, pictureLoaded } from "@/lib/loaded-pictures"
 import { cn } from "@/lib/utils"
 
 function Avatar({
@@ -23,13 +24,11 @@ function Avatar({
   )
 }
 
-// Pictures that have loaded since the page was. Base UI loads each anew
-// wherever it is drawn, with the fallback in its place until then, so without
-// this every avatar on a page flashed its letter as the page opened.
-const loadedPictures = new Set<string>()
-
+// Base UI loads each picture anew wherever it is drawn, with the fallback in
+// its place until then, so one that has loaded before is drawn without it:
+// every avatar on a page flashed its letter as the page opened.
 function AvatarImage({ className, src, ...props }: React.ComponentProps<"img">) {
-  const [loadedBefore, setLoadedBefore] = React.useState(() => !!src && loadedPictures.has(src))
+  const [loadedBefore, setLoadedBefore] = React.useState(() => pictureLoaded(src))
   const classes = cn("aspect-square size-full rounded-full object-cover", className)
   if (loadedBefore) {
     return (
@@ -40,7 +39,7 @@ function AvatarImage({ className, src, ...props }: React.ComponentProps<"img">) 
         {...props}
         src={src}
         onError={() => {
-          if (src) loadedPictures.delete(src)
+          forgetPicture(src)
           setLoadedBefore(false)
         }}
       />
@@ -53,7 +52,7 @@ function AvatarImage({ className, src, ...props }: React.ComponentProps<"img">) 
       {...props}
       src={src}
       onLoadingStatusChange={(status) => {
-        if (status === "loaded" && src) loadedPictures.add(src)
+        if (status === "loaded") notePictureLoaded(src)
       }}
     />
   )
