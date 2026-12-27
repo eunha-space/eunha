@@ -412,9 +412,9 @@ export function useNav(
       }] : []),
       ...moderation,
     ],
-    // Searching and the timelines that are tabs beside another. Search has a
-    // button of its own; the timelines are for the command palette, with no
-    // row in the navigation.
+    // Searching and the timelines that are tabs beside another: for the
+    // command palette, with no row in the rail. Search has a box in the
+    // right sidebar, and in Explore on a phone.
     more: [
       ...(explorable ? [{ to: '/search', icon: Search, label: t(messages.search) }] : []),
       ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),
@@ -1036,14 +1036,12 @@ function DesktopRail({
   const inviteCount = useAvailableInvites(token)
   const unreadMessages = useUnreadConversations(token)
   const shortcuts = useFeedShortcuts(token)
-  const { rows, server, more } = useNav(token, unread, unreadMessages, account, inviteCount)
+  const { rows, server } = useNav(token, unread, unreadMessages, account, inviteCount)
   const { pathname } = useLocation()
   const reclick = useReclickRefresh()
   const intl = useIntl()
   // Signed out, This server and Other servers are rows of their own.
   const feeds = token ? feedItems(shortcuts) : []
-  // Search is a button beside the server's name while Explore holds its row.
-  const search = more.find((item) => item.to === '/search')
   // A feed's row is square: the open one keeps its ground, without the
   // pill the places above have.
   const row = (item: NavItem, feed = false) => (
@@ -1080,22 +1078,7 @@ function DesktopRail({
           what is the server's rather than the member's (About, invites,
           administration) is in the account's menu. */}
       <div className="rail-nav min-h-0 overflow-y-auto overscroll-contain">
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <ServerMark title={title} icon={icon} />
-          </div>
-          {token && search && (
-            <Link
-              to="/search"
-              aria-label={search.label}
-              title={search.label}
-              data-current={isCurrent(search, pathname) || undefined}
-              className="text-muted-foreground hover:text-foreground hover:bg-muted/60 data-current:bg-muted data-current:text-foreground focus-visible:ring-ring flex size-9 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2"
-            >
-              <Search className="size-5" />
-            </Link>
-          )}
-        </div>
+        <ServerMark title={title} icon={icon} />
 
         <nav className="mt-5 flex flex-col gap-0.5">
           {rows.map((item) => row(item))}

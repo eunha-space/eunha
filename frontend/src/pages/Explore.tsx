@@ -272,7 +272,7 @@ export default function Explore() {
   const bare = address.replace(/\/+$/, '') === '/explore'
   const pathname = (bare && landing.get('')) || address
   // On a phone Explore has Search's place in the tab bar, so the box is here,
-  // as X's app has it. The rail has a button for it at every other size.
+  // as X's app has it. The right sidebar has it on a wide window.
   const searchHere = useIsMobile() && !!token
 
   useEffect(() => {

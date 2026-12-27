@@ -215,7 +215,7 @@ being tabs over the timeline Home opens, and Home stays marked while either is
 open. Under them, **Feeds** lists each of the member's lists and followed
 hashtags by name, at every window size, and is left out for a member who has
 neither; the open feed's row is square where the places above have a pill.
-Search is a round button beside the server's name. No rules divide the sidebar
+Search is the box at the top of the right sidebar. No rules divide the sidebar
 and there is no More menu: its parts are told apart by space. What is the
 server's rather than the member's, About, Invite people while there are invites
 to give and Administration for staff, is in the account menu that the card at
