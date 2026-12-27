@@ -320,8 +320,8 @@ test('Feeds does not show before it is known to hold anything', async ({ page })
   await expect(rail.getByRole('group', { name: 'Feeds' })).toHaveCount(0)
 })
 
-// With the `trends` setting off there is nothing for Explore to show, so,
-// as in Mastodon's rail, Search takes its place, and no button beside the
+// With the `trends` setting off and nobody in the directory there is nothing
+// for Explore to show, so, as in Mastodon's rail, Search takes its place, and no button beside the
 // server's name repeats it.
 test('with trends off, Search takes the place of Explore in the rail', async ({ page }) => {
   await page.addInitScript(() => {
@@ -349,6 +349,37 @@ test('with trends off, Search takes the place of Explore in the rail', async ({ 
   ])
   await expect(rail.getByRole('link', { name: 'Search' })).toHaveCount(1)
 })
+
+// The directory's people are something to explore without trends, and on a
+// phone, with no right sidebar, the tab bar is the way to them.
+for (const [where, width] of [['rail', 1280], ['tab bar', 390]] as const) {
+  test(`with trends off, people in the directory keep Explore in the ${where}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.addInitScript(() => {
+      localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+      localStorage.setItem('eunha:active-account', '1')
+    })
+    await page.route((url) => url.pathname === '/', async (r) => {
+      const response = await r.fetch()
+      const body = (await response.text()).replace(
+        '</head>',
+        '<meta name="trends-enabled" content="false" /><meta name="directory-has-people" content="true" /></head>',
+      )
+      await r.fulfill({ response, body })
+    })
+    await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+    await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: {
+      id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', avatar: '',
+      source: { privacy: 'public' },
+    } }))
+    await page.goto('/')
+
+    await expect(
+      page.getByRole('navigation').getByRole('link', { name: 'Explore', exact: true }).filter({ visible: true }),
+    ).toHaveCount(1)
+  })
+}
 
 // Search is a member's: signed out, with nothing to explore, the rail offers
 // neither Explore nor Search in its place, and the wide sidebar has no

@@ -248,8 +248,8 @@ run; Explore and Notifications are only in the tab bar. Then come
 **Feeds**, with each of the member's lists and followed hashtags, as in the
 desktop sidebar. No rules divide them, and they scroll as one list; only the
 theme and the language stay at the foot. The two live feeds are only tabs over
-the timeline, as in the desktop sidebar. While the instance has no trends to
-show, Search is also a tab, in Explore's place. A visitor has no tab bar, so
+the timeline, as in the desktop sidebar. While Explore has neither trends nor
+people to show, Search is also a tab, in its place. A visitor has no tab bar, so
 their drawer lists every place. The browser's back gesture closes the drawer,
 the new-post window and the image viewer rather than leaving the page under
 them. The tab bar, the floating New post button and the drawer's foot keep
@@ -341,17 +341,17 @@ wide.
 
 On a phone Explore has a search box above its tabs, for a member.
 
-Explore shows the instance's [trends](./moderation#trends), so, as in
-Mastodon's web client, the sidebar shows it only while the `trends` setting is
-on. Unlike Mastodon's, it also leaves Explore out while nothing is allowed to
-trend: on a small instance few things reach the trend thresholds, and the
-page would be empty. Either way, for a member Search takes its place and
-leaves the **More** menu. Signed out, nothing takes its place, since Eunha
-offers visitors no Search, in the rail or as the wide window's search box,
-and a visitor still has Explore while the profile directory has someone in it
-(see People, below).
-`/explore` itself still answers. Explore comes back on the next page load
-after a trend is allowed, which the five-minute rescoring decides.
+Explore shows the instance's [trends](./moderation#trends) and its people, so
+the sidebar, and a phone's tab bar, have it while either has something: the
+`trends` setting is on and something is allowed to trend, or the profile
+directory is on and someone in it has posted (see People, below). Mastodon's
+web client goes by the `trends` setting alone, but on a small instance few
+things reach the trend thresholds. With neither, the page would be empty, so
+for a member Search takes its place. Signed out, nothing takes its place,
+since Eunha offers visitors no Search, in the rail or as the wide window's
+search box. `/explore` itself still answers. Explore comes back on the next
+page load after someone in the directory posts, or after a trend is allowed,
+which the five-minute rescoring decides.
 
 A bare `/explore` opens on the first tab with something in it, in the tabs'
 order (Posts, Hashtags, People, Links), rather than always on Posts as
@@ -364,8 +364,8 @@ Signed in, Explore also has Mastodon's **People** tab
 group, each with a follow button and **Don't show again**, which removes it
 from their suggestions. They come from who is followed and active here, not
 from a threshold, so this tab has people in it even when nothing trends yet;
-the right sidebar's **Who to follow** links to it with **View all**, while
-the sidebar leaves Explore out. While `profile_directory` is on and someone
+the right sidebar's **Who to follow** links to it with **View all**, even
+while the sidebar leaves Explore out. While `profile_directory` is on and someone
 in it has posted, chips under the tab switch between **Suggested** and
 **Directory** (`/explore/directory`): the local [profile directory], the most
 recently active first, with a follow button on each, leaving out whom the
@@ -390,7 +390,7 @@ loads the timeline again, since the server merges the posts of someone newly
 followed without telling the stream. Until they follow five people, three of
 the suggestions stay in the timeline after its first posts, where there is no
 right sidebar to show them. Search shows them too before anything is searched
-for: on a phone it has Explore's place in the tab bar while `trends` is off.
+for: on a phone it has Explore's place in the tab bar while Explore is empty.
 Mastodon instead sends a new account to `/start`, an onboarding page of
 suggestions, once.
 

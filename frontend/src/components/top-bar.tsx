@@ -332,18 +332,16 @@ export function useNav(
   const federated: NavItem[] = canViewFederated(!!token, account)
     ? [{ to: '/public', icon: Globe, label: t(messages.federated) }]
     : []
-  // As in Mastodon's rail, Explore while the instance has trends, and Search
-  // in its place while it has none to show.
-  const trends = trendsEnabled()
-  const explore: NavItem = trends
+  // Explore while it has something: trends, as in Mastodon's rail, or the
+  // directory's people, the only way there for a member whose window has no
+  // right sidebar. Search is in its place while it has neither.
+  const explorable = trendsEnabled() || directoryHasPeople(!!token)
+  const explore: NavItem = explorable
     ? { to: '/explore', icon: Compass, label: t(messages.explore) }
     : { to: '/search', icon: Search, label: t(messages.search) }
   if (!token) {
     // Search is a member's: signed out, an empty Explore leaves its row out
-    // rather than offering Search instead (`no-search-for-visitors`). A
-    // visitor's Explore has the directory's people too, so it is offered
-    // while either has something (`people-for-visitors`).
-    const visitorExplore = trends || directoryHasPeople(false)
+    // rather than offering Search instead (`no-search-for-visitors`).
     return {
       rows: [
         // Signed out, "/" *is* the local timeline, so that row owns both paths.
@@ -351,7 +349,7 @@ export function useNav(
           ? [{ to: '/local', icon: Users, label: t(messages.local), matchAlso: (p: string) => p === '/' }]
           : []),
         ...federated,
-        ...(visitorExplore ? [{ to: '/explore', icon: Compass, label: t(messages.explore) }] : []),
+        ...(explorable ? [{ to: '/explore', icon: Compass, label: t(messages.explore) }] : []),
         { to: '/about', icon: Info, label: t(messages.about) },
       ],
       server: [],
@@ -418,7 +416,7 @@ export function useNav(
     // button of its own; the timelines are for the command palette, with no
     // row in the navigation.
     more: [
-      ...(trends ? [{ to: '/search', icon: Search, label: t(messages.search) }] : []),
+      ...(explorable ? [{ to: '/search', icon: Search, label: t(messages.search) }] : []),
       ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),
       ...federated,
       { to: '/favourites', icon: Heart, label: t(messages.likes) },
@@ -1250,7 +1248,7 @@ function MobileDrawer({
   }
 
   // The places, in the drawer's own order rather than the tab bar's. Search
-  // is among `rows` or `more`, by whether the instance has trends. A visitor
+  // is among `rows` or `more`, by whether Explore has something. A visitor
   // has every place, and no accounts to keep About behind, so it ends their
   // run.
   const all = [...rows, ...more]

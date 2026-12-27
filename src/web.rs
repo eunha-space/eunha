@@ -716,7 +716,8 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
     // The initial state's `trends_enabled` (`Setting.trends`): the rail shows
     // Explore while it is on, and Search in its place while it is off. Unlike
     // Mastodon, it also counts as off while nothing is allowed to trend, so a
-    // small instance does not offer an empty page
+    // small instance does not offer an empty page; the directory's people,
+    // below, keep Explore there without trends
     // (`explore-only-with-trends`).
     let trends = settings.boolean("trends") && crate::trends::any_allowed(state).await;
     head.push_str(&format!(
@@ -732,8 +733,8 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
         local_feed_for_visitors(state, &settings)
     ));
     // Whether the local directory has anyone who has posted: Explore's People tab has
-    // a Directory, and a visitor's rail offers Explore, then too
-    // (`people-for-visitors`). Not for a visitor to an instance closed to
+    // a Directory, and the rail offers Explore, then too
+    // (`explore-only-with-trends`, `people-for-visitors`). Not for a visitor to an instance closed to
     // them (limited federation mode or `disallow_unauthenticated_api_access`),
     // whose API refuses them the directory.
     let directory = crate::api::mastodon::accounts::local_directory_has_people(state).await;

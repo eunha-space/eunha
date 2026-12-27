@@ -3187,19 +3187,21 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "explore-only-with-trends"
 kind = "behaviour"
-summary = "The rail offers Explore only while something is allowed to trend"
+summary = "The rail offers Explore only while something trends or the directory has people"
 mastodon = """
 The web client's navigation shows Explore whenever the `trends` setting is \
 on, and Search in its place while it is off."""
 eunha = """
 The page's `trends-enabled` is also off while no hashtag, link or post is \
-allowed to trend, so the rail shows Search in Explore's place then. \
-`/explore` still answers, and the right sidebar's Who to follow links to its \
-People tab."""
+allowed to trend. The rail then shows a member Search in Explore's place, \
+unless `directory-has-people` says the local profile directory has someone \
+who has posted: Explore stays for its People tab, even with `trends` off. \
+`/explore` answers either way."""
 why = """
 On a small instance nothing reaches the trend thresholds, and a menu entry \
-that leads to an empty page reads as broken."""
-evidence = "tests/integration/surfaces/trends_pagination.rs"
+that leads to an empty page reads as broken. While there are people to find, \
+though, Explore is the only way to them on a window with no right sidebar."""
+evidence = "frontend/e2e/nav.spec.ts"
 since = "5.0.0"
 reviewed_for = "5.0.4"
 

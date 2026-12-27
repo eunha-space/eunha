@@ -421,7 +421,7 @@ export default function Search() {
       </form>
 
       {/* Before anything is searched for, people to follow: on a phone Search
-          has Explore's place in the tab bar while nothing trends, and nothing
+          has Explore's place in the tab bar while Explore is empty, and nothing
           else there leads to them. */}
       {!query && token && (
         <FollowSuggestions
