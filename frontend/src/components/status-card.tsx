@@ -1149,7 +1149,7 @@ export function StatusCard({
             ) : (
               <>
                 {status.spoilerText && (
-                  <AnimateEmoji className="text-sm">
+                  <AnimateEmoji className="post-text">
                     <span data-post-text="" className={koreanBreaks(spoilerText)}>
                       <EmojiText text={spoilerText} emojis={status.emojis} />
                     </span>
@@ -1173,7 +1173,7 @@ export function StatusCard({
                       whole={detailed}
                       className={cn(
                         'status-content rich-text [&_a]:font-medium [&_a]:text-primary [&_a]:underline',
-                        detailed ? 'text-base' : 'text-sm',
+                        detailed ? 'text-base' : 'post-text',
                       )}
                       html={content}
                       emojis={status.emojis} mentions={status.mentions} tags={status.tags}

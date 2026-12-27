@@ -38,12 +38,12 @@ function Version({
         </span>
       </div>
       {edit.spoilerText && (
-        <AnimateEmoji className={cn('mb-1 text-sm font-medium', koreanBreaks(edit.spoilerText))}>
+        <AnimateEmoji className={cn('mb-1 post-text font-medium', koreanBreaks(edit.spoilerText))}>
           <EmojiText text={edit.spoilerText} emojis={edit.emojis} />
         </AnimateEmoji>
       )}
       <PostContent
-        className="status-content rich-text text-sm [&_a]:font-medium [&_a]:text-primary [&_a]:underline"
+        className="status-content rich-text post-text [&_a]:font-medium [&_a]:text-primary [&_a]:underline"
         html={edit.content}
         emojis={edit.emojis}
       />

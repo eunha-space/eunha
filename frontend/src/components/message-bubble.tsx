@@ -417,7 +417,7 @@ export function MessageBubble({
                 key={status.id}
                 id={status.id}
                 buttonClassName="text-inherit"
-                className="status-content rich-text break-words [&_a]:font-medium"
+                className="status-content rich-text post-text break-words [&_a]:font-medium"
                 html={content}
                 emojis={status.emojis} mentions={status.mentions} tags={status.tags}
               />

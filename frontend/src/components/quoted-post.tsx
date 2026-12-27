@@ -343,7 +343,7 @@ function CompactBody({
 }) {
   if (status.spoilerText) {
     return (
-      <AnimateEmoji className={cn('text-muted-foreground mt-1 text-sm', koreanBreaks(status.spoilerText))}>
+      <AnimateEmoji className={cn('text-muted-foreground mt-1 post-text', koreanBreaks(status.spoilerText))}>
         {t({ id: 'compose.quote.spoiler', defaultMessage: 'Content:' })}{'\u00a0'}
         <span data-post-text="">
           <EmojiText text={status.spoilerText} emojis={status.emojis} />
@@ -363,14 +363,14 @@ function CompactBody({
             key={status.id}
             id={status.id}
             wrapperClassName="mt-1"
-            className="rich-text text-foreground/90 text-sm [&_a]:underline"
+            className="rich-text text-foreground/90 post-text [&_a]:underline"
             html={html}
             emojis={status.emojis} mentions={status.mentions} tags={status.tags}
           />
         ) : (
           <EmojiHtml
             // Cut shorter in the composer, as Mastodon's preview is.
-            className={cn('rich-text text-foreground/90 mt-1 line-clamp-6 text-sm [&_a]:underline', koreanBreaks(html))}
+            className={cn('rich-text text-foreground/90 mt-1 line-clamp-6 post-text [&_a]:underline', koreanBreaks(html))}
             html={truncateHtml(html, TEXT_LIMIT).html}
             emojis={status.emojis}
           />
@@ -514,7 +514,7 @@ export function QuotedPost({
         <CompactBody status={status} token={token} linked={linked} mediaFilteredBy={mediaFilteredBy} />
       )}
       {variant === 'full' && !filtered && status.spoilerText && (
-        <AnimateEmoji className="mt-1 text-sm">
+        <AnimateEmoji className="mt-1 post-text">
           <span data-post-text="" className={koreanBreaks(status.spoilerText)}>
             <EmojiText text={status.spoilerText} emojis={status.emojis} />
           </span>
@@ -533,7 +533,7 @@ export function QuotedPost({
             key={status.id}
             id={status.id}
             wrapperClassName="mt-1"
-            className="rich-text text-foreground/90 text-sm [&_a]:underline"
+            className="rich-text text-foreground/90 post-text [&_a]:underline"
             html={status.quote ? stripQuoteFallback(status.content) : status.content}
             emojis={status.emojis} mentions={status.mentions} tags={status.tags}
           />

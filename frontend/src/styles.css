@@ -282,6 +282,14 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* What people write, in timelines, quotes and messages: Mastodon's 15px on 22px
+   lines, a step above the interface's `text-sm`. Not named `text-*`, which
+   `cn` would take for a colour and drop beside one. */
+@utility post-text {
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

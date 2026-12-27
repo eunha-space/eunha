@@ -45,17 +45,18 @@ test('a tall post in the home timeline is cut to 35 lines until it is read', asy
   const readMore = page.getByRole('button', { name: 'Read more' })
   await expect(readMore).toBeVisible()
   await expect(readMore).toHaveAttribute('aria-expanded', 'false')
-  // The lines all sit in one paragraph: the box shows 35 of its 20px lines,
-  // and the text under it runs on far past that.
+  // The lines all sit in one paragraph: the box shows 35 of its lines, and
+  // the text under it runs on far past that.
   const box = page.locator('.post-content-cut')
+  const line = await page.locator('.status-content').evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
   const cut = await box.evaluate((el) => ({ shown: el.getBoundingClientRect().height, whole: el.scrollHeight }))
-  expect(cut.shown).toBeLessThanOrEqual(35 * 20 + 1)
-  expect(cut.whole).toBeGreaterThan(90 * 20)
+  expect(cut.shown).toBeLessThanOrEqual(35 * line + 1)
+  expect(cut.whole).toBeGreaterThan(90 * line)
 
   await readMore.click()
   await expect(box).toHaveCount(0)
   const opened = await page.locator('.status-content').evaluate((el) => el.getBoundingClientRect().height)
-  expect(opened).toBeGreaterThan(90 * 20)
+  expect(opened).toBeGreaterThan(90 * line)
   await page.getByRole('button', { name: 'Show less' }).click()
   await expect(page.getByRole('button', { name: 'Read more' })).toBeVisible()
 })
