@@ -79,6 +79,20 @@ test('an ad sits after the posts its staff set, and can be hidden and brought ba
   await expect.poll(() => hidden).toBe(0)
 })
 
+// The advertiser and the site are each named once, whatever the link's title.
+test('an ad does not repeat its advertiser or its site', async ({ page }) => {
+  await page.route('**/api/v1/timelines/public**', (r) =>
+    r.fulfill({ json: new URL(r.request().url()).searchParams.get('max_id') ? [] : [post('100', 'post number 1.'), post('99', 'post number 2.')] }))
+  await page.route((url) => url.pathname === '/api/eunha/v1/ads', (r) =>
+    r.fulfill({ json: { first_after: 1, every: 10, ads: [{ ...ad, link: { ...ad.link, title: ad.advertiser } }] } }))
+  await page.route('**/api/eunha/v1/ads/7/impressions', (r) => r.fulfill({ status: 204 }))
+  await page.goto('/local')
+  const card = page.getByRole('article', { name: 'Ad: Hanbit Coffee' })
+  await expect(card.getByText('Hanbit Coffee', { exact: true })).toHaveCount(1)
+  await expect(card.getByText('hanbitcoffee.kr', { exact: true })).toHaveCount(1)
+  await expect(card.getByRole('link', { name: 'hanbitcoffee.kr' })).toBeVisible()
+})
+
 // An ad its staff made one nobody can hide: a visitor's hide from before does
 // not hold, and its menu only says why it is there.
 test('an ad nobody can hide has no Hide, and shows though it was hidden before', async ({ page }) => {

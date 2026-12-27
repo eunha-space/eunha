@@ -434,13 +434,15 @@ export function AdCard({
     onClick: preview ? (e: MouseEvent) => e.preventDefault() : () => countAd(ad.id, 'clicks'),
   }
 
+  // A title that only repeats the advertiser, named above it, is left out.
+  const title = ad.link.title.trim() === ad.advertiser.trim() ? '' : ad.link.title
+
   // The sidebar is narrow, so the ad says each thing once: its label and
   // advertiser on one line, then all the rest as one link, with no preview
   // box to name the site and the advertiser again. Its inset is the other
   // sidebar cards': their own padding and their rows'. The picture goes out to
   // the card's padding, as a row's highlight does, with the same gap all round.
   if (inSidebar) {
-    const title = ad.link.title.trim() === ad.advertiser.trim() ? '' : ad.link.title
     const lines = [
       title && <strong key="title" className="line-clamp-2 max-w-full font-semibold group-hover:underline">{title}</strong>,
       ad.text && <span key="text" className="block max-w-full leading-normal break-words whitespace-pre-line">{ad.text}</span>,
@@ -497,10 +499,8 @@ export function AdCard({
         </div>
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-start gap-2 text-sm">
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 leading-tight">
-              <span className="truncate font-semibold">{ad.advertiser}</span>
-              {ad.domain && <span className="text-muted-foreground truncate">{ad.domain}</span>}
-            </div>
+            {/* The site is named once, in the link's preview below. */}
+            <span className="min-w-0 truncate leading-tight font-semibold">{ad.advertiser}</span>
             {menu}
           </div>
           {ad.text && <p className="text-[0.9375rem] leading-normal break-words whitespace-pre-line">{ad.text}</p>}
@@ -511,7 +511,7 @@ export function AdCard({
             {picture}
             <span className="hover:bg-muted/40 flex min-w-0 flex-col gap-0.5 p-3 text-sm">
               <span className="text-muted-foreground truncate text-xs">{ad.domain}</span>
-              <strong className="text-foreground line-clamp-2 font-semibold">{ad.link.title}</strong>
+              {title && <strong className="text-foreground line-clamp-2 font-semibold">{title}</strong>}
               {ad.link.description && (
                 <span className="text-muted-foreground line-clamp-2 text-xs">{ad.link.description}</span>
               )}
