@@ -177,6 +177,6 @@ async fn unrouted(state: state::AppState, req: Request) -> axum::response::Respo
         response.extensions_mut().insert(rate_limit::Unrouted);
         response
     } else {
-        web::serve(state, uri).await
+        web::serve(state, uri, req.headers()).await
     }
 }

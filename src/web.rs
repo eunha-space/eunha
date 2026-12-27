@@ -13,6 +13,7 @@
 //! Mastodon: app/controllers/remote_interaction_helper_controller.rb
 //! Mastodon: app/views/remote_interaction_helper/index.html.haml
 
+mod assets;
 pub mod pages;
 pub mod rss;
 
@@ -23,7 +24,7 @@ pub mod rss;
 /// images, manifest, etc.) are served directly; every other path falls back to
 /// `index.html` so the client-side router can take over.
 use axum::{
-    http::{header, HeaderValue, StatusCode, Uri},
+    http::{header, HeaderMap, HeaderValue, StatusCode, Uri},
     response::{Html, IntoResponse, Response},
 };
 
@@ -65,7 +66,7 @@ async fn dist_html(path: &str) -> Option<String> {
     String::from_utf8(dist_file(path).await?.into_owned()).ok()
 }
 
-pub async fn serve(state: AppState, uri: Uri) -> Response {
+pub async fn serve(state: AppState, uri: Uri, headers: &HeaderMap) -> Response {
     let path = uri.path().trim_start_matches('/');
 
     // `CustomCssController`, at both of Mastodon's paths.
@@ -118,7 +119,7 @@ pub async fn serve(state: AppState, uri: Uri) -> Response {
             let mime = mime_guess::from_path(path)
                 .first_or_octet_stream()
                 .to_string();
-            let response = ([(header::CONTENT_TYPE, mime)], bytes).into_response();
+            let response = assets::respond(path, mime, bytes, headers).await;
             return match asset_cache_control(path) {
                 Some(value) => with_cache(response, value),
                 None => response,
