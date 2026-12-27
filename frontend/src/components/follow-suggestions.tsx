@@ -10,7 +10,10 @@ import { Button } from '@/components/ui/button.tsx'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
@@ -187,9 +190,13 @@ export function FollowSuggestions({
                             <X /> {dismissLabel}
                           </DropdownMenuItem>
                         )}
-                        <DropdownMenuItem variant="destructive" onClick={() => void setRecommended(account, token, false)}>
-                          <EyeOff /> {t({ id: 'eunha.recommendations.hide_for_everyone', defaultMessage: 'Hide from everyone’s recommendations' })}
-                        </DropdownMenuItem>
+                        {suggested && <DropdownMenuSeparator />}
+                        <DropdownMenuGroup>
+                          <DropdownMenuLabel>{t({ id: 'navigation_bar.moderation', defaultMessage: 'Moderation' })}</DropdownMenuLabel>
+                          <DropdownMenuItem variant="destructive" onClick={() => void setRecommended(account, token, false)}>
+                            <EyeOff /> {t({ id: 'eunha.recommendations.hide_for_everyone', defaultMessage: 'Hide from everyone’s recommendations' })}
+                          </DropdownMenuItem>
+                        </DropdownMenuGroup>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   ) : suggested && (

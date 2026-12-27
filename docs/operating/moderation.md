@@ -33,7 +33,7 @@ those who follow it still see its posts, a strike is recorded, and the open
 reports against it are closed. No email is sent. It asks first, and the message
 that follows undoes it, as **Undo limit** in the profile's menu does later.
 
-In both menus, what only a moderator may do comes under a **Moderation**
+In these menus, what only a moderator may do comes under a **Moderation**
 heading, apart from what anyone may do for themselves, such as muting or
 blocking the account.
 

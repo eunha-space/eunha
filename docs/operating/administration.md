@@ -1103,8 +1103,9 @@ and an account `bootstrap_timeline_accounts` names is still suggested.
 
 In the web client a role with `manage_taxonomies` can do this without opening
 the administration. Wherever people to follow are listed, the **×** beside one
-offers **Hide from everyone's recommendations** next to **Don't show again**,
-which hides it from the moderator alone; a profile's **⋯** menu has it too, and
+offers **Hide from everyone's recommendations**, under a **Moderation** heading
+that sets it apart from **Don't show again**, which hides it from the moderator
+alone; a profile's **⋯** menu has it too, and
 **Allow in recommendations** for an account already hidden, if the role also has
 `manage_users`. The message that follows has an **Undo**. An account
 `bootstrap_timeline_accounts` names is not offered it in the lists, as it would
