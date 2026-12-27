@@ -6,6 +6,7 @@ use axum::{routing::get, Router};
 
 pub mod account_email;
 pub mod ads;
+pub mod applications;
 pub mod chats;
 pub mod drafts;
 pub mod email_subscriptions;
@@ -48,6 +49,7 @@ pub fn router() -> Router {
         .merge(portability::routes())
         .merge(two_factor::routes())
         .merge(sessions::routes())
+        .merge(applications::routes())
         .merge(preferences::routes())
         .merge(relay_preferences::routes())
         .merge(statuses_cleanup::routes())

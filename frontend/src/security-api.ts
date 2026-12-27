@@ -218,6 +218,48 @@ export const getAuthorizedApplications = (token: string) =>
 export const revokeAuthorizedApplication = (token: string, id: string) =>
   call<object>(`/api/eunha/v1/authorized_applications/${id}`, token, 'DELETE')
 
+/** An application the member made for themself, without its secrets. */
+export interface OwnApplication {
+  id: string
+  name: string
+  website: string | null
+  scopes: string[]
+  redirect_uris: string[]
+  created_at: string | null
+}
+
+export interface OwnApplicationWithSecrets extends OwnApplication {
+  client_id: string
+  client_secret: string
+  access_token: string
+}
+
+export interface OwnApplicationForm {
+  name: string
+  website: string
+  redirect_uris: string[]
+  scopes: string[]
+}
+
+const APPLICATIONS = '/api/eunha/v1/applications'
+
+export const getOwnApplications = (token: string) => call<OwnApplication[]>(APPLICATIONS, token)
+
+export const getOwnApplication = (token: string, id: string) =>
+  call<OwnApplicationWithSecrets>(`${APPLICATIONS}/${encodeURIComponent(id)}`, token)
+
+export const createOwnApplication = (token: string, form: OwnApplicationForm) =>
+  call<OwnApplicationWithSecrets>(APPLICATIONS, token, 'POST', form)
+
+export const updateOwnApplication = (token: string, id: string, form: OwnApplicationForm) =>
+  call<OwnApplicationWithSecrets>(`${APPLICATIONS}/${encodeURIComponent(id)}`, token, 'PUT', form)
+
+export const deleteOwnApplication = (token: string, id: string) =>
+  call<object>(`${APPLICATIONS}/${encodeURIComponent(id)}`, token, 'DELETE')
+
+export const regenerateOwnApplicationToken = (token: string, id: string) =>
+  call<OwnApplicationWithSecrets>(`${APPLICATIONS}/${encodeURIComponent(id)}/regenerate`, token, 'POST')
+
 export const getLoginActivities = (token: string, maxId?: string) =>
   call<LoginActivity[]>(
     `/api/eunha/v1/login_activities${maxId ? `?max_id=${encodeURIComponent(maxId)}` : ''}`,

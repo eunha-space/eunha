@@ -451,6 +451,34 @@ own web app or of an account page's session, as the two-factor endpoints do;
 another app's is refused with a 403 whatever its scopes.
 
 
+Development: a member's own applications
+----------------------------------------
+
+Settings → Development (*/settings/applications*, as on Mastodon) is where a
+member makes an application of their own, for a bot or a program that uses the
+API. The application's page has its client key and secret and an access token
+for the member's own account, so a bot needs no sign-in: it sends the token as
+`Authorization: Bearer …`. A bot that posts as another account needs an
+application made while signed in to that account.
+
+| Request                                          | What it does                                                   |
+| ------------------------------------------------ | -------------------------------------------------------------- |
+| `GET /api/eunha/v1/applications`                 | the member's applications, newest first, without their secrets |
+| `POST /api/eunha/v1/applications`                | makes one from `name`, `website`, `redirect_uris` and `scopes` |
+| `GET /api/eunha/v1/applications/:id`             | one, with `client_id`, `client_secret` and `access_token`      |
+| `PUT /api/eunha/v1/applications/:id`             | changes it; what is left out stays as it is                    |
+| `DELETE /api/eunha/v1/applications/:id`          | deletes it, with everyone's tokens for it                      |
+| `POST /api/eunha/v1/applications/:id/regenerate` | replaces the member's token                                    |
+
+`redirect_uris` and `scopes` are arrays, checked as `POST /api/v1/apps` checks
+them. A token keeps the scopes it was made with, so changing the scopes
+replaces the member's token too. Regenerating deletes every token the member
+has for the application and closes their streams; other people who authorized
+it keep theirs. An application is found only by the member who owns it
+(`oauth_applications.owner_id`), and these endpoints take the same tokens as
+the ones above.
+
+
 Signing up
 ----------
 

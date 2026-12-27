@@ -105,7 +105,8 @@ Running an instance:
  -  *docs/operating/terms-of-service.md*: terms of service versions, their
     admin API and notification, and the privacy policy.
  -  *docs/operating/accounts.md*: two-factor authentication and security
-    keys, the sign-in steps after the password, and sessions.
+    keys, the sign-in steps after the password, sessions, and the applications a
+    member makes for bots (Settings → Development).
  -  *docs/operating/single-sign-on.md*: OpenID Connect sign-in
     (`[instance.oidc]`, Mastodon's `OIDC_*`), the accounts it makes and
     links, and renames by `username_claim`.

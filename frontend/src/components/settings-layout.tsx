@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ArrowLeftRight, Bell, ChevronLeft, ChevronRight, EyeOff, Hash, History, KeyRound, List, Palette,
+  ArrowLeftRight, Bell, ChevronLeft, ChevronRight, Code, EyeOff, Hash, History, KeyRound, List, Palette,
 } from 'lucide-react'
 
 import { getToken } from '../auth.ts'
@@ -61,6 +61,12 @@ export const SETTINGS_PAGES: PageLink[] = [
     icon: ArrowLeftRight,
     label: () => t({ id: 'eunha.navigation_bar.import_export', defaultMessage: 'Import and export' }),
     summary: () => t({ id: 'eunha.settings_layout.import_export_summary', defaultMessage: 'Download your data, bring lists in' }),
+  },
+  {
+    to: '/settings/applications',
+    icon: Code,
+    label: () => t({ id: 'mastodon.settings.development', defaultMessage: 'Development' }),
+    summary: () => t({ id: 'eunha.settings_layout.development_summary', defaultMessage: 'Applications and access tokens for bots' }),
   },
 ]
 
@@ -138,20 +144,21 @@ export function SettingsIndex() {
 
 /**
  * The frame every settings page sits in: the way back to the list, the
- * page's name, then the page — or, signed out, a way to sign in.
+ * page's name, then the page — or, signed out, a way to sign in. A page under
+ * one of them gives its own `title`, and goes back to that one.
  */
-export function SettingsLayout({ to, children }: { to: string; children: (token: string) => ReactNode }) {
+export function SettingsLayout({ to, title, children }: { to: string; title?: string; children: (token: string) => ReactNode }) {
   const token = getToken()
   const page = SETTINGS_PAGES.find((p) => p.to === to)
 
   return (
     <div className="page-frame">
       <TopBar />
-      <Link to="/settings" className="text-muted-foreground hover:text-foreground mb-1 inline-flex items-center gap-1 text-sm no-underline">
+      <Link to={title === undefined ? '/settings' : to} className="text-muted-foreground hover:text-foreground mb-1 inline-flex items-center gap-1 text-sm no-underline">
         <ChevronLeft className="size-4" aria-hidden />
-        {t({ id: 'tabs_bar.settings', defaultMessage: 'Settings' })}
+        {title === undefined ? t({ id: 'tabs_bar.settings', defaultMessage: 'Settings' }) : page?.label()}
       </Link>
-      <PageHeader title={page?.label() ?? ''} />
+      <PageHeader title={title ?? page?.label() ?? ''} />
       {!token ? <SignIn /> : <div className="space-y-4">{children(token)}</div>}
     </div>
   )

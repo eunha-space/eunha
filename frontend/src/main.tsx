@@ -39,6 +39,7 @@ import Invites from './pages/Invites.tsx'
 import { SignUpForm, Start } from './pages/Start.tsx'
 import Settings from './pages/Settings.tsx'
 import { SettingsIndex } from '@/components/settings-layout.tsx'
+import { Applications, EditApplication, NewApplication } from './pages/Applications.tsx'
 import ImportExport from './pages/ImportExport.tsx'
 import { TermsOfServiceInterstitial } from './components/terms-of-service-interstitial.tsx'
 import Strikes from './pages/Strikes.tsx'
@@ -183,6 +184,10 @@ const routes = [
   // Mastodon's import and export pages, at its paths.
   { path: '/settings/export', element: <ImportExport /> },
   { path: '/settings/imports', element: <ImportExport /> },
+  // Mastodon's Development page, at its paths.
+  { path: '/settings/applications', element: <Applications /> },
+  { path: '/settings/applications/new', element: <NewApplication /> },
+  { path: '/settings/applications/:id', element: <EditApplication /> },
   { path: '/bookmarks', element: <Saved /> },
   { path: '/favourites', element: <Saved /> },
   { path: '/scheduled', element: <ScheduledStatuses /> },

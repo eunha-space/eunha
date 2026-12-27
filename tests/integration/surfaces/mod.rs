@@ -2,6 +2,7 @@
 
 mod accounts_commands;
 mod ads;
+mod applications;
 mod auth_pages;
 mod counter_semantics;
 mod divergences;

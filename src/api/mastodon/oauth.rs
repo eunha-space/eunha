@@ -159,7 +159,12 @@ fn website_valid(website: &str) -> bool {
 
 /// `Doorkeeper::Application.create!`'s validations, Doorkeeper's then
 /// `ApplicationExtension`'s, as `RecordInvalid` lists them.
-fn application_errors(name: &str, redirect_uri: &str, scopes: &str, website: &str) -> Vec<String> {
+pub(crate) fn application_errors(
+    name: &str,
+    redirect_uri: &str,
+    scopes: &str,
+    website: &str,
+) -> Vec<String> {
     let mut errors = Vec::new();
     if name.trim().is_empty() {
         errors.push("Application name can't be blank".to_owned());
@@ -336,7 +341,7 @@ fn s256_challenge(verifier: &str) -> String {
 const DEFAULT_SCOPES: &str = "read";
 
 /// `Scopes.from_string`: the scopes of a string, each once.
-fn scope_set(scopes: &str) -> std::collections::BTreeSet<&str> {
+pub(crate) fn scope_set(scopes: &str) -> std::collections::BTreeSet<&str> {
     scopes.split_whitespace().collect()
 }
 
@@ -356,7 +361,7 @@ fn scopes_valid(scope_str: &str, app_scopes: Option<&str>) -> bool {
 /// newest unrevoked, unexpired token of the application for the owner with
 /// the same scopes (`matching_token_for`, `include_expired: false`), which
 /// never expires and so is always `reusable?`, or else a new one.
-async fn find_or_create_token(
+pub(crate) async fn find_or_create_token(
     conn: &mut sqlx::PgConnection,
     application_id: i64,
     resource_owner_id: Option<i64>,
@@ -745,7 +750,7 @@ fn scope_is_subset(requested: &str, granted: &str) -> bool {
         .all(|s| granted_set.contains(s))
 }
 
-fn generate_token(len: usize) -> String {
+pub(crate) fn generate_token(len: usize) -> String {
     use rand::Rng;
     let mut rng = rand::rng();
     (0..len)
