@@ -98,7 +98,8 @@ test('let go early the drawer goes back, and has left nothing behind', async ({ 
   await touch.up()
   await expect(drawer(page)).toHaveCount(0)
   expect(await entries(page)).toBe(before)
-  expect(await page.evaluate(() => document.documentElement.dataset.drawerHeld)).toBeUndefined()
+  // Let go of in the frame after the drawer is gone.
+  await expect.poll(() => page.evaluate(() => 'drawerHeld' in document.documentElement.dataset)).toBe(false)
   // The page is still to be used, and the menu button opens the drawer as ever.
   await page.getByRole('banner').getByRole('button').first().click()
   await expect.poll(() => shown(page)).toBe(1)
