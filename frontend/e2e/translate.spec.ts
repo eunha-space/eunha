@@ -141,3 +141,17 @@ test('a reader who may not have a post translated is told who may', async ({ pag
   await expect(page.getByRole('button', { name: 'Learn more' })).toBeVisible()
   await expect(page.getByText('안녕하세요')).toBeVisible()
 })
+
+test('a page opened again offers translations from the first, moving nothing later', async ({ page }) => {
+  await open(page)
+  await page.route('**/api/v1/notifications?**', (r) => r.fulfill({ json: [{
+    id: '1', type: 'mention', created_at: '2026-01-01T00:00:00Z', account: person('2', 'Bob'),
+    status: { ...post('12', 'en', '반갑습니다'), detected_language: 'ko' },
+  }] }))
+  await expect(page.getByRole('button', { name: 'Translate post' })).toHaveCount(1)
+  // The server has yet to say what it translates.
+  await page.route('**/api/v1/instance/translation_languages', () => {})
+  await page.goto('/notifications')
+  const card = page.locator('[data-post]').filter({ hasText: '반갑습니다' })
+  await expect(card.getByRole('button', { name: 'Translate post' })).toBeVisible()
+})

@@ -186,6 +186,10 @@ API still gives as `provider`, as Mastodon's does. A post of only links,
 mentions, hashtags and emoji is not offered one, unless it has a content
 warning or a poll.
 
+What the service translates is asked once a page load, and kept in the browser
+for the next, which so draws posts with the offer rather than putting it in
+once the server answers and moving what is under it.
+
 A profile offers *Translate profile* under the bio in the same way, for the bio
 and the fields together. So does the card shown over a name, which asks for the
 account when it opens to learn the language.

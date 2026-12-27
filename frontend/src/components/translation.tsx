@@ -26,8 +26,42 @@ function languageName(code: string): string {
   }
 }
 
-/** What the server will translate between, asked once and shared by all. */
-let knownLanguages: TranslationLanguages | undefined
+const LANGUAGES_KEY = 'eunha:translation-languages'
+
+function readKnownLanguages(): TranslationLanguages | undefined {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(LANGUAGES_KEY) ?? 'null')
+    return kept && typeof kept === 'object' ? (kept as TranslationLanguages) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** What the server will translate between, asked once a page load and shared by
+ *  all. Kept for the next load, which draws posts with the line that offers a
+ *  translation: put in once the server answers, it moves what is under it. */
+let knownLanguages = readKnownLanguages()
+
+function keepLanguages(languages: TranslationLanguages) {
+  // Only what a reader here can be offered: the whole list is long.
+  const kept = Object.fromEntries(
+    Object.entries(languages)
+      .map(([from, to]) => [from, to.filter((code) => code in SCRIPTS)] as const)
+      .filter(([, to]) => to.length > 0),
+  )
+  knownLanguages = kept
+  try {
+    localStorage.setItem(LANGUAGES_KEY, JSON.stringify(kept))
+  } catch {
+    // The next load asks before it offers.
+  }
+  return kept
+}
+
+let asking: Promise<TranslationLanguages> | undefined
+const askLanguages = () =>
+  (asking ??= getTranslationLanguages().then((l) => (l ? keepLanguages(l) : (knownLanguages ?? NONE))))
+
 const NONE: TranslationLanguages = {}
 
 export function useTranslationLanguages(enabled: boolean): TranslationLanguages {
@@ -35,8 +69,7 @@ export function useTranslationLanguages(enabled: boolean): TranslationLanguages 
   useEffect(() => {
     if (!enabled) return
     let live = true
-    getTranslationLanguages().then((l) => {
-      knownLanguages = l
+    void askLanguages().then((l) => {
       if (live) setLanguages(l)
     })
     return () => {

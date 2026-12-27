@@ -566,12 +566,12 @@ export interface StatusTranslation {
  */
 export type TranslationLanguages = Record<string, string[]>
 
-let translationLanguages: Promise<TranslationLanguages> | null = null
+let translationLanguages: Promise<TranslationLanguages | null> | null = null
 
 // Asked once per page load, as Mastodon's web client asks once at start-up,
 // and only when `configuration.translation.enabled` says there is anything
-// to ask about.
-export function getTranslationLanguages(): Promise<TranslationLanguages> {
+// to ask about. `null` when the server did not answer.
+export function getTranslationLanguages(): Promise<TranslationLanguages | null> {
   translationLanguages ??= (async () => {
     try {
       const instance = await getInstance()
@@ -579,9 +579,9 @@ export function getTranslationLanguages(): Promise<TranslationLanguages> {
       const res = await fetch(
         `${window.location.origin}/api/v1/instance/translation_languages`,
       )
-      return res.ok ? ((await res.json()) as TranslationLanguages) : {}
+      return res.ok ? ((await res.json()) as TranslationLanguages) : null
     } catch {
-      return {}
+      return null
     }
   })()
   return translationLanguages
