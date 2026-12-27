@@ -272,6 +272,8 @@
   "eunha.admin.ads.max_impressions": "Times shown in all",
   "eunha.admin.ads.max_impressions_hint": "The ad stops once it has been shown this many times.",
   "eunha.admin.ads.new": "New ad",
+  "eunha.admin.ads.no_daily_limit": "No daily limit",
+  "eunha.admin.ads.no_daily_limit_hint": "It stays up all day, taking turns with any other sidebar ads. While it is up, it counts as shown about every five minutes.",
   "eunha.admin.ads.no_limit": "No limit",
   "eunha.admin.ads.no_roles": "This server has no roles yet.",
   "eunha.admin.ads.ongoing": "Ongoing",

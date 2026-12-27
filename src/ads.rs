@@ -132,7 +132,8 @@ pub struct Ad {
     pub signed_out: bool,
     pub starts_at: Option<DateTime<Utc>>,
     pub ends_at: Option<DateTime<Utc>>,
-    pub daily_per_member: i32,
+    /// None for no limit, which only a sidebar ad may have.
+    pub daily_per_member: Option<i32>,
     pub max_impressions: Option<i64>,
     pub paused: bool,
     pub created_at: DateTime<Utc>,
@@ -223,7 +224,8 @@ pub struct Entity {
     pub text: String,
     pub link: Link,
     pub image: Option<Image>,
-    pub daily_per_member: i32,
+    /// None for no limit.
+    pub daily_per_member: Option<i32>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -459,7 +461,8 @@ pub struct Fields {
     pub signed_out: bool,
     pub starts_at: Option<DateTime<Utc>>,
     pub ends_at: Option<DateTime<Utc>>,
-    pub daily_per_member: i32,
+    /// None for no limit, which only a sidebar ad may have.
+    pub daily_per_member: Option<i32>,
     pub max_impressions: Option<i64>,
     pub paused: bool,
 }
@@ -538,7 +541,12 @@ impl Fields {
                 errors.push(("ends_at", "must be after the start".into()));
             }
         }
-        if !(1..=20).contains(&self.daily_per_member) {
+        // Without a limit, a timeline ad would come up again and again between
+        // posts; a sidebar ad only stays where it is.
+        if !self
+            .daily_per_member
+            .map_or(self.placement == SIDEBAR, |n| (1..=20).contains(&n))
+        {
             errors.push(("daily_per_member", "must be between 1 and 20".into()));
         }
         if self.max_impressions.is_some_and(|n| n < 1) {
@@ -733,7 +741,7 @@ mod tests {
             signed_out: false,
             starts_at: None,
             ends_at: None,
-            daily_per_member: 2,
+            daily_per_member: Some(2),
             max_impressions: None,
             paused: false,
         }
@@ -769,6 +777,17 @@ mod tests {
     }
 
     #[test]
+    fn only_a_sidebar_ad_may_have_no_daily_limit() {
+        let mut f = fields();
+        f.daily_per_member = None;
+        assert_eq!(f.errors()[0].0, "daily_per_member");
+        f.placement = SIDEBAR.into();
+        assert!(f.errors().is_empty());
+        f.daily_per_member = Some(0);
+        assert_eq!(f.errors()[0].0, "daily_per_member");
+    }
+
+    #[test]
     fn an_end_before_the_start_is_refused() {
         let mut f = fields();
         f.starts_at = Some(Utc::now());
@@ -795,7 +814,7 @@ mod tests {
             signed_out: false,
             starts_at: Some(now + chrono::Duration::days(1)),
             ends_at: None,
-            daily_per_member: 2,
+            daily_per_member: Some(2),
             max_impressions: Some(10),
             paused: false,
             created_at: now,

@@ -57,10 +57,14 @@ An ad of either kind is shown only:
  -  while it is not paused, and until it has been shown as many times in all
     as it was set to be.
 
-Each browser shows an ad at most so many times a day, two by default; this is
-counted in the browser, not on the server. Going back to a timeline brings back
-the ads it had, where they were, and does not count them again. Members of the
-roles the Ads page names see no ads at all.
+Each browser shows an ad at most so many times a day, from 1 to 20 and two by
+default; this is counted in the browser, not on the server. A sidebar ad may
+have no daily limit instead, as a new one does unless it is given one: it stays
+up all day, taking turns with the other sidebar ads. It still counts as shown
+once every five minutes or so of browsing, so a limit on the times it is shown
+in all is used up sooner. Going back to a timeline brings back the ads it had,
+where they were, and does not count them again. Members of the roles the Ads
+page names see no ads at all.
 
 Ads are chosen by the placement, the timeline, the interface language and
 whether the reader is signed in, never by what the reader reads, likes or
@@ -106,5 +110,7 @@ API
     `GET`, `PUT /api/eunha/v1/admin/ads/settings`. These take
     `manage_settings`, and `admin:read` or `admin:write`. An ad's `placement`
     is `timeline` or `sidebar`, and its `timelines` are for a timeline ad
-    alone. The settings are `timeline_enabled`, `timeline_first_after`,
-    `timeline_every`, `sidebar_enabled` and `exempt_role_ids`.
+    alone. Its `daily_per_member` is 1 to 20, or for a sidebar ad empty for no
+    limit, which is answered as `null`. The settings are `timeline_enabled`,
+    `timeline_first_after`, `timeline_every`, `sidebar_enabled` and
+    `exempt_role_ids`.

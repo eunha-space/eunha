@@ -195,6 +195,59 @@ async fn test_sidebar_ads_are_apart_from_timeline_ads() {
     assert!(ids(&beside).is_empty());
 }
 
+/// A sidebar ad has no daily limit unless it is given one; a timeline ad
+/// always has one, and gets it back when it moves from the sidebar.
+#[tokio::test]
+async fn test_only_a_sidebar_ad_goes_without_a_daily_limit() {
+    let ctx = TestContext::new("ads-daily-limit").await;
+    make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    assert_eq!(create(&ctx, coffee()).await["daily_per_member"], 2);
+    let mut body = coffee();
+    body["daily_per_member"] = json!("");
+    let response = ctx
+        .api
+        .post_json("/api/eunha/v1/admin/ads", Some(&ctx.alice_token), &body)
+        .await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    body.as_object_mut().unwrap().remove("daily_per_member");
+    body["placement"] = json!("sidebar");
+    let ad = create(&ctx, body).await;
+    assert_eq!(ad["daily_per_member"], Value::Null);
+    let path = format!("/api/eunha/v1/admin/ads/{}", ad["id"].as_str().unwrap());
+    ctx.api
+        .put_json(
+            "/api/eunha/v1/admin/ads/settings",
+            Some(&ctx.alice_token),
+            &json!({"sidebar_enabled": true}),
+        )
+        .await;
+    let beside = placement(&ctx, "placement=sidebar", Some(&ctx.bob_token)).await;
+    assert_eq!(beside["ads"][0]["daily_per_member"], Value::Null);
+    assert!(beside["ads"][0]
+        .as_object()
+        .unwrap()
+        .contains_key("daily_per_member"));
+
+    for (change, expected) in [
+        (json!({"daily_per_member": 5}), json!(5)),
+        (json!({"text": "30% off"}), json!(5)),
+        (json!({"daily_per_member": ""}), Value::Null),
+        (
+            json!({"placement": "timeline", "timelines": ["home"]}),
+            json!(2),
+        ),
+    ] {
+        let response = ctx
+            .api
+            .put_json(&path, Some(&ctx.alice_token), &change)
+            .await;
+        assert_eq!(response.status(), StatusCode::OK, "{change}");
+        let ad: Value = response.json().await.unwrap();
+        assert_eq!(ad["daily_per_member"], expected, "{change}");
+    }
+}
+
 /// Only daily totals are kept; an ad stops once it has been shown as many
 /// times as it was meant to be, and a member's hide holds until they undo it.
 #[tokio::test]

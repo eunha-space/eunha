@@ -19,8 +19,8 @@ export interface Ad {
   text: string
   link: { url: string; title: string; description: string }
   image: { url: string; blurhash: string | null; description: string } | null
-  /** Times one browser shows it a day. */
-  daily_per_member: number
+  /** Times one browser shows it a day; null for no limit, as only a sidebar ad may have. */
+  daily_per_member: number | null
 }
 
 /** A timeline's ads, and where they go between its posts. */
@@ -130,7 +130,8 @@ export interface AdParams {
   /** ISO times; empty for none. */
   starts_at: string
   ends_at: string
-  daily_per_member: number
+  /** Empty for no limit, as only a sidebar ad may have. */
+  daily_per_member: number | ''
   /** Empty for no limit. */
   max_impressions: string
 }

@@ -118,7 +118,7 @@ function place(placement: TimelineAdsAnswer, token: string | null): TimelineAds 
   const left = new Map(
     placement.ads
       .filter((ad) => !hidden.includes(ad.id))
-      .map((ad) => [ad.id, Math.max(0, ad.daily_per_member - (shown[ad.id] ?? 0))]),
+      .map((ad) => [ad.id, Math.max(0, (ad.daily_per_member ?? 1) - (shown[ad.id] ?? 0))]),
   )
   const queue: PlacedAd[] = []
   for (let round = 0; ; round++) {
@@ -179,7 +179,7 @@ async function pickSidebarAd(token: string | null): Promise<PlacedAd | null> {
   const hidden = token ? [] : hiddenHere()
   // The one this browser showed least today, so that they take turns.
   const [ad] = ads
-    .filter((ad) => !hidden.includes(ad.id) && times(ad) < ad.daily_per_member)
+    .filter((ad) => !hidden.includes(ad.id) && (ad.daily_per_member === null || times(ad) < ad.daily_per_member))
     .sort((a, b) => times(a) - times(b))
   return ad ? { ad, counted: false, hidden: false } : null
 }

@@ -135,3 +135,63 @@ test('a sidebar ad shows in the right sidebar, is counted once, and can be hidde
   await expect.poll(() => hidden).toBe(0)
   expect(counted).toBe(1)
 })
+
+// An ad without a daily limit is there however often it was shown today.
+test('a sidebar ad without a daily limit is not used up', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signedIn(page)
+  await page.addInitScript(() => {
+    const now = new Date()
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+    localStorage.setItem('eunha:ads:shown', JSON.stringify({ day, counts: { 8: 50, 9: 2 } }))
+  })
+  const ad = (id: string, advertiser: string, daily: number | null) => ({
+    id, advertiser, domain: 'example.com', text: '',
+    link: { url: 'https://example.com/', title: 'Look', description: '' }, image: null, daily_per_member: daily,
+  })
+  await page.route((url) => url.pathname === '/api/eunha/v1/ads', (r) =>
+    r.fulfill({ json: { ads: [ad('9', 'Used Up', 2), ad('8', 'Always There', null)] } }))
+  await page.route('**/api/eunha/v1/ads/*/impressions', (r) => r.fulfill({ status: 204 }))
+  await page.goto('/')
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+  await expect(sidebar.getByRole('article', { name: 'Ad: Always There' })).toBeVisible()
+  await expect(sidebar.getByRole('article', { name: 'Ad: Used Up' })).toHaveCount(0)
+})
+
+// A new ad moved to the sidebar has no daily limit until one is asked for.
+test('the ad form gives a new sidebar ad no daily limit', async ({ page }) => {
+  await signedIn(page)
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({ json: {
+      id: '1', username: 'alice', acct: 'alice', display_name: 'Alice', note: '', url: '', avatar: '', avatar_static: '',
+      header: '', header_static: '', emojis: [], fields: [], followers_count: 0, following_count: 0, statuses_count: 0,
+      created_at: '2026-01-01T00:00:00Z', source: { privacy: 'public' }, role: { id: '3', name: 'Owner', permissions: '1' },
+    } }))
+  const sent: { placement: string; daily_per_member: unknown }[] = []
+  await page.route((url) => url.pathname === '/api/eunha/v1/admin/ads', (r) => {
+    if (r.request().method() !== 'POST') return r.fulfill({ status: 500, json: {} })
+    sent.push(r.request().postDataJSON())
+    // Refused, so that the form stays for the next try.
+    return r.fulfill({ status: 422, json: { error: 'no' } })
+  })
+  await page.goto('/admin/ads/new')
+  await page.getByLabel('Advertiser', { exact: true }).fill('Hanbit Coffee')
+  await page.getByLabel('Link', { exact: true }).fill('https://hanbitcoffee.kr/beans')
+  await page.getByLabel('Link title').fill('Browse beans')
+  const save = page.getByRole('button', { name: 'Create ad' })
+  const noLimit = page.getByRole('checkbox', { name: 'No daily limit' })
+  await expect(noLimit).toHaveCount(0)
+  await save.click()
+  await expect.poll(() => sent.at(-1)).toMatchObject({ placement: 'timeline', daily_per_member: 2 })
+
+  await page.getByRole('radio', { name: 'Sidebar' }).click()
+  await expect(noLimit).toBeChecked()
+  await save.click()
+  await expect.poll(() => sent.at(-1)).toMatchObject({ placement: 'sidebar', daily_per_member: '' })
+
+  await noLimit.click()
+  await page.getByLabel('Times one person sees it a day').fill('6')
+  await save.click()
+  await expect.poll(() => sent.at(-1)).toMatchObject({ placement: 'sidebar', daily_per_member: 6 })
+})

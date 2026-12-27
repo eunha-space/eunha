@@ -442,8 +442,9 @@ pub struct AdForm {
     starts_at: Option<String>,
     #[serde(default, deserialize_with = "rails::opt_string")]
     ends_at: Option<String>,
-    #[serde(default, deserialize_with = "rails::opt_i32")]
-    daily_per_member: Option<i32>,
+    /// Empty for no limit, which only a sidebar ad may have.
+    #[serde(default, deserialize_with = "rails::opt_string")]
+    daily_per_member: Option<String>,
     /// Empty for no limit.
     #[serde(default, deserialize_with = "rails::opt_string")]
     max_impressions: Option<String>,
@@ -504,6 +505,22 @@ impl AdForm {
             .placement
             .or_else(|| base.map(|b| b.placement.clone()))
             .unwrap_or_else(|| ads::TIMELINE.into());
+        let daily_per_member = match self.daily_per_member.as_deref().map(str::trim) {
+            // Unless told otherwise, a new sidebar ad has no limit, and an ad
+            // without one gets the usual limit when it moves to a timeline.
+            None => base
+                .and_then(|b| b.daily_per_member)
+                .or((placement != ads::SIDEBAR).then_some(2)),
+            Some("") => None,
+            Some(n) => match n.parse::<i32>() {
+                Ok(n) => Some(n),
+                Err(_) => {
+                    errors.push(("daily_per_member", "is not a number".into()));
+                    // One error is enough.
+                    Some(1)
+                }
+            },
+        };
         let timelines = if placement == ads::SIDEBAR {
             vec![]
         } else {
@@ -545,10 +562,7 @@ impl AdForm {
             } else {
                 base.and_then(|b| b.ends_at)
             },
-            daily_per_member: self
-                .daily_per_member
-                .or(base.map(|b| b.daily_per_member))
-                .unwrap_or(2),
+            daily_per_member,
             max_impressions,
             paused: self.paused.or(base.map(|b| b.paused)).unwrap_or(false),
         };

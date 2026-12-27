@@ -82,6 +82,8 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
   const token = getToken() ?? ''
   const navigate = useNavigate()
   const [params, setParams] = useState<AdParams>(() => initialParams(initial))
+  // Only for a sidebar ad, which starts without a limit unless it had one.
+  const [noDailyLimit, setNoDailyLimit] = useState(initial ? initial.daily_per_member === null : true)
   const [file, setFile] = useState<File | null>(null)
   const [dropImage, setDropImage] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -98,6 +100,7 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
   }, [fileUrl])
 
   const inSidebar = params.placement === 'sidebar'
+  const unlimited = inSidebar && noDailyLimit
   const preview: Ad = {
     id: initial?.id ?? 'preview',
     advertiser: params.advertiser || t({ id: 'eunha.admin.ads.advertiser_placeholder', defaultMessage: 'Advertiser' }),
@@ -109,7 +112,7 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
       : initial?.image && !dropImage
         ? { ...initial.image, description: params.image_description }
         : null,
-    daily_per_member: params.daily_per_member,
+    daily_per_member: unlimited ? null : Number(params.daily_per_member),
   }
 
   const submit = async (e: FormEvent) => {
@@ -119,6 +122,7 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
       ...params,
       starts_at: fromDateInput(params.starts_at),
       ends_at: fromDateInput(params.ends_at),
+      daily_per_member: unlimited ? '' : params.daily_per_member,
     }
     try {
       let saved = initial ? await updateAd(token, initial.id, body) : await createAd(token, body)
@@ -267,7 +271,30 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="ad-daily">{t({ id: 'eunha.admin.ads.daily_per_member', defaultMessage: 'Times one person sees it a day' })}</Label>
-              <Input id="ad-daily" type="number" min={1} max={20} value={params.daily_per_member} onChange={(e) => set('daily_per_member', Number(e.target.value))} />
+              <Input
+                id="ad-daily"
+                type="number"
+                min={1}
+                max={20}
+                disabled={unlimited}
+                placeholder={t({ id: 'eunha.admin.ads.no_limit', defaultMessage: 'No limit' })}
+                value={unlimited ? '' : params.daily_per_member}
+                onChange={(e) => set('daily_per_member', Number(e.target.value))}
+              />
+              {inSidebar && (
+                <>
+                  <Label className="text-sm font-normal">
+                    <Checkbox checked={noDailyLimit} onCheckedChange={(on) => setNoDailyLimit(on === true)} />
+                    {t({ id: 'eunha.admin.ads.no_daily_limit', defaultMessage: 'No daily limit' })}
+                  </Label>
+                  <p className="text-muted-foreground text-xs">
+                    {t({
+                      id: 'eunha.admin.ads.no_daily_limit_hint',
+                      defaultMessage: 'It stays up all day, taking turns with any other sidebar ads. While it is up, it counts as shown about every five minutes.',
+                    })}
+                  </p>
+                </>
+              )}
             </div>
             <div className="space-y-1">
               <Label htmlFor="ad-max">{t({ id: 'eunha.admin.ads.max_impressions', defaultMessage: 'Times shown in all' })}</Label>
