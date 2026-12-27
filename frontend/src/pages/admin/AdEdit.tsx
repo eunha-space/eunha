@@ -245,7 +245,7 @@ function AdForm({ initial }: { initial: AdminAd | null }) {
               <p className="text-muted-foreground text-xs">
                 {t({
                   id: 'eunha.admin.ads.in_timelines_hint',
-                  defaultMessage: 'On phones and in narrow windows, between posts, at most twice a day for each person. It shows even while timeline ads are off.',
+                  defaultMessage: 'On phones and in narrow windows, between posts, until the reader hides it or it reaches its daily limit. It shows even while timeline ads are off.',
                 })}
               </p>
             </div>

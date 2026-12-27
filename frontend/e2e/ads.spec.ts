@@ -109,7 +109,14 @@ test('a sidebar ad goes between posts only where there is no sidebar', async ({ 
         ? []
         : Array.from({ length: 4 }, (_, i) => post(String(100 - i), `post number ${i + 1}.`)),
     }))
-  const sidebarAd = { ...ad, placement: 'sidebar' }
+  // However often it was shown today: it has no daily limit.
+  await page.addInitScript(() => {
+    const now = new Date()
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+    localStorage.setItem('eunha:ads:shown', JSON.stringify({ day, counts: { 7: 50 } }))
+  })
+  const sidebarAd = { ...ad, placement: 'sidebar', daily_per_member: null }
   await page.route((url) => url.pathname === '/api/eunha/v1/ads', (r) => {
     const query = new URL(r.request().url()).searchParams
     const given = query.get('placement') === 'sidebar' || query.get('sidebar') === 'false'

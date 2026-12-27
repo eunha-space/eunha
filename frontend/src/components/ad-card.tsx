@@ -114,13 +114,21 @@ interface TimelineAds {
 // or not at all, having been shown.
 const placed = kept<{ ads: TimelineAds | null }>(30)
 
+/** How many times a timeline may show the ad before it is loaded again. A
+ *  sidebar ad standing in keeps one place there, as in the sidebar, until it is
+ *  hidden or reaches its daily limit, if it has one. */
+function timesLeft(ad: Ad, shown: number): number {
+  const left = ad.daily_per_member === null ? 1 : Math.max(0, ad.daily_per_member - shown)
+  return ad.placement === 'sidebar' ? Math.min(1, left) : left
+}
+
 function place(placement: TimelineAdsAnswer, token: string | null): TimelineAds | null {
   if (placement.ads.length === 0) return null
   const shown = shownToday()
   const left = new Map(
     placement.ads
       .filter((ad) => token || !isHiddenHere(ad))
-      .map((ad) => [ad.id, Math.max(0, (ad.daily_per_member ?? 1) - (shown[ad.id] ?? 0))]),
+      .map((ad) => [ad.id, timesLeft(ad, shown[ad.id] ?? 0)]),
   )
   const queue: PlacedAd[] = []
   for (let round = 0; ; round++) {

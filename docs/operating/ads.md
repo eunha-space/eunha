@@ -58,10 +58,12 @@ browser has shown least that day takes its place. Phones, windows narrower than
 sidebar, so they show no sidebar ads, unless an ad is set to **Also show in
 timelines where there's no sidebar**. That one then goes between posts there, in
 every timeline (in the advanced layout, home alone), drawn as a timeline ad and
-in the same places, taking turns with the timeline ads. It is shown there at
-most twice a day in each browser, or fewer if its own limit is lower. It goes by
-the sidebar ads' switch, so it shows even while timeline ads are off, and it is
-counted as the one ad it is.
+in the same places, taking turns with the timeline ads. Each time a timeline is
+loaded it has one place there, until the reader hides it or it reaches its
+daily limit, if it has one, which counts the sidebar and the timelines
+together. Each of those counts as shown once. It goes by the sidebar ads'
+switch, so it shows even while timeline ads are off, and it is counted as the
+one ad it is.
 
 An ad of either kind is shown only:
 

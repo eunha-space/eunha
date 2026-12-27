@@ -146,7 +146,7 @@
   "eunha.admin.ads.image_description": "사진 설명",
   "eunha.admin.ads.image_hint": "링크 미리보기처럼 1.91:1(1200×628)로 자릅니다.",
   "eunha.admin.ads.in_timelines": "사이드바가 없는 곳에서는 타임라인에도 보이기",
-  "eunha.admin.ads.in_timelines_hint": "휴대폰과 좁은 창에서 게시물 사이에, 한 사람에게 하루 최대 두 번 보입니다. 타임라인 광고가 꺼져 있어도 보입니다.",
+  "eunha.admin.ads.in_timelines_hint": "휴대폰과 좁은 창에서 게시물 사이에, 읽는 사람이 숨기거나 하루 한도에 이를 때까지 보입니다. 타임라인 광고가 꺼져 있어도 보입니다.",
   "eunha.admin.ads.label_note": "광고 표시는 항상 맨 앞에, 읽는 사람의 언어로 보이며 끌 수 없습니다.",
   "eunha.admin.ads.language": "인터페이스 언어",
   "eunha.admin.ads.last_30_days": "최근 30일 합계",

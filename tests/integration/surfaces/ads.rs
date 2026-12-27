@@ -297,7 +297,7 @@ async fn test_an_ad_can_be_made_one_nobody_can_hide() {
 }
 
 /// A sidebar ad set to go in timelines does so only where there is no
-/// sidebar, by the sidebar ads' switch, and at most twice a day there.
+/// sidebar, by the sidebar ads' switch, with no limit but its own.
 #[tokio::test]
 async fn test_a_sidebar_ad_stands_in_timelines_without_a_sidebar() {
     let ctx = TestContext::new("ads-in-timelines").await;
@@ -326,14 +326,14 @@ async fn test_a_sidebar_ad_stands_in_timelines_without_a_sidebar() {
     let narrow = placement(&ctx, phone, Some(&ctx.bob_token)).await;
     assert_eq!(ids(&narrow), vec![id.clone()]);
     assert_eq!(narrow["ads"][0]["placement"], "sidebar");
-    assert_eq!(narrow["ads"][0]["daily_per_member"], 2);
+    assert_eq!(narrow["ads"][0]["daily_per_member"], Value::Null);
     let wide = placement(&ctx, "timeline=public", Some(&ctx.bob_token)).await;
     assert!(ids(&wide).is_empty());
     let beside = placement(&ctx, "placement=sidebar", Some(&ctx.bob_token)).await;
     assert_eq!(ids(&beside), vec![id.clone()]);
     assert_eq!(beside["ads"][0]["daily_per_member"], Value::Null);
 
-    // Its own limit holds when it is lower.
+    // Its own limit holds there too.
     put(path.clone(), json!({"daily_per_member": 1})).await;
     let narrow = placement(&ctx, phone, Some(&ctx.bob_token)).await;
     assert_eq!(narrow["ads"][0]["daily_per_member"], 1);

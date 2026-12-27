@@ -52,10 +52,6 @@ pub mod setting {
     pub const EXEMPT_ROLE_IDS: &str = "ads_exempt_role_ids";
 }
 
-/// Times a day one browser shows a sidebar ad in timelines, at most: it may
-/// have no limit in the sidebar, but would come up again and again there.
-pub const IN_TIMELINES_DAILY: i32 = 2;
-
 pub const DEFAULT_FIRST_AFTER: i64 = 5;
 pub const DEFAULT_EVERY: i64 = 15;
 /// Bounds on the two: an ad after every post, or before the first, would
@@ -279,7 +275,7 @@ pub enum Place<'a> {
 /// hide of an ad that can no longer be hidden does not count.
 ///
 /// A timeline with no sidebar beside it also gets the sidebar ads set to go
-/// there, by the sidebar ads' switch, at most [`IN_TIMELINES_DAILY`] a day.
+/// there, by the sidebar ads' switch.
 pub async fn for_reader(
     state: &AppState,
     reader: &Reader,
@@ -317,7 +313,7 @@ pub async fn for_reader(
     let language = language
         .map(|l| l.split(['-', '_']).next().unwrap_or(l).to_ascii_lowercase())
         .filter(|l| !l.is_empty());
-    let mut ads = sqlx::query_as::<_, Ad>(sqlx::AssertSqlSafe(format!(
+    let ads = sqlx::query_as::<_, Ad>(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM eunha.ads a
          WHERE NOT a.paused
            AND (($4 AND a.placement = '{TIMELINE}' AND $1 = ANY (a.timelines))
@@ -340,14 +336,6 @@ pub async fn for_reader(
     .bind(sidebar_ads)
     .fetch_all(&state.db)
     .await?;
-    if timeline.is_some() {
-        for ad in ads.iter_mut().filter(|ad| ad.placement == SIDEBAR) {
-            ad.daily_per_member = Some(
-                ad.daily_per_member
-                    .map_or(IN_TIMELINES_DAILY, |n| n.min(IN_TIMELINES_DAILY)),
-            );
-        }
-    }
     Ok((settings, ads))
 }
 
