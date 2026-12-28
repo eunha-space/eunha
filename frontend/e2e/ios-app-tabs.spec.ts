@@ -63,6 +63,8 @@ async function scrollDown(page: Page) {
   await expect(page.getByText('post 100.')).toBeVisible()
   await page.getByText('post 88.').scrollIntoViewIfNeeded()
   await expect.poll(() => scrollY(page)).toBeGreaterThan(300)
+  // The page hears of it a frame later, and until then has not left the top.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   return scrollY(page)
 }
 const isBackAt = (page: Page, offset: number) =>
