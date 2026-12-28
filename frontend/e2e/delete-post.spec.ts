@@ -179,3 +179,47 @@ test('no one else is offered to moderate a post', async ({ page }) => {
   await expect(page.getByRole('menuitem', { name: 'Delete as moderator' })).toHaveCount(0)
   await expect(page.getByRole('menuitem', { name: 'Mark as sensitive for everyone' })).toHaveCount(0)
 })
+
+const MANAGE_USERS = 1 << 10
+
+test('a moderator kicks a member out from a post, and undoes it', async ({ page }) => {
+  const { asked, post } = await setUpModerator(page, MANAGE_USERS)
+  await page.getByRole('group', { name: 'Moderation' }).getByRole('menuitem', { name: 'Kick out of this server' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Kick @bob out of this server?' })
+  await dialog.getByRole('button', { name: 'Kick out' }).click()
+  await expect(post).toHaveCount(0)
+  await expect(page.getByText('the other post')).toBeVisible()
+  expect(asked).toEqual([['accounts/2/action', { type: 'suspend', send_email_notification: false }]])
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(post).toBeVisible()
+  expect(asked[1][0]).toBe('accounts/2/unsuspend')
+})
+
+test('kicking a member out from their post’s own page leaves it', async ({ page }) => {
+  const { post } = await setUpModerator(page, MANAGE_USERS)
+  await page.route('**/api/v1/statuses/7/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
+  await page.route('**/api/v1/statuses/7', (r) => r.fulfill({ json: offending }))
+  await page.goto('/@bob/7')
+  await post.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Kick out of this server' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Kick out' }).click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByText('the other post')).toBeVisible()
+  await expect(post).toHaveCount(0)
+})
+
+test('a refused kick leaves the member’s posts', async ({ page }) => {
+  const { post } = await setUpModerator(page, MANAGE_USERS)
+  await page.route('**/api/v1/admin/accounts/2/action', (r) =>
+    r.fulfill({ status: 403, json: { error: 'This action is not allowed' } }))
+  await page.getByRole('menuitem', { name: 'Kick out of this server' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Kick out' }).click()
+  await expect(page.getByText('This action is not allowed')).toBeVisible()
+  await expect(post).toHaveCount(1)
+})
+
+test('only a role that manages users is offered to kick a member out', async ({ page }) => {
+  await setUpModerator(page, MANAGE_REPORTS)
+  await expect(page.getByRole('menuitem', { name: 'Delete as moderator' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Kick out of this server' })).toHaveCount(0)
+})

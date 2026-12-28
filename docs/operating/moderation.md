@@ -33,6 +33,15 @@ those who follow it still see its posts, a strike is recorded, and the open
 reports against it are closed. No email is sent. It asks first, and the message
 that follows undoes it, as **Undo limit** in the profile's menu does later.
 
+**Kick out of this server**, in the same menu and for the same role, is there
+when the author is a member of this instance. It *suspends* the account: the
+member can no longer use it, and their profile and posts are hidden from
+everyone. It asks first, and the member is emailed only if **Notify the user by
+email** is ticked. The message that follows undoes it, as lifting the suspension
+from the account's moderation page does within thirty days, before the data is
+erased. An account of another server has no membership here to end; **Limit or
+suspend…** in its profile's menu suspends it.
+
 In these menus, what only a moderator may do comes under a **Moderation**
 heading, apart from what anyone may do for themselves, such as muting or
 blocking the account.
