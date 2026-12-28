@@ -5,11 +5,14 @@ import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { isClearOfEdges, OVERLAY, useSwipe } from '@/hooks/use-swipe.ts'
 import { hostDrawsNavigation, isFirstPage, isPlace } from '@/lib/host.ts'
 import { motionReduced } from '@/lib/motion.ts'
-import { comesByFinger } from '@/lib/page-change.ts'
+import { showPageBefore } from '@/lib/page-before.ts'
+import { comesByFinger, place } from '@/lib/page-change.ts'
 
 // Faster than this, in pixels a millisecond, a finger letting go is a flick.
 const FLICK = 0.3
 const SETTLE = { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+// How far to the side the page before starts, coming in slower than this one goes.
+const BEHIND = 0.3
 // How long the page before may take to come, before this one is put back.
 const PATIENCE = 1000
 
@@ -26,23 +29,28 @@ export const swipeGoesBack = () =>
   // From another timeline or tab it goes to the one before.
   !document.querySelector('.timeline-pager:not([data-first]), .timeline-scroller:not([data-first])')
 
+const underAt = (at: number) => `translateX(${(at / window.innerWidth - 1) * BEHIND * 100}%)`
+
 /** The phone's page under a finger going right, and off to the one before it. */
 export function useBackSwipe(): void {
   const isMobile = useIsMobile()
   const navigate = useNavigate()
   const { key } = useLocation()
-  const held = useRef<{ frame: HTMLElement; at: number } | null>(null)
+  const held = useRef<{ frame: HTMLElement; under: HTMLElement | null; at: number } | null>(null)
   const leaving = useRef(false)
   const timer = useRef(0)
 
   const release = useCallback(() => {
     window.clearTimeout(timer.current)
     leaving.current = false
-    const frame = held.current?.frame
+    const { frame, under } = held.current ?? {}
     held.current = null
     if (!frame) return
+    // Until the page itself is drawn, scrolled to where it was.
+    if (under) requestAnimationFrame(() => requestAnimationFrame(() => under.remove()))
     for (const animation of frame.getAnimations()) animation.cancel()
     frame.style.removeProperty('transform')
+    frame.classList.remove('page-over')
     frame.parentElement?.style.removeProperty('overflow-x')
   }, [])
   // The page before may be drawn in this one's own element.
@@ -55,13 +63,18 @@ export function useBackSwipe(): void {
     const end = go ? window.innerWidth : 0
     const done = () => {
       if (held.current !== it) return
-      if (!go) return release()
+      if (!go) {
+        it.under?.remove()
+        return release()
+      }
       comesByFinger()
       navigate(-1)
       timer.current = window.setTimeout(release, PATIENCE)
     }
     it.frame.style.transform = `translateX(${end}px)`
+    if (it.under) it.under.style.transform = underAt(end)
     if (motionReduced()) return done()
+    it.under?.animate([{ transform: underAt(it.at) }, { transform: underAt(end) }], SETTLE)
     it.frame.animate(
       [{ transform: `translateX(${it.at}px)` }, { transform: `translateX(${end}px)` }],
       SETTLE,
@@ -74,12 +87,14 @@ export function useBackSwipe(): void {
       if (!held.current) {
         const frame = document.querySelector<HTMLElement>('.page-frame')
         if (!frame) return
-        held.current = { frame, at: 0 }
+        held.current = { frame, under: showPageBefore(place(), frame), at: 0 }
+        frame.classList.add('page-over')
         // Out to the side, it does not make the page wider.
         if (frame.parentElement) frame.parentElement.style.overflowX = 'clip'
       }
       held.current.at = Math.max(0, dx)
       held.current.frame.style.transform = `translateX(${held.current.at}px)`
+      if (held.current.under) held.current.under.style.transform = underAt(held.current.at)
     },
     onEnd: (dx, velocity) =>
       settle(velocity > FLICK || (velocity > -FLICK && dx > window.innerWidth / 2)),

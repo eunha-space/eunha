@@ -5,8 +5,9 @@
 // in styles.css under "Page changes"; one that cannot just changes the page.
 import type { createBrowserRouter } from 'react-router-dom'
 
-import { isPlace, isTurningTab } from '@/lib/host.ts'
+import { hostDrawsNavigation, isPlace, isTurningTab } from '@/lib/host.ts'
 import { motionReduced } from '@/lib/motion.ts'
+import { forgetPagesFrom, keepPage } from '@/lib/page-before.ts'
 
 type Router = ReturnType<typeof createBrowserRouter>
 type Draw = Parameters<Router['subscribe']>[0]
@@ -19,7 +20,8 @@ type Kind = 'forward' | 'back' | 'picture'
 const PATIENCE = 500
 const PICTURE = 'profile-picture'
 
-const place = () => (window.history.state as { idx?: number } | null)?.idx ?? 0
+/** Which page of the visit's history this is. */
+export const place = () => (window.history.state as { idx?: number } | null)?.idx ?? 0
 
 // The browser may have drawn this one itself, under a finger from the side. Or
 // an app's tab was turned to (`isTurningTab`), which slides nothing in.
@@ -125,6 +127,9 @@ export function animatePageChanges(router: Router) {
     now?.cut()
 
     const isPhone = window.matchMedia('(max-width: 767px)').matches
+    // For a finger to go back to: only an app leaves that to the page.
+    if (isPhone && hostDrawsNavigation() && at > was) keepPage(was)
+    forgetPagesFrom(Math.max(at, 0))
     let kind = kindOf(before, to, state.historyAction, at > was)
     if (!kind || still || !isPhone || motionReduced() || typeof document.startViewTransition !== 'function') {
       return draw(state, options)

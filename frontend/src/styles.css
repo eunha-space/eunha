@@ -1254,6 +1254,22 @@ html:has(.heading-tabs) {
   margin-bottom: 0;
 }
 
+/* A page under a finger going back, and the one before it, which that uncovers
+   (`useBackSwipe`). */
+.page-over {
+  position: relative;
+  z-index: 1;
+  background: var(--background);
+  box-shadow: 0 0 1.5rem rgb(0 0 0 / 0.2);
+}
+
+.page-before {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 /* Page changes on a phone (`lib/page-change.ts`), which asks for none where
    less motion is wanted. The tab bar and the button over the page stay put. */
 html[data-page-change] .tab-bar {

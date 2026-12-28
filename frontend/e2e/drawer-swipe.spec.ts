@@ -218,14 +218,51 @@ test('a finger going right goes back, wherever a page comes before', async ({ pa
   let touch = await drag(page, 100, 160)
   await touch.rest()
   await touch.up()
-  await expect.poll(() => page.locator('.page-frame').evaluate((el) => el.style.transform)).toBe('')
+  await expect.poll(() => page.locator('.page-frame').first().evaluate((el) => el.style.transform)).toBe('')
   await expect(page).toHaveURL(/\/lists$/)
 
   touch = await drag(page, 100, 330)
   await touch.up()
   await expect(page).toHaveURL(/\/$/)
+  // Its picture goes once it is drawn.
+  await expect(page.locator('.page-before')).toHaveCount(0)
   await expect(page.getByText('post 0.')).toBeInViewport()
   await expect(drawer(page)).toHaveCount(0)
+})
+
+test('the page before is under the finger as it was left', async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => window.scrollTo(0, 700))
+  const seen = page.locator('.page-frame').getByText('post 8.')
+  await expect(seen).toBeInViewport()
+  const was = (await seen.boundingBox())!
+  await go(page, '/lists')
+  await expect(page).toHaveURL(/\/lists$/)
+  await expect(seen).toHaveCount(0)
+  await expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+
+  const before = page.locator('.page-before')
+  let touch = await drag(page, 100, 300)
+  await expect(before.getByText('post 8.')).toBeInViewport()
+  const under = (await before.getByText('post 8.').boundingBox())!
+  expect(Math.abs(under.y - was.y)).toBeLessThan(2)
+  // Coming in from the side, slower than the page over it goes.
+  expect(under.x).toBeLessThan(was.x)
+  await page.screenshot({ path: test.info().outputPath('under.png') })
+  // Put back, it leaves nothing behind.
+  await touch.to(150)
+  await touch.rest()
+  await touch.up()
+  await expect(before).toHaveCount(0)
+  await expect(page).toHaveURL(/\/lists$/)
+
+  touch = await drag(page, 100, 330)
+  await touch.up()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(before).toHaveCount(0)
+  await expect(seen).toBeInViewport()
+  expect(Math.abs((await seen.boundingBox())!.y - was.y)).toBeLessThan(2)
+  await expect(page.locator('.page-over')).toHaveCount(0)
 })
 
 test('from a second tab a finger goes to the first, and then back', async ({ page }) => {
@@ -243,6 +280,8 @@ test('from a second tab a finger goes to the first, and then back', async ({ pag
   await expect(page.locator('.timeline-peek')).toHaveCount(0)
   await (await drag(page, 60, 330)).up()
   await expect(page).toHaveURL(/\/$/)
+  // Its picture goes once it is drawn.
+  await expect(page.locator('.page-before')).toHaveCount(0)
   await expect(page.getByText('post 0.')).toBeInViewport()
 })
 
@@ -303,6 +342,8 @@ for (const width of [700, 813]) {
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('eunha:sidebar', { detail: false })))
     await go(page, '/')
     await expect(page).toHaveURL(/\/$/)
+    // The address changes before the page is drawn, and a finger needs the page.
+    await expect(page.locator(':is(.timeline-pager, .timeline-scroller)[data-first]')).toBeVisible()
     await (await drag(page, 60, 500)).up()
     await expect.poll(() => shown(page)).toBe(1)
   })
