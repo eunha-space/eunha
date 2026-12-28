@@ -201,7 +201,7 @@ function PeopleChips({ on }: { on: 'suggestions' | 'directory' }) {
     )
   return (
     <nav
-      className="frame-bleed -mt-2 mb-2 flex gap-2 border-b px-3 py-2.5"
+      className="frame-bleed mb-2 flex gap-2 border-b px-3 py-2.5"
       aria-label={t({ id: 'explore.suggested_follows', defaultMessage: 'People' })}
     >
       <Link to="/explore/suggestions" aria-current={on === 'suggestions' ? 'page' : undefined} className={chip(on === 'suggestions')}>

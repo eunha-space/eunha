@@ -1234,6 +1234,83 @@ html:has(.heading-tabs) {
   margin-bottom: 0;
 }
 
+/* Page changes on a phone (`lib/page-change.ts`), which asks for none where
+   less motion is wanted. The tab bar and the button over the page stay put. */
+html[data-page-change] .tab-bar {
+  view-transition-name: tab-bar;
+}
+
+html[data-page-change] .compose-fab {
+  view-transition-name: compose-fab;
+}
+
+html[data-page-change]::view-transition-group(*),
+html[data-page-change]::view-transition-image-pair(*),
+html[data-page-change]::view-transition-old(*),
+html[data-page-change]::view-transition-new(*) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* What is on both pages is drawn as it is on the new one: fading from one to
+   the other, Safari lets the page show through it. On one alone, it fades. */
+html[data-page-change]::view-transition-old(profile-picture),
+html[data-page-change]::view-transition-old(tab-bar),
+html[data-page-change]::view-transition-old(compose-fab) {
+  animation: none;
+  opacity: 0;
+}
+
+html[data-page-change]::view-transition-new(profile-picture),
+html[data-page-change]::view-transition-new(tab-bar),
+html[data-page-change]::view-transition-new(compose-fab) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-page-change]::view-transition-old(profile-picture):only-child,
+html[data-page-change]::view-transition-old(tab-bar):only-child,
+html[data-page-change]::view-transition-old(compose-fab):only-child {
+  animation: 280ms ease-out both page-part-gone;
+}
+
+html[data-page-change]::view-transition-new(profile-picture):only-child,
+html[data-page-change]::view-transition-new(tab-bar):only-child,
+html[data-page-change]::view-transition-new(compose-fab):only-child {
+  animation: 280ms ease-out both page-part-gone reverse;
+}
+
+html:is([data-page-change='forward'], [data-page-change='back'])::view-transition-old(root),
+html:is([data-page-change='forward'], [data-page-change='back'])::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
+html[data-page-change='forward']::view-transition-old(root) {
+  animation-name: page-under;
+}
+
+html[data-page-change='forward']::view-transition-new(root) {
+  animation-name: page-over;
+}
+
+html[data-page-change='back']::view-transition-old(root) {
+  z-index: 1;
+  animation-name: page-over;
+  animation-direction: reverse;
+  /* Run backwards, the curve is too. */
+  animation-timing-function: cubic-bezier(0.8, 0, 0.8, 0.2);
+}
+
+html[data-page-change='back']::view-transition-new(root) {
+  animation-name: page-under;
+  animation-direction: reverse;
+  animation-timing-function: cubic-bezier(0.8, 0, 0.8, 0.2);
+}
+
+@keyframes page-part-gone { from { opacity: 1; } to { opacity: 0; } }
+@keyframes page-over { from { transform: translateX(100%); } }
+@keyframes page-under { to { transform: translateX(-25%); } }
+
 /* Small motions (`lib/motion.ts`): each is played by an element added for
    it, when the reader did something or something new arrived, and never when
    a page is first drawn. Only transform and opacity move, so nothing around

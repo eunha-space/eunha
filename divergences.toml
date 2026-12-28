@@ -4141,6 +4141,25 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "web-page-transitions"
+kind = "addition"
+summary = "On a phone, a page slides in over the last, and a profile grows out of the picture tapped"
+mastodon = """
+The web client puts one page in place of another at once."""
+eunha = """
+On a narrow screen, a page opened slides in from the right and going back slides \
+it out again. A profile opened by its picture grows out of that picture, and \
+goes back into it. The pages of the tab bar change without sliding. Where the \
+reader asked for less motion, or the browser has no view transitions, every \
+page does."""
+why = """
+It shows where a page came from and where going back leads, as in a phone's \
+own apps."""
+evidence = "frontend/e2e/page-change.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "empty-feeds-hidden"
 kind = "behaviour"
 summary = "The web client's navigation names each list and followed hashtag, and keeps Lists and Hashtags in Settings"

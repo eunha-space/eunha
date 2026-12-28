@@ -271,11 +271,15 @@ gone back to that way is where it was left, with the posts it had loaded; one
 left at its top loads its newest. Neither a swipe nor a tap on a tab adds to
 the history, so going back leaves the timelines. Explore's tabs (Posts,
 Hashtags, People, Links) do the same. A phone that can gives a light tap as a
-reaction is made, and as a pull goes far enough to reload. A list that has run
-out ends with **End**, one too short to scroll included. A tap on a post
-anywhere but its links, buttons and media opens it, on a phone and on a
-computer, where **Ctrl** or **Command** opens it in a new tab and dragging
-still selects its text.
+reaction is made, and as a pull goes far enough to reload. On a phone, a page
+opened slides in from the right, and going back slides it out again. A profile
+opened by its picture grows out of that picture, and goes back into it. The tab
+bar's own pages change without sliding, and so does every page where less
+motion was asked for or the browser cannot do it. A list that has run out ends
+with **End**, one too short to scroll included. A tap on a post anywhere but
+its links, buttons and media opens it, on a phone and on a computer, where
+**Ctrl** or **Command** opens it in a new tab and dragging still selects its
+text.
 
 **Saved** has two tabs, **Bookmarks** (`/bookmarks`), which it opens on, and
 **Likes** (`/favourites`), the posts the member has bookmarked and those they

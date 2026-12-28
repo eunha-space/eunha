@@ -33,6 +33,7 @@ import { NotificationsStream } from './components/notifications-stream.tsx'
 import { MessagesStream } from './components/messages-stream.tsx'
 import { fetchLater, lazyPage } from '@/lib/lazy-page.ts'
 import { openForHost } from '@/lib/host.ts'
+import { animatePageChanges } from '@/lib/page-change.ts'
 import { HostState } from '@/components/host-state.tsx'
 import './styles.css'
 // After the styles, so the page's ground can be read at once.
@@ -340,6 +341,7 @@ function Root() {
 }
 
 const router = createBrowserRouter([{ element: <Root />, children: routes }])
+animatePageChanges(router)
 openForHost(routes, (path, options) => void router.navigate(path, options))
 fetchLater(occasionalPages)
 

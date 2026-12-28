@@ -1233,6 +1233,8 @@ function ProfilePage() {
               it empty. The avatar's row has room for them at every width. */}
           <div className="mt-4 flex items-center justify-between gap-4">
             <Avatar
+              // A picture tapped to come here grows into it (`page-change.ts`).
+              data-profile-picture
               className="size-16 shrink-0"
               {...avatar.hover}
               // The default picture has nothing more to show.

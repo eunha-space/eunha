@@ -1,4 +1,5 @@
 import { RefreshBar } from '@/components/refresh-bar.tsx'
+import { pageDrawn } from '@/lib/page-change.ts'
 import { loadPage, useRefreshKey } from '@/lib/refresh.ts'
 import { Suspense, useEffect, useLayoutEffect } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
@@ -41,6 +42,7 @@ export function NavigationScroll() {
       if (!restoring) lastPosition = window.scrollY
     }
     restore()
+    pageDrawn()
     if (restoring) observer.observe(document.body)
     const timer = window.setTimeout(stop, 10_000)
     window.addEventListener('scroll', record, { passive: true })

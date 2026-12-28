@@ -5,6 +5,7 @@ import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { isClearOfEdges, OVERLAY, useSwipe } from '@/hooks/use-swipe.ts'
 import { hostDrawsNavigation, isFirstPage, isPlace } from '@/lib/host.ts'
 import { motionReduced } from '@/lib/motion.ts'
+import { comesByFinger } from '@/lib/page-change.ts'
 
 // Faster than this, in pixels a millisecond, a finger letting go is a flick.
 const FLICK = 0.3
@@ -55,6 +56,7 @@ export function useBackSwipe(): void {
     const done = () => {
       if (held.current !== it) return
       if (!go) return release()
+      comesByFinger()
       navigate(-1)
       timer.current = window.setTimeout(release, PATIENCE)
     }
