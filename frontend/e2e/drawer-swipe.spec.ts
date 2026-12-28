@@ -37,8 +37,14 @@ async function open(page: Page, { app = true, path = '/' } = {}) {
 const finger = async (page: Page, x: number, y: number) => {
   const touch = await page.context().newCDPSession(page)
   let at = x
-  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd') =>
-    touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: at, y }] })
+  // Said, not measured: on a busy machine a flick would be a slow drag.
+  let clock = Date.now()
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd') => {
+    clock += 8
+    return touch.send('Input.dispatchTouchEvent', {
+      type, timestamp: clock / 1000, touchPoints: type === 'touchEnd' ? [] : [{ x: at, y }],
+    })
+  }
   await send('touchStart')
   return {
     to: async (next: number) => {
@@ -50,7 +56,10 @@ const finger = async (page: Page, x: number, y: number) => {
     },
     up: () => send('touchEnd'),
     // Long enough at rest that letting go is no flick.
-    rest: () => page.waitForTimeout(150),
+    rest: async () => {
+      clock += 150
+      await page.waitForTimeout(150)
+    },
   }
 }
 
