@@ -45,7 +45,7 @@
 //!
 //! Mastodon: none
 
-use crate::{config, migrate, state::AppState};
+use crate::{capacity::Capacity, config, migrate, state::AppState};
 use anyhow::{Context as _, Result};
 use axum::http::Extensions;
 use axum::{
@@ -247,6 +247,17 @@ struct ProcessSettings {
     delivery_concurrency: usize,
     max_tenants: usize,
     database_connections: Option<u64>,
+    awake_tenants: Option<usize>,
+}
+
+impl ProcessSettings {
+    /// How many instances may be in use at once, when that is limited.
+    fn capacity(&self) -> Option<crate::capacity::Limits> {
+        Some(crate::capacity::Limits {
+            awake: self.awake_tenants?,
+            connections: self.database_connections?,
+        })
+    }
 }
 
 /// What belongs to the process rather than to any one tenant, which every
@@ -302,6 +313,13 @@ fn process_settings(configs: &[TenantConfig]) -> Result<Option<ProcessSettings>>
             first.source,
             tenant.source,
         );
+        anyhow::ensure!(
+            tenant.config.limits.process_awake_tenants == first.config.limits.process_awake_tenants,
+            "{} and {} let different numbers of the process's tenants be in use at once: every \
+             tenant must name the same process_awake_tenants",
+            first.source,
+            tenant.source,
+        );
         for host in instance_hosts(&tenant.config.instance) {
             anyhow::ensure!(
                 !host.is_empty(),
@@ -313,11 +331,21 @@ fn process_settings(configs: &[TenantConfig]) -> Result<Option<ProcessSettings>>
             }
         }
     }
+    let limits = &first.config.limits;
+    if let Some(awake) = limits.process_awake_tenants {
+        anyhow::ensure!(
+            awake > 0 && limits.process_database_connections.is_some(),
+            "{}: process_awake_tenants must be at least 1, and needs \
+             process_database_connections, the connections it divides",
+            first.source,
+        );
+    }
     Ok(Some(ProcessSettings {
         bind_address: first.config.bind_address.clone(),
         delivery_concurrency,
         max_tenants: first.config.limits.max_tenants(),
-        database_connections: first.config.limits.process_database_connections,
+        database_connections: limits.process_database_connections,
+        awake_tenants: limits.process_awake_tenants,
     }))
 }
 
@@ -333,15 +361,21 @@ fn admit(configs: &[TenantConfig], settings: &ProcessSettings) -> Result<()> {
         settings.max_tenants,
     );
     if let Some(budget) = settings.database_connections {
-        let wanted = configs
-            .iter()
-            .map(|tenant| u64::from(tenant.config.database_pool.max_connections))
-            .sum::<u64>();
+        let wanted = crate::capacity::reserved(
+            configs
+                .iter()
+                .map(|tenant| tenant.config.database_pool.max_connections.into()),
+            settings.awake_tenants,
+        );
+        let in_use = settings
+            .awake_tenants
+            .map(|awake| format!(" with {awake} of them in use"))
+            .unwrap_or_default();
         anyhow::ensure!(
             wanted <= budget,
-            "the tenants' database pools may open {wanted} connections between them but the \
-             process is given {budget}: lower their database_pool.max_connections, serve fewer \
-             tenants here, or raise process_database_connections in [limits]",
+            "the tenants' database pools may open {wanted} connections between them{in_use} but \
+             the process is given {budget}: lower their database_pool.max_connections, serve \
+             fewer tenants here, or raise process_database_connections in [limits]",
         );
     }
     Ok(())
@@ -505,6 +539,8 @@ fn fingerprint(config: &config::Config) -> u64 {
     config.limits.registrations = None;
     config.limits.media_uploads = None;
     config.limits.valid_until = None;
+    // The process's, applied by a reload without restarting anything.
+    config.limits.process_awake_tenants = None;
     let mut hasher = std::hash::DefaultHasher::new();
     format!("{config:?}").hash(&mut hasher);
     hasher.finish()
@@ -723,6 +759,8 @@ pub struct Tenants {
     /// held, and readable without it, so that an attempt that has to wait for
     /// a database does not hold up whatever needs `running` meanwhile.
     waiting: Mutex<HashMap<String, Waiting>>,
+    /// Which tenants are in use, and how many may be at once.
+    capacity: Arc<Capacity>,
 }
 
 enum Lookup<'a> {
@@ -751,12 +789,14 @@ pub async fn start(hosts: Hosts, configs: Vec<TenantConfig>) -> Result<Tenants> 
             settings.delivery_concurrency,
         );
     }
+    let capacity = Arc::<Capacity>::default();
+    capacity.set_limits(settings.as_ref().and_then(ProcessSettings::capacity));
     let lone = configs.len() == 1;
     let mut by_host = HashMap::new();
     let mut running = HashMap::new();
     let mut waiting = HashMap::new();
 
-    for (host, tenant, result) in start_all(configs).await {
+    for (host, tenant, result) in start_all(configs, &capacity).await {
         match result {
             Ok(started) => {
                 by_host.insert(
@@ -781,21 +821,37 @@ pub async fn start(hosts: Hosts, configs: Vec<TenantConfig>) -> Result<Tenants> 
         settings: Mutex::new(settings),
         running: tokio::sync::Mutex::new(running),
         waiting: Mutex::new(waiting),
+        capacity,
     })
 }
 
 /// Start these tenants, a few at a time, each with its host, its configuration,
-/// and what came of it.
-async fn start_all(configs: Vec<TenantConfig>) -> Vec<(String, TenantConfig, Result<Running>)> {
+/// and what came of it. A quarter of them at a time begin their background
+/// tasks, each quarter as the connections of the one before close.
+async fn start_all(
+    configs: Vec<TenantConfig>,
+    capacity: &Arc<Capacity>,
+) -> Vec<(String, TenantConfig, Result<Running>)> {
+    let turns = background_turns(configs.len());
     futures::stream::iter(configs)
-        .map(|tenant| async move {
-            let host = normalize_host(&tenant.config.instance.local_domain);
-            let result = start_one(&tenant).await;
-            (host, tenant, result)
+        .map(|tenant| {
+            let turns = turns.clone();
+            async move {
+                let host = normalize_host(&tenant.config.instance.local_domain);
+                let result = start_one(&tenant, capacity, turns).await;
+                (host, tenant, result)
+            }
         })
         .buffered(STARTUP_CONCURRENCY)
         .collect()
         .await
+}
+
+/// How many of `tenants` starting together may begin their background tasks at
+/// once: a quarter, but two at least, and `None` when that is all of them.
+fn background_turns(tenants: usize) -> Option<Arc<Semaphore>> {
+    let turns = tenants.div_ceil(4).max(2);
+    (turns < tenants).then(|| Arc::new(Semaphore::new(turns)))
 }
 
 fn not_started(host: &str, source: &str, error: &anyhow::Error) {
@@ -808,8 +864,12 @@ fn not_started(host: &str, source: &str, error: &anyhow::Error) {
     );
 }
 
-async fn start_one(tenant: &TenantConfig) -> Result<Running> {
-    start_on(tenant, reach(tenant).await?).await
+async fn start_one(
+    tenant: &TenantConfig,
+    capacity: &Arc<Capacity>,
+    turns: Option<Arc<Semaphore>>,
+) -> Result<Running> {
+    start_on(tenant, reach(tenant).await?, capacity, turns).await
 }
 
 /// A pool on a tenant's database, once it answers and has the schema this
@@ -836,7 +896,12 @@ async fn reach(tenant: &TenantConfig) -> Result<sqlx::PgPool> {
 }
 
 /// Bring a tenant up on a database [`reach`] has found ready.
-async fn start_on(tenant: &TenantConfig, db: sqlx::PgPool) -> Result<Running> {
+async fn start_on(
+    tenant: &TenantConfig,
+    db: sqlx::PgPool,
+    capacity: &Arc<Capacity>,
+    turns: Option<Arc<Semaphore>>,
+) -> Result<Running> {
     let TenantConfig { source, config } = tenant;
     // Every signing key is encrypted since Mastodon 5.0: an instance without
     // the secrets could sign nothing it sends, and make no new account.
@@ -847,16 +912,8 @@ async fn start_on(tenant: &TenantConfig, db: sqlx::PgPool) -> Result<Running> {
         .await
         .with_context(|| format!("{source}: starting"))?;
 
-    let tasks = crate::background::spawn(state.clone());
-    if let Some(encryptor) = state.encryptor.clone() {
-        let db = state.db.clone();
-        spawn(
-            async move {
-                crate::encryption_keys::check_and_report(&db, &encryptor).await;
-            }
-            .instrument(self::span(&state.instance.local_domain)),
-        );
-    }
+    capacity.insert(&normalize_host(&state.instance.local_domain), &state);
+    let tasks = crate::background::spawn(state.clone(), turns);
     Ok(Running {
         state,
         fingerprint: fingerprint(config),
@@ -887,7 +944,10 @@ impl Tenants {
                 .process_delivery_concurrency,
             max_tenants: first.config.limits.max_tenants(),
             database_connections: first.config.limits.process_database_connections,
+            awake_tenants: first.config.limits.process_awake_tenants,
         });
+        let capacity = Arc::<Capacity>::default();
+        capacity.set_limits(settings.as_ref().and_then(ProcessSettings::capacity));
         let shared = states.len() > 1;
         let mut by_host = HashMap::new();
         let mut alias_map = HashMap::new();
@@ -907,6 +967,7 @@ impl Tenants {
                 );
                 alias_map.insert(alias, host.clone());
             }
+            capacity.insert(&host, &state);
             running.insert(
                 host,
                 Running {
@@ -923,6 +984,7 @@ impl Tenants {
             settings: Mutex::new(settings),
             running: tokio::sync::Mutex::new(running),
             waiting: Mutex::new(HashMap::new()),
+            capacity,
         })
     }
 
@@ -932,6 +994,11 @@ impl Tenants {
         self.settings()
             .as_ref()
             .map(|settings| settings.bind_address.clone())
+    }
+
+    /// How many tenants are in use.
+    pub fn awake(&self) -> usize {
+        self.capacity.awake()
     }
 
     /// Every tenant that is running, in no particular order.
@@ -972,6 +1039,8 @@ impl Tenants {
             admit(&configs, next)?;
             check_database_servers(&configs).await?;
         }
+        self.capacity
+            .set_limits(next.as_ref().and_then(ProcessSettings::capacity));
         if let Some(next) = next.filter(|_| adopting) {
             crate::federation::delivery::set_process_delivery_concurrency(
                 next.delivery_concurrency,
@@ -1013,7 +1082,10 @@ impl Tenants {
             .stop
             .iter()
             .chain(&plan.restart)
-            .filter_map(|host| running.remove(host))
+            .filter_map(|host| {
+                self.capacity.remove(host);
+                running.remove(host)
+            })
             .collect::<Vec<_>>();
         futures::future::join_all(stopping.into_iter().map(Running::stop)).await;
 
@@ -1031,7 +1103,7 @@ impl Tenants {
                     .contains(&normalize_host(&tenant.config.instance.local_domain))
             })
             .collect();
-        for (host, tenant, result) in start_all(starting).await {
+        for (host, tenant, result) in start_all(starting, &self.capacity).await {
             match result {
                 Ok(started) => {
                     by_host.insert(
@@ -1092,6 +1164,7 @@ impl Tenants {
             .collect::<Vec<_>>()
             .await;
 
+        let turns = background_turns(attempts.len());
         let mut started = Vec::new();
         for (host, tenant, db) in attempts {
             let mut running = self.running.lock().await;
@@ -1102,7 +1175,7 @@ impl Tenants {
                 continue;
             }
             let result = match db {
-                Ok(db) => start_on(&tenant, db).await,
+                Ok(db) => start_on(&tenant, db, &self.capacity, turns.clone()).await,
                 Err(e) => Err(e),
             };
             match result {
@@ -1211,6 +1284,12 @@ impl Tenants {
                     },
                     None => None,
                 };
+                if let Some(state) = tenant.extensions.get::<AppState>() {
+                    if !self.capacity.admit(state, req.uri().path()).await {
+                        crate::telemetry::capacity_rejection(&state.instance.local_domain);
+                        return full();
+                    }
+                }
                 // What tells the shared router which instance this request is
                 // for. Nothing else about a request says.
                 req.extensions_mut().extend(tenant.extensions.clone());
@@ -1240,6 +1319,17 @@ fn busy() -> Response {
         StatusCode::SERVICE_UNAVAILABLE,
         [(header::RETRY_AFTER, "1")],
         "This instance is busy; try again shortly.",
+    )
+        .into_response()
+}
+
+/// A request that would wake a tenant when as many are in use as the process
+/// has database connections for.
+fn full() -> Response {
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        [(header::RETRY_AFTER, "5")],
+        "This server is busy; try again shortly.",
     )
         .into_response()
 }
@@ -1331,6 +1421,7 @@ vapid_public_key = ""
             ),
             running: tokio::sync::Mutex::new(HashMap::new()),
             waiting: Mutex::new(HashMap::new()),
+            capacity: Arc::default(),
         }
     }
 
@@ -1681,6 +1772,53 @@ vapid_public_key = ""
 
         let exact = pair(40);
         admit(&exact, &process_settings(&exact).unwrap().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_limit_on_tenants_in_use_admits_by_what_those_may_open() {
+        let limits = |budget: u64, awake: usize| {
+            format!(
+                "[limits]\nprocess_database_connections = {budget}\n\
+                 process_awake_tenants = {awake}\n[database_pool]\nmax_connections = 20"
+            )
+        };
+        let pair = |a: &str, b: &str| {
+            [
+                tenant("a.toml", "a.example", "127.0.0.1:3000", &[], a),
+                tenant("b.toml", "b.example", "127.0.0.1:3000", &[], b),
+            ]
+        };
+        let error = |configs: &[TenantConfig]| {
+            process_settings(configs)
+                .and_then(|settings| admit(configs, &settings.unwrap()))
+                .err()
+                .map(|e| format!("{e:#}"))
+                .unwrap_or_default()
+        };
+
+        // One each, and 19 more for the one in use.
+        let fits = pair(&limits(21, 1), &limits(21, 1));
+        assert_eq!(error(&fits), "");
+        let over = error(&pair(&limits(20, 1), &limits(20, 1)));
+        assert!(
+            over.contains("21 connections") && over.contains("1 of them in use"),
+            "{over}"
+        );
+        let disagree = error(&pair(&limits(40, 1), &limits(40, 2)));
+        assert!(disagree.contains("process_awake_tenants"), "{disagree}");
+        let alone = "[limits]\nprocess_awake_tenants = 1";
+        let no_budget = error(&pair(alone, alone));
+        assert!(
+            no_budget.contains("process_database_connections"),
+            "{no_budget}"
+        );
+
+        // A reload applies it without restarting the tenants.
+        let changed = pair(&limits(21, 2), &limits(21, 2));
+        assert_eq!(
+            fingerprint(&fits[0].config),
+            fingerprint(&changed[0].config)
+        );
     }
 
     #[test]

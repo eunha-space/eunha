@@ -15,6 +15,7 @@ pub mod auto_close_registrations;
 pub mod background;
 pub mod browser_detection;
 pub mod caches;
+pub mod capacity;
 pub mod collection_item_cleanup;
 pub mod config;
 pub mod conversation;

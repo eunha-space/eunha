@@ -82,6 +82,10 @@ pub async fn start(
         "Requests awaiting response headers; not streaming connections."
     );
     metrics::describe_gauge!(
+        "eunha_awake_tenants",
+        "Tenants in use, which process_awake_tenants limits."
+    );
+    metrics::describe_gauge!(
         "eunha_database_pool_connections",
         "Open application pool connections, including idle connections."
     );
@@ -96,6 +100,7 @@ pub async fn start(
             interval.tick().await;
             let states = tenants.states().await;
             metrics::gauge!("eunha_serving_tenants").set(states.len() as f64);
+            metrics::gauge!("eunha_awake_tenants").set(tenants.awake() as f64);
             for state in states {
                 let tenant = state.instance.local_domain.to_owned();
                 // An idle tenant must export a real zero, including when its

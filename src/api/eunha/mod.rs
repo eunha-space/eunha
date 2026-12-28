@@ -28,9 +28,12 @@ pub mod terms_of_service;
 pub mod two_factor;
 pub mod web_app;
 
+/// Where a control plane asks whether an instance answers ([`health`]).
+pub const HEALTH_PATH: &str = "/api/eunha/v1/health";
+
 pub fn router() -> Router {
     Router::new()
-        .route("/api/eunha/v1/health", get(health::health))
+        .route(HEALTH_PATH, get(health::health))
         .route("/api/eunha/v1/instance", get(instance::show))
         .route(
             "/api/eunha/v1/invite",

@@ -26,8 +26,19 @@ pub const STOP_GRACE: Duration = Duration::from_secs(20);
 /// Spawns all of an instance's background tasks, each in the tenant's span so
 /// that what they log names the instance, and returns them so that stopping the
 /// instance can wait for them.
-pub fn spawn(state: AppState) -> Vec<JoinHandle<()>> {
+///
+/// Given `turns`, they begin once the instance gets one, so that a process
+/// starting many does not have all of them open their pools at once, or as soon
+/// as it is in use ([`take_turn`]). Without, they begin at once.
+pub fn spawn(
+    state: AppState,
+    turns: Option<std::sync::Arc<tokio::sync::Semaphore>>,
+) -> Vec<JoinHandle<()>> {
     let _tenant = crate::tenants::span(&state.instance.local_domain).entered();
+    match turns {
+        Some(turns) => drop(crate::tenants::spawn(take_turn(state.clone(), turns))),
+        None => state.queues.begin.cancel(),
+    }
     // The schedules. A self-destructing instance runs its own alone, as
     // Mastodon replaces `Sidekiq.schedule` with `SelfDestructScheduler`.
     let mut tasks = if crate::self_destruct::enabled(&state.instance) {
@@ -48,11 +59,19 @@ pub fn spawn(state: AppState) -> Vec<JoinHandle<()>> {
     } else {
         schedules(&state)
     };
-    tasks.push(until_stopped(
+    // Listening from the start, so that no wake-up is lost while the loops it
+    // is for wait to begin.
+    tasks.push(until_stopped_at_once(
         &state,
         "wake-up relay",
         relay_wakes(state.clone()),
     ));
+    if let Some(encryptor) = state.encryptor.clone() {
+        let db = state.db.clone();
+        tasks.push(until_stopped(&state, "encryption key check", async move {
+            crate::encryption_keys::check_and_report(&db, &encryptor).await;
+        }));
+    }
     tasks.push(until_stopped(
         &state,
         "media queue",
@@ -107,11 +126,13 @@ pub fn spawn(state: AppState) -> Vec<JoinHandle<()>> {
 fn schedules(state: &AppState) -> Vec<JoinHandle<()>> {
     use crate::scheduled_tasks::{self as tasks, run};
     let mut handles = vec![
-        until_stopped(
-            state,
-            "scheduled statuses",
-            run_scheduled_statuses(state.clone()),
-        ),
+        until_stopped_at_once(state, "scheduled statuses", {
+            let state = state.clone();
+            async move {
+                begun_or_scheduled_status_due(&state).await;
+                run_scheduled_statuses(state).await;
+            }
+        }),
         until_stopped(
             state,
             "suspended account cleanup",
@@ -292,14 +313,105 @@ fn schedules(state: &AppState) -> Vec<JoinHandle<()>> {
     handles
 }
 
-/// Spawn `work`, one of the loops above, which returns by itself once the
-/// instance is stopped and it has finished the pass it was in — or is dropped,
-/// if that takes longer than [`STOP_GRACE`].
+/// How long an instance waits at most for its connections to close, before its
+/// turn to begin its background tasks and before it gives that up.
+const TURN: Duration = Duration::from_secs(60);
+
+/// Let the instance's background tasks begin once the connection it was started
+/// with has closed and it gets one of `turns`, and keep the turn until the
+/// connections they opened have closed too. An instance that is in use needs
+/// no turn, and gives back the one it has.
+async fn take_turn(state: AppState, turns: std::sync::Arc<tokio::sync::Semaphore>) {
+    until_unconnected(&state).await;
+    let turn = if state.queues.asleep() {
+        tokio::select! {
+            turn = turns.acquire() => turn.ok(),
+            () = state.queues.until_in_use(&state.stop, Duration::MAX) => None,
+        }
+    } else {
+        None
+    };
+    state.queues.begin.cancel();
+    if turn.is_some() {
+        // Give them the time to connect first.
+        state
+            .queues
+            .until_in_use(&state.stop, Duration::from_secs(5))
+            .await;
+        until_unconnected(&state).await;
+    }
+}
+
+/// Wait until the instance has no database connection open, for a minute at
+/// most, or is in use or stopped.
+async fn until_unconnected(state: &AppState) {
+    let until = tokio::time::Instant::now() + TURN;
+    while state.db.size() > 0
+        && state.queues.asleep()
+        && !state.stop.is_cancelled()
+        && tokio::time::Instant::now() < until
+    {
+        state
+            .queues
+            .until_in_use(&state.stop, Duration::from_secs(1))
+            .await;
+    }
+}
+
+/// Wait until the instance's background tasks may begin, or a scheduled post
+/// falls due: a member chose its time, so it does not wait for a turn.
+async fn begun_or_scheduled_status_due(state: &AppState) {
+    while !state.queues.begin.is_cancelled() {
+        let due = match next_scheduled_status_due(state).await {
+            Ok(Some(due)) => Duration::try_from_secs_f64(due.max(0.0)).unwrap_or(Duration::MAX),
+            Ok(None) => Duration::MAX,
+            // The loop says what is wrong.
+            Err(_) => return,
+        };
+        tokio::select! {
+            () = state.stop.cancelled() => return,
+            () = state.queues.begin.cancelled() => return,
+            () = tokio::time::sleep(due) => return,
+            // One may have been scheduled, but this is also raised when the
+            // relay connects: look again, once the connection is back in the
+            // pool to look with.
+            () = state.queues.scheduled_statuses.notified() => {
+                rest(&state.stop, Duration::from_millis(250)).await;
+            }
+        }
+    }
+}
+
+/// [`until_stopped_at_once`], once the instance's background tasks may begin
+/// ([`take_turn`]).
 fn until_stopped(
     state: &AppState,
     task: &'static str,
     work: impl Future<Output = ()> + Send + 'static,
 ) -> JoinHandle<()> {
+    let queues = state.queues.clone();
+    let stop = state.stop.clone();
+    // On the heap before it is wrapped any further: these are large, and an
+    // unoptimised build copies each onto the stack at every layer.
+    let work = Box::pin(work);
+    until_stopped_at_once(state, task, async move {
+        tokio::select! {
+            () = stop.cancelled() => return,
+            () = queues.begin.cancelled() => {}
+        }
+        work.await;
+    })
+}
+
+/// Spawn `work`, one of the loops above, which returns by itself once the
+/// instance is stopped and it has finished the pass it was in — or is dropped,
+/// if that takes longer than [`STOP_GRACE`].
+fn until_stopped_at_once(
+    state: &AppState,
+    task: &'static str,
+    work: impl Future<Output = ()> + Send + 'static,
+) -> JoinHandle<()> {
+    let work = Box::pin(work);
     let stop = state.stop.clone();
     crate::tenants::spawn(async move {
         tokio::select! {
@@ -361,6 +473,11 @@ pub struct QueueWakes {
     pub account_deletions: tokio::sync::Notify,
     /// When the instance was last in use; see [`QueueWakes::asleep`].
     in_use: InUse,
+    /// Cancelled once the instance's background tasks may begin
+    /// ([`take_turn`]).
+    begin: CancellationToken,
+    /// The process that counts whether the instance is in use, when one does.
+    capacity: std::sync::OnceLock<std::sync::Weak<crate::capacity::Capacity>>,
     /// Tells these wake-ups from those of the instance's other processes on
     /// [`WAKE_CHANNEL`], picked at random when first needed.
     sender: std::sync::OnceLock<u64>,
@@ -449,6 +566,15 @@ pub async fn wakes_published(limit: Duration) {
 }
 
 impl QueueWakes {
+    /// Have `capacity` say when the instance's timed tasks may run.
+    pub(crate) fn count_in(&self, capacity: &std::sync::Arc<crate::capacity::Capacity>) {
+        let _ = self.capacity.set(std::sync::Arc::downgrade(capacity));
+    }
+
+    pub(crate) fn capacity(&self) -> Option<std::sync::Arc<crate::capacity::Capacity>> {
+        self.capacity.get()?.upgrade()
+    }
+
     pub(crate) fn sender(&self) -> u64 {
         *self.sender.get_or_init(rand::random)
     }

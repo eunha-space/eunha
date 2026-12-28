@@ -101,9 +101,38 @@ is started:
     would fail whichever instance happened to ask last. It sees only its own
     process, so processes sharing a server divide it between them with
     `process_database_connections` in `[limits]`.
+ -  **Fewer connections for instances nobody uses**, with
+    `process_awake_tenants` in `[limits]`: how many instances may be in use at
+    once ([when one is](./jobs.md)). The process then counts one connection of
+    `process_database_connections` for each instance, and the rest of the pool
+    for only that many, the largest first: 60 instances with pools of two and
+    20 in use count 80, not 120. Without it every pool counts whole. A reload
+    changes it without restarting anything.
 
-Every instance in a directory must name the same value for both, and a lone
+Every instance in a directory must name the same value for each, and a lone
 instance is held to them too.
+
+Once `process_awake_tenants` instances are in use, another wakes only if its
+whole pool fits in `process_database_connections` beside the connections every
+pool has open, which it usually does. If not, a request to it waits up to two
+seconds for room and is then answered 503 with `Retry-After`, a delivery to its
+inbox is answered 503 at once, since its server tries again, and its timed
+tasks wait. Health checks are always answered, and an instance already in use
+is never held back. Give the limit room: a federated instance is in use most of
+the time. It is not a hard limit, since instances can wake together and one that
+is not in use may still open its pool for a moment, so leave the database
+server some connections beyond the budget. Pools that connect to PostgreSQL
+directly must still fit it whole; behind a pooler, `pooled_client_slots` is what
+they must fit.
+
+When a process starts three instances or more, each connects once to check its
+schema, and their background tasks begin after that connection has closed, a
+quarter of the instances at a time, each quarter once the connections of the
+one before have closed or after a minute. A release therefore does not open
+every pool at once. Requests are served from the start, an instance somebody
+uses begins its tasks at once, and a scheduled post goes out when it is due.
+What else was queued before the start can wait a few minutes on an instance
+nobody is using.
 
 Everything an instance does is logged inside a `tenant{domain=…}` span — its
 requests, its streaming connections, its background queues and every task any
@@ -455,6 +484,8 @@ The initial metrics are:
     HTTP request. These are observations, not unique activities or a durable
     billing ledger.
  -  `eunha_serving_tenants`, the number of tenants currently running.
+ -  `eunha_awake_tenants`, how many of them are in use, which
+    `process_awake_tenants` limits.
  -  `eunha_errors_total`, errors and warnings an operator has to act on, by
     `tenant`, `level` and `kind`; see [Error reporting](./error-reporting.md).
 

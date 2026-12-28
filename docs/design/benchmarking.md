@@ -669,6 +669,28 @@ trials, and the abandoned. (Since 2026-12-27 a request read without signing in,
 a `Delete` and another process's wake-up no longer count as use either; see
 *jobs.md*.)
 
+
+2026-12-28: what a start opens
+------------------------------
+
+Twenty instances with empty databases and pools of two, in one process behind
+PgBouncer with eunha.space's settings, started on the same Mac and asked only
+for their health. PostgreSQL backends, every two seconds:
+
+|        | First 30 s | Most after that | Most |
+| ------ | ---------: | --------------: | ---: |
+| Before |         40 |               4 |   40 |
+| After  |         20 |              21 |   21 |
+
+Every instance filled its pool before its background tasks had begun, so
+taking turns at those changed nothing by itself. sqlx tests a connection before
+it goes back to its pool, so a query right after another finds the pool empty
+and opens a second connection. The migration check, the first look at scheduled
+posts and the encryption key check were such queries, and so was a health check,
+which looked up IP blocks first. The migration check now holds one connection,
+the key check waits its turn, and a health check is one query. After that the
+instances take turns, as *instances.md* describes.
+
 Spikes
 ======
 

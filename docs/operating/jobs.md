@@ -242,6 +242,9 @@ of mostly idle tenants that is most of what a tenant costs:
     pick up their schedule again, within a minute, when it is next used. What
     a visitor sees of trends on such an instance can be a day old.
 
+In a process of many instances, these begin a few instances at a time, and can
+wait for database connections; see [Several instances](./instances.md).
+
 An instance nobody uses therefore touches its database once a day for each of
 its daily tasks and for these, and otherwise not at all.
 

@@ -395,6 +395,14 @@ pub struct LimitsConfig {
     /// process must all name the same value.
     #[serde(default)]
     pub process_database_connections: Option<u64>,
+    /// Instances that may be in use at once in this process, which lets each
+    /// reserve one connection of `process_database_connections` rather than
+    /// its whole pool ([`crate::capacity`]). Past it, what would wake another
+    /// waits for room. Needs `process_database_connections`. Unset, every
+    /// instance reserves its whole pool. Instances sharing a process must all
+    /// name the same value.
+    #[serde(default)]
+    pub process_awake_tenants: Option<usize>,
     /// Whether Mastodon's rate limits apply to this instance: the
     /// `Rack::Attack` throttles and the `RateLimiter` families. Unset, they
     /// do, as they always do in Mastodon.

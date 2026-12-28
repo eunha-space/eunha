@@ -203,8 +203,13 @@ async fn no_access(state: &AppState, ip: IpAddr) -> bool {
 }
 
 /// Rack::Attack's `deny from blocklist`: an address under a `no_access` block
-/// gets a plain 403 for everything.
+/// gets a plain 403 for everything — but Eunha's own health check, which says
+/// nothing to hide. Looking the blocks up first made each check two queries in
+/// a row, and so two connections, on instances nobody uses.
 pub async fn deny_blocked(req: Request, next: Next) -> Response {
+    if req.uri().path() == crate::api::eunha::HEALTH_PATH {
+        return next.run(req).await;
+    }
     let ip = req.extensions().get::<ClientIp>().and_then(|c| c.0);
     let state = req.extensions().get::<AppState>().cloned();
     if let (Some(ip), Some(state)) = (ip, state) {

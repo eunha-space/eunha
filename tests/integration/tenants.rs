@@ -497,6 +497,49 @@ async fn test_a_process_refuses_pools_its_database_server_cannot_hold() {
     );
 }
 
+/// With as many tenants in use as the process allows and no room for another's
+/// pool, what would wake one is refused, and the one in use serves on. Health
+/// checks are answered all the same.
+#[tokio::test]
+async fn test_a_full_process_refuses_to_wake_another_tenant() {
+    let a = TestContext::new("tenant-awake").await;
+    let b = TestContext::new("tenant-asleep").await;
+    let limited = |ctx: &TestContext| {
+        let mut state = ctx.state.clone();
+        let mut config = (*state.config).clone();
+        config.limits.process_awake_tenants = Some(1);
+        config.limits.process_database_connections = Some(1);
+        state.config = Arc::new(config);
+        state
+    };
+    // The contexts signed people in, which leaves neither asleep.
+    let (awake, mut asleep) = (limited(&a), limited(&b));
+    awake.queues.mark_in_use();
+    asleep.queues = Arc::default();
+    let base_url = serve(vec![awake, asleep.clone()]).await;
+    let to_a = ApiClient::new(&base_url, &a.domain);
+    let to_b = ApiClient::new(&base_url, &b.domain);
+
+    let instance = "/api/v2/instance";
+    assert_eq!(to_a.get(instance, None).await.status(), StatusCode::OK);
+    let health = to_b.get("/api/eunha/v1/health", None).await;
+    assert_eq!(health.status(), StatusCode::OK);
+
+    let refused = to_b.get(instance, None).await;
+    assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(refused.headers().contains_key("retry-after"));
+    let started = std::time::Instant::now();
+    let delivery = to_b.post_json("/inbox", None, &json!({})).await;
+    assert_eq!(delivery.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "a delivery is refused at once, for its server to try again"
+    );
+
+    asleep.queues.mark_in_use();
+    assert_eq!(to_b.get(instance, None).await.status(), StatusCode::OK);
+}
+
 /// A tenant's configuration as a tenants directory would hold it.
 fn tenant_config(ctx: &TestContext) -> eunha::tenants::TenantConfig {
     eunha::tenants::TenantConfig {

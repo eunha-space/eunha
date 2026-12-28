@@ -70,6 +70,10 @@ impl std::fmt::Display for Pending {
 /// the newer schema is generally still readable by the older code, and refusing
 /// to start would turn a rollback into an outage.
 pub async fn pending(db: &PgPool) -> Result<Option<Pending>> {
+    // Both on one connection. A connection is tested before it goes back to
+    // its pool, so a query right after another finds the pool empty and opens
+    // a second: for every instance at once, when a process starts many.
+    let mut conn = db.acquire().await.context("connecting")?;
     // No ledger at all means nothing has ever been applied.
     let ledger_exists: bool = sqlx::query_scalar(
         "SELECT EXISTS (
@@ -78,7 +82,7 @@ pub async fn pending(db: &PgPool) -> Result<Option<Pending>> {
            WHERE c.relname = '_sqlx_migrations' AND n.nspname = 'eunha'
          )",
     )
-    .fetch_one(db)
+    .fetch_one(&mut *conn)
     .await
     .context("looking for the migration ledger")?;
 
@@ -90,7 +94,7 @@ pub async fn pending(db: &PgPool) -> Result<Option<Pending>> {
 
     let applied: std::collections::HashSet<i64> =
         sqlx::query_scalar("SELECT version FROM eunha._sqlx_migrations WHERE success")
-            .fetch_all(db)
+            .fetch_all(&mut *conn)
             .await
             .context("reading the migration ledger")?
             .into_iter()

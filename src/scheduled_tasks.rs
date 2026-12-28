@@ -638,6 +638,10 @@ async fn run_every<F, Fut>(
                 continue;
             }
         }
+        crate::capacity::timed_task_turn(state).await;
+        if state.stop.is_cancelled() {
+            break;
+        }
         if let Err(error) = attempt(&state.db, name, Slot::Every(every), work(state.clone())).await
         {
             tracing::error!(task = name, %error, "could not take a scheduled task's lease");
@@ -685,6 +689,10 @@ where
         {
             wake = cron.next(now);
             continue;
+        }
+        crate::capacity::timed_task_turn(state).await;
+        if state.stop.is_cancelled() {
+            break;
         }
         last_run = Some(std::time::Instant::now());
         let slot = cron.previous(now);
