@@ -230,6 +230,37 @@ test('a finger going right goes back, wherever a page comes before', async ({ pa
   await expect(drawer(page)).toHaveCount(0)
 })
 
+test('the page a finger brought back does not slide in once more', async ({ page }) => {
+  await open(page)
+  await go(page, '/lists')
+  await expect(page).toHaveURL(/\/lists$/)
+  await expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+  await page.evaluate(() => {
+    const slides: (string | undefined)[] = []
+    Object.assign(window, { slides })
+    const start = document.startViewTransition.bind(document)
+    document.startViewTransition = ((update: () => Promise<void>) => {
+      slides.push(document.documentElement.dataset.pageChange)
+      return start(update)
+    }) as typeof document.startViewTransition
+  })
+  const slides = () => page.evaluate(() => (window as unknown as { slides: string[] }).slides)
+
+  await (await drag(page, 100, 330)).up()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.locator('.page-before')).toHaveCount(0)
+  await expect(page.getByText('post 0.')).toBeInViewport()
+  expect(await slides()).toEqual([])
+
+  // Back without a finger slides as ever.
+  await go(page, '/lists')
+  await expect(page).toHaveURL(/\/lists$/)
+  await expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+  await page.goBack()
+  await expect(page.getByText('post 0.')).toBeInViewport()
+  await expect.poll(slides).toEqual(['forward', 'back'])
+})
+
 test('the page before is under the finger as it was left', async ({ page }) => {
   await open(page)
   await page.evaluate(() => window.scrollTo(0, 700))

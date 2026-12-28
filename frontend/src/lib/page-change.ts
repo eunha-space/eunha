@@ -26,13 +26,17 @@ export const place = () => (window.history.state as { idx?: number } | null)?.id
 // The browser may have drawn this one itself, under a finger from the side. Or
 // an app's tab was turned to (`isTurningTab`), which slides nothing in.
 let drawnAlready = false
+// Or this page did, under a finger (`useBackSwipe`): said before the browser
+// goes back, whose `popstate` knows nothing of it.
+let byFinger = false
 window.addEventListener('popstate', (event) => {
-  drawnAlready = event.hasUAVisualTransition === true || isTurningTab()
+  drawnAlready = byFinger || event.hasUAVisualTransition === true || isTurningTab()
+  byFinger = false
 })
 
-/** The page that comes next is where it should be: a finger brought it. */
+/** The page gone back to next is where it should be: a finger brought it. */
 export const comesByFinger = () => {
-  drawnAlready = true
+  byFinger = true
 }
 
 let tap: { target: Element; x: number; y: number; at: number } | null = null
