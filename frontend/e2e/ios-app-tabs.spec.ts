@@ -1,0 +1,177 @@
+import { devices, expect, test, type Page } from '@playwright/test'
+
+// The tabs of an app that draws the navigation (docs/operating/app-web-views.md):
+// each keeps its pages, and where they were scrolled to, while another is open.
+
+const { viewport, userAgent, hasTouch, isMobile, deviceScaleFactor } = devices['iPhone 13']
+test.use({ viewport, userAgent, hasTouch, isMobile, deviceScaleFactor })
+
+const person = (id: string, acct: string) => ({
+  id, username: acct, acct, display_name: acct, note: '', url: `https://example.invalid/@${acct}`,
+  uri: `https://example.invalid/users/${acct}`, avatar: '', avatar_static: '', header: '', header_static: '',
+  followers_count: 0, following_count: 9, statuses_count: 0, created_at: '2026-01-01T00:00:00.000Z',
+  last_status_at: null, emojis: [], fields: [], locked: false, bot: false, group: false,
+})
+const post = (id: number) => ({
+  id: String(id), uri: `https://example.invalid/s/${id}`, url: `https://example.invalid/@bob/${id}`,
+  created_at: '2026-01-01T00:00:00.000Z', account: person('2', 'bob'), content: `<p>post ${id}.</p>`,
+  visibility: 'public', sensitive: false, spoiler_text: '', media_attachments: [], mentions: [], tags: [], emojis: [],
+  reblogs_count: 0, favourites_count: 0, replies_count: 0, reblog: null, poll: null, card: null, language: 'en',
+  in_reply_to_id: null, in_reply_to_account_id: null, edited_at: null,
+})
+
+async function start(page: Page, path = '/') {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+    window.eunhaHost = { drawsNavigation: true }
+    // The kinds of page change drawn (lib/page-change.ts).
+    const kinds: string[] = []
+    Object.assign(window, { kinds })
+    new MutationObserver(() => {
+      const kind = document.documentElement.dataset.pageChange
+      if (kind) kinds.push(kind)
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-page-change'] })
+  })
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) =>
+    r.fulfill({ json: { ...person('1', 'alice'), source: { privacy: 'public' } } }))
+  await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/notifications**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+  await page.route('**/api/v1/conversations**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/timelines/home**', (r) => {
+    const from = Number(new URL(r.request().url()).searchParams.get('max_id') ?? 101)
+    return r.fulfill({ json: Array.from({ length: 20 }, (_, i) => post(from - 1 - i)) })
+  })
+  await page.route(/\/api\/v1\/statuses\/\d+$/, (r) => r.fulfill({ json: post(Number(r.request().url().split('/').at(-1))) }))
+  await page.route('**/api/v1/statuses/*/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
+  await page.goto(path)
+}
+const open = (page: Page, ...paths: string[]) =>
+  page.evaluate((all) => {
+    for (const path of all) {
+      window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail: location.origin + path }))
+    }
+  }, paths)
+const scrollY = (page: Page) => page.evaluate(() => window.scrollY)
+const before = (page: Page) => page.evaluate(() => (history.state as { idx: number }).idx)
+const kinds = (page: Page) => page.evaluate(() => (window as unknown as { kinds: string[] }).kinds)
+const settled = (page: Page) => expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+
+/** Down the home timeline, to a post well below the first screen. */
+async function scrollDown(page: Page) {
+  await expect(page.getByText('post 100.')).toBeVisible()
+  await page.getByText('post 88.').scrollIntoViewIfNeeded()
+  await expect.poll(() => scrollY(page)).toBeGreaterThan(300)
+  return scrollY(page)
+}
+const isBackAt = (page: Page, offset: number) =>
+  expect.poll(async () => Math.abs((await scrollY(page)) - offset)).toBeLessThan(3)
+
+test('a tab is where it was left', async ({ page }) => {
+  await start(page)
+  const offset = await scrollDown(page)
+  await open(page, '/notifications')
+  await expect(page).toHaveURL('/notifications')
+  await open(page, '/')
+  await expect(page).toHaveURL('/')
+  await expect(page.getByText('post 88.')).toBeInViewport()
+  await isBackAt(page, offset)
+  expect(await before(page)).toBe(0)
+})
+
+test('a page opened from a tab is there again, over the tab as it was', async ({ page }) => {
+  await start(page)
+  const offset = await scrollDown(page)
+  await page.getByText('post 88.').click()
+  await expect(page).toHaveURL('/@bob/88')
+  await settled(page)
+  const drawn = await kinds(page)
+
+  await open(page, '/messages')
+  await expect(page).toHaveURL('/messages')
+  expect(await before(page)).toBe(0)
+  await open(page, '/')
+  await expect(page).toHaveURL('/@bob/88')
+  await expect(page.getByText('post 88.').first()).toBeVisible()
+  // From one tab to another nothing slides.
+  expect(await kinds(page)).toEqual(drawn)
+
+  await page.goBack()
+  await expect(page).toHaveURL('/')
+  await isBackAt(page, offset)
+  // The other tab is under neither.
+  expect(await before(page)).toBe(0)
+})
+
+test('the tab open goes back to its own page, and then to its top', async ({ page }) => {
+  await start(page)
+  const offset = await scrollDown(page)
+  await page.getByText('post 88.').click()
+  await expect(page).toHaveURL('/@bob/88')
+  await open(page, '/@bob/70')
+  await expect(page).toHaveURL('/@bob/70')
+  await settled(page)
+
+  await open(page, '/')
+  await expect(page).toHaveURL('/')
+  await isBackAt(page, offset)
+  expect(await before(page)).toBe(0)
+  await settled(page)
+  if (await page.evaluate(() => 'startViewTransition' in document)) expect((await kinds(page)).at(-1)).toBe('back')
+
+  await open(page, '/')
+  await expect.poll(() => scrollY(page)).toBe(0)
+})
+
+test('from a post opened first, as from a notification, home comes as if under it', async ({ page }) => {
+  await start(page, '/@bob/88')
+  await expect(page.getByText('post 88.').first()).toBeVisible()
+  await open(page, '/')
+  await expect(page).toHaveURL('/')
+  await expect(page.getByText('post 100.')).toBeVisible()
+  expect(await before(page)).toBe(0)
+  await settled(page)
+  if (await page.evaluate(() => 'startViewTransition' in document)) expect(await kinds(page)).toContain('back')
+})
+
+test('a tab a link led to is the one it leads into', async ({ page }) => {
+  await start(page)
+  await scrollDown(page)
+  await page.getByText('post 88.').click()
+  await expect(page).toHaveURL('/@bob/88')
+  await page.evaluate(() => {
+    const link = document.querySelector<HTMLAnchorElement>('a[href="/notifications"]')
+    if (link) link.click()
+    else window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail: '/notifications/mentions' }))
+  })
+  await expect(page).toHaveURL(/\/notifications/)
+  await open(page, '/')
+  await expect(page).toHaveURL('/@bob/88')
+  await open(page, '/notifications')
+  await expect(page).toHaveURL(/\/notifications/)
+})
+
+test('tabs turned to in a hurry each keep their place', async ({ page }) => {
+  await start(page)
+  await scrollDown(page)
+  await page.getByText('post 88.').click()
+  await expect(page).toHaveURL('/@bob/88')
+  await settled(page)
+  await open(page, '/messages', '/notifications')
+  await expect(page).toHaveURL('/notifications')
+  expect(await before(page)).toBe(0)
+  await open(page, '/messages', '/')
+  await expect(page).toHaveURL('/@bob/88')
+  expect(await before(page)).toBe(1)
+})
+
+test('left at its top, a tab shows what is new', async ({ page }) => {
+  await start(page)
+  await expect(page.getByText('post 100.')).toBeVisible()
+  await open(page, '/notifications')
+  await expect(page).toHaveURL('/notifications')
+  await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({ json: [post(101)] }))
+  await open(page, '/')
+  await expect(page.getByText('post 101.')).toBeVisible()
+})

@@ -5,7 +5,7 @@
 // in styles.css under "Page changes"; one that cannot just changes the page.
 import type { createBrowserRouter } from 'react-router-dom'
 
-import { isPlace } from '@/lib/host.ts'
+import { isPlace, isTurningTab } from '@/lib/host.ts'
 import { motionReduced } from '@/lib/motion.ts'
 
 type Router = ReturnType<typeof createBrowserRouter>
@@ -21,10 +21,11 @@ const PICTURE = 'profile-picture'
 
 const place = () => (window.history.state as { idx?: number } | null)?.idx ?? 0
 
-// The browser may have drawn this one itself, under a finger from the side.
+// The browser may have drawn this one itself, under a finger from the side. Or
+// an app's tab was turned to (`isTurningTab`), which slides nothing in.
 let drawnAlready = false
 window.addEventListener('popstate', (event) => {
-  drawnAlready = event.hasUAVisualTransition === true
+  drawnAlready = event.hasUAVisualTransition === true || isTurningTab()
 })
 
 /** The page that comes next is where it should be: a finger brought it. */

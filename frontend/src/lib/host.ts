@@ -11,11 +11,12 @@
 // And `eunhaHost.onState` is what the web client tells the app
 // (host-state.tsx), and `eunhaHost.onHaptic` asks it for a tap under the
 // finger (haptics.ts).
-import { matchRoutes, type RouteObject } from 'react-router-dom'
+import { matchRoutes, type createBrowserRouter, type RouteObject } from 'react-router-dom'
 
 import { getToken } from '../auth.ts'
 import { closeOverlays, isOverlayEntry } from '@/hooks/use-back-dismiss.ts'
 import { refreshPage } from '@/lib/refresh.ts'
+import { positionOf } from '@/lib/resume.ts'
 
 /** What an app that draws the navigation has to know of the page to draw it. */
 export type HostState = {
@@ -76,6 +77,116 @@ const pagesBefore = () => (window.history.state as { idx?: number } | null)?.idx
 /** Nothing in the web client comes before this page. */
 export const isFirstPage = () => pagesBefore() === 0
 
+/** Which of the app's tabs the page at `pathname` is in; null for one that is
+    anywhere's, such as a post, which is in the tab it was opened from. */
+function tabOf(pathname: string): string | null {
+  const first = pathname.split('/')[1]
+  if (first === '' || first === 'local' || first === 'public') return '/'
+  if (first === 'explore' || first === 'search') return '/explore'
+  return first === 'notifications' || first === 'messages' ? `/${first}` : null
+}
+/** A tab's own page, rather than one opened from it. */
+const isTabPage = (pathname: string) =>
+  isPlace(pathname) || /^\/(explore\/[^/]+|notifications\/(mentions|moderation))$/.test(pathname)
+
+type Navigate = (path: string, options?: { replace: boolean }) => void
+
+// The history's entries, by their numbers: the page of each and the state it
+// has there, by which it is brought back as it was left (lib/resume.ts).
+type Entry = { url: string; state: { key?: string; idx?: number } }
+const entries: (Entry | undefined)[] = []
+// Each tab's, as they were when it was turned from.
+const tabs = new Map<string, Entry[]>()
+
+/** Notes the page just gone to. */
+function note() {
+  const at = pagesBefore()
+  const { pathname, search, hash } = window.location
+  // An overlay's entry over the page is not the page's.
+  const { eunhaOverlay: _, ...state } = (window.history.state ?? {}) as { key?: string; eunhaOverlay?: string }
+  entries[at] = { url: pathname + search + hash, state }
+}
+
+/** The pages up to the one on screen, but for those from before the web client
+    was last loaded, which it knows nothing of. */
+function openPages(): Entry[] {
+  const pages: Entry[] = []
+  for (let at = pagesBefore(); at >= 0; at--) {
+    const page = entries[at]
+    if (!page) break
+    pages.unshift(page)
+  }
+  return pages
+}
+
+const pathOf = (entry: Entry) => new URL(entry.url, window.location.origin).pathname
+
+/** Notes the pages that make way for a tab, each for the tab it is in: a link
+    may have led from one tab into another. Those before any are in none. */
+function keepTabs(pages: Entry[]) {
+  let kept: Entry[] | null = null
+  let current: string | null = null
+  for (const page of pages) {
+    const tab = tabOf(pathOf(page))
+    if (tab !== null && tab !== current) tabs.set((current = tab), (kept = []))
+    kept?.push(page)
+  }
+}
+
+let turning = false
+/** The page being gone to is another tab's, brought back as it was. */
+export const isTurningTab = () => turning
+
+/**
+ * At the first page: puts `pages` in place of it and all after it. The router
+ * is told only of the last, as if Back had led there, so that it is as it was
+ * left; the others are drawn when they are gone back to.
+ */
+function putBack(pages: Entry[]) {
+  pages.forEach(({ url, state }, idx) => {
+    const own = { ...state, idx }
+    entries[idx] = { url, state: own }
+    if (idx === 0) window.history.replaceState(own, '', url)
+    else window.history.pushState(own, '', url)
+  })
+  entries.length = pages.length
+  window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
+}
+
+/**
+ * Goes to the app's tab whose page is at `path`: as it was left, with the
+ * pages opened from it, or, where it is the one open, back to its own page.
+ */
+function openTab(path: string, navigate: Navigate) {
+  const fresh = (url: string) => backToFirst(() => navigate(url, { replace: true }))
+  // Still on the way to another tab, those on screen are noted already.
+  if (!atFirst) {
+    const here = openPages()
+    const inTabs = here.filter((page) => tabOf(pathOf(page)) !== null)
+    // An app starts out at home, whatever page it opens first.
+    const last = inTabs.at(-1)
+    if ((last ? tabOf(pathOf(last)) : '/') === path) {
+      if (isTabPage(window.location.pathname)) return fresh(path)
+      const under = inTabs.filter((page) => isTabPage(pathOf(page))).at(-1)
+      // With none under it, as for a notification's post, it comes as if it were.
+      const back = under && tabOf(pathOf(under)) === path
+        ? here.slice(0, here.indexOf(under) + 1)
+        : [{ url: path, state: { key: Math.random().toString(36).slice(2, 10) } }]
+      return backToFirst(() => putBack(back))
+    }
+    keepTabs(here)
+  }
+  const pages = tabs.get(path)
+  if (!pages) return fresh(path)
+  // Left at its top, it is what is new there that one comes back for.
+  if (pages.length === 1 && positionOf(pages[0].state.key ?? 'default') === 0) return fresh(pages[0].url)
+  backToFirst(() => {
+    turning = true
+    putBack(pages)
+    turning = false
+  })
+}
+
 // What to do at the first page, while on the way back to it.
 let atFirst: (() => void) | null = null
 
@@ -132,21 +243,35 @@ function clientPath(address: string, routes: RouteObject[]): string | null {
  * signed out or for a page of the server's, the app is to load it.
  *
  * A page of the app's tabs takes the place of all that came before it, as one
- * tab of an app is not what another goes back to. Any other page goes on top.
+ * tab of an app is not what another goes back to; each tab keeps its own pages
+ * meanwhile (`openTab`). Any other page goes on top.
  */
-export function openForHost(routes: RouteObject[], navigate: (path: string, options?: { replace: boolean }) => void) {
+export function openForHost(routes: RouteObject[], router: ReturnType<typeof createBrowserRouter>) {
+  const navigate: Navigate = (path, options) => void router.navigate(path, options)
+  let shown = router.state.location
+  note()
+  router.subscribe(({ location }) => {
+    if (location === shown) return
+    shown = location
+    note()
+  })
   window.addEventListener('eunha:open', (event) => {
     const address = (event as CustomEvent<unknown>).detail
     const path = typeof address === 'string' && getToken() ? clientPath(address, routes) : null
     if (path === null) return
     event.preventDefault()
+    const isTab = hostDrawsNavigation() && tabOf(path) === path
     // None is left over the page gone to.
     closeOverlays(() => {
-      // Still on the way to another tab, which this one takes the place of.
-      if (atFirst) return backToFirst(() => navigate(path, { replace: true }))
       const { pathname, search, hash } = window.location
+      if (atFirst) {
+        // Still on the way to another tab, which this one takes the place of.
+        if (isTab) openTab(path, navigate)
+        else backToFirst(() => navigate(path, { replace: true }))
+      }
       // There already, it is asked for to see what is new.
-      if (path === pathname + search + hash) refreshPage()
+      else if (path === pathname + search + hash) refreshPage()
+      else if (isTab) openTab(path, navigate)
       else if (hostDrawsNavigation() && isPlace(path)) backToFirst(() => navigate(path, { replace: true }))
       else navigate(path)
     })

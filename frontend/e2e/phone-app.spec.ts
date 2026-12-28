@@ -308,10 +308,14 @@ test('a tab of an app goes back to none of the others, and a page opened from it
   expect(await before()).toBe(0)
   await expect.poll(told).toEqual(['/', '/notifications', '/@bob/10', '/notifications', '/@bob/10', '/messages'])
 
-  // Two tabs in a hurry: the last one.
+  // Two tabs in a hurry: the last one, with the post left open in it.
   await open('/@bob/10')
   await expect.poll(async () => (await told()).at(-1)).toBe('/@bob/10')
   await open('/explore', '/notifications')
+  await expect(page).toHaveURL('/@bob/10')
+  expect(await before()).toBe(1)
+  // Asked for again, its own page.
+  await open('/notifications')
   await expect(page).toHaveURL('/notifications')
   expect(await before()).toBe(0)
   await expect(page.getByRole('heading', { name: 'Notifications' }).first()).toBeVisible()

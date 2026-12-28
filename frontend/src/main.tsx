@@ -341,8 +341,9 @@ function Root() {
 }
 
 const router = createBrowserRouter([{ element: <Root />, children: routes }])
+// Before the changes are drawn, which the page is told of only as they are.
+openForHost(routes, router)
 animatePageChanges(router)
-openForHost(routes, (path, options) => void router.navigate(path, options))
 fetchLater(occasionalPages)
 
 // Signed in on the account pages but not here (after single sign-on, say):

@@ -80,6 +80,16 @@ doesn't lead to another. Any other page goes on top, and going back from it
 leads to the tab it was opened over. The web view can't go back from a tab's
 page, so there the app decides what Back does.
 
+Each tab keeps its pages while another is open. `/`, `/explore`,
+`/notifications` or `/messages`, asked for from another tab, brings that tab
+back as it was left: the page opened last in it, those under it to go back to,
+and how far down each was. A tab left at the top of its own page loads what is
+new instead. Asked for while it is the tab open, it goes back to the tab's own
+page, sliding as Back does, and from there to the top of it, with what is new.
+A page is in the tab it was opened from, unless it is another's own, such as
+`/search`, which is in the tab of `/explore`. Loading the web client anew
+forgets all of it.
+
 A finger going right brings in the drawer, on the pages an app's tabs would open
 and wherever the web client has no page to go back to; one going left puts it
 back. From a timeline or a tab that has another before it, the finger goes to
