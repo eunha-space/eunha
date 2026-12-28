@@ -93,6 +93,7 @@ import { LimitAccountDialog } from '@/components/limit-account-dialog.tsx'
 import { ModeratePostDialog } from '@/components/moderate-post-dialog.tsx'
 import { discardChanges, useConfirm } from '@/components/confirm.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
+import { tapFeedback } from '@/lib/haptics.ts'
 import { hasWords, stripQuoteFallback } from '@/lib/content.ts'
 import { actedOn, currentPost } from '@/lib/acted.ts'
 import { markDeleted, useIsDeleted } from '@/lib/deleted-posts.ts'
@@ -781,9 +782,13 @@ export function StatusCard({
         onPosted: () => changed({ ...latest.current, repliesCount: latest.current.repliesCount + 1 }),
       })
   }
+  const like = (token: string) => {
+    if (!status.favourited) tapFeedback()
+    return setFavourite(token, status.id, !status.favourited)
+  }
   const favourite = () =>
     token
-      ? void act(() => setFavourite(token, status.id, !status.favourited))
+      ? void act(() => like(token))
       : interactRemotely('favourite')
   // The keyboard shortcuts' Mute and Block are the author's, as X's are; a
   // shortcut only mutes, as the menu's row would for an account not yet
@@ -1347,7 +1352,7 @@ export function StatusCard({
                 list={favouritesList}
                 onClick={() =>
                   token
-                    ? act(() => setFavourite(token, status.id, !status.favourited))
+                    ? act(() => like(token))
                     : interactRemotely('favourite')
                 }
               />

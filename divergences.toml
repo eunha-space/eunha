@@ -4115,7 +4115,7 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "web-swipe-between-timelines"
 kind = "addition"
-summary = "On a phone, a sideways swipe moves between the timeline tabs, a profile's, and those of Notifications"
+summary = "On a phone, a sideways swipe moves between the timeline tabs, a profile's, and those of Notifications and Explore"
 mastodon = """
 The web client's timelines are reached from the navigation; a swipe across \
 a feed does nothing."""
@@ -4131,7 +4131,8 @@ or field, or over something that scrolls sideways is left alone.
 A profile's Posts, Replies, Media and Featured tabs do the same. Their row stays \
 under the page's header as the page scrolls, at any width, and going from one \
 tab to another, by a swipe or a click, takes it up where it was left. All and \
-Mentions on Notifications do so too."""
+Mentions on Notifications do so too, and Explore's Posts, Hashtags, People and \
+Links."""
 why = """
 X's app switches its timelines and a profile's tabs with a swipe, and on a phone the tabs at the \
 top are out of the thumb's reach."""

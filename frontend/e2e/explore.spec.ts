@@ -240,3 +240,48 @@ test('a visitor finds the local directory under People', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Follow' })).toHaveCount(0)
   expect(asked.some((q) => q.includes('local=true') && q.includes('order=active'))).toBe(true)
 })
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test('a finger goes from one of the tabs to the one beside it', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+      localStorage.setItem('eunha:active-account', '1')
+    })
+    await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+    await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v1/trends/**', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v1/trends/tags*', (r) => r.fulfill({ json: [tag('japan', 8, 3)] }))
+    await page.route('**/api/v2/suggestions**', (r) =>
+      r.fulfill({ json: [{ source: 'global', sources: ['most_followed'], account: acct('5', 'sohu', 'Sohu') }] }))
+    const touch = await page.context().newCDPSession(page)
+    const swipe = async (from: number, to: number) => {
+      const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: 500 }] })
+      await send('touchStart', from)
+      for (let step = 1; step <= 10; step++) await send('touchMove', from + ((to - from) * step) / 10)
+      await send('touchEnd')
+      await expect(page.locator('.timeline-peek')).toHaveCount(0)
+    }
+    const on = (name: string) =>
+      expect(page.getByRole('navigation', { name: 'Explore' }).getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
+
+    await page.goto('/explore/posts')
+    await expect(page.getByText('No posts are trending yet.')).toBeVisible()
+    const entries = await page.evaluate(() => history.length)
+    await swipe(300, 60)
+    await on('Hashtags')
+    await expect(page).toHaveURL(/\/explore\/tags$/)
+    await expect(page.getByRole('link', { name: /#japan/ })).toBeInViewport()
+    await swipe(300, 60)
+    await on('People')
+    await expect(page.getByRole('link', { name: /Sohu/ })).toBeInViewport()
+    await swipe(300, 60)
+    await on('Links')
+    await expect(page.getByText('No links are trending yet.')).toBeInViewport()
+    await swipe(60, 300)
+    await on('People')
+    expect(await page.evaluate(() => history.length)).toBe(entries)
+  })
+})

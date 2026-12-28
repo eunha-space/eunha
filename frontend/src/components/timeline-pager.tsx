@@ -6,6 +6,7 @@ import { BesideFeed, drawBar, liftBar, peekAt, putDown, takeOver, type Bar, type
 import { TimelineScroller } from '@/components/timeline-scroller.tsx'
 import { arriveByFinger } from '@/components/timeline-tabs.tsx'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
+import { swipeGoesBack } from '@/hooks/use-back-swipe.ts'
 import { swipeOpensDrawer } from '@/hooks/use-drawer-swipe.ts'
 import { useSwipe } from '@/hooks/use-swipe.ts'
 import { motionReduced } from '@/lib/motion.ts'
@@ -153,8 +154,9 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, children }: Timelines 
       const dx = moved + caught.current
       if (drag.current?.arrive || dx === 0) return
       const side = dx < 0 ? 1 : -1
-      // Before the first timeline is the drawer, where a swipe opens it.
-      if (!drag.current && side < 0 && current === 0 && swipeOpensDrawer()) return
+      // Before the first timeline is the drawer, or the page before this one,
+      // where a swipe goes to either.
+      if (!drag.current && side < 0 && current === 0 && (swipeOpensDrawer() || swipeGoesBack())) return
       if (!drag.current || drag.current.next !== paths[current + side]) begin(side)
       draw(drag.current!, damped(dx))
     },

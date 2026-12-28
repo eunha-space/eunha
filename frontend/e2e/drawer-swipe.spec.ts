@@ -191,3 +191,53 @@ test('in a browser no swipe opens it', async ({ page }) => {
   await touch.up()
   await expect(drawer(page)).toHaveCount(0)
 })
+
+const go = (page: Page, path: string) => page.evaluate((detail) => {
+  window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail }))
+}, path)
+const drag = async (page: Page, from: number, to: number) => {
+  const touch = await finger(page, from, 500)
+  await touch.to(to)
+  return touch
+}
+
+test('a finger going right goes back, wherever a page comes before', async ({ page }) => {
+  await open(page)
+  await go(page, '/lists')
+  await expect(page).toHaveURL(/\/lists$/)
+  // Let go early, the page stays, and is as it was.
+  let touch = await drag(page, 100, 160)
+  await touch.rest()
+  await touch.up()
+  await expect.poll(() => page.locator('.page-frame').evaluate((el) => el.style.transform)).toBe('')
+  await expect(page).toHaveURL(/\/lists$/)
+
+  touch = await drag(page, 100, 330)
+  await touch.up()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByText('post 0.')).toBeInViewport()
+  await expect(drawer(page)).toHaveCount(0)
+})
+
+test('from a second tab a finger goes to the first, and then back', async ({ page }) => {
+  await open(page)
+  await go(page, '/bookmarks')
+  await expect(page).toHaveURL(/\/bookmarks$/)
+  await (await drag(page, 300, 60)).up()
+  await expect(page).toHaveURL(/\/favourites$/)
+  await expect(page.locator('.timeline-peek')).toHaveCount(0)
+  await (await drag(page, 60, 330)).up()
+  await expect(page).toHaveURL(/\/bookmarks$/)
+  await expect(page.locator('.timeline-peek')).toHaveCount(0)
+  await (await drag(page, 60, 330)).up()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByText('post 0.')).toBeInViewport()
+})
+
+test('in a browser a finger going right does not go back', async ({ page }) => {
+  await open(page, { app: false })
+  await page.getByRole('link', { name: 'Notifications' }).first().click()
+  await expect(page).toHaveURL(/\/notifications$/)
+  await (await drag(page, 60, 330)).up()
+  await expect(page).toHaveURL(/\/notifications$/)
+})

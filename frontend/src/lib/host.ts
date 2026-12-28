@@ -8,7 +8,8 @@
 //  -  the window event `eunha:compose`, to start a post (compose-modal.tsx).
 //
 // And `eunhaHost.onState` is what the web client tells the app
-// (host-state.tsx).
+// (host-state.tsx), and `eunhaHost.onHaptic` asks it for a tap under the
+// finger (haptics.ts).
 import { matchRoutes, type RouteObject } from 'react-router-dom'
 
 import { getToken } from '../auth.ts'
@@ -36,6 +37,7 @@ declare global {
       drawsNavigation?: boolean
       drawsSidebar?: boolean
       onState?: (state: HostState) => void
+      onHaptic?: () => void
     }
   }
 }

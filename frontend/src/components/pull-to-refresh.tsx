@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { defineMessages, useIntl } from 'react-intl'
 import { RefreshCw } from 'lucide-react'
 import { OVERLAY } from '@/hooks/use-swipe.ts'
+import { tapFeedback } from '@/lib/haptics.ts'
 import { isStandalone } from '@/lib/install.ts'
 import { refreshPage, useRefreshPhase } from '@/lib/refresh.ts'
 import { cn } from '@/lib/utils.ts'
@@ -153,9 +154,7 @@ export function PullToRefresh() {
       // From the end of the slop, so the circle does not start with a jump.
       pull.current = eased(Math.max(0, dy - SLOP))
       const nowReady = pull.current >= PULL_THRESHOLD
-      // A tap on Android as it turns ready; an iPhone has no way for a page
-      // to do this.
-      if (nowReady && !readyRef.current) navigator.vibrate?.(8)
+      if (nowReady && !readyRef.current) tapFeedback()
       readyRef.current = nowReady
       setReady(nowReady)
       draw()

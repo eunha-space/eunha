@@ -269,11 +269,13 @@ the current tab is its name's width and moves with the finger; a tap on a tab
 glides it to the new name while the feed comes in from that side. A timeline
 gone back to that way is where it was left, with the posts it had loaded; one
 left at its top loads its newest. Neither a swipe nor a tap on a tab adds to
-the history, so going back leaves the timelines. A list that has run out ends
-with **End**, one too short to scroll included. A tap on a post anywhere but
-its links, buttons and media opens it, on a phone and on a computer, where
-**Ctrl** or **Command** opens it in a new tab and dragging still selects its
-text.
+the history, so going back leaves the timelines. Explore's tabs (Posts,
+Hashtags, People, Links) do the same. A phone that can gives a light tap as a
+reaction is made, and as a pull goes far enough to reload. A list that has run
+out ends with **End**, one too short to scroll included. A tap on a post
+anywhere but its links, buttons and media opens it, on a phone and on a
+computer, where **Ctrl** or **Command** opens it in a new tab and dragging
+still selects its text.
 
 **Saved** has two tabs, **Bookmarks** (`/bookmarks`), which it opens on, and
 **Likes** (`/favourites`), the posts the member has bookmarked and those they

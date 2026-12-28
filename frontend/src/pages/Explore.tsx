@@ -1,7 +1,10 @@
 import { EmptyNote, FeedError } from '@/components/page-notes.tsx'
-import { PageHeader, PageTabs } from '@/components/page-header.tsx'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { HeadingTabs } from '@/components/heading-tabs.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
+import { tabsFloor } from '@/components/profile-tabs.tsx'
+import { TimelinePager } from '@/components/timeline-pager.tsx'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { restClient, type mastodon } from '../masto.ts'
 import {
@@ -24,18 +27,15 @@ import { FollowSuggestions } from '@/components/follow-suggestions.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { AccountListSkeleton, FeedSkeleton, RowsSkeleton, TagsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
+import { isIos } from '@/lib/install.ts'
 import { kept } from '@/lib/kept.ts'
 import { relationships as knownRelationships } from '@/lib/known.ts'
 import { directoryHasPeople } from '@/lib/server-meta.ts'
 
-const tab =
-  'border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground no-underline hover:text-foreground'
-const cls = ({ isActive }: { isActive: boolean }) =>
-  cn(tab, isActive && 'border-primary text-foreground')
-
-// Each pane owns its own paginator, and only the one on screen is mounted —
-// so switching tabs fetches that tab rather than all of them on arrival. One
-// gone back to shows what it had until its first page is in.
+// Each pane owns its own paginator, and only the one on screen is mounted, with
+// the one a finger is bringing in — so switching tabs fetches that tab rather
+// than all of them on arrival. One gone back to shows what it had until its
+// first page is in.
 function Pane<T>({
   open,
   deps,
@@ -269,10 +269,131 @@ function DirectoryRows({ accounts, token }: { accounts: mastodon.v1.Account[]; t
 // The tab `/explore` last went on to, drawn there while it is asked again.
 const landing = kept<string>(5)
 
+// The tabs, and the page of each. People is a member's suggestions, as in
+// Mastodon, and beside them the local directory, on one tab. Mastodon has no
+// People tab for a visitor; eunha's is the directory alone
+// (`people-for-visitors`), at either address. Both need someone in the
+// directory. Without it, a visitor's address shows posts.
+const POSTS = '/explore/posts'
+const TAGS = '/explore/tags'
+const SUGGESTIONS = '/explore/suggestions'
+const DIRECTORY = '/explore/directory'
+const LINKS = '/explore/links'
+
+function paneAt(pathname: string, token: string | null, directory: boolean): string {
+  const path = pathname.replace(/\/+$/, '')
+  if (path === TAGS || path === LINKS) return path
+  if (path !== SUGGESTIONS && path !== DIRECTORY) return POSTS
+  if (token && !(path === DIRECTORY && directory)) return SUGGESTIONS
+  return directory ? DIRECTORY : POSTS
+}
+
+function ExplorePane({ pane }: { pane: string }) {
+  const token = getToken()
+  const directory = directoryHasPeople(!!token)
+  if (pane === SUGGESTIONS && token) {
+    return (
+      <>
+        {directory && <PeopleChips on="suggestions" />}
+        <FollowSuggestions
+          token={token}
+          empty={
+            <p className="text-muted-foreground text-sm">
+              {t({ id: 'eunha.explore.nobody_to_follow', defaultMessage: 'There is nobody new to follow here yet.' })}
+            </p>
+          }
+        />
+      </>
+    )
+  }
+  if (pane === DIRECTORY) {
+    return (
+      <>
+        {token && <PeopleChips on="directory" />}
+        <Pane<mastodon.v1.Account>
+          open={() => directoryPages(token)}
+          deps={['directory', token]}
+          empty={t({ id: 'eunha.explore.no_one_in_the_directory_yet', defaultMessage: 'No one is in the directory yet.' })}
+          skeleton={<AccountListSkeleton />}
+        >
+          {(items) => <DirectoryRows accounts={items} token={token} />}
+        </Pane>
+      </>
+    )
+  }
+  if (pane === TAGS) {
+    return (
+      <Pane<mastodon.v1.Tag>
+        open={() => getTrendingTags(token ?? undefined)}
+        deps={[token, 'tags']}
+        empty={t({ id: 'eunha.explore.no_hashtags_are_trending_yet', defaultMessage: 'No hashtags are trending yet.' })}
+        skeleton={<TagsSkeleton />}
+      >
+        {(items) => (
+          <div className="space-y-1">
+            {items.map((t) => (
+              <TagRow key={t.name} tag={t} />
+            ))}
+          </div>
+        )}
+      </Pane>
+    )
+  }
+  if (pane === LINKS) {
+    return (
+      <Pane<mastodon.v1.TrendLink>
+        open={() => getTrendingLinks(token ?? undefined)}
+        deps={[token, 'links']}
+        empty={t({ id: 'eunha.explore.no_links_are_trending_yet', defaultMessage: 'No links are trending yet.' })}
+        skeleton={<RowsSkeleton />}
+      >
+        {(items) => (
+          <div className="space-y-2">
+            {items.map((c) => (
+              <LinkRow key={c.url} card={c} />
+            ))}
+          </div>
+        )}
+      </Pane>
+    )
+  }
+  // Trends need no token — an instance publishes them to anyone — but passing
+  // one lets the server drop posts from accounts the viewer has blocked or
+  // muted.
+  return (
+    <Pane<mastodon.v1.Status>
+      open={() => getTrendingStatuses(token ?? undefined)}
+      deps={[token, 'statuses']}
+      empty={t({ id: 'eunha.explore.no_posts_are_trending_yet', defaultMessage: 'No posts are trending yet.' })}
+      skeleton={<FeedSkeleton />}
+    >
+      {(items) => (
+        <TimelineStack>
+          {items.map((s) => (
+            <StatusCard
+              key={s.id}
+              status={s.reblog ?? s}
+              token={token ?? ''}
+              filterContext="public"
+              boostedBy={s.reblog ? s.account : undefined}
+            />
+          ))}
+        </TimelineStack>
+      )}
+    </Pane>
+  )
+}
+
+// Keyed, as the trend panes are the same component in the same position:
+// without it the paginator would go on showing the previous tab's items.
+const drawPane = (pane: string) => <ExplorePane key={pane} pane={pane} />
+
 export default function Explore() {
   const address = useLocation().pathname
   const navigate = useNavigate()
   const token = getToken()
+  const mark = useRef<HTMLDivElement>(null)
+  const floor = useCallback(() => tabsFloor(mark.current), [])
   const bare = address.replace(/\/+$/, '') === '/explore'
   const pathname = (bare && landing.get('')) || address
 
@@ -288,141 +409,36 @@ export default function Explore() {
       cancelled = true
     }
   }, [bare, token, navigate])
-  // People is a member's suggestions, as in Mastodon, and beside them the
-  // local directory. Mastodon has no People tab for a visitor; eunha's is the
-  // directory alone (`people-for-visitors`), at either address. Both need
-  // someone in the directory. Without it, a visitor's address shows posts.
   const directory = directoryHasPeople(!!token)
-  const people = pathname.endsWith('/suggestions') || pathname.endsWith('/directory')
-  const pane = pathname.endsWith('/tags')
-    ? 'tags'
-    : pathname.endsWith('/links')
-      ? 'links'
-      : people && token && !(pathname.endsWith('/directory') && directory)
-        ? 'suggestions'
-        : people && directory
-          ? 'directory'
-          : 'statuses'
+  const pane = paneAt(pathname, token, directory)
+  // The directory is a half of a member's People tab, not a tab of its own.
+  const people = token ? SUGGESTIONS : DIRECTORY
+  const at = pane === DIRECTORY ? people : pane
+  const title = t({ id: 'tabs_bar.explore', defaultMessage: 'Explore' })
+  // Posts is at `/explore/posts`, Mastodon's other address for it: `/explore`
+  // itself goes on to whichever tab has something.
+  const tabs = [
+    { to: POSTS, label: t({ id: 'account.posts', defaultMessage: 'Posts' }) },
+    { to: TAGS, label: t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' }) },
+    ...(token || directory
+      ? [{ to: people, label: t({ id: 'explore.suggested_follows', defaultMessage: 'People' }) }]
+      : []),
+    { to: LINKS, label: t({ id: 'eunha.explore.links', defaultMessage: 'Links' }) },
+  ]
 
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={t({ id: 'tabs_bar.explore', defaultMessage: 'Explore' })} rule={false} />
+      <PageHeader title={title} rule={false} />
       {/* Wherever the right sidebar, which has a box of its own, is not shown
           (styles.css). Search is a member's (`no-search-for-visitors`). */}
       {token && <SearchField className="explore-search mb-2" />}
-      <PageTabs>
-        {/* `/explore/posts`, Mastodon's other address for it: `/explore`
-            itself goes on to whichever tab has something. */}
-        <NavLink to="/explore/posts" className={cls}>
-          {t({ id: 'account.posts', defaultMessage: 'Posts' })}
-        </NavLink>
-        <NavLink to="/explore/tags" className={cls}>
-          {t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' })}
-        </NavLink>
-        {(token || directory) && (
-          <NavLink to={token ? '/explore/suggestions' : '/explore/directory'} className={() => cls({ isActive: people })}>
-            {t({ id: 'explore.suggested_follows', defaultMessage: 'People' })}
-          </NavLink>
-        )}
-        <NavLink to="/explore/links" className={cls}>
-          {t({ id: 'eunha.explore.links', defaultMessage: 'Links' })}
-        </NavLink>
-      </PageTabs>
-
-      {/*
-        `key` is what makes switching tabs fetch. The trend branches all render the
-        same component type in the same position, so without it React keeps the
-        instance and only swaps props — and since the props a hook closes over
-        live in refs, the paginator would go on showing the previous tab's
-        items, having never asked for these. The pane is in `deps` for the same
-        reason, so the effect is right even without the remount.
-      */}
-      {pathname === address && bare ? (
-        <FeedSkeleton />
-      ) : pane === 'suggestions' && token ? (
-        <>
-          {directory && <PeopleChips on="suggestions" />}
-          <FollowSuggestions
-            token={token}
-            empty={
-              <p className="text-muted-foreground text-sm">
-                {t({ id: 'eunha.explore.nobody_to_follow', defaultMessage: 'There is nobody new to follow here yet.' })}
-              </p>
-            }
-          />
-        </>
-      ) : pane === 'directory' ? (
-        <>
-          {token && <PeopleChips on="directory" />}
-          <Pane<mastodon.v1.Account>
-            key={pane}
-            open={() => directoryPages(token)}
-            deps={[pane, token]}
-            empty={t({ id: 'eunha.explore.no_one_in_the_directory_yet', defaultMessage: 'No one is in the directory yet.' })}
-            skeleton={<AccountListSkeleton />}
-          >
-            {(items) => <DirectoryRows accounts={items} token={token} />}
-          </Pane>
-        </>
-      ) : pane === 'tags' ? (
-        <Pane<mastodon.v1.Tag>
-          key={pane}
-          open={() => getTrendingTags(token ?? undefined)}
-          deps={[token, pane]}
-          empty={t({ id: 'eunha.explore.no_hashtags_are_trending_yet', defaultMessage: 'No hashtags are trending yet.' })}
-          skeleton={<TagsSkeleton />}
-        >
-          {(items) => (
-            <div className="space-y-1">
-              {items.map((t) => (
-                <TagRow key={t.name} tag={t} />
-              ))}
-            </div>
-          )}
-        </Pane>
-      ) : pane === 'links' ? (
-        <Pane<mastodon.v1.TrendLink>
-          key={pane}
-          open={() => getTrendingLinks(token ?? undefined)}
-          deps={[token, pane]}
-          empty={t({ id: 'eunha.explore.no_links_are_trending_yet', defaultMessage: 'No links are trending yet.' })}
-          skeleton={<RowsSkeleton />}
-        >
-          {(items) => (
-            <div className="space-y-2">
-              {items.map((c) => (
-                <LinkRow key={c.url} card={c} />
-              ))}
-            </div>
-          )}
-        </Pane>
-      ) : (
-        // Trends need no token — an instance publishes them to anyone — but
-        // passing one lets the server drop posts from accounts the viewer has
-        // blocked or muted.
-        <Pane<mastodon.v1.Status>
-          key={pane}
-          open={() => getTrendingStatuses(token ?? undefined)}
-          deps={[token, pane]}
-          empty={t({ id: 'eunha.explore.no_posts_are_trending_yet', defaultMessage: 'No posts are trending yet.' })}
-          skeleton={<FeedSkeleton />}
-        >
-          {(items) => (
-            <TimelineStack>
-              {items.map((s) => (
-                <StatusCard
-                  key={s.id}
-                  status={s.reblog ?? s}
-                  token={token ?? ''}
-                  filterContext="public"
-                  boostedBy={s.reblog ? s.account : undefined}
-                />
-              ))}
-            </TimelineStack>
-          )}
-        </Pane>
-      )}
+      <HeadingTabs mark={mark} label={title} tabs={tabs} at={at} />
+      {/* Keyed, so that none shows another's while it loads. The row on iPhone
+          and iPad does so itself. */}
+      <TimelinePager key={isIos() ? 'row' : at} paths={tabs.map((tab) => tab.to)} at={at} draw={drawPane} floor={floor}>
+        {pathname === address && bare ? <FeedSkeleton /> : drawPane(pane)}
+      </TimelinePager>
     </div>
   )
 }

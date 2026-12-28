@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
+import { useBackSwipe } from '@/hooks/use-back-swipe.ts'
 import { useDrawerSwipe } from '@/hooks/use-drawer-swipe.ts'
 import { startSignUp } from '@/lib/sign-up.ts'
 import { refreshPage } from '@/lib/refresh.ts'
@@ -1181,6 +1182,7 @@ function MobileDrawer({
   const close = () => setOpenMobile(false)
   const reclick = useReclickRefresh()
   const arriving = useDrawerSwipe(openMobile, setOpenMobile)
+  useBackSwipe()
   // A back swipe closes the drawer rather than leaving the page under it.
   useBackDismiss(openMobile && !arriving, close, 'drawer')
   // Whether the accounts are open over the places. They are closed each time

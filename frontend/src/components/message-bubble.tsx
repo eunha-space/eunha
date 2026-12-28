@@ -30,6 +30,7 @@ import { discardChanges, useConfirm } from '@/components/confirm.tsx'
 import { DeletePostDialog } from '@/components/delete-post-dialog.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
+import { tapFeedback } from '@/lib/haptics.ts'
 import { actedOn, currentPost } from '@/lib/acted.ts'
 import { localizeLinks, stripQuoteFallback } from '@/lib/content.ts'
 import { useIsDeleted } from '@/lib/deleted-posts.ts'
@@ -178,14 +179,17 @@ export function MessageBubble({
   // again takes it back.
   const own = ownReaction(status, readerId())
   const react = (emoji: string) =>
-    act(() =>
-      emoji === own
-        ? setFavourite(token, status.id, false)
-        : setReaction(token, status.id, emoji, true),
-    )
+    act(() => {
+      if (emoji === own) return setFavourite(token, status.id, false)
+      tapFeedback()
+      return setReaction(token, status.id, emoji, true)
+    })
   // The heart is a plain like, unless it takes another emoji's place.
   const favourite = () =>
-    own && own !== LIKE ? react(LIKE) : act(() => setFavourite(token, status.id, !own))
+    own && own !== LIKE ? react(LIKE) : act(() => {
+      if (!own) tapFeedback()
+      return setFavourite(token, status.id, !own)
+    })
 
   const copyText = async () => {
     try {

@@ -7,6 +7,7 @@ import { EmojiPicker } from '@/components/emoji-picker.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { useLongPress } from '@/hooks/use-long-press.ts'
 import { useOpenPage } from '@/hooks/use-open-page.ts'
+import { tapFeedback } from '@/lib/haptics.ts'
 import { LIKE } from '@/lib/own-reaction.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
@@ -96,7 +97,10 @@ export function ReactionBar({
             list={`/@${status.account.acct}/${status.id}/favourites?emoji=${encodeURIComponent(reaction.name)}`}
             onClick={() => {
               if (!token) return onVisitor()
-              act(() => setReaction(token, status.id, reaction.name, !reaction.me))
+              act(() => {
+                if (!reaction.me) tapFeedback()
+                return setReaction(token, status.id, reaction.name, !reaction.me)
+              })
             }}
           />
         </li>
@@ -182,9 +186,10 @@ export function ReactButton({
         </Button>
       }
       onPick={(picked) =>
-        act(() =>
-          setReaction(token, status.id, picked.type === 'custom' ? picked.shortcode : picked.native, true),
-        )
+        act(() => {
+          tapFeedback()
+          return setReaction(token, status.id, picked.type === 'custom' ? picked.shortcode : picked.native, true)
+        })
       }
     />
   )

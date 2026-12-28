@@ -191,3 +191,24 @@ test.describe('with a finger', () => {
     })
   }
 })
+
+test('a like and a reaction made are felt, and one taken back is not', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { taps: 0, eunhaHost: { onHaptic: () => { (window as unknown as { taps: number }).taps++ } } })
+  })
+  await setup(page, true)
+  await page.route('**/api/v1/statuses/10/favourite', (r) => r.fulfill({ json: post([], true) }))
+  await page.route('**/api/v1/statuses/10/unfavourite', (r) => r.fulfill({ json: post([{ name: '👍', count: 2, me: false }]) }))
+  await page.route('**/api/v1/pleroma/statuses/10/reactions/**', (r) => r.fulfill({ json: post([{ name: '👍', count: 3, me: true }], true) }))
+  const taps = () => page.evaluate(() => (window as unknown as { taps: number }).taps)
+  await page.goto('/@alice/10')
+  const like = page.getByRole('button', { name: 'Like', exact: true })
+  await like.click()
+  await expect(like).toHaveClass(/text-red-500/)
+  expect(await taps()).toBe(1)
+  await like.click()
+  await expect(like).not.toHaveClass(/text-red-500/)
+  expect(await taps()).toBe(1)
+  await page.getByRole('list', { name: 'Reactions' }).getByRole('button', { name: /👍/ }).click()
+  await expect.poll(taps).toBe(2)
+})

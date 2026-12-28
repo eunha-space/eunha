@@ -73,9 +73,12 @@ page, so there the app decides what Back does.
 
 A finger going right brings in the drawer, on the pages an app's tabs would open
 and wherever the web client has no page to go back to; one going left puts it
-back. From a timeline that has another before it, the finger goes to that one.
-A swipe from the side of the screen is the app's own for going back, and starts
-the drawer only where there is nothing to go back to.
+back. From a timeline or a tab that has another before it, the finger goes to
+that one. On any other page, on a phone's width with `drawsNavigation`, it takes
+the page along and goes back to the one before. Let go before the middle, it
+leaves the page where it was. A swipe from the side of the screen is the app's
+own for going back, and starts the drawer only where there is nothing to go back
+to.
 
 
 Starting a post
@@ -121,3 +124,9 @@ picture: the app hides its bar meanwhile. `drawer` is whether the drawer is
 open: the bar stays, as moving it would resize the page while the drawer
 slides, but a button that floats over the page is to go. `unreadNotifications`
 and `unreadMessages` are the counts the web client's own tabs would show.
+
+`onHaptic`, if the app gives one, is called with nothing when the phone is to
+give a light tap under the finger: as a like or another reaction is made, though
+not as it is taken back, and as a pull goes far enough to refresh. Without it
+the web client asks the browser to vibrate, which Android's do and an iPhone's
+do not.

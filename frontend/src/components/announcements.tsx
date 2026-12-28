@@ -21,6 +21,7 @@ import {
   CarouselPrevious,
   type CarouselApi,
 } from '@/components/ui/carousel.tsx'
+import { tapFeedback } from '@/lib/haptics.ts'
 import { localizeLinks } from '@/lib/content.ts'
 import { useKeptState } from '@/lib/kept-state.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
@@ -221,6 +222,7 @@ function Reactions({
   const visible = announcement.reactions.filter((r) => r.count > 0)
 
   const react = (name: string, on: boolean) => {
+    if (on) tapFeedback()
     const before = announcement.reactions
     const existing = before.find((r) => r.name === name)
     // Shown at once, as Mastodon's reducer does on the request, and put back
