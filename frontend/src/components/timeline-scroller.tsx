@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { BesideFeed, drawBar, liftBar, peekAt, putDown, takeOver, tieBar, type Bar, type Beside, type Timelines } from '@/components/timeline-beside.tsx'
 import { arriveByFinger } from '@/components/timeline-tabs.tsx'
-import { useIsMobile } from '@/hooks/use-mobile.ts'
+import { useSwipesTabs } from '@/hooks/use-mobile.ts'
 import { FeedOverlayContext } from '@/lib/feed-overlay.ts'
 
 // How long after the last scroll the row is taken to have come to rest, where
@@ -29,13 +29,13 @@ type Brought = Beside & { drawn: boolean }
  * as the page's own timeline, and the window still scrolls it up and down.
  */
 export function TimelineScroller({ paths: timelines, at: address, draw, floor, children }: Timelines & { children: ReactNode }) {
-  const isMobile = useIsMobile()
+  const swipes = useSwipesTabs()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const here = address ?? pathname
-  // Alone on a wide screen, in the same elements, so that turning the phone
-  // does not start its timeline over.
-  const paths = isMobile && timelines.includes(here) ? timelines : [here]
+  // Alone where no finger is to swipe, in the same elements, so that one coming
+  // or going does not start the timeline over.
+  const paths = swipes && timelines.includes(here) ? timelines : [here]
   const current = paths.indexOf(here)
   const scroller = useRef<HTMLDivElement>(null)
   const bar = useRef<Bar | null>(null)

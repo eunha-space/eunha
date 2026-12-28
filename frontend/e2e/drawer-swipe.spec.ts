@@ -253,3 +253,57 @@ test('in a browser a finger going right does not go back', async ({ page }) => {
   await (await drag(page, 60, 330)).up()
   await expect(page).toHaveURL(/\/notifications$/)
 })
+
+test.describe('on a wide touch screen', () => {
+  test.use({ viewport: { width: 1100, height: 800 } })
+
+  test('a finger goes between the timelines, from the column alone', async ({ page }) => {
+    await open(page, { app: false })
+    const swipe = async (from: number, to: number) => (await drag(page, from, to)).up()
+    // Over the rail, which does not go with it.
+    await swipe(200, 60)
+    await expect(page.locator('.timeline-peek')).toHaveCount(0)
+    await expect(page).toHaveURL(/\/$/)
+    await swipe(800, 400)
+    await expect(page).toHaveURL(/\/local$/)
+    await expect(page.locator('.timeline-peek')).toHaveCount(0)
+    await swipe(400, 800)
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.locator('.timeline-peek')).toHaveCount(0)
+    await swipe(400, 800)
+    await page.waitForTimeout(400)
+    await expect(page).toHaveURL(/\/$/)
+    await expect(drawer(page)).toHaveCount(0)
+  })
+})
+
+// An app's sidebar may leave the page no wider than a phone's.
+for (const width of [700, 813]) {
+  test(`beside the app’s own sidebar no swipe opens it, ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 744 })
+    await open(page)
+    await page.addInitScript(() => {
+      Object.assign(window.eunhaHost!, { drawsSidebar: true, sidebarOpen: true })
+    })
+    await page.reload()
+    await expect(page.getByText('post 0.')).toBeVisible()
+    await (await drag(page, 60, 500)).up()
+    await page.waitForTimeout(400)
+    await expect(drawer(page)).toHaveCount(0)
+    // The timelines are swiped as ever, and the menu button opens it.
+    await (await drag(page, 600, 100)).up()
+    await expect(page).toHaveURL(/\/local$/)
+    await expect(page.locator('.timeline-peek')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Open menu' }).click()
+    await expect.poll(() => shown(page)).toBe(1)
+    await page.goBack()
+    await expect(drawer(page)).toHaveCount(0)
+    if (width > 767) return
+    // Closed, the drawer is a finger's again.
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('eunha:sidebar', { detail: false })))
+    await go(page, '/')
+    await expect(page).toHaveURL(/\/$/)
+    await (await drag(page, 60, 500)).up()
+    await expect.poll(() => shown(page)).toBe(1)
+  })
+}

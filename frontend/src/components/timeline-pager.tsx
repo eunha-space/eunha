@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { BesideFeed, drawBar, liftBar, peekAt, putDown, takeOver, type Bar, type Beside, type Timelines } from '@/components/timeline-beside.tsx'
 import { TimelineScroller } from '@/components/timeline-scroller.tsx'
 import { arriveByFinger } from '@/components/timeline-tabs.tsx'
-import { useIsMobile } from '@/hooks/use-mobile.ts'
+import { useIsMobile, useSwipesTabs } from '@/hooks/use-mobile.ts'
 import { swipeGoesBack } from '@/hooks/use-back-swipe.ts'
 import { swipeOpensDrawer } from '@/hooks/use-drawer-swipe.ts'
 import { useSwipe } from '@/hooks/use-swipe.ts'
@@ -33,7 +33,8 @@ type Drag = {
 }
 
 /**
- * Holds a timeline, or one of a profile's tabs. On a phone, a finger going sideways across it takes it
+ * Holds a timeline, or one of a profile's tabs. On a phone or any other
+ * touch screen, a finger going sideways across it takes it
  * along and brings in the timeline whose tab is on that side, where the
  * reader left it. Let go past the middle, or with a flick, it goes there;
  * otherwise the timeline comes back and nothing has happened.
@@ -52,6 +53,7 @@ export function TimelinePager(props: Timelines & { children: ReactNode }) {
 
 function DraggedPager({ paths, at, draw: drawFeed, floor, children }: Timelines & { children: ReactNode }) {
   const isMobile = useIsMobile()
+  const swipes = useSwipesTabs()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const current = paths.indexOf(at ?? pathname)
@@ -148,15 +150,15 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, children }: Timelines 
 
   const damped = (dx: number) => (drag.current?.next === undefined ? dx * GIVE : dx)
 
-  useSwipe(isMobile && current >= 0 && paths.length > 1, {
+  useSwipe(swipes && current >= 0 && paths.length > 1, {
     onMove: (moved) => {
       hold()
       const dx = moved + caught.current
       if (drag.current?.arrive || dx === 0) return
       const side = dx < 0 ? 1 : -1
       // Before the first timeline is the drawer, or the page before this one,
-      // where a swipe goes to either.
-      if (!drag.current && side < 0 && current === 0 && (swipeOpensDrawer() || swipeGoesBack())) return
+      // where a swipe goes to either: on a phone's width.
+      if (isMobile && !drag.current && side < 0 && current === 0 && (swipeOpensDrawer() || swipeGoesBack())) return
       if (!drag.current || drag.current.next !== paths[current + side]) begin(side)
       draw(drag.current!, damped(dx))
     },
@@ -174,8 +176,9 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, children }: Timelines 
       caught.current = 0
       if (!drag.current?.arrive) settle(0, false)
     },
-    // What is over the tabs does not go with the finger, so is not swiped.
-  }, floor && pager)
+    // What is over the tabs, or beside them on a wide screen, does not go with
+    // the finger, so is not swiped.
+  }, floor || !isMobile ? pager : undefined)
 
   // Gone somewhere else meanwhile, the frame may outlive this feed.
   useLayoutEffect(() => clear, [])

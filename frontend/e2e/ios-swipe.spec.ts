@@ -147,7 +147,8 @@ test('turning the phone keeps the timeline and its place', async ({ page }) => {
   await expect(page.getByText('local 0.')).toBeInViewport()
   await expect(page.locator('.timeline-peek')).toHaveCount(0)
   await page.setViewportSize({ width: 844, height: 390 })
-  await expect(page.locator('.timeline-place')).toHaveCount(1)
+  await expect.poll(() => place(page)).toBe(1)
+  await expect(page.getByText('local 0.')).toBeInViewport()
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.locator('.timeline-place')).toHaveCount(3)
   await expect.poll(() => place(page)).toBe(1)
@@ -200,3 +201,36 @@ test('a finger scrolls the row, and up and down is the page’s', async ({ page,
   await page.waitForTimeout(300)
   await on(page, 'Other servers')
 })
+
+const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
+for (const [name, width, height] of [['upright', 834, 1194], ['on its side', 1194, 834], ['large, on its side', 1376, 1032]] as const) {
+  test.describe(`on an iPad ${name}`, () => {
+    test.use({ viewport: { width, height }, userAgent: IPAD })
+    test.beforeEach(({ page }) => page.addInitScript(() => {
+      Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' })
+      Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 })
+    }))
+
+    test('the timelines are a row in the column', async ({ page }) => {
+      const loads = await open(page)
+      await expect(page.locator('.timeline-place')).toHaveCount(3)
+      const column = (await page.locator('.page-frame').boundingBox())!
+      const [box, before] = [(await row(page).boundingBox())!, await page.getByText('home 0.').boundingBox()]
+      // Within the column's own borders.
+      expect(Math.abs(box.width - column.width)).toBeLessThanOrEqual(2)
+      await slide(page, 1)
+      await on(page, 'This server')
+      await expect(page.locator('.timeline-peek')).toHaveCount(0)
+      await expect(page.getByText('local 0.')).toBeInViewport()
+      expect((await page.getByText('local 0.').boundingBox())!.y).toBe(before!.y)
+      expect(loads.other).toBe(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+      expect(await row(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0)
+      // The tabs stay atop the page as it scrolls, over the row.
+      await page.evaluate(() => window.scrollTo(0, 900))
+      await expect(page.getByRole('navigation', { name: 'Timelines' })).toBeInViewport()
+      await slide(page, 0)
+      await on(page, 'Following')
+    })
+  })
+}
