@@ -296,6 +296,72 @@ test('the page before is under the finger as it was left', async ({ page }) => {
   await expect(page.locator('.page-over')).toHaveCount(0)
 })
 
+// The installed app's header is fixed, with a gap in the page in its place,
+// and the timelines' is taller than other pages' by their tabs.
+for (const scroll of [0, 700]) {
+  test(`nothing moves as the page gone back to is drawn, ${scroll} down`, async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+    await open(page)
+    await page.evaluate((top) => window.scrollTo(0, top), scroll)
+    const text = scroll ? 'post 8.' : 'post 2.'
+    const parts = (root: string) => page.locator(root).evaluate((frame, text) => {
+      const top = (element?: Element | null) => Math.round(element!.getBoundingClientRect().top)
+      return {
+        header: top(frame.querySelector('.mobile-header')),
+        tabs: top(frame.querySelector('.timeline-tabs')),
+        post: top([...frame.querySelectorAll('p')].find((p) => p.textContent === text)),
+      }
+    }, text)
+    await expect(page.getByText(text)).toBeInViewport()
+    const was = await parts('.page-frame')
+    expect(was.header).toBe(0)
+    await go(page, '/lists')
+    await expect(page).toHaveURL(/\/lists$/)
+    await expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+
+    const touch = await drag(page, 100, 330)
+    expect(await parts('.page-before .page-frame')).toEqual(was)
+    // Nor in any frame between, in the picture of it or the page itself.
+    await page.evaluate((text) => {
+      const tops = new Set<number>()
+      Object.assign(window, { tops })
+      const look = () => {
+        for (const p of document.querySelectorAll('.page-frame p')) {
+          if (p.textContent === text) tops.add(Math.round(p.getBoundingClientRect().top))
+        }
+        requestAnimationFrame(look)
+      }
+      look()
+    }, text)
+    await touch.up()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.locator('.page-before')).toHaveCount(0)
+    expect(await parts('.page-frame')).toEqual(was)
+    expect(await page.evaluate(() => [...(window as unknown as { tops: Set<number> }).tops])).toEqual([was.post])
+  })
+}
+
+test('a page scrolled down keeps its header under the finger', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+  await open(page)
+  await go(page, '/bookmarks')
+  await expect(page).toHaveURL(/\/bookmarks$/)
+  await expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+  // Tall enough to scroll, whatever is on it.
+  await page.addStyleTag({ content: '.page-frame { min-height: 3000px }' })
+  await page.evaluate(() => window.scrollTo(0, 700))
+  const top = () => page.locator('.page-over .mobile-header, body:not(:has(.page-over)) .mobile-header')
+    .evaluate((el) => Math.round(el.getBoundingClientRect().top))
+  expect(await top()).toBe(0)
+  const touch = await drag(page, 100, 200)
+  await expect(page.locator('.page-over')).toHaveCount(1)
+  expect(await top()).toBe(0)
+  await touch.rest()
+  await touch.up()
+  await expect(page.locator('.page-over')).toHaveCount(0)
+  expect(await top()).toBe(0)
+})
+
 test('from a second tab a finger goes to the first, and then back', async ({ page }) => {
   await open(page)
   await go(page, '/bookmarks')

@@ -3,7 +3,7 @@
 // page. Kept by their place in the history, the nearest few alone.
 const KEPT = 6
 
-type Left = { frame: HTMLElement; top: number; left: number; width: number; scrollTop: number; scrolled: [number[], number, number][] }
+type Left = { frame: HTMLElement; top: number; left: number; width: number; scrollTop: number; header: string; scrolled: [number[], number, number][] }
 const pages = new Map<number, Left>()
 
 /** Where `element` is within `root`, by the way down to it. */
@@ -35,7 +35,9 @@ export function keepPage(place: number) {
     video.autoplay = false
     video.preload = 'none'
   }
-  pages.set(place, { frame: copy, top: top + window.scrollY, left, width, scrollTop: window.scrollY, scrolled })
+  // The header of the page over it may be another height: only some have tabs.
+  const header = document.documentElement.style.getPropertyValue('--mobile-header-height')
+  pages.set(place, { frame: copy, top: top + window.scrollY, left, width, scrollTop: window.scrollY, header, scrolled })
   pages.delete(place - KEPT)
 }
 
@@ -55,6 +57,7 @@ export function showPageBefore(place: number, over: HTMLElement): HTMLElement | 
   under.setAttribute('aria-hidden', 'true')
   // i18n-ignore: CSS
   page.frame.style.cssText = `margin: ${page.top}px 0 0 ${page.left}px; width: ${page.width}px`
+  if (page.header) page.frame.style.setProperty('--mobile-header-height', page.header)
   under.append(page.frame)
   over.after(under)
   under.scrollTop = page.scrollTop
