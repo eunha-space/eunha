@@ -1,3 +1,4 @@
+import { pageNumber } from '@/hooks/use-back-dismiss.ts'
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 
@@ -9,7 +10,7 @@ import { useNavigate } from 'react-router-dom'
 export function useGoBack(fallback: string) {
   const navigate = useNavigate()
   return useCallback(() => {
-    if ((window.history.state as { idx?: number } | null)?.idx) navigate(-1)
+    if (pageNumber()) navigate(-1)
     else navigate(fallback)
   }, [navigate, fallback])
 }

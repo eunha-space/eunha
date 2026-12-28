@@ -382,6 +382,73 @@ test('from a second tab a finger goes to the first, and then back', async ({ pag
   await expect(page.getByText('post 0.')).toBeInViewport()
 })
 
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'
+for (const phone of ['an iPhone', 'another phone']) {
+  test.describe(`a profile, on ${phone}`, () => {
+    if (phone === 'an iPhone') test.use({ userAgent: IPHONE })
+
+    const openHome = async (page: Page) => {
+      await open(page)
+      await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: {
+        ...bob, id: '1', username: 'alice', acct: 'alice', display_name: 'Alice', note: `<p>${'A long bio. '.repeat(40)}</p>`,
+        uri: 'https://example.com/users/alice', avatar_static: '', header: '', header_static: '', followers_count: 0, following_count: 0,
+        statuses_count: 3, created_at: '2026-01-01T00:00:00.000Z', last_status_at: null, show_media: true, show_media_replies: true, show_featured: true,
+      } }))
+      await page.route('**/api/v1/accounts/1/statuses**', (r) => r.fulfill({ json: /pinned|max_id/.test(r.request().url())
+        ? [] : Array.from({ length: 20 }, (_, i) => post(String(900 - i), `hers ${i}.`)) }))
+    }
+    const isHome = async (page: Page) => {
+      await expect(page).toHaveURL(/\/$/)
+      await expect(page.locator('.page-before')).toHaveCount(0)
+      await expect(page.getByText('post 0.')).toBeInViewport()
+      await expect(drawer(page)).toHaveCount(0)
+    }
+
+    test('opened from the drawer it goes back under a finger, not to the drawer', async ({ page }) => {
+      await openHome(page)
+      await page.getByRole('banner').getByRole('button').first().click()
+      await expect.poll(() => shown(page)).toBe(1)
+      await drawer(page).getByRole('link', { name: 'Profile', exact: true }).click()
+      await expect(page.locator('.profile-tabs')).toBeVisible()
+      await expect(drawer(page)).toHaveCount(0)
+      const touch = await drag(page, 100, 330)
+      await expect(drawer(page)).toHaveCount(0)
+      await expect(page.locator('.page-before').getByText('post 0.')).toBeAttached()
+      await touch.up()
+      await isHome(page)
+      // There, the drawer is a finger's again.
+      await (await drag(page, 60, 330)).up()
+      await expect.poll(() => shown(page)).toBe(1)
+    })
+
+    test('from another tab a finger over its head goes back, and one over the posts to the tab before', async ({ page }) => {
+      await openHome(page)
+      await go(page, '/@alice')
+      const tabs = page.getByRole('navigation', { name: 'Profile', exact: true })
+      await expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+      const replies = async () => {
+        await tabs.getByRole('link', { name: 'Replies' }).click()
+        await expect(page).toHaveURL(/\/with_replies$/)
+        // The address changes before the page is drawn, and a finger needs the page.
+        await expect(tabs.getByRole('link', { name: 'Replies' })).toHaveAttribute('aria-current', 'page')
+        await expect(page.locator(':is(.timeline-pager, .timeline-scroller):not([data-first])')).toBeVisible()
+        await expect(page.getByText('hers 0.')).toBeVisible()
+      }
+      await replies()
+      const swipe = async (y: number) => {
+        const touch = await finger(page, 100, y)
+        await touch.to(330)
+        await touch.up()
+      }
+      await swipe(800)
+      await expect(page).toHaveURL(/\/@alice$/)
+      await replies()
+      await swipe(300)
+      await isHome(page)
+    })
+  })
+}
+
 test('in a browser a finger going right does not go back', async ({ page }) => {
   await open(page, { app: false })
   await page.getByRole('link', { name: 'Notifications' }).first().click()

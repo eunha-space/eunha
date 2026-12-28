@@ -5,7 +5,17 @@ import { isLanguageRemount } from '@/lib/language-remount.ts'
     side of it. */
 type OverlayKind = 'screen' | 'drawer'
 
-type OverlayState = { eunhaOverlay?: string } | null
+// `idx` is React Router's number for an entry. An overlay's has the next one,
+// as it is one more to go back over: a link's page that takes its place is
+// then after the page under it, not in place of that. `eunhaPage` is that
+// page's own.
+type OverlayState = { eunhaOverlay?: string; eunhaPage?: number; idx?: number } | null
+
+/** The number in the history of the page on screen, whatever is open over it. */
+export function pageNumber(): number {
+  const state = window.history.state as OverlayState
+  return state?.eunhaPage ?? state?.idx ?? 0
+}
 
 // The entry of an overlay unmounted, still open, by a change of language,
 // for the same overlay to take over when it comes back open.
@@ -47,11 +57,11 @@ export function useBackDismiss(open: boolean, close: () => void, kind: OverlayKi
 
   useEffect(() => {
     if (!open) return
-    const state = { ...(window.history.state ?? {}), eunhaOverlay: id }
-    if (carried && (window.history.state as OverlayState)?.eunhaOverlay === carried) {
-      window.history.replaceState(state, '')
+    const under = window.history.state as OverlayState
+    if (carried && under?.eunhaOverlay === carried) {
+      window.history.replaceState({ ...under, eunhaOverlay: id }, '')
     } else {
-      window.history.pushState(state, '')
+      window.history.pushState({ ...under, eunhaOverlay: id, eunhaPage: pageNumber(), idx: (under?.idx ?? 0) + 1 }, '')
     }
     carried = null
     const onPop = () => {

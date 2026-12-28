@@ -14,7 +14,7 @@
 import { matchRoutes, type createBrowserRouter, type RouteObject } from 'react-router-dom'
 
 import { getToken } from '../auth.ts'
-import { closeOverlays, isOverlayEntry } from '@/hooks/use-back-dismiss.ts'
+import { closeOverlays, isOverlayEntry, pageNumber } from '@/hooks/use-back-dismiss.ts'
 import { refreshPage } from '@/lib/refresh.ts'
 import { positionOf, savePositionOnScreen } from '@/lib/resume.ts'
 import { scrollToTop } from '@/lib/scroll-to-top.ts'
@@ -77,7 +77,7 @@ export const isPlace = (pathname: string) => PLACES.includes(pathname)
 
 // How many pages of the web client come before this one: React Router numbers
 // the entries it pushes.
-const pagesBefore = () => (window.history.state as { idx?: number } | null)?.idx ?? 0
+const pagesBefore = pageNumber
 /** Nothing in the web client comes before this page. */
 export const isFirstPage = () => pagesBefore() === 0
 
@@ -118,23 +118,28 @@ const entries: (Entry | undefined)[] = []
 // Each tab's, as they were when it was turned from.
 const tabs = new Map<string, Entry[]>()
 
-/** Notes the page just gone to. */
-function note() {
+// The last page noted.
+let noted = 0
+
+/** Notes the page just gone to: `opened`, not gone back or forward to. */
+function note(opened = false) {
   const at = pagesBefore()
+  // What it was opened from may have been an overlay, whose entry is between.
+  if (opened) for (let between = noted + 1; between < at; between++) entries[between] = undefined
+  noted = at
   const { pathname, search, hash } = window.location
   // An overlay's entry over the page is not the page's.
-  const { eunhaOverlay: _, ...state } = (window.history.state ?? {}) as { key?: string; eunhaOverlay?: string }
-  entries[at] = { url: pathname + search + hash, state }
+  const { eunhaOverlay: _, eunhaPage: __, ...state } = (window.history.state ?? {}) as { key?: string; eunhaOverlay?: string; eunhaPage?: number }
+  entries[at] = { url: pathname + search + hash, state: { ...state, idx: at } }
 }
 
 /** The pages up to the one on screen, but for those from before the web client
-    was last loaded, which it knows nothing of. */
+    was last loaded, which it knows nothing of, and overlays' entries. */
 function openPages(): Entry[] {
   const pages: Entry[] = []
   for (let at = pagesBefore(); at >= 0; at--) {
     const page = entries[at]
-    if (!page) break
-    pages.unshift(page)
+    if (page) pages.unshift(page)
   }
   return pages
 }
@@ -230,8 +235,7 @@ window.addEventListener('popstate', (event) => {
 })
 
 function stepBack() {
-  // An overlay that was navigated from may have left its entry on the way,
-  // which has the number of the page under it.
+  // From an overlay, first to the page under it.
   const steps = isOverlayEntry() ? 1 : pagesBefore()
   if (steps === 0) {
     const then = atFirst
@@ -271,10 +275,10 @@ export function openForHost(routes: RouteObject[], router: ReturnType<typeof cre
   const navigate: Navigate = (path, options) => void router.navigate(path, options)
   let shown = router.state.location
   note()
-  router.subscribe(({ location }) => {
+  router.subscribe(({ location, historyAction }) => {
     if (location === shown) return
     shown = location
-    note()
+    note(historyAction === 'PUSH')
   })
   window.addEventListener('eunha:open', (event) => {
     const address = (event as CustomEvent<unknown>).detail

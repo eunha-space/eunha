@@ -20,14 +20,15 @@ const PATIENCE = 1000
  * Whether a finger going right on this page goes back: in an app that draws
  * the navigation, wherever there is a page to go back to. The app's tabs have
  * the drawer there instead (`swipeOpensDrawer`), and a browser its own swipe
- * from the screen's side.
+ * from the screen's side. `target` is what the finger is on.
  */
-export const swipeGoesBack = () =>
+export const swipeGoesBack = (target: Element | null = null) =>
   hostDrawsNavigation() &&
   !isFirstPage() &&
   !isPlace(window.location.pathname) &&
-  // From another timeline or tab it goes to the one before.
-  !document.querySelector('.timeline-pager:not([data-first]), .timeline-scroller:not([data-first])')
+  // Across another timeline or tab it goes to the one before, but not over
+  // what is above the tabs, such as a profile's head.
+  !target?.closest('.timeline-pager:not([data-first]), .timeline-scroller:not([data-first])')
 
 const underAt = (at: number) => `translateX(${(at / window.innerWidth - 1) * BEHIND * 100}%)`
 
@@ -101,6 +102,6 @@ export function useBackSwipe(): void {
     onCancel: () => settle(false),
   }, undefined, {
     way: 1,
-    from: (touch) => !leaving.current && !document.querySelector(OVERLAY) && isClearOfEdges(touch) && swipeGoesBack(),
+    from: (touch, target) => !leaving.current && !document.querySelector(OVERLAY) && isClearOfEdges(touch) && swipeGoesBack(target),
   })
 }

@@ -1,0 +1,203 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// In an app that draws the navigation, a finger going right goes back from any
+// page, wherever on it and however it was opened: this goes through them all,
+// so that a page of its own kind is not found out by somebody's finger.
+
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+test.skip(({ browserName }) => browserName !== 'chromium', 'touches are sent through Chromium’s DevTools')
+
+const account = (id: string, name: string) => ({
+  id, username: name, acct: name, display_name: name, avatar: '', avatar_static: '', header: '', header_static: '',
+  url: `https://community.example/@${name}`, uri: `https://community.example/users/${name}`, note: `<p>${'A long bio. '.repeat(30)}</p>`,
+  emojis: [], fields: [], followers_count: 3, following_count: 3, statuses_count: 3, created_at: '2026-01-01T00:00:00.000Z',
+  last_status_at: null, show_media: true, show_media_replies: true, show_featured: true, source: { privacy: 'public', note: '', fields: [] },
+})
+const [alice, bob] = [account('1', 'alice'), account('2', 'bob')]
+const post = (id: number, text: string) => ({
+  id: String(id), uri: `https://community.example/s/${id}`, url: `https://community.example/@bob/${id}`, created_at: '2026-01-01T00:00:00.000Z',
+  account: bob, content: `<p>${text}</p>`, visibility: 'public', sensitive: false, spoiler_text: '',
+  media_attachments: [], mentions: [], tags: [], emojis: [], reblogs_count: 0, favourites_count: 0, replies_count: 0,
+  reblog: null, poll: null, card: null, language: 'en', favourited: false, bookmarked: false,
+})
+const posts = (first: number, text: string) => Array.from({ length: 20 }, (_, i) => post(first - i, `${text} ${i}.`))
+
+async function openHome(page: Page) {
+  // Word of what could not be loaded, which a finger over it puts away.
+  await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+    document.head.append(Object.assign(document.createElement('style'), { textContent: '.toaster { display: none }' }))
+  }))
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+    window.eunhaHost = { drawsNavigation: true }
+    Object.defineProperty(navigator, 'standalone', { value: true })
+  })
+  await page.route('**/api/**', (r) => {
+    const { pathname, searchParams } = new URL(r.request().url())
+    const json = (body: unknown) => r.fulfill({ json: body })
+    if (pathname.endsWith('/verify_credentials')) return json(alice)
+    if (pathname.endsWith('/api/v2/instance')) return json({
+      domain: 'community.example', title: 'Community', registrations: { enabled: false },
+      configuration: { translation: { enabled: false }, timelines_access: { live_feeds: { local: 'public', remote: 'public' } } },
+    })
+    if (searchParams.has('max_id') || searchParams.has('pinned')) return json([])
+    if (pathname.endsWith('/accounts/lookup')) return json(searchParams.get('acct') === 'alice' ? alice : bob)
+    if (/\/accounts\/\d+$/.test(pathname)) return json(bob)
+    if (pathname.includes('/timelines/')) return json(posts(100, 'post'))
+    if (/\/accounts\/\d+\/statuses$|\/(bookmarks|favourites)$|\/trends\/statuses$/.test(pathname)) return json(posts(900, 'other'))
+    if (/\/statuses\/\d+$/.test(pathname)) return json(post(90, 'the post itself'))
+    if (pathname.endsWith('/context')) return json({ ancestors: [], descendants: posts(80, 'reply') })
+    if (/\/(followers|following)$/.test(pathname)) return json([alice, bob])
+    if (pathname.endsWith('/api/v2/search')) return json({ accounts: [bob], statuses: posts(700, 'found'), hashtags: [] })
+    // What is not a list: its page says it could not be loaded.
+    if (/privacy_policy|terms_of_service|\/collections\/\d+$|\/eunha\/v1\/(email|two_factor|exports|imports)|\/notifications\/groups\/|\/grouped_notifications|\/v2\/notifications/.test(pathname)) {
+      return r.fulfill({ status: 404, json: { error: 'Record not found' } })
+    }
+    return json([])
+  })
+  await page.goto('/')
+  await expect(page.getByText('post 0.')).toBeVisible()
+}
+
+async function swipe(page: Page, y: number, halfway?: () => Promise<void>) {
+  const cdp = await page.context().newCDPSession(page)
+  let clock = Date.now()
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, timestamp: (clock += 8) / 1000, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  await send('touchStart', 100)
+  for (let x = 110; x <= 330; x += 10) await send('touchMove', x)
+  await halfway?.()
+  await send('touchEnd', 330)
+}
+
+const go = (page: Page, path: string) => page.evaluate((detail) => {
+  window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail }))
+}, path)
+const at = (page: Page) => page.evaluate(() => location.pathname + location.search)
+const isStill = (page: Page) => expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+
+/** Where the header, its tabs and a post are, in the page itself or the one uncovered. */
+const parts = (page: Page, root: string) => page.locator(root).evaluate((frame) => {
+  const top = (element?: Element | null) => element ? Math.round(element.getBoundingClientRect().top) : null
+  return {
+    header: top(frame.querySelector('.mobile-header')),
+    tabs: top(frame.querySelector('[data-slot="timeline-tabs"]')),
+    post: top([...frame.querySelectorAll('p')].find((p) => / 8\.$/.test(p.textContent ?? ''))),
+  }
+})
+
+/** Goes back with a finger from what `open` opens over the page on screen, from
+    near its top, its middle and its bottom, and says what was wrong. */
+async function goesBack(page: Page, open: () => Promise<void>) {
+  const from = await at(page)
+  const was = await parts(page, '.page-frame')
+  const wrong: string[] = []
+  for (const y of [130, 420, 760]) {
+    await open()
+    await expect.poll(() => at(page)).not.toBe(from)
+    await expect(page.locator('.page-frame')).toHaveCount(1)
+    await isStill(page)
+    // The page's own content, which comes a moment after it.
+    await page.waitForTimeout(250)
+    await expect(page.locator('.page-frame')).toHaveCount(1)
+    const opened = await at(page)
+    // Done typing, as in a search opened with its words in the box.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    // There a finger goes to the tab before (drawer-swipe.spec.ts).
+    const isOnTab = await page.evaluate((y) => !!document.elementFromPoint(100, y)
+      ?.closest('.timeline-pager:not([data-first]), .timeline-scroller:not([data-first])'), y)
+    if (isOnTab) {
+      await page.goBack()
+      await expect.poll(() => at(page)).toBe(from)
+      await isStill(page)
+      await page.waitForTimeout(100)
+      continue
+    }
+    let under: unknown = null
+    await swipe(page, y, async () => {
+      if (await page.locator('.page-before .page-frame').count()) under = await parts(page, '.page-before .page-frame')
+    })
+    await expect.poll(() => at(page), { timeout: 2000 }).toBe(from).catch(() => {})
+    await expect(page.locator('.page-before')).toHaveCount(0, { timeout: 2000 }).catch(() => {})
+    const now = await at(page)
+    if (now !== from) {
+      wrong.push(`${opened} at ${y}: went to ${now}${await page.locator('[data-slot="sidebar"][data-mobile="true"]').count() ? ' with the drawer' : ''}`)
+      return wrong
+    }
+    if (JSON.stringify(under) !== JSON.stringify(was)) wrong.push(`${opened} at ${y}: under it ${JSON.stringify(under)}, was ${JSON.stringify(was)}`)
+    await page.waitForTimeout(100)
+    const after = await parts(page, '.page-frame')
+    if (JSON.stringify(after) !== JSON.stringify(was)) wrong.push(`${opened} at ${y}: back at ${JSON.stringify(after)}, was ${JSON.stringify(was)}`)
+  }
+  return wrong
+}
+
+const PAGES = [
+  '/@bob', '/@bob/with_replies', '/@bob/media', '/@bob/featured', '/@bob/tagged/a', '/@bob/search', '/@bob/followers', '/@bob/following',
+  '/@bob/90', '/@bob/90/favourites', '/@bob/90/reblogs', '/@bob/90/history', '/tags/a', '/search?q=a',
+  '/bookmarks', '/favourites', '/lists', '/lists/1', '/collections', '/collections/1', '/followed_tags', '/scheduled', '/filters',
+  '/messages/bob', '/notifications/groups/1', '/notifications/requests', '/follow-requests', '/notifications/mentions', '/explore/tags', '/explore/directory',
+  '/blocked', '/muted', '/domain_blocks', '/invites', '/invite-tree', '/about', '/privacy-policy', '/terms-of-service', '/disputes/strikes',
+  '/settings', '/settings/account', '/settings/privacy', '/settings/preferences/appearance', '/settings/preferences/notifications',
+  '/settings/statuses_cleanup', '/settings/export', '/settings/applications', '/settings/applications/new',
+]
+for (const phone of ['an iPhone', 'another phone']) {
+  test.describe(`on ${phone}`, () => {
+    if (phone === 'an iPhone') test.use({ userAgent: IPHONE })
+
+    for (const path of PAGES) {
+      test(`a finger goes back from ${path}`, async ({ page }) => {
+        await openHome(page)
+        await page.evaluate(() => window.scrollTo(0, 700))
+        expect(await goesBack(page, () => go(page, path))).toEqual([])
+      })
+    }
+
+    for (const name of ['Profile', 'Search', 'Saved']) {
+      test(`a finger goes back from ${name}, opened from the drawer`, async ({ page }) => {
+        await openHome(page)
+        await page.evaluate(() => window.scrollTo(0, 700))
+        expect(await goesBack(page, async () => {
+          await page.getByRole('banner').getByRole('button').first().click()
+          await page.locator('[data-slot="sidebar"][data-mobile="true"]').getByRole('link', { name, exact: true }).click()
+        })).toEqual([])
+      })
+    }
+
+    for (const [first, second] of [
+      ['/@bob', '/@bob/90'], ['/@bob/with_replies', '/@bob/90'], ['/@bob/90', '/@bob'], ['/@bob/90', '/@alice/91'],
+      ['/tags/a', '/@bob/90'], ['/bookmarks', '/@bob'], ['/favourites', '/@bob/90'], ['/search?q=a', '/@bob'],
+      ['/notifications', '/@bob/90'], ['/explore/posts', '/@bob/90'], ['/local', '/@bob'],
+      ['/@bob/followers', '/@alice'], ['/settings', '/settings/privacy'], ['/lists', '/lists/1'],
+    ]) {
+      test(`a finger goes back to ${first} from ${second}`, async ({ page }) => {
+        await openHome(page)
+        await go(page, first)
+        await expect.poll(() => at(page)).toBe(first)
+        await isStill(page)
+        await page.waitForTimeout(400)
+        await page.evaluate(() => window.scrollTo(0, 500))
+        await page.waitForTimeout(50)
+        expect(await goesBack(page, () => go(page, second))).toEqual([])
+      })
+    }
+  })
+}
+
+test('a finger on a field goes back, but not over what is typed in it', async ({ page }) => {
+  await openHome(page)
+  await go(page, '/lists')
+  await expect.poll(() => at(page)).toBe('/lists')
+  await isStill(page)
+  const field = page.locator('.page-frame input').first()
+  await field.fill('some words')
+  const { y, height } = (await field.boundingBox())!
+  await swipe(page, y + height / 2)
+  await page.waitForTimeout(400)
+  expect(await at(page)).toBe('/lists')
+  await field.blur()
+  await swipe(page, y + height / 2)
+  await expect.poll(() => at(page)).toBe('/')
+})

@@ -7,9 +7,18 @@ const SLOP = 10
 // How far back, in milliseconds, the speed a finger leaves at is measured.
 const RECENT = 100
 // A drawer, dialog or menu open over the page takes the gesture for itself,
-// as do the fields one types in.
+// as does a field being typed in, whose text a finger selects, or a slider.
 export const OVERLAY = '[data-slot="sheet-content"], [role="dialog"], [role="alertdialog"], [role="menu"]'
-const FIELD = 'input, textarea, select, [contenteditable]'
+const FIELD = 'input, textarea, [contenteditable]'
+const SLIDER = 'input[type="range"], [role="slider"]'
+
+function isFieldInUse(target: Element) {
+  if (target.closest(SLIDER)) return true
+  const field = target.closest<HTMLElement>(FIELD)
+  if (!field?.matches(':focus')) return false
+  // Pages open with the keyboard up for theirs: empty, it has no text.
+  return ((field as HTMLInputElement).value ?? field.textContent) !== ''
+}
 
 // Something between the finger and the page that scrolls sideways itself
 // (a row of chips, a wide table) keeps the swipe.
@@ -42,9 +51,9 @@ export interface SwipeLimits {
   from?: (touch: Touch, target: Element | null) => boolean
 }
 
-/** Not in a field, a row that scrolls sideways, or a selection of text. */
+/** Not in a field being typed in, a row that scrolls sideways, or a selection of text. */
 const isFree = (target: Element | null) =>
-  !target?.closest(FIELD) && !scrollsSideways(target) && !window.getSelection()?.toString()
+  !(target && isFieldInUse(target)) && !scrollsSideways(target) && !window.getSelection()?.toString()
 
 /** Clear of the screen's sides, where the system's own swipes start. */
 export const isClearOfEdges = (touch: Touch) => touch.clientX > EDGE && touch.clientX < window.innerWidth - EDGE
