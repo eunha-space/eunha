@@ -86,7 +86,7 @@ import { useInteractionDialog } from '@/components/interaction-dialog.tsx'
 import { InfiniteScroll, ListFetching } from '@/components/infinite-scroll.tsx'
 import { RemoteHint } from '@/components/remote-hint.tsx'
 import { followRefresh } from '@/lib/follow-refresh.ts'
-import { mutedMessage } from '@/lib/mute.ts'
+import { mutedMessage, mutedRepostsMessage } from '@/lib/mute.ts'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { EmailSubscriptionForm } from '@/components/email-subscription-form.tsx'
@@ -813,11 +813,11 @@ function ProfilePage() {
     if (!account || !token || !rel?.following || relationshipBusy) return
     setRelationshipBusy(true)
     try {
-      setRel(
-        await setFollow(account.id, token, true, {
-          reblogs: !rel.showingReblogs,
-        }),
-      )
+      const relationship = await setFollow(account.id, token, true, {
+        reblogs: !rel.showingReblogs,
+      })
+      setRel(relationship)
+      if (!relationship.showingReblogs) toast.success(mutedRepostsMessage(account.acct))
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {

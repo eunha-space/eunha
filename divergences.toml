@@ -4635,6 +4635,25 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "muting-boosts-clears-them"
+kind = "behaviour"
+summary = "Muting someone's boosts also removes those already in your timelines"
+mastodon = """
+Hiding the boosts of an account you follow keeps out only those made \
+afterwards. The ones already in the home feed and the lists stay."""
+eunha = """
+Also takes the account's boosts out of the home feed and every list, and off \
+the page that is open. Its own posts stay, and someone else's boost of the \
+same post takes the place of one removed. Showing its boosts again does not \
+bring back those removed."""
+why = """
+Someone who mutes an account's boosts is looking at the ones they want gone. \
+Muting the account itself already clears what is there."""
+evidence = "tests/integration/c2s/home_feed.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "likes-are-hearts"
 kind = "behaviour"
 summary = "A like is a red heart in the web client, not a yellow star"

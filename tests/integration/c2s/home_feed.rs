@@ -558,6 +558,120 @@ async fn test_muting_clears_the_feed_of_the_account() {
     assert!(feed_holds(&ctx, plain["id"].as_str().unwrap()).await);
 }
 
+/// Hiding a followed account's boosts takes those already there out of the
+/// home feed and the lists, its own posts staying (the
+/// `muting-boosts-clears-them` divergence). Another's boost of the same post,
+/// held back until then, takes the place of the one taken out, and one of
+/// the account's own held back never does.
+#[tokio::test]
+async fn test_hiding_boosts_clears_them_from_the_feeds() {
+    let ctx = TestContext::new("home-feed-clear-boosts").await;
+    let (carol_id, carol_token) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
+    let (_, dave_token) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "dave", "dave@test.invalid").await;
+    ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
+    ctx.api
+        .follow(&ctx.alice_token, &carol_id.to_string())
+        .await;
+
+    let list: Value = ctx
+        .api
+        .post_json(
+            "/api/v1/lists",
+            Some(&ctx.alice_token),
+            &serde_json::json!({ "title": "friends" }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let list_id = list["id"].as_str().unwrap().to_owned();
+    ctx.api
+        .post_json(
+            &format!("/api/v1/lists/{list_id}/accounts"),
+            Some(&ctx.alice_token),
+            &serde_json::json!({ "account_ids": [ctx.bob_id] }),
+        )
+        .await;
+    let list_key = ctx.state.redis_keys.key(format!("feed:list:{list_id}"));
+    let list_holds = |id: String| {
+        let mut redis = ctx.state.redis.clone();
+        let key = list_key.clone();
+        async move {
+            let score: Option<f64> = redis::cmd("ZSCORE")
+                .arg(key)
+                .arg(id)
+                .query_async(&mut redis)
+                .await
+                .unwrap();
+            score.is_some()
+        }
+    };
+    let boost = |token: String, id: String| {
+        let api = &ctx.api;
+        async move {
+            let boost: Value = api
+                .post_json(
+                    &format!("/api/v1/statuses/{id}/reblog"),
+                    Some(&token),
+                    &serde_json::json!({}),
+                )
+                .await
+                .json()
+                .await
+                .unwrap();
+            boost["id"].as_str().unwrap().to_owned()
+        }
+    };
+
+    // Dave, whom Alice does not follow, posts twice. Bob boosts the first
+    // before Carol does, and the second after her.
+    let first = ctx.api.post_status(&dave_token, "first", "public").await;
+    let first = first["id"].as_str().unwrap().to_owned();
+    let second = ctx.api.post_status(&dave_token, "second", "public").await;
+    let second = second["id"].as_str().unwrap().to_owned();
+    let bob_first = boost(ctx.bob_token.clone(), first.clone()).await;
+    let carol_first = boost(carol_token.clone(), first).await;
+    let carol_second = boost(carol_token.clone(), second.clone()).await;
+    let bob_second = boost(ctx.bob_token.clone(), second.clone()).await;
+    let own = ctx
+        .api
+        .post_status(&ctx.bob_token, "bob's own", "public")
+        .await;
+    let own = own["id"].as_str().unwrap().to_owned();
+    assert!(feed_holds(&ctx, &bob_first).await);
+    assert!(!feed_holds(&ctx, &carol_first).await, "held back");
+    assert!(feed_holds(&ctx, &carol_second).await);
+    assert!(!feed_holds(&ctx, &bob_second).await, "held back");
+    assert!(list_holds(bob_first.clone()).await);
+
+    ctx.api
+        .post_json(
+            &format!("/api/v1/accounts/{}/follow", ctx.bob_id),
+            Some(&ctx.alice_token),
+            &serde_json::json!({ "reblogs": false }),
+        )
+        .await;
+    assert!(!feed_holds(&ctx, &bob_first).await);
+    assert!(!list_holds(bob_first).await);
+    assert!(feed_holds(&ctx, &own).await, "his own posts stay");
+    assert!(list_holds(own).await);
+    assert!(feed_holds(&ctx, &carol_first).await, "it takes his place");
+    assert!(feed_holds(&ctx, &carol_second).await);
+
+    // Carol undoes hers, and Bob's does not come out of hiding.
+    ctx.api
+        .post_json(
+            &format!("/api/v1/statuses/{second}/unreblog"),
+            Some(&carol_token),
+            &serde_json::json!({}),
+        )
+        .await;
+    assert!(!feed_holds(&ctx, &carol_second).await);
+    assert!(!feed_holds(&ctx, &bob_second).await);
+}
+
 /// Blocking runs `AfterBlockService`: the blocked account's posts and boosts
 /// of them leave the feed, and its notifications go.
 #[tokio::test]

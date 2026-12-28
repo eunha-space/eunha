@@ -144,6 +144,54 @@ pub enum FollowOutcome {
     Followed,
 }
 
+/// Takes the boosts of an account whose boosts were just hidden out of the
+/// home feed and the lists, which Mastodon leaves there (the
+/// `muting-boosts-clears-them` divergence).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct MuteReblogsWorker {
+    pub account_id: i64,
+    pub target_account_id: i64,
+}
+
+impl crate::jobs::Job for MuteReblogsWorker {
+    const KIND: &'static str = "Eunha::MuteReblogsWorker";
+    const OPTIONS: crate::jobs::Options = crate::jobs::Options::DEFAULT;
+
+    async fn perform(self, state: &AppState) -> anyhow::Result<()> {
+        // Shown again before the job ran, they stay.
+        let hidden = sqlx::query_scalar!(
+            r#"SELECT EXISTS (
+                 SELECT 1 FROM follows
+                 WHERE account_id = $1 AND target_account_id = $2 AND NOT show_reblogs
+               ) AS "e!""#,
+            self.account_id,
+            self.target_account_id,
+        )
+        .fetch_one(&state.db)
+        .await?;
+        if hidden {
+            crate::feed::clear_reblogs(state, self.account_id, self.target_account_id).await?;
+        }
+        Ok(())
+    }
+}
+
+/// Queues a [`MuteReblogsWorker`], or runs it at once when the tests ask for
+/// background work inline.
+async fn queue_mute_reblogs_worker(state: &AppState, account_id: i64, target_account_id: i64) {
+    let worker = MuteReblogsWorker {
+        account_id,
+        target_account_id,
+    };
+    if crate::feed::sync_fanout() {
+        if let Err(error) = crate::jobs::Job::perform(worker, state).await {
+            tracing::warn!(%error, account_id, target_account_id, "MuteReblogsWorker failed");
+        }
+    } else {
+        crate::jobs::push(state, worker).await;
+    }
+}
+
 /// Mastodon's `FollowService`: `source` follows `target`, or asks to.
 ///
 /// An unavailable target is [`AppError::NotFound`] (`following_not_possible?`);
@@ -220,6 +268,9 @@ pub async fn follow(
     .execute(&state.db)
     .await?;
     if updated.rows_affected() > 0 {
+        if options.reblogs == Some(false) {
+            queue_mute_reblogs_worker(state, source.id, target_id).await;
+        }
         return Ok(FollowOutcome::Updated);
     }
 

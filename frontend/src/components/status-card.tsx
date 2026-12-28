@@ -99,11 +99,11 @@ import { tapFeedback } from '@/lib/haptics.ts'
 import { hasWords, stripQuoteFallback } from '@/lib/content.ts'
 import { actedOn, currentPost } from '@/lib/acted.ts'
 import { markDeleted, useIsDeleted } from '@/lib/deleted-posts.ts'
-import { useIsAccountHidden, useIsAccountSuspended } from '@/lib/hidden-accounts.ts'
+import { useAreRepostsHidden, useIsAccountHidden, useIsAccountSuspended } from '@/lib/hidden-accounts.ts'
 import { useKeptState } from '@/lib/kept-state.ts'
 import { knowPost } from '@/lib/known.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
-import { mutedMessage } from '@/lib/mute.ts'
+import { mutedMessage, mutedRepostsMessage } from '@/lib/mute.ts'
 import { useOpenedWarning } from '@/lib/opened-warnings.ts'
 import { boostItemState, quoteItemState } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
@@ -250,7 +250,10 @@ function RelationshipItems({
     if (!boosterRel?.following) return
     setBusy(true)
     try {
-      update(await setFollow(booster.id, token, true, { reblogs: !boosterRel.showingReblogs }))
+      const relationship = await setFollow(booster.id, token, true, { reblogs: !boosterRel.showingReblogs })
+      update(relationship)
+      // The repost this menu belongs to may be gone with the rest.
+      if (!relationship.showingReblogs) toast.success(mutedRepostsMessage(booster.acct))
     } catch {
       toast.error(t({ id: 'eunha.status_card.could_not_update_boost_preference', defaultMessage: 'Could not update repost preference' }))
     } finally {
@@ -517,6 +520,7 @@ export function StatusCard({
   const avatar = useAnimatedImage(status.account.avatar, status.account.avatarStatic)
   const deleted = useIsDeleted(status.id)
   const authorHidden = useIsAccountHidden(status.account.id, boostedBy?.id)
+  const repostHidden = useAreRepostsHidden(boostedBy?.id)
   const authorSuspended = useIsAccountSuspended(status.account.id, boostedBy?.id)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const goBack = useGoBack('/')
@@ -883,6 +887,7 @@ export function StatusCard({
   // Muted or blocked a moment ago: gone from the timelines, not from their own
   // profile or a thread, where the server still answers with them.
   if (authorHidden && (filterContext === 'home' || filterContext === 'public')) return null
+  if (repostHidden && filterContext === 'home') return null
 
   const filterMatches = filterContext
     ? (status.filtered ?? []).filter((r) => r.filter.context.includes(filterContext))

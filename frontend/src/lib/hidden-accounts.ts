@@ -36,6 +36,16 @@ export const setAccountHidden = hidden.set
 /** Whether any of these accounts was muted or blocked here. */
 export const useIsAccountHidden = hidden.useHasAny
 
+// The followed accounts whose reposts were muted from here since the page was
+// loaded: those reposts go from the home and list timelines the same way.
+const repostsHidden = accountSet()
+
+/** Notes whether an account's reposts belong in the reader's timelines now. */
+export const setRepostsHidden = repostsHidden.set
+
+/** Whether this account's reposts were muted here. */
+export const useAreRepostsHidden = repostsHidden.useHasAny
+
 // The accounts suspended from here since the page was loaded, whose posts the
 // server no longer answers with anywhere, a thread or a profile included.
 const suspended = accountSet()

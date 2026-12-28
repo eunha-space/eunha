@@ -1159,6 +1159,13 @@ and every list (`MuteWorker`); blocking it, or muting its notifications too,
 does that and also deletes its notifications, notification requests and the
 conversations it is in (`BlockWorker`).
 
+Muting only the reposts of an account you follow (`reblogs=false` on
+`POST /api/v1/accounts/:id/follow`) takes those already there out of the home
+feed and every list (`Eunha::MuteReblogsWorker`), where Mastodon leaves them
+(the `muting-boosts-clears-them` divergence). If someone else's boost of the
+same post was kept aside, it takes the place of the one removed. Unmuting them
+lets new ones in, and does not bring back those removed.
+
 A mute hides the account's notifications too, unless the app that made it said
 otherwise, but only from a member who does not follow the account. Muting an
 account you follow is about its posts and boosts alone: its notifications still
@@ -1186,7 +1193,7 @@ it, logs a line at `info` saying whose feed it was (`account_id` or
 `list_id`), how many entries went (`entries`), the account whose posts went
 (`target_account_id`) where there is one, and the `reason`, named after the
 Mastodon worker that does the same: `FeedsVacuum`, `UnmergeWorker`,
-`MuteWorker or BlockWorker`, `TagUnmergeWorker`,
+`MuteWorker or BlockWorker`, `Eunha::MuteReblogsWorker`, `TagUnmergeWorker`,
 `account suspended or deleted`, `list deleted`, `lists import`, `feeds clear`
 or `feeds vacuum`. A feed with nothing in it, or nothing to take out, logs
 nothing, and neither do single posts coming and going or the trim to 800

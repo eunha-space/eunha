@@ -11,3 +11,7 @@ export function mutedMessage(acct: string, relationship: mastodon.v1.Relationshi
     ? t({ id: 'eunha.mute.done_with_notifications', defaultMessage: 'Muted @{acct}. Their posts and reposts are hidden from your timelines, and you get no notifications from them.' }, { acct })
     : t({ id: 'eunha.mute.done', defaultMessage: 'Muted @{acct}. Their posts and reposts are hidden from your timelines, but you still get notifications from them.' }, { acct })
 }
+
+/** What muting only an account's reposts does. */
+export const mutedRepostsMessage = (acct: string) =>
+  t({ id: 'eunha.mute.reposts_done', defaultMessage: 'Muted reposts from @{acct}. They are gone from your home and list timelines.' }, { acct })

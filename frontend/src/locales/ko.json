@@ -1317,6 +1317,7 @@
   "eunha.mute.done_with_notifications": "@{acct} 님을 뮤트했습니다. 내 타임라인에서 게시물과 재게시가 숨겨지고, 알림도 받지 않습니다.",
   "eunha.mute.on": "뮤트한 계정입니다. 내 타임라인에서 게시물과 재게시가 숨겨지지만, 알림은 계속 받습니다.",
   "eunha.mute.on_with_notifications": "뮤트한 계정입니다. 내 타임라인에서 게시물과 재게시가 숨겨지고, 알림도 받지 않습니다.",
+  "eunha.mute.reposts_done": "@{acct} 님의 재게시를 뮤트했습니다. 홈과 리스트 타임라인에서 사라집니다.",
   "eunha.navigation.feeds": "피드",
   "eunha.navigation.invite_count": "사용할 수 있는 일회용 초대 링크 {count}개",
   "eunha.navigation.open_menu": "메뉴 열기",

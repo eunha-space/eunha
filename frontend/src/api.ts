@@ -5,7 +5,7 @@ import { restClient, type mastodon } from './masto.ts'
 import { t } from '@/i18n.tsx'
 import { sharedRequest } from '@/lib/shared-request.ts'
 import { camelize } from '@/lib/camelize.ts'
-import { setAccountHidden } from '@/lib/hidden-accounts.ts'
+import { setAccountHidden, setRepostsHidden } from '@/lib/hidden-accounts.ts'
 import { ApiError, responseError } from './eunha-api.ts'
 import type { BackgroundOptions } from './lib/site-background.ts'
 
@@ -773,7 +773,11 @@ export function setFollow(
   params?: { reblogs?: boolean | null },
 ) {
   const a = restClient(token).v1.accounts.$select(id)
-  return on ? a.follow(params) : a.unfollow(params)
+  return (on ? a.follow(params) : a.unfollow(params)).then((relationship) => {
+    // Takes its reposts off the timelines already on screen, or puts them back.
+    setRepostsHidden(relationship.id, relationship.following && !relationship.showingReblogs)
+    return relationship
+  })
 }
 
 export function setMute(

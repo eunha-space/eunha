@@ -64,7 +64,7 @@ mod relationships;
 pub use relationships::{
     follow, follow_account, get_account_followers, get_account_following, get_relationships,
     reject_follow, send_accept_follow, send_reject_follow, unfollow, unfollow_account,
-    FollowOptions, FollowOutcome,
+    FollowOptions, FollowOutcome, MuteReblogsWorker,
 };
 mod credentials;
 pub use credentials::{

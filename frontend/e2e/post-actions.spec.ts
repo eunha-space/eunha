@@ -142,3 +142,28 @@ test('a mouse can select all of a post', async ({ page }) => {
   await open(page, '/')
   await expect(page.locator('[data-post]').getByText('Bob', { exact: true })).not.toHaveCSS('user-select', 'none')
 })
+
+test("muting an account's reposts takes those already in the timeline out, and leaves its posts", async ({ page }) => {
+  await open(page, '/')
+  const carol = { ...bob, id: '3', username: 'carol', acct: 'carol', display_name: 'Carol' }
+  const repost = { ...post(), id: '12', content: '', reblog: { ...post(), id: '9', account: carol, content: '<p>A post of Carol’s</p>' } }
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [repost, post()] }))
+  const relationship = (id: string, reblogs: boolean) => ({
+    id, following: id === '2', showing_reblogs: id === '2' && reblogs, notifying: false, followed_by: false, blocking: false, blocked_by: false,
+    muting: false, muting_notifications: false, requested: false, domain_blocking: false, endorsed: false, note: '',
+  })
+  await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [relationship('2', true), relationship('3', true)] }))
+  await page.route('**/api/v1/accounts/2/follow', (r) => {
+    expect(r.request().postDataJSON()).toMatchObject({ reblogs: false })
+    return r.fulfill({ json: relationship('2', false) })
+  })
+  await page.reload()
+
+  await expect(page.getByText('A post of Carol’s')).toBeVisible()
+  await page.getByRole('button', { name: 'More', exact: true }).first().click()
+  await page.getByRole('menuitem', { name: 'Mute reposts', exact: true }).click()
+
+  await expect(page.getByText(/^Muted reposts from @bob\./)).toBeVisible()
+  await expect(page.getByText('A post of Carol’s')).toHaveCount(0)
+  await expect(page.getByText('A post', { exact: true })).toBeVisible()
+})

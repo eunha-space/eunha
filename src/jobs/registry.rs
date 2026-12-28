@@ -95,6 +95,7 @@ fn workers() -> Vec<Entry> {
         entry::<crate::api::mastodon::accounts::AuthorizeFollowWorker>(),
         entry::<crate::api::mastodon::accounts::MuteWorker>(),
         entry::<crate::api::mastodon::accounts::DeleteMuteWorker>(),
+        entry::<crate::api::mastodon::accounts::MuteReblogsWorker>(),
         entry::<crate::home_feed::MergeWorker>(),
         entry::<crate::home_feed::UnmergeWorker>(),
         entry::<crate::home_feed::MultiMergeIntoOwnHomeWorker>(),

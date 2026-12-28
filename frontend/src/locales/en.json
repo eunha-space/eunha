@@ -1431,6 +1431,7 @@
   "eunha.mute.done_with_notifications": "Muted @{acct}. Their posts and reposts are hidden from your timelines, and you get no notifications from them.",
   "eunha.mute.on": "Muted. Their posts and reposts are hidden from your timelines, but you still get notifications from them.",
   "eunha.mute.on_with_notifications": "Muted. Their posts and reposts are hidden from your timelines, and you get no notifications from them.",
+  "eunha.mute.reposts_done": "Muted reposts from @{acct}. They are gone from your home and list timelines.",
   "eunha.navigation.feeds": "Feeds",
   "eunha.navigation.invite_count": "{count} available single-use invite links",
   "eunha.navigation.open_menu": "Open menu",

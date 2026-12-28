@@ -129,6 +129,8 @@ pub mod reason {
     pub const UNMERGE: &str = "UnmergeWorker";
     /// `MuteWorker` and `BlockWorker` (`FeedManager#clear_from_home`).
     pub const MUTE_OR_BLOCK: &str = "MuteWorker or BlockWorker";
+    /// `Eunha::MuteReblogsWorker`: a followed account's boosts hidden.
+    pub const REBLOGS_MUTED: &str = "Eunha::MuteReblogsWorker";
     /// `TagUnmergeWorker`: a hashtag unfollowed.
     pub const TAG_UNFOLLOWED: &str = "TagUnmergeWorker";
     /// `List#clean_feed_manager`: the list was deleted.
@@ -2783,6 +2785,106 @@ pub async fn clear_from_lists(
         )
         .await;
     }
+}
+
+/// Take `target_account_id`'s boosts out of the feed, and out of the boosts
+/// held back in it, streaming a `delete` on `channel` for each the feed held.
+/// Mastodon leaves them (the `muting-boosts-clears-them` divergence).
+async fn clear_reblogs_from(
+    state: &crate::state::AppState,
+    timeline: &Timeline,
+    owner_id: i64,
+    target_account_id: i64,
+    channel: &str,
+) -> anyhow::Result<()> {
+    let mut redis = state.redis.clone();
+    let db = &state.db;
+    let members: HashSet<i64> = redis.zrange(&timeline.key, 0, -1).await?;
+    if members.is_empty() {
+        return Ok(());
+    }
+    let tracked: Vec<i64> = redis.zrange(&timeline.reblogs, 0, -1).await?;
+    let mut candidates: Vec<i64> = members.iter().copied().collect();
+    if !tracked.is_empty() {
+        let mut pipe = redis::pipe();
+        for reblog_of_id in tracked {
+            pipe.smembers(timeline.reblog_set(reblog_of_id));
+        }
+        let held: Vec<Vec<i64>> = pipe.query_async(&mut redis).await?;
+        candidates.extend(held.into_iter().flatten());
+    }
+    let boosts = sqlx::query!(
+        r#"SELECT id, reblog_of_id AS "reblog_of_id!" FROM statuses
+           WHERE id = ANY($1) AND account_id = $2
+             AND reblog_of_id IS NOT NULL AND deleted_at IS NULL"#,
+        &candidates,
+        target_account_id,
+    )
+    .fetch_all(db)
+    .await?;
+    if boosts.is_empty() {
+        return Ok(());
+    }
+    // Those held back go first, so that none of them takes the place of one
+    // taken out, now or when someone else's boost is undone.
+    let mut pipe = redis::pipe();
+    for boost in &boosts {
+        pipe.srem(timeline.reblog_set(boost.reblog_of_id), boost.id)
+            .ignore();
+    }
+    pipe.query_async::<()>(&mut redis).await?;
+
+    let aggregate = aggregates(db, owner_id).await;
+    let mut removed = 0;
+    for boost in boosts.iter().filter(|b| members.contains(&b.id)) {
+        if remove_from_feed(
+            &mut redis,
+            timeline,
+            boost.id,
+            Some(boost.reblog_of_id),
+            aggregate,
+        )
+        .await?
+        {
+            removed += 1;
+            state.streaming.delete(channel, boost.id).await;
+        }
+    }
+    if removed > 0 {
+        timeline.log_removal(reason::REBLOGS_MUTED, removed, Some(target_account_id));
+    }
+    Ok(())
+}
+
+/// [`clear_reblogs_from`] the account's home feed and each of its lists.
+pub async fn clear_reblogs(
+    state: &crate::state::AppState,
+    account_id: i64,
+    target_account_id: i64,
+) -> anyhow::Result<()> {
+    clear_reblogs_from(
+        state,
+        &Timeline::home(&state.redis_keys, account_id),
+        account_id,
+        target_account_id,
+        &format!("timeline:{account_id}"),
+    )
+    .await?;
+    let lists: Vec<i64> =
+        sqlx::query_scalar!("SELECT id FROM lists WHERE account_id = $1", account_id)
+            .fetch_all(&state.db)
+            .await?;
+    for list_id in lists {
+        clear_reblogs_from(
+            state,
+            &Timeline::list(&state.redis_keys, list_id),
+            account_id,
+            target_account_id,
+            &format!("timeline:list:{list_id}"),
+        )
+        .await?;
+    }
+    Ok(())
 }
 
 // ── Cleaning ──────────────────────────────────────────────────────────────
