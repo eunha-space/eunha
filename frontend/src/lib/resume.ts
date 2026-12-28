@@ -20,6 +20,22 @@ export function savePosition(entry: string, position: number) {
   if (positions.size > 30) positions.delete(positions.keys().next().value!)
 }
 
+// Saves where the page on screen is.
+let saveOnScreen: (() => void) | null = null
+/** Has `save` be what saves the position of the page on screen, until undone. */
+export function onScreenSavedBy(save: () => void): () => void {
+  saveOnScreen = save
+  return () => {
+    if (saveOnScreen === save) saveOnScreen = null
+  }
+}
+/**
+ * Saves where the page on screen is before it is left, for whoever asks for it
+ * before the next one is drawn, which is when it is saved otherwise: the
+ * address changes first, on a slow phone well before.
+ */
+export const savePositionOnScreen = () => saveOnScreen?.()
+
 export const positionOf = (entry: string | null) => (entry === null ? 0 : positions.get(keyOf(entry)) ?? 0)
 
 /** Notes that the history entry `entry` is showing the timeline at `path`. */

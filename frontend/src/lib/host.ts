@@ -16,7 +16,7 @@ import { matchRoutes, type createBrowserRouter, type RouteObject } from 'react-r
 import { getToken } from '../auth.ts'
 import { closeOverlays, isOverlayEntry } from '@/hooks/use-back-dismiss.ts'
 import { refreshPage } from '@/lib/refresh.ts'
-import { positionOf } from '@/lib/resume.ts'
+import { positionOf, savePositionOnScreen } from '@/lib/resume.ts'
 import { scrollToTop } from '@/lib/scroll-to-top.ts'
 
 /** What an app that draws the navigation has to know of the page to draw it. */
@@ -181,6 +181,7 @@ function openTab(path: string, navigate: Navigate) {
   const fresh = (url: string) => backToFirst(() => navigate(url, { replace: true }))
   // Still on the way to another tab, those on screen are noted already.
   if (!atFirst) {
+    savePositionOnScreen()
     const here = openPages()
     const inTabs = here.filter((page) => tabOf(pathOf(page)) !== null)
     // An app starts out at home, whatever page it opens first.

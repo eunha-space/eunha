@@ -63,12 +63,8 @@ async function scrollDown(page: Page) {
   await expect(page.getByText('post 100.')).toBeVisible()
   await page.getByText('post 88.').scrollIntoViewIfNeeded()
   await expect.poll(() => scrollY(page)).toBeGreaterThan(300)
-  // Until the page hears of it, it has not left the top. The browser tells it
-  // some frames later, more of them on a busy machine, so it is told here.
-  await page.evaluate(() => {
-    window.dispatchEvent(new Event('scroll'))
-    return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-  })
+  // The page hears of it a frame later, and until then has not left the top.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   return scrollY(page)
 }
 const isBackAt = (page: Page, offset: number) =>
@@ -84,6 +80,31 @@ test('a tab is where it was left', async ({ page }) => {
   await expect(page.getByText('post 88.')).toBeInViewport()
   await isBackAt(page, offset)
   expect(await before(page)).toBe(0)
+})
+
+// The address changes before the page is drawn, on a slow phone well before.
+test('a tab come back to before the other is drawn is where it was left', async ({ page }) => {
+  await start(page)
+  const offset = await scrollDown(page)
+  await page.evaluate(async () => {
+    const go = (path: string) =>
+      window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail: location.origin + path }))
+    // Within the change of address itself, so that nothing is drawn between.
+    await new Promise<void>((done) => {
+      const replace = history.replaceState
+      history.replaceState = function (...args) {
+        replace.apply(this, args)
+        if (location.pathname !== '/notifications') return
+        history.replaceState = replace
+        queueMicrotask(() => { go('/'); done() })
+      }
+      go('/notifications')
+    })
+  })
+  await expect(page).toHaveURL('/')
+  await settled(page)
+  await expect(page.getByText('post 88.')).toBeInViewport()
+  await isBackAt(page, offset)
 })
 
 test('a page opened from a tab is there again, over the tab as it was', async ({ page }) => {

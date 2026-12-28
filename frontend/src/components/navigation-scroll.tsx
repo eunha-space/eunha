@@ -4,7 +4,7 @@ import { loadPage, useRefreshKey } from '@/lib/refresh.ts'
 import { Suspense, useEffect, useLayoutEffect } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { getToken } from '../auth.ts'
-import { arrivalPosition, savePosition } from '@/lib/resume.ts'
+import { arrivalPosition, onScreenSavedBy, savePosition } from '@/lib/resume.ts'
 
 export function NavigationScroll() {
   const location = useLocation()
@@ -48,8 +48,11 @@ export function NavigationScroll() {
     window.addEventListener('scroll', record, { passive: true })
     const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
     for (const event of events) window.addEventListener(event, stop, { passive: true })
+    const save = () => savePosition(location.key, lastPosition)
+    const unregister = onScreenSavedBy(save)
     return () => {
-      savePosition(location.key, lastPosition)
+      save()
+      unregister()
       window.clearTimeout(timer)
       observer.disconnect()
       window.removeEventListener('scroll', record)
