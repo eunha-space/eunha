@@ -133,7 +133,7 @@ test('a server with nobody to suggest leads somewhere', async ({ page }) => {
   await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
   await page.route('**/api/v2/suggestions**', (r) => r.fulfill({ json: [] }))
   await page.goto('/')
-  await expect(page.getByText('you can follow people on other servers')).toBeVisible()
+  await expect(page.getByText('you can follow people on other sites too')).toBeVisible()
   await page.getByRole('button', { name: 'Write your first post' }).click()
   const composer = page.getByRole('region', { name: 'New post' })
   await expect(composer.getByRole('textbox')).toBeVisible()

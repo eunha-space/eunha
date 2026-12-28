@@ -127,7 +127,7 @@ test.describe('the phone navigation', () => {
     await expect(icon).toBeVisible()
 
     await expect(header.getByRole('navigation', { name: 'Timelines' }).getByRole('link')).toHaveText([
-      'Following', 'This server', 'Other servers',
+      'Following', 'localhost', 'Elsewhere',
     ])
 
     await header.getByRole('button', { name: 'Open menu' }).click()
@@ -135,7 +135,7 @@ test.describe('the phone navigation', () => {
     // The live feeds are tabs over the timeline, with no rows here.
     await expect(page.locator('nav.tab-bar a')).toHaveCount(5)
     await expect(drawer.getByRole('link', { name: 'Search' })).toBeVisible()
-    for (const name of ['This server', 'Other servers']) {
+    for (const name of ['localhost', 'Elsewhere']) {
       await expect(drawer.getByRole('link', { name, exact: true }), name).toHaveCount(0)
     }
     await expect(drawer.getByRole('link', { name: 'Lists' })).toHaveCount(0)
@@ -311,15 +311,15 @@ test.describe('the phone navigation', () => {
     await page.goto('/')
     await page.locator('header.mobile-header').getByRole('button', { name: 'Open menu' }).click()
     const drawer = page.locator('[data-mobile="true"][data-slot="sidebar"]')
-    await expect(drawer.getByRole('link', { name: 'This server' })).toBeVisible()
-    await expect(drawer.getByRole('link', { name: 'Other servers' })).toBeVisible()
+    await expect(drawer.getByRole('link', { name: 'localhost' })).toBeVisible()
+    await expect(drawer.getByRole('link', { name: 'Elsewhere' })).toBeVisible()
     await expect(drawer.getByRole('link', { name: 'About' })).toBeVisible()
     await expect(drawer.getByRole('group', { name: 'Theme' })).toBeVisible()
     // Changing the language there leaves the drawer open.
     await drawer.getByRole('button', { name: 'Language' }).click()
     await page.getByRole('menuitemradio', { name: '한국어' }).click()
     await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
-    await expect(drawer.getByRole('link', { name: '이 서버' })).toBeVisible()
+    await expect(drawer.getByRole('link', { name: 'localhost' })).toBeVisible()
   })
 
   test('the drawer names each list and followed hashtag', async ({ page }) => {

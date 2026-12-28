@@ -5,6 +5,7 @@ import { getCachedInstance, getInstance } from '../api.ts'
 import { ServerAbout } from '@/pages/About.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
 import { TextSkeleton } from '@/components/skeletons.tsx'
+import { siteName } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 
 /**
@@ -33,7 +34,7 @@ function ServerSummary() {
       <h1 id="server-summary" className="text-lg font-bold">{instance.title}</h1>
       <p className="text-foreground/90 line-clamp-3 text-sm">{instance.description}</p>
       <Link to="/about" className="text-primary inline-block text-sm hover:underline">
-        {t({ id: 'eunha.landing.more_about', defaultMessage: 'More about this server' })}
+        {t({ id: 'eunha.landing.more_about', defaultMessage: 'More about {name}' }, { name: siteName() })}
       </Link>
     </section>
   )

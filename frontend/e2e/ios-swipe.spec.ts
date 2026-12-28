@@ -62,14 +62,14 @@ test('the row comes to rest at another timeline, and the page goes there', async
   await row(page).evaluate((el) => { (el as unknown as { same: boolean }).same = true })
   await slide(page, 1)
   await expect(page).toHaveURL(/\/local$/)
-  await on(page, 'This server')
+  await on(page, 'localhost')
   await expect(page.getByText('local 0.')).toBeInViewport()
   expect(await place(page)).toBe(1)
   await expect(page.locator('.timeline-peek')).toHaveCount(0)
   await slide(page, 2)
-  await on(page, 'Other servers')
+  await on(page, 'Elsewhere')
   await slide(page, 1)
-  await on(page, 'This server')
+  await on(page, 'localhost')
   expect(loads.other).toBe(1)
 
   // It is one row throughout: a new one would miss a finger that comes down
@@ -100,7 +100,7 @@ test('the bar goes with the row, moved by the scrolling', async ({ page }) => {
   await expect.poll(async () => (await bar.boundingBox())!.x).toBeLessThan(rest.x + 10)
   await row(page).evaluate((el) => { el.style.scrollSnapType = '' })
   await slide(page, 1)
-  await on(page, 'This server')
+  await on(page, 'localhost')
 })
 
 test('each timeline is taken up where it was left, never without posts', async ({ page }) => {
@@ -112,7 +112,7 @@ test('each timeline is taken up where it was left, never without posts', async (
   }
   await down(900)
   await slide(page, 1)
-  await on(page, 'This server')
+  await on(page, 'localhost')
   expect(await y()).toBe(0)
   await expect(page.getByText('local 0.')).toBeInViewport()
   await down(500)
@@ -134,7 +134,7 @@ test('each timeline is taken up where it was left, never without posts', async (
   await on(page, 'Following')
   await expect.poll(async () => Math.abs((await y()) - 900)).toBeLessThan(3)
   await slide(page, 1)
-  await on(page, 'This server')
+  await on(page, 'localhost')
   await expect.poll(async () => Math.abs((await y()) - 500)).toBeLessThan(3)
   expect(await page.evaluate(() => (window as unknown as { missing: number }).missing)).toBe(0)
 })
@@ -142,7 +142,7 @@ test('each timeline is taken up where it was left, never without posts', async (
 test('turning the phone keeps the timeline and its place', async ({ page }) => {
   const loads = await open(page)
   await slide(page, 1)
-  await on(page, 'This server')
+  await on(page, 'localhost')
   // Its posts are there to keep before the phone turns.
   await expect(page.getByText('local 0.')).toBeInViewport()
   await expect(page.locator('.timeline-peek')).toHaveCount(0)
@@ -153,7 +153,7 @@ test('turning the phone keeps the timeline and its place', async ({ page }) => {
   await expect(page.locator('.timeline-place')).toHaveCount(3)
   await expect.poll(() => place(page)).toBe(1)
   await expect(page.getByText('local 0.')).toBeInViewport()
-  await on(page, 'This server')
+  await on(page, 'localhost')
   expect(loads.local).toBe(1)
 })
 
@@ -194,12 +194,12 @@ test('a finger scrolls the row, and up and down is the page’s', async ({ page,
   await expect.poll(() => place(page)).toBe(0)
   await on(page, 'Following')
   await drag([350, 500], [60, 503])
-  await on(page, 'This server')
+  await on(page, 'localhost')
   await drag([350, 500], [60, 503])
-  await on(page, 'Other servers')
+  await on(page, 'Elsewhere')
   await drag([350, 500], [60, 503])
   await page.waitForTimeout(300)
-  await on(page, 'Other servers')
+  await on(page, 'Elsewhere')
 })
 
 const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
@@ -219,7 +219,7 @@ for (const [name, width, height] of [['upright', 834, 1194], ['on its side', 119
       // Within the column's own borders.
       expect(Math.abs(box.width - column.width)).toBeLessThanOrEqual(2)
       await slide(page, 1)
-      await on(page, 'This server')
+      await on(page, 'localhost')
       await expect(page.locator('.timeline-peek')).toHaveCount(0)
       await expect(page.getByText('local 0.')).toBeInViewport()
       expect((await page.getByText('local 0.').boundingBox())!.y).toBe(before!.y)

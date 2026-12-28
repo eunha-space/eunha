@@ -40,6 +40,7 @@ import {
 } from '@/components/ui/table.tsx'
 import { SectionSkeleton } from '@/components/skeletons.tsx'
 import { dateTime } from '@/lib/date.ts'
+import { siteName } from '@/lib/server-meta.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
 
@@ -404,7 +405,7 @@ function Imports({ token }: { token: string }) {
           )}
           {pending.missing_status && (
             <p className="text-muted-foreground text-sm">
-              {t({ id: 'eunha.import_export.some_of_your_filters_hide_specific', defaultMessage: 'Some of your filters hide specific posts that are not known by this server. These posts will not be automatically filtered if they are discovered later by the server.' })}
+              {t({ id: 'eunha.import_export.some_of_your_filters_hide_specific', defaultMessage: 'Some of your filters hide specific posts that {name} does not have. These posts will not be filtered if they turn up here later.' }, { name: siteName() })}
             </p>
           )}
           <div className="flex gap-2">
@@ -425,7 +426,7 @@ function Imports({ token }: { token: string }) {
           }}
         >
           <p className="text-muted-foreground text-sm">
-            {t({ id: 'mastodon.imports.preface', defaultMessage: 'You can import data that you have exported from another server, such as a list of the people you are following or blocking.' })}
+            {t({ id: 'eunha.import_export.preface', defaultMessage: 'You can import data that you have exported from another site, such as a list of the people you are following or blocking.' })}
           </p>
           <div className="space-y-1">
             <Label>{t({ id: 'mastodon.imports.type', defaultMessage: 'Import type' })}</Label>

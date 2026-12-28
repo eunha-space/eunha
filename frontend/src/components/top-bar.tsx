@@ -38,7 +38,7 @@ import {
 
 import { toast } from 'sonner'
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
-import { directoryHasPeople, sidebarLinks, trendsEnabled } from '@/lib/server-meta.ts'
+import { directoryHasPeople, sidebarLinks, siteName, trendsEnabled } from '@/lib/server-meta.ts'
 import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, logoutAll, switchAccount } from '../auth.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
@@ -120,12 +120,10 @@ const messages = defineMessages({
   messages: { id: 'tab_bar.messages', defaultMessage: 'Messages' },
   search: { id: 'navigation_bar.search', defaultMessage: 'Search' },
   explore: { id: 'tabs_bar.explore', defaultMessage: 'Explore' },
-  // Not Mastodon's Local and Federated, which mean nothing to someone who
-  // has not read about the fediverse: Mastodon's own live feed tabs' words
-  // for the one, and the same plain words for the other
-  // (`plain-live-feed-names`).
-  local: { id: 'firehose.local', defaultMessage: 'This server' },
-  federated: { id: 'eunha.navigation.other_servers', defaultMessage: 'Other servers' },
+  // Not Mastodon's Federated, which means nothing to someone who has not read
+  // about the fediverse; the local feed goes by the site's own name
+  // (`siteName`, `plain-live-feed-names`).
+  federated: { id: 'eunha.navigation.elsewhere', defaultMessage: 'Elsewhere' },
   feeds: { id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' },
   lists: { id: 'column.lists', defaultMessage: 'Lists' },
   followedTags: { id: 'search_results.hashtags', defaultMessage: 'Hashtags' },
@@ -350,7 +348,7 @@ export function useNav(
       rows: [
         // Signed out, "/" *is* the local timeline, so that row owns both paths.
         ...(local
-          ? [{ to: '/local', icon: Users, label: t(messages.local), matchAlso: (p: string) => p === '/' }]
+          ? [{ to: '/local', icon: Users, label: siteName(), matchAlso: (p: string) => p === '/' }]
           : []),
         ...federated,
         ...(explorable ? [{ to: '/explore', icon: Compass, label: t(messages.explore) }] : []),
@@ -421,7 +419,7 @@ export function useNav(
     // right sidebar, and in Explore where that is not shown.
     more: [
       ...(explorable ? [{ to: '/search', icon: Search, label: t(messages.search) }] : []),
-      ...(local ? [{ to: '/local', icon: Users, label: t(messages.local) }] : []),
+      ...(local ? [{ to: '/local', icon: Users, label: siteName() }] : []),
       ...federated,
       { to: '/favourites', icon: Heart, label: t(messages.likes) },
     ],
@@ -1015,7 +1013,7 @@ const isFeed = (item: NavItem) => item.to === '/local' || item.to === '/public'
 
 // A member's feeds, as both the rail and the phone menu list them at every
 // size: each list and each followed hashtag by name (`empty-feeds-hidden`).
-// This server and Other servers are tabs over the timeline instead.
+// The live feeds are tabs over the timeline instead.
 function feedItems(shortcuts: FeedShortcuts): NavItem[] {
   return [
     ...shortcuts.lists.map((list) => ({ to: `/lists/${list.id}`, icon: List, label: list.title })),
@@ -1044,7 +1042,7 @@ function DesktopRail({
   const { pathname } = useLocation()
   const reclick = useReclickRefresh()
   const intl = useIntl()
-  // Signed out, This server and Other servers are rows of their own.
+  // Signed out, the live feeds are rows of their own.
   const feeds = token ? feedItems(shortcuts) : []
   // A feed's row is square: the open one keeps its ground, without the
   // pill the places above have.

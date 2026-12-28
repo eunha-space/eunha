@@ -105,7 +105,7 @@ test("the timelines' tabs stay in sight further down, and the button clear of th
   await page.route('**/api/v1/timelines/public**', (r) => r.fulfill({ json: many(220, 20) }))
   const server = await serve(page, many(120, 20))
   await scrollDown(page)
-  const local = page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'This server' })
+  const local = page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'localhost' })
   await expect(local).toBeInViewport({ ratio: 1 })
   server.send('update', post(121))
   // Clicks fail where something else covers what is clicked.

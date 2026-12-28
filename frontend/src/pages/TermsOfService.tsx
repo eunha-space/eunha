@@ -8,6 +8,7 @@ import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
 import { formatPolicyDate } from '@/lib/policy-date.ts'
 import { TextSkeleton } from '@/components/skeletons.tsx'
+import { siteName } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 
 // Mastodon's `/terms-of-service` and `/terms-of-service/:date`: the current
@@ -40,7 +41,7 @@ export default function TermsOfServicePage() {
         <p className="text-muted-foreground text-sm">
           {date
             ? t({ id: 'eunha.terms_of_service.there_are_no_terms_of_service', defaultMessage: 'There are no terms of service effective on that date.' })
-            : t({ id: 'eunha.terms_of_service.this_server_has_no_terms_of', defaultMessage: 'This server has no terms of service.' })}
+            : t({ id: 'eunha.terms_of_service.none', defaultMessage: '{name} has no terms of service.' }, { name: siteName() })}
         </p>
       )}
       {terms && (

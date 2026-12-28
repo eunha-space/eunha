@@ -60,26 +60,26 @@ test('a swipe sideways goes to the timeline beside this one', async ({ page }) =
 
   await swipe(page, [300, 500], [100, 510])
   await expect(page).toHaveURL(/\/local$/)
-  await on(page, 'This server')
+  await on(page, 'localhost')
   await swipe(page, [300, 500], [100, 510])
   await expect(page).toHaveURL(/\/public$/)
-  await on(page, 'Other servers')
+  await on(page, 'Elsewhere')
   // There is no tab past the last one.
   await swipe(page, [300, 500], [100, 510])
   await expect(page).toHaveURL(/\/public$/)
-  await on(page, 'Other servers')
+  await on(page, 'Elsewhere')
   await swipe(page, [100, 500], [300, 510])
   await expect(page).toHaveURL(/\/local$/)
-  await on(page, 'This server')
+  await on(page, 'localhost')
 
   // Mostly up and down is the page's scroll.
   await swipe(page, [200, 600], [120, 300])
   await expect(page).toHaveURL(/\/local$/)
-  await on(page, 'This server')
+  await on(page, 'localhost')
   // From the screen's side is the system's back gesture.
   await swipe(page, [5, 500], [250, 500])
   await expect(page).toHaveURL(/\/local$/)
-  await on(page, 'This server')
+  await on(page, 'localhost')
 })
 
 test('going back leaves the timelines, not one at a time', async ({ page }) => {
@@ -89,13 +89,13 @@ test('going back leaves the timelines, not one at a time', async ({ page }) => {
   await expect(page.getByText('home post')).toBeVisible()
   const entries = await page.evaluate(() => history.length)
   await swipe(page, [300, 500], [100, 510])
-  await on(page, 'This server')
+  await on(page, 'localhost')
   await swipe(page, [300, 500], [100, 510])
-  await on(page, 'Other servers')
+  await on(page, 'Elsewhere')
   await page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'Following' }).click()
   await on(page, 'Following')
-  await page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'This server' }).click()
-  await on(page, 'This server')
+  await page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'localhost' }).click()
+  await on(page, 'localhost')
   expect(await page.evaluate(() => history.length)).toBe(entries)
   await page.goBack()
   await expect(page).toHaveURL(/\/notifications$/)
@@ -189,7 +189,7 @@ test('a finger brings in the timeline beside this one, and may put it back', asy
   await touch.rest()
   await touch.up()
   await expect(page).toHaveURL(/\/local$/)
-  await on(page, 'This server')
+  await on(page, 'localhost')
   await expect(page.locator('.timeline-peek')).toHaveCount(0)
   expect(await left()).toBe(0)
   await expect(local).toBeInViewport()
@@ -239,7 +239,7 @@ test('a timeline still loading as it is brought in is not asked for again', asyn
   await touch.to(110)
   await expect.poll(() => asked).toBe(1)
   await touch.up()
-  await on(page, 'This server')
+  await on(page, 'localhost')
   release()
   await expect(page.getByText('local post')).toBeVisible()
   expect(asked).toBe(1)
@@ -279,17 +279,17 @@ test('each timeline is taken up where it was left', async ({ page }) => {
 
   // A timeline not read yet starts at its top.
   await swipe(page, [300, 500], [100, 510])
-  await on(page, 'This server')
+  await on(page, 'localhost')
   await expect(page.getByText('local 0')).toBeInViewport()
   expect(await y()).toBe(0)
   const local = await scrollTo('local 25')
   await swipe(page, [300, 500], [100, 510])
-  await on(page, 'Other servers')
+  await on(page, 'Elsewhere')
   await expect(page.getByText('other 0')).toBeInViewport()
 
   // Back by swipe, and by its tab.
   await swipe(page, [100, 500], [300, 510])
-  await on(page, 'This server')
+  await on(page, 'localhost')
   await expect(page.getByText('local 25')).toBeInViewport()
   await expect.poll(async () => Math.abs((await y()) - local)).toBeLessThan(3)
   await page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'Following' }).click()
@@ -301,7 +301,7 @@ test('each timeline is taken up where it was left', async ({ page }) => {
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.waitForTimeout(100)
   await swipe(page, [300, 500], [100, 510])
-  await on(page, 'This server')
+  await on(page, 'localhost')
   await expect(page.getByText('local 25')).toBeInViewport()
   await swipe(page, [100, 500], [300, 510])
   await on(page, 'Following')
@@ -330,7 +330,7 @@ test('switching timelines glides', async ({ page }) => {
 
   const tabs = page.getByRole('navigation', { name: 'Timelines' })
   const bar = tabs.locator('[data-slot="timeline-indicator"]')
-  for (const name of ['Following', 'This server', 'Other servers']) {
+  for (const name of ['Following', 'localhost', 'Elsewhere']) {
     await tabs.getByRole('link', { name }).click()
     await on(page, name)
     await expect.poll(() => bar.evaluate((el) => el.getAnimations().length)).toBe(0)
@@ -338,8 +338,8 @@ test('switching timelines glides', async ({ page }) => {
   const forward = await played()
   expect(forward.filter((entry) => entry === 'feed translateX(35%)')).toHaveLength(2)
   expect(forward.filter((entry) => entry.startsWith('timeline-indicator translateX(-'))).toHaveLength(2)
-  await tabs.getByRole('link', { name: 'This server' }).click()
-  await on(page, 'This server')
+  await tabs.getByRole('link', { name: 'localhost' }).click()
+  await on(page, 'localhost')
   expect(await played()).toContain('feed translateX(-35%)')
   // A finger takes the feed and the bar there itself, so neither moves again
   // once the page is the other timeline's.

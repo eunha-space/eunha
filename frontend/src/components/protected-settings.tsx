@@ -84,7 +84,7 @@ export function ProtectedSettings({ token, onKnown }: {
   const onLines = [
     t({ id: 'eunha.protected.on_followers', defaultMessage: 'Only followers you approve see your new posts, who you follow and who follows you.' }),
     t({ id: 'eunha.protected.on_found', defaultMessage: 'Your profile is not suggested to people or shown in search engines.' }),
-    t({ id: 'eunha.protected.on_public', defaultMessage: 'Posts that are already public stay public, and other servers may have copies.' }),
+    t({ id: 'eunha.protected.on_public', defaultMessage: 'Posts that are already public stay public, and other sites may have copies.' }),
     t({ id: 'eunha.protected.on_likes', defaultMessage: 'Anyone who can see a post can still see that you liked it.' }),
     t({ id: 'eunha.protected.on_current', defaultMessage: 'Your current followers stay. Remove anyone who should not see your posts.' }),
   ]
@@ -96,7 +96,7 @@ export function ProtectedSettings({ token, onKnown }: {
         {t({ id: 'eunha.protected.title', defaultMessage: 'Protect your posts' })}
       </Label>
       <p className="text-muted-foreground text-xs">
-        {t({ id: 'eunha.protected.hint', defaultMessage: 'Only followers you approve can see what you post from now on, and who you follow and who follows you. Your profile is kept out of suggestions and search engines. A follower on another server has your posts sent there, where whoever runs it could read them.' })}
+        {t({ id: 'eunha.protected.hint', defaultMessage: 'Only followers you approve can see what you post from now on, and who you follow and who follows you. Your profile is kept out of suggestions and search engines. A follower on another site has your posts sent there, where whoever runs it could read them.' })}
       </p>
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>

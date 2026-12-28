@@ -56,7 +56,7 @@ test('search shows each part as it finishes, the remote lookup included', async 
   await page.goto('/search?q=bob@remote.example')
   const progress = page.getByRole('list', { name: 'Search progress' })
   await expect(progress.getByText('Looking up @bob@remote.example on remote.example · 1 found')).toBeVisible()
-  await expect(progress.getByText('People on this server · nothing found')).toBeVisible()
+  await expect(progress.getByText('People on localhost · nothing found')).toBeVisible()
   await expect(progress.getByText('Posts…')).toBeVisible()
   // What came back already shows while the post search runs.
   await expect(page.getByRole('heading', { name: 'People' })).toBeVisible()
@@ -340,7 +340,7 @@ test('search follows up on what the discovery providers find', async ({ page }) 
 
   await page.goto('/search?q=carol')
   const progress = page.getByRole('list', { name: 'Search progress' })
-  await expect(progress.getByText('Searching other servers too · 1 found')).toBeVisible()
+  await expect(progress.getByText('Searching other sites too · 1 found')).toBeVisible()
   await expect(page.getByText('carol@far.example').first()).toBeVisible()
   // Only the account search may ask the providers.
   expect(besides.length).toBeGreaterThan(0)
@@ -374,7 +374,7 @@ test('search adds posts from other servers as they are fetched', async ({ page }
   await page.goto('/search?q=post')
   const progress = page.getByRole('list', { name: 'Search progress' })
   await expect(page.getByText('An older post')).toBeVisible()
-  await expect(progress.getByText('Searching for posts on other servers · 2 found')).toBeVisible()
+  await expect(progress.getByText('Searching for posts on other sites · 2 found')).toBeVisible()
   const posts = page.getByText(/^(A remote|An older|A newer) post$/)
   // Added below what was already listed, which stays where it was.
   await expect(posts).toHaveText(['A remote post', 'An older post', 'A newer post'])
@@ -431,7 +431,7 @@ test.describe('in Korean', () => {
     })
     await page.goto('/search?q=bob')
     const progress = page.getByRole('list', { name: '검색 진행 상황' })
-    await expect(progress.getByText('이 서버의 사람들 · 결과 없음')).toBeVisible()
+    await expect(progress.getByText('localhost 사람들 · 결과 없음')).toBeVisible()
     await expect(progress.getByText(' · 1개 찾음')).toBeVisible()
   })
 })

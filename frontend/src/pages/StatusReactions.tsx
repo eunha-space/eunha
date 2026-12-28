@@ -146,8 +146,8 @@ export default function StatusReactions() {
         {unnamed > 0 && (
           <EmptyNote>
             {accounts?.length
-              ? t({ id: 'eunha.status_reactions.others', defaultMessage: 'And {count, plural, one {# other} other {# others}} this server doesn’t know by name.' }, { count: unnamed })
-              : t({ id: 'eunha.status_reactions.unnamed', defaultMessage: '{count, plural, one {# person} other {# people}} this server doesn’t know by name.' }, { count: unnamed })}
+              ? t({ id: 'eunha.status_reactions.others', defaultMessage: 'And {count, plural, one {# other} other {# others}} on other sites, whose names are not known here.' }, { count: unnamed })
+              : t({ id: 'eunha.status_reactions.unnamed', defaultMessage: '{count, plural, one {# person} other {# people}} on other sites, whose names are not known here.' }, { count: unnamed })}
           </EmptyNote>
         )}
         {accounts?.length === 0 && unnamed === 0 && (

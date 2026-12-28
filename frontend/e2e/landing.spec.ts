@@ -63,9 +63,9 @@ for (const path of ['/', '/local']) test(`${path} with posts says what the serve
   // The short of it: who runs it and who may join are on About.
   await expect(intro(page).getByText('Open, each account reviewed')).toHaveCount(0)
   await expect(
-    page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'This server' }),
+    page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'localhost' }),
   ).toHaveAttribute('aria-current', 'page')
-  await intro(page).getByRole('link', { name: 'More about this server' }).click()
+  await intro(page).getByRole('link', { name: 'More about localhost' }).click()
   await expect(page).toHaveURL(/\/about$/)
 })
 
@@ -119,7 +119,7 @@ test('the overview is a cover page with the ways in, and no posts', async ({ pag
   await expect(page).toHaveURL(/\/local$/)
   await expect(page.getByText('First tomatoes!')).toBeVisible()
   await expect(
-    page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'This server' }),
+    page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'localhost' }),
   ).toHaveAttribute('aria-current', 'page')
 })
 
@@ -144,7 +144,7 @@ for (const [landing, url] of [['about', /\/about$/], ['trends', /\/explore\/post
 test('with another landing page the local tab keeps its own path', async ({ page }) => {
   await arrive(page, 'about', [post], '/public')
   const tabs = page.getByRole('navigation', { name: 'Timelines' })
-  await tabs.getByRole('link', { name: 'This server' }).click()
+  await tabs.getByRole('link', { name: 'localhost' }).click()
   await expect(page).toHaveURL(/\/local$/)
   await expect(page.getByText('First tomatoes!')).toBeVisible()
 })

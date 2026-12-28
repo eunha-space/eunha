@@ -52,8 +52,8 @@ export function DeletePostDialog({
           </AlertDialogTitle>
           <AlertDialogDescription>
             {message
-              ? t({ id: 'eunha.messages.delete_message_description', defaultMessage: 'It is deleted for everyone in the chat, not only for you. Other servers are asked to delete their copies, but may keep them.' })
-              : t({ id: 'eunha.status_card.delete_post_description', defaultMessage: 'Other servers are asked to delete their copies, but may keep them.' })}
+              ? t({ id: 'eunha.messages.delete_message_description', defaultMessage: 'It is deleted for everyone in the chat, not only for you. Other sites are asked to delete their copies, but may keep them.' })
+              : t({ id: 'eunha.status_card.delete_post_description', defaultMessage: 'Other sites are asked to delete their copies, but may keep them.' })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

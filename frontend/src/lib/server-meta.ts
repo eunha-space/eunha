@@ -48,6 +48,15 @@ export function localFeedForVisitors(): boolean {
 export const serverName = (): string | undefined => meta('application-name')
 
 /**
+ * What to call this instance in a sentence, or as the name of its own
+ * timeline: its name, where Mastodon says "this server"
+ * (`sites-not-servers`). Read from the page rather than from
+ * `/api/v2/instance`, so a label never changes once it is drawn. A page
+ * without it (the dev server's) is called by its host.
+ */
+export const siteName = (): string => serverName() || location.hostname
+
+/**
  * Whether the local profile directory has anyone in it, so Explore's People
  * tab has a Directory (`people-for-visitors`). Signed out, it is whether the
  * directory is open to visitors too, which an instance closed to them never

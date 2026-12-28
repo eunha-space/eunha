@@ -126,6 +126,7 @@ import { isIos } from '@/lib/install.ts'
 import { PeekContext } from '@/lib/resume.ts'
 import { localizeLinks } from '@/lib/content.ts'
 import { FeedSkeleton, ProfileSkeleton } from '@/components/skeletons.tsx'
+import { siteName } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
 import { fullAcct, handle } from '@/lib/handle.ts'
@@ -178,13 +179,13 @@ function HandleExplanation({ acct }: { acct: string }) {
     return (
       <>
         <PopoverTitle className="font-semibold">
-          {t({ id: 'eunha.profile.local_handle', defaultMessage: 'An account on this server' })}
+          {t({ id: 'eunha.profile.local_handle', defaultMessage: 'An account on {name}' }, { name: siteName() })}
         </PopoverTitle>
         <p>
-          {t({ id: 'eunha.profile.local_handle_here', defaultMessage: 'On this server, {handle} is enough to find or mention this account.' }, { handle: handle(acct) })}
+          {t({ id: 'eunha.profile.local_handle_here', defaultMessage: 'Here, {handle} is enough to find or mention this account.' }, { handle: handle(acct) })}
         </p>
         <p>
-          {t({ id: 'eunha.profile.local_handle_elsewhere', defaultMessage: 'People on other servers need the whole handle, {handle}. The copy button copies it.' }, { handle: handle(fullAcct(acct)) })}
+          {t({ id: 'eunha.profile.local_handle_elsewhere', defaultMessage: 'People on other sites need the whole handle, {handle}. The copy button copies it.' }, { handle: handle(fullAcct(acct)) })}
         </p>
       </>
     )
@@ -195,13 +196,13 @@ function HandleExplanation({ acct }: { acct: string }) {
         {t({ id: 'account.name.help.header', defaultMessage: 'A handle is like an email address' })}
       </PopoverTitle>
       <p>
-        {t({ id: 'account.name.help.username', defaultMessage: '{username} is this account’s username on their server. Someone on another server might have the same username.' }, { username })}
+        {t({ id: 'eunha.profile.handle_username', defaultMessage: '{username} is this account’s username on its own site. Someone on another site might have the same username.' }, { username })}
       </p>
       <p>
-        {t({ id: 'account.name.help.domain', defaultMessage: '{domain} is the server that hosts the user’s profile and posts.' }, { domain })}
+        {t({ id: 'eunha.profile.handle_domain', defaultMessage: '{domain} is the site this account’s profile and posts are on.' }, { domain })}
       </p>
       <p>
-        {t({ id: 'eunha.profile.handle_reach', defaultMessage: 'You can follow and talk with people whichever server they are on, just as email reaches people at any provider.' })}
+        {t({ id: 'eunha.profile.handle_reach', defaultMessage: 'You can follow and talk with people whichever site they are on, just as email reaches people at any provider.' })}
       </p>
     </>
   )
@@ -1533,7 +1534,7 @@ function ProfilePage() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t({ id: 'eunha.profile.block_title', defaultMessage: 'Block @{acct}?' }, { acct: account?.acct })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t({ id: 'eunha.profile.they_will_not_be_able_to', defaultMessage: 'They will not be able to follow you, and you will not see their posts. Your posts are hidden from their account, but they can still find public ones signed out, in quotes or on other servers. Any follow between you is undone now, and unblocking later does not restore it.' })}
+              {t({ id: 'eunha.profile.they_will_not_be_able_to', defaultMessage: 'They will not be able to follow you, and you will not see their posts. Your posts are hidden from their account, but they can still find public ones signed out, in quotes or on other sites. Any follow between you is undone now, and unblocking later does not restore it.' })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

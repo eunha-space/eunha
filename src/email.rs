@@ -899,7 +899,7 @@ impl EmailSender {
             (
                 mail.has_follows,
                 "Personalize your home feed",
-                "Following interesting people is what the fediverse is all about.",
+                "Follow interesting people to fill your home feed.",
                 Some(("Follow", web("start/follows"))),
             ),
             (
@@ -2091,7 +2091,7 @@ fn subscription_footer(envelope: &SubscriptionEnvelope) -> String {
         format!(
             "<p><small>{name} 님의 이메일 업데이트를 신청하셔서 이 메일을 받으셨습니다. \
              더 받고 싶지 않다면 <a href=\"{unsubscribe}\">구독 해제</a></small></p>\
-             <p><small>이메일은 eunha로 운영되는 서버 {domain}에서 보냅니다. 이 서버가 \
+             <p><small>이메일은 eunha로 운영되는 사이트 {domain}에서 보냅니다. 이 사이트가 \
              개인 정보를 어떻게 처리하는지는 <a href=\"{privacy}\">개인정보처리방침</a>을 \
              참고하세요.</small></p>"
         )
@@ -2100,8 +2100,8 @@ fn subscription_footer(envelope: &SubscriptionEnvelope) -> String {
             "<p><small>You're receiving this email because you opted into email updates \
              from {name}. Don't want to receive these emails? \
              <a href=\"{unsubscribe}\">Unsubscribe</a></small></p>\
-             <p><small>Emails are sent from {domain}, a server powered by Eunha. To \
-             understand how this server processes your personal data, refer to the \
+             <p><small>Emails are sent from {domain}, a site powered by Eunha. To \
+             understand how this site processes your personal data, refer to the \
              <a href=\"{privacy}\">Privacy Policy</a>.</small></p>"
         )
     };

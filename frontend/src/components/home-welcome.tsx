@@ -185,7 +185,7 @@ function NobodyYet({ token }: { token: string }) {
           ? t({ id: 'eunha.home_welcome.nobody_here', defaultMessage: 'There is nobody to suggest here yet.' })
           : t({
               id: 'eunha.home_welcome.nobody_here_yet',
-              defaultMessage: 'There is nobody to suggest here yet, but you can follow people on other servers. Search for their handle, such as {example}.',
+              defaultMessage: 'There is nobody to suggest here yet. If you know someone’s handle, such as {example}, search for it: you can follow people on other sites too.',
             }, { example: '@name@example.com' })}
       </p>
       <div className="flex flex-wrap gap-2">

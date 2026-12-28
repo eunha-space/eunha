@@ -66,7 +66,7 @@ const EXPIRES_IN = {
 function approval(invite: Invite) {
   return invite.bypass_approval
     ? t({ id: 'eunha.invites.no_staff_approval_needed', defaultMessage: 'No staff approval needed' })
-    : t({ id: 'eunha.invites.follows_instance_approval_rules', defaultMessage: 'Follows instance approval rules' })
+    : t({ id: 'eunha.invites.follows_approval_rules', defaultMessage: 'Follows the usual approval rules' })
 }
 function grantLabel(invite: Invite) {
   return `${invite.grant?.granted_by ? t({ id: 'eunha.invites.from', defaultMessage: 'From @{granted_by}' }, { granted_by: invite.grant.granted_by }) : t({ id: 'eunha.invites.from_staff', defaultMessage: 'From staff' })} · ${dateTime(inviteDate(invite.grant?.created_at ?? invite.created_at))}`
@@ -429,7 +429,7 @@ function InvitesPage() {
                 <p className="text-muted-foreground text-sm">
                   {perms.canInvite
                     ? t({ id: 'eunha.invites.create_an_invite_link_below', defaultMessage: 'Create an invite link below.' })
-                    : t({ id: 'eunha.invites.staff_distribute_invites_on_this_instance', defaultMessage: 'Staff distribute invites on this instance. Check back when you receive more.' })}
+                    : t({ id: 'eunha.invites.staff_distribute_invites', defaultMessage: 'Staff hand out the invites here. Check back when you receive more.' })}
                 </p>
               )}
             </section>

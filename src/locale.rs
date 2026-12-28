@@ -355,7 +355,7 @@ impl Locale {
             (Self::En, "already_account") => "Already have an account?",
             (Self::Ko, "already_account") => "이미 계정이 있으신가요?",
             (Self::En, "registrations_closed") => "Registrations are currently by invite only.",
-            (Self::Ko, "registrations_closed") => "이 서버는 초대로만 가입할 수 있습니다.",
+            (Self::Ko, "registrations_closed") => "초대로만 가입할 수 있습니다.",
             (Self::En, "invite_code") => "Invite code",
             (Self::Ko, "invite_code") => "초대 코드",
             (Self::En, "continue_btn") => "Continue",
@@ -440,10 +440,10 @@ impl Locale {
                 "당신의 게시물과 다른 정보들은 영구적으로 삭제 됩니다"
             }
             (Self::En, "delete_warning_caches") => {
-                "Content that has been cached by other servers may persist"
+                "Other sites may keep copies of what you posted"
             }
             (Self::Ko, "delete_warning_caches") => {
-                "다른 서버에 캐싱된 정보들은 남아있을 수 있습니다"
+                "다른 사이트에는 내 게시물의 사본이 남아 있을 수 있습니다"
             }
             (Self::En, "delete_confirm_password") => {
                 "Enter your current password to verify your identity"
@@ -473,7 +473,7 @@ impl Locale {
             (Self::En, "reason_hint") => "Tell us a bit about yourself.",
             (Self::Ko, "reason_hint") => "간단히 소개해 주세요.",
             (Self::En, "handle_hint") => "Your handle will be",
-            (Self::Ko, "handle_hint") => "내 핸들은 다음과 같습니다:",
+            (Self::Ko, "handle_hint") => "내 아이디는 다음과 같습니다:",
             (Self::En, "username_available") => "Available",
             (Self::Ko, "username_available") => "사용할 수 있습니다",
             (Self::En, "invited_by") => "Invited by %{acct}.",
@@ -591,9 +591,9 @@ impl Locale {
             (Self::En, "continue") => "Continue",
             (Self::Ko, "continue") => "계속",
             (Self::En, "two_factor_unavailable") => {
-                "Two-factor authentication is not available on this server."
+                "Two-factor authentication is not available here."
             }
-            (Self::Ko, "two_factor_unavailable") => "이 서버에서는 2단계 인증을 사용할 수 없습니다.",
+            (Self::Ko, "two_factor_unavailable") => "여기서는 2단계 인증을 사용할 수 없습니다.",
             // ── account deletion, for a user not yet confirmed or approved ───
             (Self::En, "delete_warning_email_change") => {
                 "You can change your email address on the account page without deleting your account"

@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { SectionSkeleton } from '@/components/skeletons.tsx'
 import { calendarDay } from '@/lib/date.ts'
+import { siteName } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
 
@@ -231,7 +232,7 @@ export function TwoFactorSettings({ token }: { token: string }) {
                 </Button>
               </>
             ) : (
-              <p className="text-sm">{t({ id: 'eunha.two_factor_settings.two_factor_authentication_is_not_available', defaultMessage: 'Two-factor authentication is not available on this server.' })}</p>
+              <p className="text-sm">{t({ id: 'eunha.two_factor_settings.two_factor_authentication_is_not_available', defaultMessage: 'Two-factor authentication is not available on {name}.' }, { name: siteName() })}</p>
             )}
           </div>
 

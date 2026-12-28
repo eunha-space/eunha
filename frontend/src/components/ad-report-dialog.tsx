@@ -18,6 +18,7 @@ import {
 import { Label } from '@/components/ui/label.tsx'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
+import { siteName } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 import { AD_REPORT_REASONS } from '@/lib/ad-report-reasons.ts'
 
@@ -44,7 +45,7 @@ export function AdReportDialog({ ad, open, onOpenChange }: { ad: Ad; open: boole
     setSending(true)
     try {
       await reportAd(ad.id, { category, comment: comment.trim() })
-      toast.success(t({ id: 'eunha.ads.reported', defaultMessage: 'Reported to this server’s staff.' }))
+      toast.success(t({ id: 'eunha.ads.reported', defaultMessage: 'Reported to the staff of {name}.' }, { name: siteName() }))
       onOpenChange(false)
     } catch {
       toast.error(t({ id: 'eunha.ads.could_not_report', defaultMessage: 'Could not report the ad. Try again.' }))
@@ -59,7 +60,7 @@ export function AdReportDialog({ ad, open, onOpenChange }: { ad: Ad; open: boole
         <DialogHeader>
           <DialogTitle>{t({ id: 'eunha.ads.report', defaultMessage: 'Report this ad' })}</DialogTitle>
           <DialogDescription>
-            {t({ id: 'eunha.ads.report_seen_by', defaultMessage: 'This server’s staff will see your report and your name. The advertiser will not.' })}
+            {t({ id: 'eunha.ads.report_seen_by', defaultMessage: 'The staff of {name} will see your report and your name. The advertiser will not.' }, { name: siteName() })}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">

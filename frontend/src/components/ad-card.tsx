@@ -40,6 +40,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
+import { siteName } from '@/lib/server-meta.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { kept } from '@/lib/kept.ts'
 import { PeekContext, resumedEntry } from '@/lib/resume.ts'
@@ -411,7 +412,7 @@ export function AdCard({
           <DialogHeader>
             <DialogTitle>{t({ id: 'eunha.ads.why', defaultMessage: 'Why am I seeing this ad?' })}</DialogTitle>
             <DialogDescription>
-              {t({ id: 'eunha.ads.why_explained', defaultMessage: 'This ad was placed by this server’s staff.' })}
+              {t({ id: 'eunha.ads.why_explained', defaultMessage: 'This ad was placed by the staff of {name}.' }, { name: siteName() })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

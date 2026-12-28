@@ -209,7 +209,7 @@ test('the space for the header does not move as another timeline is opened', asy
     }
     look()
   })
-  await page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'This server' }).click()
+  await page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'localhost' }).click()
   await expect(page).toHaveURL(/\/local$/)
   await page.waitForTimeout(400)
   expect(await page.evaluate(() => (window as unknown as { heights: Set<number> }).heights.size)).toBe(1)

@@ -1,3 +1,4 @@
+import { siteName } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 const endpoint = '/api/v1/push/subscription'
 
@@ -117,7 +118,7 @@ export async function enableBrowserPush(id: string, token: string) {
     throw new Error(t({ id: 'eunha.browser_push.browser_notification_permission_was_declined', defaultMessage: 'Browser notification permission was declined' }))
   }
   const publicKey = await getPushKey(token)
-  if (!publicKey) throw new Error(t({ id: 'eunha.browser_push.this_instance_has_no_browser_notification', defaultMessage: 'This instance has no browser notification key' }))
+  if (!publicKey) throw new Error(t({ id: 'eunha.browser_push.not_set_up', defaultMessage: 'Browser notifications are not set up on {name}' }, { name: siteName() }))
 
   const registration = await navigator.serviceWorker.register('/push-worker.js', { scope: scope(id) })
   await waitForActivation(registration)

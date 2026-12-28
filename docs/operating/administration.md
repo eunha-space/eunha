@@ -199,20 +199,23 @@ shown whatever visitors may read, without the link to the local timeline where
 they may not read it. The setting does nothing for the signed in, whose `/` is
 their home timeline.
 
-The two live feeds are named **This server** (`/local`) and **Other servers**
-(`/public`), not Mastodon's Local and Federated, which mean little to someone
-who has not read about the fediverse; This server is the word Mastodon's own
-live feed column uses. The home, local and federated timelines are not
+The two live feeds are named by the site's own name (`/local`) and
+**Elsewhere** (`/public`), not Mastodon's Local and Federated, which mean little
+to someone who has not read about the fediverse. The rest of the web client
+speaks to members the same way: the instance goes by its `site_title` where
+Mastodon says “this server”, and the others are “other sites”. The page carries
+the title, so a new one shows once the page is reloaded. The pages for staff
+still say server. The home, local and federated timelines are not
 headed by a title but switched between by a row of tabs, **Following**,
-**This server** and **Other servers**, each shown to whoever may read that
+the site's name and **Elsewhere**, each shown to whoever may read that
 feed. On a phone the tabs ride in the top bar, which stays on screen.
-Unlike Mastodon's Federated feed, Other servers shows only posts from other
-servers (`remote=true` and the `public:remote` stream), since This server
-already shows the rest; the API is unchanged.
+Unlike Mastodon's Federated feed, Elsewhere shows only posts from other
+servers (`remote=true` and the `public:remote` stream), since the site's own
+feed already shows the rest; the API is unchanged.
 
 Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved and
 the member's Profile, then the **New post** button, so that a long list of feeds
-never scrolls it away. This server and Other servers have no rows of their own,
+never scrolls it away. The two live feeds have no rows of their own,
 being tabs over the timeline Home opens, and Home stays marked while either is
 open. Under them, **Feeds** lists each of the member's lists and followed
 hashtags by name, at every window size, and is left out for a member who has
@@ -225,7 +228,7 @@ menu that the card at the foot opens, under Settings and Install app. **Lists**
 and **Hashtags**, the pages that manage the feeds, are under Feeds in Settings,
 for a member who has none yet too. A window too short for all of it scrolls the
 sidebar, with the theme, the language and the account kept at its foot. Signed
-out, it lists This server, Other servers, Explore and About.
+out, it lists the two live feeds, Explore and About.
 
 On a phone the top bar has the member's avatar on the left, which opens the
 navigation drawer, and the instance's icon (`site_uploads`‘ `app_icon`, else
@@ -261,23 +264,23 @@ button and no pull to refresh of the browser's, pulling the page down from its
 top reloads it in place, as clicking the navigation's row for the page already
 open does; the header and the tab bar stay where they are, and only the list
 under them comes down. A finger moved left or right across a timeline takes it
-along and brings in the one whose tab is beside it (Following, This server,
-Other servers), as X's app does. Let go past the middle, or with a flick, it
-goes there; let go sooner, or flicked back, it stays where it was. A swipe that
-starts at the screen's side is left to the system's back gesture. The bar under
-the current tab is its name's width and moves with the finger; a tap on a tab
-glides it to the new name while the feed comes in from that side. A timeline
-gone back to that way is where it was left, with the posts it had loaded; one
-left at its top loads its newest. Neither a swipe nor a tap on a tab adds to
-the history, so going back leaves the timelines. Explore's tabs (Posts,
-Hashtags, People, Links) do the same. A phone that can gives a light tap as a
-reaction is made, and as a pull goes far enough to reload. On a phone, a page
-opened slides in from the right, and going back slides it out again. A profile
-opened by its picture grows out of that picture, and goes back into it. The tab
-bar's own pages change without sliding, and so does every page where less
-motion was asked for or the browser cannot do it. A list that has run out ends
-with **End**, one too short to scroll included. A tap on a post anywhere but
-its links, buttons and media opens it, on a phone and on a computer, where
+along and brings in the one whose tab is beside it (Following, the site's
+own feed, Elsewhere), as X's app does. Let go past the middle, or with a flick,
+it goes there; let go sooner, or flicked back, it stays where it was. A swipe
+that starts at the screen's side is left to the system's back gesture. The bar
+under the current tab is its name's width and moves with the finger; a tap on a
+tab glides it to the new name while the feed comes in from that side. A
+timeline gone back to that way is where it was left, with the posts it had
+loaded; one left at its top loads its newest. Neither a swipe nor a tap on a
+tab adds to the history, so going back leaves the timelines. Explore's tabs
+(Posts, Hashtags, People, Links) do the same. A phone that can gives a light
+tap as a reaction is made, and as a pull goes far enough to reload. On a phone,
+a page opened slides in from the right, and going back slides it out again. A
+profile opened by its picture grows out of that picture, and goes back into it.
+The tab bar's own pages change without sliding, and so does every page where
+less motion was asked for or the browser cannot do it. A list that has run out
+ends with **End**, one too short to scroll included. A tap on a post anywhere
+but its links, buttons and media opens it, on a phone and on a computer, where
 **Ctrl** or **Command** opens it in a new tab and dragging still selects its
 text.
 
@@ -490,7 +493,7 @@ wants to look like itself rather than like every other Eunha
     colour, for the states the palettes mark apart (a bookmark beside a
     boost), turns its hue halfway. Nodeinfo's `themeColor` is the accent as
     saved. A member may still choose one of Eunha's palettes, and gets
-    **This server's colour** back from the same menu, which clears their
+    **Default colour** back from the same menu, which clears their
     `web.theme_color`.
  -  `background_color` and `background_color_dark`, each `#rrggbb` or blank
     for Eunha's cream and navy, are the page's colour in the light and dark

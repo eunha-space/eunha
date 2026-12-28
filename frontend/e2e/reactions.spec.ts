@@ -163,7 +163,7 @@ test('a remote post’s list says how many more there are than it names', async 
   await expect(page.getByRole('link', { name: /Dave/ })).toBeVisible()
   await expect(page.getByText('And 2 others')).toBeVisible()
   await page.getByRole('link', { name: 'Reposts', exact: true }).click()
-  await expect(page.getByText('2 people this server')).toBeVisible()
+  await expect(page.getByText('2 people on other sites')).toBeVisible()
   await expect(page.getByText('Nobody has reposted this yet.')).toHaveCount(0)
 })
 

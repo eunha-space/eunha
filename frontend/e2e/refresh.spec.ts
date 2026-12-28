@@ -89,8 +89,8 @@ test('clicking Home on Home reloads the timeline in place with a bar', async ({ 
 // The timeline's own tab does what the rail's row does, on each timeline.
 for (const { path, name, feed } of [
   { path: '/', name: 'Following', feed: 'home' },
-  { path: '/local', name: 'This server', feed: 'public' },
-  { path: '/public', name: 'Other servers', feed: 'public' },
+  { path: '/local', name: 'localhost', feed: 'public' },
+  { path: '/public', name: 'Elsewhere', feed: 'public' },
 ]) {
   test(`clicking ${name} on ${name} fetches its new posts with a bar`, async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 900 })

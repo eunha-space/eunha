@@ -114,7 +114,7 @@ export function AppearanceSettings({ token }: { token: string }) {
           // The administrator's own colour, while the site has one; choosing
           // it clears the account's choice, so it follows the site's.
           ...(siteHasCustomPalette()
-            ? [['custom', t({ id: 'eunha.settings.palette_site', defaultMessage: 'This server’s colour' })] as [DrawnPalette, string]]
+            ? [['custom', t({ id: 'eunha.settings.palette_site', defaultMessage: 'Default colour' })] as [DrawnPalette, string]]
             : []),
           ...(Object.entries(PALETTES) as [DrawnPalette, string][]),
         ]}

@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/select.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
+import { siteName } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 
 type Category = mastodon.v1.ReportCategory
@@ -37,7 +38,7 @@ type Category = mastodon.v1.ReportCategory
 const CATEGORIES: Record<Category, string> = {
   get spam() { return t({ id: 'eunha.report_dialog.spam_or_scam', defaultMessage: 'Spam or scam' }) },
   get legal() { return t({ id: 'report_notification.categories.legal_sentence', defaultMessage: 'Illegal content' }) },
-  get violation() { return t({ id: 'eunha.report_dialog.breaks_a_server_rule', defaultMessage: 'Breaks a server rule' }) },
+  get violation() { return t({ id: 'eunha.report_dialog.breaks_a_rule', defaultMessage: 'Breaks a rule of {name}' }, { name: siteName() }) },
   get other() { return t({ id: 'eunha.report_dialog.something_else', defaultMessage: 'Something else' }) },
 }
 
@@ -166,7 +167,7 @@ export function ReportDialog({
             {t({ id: 'eunha.report_dialog.title', defaultMessage: 'Report @{acct}?' }, { acct: account.acct })}
           </DialogTitle>
           <DialogDescription>
-            {t({ id: 'eunha.report_dialog.moderators_on_this_server_will_see', defaultMessage: 'Moderators on this server will see the report and the posts you pick.' })}
+            {t({ id: 'eunha.report_dialog.moderators_will_see', defaultMessage: 'Moderators of {name} will see the report and the posts you pick.' }, { name: siteName() })}
           </DialogDescription>
         </DialogHeader>
 
@@ -262,7 +263,7 @@ export function ReportDialog({
           {domains.length > 0 && (
             <div className="space-y-1.5">
               <p className="text-muted-foreground text-xs">
-                {t({ id: 'report.forward_hint', defaultMessage: 'The account is from another server. Send an anonymized copy of the report there as well?' })}
+                {t({ id: 'eunha.report_dialog.forward_hint', defaultMessage: 'The account is on another site. Send an anonymized copy of the report there as well?' })}
               </p>
               {domains.map((d) => (
                 <Label key={d} className="text-sm font-normal">

@@ -153,7 +153,7 @@ export function AdvancedLayout() {
   const [stored, setPanes] = useState<PaneId[]>(() => readPanes())
   const limited = useLimitedFederation()
   // In limited federation mode the federated feed is not offered, here as in
-  // the navigation; a stored Other servers column is left out rather than
+  // the navigation; a stored Elsewhere column is left out rather than
   // forgotten, until the layout is next changed.
   const offered = limited ? stored.filter((id) => id !== 'public') : stored
   const panes = offered.length > 0 ? offered : DEFAULT_PANES

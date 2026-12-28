@@ -1475,7 +1475,7 @@ export function StatusCard({
             <AlertDialogHeader>
               <AlertDialogTitle>{t({ id: 'eunha.profile.block_title', defaultMessage: 'Block @{acct}?' }, { acct: status.account.acct })}</AlertDialogTitle>
               <AlertDialogDescription>
-                {t({ id: 'eunha.profile.they_will_not_be_able_to', defaultMessage: 'They will not be able to follow you, and you will not see their posts. Your posts are hidden from their account, but they can still find public ones signed out, in quotes or on other servers. Any follow between you is undone now, and unblocking later does not restore it.' })}
+                {t({ id: 'eunha.profile.they_will_not_be_able_to', defaultMessage: 'They will not be able to follow you, and you will not see their posts. Your posts are hidden from their account, but they can still find public ones signed out, in quotes or on other sites. Any follow between you is undone now, and unblocking later does not restore it.' })}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

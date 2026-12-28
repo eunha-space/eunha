@@ -238,7 +238,7 @@ function InteractionForm({ request }: { request: InteractionRequest }) {
         <p className="text-destructive text-xs" role="alert">
           {t({
             id: 'eunha.interaction_dialog.server_not_found',
-            defaultMessage: 'Could not find that server. Enter your handle, like {example}.',
+            defaultMessage: 'Could not find that site. Enter your handle, like {example}.',
           }, { example: EXAMPLE_VALUE })}
         </p>
       )}
@@ -277,7 +277,7 @@ export function InteractionDialogProvider({ children }: { children: ReactNode })
                         {
                           id: 'eunha.interaction_dialog.follow',
                           defaultMessage:
-                            'To follow {name}, sign in to your account on the server you use.',
+                            'To follow {name}, sign in where you have an account.',
                         },
                         { name: request.name },
                       )
@@ -285,7 +285,7 @@ export function InteractionDialogProvider({ children }: { children: ReactNode })
                         {
                           id: 'eunha.interaction_dialog.post',
                           defaultMessage:
-                            'To interact with this post by {name}, sign in to your account on the server you use.',
+                            'To interact with this post by {name}, sign in where you have an account.',
                         },
                         { name: request.name },
                       )}

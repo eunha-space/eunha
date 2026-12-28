@@ -46,7 +46,7 @@ const WARNINGS: MessageDescriptor[] = [
   defineMessage({ id: 'mastodon.deletes.warning.irreversible', defaultMessage: 'You will not be able to restore or reactivate your account' }),
   defineMessage({ id: 'mastodon.deletes.warning.username_unavailable', defaultMessage: 'Your username will remain unavailable' }),
   defineMessage({ id: 'mastodon.deletes.warning.data_removal', defaultMessage: 'Your posts and other data will be permanently removed' }),
-  defineMessage({ id: 'mastodon.deletes.warning.caches', defaultMessage: 'Content that has been cached by other servers may persist' }),
+  defineMessage({ id: 'eunha.delete_account.copies', defaultMessage: 'Other sites may keep copies of what you posted' }),
 ]
 
 function DeleteAccount({ token }: { token: string }) {

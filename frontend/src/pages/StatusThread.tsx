@@ -567,7 +567,7 @@ function Thread({ id }: { id: string }) {
       )}
       {refresh && status && (
         <ListFetching>
-          {t({ id: 'eunha.status_thread.fetching_posts', defaultMessage: 'Fetching the rest of this thread from other servers' })}
+          {t({ id: 'eunha.status_thread.fetching_posts', defaultMessage: 'Fetching the rest of this thread from other sites' })}
         </ListFetching>
       )}
     </div>

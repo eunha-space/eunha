@@ -1,3 +1,4 @@
+import { siteName } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 /**
  * The advanced layout: several timelines side by side.
@@ -18,8 +19,8 @@ export type PaneId = 'home' | 'notifications' | 'local' | 'public' | 'messages'
 export const PANES: { id: PaneId; title: string }[] = [
   { id: 'home', get title() { return t({ id: 'account.following', defaultMessage: 'Following' }) } },
   { id: 'notifications', get title() { return t({ id: 'column.notifications', defaultMessage: 'Notifications' }) } },
-  { id: 'local', get title() { return t({ id: 'firehose.local', defaultMessage: 'This server' }) } },
-  { id: 'public', get title() { return t({ id: 'eunha.navigation.other_servers', defaultMessage: 'Other servers' }) } },
+  { id: 'local', get title() { return siteName() } },
+  { id: 'public', get title() { return t({ id: 'eunha.navigation.elsewhere', defaultMessage: 'Elsewhere' }) } },
   { id: 'messages', get title() { return t({ id: 'tabs_bar.messages', defaultMessage: 'Messages' }) } },
 ]
 

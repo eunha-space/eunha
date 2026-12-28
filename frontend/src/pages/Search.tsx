@@ -35,6 +35,7 @@ import { Input } from '@/components/ui/input.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { isIos } from '@/lib/install.ts'
 import { cn } from '@/lib/utils.ts'
+import { siteName } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 
 type StepState = 'running' | 'done' | 'failed'
@@ -158,7 +159,7 @@ function planSearch(
   }
   parts.push({
     key: 'accounts',
-    label: t({ id: 'eunha.search.people_on_this_server', defaultMessage: 'People on this server' }),
+    label: t({ id: 'eunha.search.people_here', defaultMessage: 'People on {name}' }, { name: siteName() }),
     // Signed in, the account search also asks the instance's discovery
     // providers, and says how to follow up on what they find.
     run: (token) =>
@@ -255,8 +256,8 @@ export default function Search() {
           key,
           label:
             type === 'accounts'
-              ? t({ id: 'eunha.search.searching_other_servers', defaultMessage: 'Searching other servers too' })
-              : t({ id: 'eunha.search.searching_other_servers_posts', defaultMessage: 'Searching for posts on other servers' }),
+              ? t({ id: 'eunha.search.searching_other_sites', defaultMessage: 'Searching other sites too' })
+              : t({ id: 'eunha.search.searching_other_sites_posts', defaultMessage: 'Searching for posts on other sites' }),
           state: 'running',
         },
       ])
@@ -351,7 +352,7 @@ export default function Search() {
     <div className={tabbed ? 'pt-3' : undefined}>
       {needsSignIn ? (
         <div className="mb-4 space-y-2">
-          <p className="text-muted-foreground text-sm">{t({ id: 'eunha.search.sign_in_again_to_search_for', defaultMessage: 'Sign in again to search for remote accounts and posts.' })}</p>
+          <p className="text-muted-foreground text-sm">{t({ id: 'eunha.search.sign_in_again_to_search_for', defaultMessage: 'Sign in again to search for accounts and posts on other sites.' })}</p>
           <Button
             size="sm"
             onClick={() => beginLogin(false, pathname + queryString).catch(() => toast.error(t({ id: 'eunha.search.could_not_start_sign_in', defaultMessage: 'Could not start sign-in' })))}

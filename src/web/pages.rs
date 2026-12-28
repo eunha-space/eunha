@@ -262,7 +262,7 @@ impl Words {
     /// `rss.content_warning`.
     pub fn content_warning_label(&self) -> &'static str {
         if self.korean {
-            "열람 주의:"
+            "내용 경고:"
         } else {
             "Content warning:"
         }

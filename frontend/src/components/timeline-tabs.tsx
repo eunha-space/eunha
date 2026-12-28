@@ -8,7 +8,7 @@ import { getToken } from '../auth.ts'
 import { getMeAccount } from '../me.ts'
 import { liveFeedsFor, useReclickRefresh } from '@/components/top-bar.tsx'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
-import { landingPage } from '@/lib/server-meta.ts'
+import { landingPage, siteName } from '@/lib/server-meta.ts'
 import { motionReduced } from '@/lib/motion.ts'
 import { useRefreshEdge } from '@/lib/refresh.ts'
 import { noteVisit, resumeState } from '@/lib/resume.ts'
@@ -39,13 +39,13 @@ export function useTimelines() {
   const federated = access.federated || pathname === '/public'
   return [
     ...(token ? [{ to: '/', label: t({ id: 'account.following', defaultMessage: 'Following' }) }] : []),
-    ...(local ? [{ to: !token && landingPage() === 'local_feed' && pathname !== '/local' ? '/' : '/local', label: t({ id: 'firehose.local', defaultMessage: 'This server' }) }] : []),
-    ...(federated ? [{ to: '/public', label: t({ id: 'eunha.navigation.other_servers', defaultMessage: 'Other servers' }) }] : []),
+    ...(local ? [{ to: !token && landingPage() === 'local_feed' && pathname !== '/local' ? '/' : '/local', label: siteName() }] : []),
+    ...(federated ? [{ to: '/public', label: t({ id: 'eunha.navigation.elsewhere', defaultMessage: 'Elsewhere' }) }] : []),
   ]
 }
 
 /**
- * Following, This server and Other servers as one row of tabs, each as wide as
+ * Following, the site's own feed and Elsewhere as one row of tabs, each as wide as
  * the others, the current one in bold over a bar. It stands in for the
  * timeline's heading: the tab says which feed this is. Signed out, "/" is
  * the local timeline unless the administrator chose another landing page, so

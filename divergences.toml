@@ -4127,20 +4127,19 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "plain-live-feed-names"
 kind = "behaviour"
-summary = "The web client names the live feeds This server and Other servers, switched by tabs"
+summary = "The web client names the live feeds after the site and Elsewhere, switched by tabs"
 mastodon = """
 The web client's navigation names the live feeds Local and Federated (Live \
 feeds), each a column with its own heading."""
 eunha = """
-The web client names them This server and Other servers, and the home, local \
+The web client names them by the site's own name and Elsewhere, and the home, local \
 and federated timelines are switched between by a row of tabs (Following, \
-This server, Other servers), which on a phone sit in the sticky top bar. \
+the site's name, Elsewhere), which on a phone sit in the sticky top bar. \
 Signed in, the navigation has no rows for the two live feeds, and Home is \
 marked while either is open; a visitor, who has no Home, has a row for each."""
 why = """
 User testing found Local and Federated meant nothing to people who had not \
-read about the fediverse. This server is the word Mastodon's own live feed \
-column uses for the local feed."""
+read about the fediverse. People know the site by its name, not as a server."""
 evidence = "frontend/e2e/columns.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"
@@ -4153,12 +4152,12 @@ mastodon = """
 The web client's Federated feed asks for `/api/v1/timelines/public` and the \
 `public` stream, which carry this server's posts as well as other servers'."""
 eunha = """
-The web client's Other servers feed asks for `remote=true` and the \
+The web client's Elsewhere feed asks for `remote=true` and the \
 `public:remote` stream, so it shows only posts from other servers. The API \
 itself is unchanged."""
 why = """
-Beside a This server tab, a feed that repeats this server's posts reads as \
-a mistake, and the tab's name promises other servers."""
+Beside a tab for the site's own posts, a feed that repeats this server's posts reads as \
+a mistake, and the tab's name promises posts from elsewhere."""
 evidence = "frontend/e2e/columns.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"
@@ -4210,7 +4209,7 @@ a feed does nothing."""
 eunha = """
 On a narrow screen, a timeline follows a finger that moves left or right \
 across it, and the next or previous of its tabs comes in beside it: Following, \
-This server and Other servers, those the reader may read. Let go past the \
+the site's own feed and Elsewhere, those the reader may read. Let go past the \
 middle, or with a flick, it goes there; otherwise it comes back and nothing \
 has changed. Going there takes the last one's place in the history, as a click on \
 a tab does. A swipe that starts at the screen's side, inside a dialog, menu \
@@ -4447,6 +4446,26 @@ They are the words people already know from X. Boost means nothing to someone \
 who has not used Mastodon, and suggests paying for reach. Other servers and \
 apps go on using their own words for the same things."""
 evidence = "tests/integration/c2s/notification_emails.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "sites-not-servers"
+kind = "behaviour"
+summary = "What members read names the site, and calls other servers other sites"
+mastodon = """
+Speaks of this server, other servers and remote accounts, and in Korean of \
+핸들 and 열람 주의."""
+eunha = """
+Where a member reads it, in the web client, the sign-up pages and mail, the \
+instance goes by its name, or is left out, and others are other sites. In \
+Korean a handle is 아이디 and a content warning 내용 경고. What a post reaching \
+other sites means for its author is still said. Staff's pages, permissions, \
+error messages and the API are unchanged."""
+why = """
+Somebody who comes from X joined a site with a name, not a server, and should \
+not need to learn the fediverse's words to use it."""
+evidence = "frontend/e2e/site-title.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"
 

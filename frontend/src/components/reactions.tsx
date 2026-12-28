@@ -37,7 +37,7 @@ export function ReactionEmoji({ reaction, small }: { reaction: EmojiReaction; sm
     return (
       <Heart
         className={heart}
-        aria-label={t({ id: 'eunha.reactions.remote', defaultMessage: 'Another server’s emoji' })}
+        aria-label={t({ id: 'eunha.reactions.remote', defaultMessage: 'An emoji from another site' })}
       />
     )
   }
