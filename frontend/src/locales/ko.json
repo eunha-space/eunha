@@ -1,5 +1,4 @@
 {
-  "account.block": "@{name} 차단",
   "account.familiar_followers_many": "{name1}, {name2} 님 외 <others>내가 아는 {othersCount, plural, other {#}}명</others>이 팔로우함",
   "account.featured": "소개",
   "account.mute_boosts": "재게시 끄기",

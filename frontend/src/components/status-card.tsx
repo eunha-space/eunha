@@ -272,20 +272,16 @@ function RelationshipItems({
         </DropdownMenuItem>
       )}
       {authorRel && (
-        <DropdownMenuItem disabled={busy} onClick={toggleMute} className={wrapsHandle}>
+        <DropdownMenuItem disabled={busy} onClick={toggleMute}>
           <VolumeX />{' '}
           {authorRel.muting
-            ? t({ id: 'account.unmute', defaultMessage: 'Unmute @{name}' }, { name: author.acct })
-            : t({ id: 'account.mute', defaultMessage: 'Mute @{name}' }, { name: author.acct })}
+            ? t({ id: 'account.unmute_short', defaultMessage: 'Unmute' })
+            : t({ id: 'account.mute_short', defaultMessage: 'Mute' })}
         </DropdownMenuItem>
       )}
     </>
   )
 }
-
-// A menu keeps its rows to one line each, but for one that names someone, whose
-// handle is not cut short (`Handle`).
-const wrapsHandle = 'whitespace-normal wrap-anywhere'
 
 // Who a post is for, as its card names it.
 const VISIBILITY: Record<
@@ -1099,8 +1095,8 @@ export function StatusCard({
                       </DropdownMenuItem>
                     )}
                     {canReport && !menuRelationships[status.account.id]?.blocking && (
-                      <DropdownMenuItem variant="destructive" onClick={() => setConfirmingBlock(true)} className={wrapsHandle}>
-                        <Ban /> {t({ id: 'account.block', defaultMessage: 'Block @{name}' }, { name: status.account.acct })}
+                      <DropdownMenuItem variant="destructive" onClick={() => setConfirmingBlock(true)}>
+                        <Ban /> {t({ id: 'account.block_short', defaultMessage: 'Block' })}
                       </DropdownMenuItem>
                     )}
                     {(canModerate || canLimit || canSuspend) && (
