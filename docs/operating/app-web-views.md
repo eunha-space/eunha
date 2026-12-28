@@ -103,6 +103,22 @@ leaves the page where it was. A swipe from the side of the screen is the app's
 own for going back, and starts the drawer only where there is nothing to go back
 to.
 
+WebKit's swipe from the side (`allowsBackForwardNavigationGestures`) shows an
+empty page under the one it moves, wherever the page before was scrolled to
+another place. An app that sets `leavesBackSwipe: true` has the web client go
+back from there itself, with the page before under it, wherever the state it is
+told ([below](#what-the-page-tells-the-app)) has `swipesBack`. The app is to
+hold WebKit's swipe from the left side back meanwhile, as both would go back
+otherwise, but not turn it off: WebKit then keeps no picture of the pages left,
+which it needs where the swipe is still its own.
+
+~~~~ swift
+for case let swipe as UIScreenEdgePanGestureRecognizer in webView.gestureRecognizers ?? []
+where swipe.edges == .left {
+    swipe.isEnabled = !swipesBack
+}
+~~~~
+
 
 Starting a post
 ---------------
@@ -138,14 +154,16 @@ starts and whenever it changes:
 ~~~~ js
 window.eunhaHost = {
   drawsNavigation: true,
-  onState: ({ path, overlay, drawer, unreadNotifications, unreadMessages }) => {},
+  onState: ({ path, overlay, drawer, swipesBack, unreadNotifications, unreadMessages }) => {},
 };
 ~~~~
 
 `overlay` is whether something covers the page, such as the composer or a
 picture: the app hides its bar meanwhile. `drawer` is whether the drawer is
 open: the bar stays, as moving it would resize the page while the drawer
-slides, but a button that floats over the page is to go. `unreadNotifications`
+slides, but a button that floats over the page is to go. `swipesBack` is
+whether a finger from the left side of the screen is the page's
+([*Navigation*](#navigation)). `unreadNotifications`
 and `unreadMessages` are the counts the web client's own tabs would show.
 
 `onHaptic`, if the app gives one, is called with nothing when the phone is to

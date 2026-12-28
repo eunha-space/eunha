@@ -3,8 +3,11 @@ import { useLocation } from 'react-router-dom'
 
 import { getToken } from '../auth.ts'
 import { useOverlayOpen } from '@/hooks/use-back-dismiss.ts'
+import { swipeGoesBack } from '@/hooks/use-back-swipe.ts'
+import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { useUnreadConversations } from '@/hooks/use-unread-conversations.ts'
 import { useUnreadNotifications } from '@/hooks/use-unread-notifications.ts'
+import { hostLeavesBackSwipe } from '@/lib/host.ts'
 
 /** Tells an app that draws the navigation, whenever it changes, what it needs
     to draw it (lib/host.ts). */
@@ -17,10 +20,12 @@ function Teller() {
   const path = useLocation().pathname
   const overlay = useOverlayOpen('screen')
   const drawer = useOverlayOpen('drawer')
+  // Over the page, what is open goes first, by the web view's own swipe.
+  const swipesBack = useIsMobile() && hostLeavesBackSwipe() && !overlay && !drawer && swipeGoesBack()
   const unreadNotifications = useUnreadNotifications(token)
   const unreadMessages = useUnreadConversations(token)
   useEffect(() => {
-    window.eunhaHost?.onState?.({ path, overlay, drawer, unreadNotifications, unreadMessages })
-  }, [path, overlay, drawer, unreadNotifications, unreadMessages])
+    window.eunhaHost?.onState?.({ path, overlay, drawer, swipesBack, unreadNotifications, unreadMessages })
+  }, [path, overlay, drawer, swipesBack, unreadNotifications, unreadMessages])
   return null
 }

@@ -49,6 +49,9 @@ export interface SwipeLimits {
   /** Whether the swipe may start here; a drawer open over the page and a row
       that scrolls sideways may then have a say of their own. */
   from?: (touch: Touch, target: Element | null) => boolean
+  /** Whether one starting here, where `from` lets it, is taken from whatever
+      it is on, such as a row that scrolls sideways. */
+  takes?: (touch: Touch) => boolean
 }
 
 /** Not in a field being typed in, a row that scrolls sideways, or a selection of text. */
@@ -58,12 +61,16 @@ const isFree = (target: Element | null) =>
 /** Clear of the screen's sides, where the system's own swipes start. */
 export const isClearOfEdges = (touch: Touch) => touch.clientX > EDGE && touch.clientX < window.innerWidth - EDGE
 
+/** At the screen's left side, where the system's own swipe back starts. */
+export const isAtStart = (touch: Touch) => touch.clientX <= EDGE
+
 /**
  * While `enabled`, follows a finger that goes sideways, from wherever on the
  * page it starts. One that goes up or down first is the page's scroll and is
  * left alone, however it goes on. With `inside`, only one that starts there.
  */
 export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTMLElement | null>, limits?: SwipeLimits) {
+  const canTake = limits?.takes !== undefined
   const latest = useRef(swipe)
   latest.current = swipe
   const limit = useRef(limits)
@@ -75,6 +82,7 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
     // start with a jump.
     let origin: number | null = null
     let trail: { x: number; at: number }[] = []
+    let taken = false
     const drop = () => {
       start = null
       if (origin === null) return
@@ -86,16 +94,19 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
       const touch = event.touches[0]
       const target = event.target instanceof Element ? event.target : null
       origin = null
+      taken = limit.current?.takes?.(touch) ?? false
       start =
         (limit.current?.from?.(touch, target) ?? (isClearOfEdges(touch) && !document.querySelector(OVERLAY))) &&
         (!inside || !!inside.current?.contains(target)) &&
-        isFree(target)
+        (taken || isFree(target))
           ? { x: touch.clientX, y: touch.clientY }
           : null
     }
     const onMove = (event: TouchEvent) => {
       if (!start) return
       const { clientX: x, clientY: y } = event.touches[0]
+      // From its first move, or a row under it has begun to scroll by then.
+      if (taken && event.cancelable && (origin !== null || x - start.x > Math.abs(y - start.y))) event.preventDefault()
       if (origin === null) {
         const dx = Math.abs(x - start.x)
         const dy = Math.abs(y - start.y)
@@ -121,7 +132,7 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
       latest.current.onEnd(dx, from ? (x - from.x) / Math.max(1, event.timeStamp - from.at) : 0)
     }
     window.addEventListener('touchstart', onStart, { passive: true })
-    window.addEventListener('touchmove', onMove, { passive: true })
+    window.addEventListener('touchmove', onMove, { passive: !canTake })
     window.addEventListener('touchend', onEnd)
     window.addEventListener('touchcancel', drop)
     return () => {
@@ -130,5 +141,5 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
       window.removeEventListener('touchend', onEnd)
       window.removeEventListener('touchcancel', drop)
     }
-  }, [enabled, inside])
+  }, [enabled, inside, canTake])
 }

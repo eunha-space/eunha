@@ -61,13 +61,13 @@ async function openHome(page: Page) {
   await expect(page.getByText('post 0.')).toBeVisible()
 }
 
-async function swipe(page: Page, y: number, halfway?: () => Promise<void>) {
+async function swipe(page: Page, y: number, halfway?: () => Promise<void>, from = 100) {
   const cdp = await page.context().newCDPSession(page)
   let clock = Date.now()
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number) =>
     cdp.send('Input.dispatchTouchEvent', { type, timestamp: (clock += 8) / 1000, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
-  await send('touchStart', 100)
-  for (let x = 110; x <= 330; x += 10) await send('touchMove', x)
+  await send('touchStart', from)
+  for (let x = from + 10; x <= 330; x += 10) await send('touchMove', x)
   await halfway?.()
   await send('touchEnd', 330)
 }
@@ -200,4 +200,45 @@ test('a finger on a field goes back, but not over what is typed in it', async ({
   await field.blur()
   await swipe(page, y + height / 2)
   await expect.poll(() => at(page)).toBe('/')
+})
+
+test.describe('from the side of the screen', () => {
+  const swipesBack = (page: Page) => page.evaluate(() => (window as unknown as { told?: { swipesBack: boolean } }).told?.swipesBack)
+  const before = (page: Page) => page.locator('.page-before')
+
+  test('a finger goes back over the page before, in an app that leaves that to the page', async ({ page }) => {
+    await page.addInitScript(() => {
+      const told = (state: unknown) => { Object.assign(window, { told: state }) }
+      // `openHome` sets its own after this.
+      Object.defineProperty(window, 'eunhaHost', { get: () => ({ drawsNavigation: true, leavesBackSwipe: true, onState: told }), set: () => {} })
+    })
+    await openHome(page)
+    await expect.poll(() => swipesBack(page)).toBe(false)
+    await page.evaluate(() => window.scrollTo(0, 700))
+    // On a profile's other tab too, where a finger from its middle goes to the tab before.
+    for (const path of ['/@bob/90', '/@bob/with_replies']) {
+      await go(page, path)
+      await expect.poll(() => at(page)).toBe(path)
+      await expect.poll(() => swipesBack(page)).toBe(true)
+      await isStill(page)
+      await page.waitForTimeout(250)
+      await swipe(page, 700, async () => {
+        await expect(before(page).getByText('post 8.')).toBeInViewport()
+      }, 2)
+      await expect.poll(() => at(page)).toBe('/')
+      await expect(before(page)).toHaveCount(0)
+      await expect(page.getByText('post 8.')).toBeInViewport()
+      await expect.poll(() => swipesBack(page)).toBe(false)
+    }
+  })
+
+  test('a finger is left to any other app', async ({ page }) => {
+    await openHome(page)
+    await go(page, '/@bob/90')
+    await expect.poll(() => at(page)).toBe('/@bob/90')
+    await isStill(page)
+    await swipe(page, 700, async () => { await expect(before(page)).toHaveCount(0) }, 2)
+    await page.waitForTimeout(400)
+    expect(await at(page)).toBe('/@bob/90')
+  })
 })

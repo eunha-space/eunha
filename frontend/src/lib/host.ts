@@ -29,6 +29,9 @@ export type HostState = {
   /** The drawer is open at the side of the page. The app's bar stays, so that
       nothing moves as the drawer slides. */
   drawer: boolean
+  /** A finger from the screen's left side is the page's, to go back with: the
+      app holds the web view's own swipe back meanwhile. */
+  swipesBack: boolean
   unreadNotifications: number
   unreadMessages: number
 }
@@ -40,6 +43,7 @@ declare global {
       drawsNavigation?: boolean
       drawsSidebar?: boolean
       sidebarOpen?: boolean
+      leavesBackSwipe?: boolean
       onState?: (state: HostState) => void
       onHaptic?: () => void
     }
@@ -52,6 +56,10 @@ export const hostManagesAccounts = () => window.eunhaHost?.managesAccounts === t
 /** The app has tabs and a New post button of its own, so a phone's page has
     neither, and the drawer holds the places its tabs were. */
 export const hostDrawsNavigation = () => window.eunhaHost?.drawsNavigation === true
+
+/** It holds the web view's own swipe back while the page says that it goes back
+    itself (`HostState.swipesBack`), from the side of the screen too. */
+export const hostLeavesBackSwipe = () => hostDrawsNavigation() && window.eunhaHost?.leavesBackSwipe === true
 
 /** It draws the navigation beside a wide page too, in a sidebar of its own, so
     there the page is as a phone's: a column with the header and its drawer,
