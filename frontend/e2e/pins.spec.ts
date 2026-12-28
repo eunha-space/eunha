@@ -293,6 +293,7 @@ test('hovering an author’s name shows their card, with a follow button', async
   await page.locator('a[href="/@alice"]', { hasText: 'Alice' }).last().hover()
   const card = page.locator('[data-slot="hover-card-content"]')
   await expect(card).toContainText('hello from alice')
+  await expect(card.getByText('Follows you', { exact: true })).toBeVisible()
   await card.getByRole('button', { name: 'Follow back' }).click()
   await expect(card.getByRole('button', { name: 'Following' })).toBeVisible()
 })

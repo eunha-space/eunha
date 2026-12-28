@@ -10,6 +10,7 @@ import { getAccount, getRelationship } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
+import { Badge } from '@/components/ui/badge.tsx'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card.tsx'
 import { DisplayName, EmojiHtml } from '@/components/emoji.tsx'
 import { Handle } from '@/components/handle.tsx'
@@ -129,7 +130,15 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
         >
           <DisplayName account={account} />
         </Link>
-        <Handle acct={account.acct} className="text-muted-foreground block" />
+        <div className="text-muted-foreground flex flex-wrap items-center gap-x-1.5">
+          <Handle acct={account.acct} />
+          {/* As on the profile: beside the handle, and hidden by a block. */}
+          {relationship?.followedBy && !relationship.blocking && !relationship.blockedBy && (
+            <Badge variant="secondary">
+              {t({ id: 'account.follows_you', defaultMessage: 'Follows you' })}
+            </Badge>
+          )}
+        </div>
       </div>
       {account.note && (
         <EmojiHtml
