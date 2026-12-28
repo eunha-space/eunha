@@ -329,6 +329,7 @@ function NotificationItem({
           token={token}
           boostedBy={n.status.reblog ? n.status.account : undefined}
           filterContext="notifications"
+          mediaThumbnail
           onReply={onReply}
         />
       </div>

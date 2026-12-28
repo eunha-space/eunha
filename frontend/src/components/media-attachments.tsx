@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { EyeOff, Play } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { mediaShownByDefault, useReadingPreferences } from '../reading-preferences.ts'
@@ -132,11 +133,44 @@ function MediaItem({ m, onOpen, disabled }: {
   }
 }
 
+// A video or GIF as a thumbnail: a still of it, which the viewer plays.
+function VideoThumbnail({ m, onOpen }: {
+  m: mastodon.v1.MediaAttachment
+  onOpen: (trigger: HTMLButtonElement) => void
+}) {
+  return (
+    <Button variant="ghost" aria-label={t({ id: 'video.play', defaultMessage: 'Play' })}
+      title={m.description ?? undefined}
+      data-media-open=""
+      onClick={event => onOpen(event.currentTarget)}
+      className="relative block h-full w-full overflow-hidden rounded-none p-0">
+      {m.blurhash && <Blurhash hash={m.blurhash} className="absolute inset-0 h-full w-full" />}
+      {m.previewUrl && (
+        <img src={m.previewUrl} alt={m.description ?? ''} loading="lazy"
+          className="relative h-full w-full object-cover" />
+      )}
+      <span className="absolute inset-0 flex items-center justify-center">
+        <span className="bg-background/85 text-foreground rounded-full p-1.5">
+          <Play className="size-4 fill-current" />
+        </span>
+      </span>
+    </Button>
+  )
+}
+
+/** Whether all of a post's media can be seen, and so drawn as a thumbnail:
+ *  sound needs its player, and an unknown file its link. */
+export function hasThumbnail(attachments: mastodon.v1.MediaAttachment[]): boolean {
+  return attachments.length > 0 &&
+    attachments.every((m) => m.type !== 'audio' && m.type !== 'unknown')
+}
+
 export function MediaAttachments({
   attachments,
   sensitive = false,
   filteredBy = [],
   post,
+  thumbnail = false,
 }: {
   attachments: mastodon.v1.MediaAttachment[]
   sensitive?: boolean
@@ -145,6 +179,10 @@ export function MediaAttachments({
   filteredBy?: string[]
   // The post they are attached to, for the viewer to draw beside them.
   post?: PostOfMedia
+  // Only a small square of the first, with how many more there are, for where
+  // the post is not what the reader came to look at. Media with something that
+  // cannot be seen (`hasThumbnail`) is drawn in full all the same.
+  thumbnail?: boolean
 }) {
   // Whether the media starts shown follows the account's media display
   // setting, as Mastodon's `defaultMediaVisibility` does; the cover's button
@@ -183,18 +221,63 @@ export function MediaAttachments({
     },
   }
   const images = attachments.flatMap(m => {
-    const image = m.type === 'image' && viewerImage(m)
+    // A thumbnail has no player of its own, so the viewer plays its videos.
+    const image = (m.type === 'image' || thumbnail) && viewerImage(m)
     return image ? [{ ...image, post: beside }] : []
   })
   if (attachments.length === 0) return null
 
   const count = attachments.length
-  const allVisual = attachments.every(
-    (m) => m.type !== 'audio' && m.type !== 'unknown',
-  )
+  const allVisual = hasThumbnail(attachments)
 
   const shape = allVisual && count === 1 ? ownShape(attachments[0]) : null
   const hideable = sensitive || filteredBy.length > 0 || !shownByDefault
+  const open = (m: mastodon.v1.MediaAttachment, trigger: HTMLButtonElement) => {
+    const index = images.findIndex(image => image.id === m.id)
+    if (index < 0) return
+    returnFocus.current = trigger
+    setSelected(index)
+  }
+  const viewer = (
+    <ImageViewer images={images} selected={revealed ? selected : null} onSelect={setSelected}
+      onClose={() => setSelected(null)} returnFocus={returnFocus} />
+  )
+
+  if (thumbnail && allVisual) {
+    const first = attachments[0]
+    return (
+      <div data-testid="media-thumbnail" className="bg-muted relative size-20 shrink-0 overflow-hidden rounded-xl">
+        {!revealed ? (
+          first.blurhash && <Blurhash hash={first.blurhash} className="absolute inset-0 h-full w-full" />
+        ) : first.type === 'image' ? (
+          <ImageItem m={first} disabled={false} onOpen={trigger => open(first, trigger)} />
+        ) : (
+          <VideoThumbnail m={first} onOpen={trigger => open(first, trigger)} />
+        )}
+        {viewer}
+        {!revealed && (
+          <MediaCover compact sensitive={sensitive} filteredBy={filteredBy} onShow={() => setRevealed(true)} />
+        )}
+        {revealed && hideable && (
+          <Button
+            variant="secondary"
+            size="icon-xs"
+            onClick={() => setRevealed(false)}
+            aria-label={t({ id: 'media_gallery.hide', defaultMessage: 'Hide' })}
+            title={t({ id: 'media_gallery.hide', defaultMessage: 'Hide' })}
+            className="bg-background/85 absolute top-1 left-1"
+          >
+            <EyeOff />
+          </Button>
+        )}
+        {count > 1 && (
+          <span className="bg-background/85 pointer-events-none absolute right-1 bottom-1 rounded-md px-1.5 text-xs font-medium">
+            +{count - 1}
+          </span>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="relative mt-2" style={shape ? { maxWidth: `${MAX_HEIGHT * shape}rem` } : undefined}>
@@ -229,12 +312,7 @@ export function MediaAttachments({
               {/* Mastodon draws hidden media as its blurhash and loads none
                   of it until it is shown. */}
               {revealed ? (
-                <MediaItem m={m} disabled={false} onOpen={trigger => {
-                  const index = images.findIndex(image => image.id === m.id)
-                  if (index < 0) return
-                  returnFocus.current = trigger
-                  setSelected(index)
-                }} />
+                <MediaItem m={m} disabled={false} onOpen={trigger => open(m, trigger)} />
               ) : m.blurhash && visual ? (
                 <Blurhash hash={m.blurhash} className="absolute inset-0 h-full w-full" />
               ) : (
@@ -244,8 +322,7 @@ export function MediaAttachments({
           )
         })}
       </div>
-      <ImageViewer images={images} selected={revealed ? selected : null} onSelect={setSelected}
-        onClose={() => setSelected(null)} returnFocus={returnFocus} />
+      {viewer}
       {revealed ? (
         hideable && (
           <Button

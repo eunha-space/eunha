@@ -275,3 +275,68 @@ test('a group of notifications opens the list of everyone in it', async ({ page 
   await page.getByRole('link', { name: 'Dave', exact: true }).last().click()
   await expect(page).toHaveURL(/\/@dave$/)
 })
+
+// What was done to a post is the news here, not its pictures, which the same
+// post would otherwise draw in full again for each kind of notification.
+test('a post’s media in notifications is one thumbnail that opens the viewer', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  const at = '2026-01-01T00:00:00.000Z'
+  const carol = { ...bob, id: '4', username: 'carol', acct: 'carol', display_name: 'Carol' }
+  const image = (id: string) => ({
+    id, type: 'image', url: `/media/${id}.svg`, preview_url: `/media/${id}.svg`, remote_url: null,
+    description: `Picture ${id}`, blurhash: null, meta: { original: { width: 1200, height: 900 } },
+  })
+  const post = (id: string, text: string, more: object = {}) => ({
+    id, account: bob, content: `<p>${text}</p>`, created_at: at,
+    sensitive: false, spoiler_text: '', visibility: 'public', language: 'en', uri: '', url: '',
+    replies_count: 0, reblogs_count: 0, favourites_count: 0, edited_at: null,
+    media_attachments: [], mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null, ...more,
+  })
+  const pictures = post('9', 'Three pictures', { media_attachments: [image('a'), image('b'), image('c')] })
+  const told = (id: string, type: string, account: object, status: object) => ({ id, type, created_at: at, account, status })
+  await page.route('**/media/*.svg', r => r.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="teal"/></svg>',
+  }))
+  await page.route('**/api/v1/markers', r => r.fulfill({ json: {} }))
+  await page.route('**/api/v1/timelines/**', r => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/notifications**', r => r.fulfill({ json: [
+    told('60', 'favourite', bob, pictures),
+    told('59', 'favourite', carol, pictures),
+    told('58', 'reblog', bob, pictures),
+    told('57', 'mention', bob, post('8', 'Look away', { sensitive: true, media_attachments: [image('d')] })),
+    told('56', 'quote', bob, post('7', 'Quoting', {
+      quote: { state: 'accepted', quoted_status: post('6', 'Quoted words', { media_attachments: [image('e')] }) },
+    })),
+  ] }))
+  await page.route('**/api/v1/notifications/unread_count**', r => r.fulfill({ json: { count: 0 } }))
+  await page.goto('/notifications')
+
+  const cards = page.locator('[data-post]')
+  await expect(cards).toHaveCount(4)
+  // A group of two, and the same post again for its repost.
+  for (const card of [cards.nth(0), cards.nth(1)]) {
+    await expect(card.getByText('Three pictures')).toBeVisible()
+    await expect(card.getByRole('button', { name: /View image/ })).toHaveCount(1)
+    await expect(card.getByText('+2')).toBeVisible()
+  }
+  await expect(cards.nth(3).getByTestId('quoted-post').getByTestId('media-thumbnail')).toBeVisible()
+
+  // Sensitive media is not loaded until it is asked for.
+  const hidden = cards.nth(2)
+  await expect(hidden.getByRole('button', { name: /View image/ })).toHaveCount(0)
+  await hidden.getByRole('button', { name: /Sensitive content/ }).click()
+  await expect(hidden.getByRole('button', { name: 'View image: Picture d' })).toBeVisible()
+  await hidden.getByRole('button', { name: 'Hide', exact: true }).click()
+  await expect(hidden.getByRole('button', { name: /View image/ })).toHaveCount(0)
+
+  // The viewer has them all.
+  await cards.nth(0).getByRole('button', { name: 'View image: Picture a' }).click()
+  const viewer = page.getByRole('dialog')
+  await expect(viewer.getByRole('img', { name: 'Picture a' })).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(viewer.getByRole('img', { name: 'Picture b' })).toBeVisible()
+})

@@ -16,7 +16,7 @@ import { useOpenedWarning } from '@/lib/opened-warnings.ts'
 import { cn } from '@/lib/utils.ts'
 import { PostContent, TEXT_LIMIT } from '@/components/post-content.tsx'
 import { AnimateEmoji, DisplayName, EmojiHtml, EmojiText } from '@/components/emoji.tsx'
-import { MediaAttachments } from '@/components/media-attachments.tsx'
+import { hasThumbnail, MediaAttachments } from '@/components/media-attachments.tsx'
 import { Poll } from '@/components/poll.tsx'
 import { PreviewCard } from '@/components/preview-card.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
@@ -196,11 +196,14 @@ export function QuotedStatus({
   token,
   filterContext,
   detailed = false,
+  mediaThumbnail,
 }: {
   quote: Quote
   token?: string
   filterContext?: mastodon.v2.FilterContext
   detailed?: boolean
+  // Its media as a small square beside its text, as in a notification.
+  mediaThumbnail?: boolean
 }) {
   // Mastodon's "Show anyway", for a filter's warning or a block or mute.
   const quoted = quotedStatusOf(quote)
@@ -249,6 +252,7 @@ export function QuotedStatus({
       variant={detailed ? 'full' : 'compact'}
       filteredBy={detailed && filters.action === 'warn' ? filters.warnedBy : []}
       mediaFilteredBy={filters.blurredBy}
+      mediaThumbnail={mediaThumbnail}
     />
   )
 }
@@ -335,11 +339,13 @@ function CompactBody({
   token,
   linked,
   mediaFilteredBy,
+  mediaThumbnail = false,
 }: {
   status: mastodon.v1.Status
   token?: string
   linked: boolean
   mediaFilteredBy: string[]
+  mediaThumbnail?: boolean
 }) {
   if (status.spoilerText) {
     return (
@@ -352,30 +358,47 @@ function CompactBody({
     )
   }
   const html = status.quote ? stripQuoteFallback(status.content) : status.content
+  const beside = mediaThumbnail && hasThumbnail(status.mediaAttachments)
+  const text = html.trim() && (
+    linked ? (
+      <PostContent
+        key={status.id}
+        id={status.id}
+        wrapperClassName={beside ? undefined : 'mt-1'}
+        className="rich-text text-foreground/90 post-text [&_a]:underline"
+        html={html}
+        emojis={status.emojis} mentions={status.mentions} tags={status.tags}
+      />
+    ) : (
+      <EmojiHtml
+        // Cut shorter in the composer, as Mastodon's preview is.
+        className={cn('rich-text text-foreground/90 mt-1 line-clamp-6 post-text [&_a]:underline', koreanBreaks(html))}
+        html={truncateHtml(html, TEXT_LIMIT).html}
+        emojis={status.emojis}
+      />
+    )
+  )
+  const media = status.mediaAttachments.length > 0 && (
+    <MediaAttachments
+      attachments={status.mediaAttachments}
+      sensitive={status.sensitive}
+      filteredBy={mediaFilteredBy}
+      // Not in the composer, where a link in it would lose the draft.
+      post={linked ? { status } : undefined}
+      thumbnail={mediaThumbnail}
+    />
+  )
   return (
     <>
       {status.inReplyToAccountId === status.account.id && (
         <p className="text-muted-foreground mt-1 text-xs">{t({ id: 'status.continued_thread', defaultMessage: 'Continued thread' })}</p>
       )}
-      {html.trim() && (
-        linked ? (
-          <PostContent
-            key={status.id}
-            id={status.id}
-            wrapperClassName="mt-1"
-            className="rich-text text-foreground/90 post-text [&_a]:underline"
-            html={html}
-            emojis={status.emojis} mentions={status.mentions} tags={status.tags}
-          />
-        ) : (
-          <EmojiHtml
-            // Cut shorter in the composer, as Mastodon's preview is.
-            className={cn('rich-text text-foreground/90 mt-1 line-clamp-6 post-text [&_a]:underline', koreanBreaks(html))}
-            html={truncateHtml(html, TEXT_LIMIT).html}
-            emojis={status.emojis}
-          />
-        )
-      )}
+      {beside ? (
+        <div className="mt-1 flex items-start gap-3">
+          <div className="min-w-0 flex-1">{text}</div>
+          {media}
+        </div>
+      ) : text}
       {status.poll && (
         <p className="text-muted-foreground mt-1 text-sm">
           {t(
@@ -384,15 +407,7 @@ function CompactBody({
           )}
         </p>
       )}
-      {status.mediaAttachments.length > 0 && (
-        <MediaAttachments
-          attachments={status.mediaAttachments}
-          sensitive={status.sensitive}
-          filteredBy={mediaFilteredBy}
-          // Not in the composer, where a link in it would lose the draft.
-          post={linked ? { status } : undefined}
-        />
-      )}
+      {!beside && media}
       {status.card ? (
         <CardLink card={status.card} linked={linked} />
       ) : (
@@ -431,6 +446,7 @@ export function QuotedPost({
   token,
   filteredBy = [],
   mediaFilteredBy = [],
+  mediaThumbnail,
 }: {
   status: mastodon.v1.Status
   linked?: boolean
@@ -442,6 +458,8 @@ export function QuotedPost({
   filteredBy?: string[]
   // Filters that blur its media.
   mediaFilteredBy?: string[]
+  // For `compact`: its media as a small square beside its text.
+  mediaThumbnail?: boolean
 }) {
   const openPage = useOpenPage()
   const name = status.account.displayName || status.account.username
@@ -511,7 +529,7 @@ export function QuotedPost({
         </div>
       )}
       {variant === 'compact' && (
-        <CompactBody status={status} token={token} linked={linked} mediaFilteredBy={mediaFilteredBy} />
+        <CompactBody status={status} token={token} linked={linked} mediaFilteredBy={mediaFilteredBy} mediaThumbnail={mediaThumbnail} />
       )}
       {variant === 'full' && !filtered && status.spoilerText && (
         <AnimateEmoji className="mt-1 post-text">

@@ -78,7 +78,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
-import { MediaAttachments } from '@/components/media-attachments.tsx'
+import { hasThumbnail, MediaAttachments } from '@/components/media-attachments.tsx'
 import { Poll } from '@/components/poll.tsx'
 import { INTERACTIVE, QuotedStatus } from '@/components/quoted-post.tsx'
 import { useGoBack } from '@/hooks/use-go-back.ts'
@@ -460,6 +460,7 @@ export function StatusCard({
   filterContext,
   threadLine,
   inViewer,
+  mediaThumbnail = false,
   startExpanded = false,
   onChange,
   onDeleted,
@@ -491,6 +492,9 @@ export function StatusCard({
   threadLine?: boolean | 'gap'
   // Beside its own media in the image viewer (`ViewerPost`), so without it.
   inViewer?: boolean
+  // Its media as a small square at its right edge, as in a notification,
+  // which is about what was done to the post more than the post.
+  mediaThumbnail?: boolean
   // Its content warning was opened on the page under the viewer.
   startExpanded?: boolean
   // The post after something was done to it here, for another card of it.
@@ -913,6 +917,47 @@ export function StatusCard({
     .filter((r) => r.filter.filterAction === 'blur')
     .map((r) => r.filter.title)
 
+  const mediaBeside = mediaThumbnail && !inViewer && hasThumbnail(mediaAttachments)
+  const postText = (
+    <>
+      <PostContent
+        key={status.id}
+        id={status.id}
+        whole={detailed}
+        className={cn(
+          'status-content rich-text [&_a]:font-medium [&_a]:text-primary [&_a]:underline',
+          detailed ? 'text-base' : 'post-text',
+        )}
+        html={content}
+        emojis={status.emojis} mentions={status.mentions} tags={status.tags}
+      />
+      {canTranslate && (
+        <TranslationLine
+          className={detailed ? 'text-sm' : 'text-xs'}
+          shown={shown}
+          language={languageOf(status)}
+          busy={translating}
+          onToggle={toggleTranslation}
+          label={t({ id: 'eunha.status_card.translate_post', defaultMessage: 'Translate post' })}
+        />
+      )}
+    </>
+  )
+  const postMedia = mediaAttachments.length > 0 && !inViewer && (
+    <MediaAttachments
+      attachments={mediaAttachments}
+      sensitive={status.sensitive}
+      filteredBy={blurredBy}
+      thumbnail={mediaThumbnail}
+      post={{
+        status,
+        onChange: setStatus,
+        onDeleted: detailed ? goBack : undefined,
+        expanded: true,
+      }}
+    />
+  )
+
   return (
     <Card
       ref={setPostEl}
@@ -1206,39 +1251,16 @@ export function StatusCard({
                 )}
                 {expanded && (
                   <div className={cn('space-y-1.5', revealed && 'motion-reveal')}>
-                    <PostContent
-                      key={status.id}
-                      id={status.id}
-                      whole={detailed}
-                      className={cn(
-                        'status-content rich-text [&_a]:font-medium [&_a]:text-primary [&_a]:underline',
-                        detailed ? 'text-base' : 'post-text',
-                      )}
-                      html={content}
-                      emojis={status.emojis} mentions={status.mentions} tags={status.tags}
-                    />
-                    {canTranslate && (
-                      <TranslationLine
-                        className={detailed ? 'text-sm' : 'text-xs'}
-                        shown={shown}
-                        language={languageOf(status)}
-                        busy={translating}
-                        onToggle={toggleTranslation}
-                        label={t({ id: 'eunha.status_card.translate_post', defaultMessage: 'Translate post' })}
-                      />
-                    )}
-                    {mediaAttachments.length > 0 && !inViewer && (
-                      <MediaAttachments
-                        attachments={mediaAttachments}
-                        sensitive={status.sensitive}
-                        filteredBy={blurredBy}
-                        post={{
-                          status,
-                          onChange: setStatus,
-                          onDeleted: detailed ? goBack : undefined,
-                          expanded: true,
-                        }}
-                      />
+                    {mediaBeside ? (
+                      <div className="flex items-start gap-3">
+                        <div className="min-w-0 flex-1 space-y-1.5">{postText}</div>
+                        {postMedia}
+                      </div>
+                    ) : (
+                      <>
+                        {postText}
+                        {postMedia}
+                      </>
                     )}
                     {status.poll && (
                       <Poll
@@ -1263,6 +1285,7 @@ export function StatusCard({
                         token={token}
                         filterContext={filterContext}
                         detailed={detailed}
+                        mediaThumbnail={mediaThumbnail}
                       />
                     )}
                   </div>

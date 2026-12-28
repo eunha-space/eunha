@@ -86,7 +86,7 @@ function Sender({ request, token }: { request: mastodon.v1.NotificationRequest; 
   const { account, lastStatus } = request
   const deleted = useIsDeleted(lastStatus?.id ?? '')
   if (lastStatus && !deleted && lastStatus.account.id === account.id) {
-    return <StatusCard status={lastStatus} token={token} />
+    return <StatusCard status={lastStatus} token={token} mediaThumbnail />
   }
   return <div className="p-1 sm:px-2"><AccountRow account={account} /></div>
 }

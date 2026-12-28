@@ -73,7 +73,7 @@ export default function NotificationGroup() {
         <>
           {status && (
             <div className="mb-2 overflow-hidden rounded-md border">
-              <StatusCard status={status.reblog ?? status} token={token} />
+              <StatusCard status={status.reblog ?? status} token={token} mediaThumbnail />
             </div>
           )}
           {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
