@@ -251,13 +251,18 @@ async fn configured_terms_are_not_read_until_imported() {
 async fn privacy_policy_from_the_setting_or_the_default() {
     let ctx = TestContext::new("privacy").await;
 
-    // Mastodon's own policy, about this domain.
+    // The default policy, about this domain.
     let (status, body) = get_json(&ctx, "/api/v1/instance/privacy_policy", None).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["updated_at"], "2022-10-07T00:00:00+00:00");
+    assert_eq!(body["updated_at"], "2026-12-28T00:00:00+00:00");
     let content = body["content"].as_str().unwrap();
     assert!(content.contains(&ctx.domain), "{content}");
     assert!(!content.contains("%{domain}"));
+    // It says what Eunha does otherwise than Mastodon.
+    assert!(
+        content.contains("Pictures and media from other servers"),
+        "{content}"
+    );
 
     // `site_terms`, when an administrator has written one.
     set_setting(
@@ -289,7 +294,7 @@ async fn configured_privacy_policy_is_imported_into_site_terms() {
     let mut instance = ctx.state.instance.as_ref().clone();
     instance.privacy_policy = "Configured policy.".into();
     let (_, body) = get_json(&ctx, "/api/v1/instance/privacy_policy", None).await;
-    assert_eq!(body["updated_at"], "2022-10-07T00:00:00+00:00");
+    assert_eq!(body["updated_at"], "2026-12-28T00:00:00+00:00");
 
     let report = eunha::settings_import::import_config(&ctx.db, &instance, false)
         .await

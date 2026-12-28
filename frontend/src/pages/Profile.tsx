@@ -857,7 +857,7 @@ function ProfilePage() {
       setRel(await setBlock(account.id, token, blocking))
       toast.success(
         blocking
-          ? t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or', defaultMessage: 'Blocked @{acct}. They cannot follow you or see your posts, and any follow between you is undone.' }, { acct: account.acct })
+          ? t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or', defaultMessage: 'Blocked @{acct}. They cannot follow you, and any follow between you is undone. They can still find your public posts signed out.' }, { acct: account.acct })
           : t({ id: 'eunha.profile.unblocked', defaultMessage: 'Unblocked @{acct}.' }, { acct: account.acct }),
       )
     } catch (e) {
@@ -1384,7 +1384,7 @@ function ProfilePage() {
           )}
           {signedInOther && rel?.blocking && (
             <p className="text-muted-foreground mt-2 text-xs">
-              {t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or_2', defaultMessage: 'Blocked — they cannot follow you or see your posts, and you will not see theirs.' })}
+              {t({ id: 'eunha.profile.blocked_they_cannot_follow_you_or_2', defaultMessage: 'Blocked — they cannot follow you, and you will not see their posts. They can still find your public posts signed out.' })}
             </p>
           )}
           {signedInOther && rel?.blockedBy && !rel.blocking && (
@@ -1525,7 +1525,7 @@ function ProfilePage() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t({ id: 'eunha.profile.block_title', defaultMessage: 'Block @{acct}?' }, { acct: account?.acct })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t({ id: 'eunha.profile.they_will_not_be_able_to', defaultMessage: 'They will not be able to follow you or see your posts, and you will not see theirs. Any follow between you is undone now, and unblocking later does not restore it.' })}
+              {t({ id: 'eunha.profile.they_will_not_be_able_to', defaultMessage: 'They will not be able to follow you, and you will not see their posts. Your posts are hidden from their account, but they can still find public ones signed out, in quotes or on other servers. Any follow between you is undone now, and unblocking later does not restore it.' })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

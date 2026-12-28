@@ -190,7 +190,6 @@ test('a message cannot be turned into a post', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')
   await newMessage(page)
-  await expect(page.getByText(/not end-to-end encrypted/)).toBeVisible()
   await expect(page.locator('.compose-panel').getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
 })
 

@@ -1,5 +1,6 @@
 //! Mastodon's `PrivacyPolicy`: the `site_terms` setting an administrator
-//! writes, or the policy Mastodon ships when that is blank. The instance
+//! writes, or a default when that is blank: the policy Mastodon ships, with
+//! what Eunha does otherwise corrected (`default-privacy-policy`). The instance
 //! configuration's `privacy_policy`, where eunha kept the policy before it
 //! read the setting, is read only by `eunha settings import-config`.
 //!
@@ -10,13 +11,14 @@ use serde::Serialize;
 
 use crate::{error::AppResult, state::AppState};
 
-/// `PrivacyPolicy::DEFAULT_PRIVACY_POLICY`, Mastodon's
-/// `config/templates/privacy-policy.md`.
+/// `PrivacyPolicy::DEFAULT_PRIVACY_POLICY`: Mastodon's
+/// `config/templates/privacy-policy.md`, corrected for Eunha.
 pub const DEFAULT_PRIVACY_POLICY: &str = include_str!("templates/privacy-policy.md");
 
-/// `PrivacyPolicy::DEFAULT_UPDATED_AT`.
+/// `PrivacyPolicy::DEFAULT_UPDATED_AT`: when Eunha's default last changed. Move
+/// it whenever the template does.
 fn default_updated_at() -> NaiveDateTime {
-    NaiveDate::from_ymd_opt(2022, 10, 7)
+    NaiveDate::from_ymd_opt(2026, 12, 28)
         .and_then(|d| d.and_hms_opt(0, 0, 0))
         .expect("valid date")
 }

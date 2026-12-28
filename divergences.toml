@@ -4357,7 +4357,8 @@ why = """
 It is what X calls a protected account, which people coming from it look for, \
 and either of Mastodon's settings without the other lets anyone read the posts. \
 X also hides earlier posts. Here other servers have those already, so hiding \
-them would promise what cannot be kept, and the switch says so."""
+them would promise what cannot be kept. The switch says so, and has each \
+consequence ticked before it is turned on."""
 evidence = "tests/integration/c2s/accounts.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
@@ -4872,5 +4873,27 @@ them. Mastodon reads up to 50 from another server, and checks a local \
 account's only when they change, so profiles with more than four are shown \
 elsewhere and the database still works under Mastodon."""
 evidence = "tests/integration/c2s/accounts.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "default-privacy-policy"
+kind = "behaviour"
+summary = "The default privacy policy says what Eunha does"
+mastodon = """
+Ships a default privacy policy, dated 2022-10-07, that describes Mastodon: \
+followers-only posts go to whoever they mention too, and nothing is said of \
+media from other servers, which Mastodon keeps copies of."""
+eunha = """
+Serves the same policy, dated 2026-12-28, with what Eunha does otherwise \
+corrected: followers-only posts go to followers alone, protecting posts hides \
+the follow lists but not likes, other servers' media loads from those servers, \
+which see the reader's address, and a vote in another server's poll is told to \
+that server."""
+why = """
+A policy is read as a promise. Most instances never write their own, and the \
+default told their members things that are not so \
+(`remote-account-images-not-downloaded`, `followers-only-posts-followers-alone`)."""
+evidence = "tests/integration/c2s/terms_of_service.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"

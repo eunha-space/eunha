@@ -437,7 +437,7 @@ export function MessageBubble({
       </div>
       {actions}
       {confirmingDelete && (
-        <DeletePostDialog id={status.id} token={token} onClose={() => setConfirmingDelete(false)} />
+        <DeletePostDialog message id={status.id} token={token} onClose={() => setConfirmingDelete(false)} />
       )}
       {!mine && token && (
         <ReportDialog

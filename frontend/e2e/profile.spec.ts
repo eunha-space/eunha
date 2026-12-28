@@ -222,7 +222,7 @@ test('blocking a profile asks first, and says what the block undoes', async ({
   expect(blockCalls).toBe(1)
 
   await expect(
-    page.getByText(/Blocked — they cannot follow you or see your posts/),
+    page.getByText(/Blocked — they cannot follow you/),
   ).toBeVisible()
   await page.getByRole('button', { name: 'More actions for @bob' }).click()
   await expect(page.getByRole('menuitem', { name: 'Unblock' })).toBeVisible()

@@ -48,6 +48,11 @@ function SavedFeed({ likes }: { likes: boolean }) {
 
   return (
     <>
+      {likes && (
+        <p className="text-muted-foreground px-4 py-2 text-xs">
+          {t({ id: 'eunha.likes.who_sees', defaultMessage: 'Only you can see this list, but anyone who can see a post can see that you liked it.' })}
+        </p>
+      )}
       {feed.error && <FeedError onRetry={feed.reload}>{feed.error}</FeedError>}
       {statuses === null && !feed.error && (
         <FeedSkeleton />

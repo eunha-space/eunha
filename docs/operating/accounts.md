@@ -943,9 +943,12 @@ protected. It is `source[protected]` in `update_credentials`, kept as
     lists are hidden, as ActivityPub cannot say to whom they may be shown, and
     may still show the follows of their own members. A member who hid the lists
     from everyone before keeps them hidden from followers too.
+ -  Their likes are not hidden: anyone who can see a post can see that they
+    liked it. The switch says so, and so does the Likes tab of Saved.
  -  A post already scheduled as public is published to followers.
  -  Posts made before stay as they were, as other servers may have copies, and
-    current followers stay. The switch says both before it is turned on.
+    current followers stay. The switch says both before it is turned on, and
+    each thing it says has to be ticked first.
  -  Turning it off accepts the waiting follow requests, as unlocking an account
     does on Mastodon, makes new posts public by default, and turns on
     discovery, search, search engines, the follow lists and the app name on

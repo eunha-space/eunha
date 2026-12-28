@@ -9,7 +9,7 @@ import {
   type Ref,
   type SyntheticEvent,
 } from 'react'
-import { ChartBar, Clock, LockOpen, Paperclip, TriangleAlert, X } from 'lucide-react'
+import { ChartBar, Clock, Paperclip, TriangleAlert, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
@@ -781,13 +781,6 @@ export function Compose({
               }
             />
           </div>
-        )}
-
-        {isMessage && (
-          <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
-            <LockOpen className="size-3.5 shrink-0" />
-            {t({ id: 'eunha.compose.messages_are_not_end_to_end', defaultMessage: 'Messages are not end-to-end encrypted.' })}
-          </p>
         )}
 
         {warningOpen && (

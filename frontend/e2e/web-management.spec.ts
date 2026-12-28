@@ -43,7 +43,15 @@ test('protecting posts asks first, and is the only privacy setting', async ({ pa
   expect(sent).toEqual([])
 
   await protect.click()
-  await page.getByRole('button', { name: 'Protect', exact: true }).click()
+  // Each consequence is ticked before it can be turned on.
+  const go = page.getByRole('button', { name: 'Protect', exact: true })
+  const ticks = page.getByRole('alertdialog').getByRole('checkbox')
+  await expect(ticks.first()).toBeVisible()
+  for (const tick of await ticks.all()) {
+    await expect(go).toBeDisabled()
+    await tick.click()
+  }
+  await go.click()
   await expect(protect).toBeChecked()
   expect(sent[0]).toContain('protected')
 
