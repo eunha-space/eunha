@@ -38,6 +38,8 @@ pub fn note_context() -> Value {
             "quote": { "@id": "https://w3id.org/fep/044f#quote", "@type": "@id" },
             "quoteUri": "http://fedibird.com/ns#quoteUri",
             "_misskey_quote": "https://misskey-hub.net/ns#_misskey_quote",
+            // FEP-c0e0's list of a post's reactions, which is eunha's.
+            "emojiReactions": { "@id": "http://fedibird.com/ns#emojiReactions", "@type": "@id" },
             "quoteAuthorization": {
                 "@id": "https://w3id.org/fep/044f#quoteAuthorization",
                 "@type": "@id"
@@ -566,6 +568,13 @@ pub async fn build_note(
     // post's `replies`, `likes` and `shares`, which eunha serves.
     for (key, value) in serializer_extras(state, domain, status_id).await? {
         note[key] = value;
+    }
+    // Who they are, where anyone may ask (`listed-interactions`).
+    if super::status_collections::names_interactions(state, s.visibility) {
+        for kind in ["likes", "shares"] {
+            note[kind]["first"] = json!(format!("{note_uri}/{kind}?page=true"));
+        }
+        note["emojiReactions"] = json!(format!("{note_uri}/reactions"));
     }
 
     Ok(Some(NoteBundle {

@@ -586,6 +586,10 @@ pub fn federation() -> Federation<AppState> {
         for (kind, which) in [
             ("likes", super::status_collections::Interactions::Likes),
             ("shares", super::status_collections::Interactions::Shares),
+            (
+                "reactions",
+                super::status_collections::Interactions::Reactions,
+            ),
         ] {
             builder = builder.object(
                 scheme.object_kind(kind),
@@ -594,12 +598,14 @@ pub fn federation() -> Federation<AppState> {
                     let Some((who, status_id)) = scheme.status(&values) else {
                         return Ok(Found::NotFound);
                     };
+                    let query = super::status_collections::Query::parse(ctx.query());
                     let reader = reader(&ctx).await?;
                     let document = super::status_collections::interactions(
                         ctx.data(),
                         who,
                         status_id,
                         which,
+                        &query,
                         reader.as_ref(),
                     )
                     .await;
@@ -624,6 +630,7 @@ pub fn federation() -> Federation<AppState> {
             ("replies", Vary::Signature),
             ("likes", Vary::Signature),
             ("shares", Vary::Signature),
+            ("reactions", Vary::Signature),
         ] {
             builder = builder.guard(scheme.object_kind(kind), move |ctx: Ctx, _| async move {
                 vary_by(&ctx, vary).await;
@@ -1066,7 +1073,7 @@ async fn account_accepts_federation(ctx: &Ctx, account: &Account) -> Answer<bool
 }
 
 /// Every kind served under both schemes, and its name in the id scheme.
-const BY_ID: [(&str, &str); 14] = [
+const BY_ID: [(&str, &str); 15] = [
     ("actor", "actor_by_id"),
     ("status", "status_by_id"),
     ("status_activity", "status_activity_by_id"),
@@ -1084,6 +1091,7 @@ const BY_ID: [(&str, &str); 14] = [
     ("replies", "replies_by_id"),
     ("likes", "likes_by_id"),
     ("shares", "shares_by_id"),
+    ("reactions", "reactions_by_id"),
 ];
 
 /// The instance actor, at `/actor`.

@@ -126,10 +126,10 @@ async fn replies_are_the_authors_then_everyone_elses() {
     assert_eq!(resp.status(), StatusCode::NOT_FOUND);
 }
 
-/// `ActivityPub::LikesController` and `SharesController`: how many, under
-/// either scheme.
+/// `ActivityPub::LikesController` and `SharesController` say how many, under
+/// either scheme; eunha pages through who they are too (`listed-interactions`).
 #[tokio::test]
-async fn likes_and_shares_are_counted() {
+async fn likes_and_shares_are_counted_and_named() {
     let ctx = TestContext::new("ap-likes").await;
     let id = post(
         &ctx,
@@ -148,28 +148,75 @@ async fn likes_and_shares_are_counted() {
             .await;
         assert_eq!(resp.status(), StatusCode::OK);
     }
-    for (path, suffix) in [("likes", "likes"), ("shares", "shares")] {
+    let post_uri = format!("https://{}/users/alice/statuses/{id}", ctx.domain);
+    let bob = format!("https://{}/users/bob", ctx.domain);
+    for (path, kind) in [("likes", "Like"), ("shares", "Announce")] {
         let doc = ap(&ctx, &format!("/users/alice/statuses/{id}/{path}")).await;
         assert_eq!(
             doc,
             json!({
                 "@context": "https://www.w3.org/ns/activitystreams",
-                "id": format!("https://{}/users/alice/statuses/{id}/{suffix}", ctx.domain),
+                "id": format!("{post_uri}/{path}"),
                 "type": "Collection",
                 "totalItems": 1,
+                "first": format!("{post_uri}/{path}?page=true"),
             })
         );
+        let page = ap(
+            &ctx,
+            &format!("/users/alice/statuses/{id}/{path}?page=true"),
+        )
+        .await;
+        assert_eq!(page["type"], "CollectionPage");
+        assert_eq!(page["partOf"], format!("{post_uri}/{path}"));
+        assert!(page.get("next").is_none(), "{page}");
+        let items = page["items"].as_array().unwrap();
+        assert_eq!(items.len(), 1, "{page}");
+        assert_eq!(items[0]["type"], kind);
+        assert_eq!(items[0]["actor"], bob.as_str());
+        assert_eq!(items[0]["object"], post_uri.as_str());
         // Under the numeric scheme too, named by the scheme the account uses.
         let doc = ap(
             &ctx,
             &format!("/ap/users/{}/statuses/{id}/{path}", ctx.alice_id),
         )
         .await;
-        assert_eq!(
-            doc["id"].as_str(),
-            Some(format!("https://{}/users/alice/statuses/{id}/{suffix}", ctx.domain).as_str())
-        );
+        assert_eq!(doc["id"], format!("{post_uri}/{path}"));
     }
+
+    // A plain like is no reaction; one with an emoji is listed as both.
+    let path = format!("/users/alice/statuses/{id}/reactions");
+    assert_eq!(ap(&ctx, &path).await["totalItems"], 0);
+    let resp = ctx
+        .api
+        .put_json(
+            &format!("/api/v1/pleroma/statuses/{id}/reactions/🎉"),
+            Some(&ctx.bob_token),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(ap(&ctx, &path).await["totalItems"], 1);
+    for path in ["reactions", "likes"] {
+        let page = ap(
+            &ctx,
+            &format!("/users/alice/statuses/{id}/{path}?page=true"),
+        )
+        .await;
+        assert_eq!(page["items"][0]["content"], "🎉", "{page}");
+        assert_eq!(page["items"][0]["actor"], bob.as_str());
+    }
+
+    let note = ap(&ctx, &format!("/users/alice/statuses/{id}")).await;
+    assert_eq!(note["emojiReactions"], format!("{post_uri}/reactions"));
+    assert_eq!(
+        note["likes"]["first"],
+        format!("{post_uri}/likes?page=true")
+    );
+    assert_eq!(
+        note["shares"]["first"],
+        format!("{post_uri}/shares?page=true")
+    );
 }
 
 /// `ActivityPub::ContextsController`: a thread started here, by the post

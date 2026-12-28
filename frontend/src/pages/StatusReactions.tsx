@@ -88,6 +88,14 @@ export default function StatusReactions() {
   const accounts = emoji ? (reactions && (chosen?.accounts ?? [])) : feed.items
   // A post nobody may see 404s on both requests; say so once rather than
   // showing an empty list under a missing post.
+  // A remote post's server may count more people than it names, or than this
+  // one was told of. Said once the list has ended, and only of a remote post:
+  // whom a local one leaves out, it leaves out on purpose.
+  const count = (boosts ? status?.reblogsCount : status?.favouritesCount) ?? 0
+  const unnamed =
+    !emoji && feed.done && accounts && status?.account.acct.includes('@')
+      ? Math.max(0, count - accounts.length)
+      : 0
   const error = statusError ?? (emoji ? reactionsError : feed.error)
 
   return (
@@ -135,7 +143,14 @@ export default function StatusReactions() {
             }
           />
         ))}
-        {accounts?.length === 0 && (
+        {unnamed > 0 && (
+          <EmptyNote>
+            {accounts?.length
+              ? t({ id: 'eunha.status_reactions.others', defaultMessage: 'And {count, plural, one {# other} other {# others}} this server doesn’t know by name.' }, { count: unnamed })
+              : t({ id: 'eunha.status_reactions.unnamed', defaultMessage: '{count, plural, one {# person} other {# people}} this server doesn’t know by name.' }, { count: unnamed })}
+          </EmptyNote>
+        )}
+        {accounts?.length === 0 && unnamed === 0 && (
           <EmptyNote>
             {boosts ? t({ id: 'eunha.status_reactions.nobody_has_boosted_this_yet', defaultMessage: 'Nobody has reposted this yet.' }) : t({ id: 'eunha.status_reactions.nobody_has_favourited_this_yet', defaultMessage: 'Nobody has liked this yet.' })}
           </EmptyNote>

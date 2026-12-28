@@ -76,6 +76,7 @@ fn workers() -> Vec<Entry> {
         entry::<crate::federation::replies::FetchRepliesWorker>(),
         entry::<crate::federation::replies::FetchReplyWorker>(),
         entry::<crate::federation::replies::FetchAncestorsWorker>(),
+        entry::<crate::federation::interactions::FetchInteractionsWorker>(),
         entry::<crate::moderation::webhooks::TriggerWebhookWorker>(),
         entry::<crate::moderation::webhooks::DeliveryWorker>(),
         entry::<crate::moderation::suspension::SuspensionWorker>(),

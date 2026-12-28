@@ -269,30 +269,95 @@ pub async fn replies(
     Ok((document, distributable))
 }
 
-/// Who liked a local post, or who boosted it: only how many
-/// (`ActivityPub::LikesController`, `ActivityPub::SharesController`).
+/// Whether a post's likes, boosts and reactions name who made them: a public
+/// or unlisted one's, unless this instance shows its API, where the same
+/// names are, only to those signed in.
+pub fn names_interactions(state: &AppState, visibility: i32) -> bool {
+    use crate::db::models::vis;
+    matches!(visibility, vis::PUBLIC | vis::UNLISTED)
+        && !state.instance.disallows_unauthenticated_api_access()
+}
+
+/// Who liked a local post, who boosted it, or who reacted to it with an
+/// emoji. `ActivityPub::LikesController` and `ActivityPub::SharesController`
+/// say only how many; eunha pages through the activities too
+/// (`listed-interactions`), and lists the reactions as FEP-c0e0 has them.
 pub async fn interactions(
     state: &AppState,
     who: AccountRef<'_>,
     status_id: i64,
     which: Interactions,
+    query: &Query,
     reader: Option<&Reader>,
 ) -> AppResult<(Value, bool)> {
     let (_, status_uri, distributable) = servable(state, who, status_id, reader).await?;
-    let counts = sqlx::query!(
-        r#"SELECT GREATEST(favourites_count, 0) AS "favourites!",
+    let suffix = match which {
+        Interactions::Likes => "likes",
+        Interactions::Shares => "shares",
+        Interactions::Reactions => "reactions",
+    };
+    let id = parse(&format!("{status_uri}/{suffix}"))?;
+    let named = distributable && !state.instance.disallows_unauthenticated_api_access();
+
+    if named && query.truthy("page") {
+        let max_id = query.number("max_id");
+        let (items, last) = match which {
+            Interactions::Shares => shares(state, status_id, &status_uri, max_id).await?,
+            Interactions::Likes => likes(state, status_id, &status_uri, max_id, false).await?,
+            Interactions::Reactions => likes(state, status_id, &status_uri, max_id, true).await?,
+        };
+        let mut page_params = vec![("page", "true")];
+        if let Some(max_id) = query.get("max_id") {
+            page_params.push(("max_id", max_id));
+        }
+        let mut document = CollectionDocument {
+            id: Some(with_query(&id, &page_params)),
+            part_of: Some(id.clone()),
+            next: last
+                .map(|last| with_query(&id, &[("max_id", &last.to_string()), ("page", "true")])),
+            items: Some(items),
+            ..CollectionDocument::default()
+        }
+        .to_value();
+        document["@context"] = match which {
+            Interactions::Shares => json!(ACTIVITY_STREAMS),
+            Interactions::Likes | Interactions::Reactions => json!([
+                ACTIVITY_STREAMS,
+                { "toot": "http://joinmastodon.org/ns#", "Emoji": "toot:Emoji" },
+            ]),
+        };
+        return Ok((document, distributable));
+    }
+
+    let total = match which {
+        Interactions::Likes | Interactions::Shares => {
+            let counts = sqlx::query!(
+                r#"SELECT GREATEST(favourites_count, 0) AS "favourites!",
                   GREATEST(reblogs_count, 0) AS "reblogs!"
            FROM status_stats WHERE status_id = $1"#,
-        status_id,
-    )
-    .fetch_optional(&state.db)
-    .await?;
-    let (suffix, total) = match which {
-        Interactions::Likes => ("likes", counts.as_ref().map_or(0, |c| c.favourites)),
-        Interactions::Shares => ("shares", counts.as_ref().map_or(0, |c| c.reblogs)),
+                status_id,
+            )
+            .fetch_optional(&state.db)
+            .await?;
+            counts.map_or(0, |c| match which {
+                Interactions::Shares => c.reblogs,
+                _ => c.favourites,
+            })
+        }
+        Interactions::Reactions => {
+            sqlx::query_scalar(
+                "SELECT COUNT(*) FROM favourites f
+                 JOIN eunha.favourite_reactions r ON r.favourite_id = f.id
+                 WHERE f.status_id = $1",
+            )
+            .bind(status_id)
+            .fetch_one(&state.db)
+            .await?
+        }
     };
     let mut document = CollectionDocument {
-        id: Some(parse(&format!("{status_uri}/{suffix}"))?),
+        first: named.then(|| json!(with_query(&id, &[("page", "true")]))),
+        id: Some(id),
         total_items: Some(u64::try_from(total).unwrap_or(0)),
         ..CollectionDocument::default()
     }
@@ -306,6 +371,140 @@ pub async fn interactions(
 pub enum Interactions {
     Likes,
     Shares,
+    /// The likes that carry an emoji.
+    Reactions,
+}
+
+/// How many likes or boosts a page of them has.
+const INTERACTIONS_PER_PAGE: i64 = 40;
+
+/// The URI of a row's account: its `account_id`, `id_scheme`, `username`,
+/// `domain` and `account_uri`.
+fn actor_of(state: &AppState, row: &sqlx::postgres::PgRow) -> String {
+    use sqlx::Row;
+    if row.get::<Option<String>, _>("domain").is_some() {
+        return row.get("account_uri");
+    }
+    crate::federation::tag::account_uri(
+        state.instance.web_domain(),
+        row.get("account_id"),
+        row.get("id_scheme"),
+        row.get("username"),
+    )
+}
+
+/// The page's last id, to go on from, when there may be more.
+fn last_of(rows: &[sqlx::postgres::PgRow]) -> Option<i64> {
+    use sqlx::Row;
+    let full = rows.len() as i64 >= INTERACTIONS_PER_PAGE;
+    rows.last().filter(|_| full).map(|row| row.get("id"))
+}
+
+/// A page of the `Like`s of a post, newest first, or only of those that are
+/// `reactions`. One from another server has no `id`, which was not kept.
+async fn likes(
+    state: &AppState,
+    status_id: i64,
+    status_uri: &str,
+    max_id: Option<i64>,
+    reactions: bool,
+) -> AppResult<(Vec<Value>, Option<i64>)> {
+    use sqlx::Row;
+    let rows = sqlx::query(
+        "SELECT f.id, a.id AS account_id, a.id_scheme, a.username, a.domain,
+                a.uri AS account_uri, r.name, r.custom_emoji_id
+         FROM favourites f
+         JOIN accounts a ON a.id = f.account_id
+         LEFT JOIN eunha.favourite_reactions r ON r.favourite_id = f.id
+         WHERE f.status_id = $1 AND (NOT $2 OR r.name IS NOT NULL)
+           AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
+           AND ($3::bigint IS NULL OR f.id < $3)
+         ORDER BY f.id DESC LIMIT $4",
+    )
+    .bind(status_id)
+    .bind(reactions)
+    .bind(max_id)
+    .bind(INTERACTIONS_PER_PAGE)
+    .fetch_all(&state.db)
+    .await?;
+    let mut items = Vec::with_capacity(rows.len());
+    for row in &rows {
+        let actor = actor_of(state, row);
+        let mut like = json!({ "type": "Like", "actor": actor, "object": status_uri });
+        if row.get::<Option<String>, _>("domain").is_none() {
+            like["id"] = json!(crate::api::mastodon::statuses::like_id(
+                &actor,
+                row.get("id")
+            ));
+        }
+        if let Some(name) = row.get::<Option<String>, _>("name") {
+            let reaction = crate::reactions::Reaction {
+                name,
+                custom_emoji_id: row.get("custom_emoji_id"),
+            };
+            let (content, tag) = crate::reactions::activity_fields(state, &reaction).await?;
+            like["content"] = json!(content);
+            if let Some(tag) = tag {
+                like["tag"] = json!([tag]);
+            }
+        }
+        items.push(like);
+    }
+    Ok((items, last_of(&rows)))
+}
+
+/// A page of the public and unlisted `Announce`s of a post, newest first.
+async fn shares(
+    state: &AppState,
+    status_id: i64,
+    status_uri: &str,
+    max_id: Option<i64>,
+) -> AppResult<(Vec<Value>, Option<i64>)> {
+    use sqlx::Row;
+    let rows = sqlx::query(
+        "SELECT s.id, s.uri, s.created_at, a.id AS account_id, a.id_scheme, a.username,
+                a.domain, a.uri AS account_uri
+         FROM statuses s
+         JOIN accounts a ON a.id = s.account_id
+         WHERE s.reblog_of_id = $1 AND s.deleted_at IS NULL
+           AND s.visibility IN (0, 1) /* vis::PUBLIC, vis::UNLISTED */
+           AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
+           AND ($2::bigint IS NULL OR s.id < $2)
+         ORDER BY s.id DESC LIMIT $3",
+    )
+    .bind(status_id)
+    .bind(max_id)
+    .bind(INTERACTIONS_PER_PAGE)
+    .fetch_all(&state.db)
+    .await?;
+    let items = rows
+        .iter()
+        .map(|row| {
+            let created_at: chrono::NaiveDateTime = row.get("created_at");
+            let mut announce = json!({
+                "type": "Announce",
+                "actor": actor_of(state, row),
+                "published": super::note::iso8601(created_at.and_utc()),
+                "object": status_uri,
+            });
+            let id = if row.get::<Option<String>, _>("domain").is_none() {
+                Some(crate::federation::tag::activity_uri(
+                    state.instance.web_domain(),
+                    row.get("account_id"),
+                    row.get("id_scheme"),
+                    row.get("username"),
+                    row.get("id"),
+                ))
+            } else {
+                row.get("uri")
+            };
+            if let Some(id) = id {
+                announce["id"] = json!(id);
+            }
+            announce
+        })
+        .collect();
+    Ok((items, last_of(&rows)))
 }
 
 /// The local conversation `/contexts/{account}-{status}` names: one of ours

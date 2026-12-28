@@ -1661,6 +1661,8 @@
   "eunha.status_reactions.interactions": "상호작용",
   "eunha.status_reactions.nobody_has_boosted_this_yet": "아직 아무도 재게시하지 않았습니다.",
   "eunha.status_reactions.nobody_has_favourited_this_yet": "아직 아무도 좋아요를 누르지 않았습니다.",
+  "eunha.status_reactions.others": "그 밖에 이 서버가 이름을 모르는 {count, plural, other {#명}}이 있습니다.",
+  "eunha.status_reactions.unnamed": "이 서버가 이름을 모르는 {count, plural, other {#명}}이 있습니다.",
   "eunha.status_thread.fetching_posts": "다른 서버에서 이 스레드의 나머지를 가져오는 중",
   "eunha.status_thread.post": "게시물",
   "eunha.statuses_cleanup_settings.changes_saved": "변경 사항을 저장했습니다",

@@ -131,6 +131,30 @@ pub async fn local(state: &AppState, name: &str) -> AppResult<Option<Reaction>> 
     }))
 }
 
+/// The emoji an inbound `Like` or `EmojiReact` carries, as it is written.
+fn text_of(activity: &Value) -> Option<&str> {
+    ["_misskey_reaction", "content"]
+        .iter()
+        .find_map(|key| activity.get(key).and_then(Value::as_str))
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+}
+
+/// The custom emoji's shortcode in a `:shortcode:`, and without the `@host`
+/// Misskey names an emoji another server made with.
+fn custom_shortcode(text: &str) -> Option<(&str, &str)> {
+    if text.len() <= 2 || !text.starts_with(':') || !text.ends_with(':') {
+        return None;
+    }
+    let shortcode = text.trim_matches(':');
+    Some((shortcode, shortcode.split('@').next().unwrap_or(shortcode)))
+}
+
+/// The shortcode of the custom emoji an inbound reaction carries, if it is one.
+pub fn shortcode(activity: &Value) -> Option<&str> {
+    custom_shortcode(text_of(activity)?).map(|(_, bare)| bare)
+}
+
 /// The reaction an inbound `Like` or `EmojiReact` carries, if any: its
 /// `_misskey_reaction`, else its `content`, a Unicode emoji or a custom
 /// emoji's `:shortcode:` that one of its `Emoji` tags draws. A custom emoji
@@ -141,19 +165,11 @@ pub async fn from_activity(
     activity: &Value,
     domain: Option<&str>,
 ) -> AppResult<Option<Reaction>> {
-    let text = ["_misskey_reaction", "content"]
-        .iter()
-        .find_map(|key| activity.get(key).and_then(Value::as_str))
-        .map(str::trim)
-        .filter(|t| !t.is_empty());
-    let Some(text) = text else {
+    let Some(text) = text_of(activity) else {
         return Ok(None);
     };
-    if text.len() > 2 && text.starts_with(':') && text.ends_with(':') {
-        // Misskey names an emoji another server made `:name@host:`; the
-        // image is in the tag either way.
-        let shortcode = text.trim_matches(':');
-        let bare = shortcode.split('@').next().unwrap_or(shortcode);
+    if let Some((shortcode, bare)) = custom_shortcode(text) {
+        // The image is in the tag whichever way it is named.
         let tags = match activity.get("tag") {
             Some(Value::Array(tags)) => tags.clone(),
             Some(tag @ Value::Object(_)) => vec![tag.clone()],
@@ -471,17 +487,29 @@ async fn read(
                   ce.image_file_name, ce.image_remote_url, ce.image_storage_schema_version,
                   COUNT(*) AS count,
                   BOOL_OR(f.account_id = $2) AS me,
-                  COALESCE(ARRAY_AGG(f.account_id ORDER BY f.id) FILTER (WHERE $5), '{}')
-                      AS account_ids
-           FROM eunha.favourite_reactions r
-           JOIN favourites f ON f.id = r.favourite_id
-           LEFT JOIN custom_emojis ce ON ce.id = r.custom_emoji_id
+                  COALESCE(ARRAY_AGG(f.account_id ORDER BY f.listed, f.id)
+                               FILTER (WHERE $5), '{}') AS account_ids
+           FROM (
+               SELECT f.status_id, f.account_id, f.id, false AS listed,
+                      r.name, r.custom_emoji_id
+               FROM eunha.favourite_reactions r
+               JOIN favourites f ON f.id = r.favourite_id
+               WHERE f.status_id = ANY($1::bigint[])
+               UNION ALL
+               -- Those a remote post's server lists, after those known here.
+               SELECT l.status_id, l.account_id, l.id, true, l.name, l.custom_emoji_id
+               FROM eunha.listed_interactions l
+               WHERE l.status_id = ANY($1::bigint[]) AND l.kind = 'like' AND l.name IS NOT NULL
+                 AND NOT EXISTS (SELECT 1 FROM favourites known
+                                 WHERE known.status_id = l.status_id
+                                   AND known.account_id = l.account_id)
+           ) f
+           LEFT JOIN custom_emojis ce ON ce.id = f.custom_emoji_id
            CROSS JOIN LATERAL (
-               SELECT CASE WHEN r.name = ANY($3::text[]) THEN $4::text ELSE r.name END AS name
+               SELECT CASE WHEN f.name = ANY($3::text[]) THEN $4::text ELSE f.name END AS name
            ) shown
-           WHERE f.status_id = ANY($1::bigint[])
            GROUP BY f.status_id, shown.name, ce.id
-           ORDER BY f.status_id, COUNT(*) DESC, MIN(f.id)"#,
+           ORDER BY f.status_id, COUNT(*) DESC, BOOL_AND(f.listed), MIN(f.id)"#,
     )
     .bind(status_ids)
     .bind(viewer)

@@ -482,6 +482,155 @@ async fn test_context_fetches_a_missing_card() {
     assert_eq!(remote.fetches("/article"), fetches);
 }
 
+/// An account of another server's, already known here.
+async fn known_account(ctx: &TestContext, username: &str) -> String {
+    let uri = format!("https://elsewhere.example/users/{username}");
+    sqlx::query(
+        "INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key,
+                               inbox_url, outbox_url, followers_url, protocol, created_at,
+                               updated_at)
+         VALUES ($1, $2, 'elsewhere.example', $2, '', $3, $3, '', $3 || '/inbox', '', '', 1,
+                 now(), now())",
+    )
+    .bind(eunha::snowflake::next_id())
+    .bind(username)
+    .bind(&uri)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    uri
+}
+
+/// The `acct`s in one of a post's lists, in order.
+async fn listed(ctx: &TestContext, id: i64, list: &str) -> Vec<String> {
+    let accounts: Value = ctx
+        .api
+        .get(
+            &format!("/api/v1/statuses/{id}/{list}"),
+            Some(&ctx.alice_token),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    accounts
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["acct"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// Opening a remote thread reads who liked, reacted to and boosted the post
+/// from the lists its server has of them (`listed-interactions`): names in a
+/// list, which change no count and make no boost, and go when the server no
+/// longer lists them.
+#[tokio::test]
+async fn test_context_reads_who_interacted() {
+    let (ctx, remote, base, _) = context_ctx("replies-interactions").await;
+    let carol = known_account(&ctx, "carol").await;
+    let dave = known_account(&ctx, "dave").await;
+    let eve = format!("{base}/users/eve");
+    let alice = format!("https://{}/users/alice", ctx.domain);
+    let uri = format!("{base}/notes/popular");
+    let act = |kind: &str, actor: &str| json!({"type": kind, "actor": actor, "object": uri});
+    let react = |actor: &str, emoji: &str| {
+        let mut react = act("EmojiReact", actor);
+        react["content"] = json!(emoji);
+        react
+    };
+    let list = |items: Vec<Value>| json!({"type": "Collection", "items": items});
+
+    let mut popular = note(&base, "popular", None, None);
+    popular["likes"] = json!({
+        "type": "Collection",
+        "totalItems": 9,
+        "first": format!("{base}/notes/popular/likes"),
+    });
+    popular["shares"] = json!({
+        "type": "Collection",
+        "totalItems": 7,
+        "first": format!("{base}/notes/popular/shares"),
+    });
+    popular["emojiReactions"] = json!(format!("{base}/notes/popular/reactions"));
+    remote.put("/notes/popular", popular);
+    // Carol's plain like is her reaction too. Alice is a member here, who
+    // made none, and one of another post is not of this one.
+    let mut other = act("Like", &dave);
+    other["object"] = json!(format!("{base}/notes/other"));
+    remote.put(
+        "/notes/popular/likes",
+        list(vec![
+            act("Like", &eve),
+            act("Like", &carol),
+            act("Like", &alice),
+            other,
+        ]),
+    );
+    remote.put("/notes/popular/reactions", list(vec![react(&carol, "⭐")]));
+    remote.put(
+        "/notes/popular/shares",
+        list(vec![
+            act("Announce", &dave),
+            act("Announce", &carol),
+            act("Like", &eve),
+        ]),
+    );
+
+    let id = store(&ctx, &base, "popular").await;
+    ctx.state.jobs.settle().await;
+    assert!(listed(&ctx, id, "favourited_by").await.is_empty());
+
+    let (header, _) = context(&ctx, id, Some(&ctx.alice_token)).await;
+    let finished = wait_finished(&ctx, &header.unwrap()).await;
+    assert_eq!(finished["async_refresh"]["result_count"], 1);
+    ctx.state.jobs.settle().await;
+
+    let eve_acct = format!("eve@{}", base.trim_start_matches("http://"));
+    assert_eq!(
+        listed(&ctx, id, "favourited_by").await,
+        ["carol@elsewhere.example".to_owned(), eve_acct.clone()]
+    );
+    assert_eq!(
+        listed(&ctx, id, "reblogged_by").await,
+        ["dave@elsewhere.example", "carol@elsewhere.example"]
+    );
+    let status: Value = ctx
+        .api
+        .get(&format!("/api/v1/statuses/{id}"), Some(&ctx.alice_token))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(status["favourites_count"], 9);
+    assert_eq!(status["reblogs_count"], 7);
+    assert_eq!(status["pleroma"]["emoji_reactions"][0]["name"], "⭐");
+    assert_eq!(status["pleroma"]["emoji_reactions"][0]["count"], 1);
+    let made: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM favourites WHERE status_id = $1),
+                (SELECT COUNT(*) FROM statuses WHERE reblog_of_id = $1)",
+    )
+    .bind(id)
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    assert_eq!(made, (0, 0));
+
+    // Carol takes her like back, and the boosts cannot be read.
+    remote.put("/notes/popular/likes", list(vec![act("Like", &eve)]));
+    remote.put("/notes/popular/reactions", list(vec![]));
+    remote.put("/notes/popular/shares", json!("<p>not a list</p>"));
+    sqlx::query("UPDATE statuses SET fetched_replies_at = NULL WHERE id = $1")
+        .bind(id)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    let (header, _) = context(&ctx, id, Some(&ctx.alice_token)).await;
+    wait_finished(&ctx, &header.unwrap()).await;
+    assert_eq!(listed(&ctx, id, "favourited_by").await, [eve_acct]);
+    assert_eq!(listed(&ctx, id, "reblogged_by").await.len(), 2);
+}
+
 /// A status too new, local, or not public is not fetched for; a fetch already
 /// running is reported to anyone, signed in or not.
 #[tokio::test]

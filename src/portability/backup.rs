@@ -603,6 +603,8 @@ async fn archived_note(
     let extras = crate::api::ap::note::serializer_extras(state, domain, status_id).await?;
     if let Some(note) = bundle.note.as_object_mut() {
         note.extend(extras);
+        // eunha's, for other servers to ask at.
+        note.remove("emojiReactions");
     }
     Ok(Some(bundle))
 }

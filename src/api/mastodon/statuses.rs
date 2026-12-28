@@ -682,7 +682,7 @@ pub async fn delete_status(
 /// The id of a favourite's `Like`, `ActivityPub::LikeSerializer#id`: the
 /// actor's URI, `#likes/` and the `favourites` row's id. The `Undo` of it is
 /// this with `/undo`.
-fn like_id(actor_url: &str, favourite_id: i64) -> String {
+pub(crate) fn like_id(actor_url: &str, favourite_id: i64) -> String {
     format!("{actor_url}#likes/{favourite_id}")
 }
 
@@ -1487,12 +1487,20 @@ pub async fn favourited_by(
         .as_deref()
         .and_then(|s| s.parse::<i64>().ok());
 
-    // Paginate by favourite.id (matching Mastodon's Favourite.paginate_by_max_id)
-    let fav_rows = sqlx::query!(
-        r#"SELECT f.id AS fav_id, f.account_id FROM favourites f
+    // Paginate by favourite.id (matching Mastodon's Favourite.paginate_by_max_id).
+    // Those a remote post's server lists (`crate::federation::interactions`)
+    // come after those known here, under ids below zero.
+    let fav_rows: Vec<(i64, i64)> = sqlx::query_as(
+        r#"SELECT f.id, f.account_id FROM (
+               SELECT id, account_id FROM favourites WHERE status_id = $1
+               UNION ALL
+               SELECT -l.id, l.account_id FROM eunha.listed_interactions l
+               WHERE l.status_id = $1 AND l.kind = 'like'
+                 AND NOT EXISTS (SELECT 1 FROM favourites known
+                                 WHERE known.status_id = $1 AND known.account_id = l.account_id)
+           ) f
            JOIN accounts a ON a.id = f.account_id
-           WHERE f.status_id = $1
-             AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
+           WHERE a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
              AND ($2::bigint IS NULL OR NOT EXISTS (
                  SELECT 1 FROM blocks
                  WHERE (account_id = $2 AND target_account_id = a.id)
@@ -1505,19 +1513,19 @@ pub async fn favourited_by(
              AND ($4::bigint IS NULL OR f.id > $4)
              AND ($5::bigint IS NULL OR f.id > $5)
            ORDER BY f.id DESC LIMIT $6"#,
-        id,
-        viewer_id,
-        max_id,
-        since_id,
-        min_id,
-        limit,
     )
+    .bind(id)
+    .bind(viewer_id)
+    .bind(max_id)
+    .bind(since_id)
+    .bind(min_id)
+    .bind(limit)
     .fetch_all(&state.db)
     .await?;
 
-    let first_fav_id = fav_rows.first().map(|r| r.fav_id.to_string());
-    let last_fav_id = fav_rows.last().map(|r| r.fav_id.to_string());
-    let account_ids: Vec<i64> = fav_rows.iter().map(|r| r.account_id).collect();
+    let first_fav_id = fav_rows.first().map(|(id, _)| id.to_string());
+    let last_fav_id = fav_rows.last().map(|(id, _)| id.to_string());
+    let account_ids: Vec<i64> = fav_rows.iter().map(|(_, account)| *account).collect();
     let account_map: std::collections::HashMap<i64, Account> = if account_ids.is_empty() {
         std::collections::HashMap::new()
     } else {
@@ -1547,7 +1555,7 @@ pub async fn favourited_by(
     };
     let accounts: Vec<Account> = fav_rows
         .iter()
-        .filter_map(|r| account_map.get(&r.account_id).cloned())
+        .filter_map(|(_, account)| account_map.get(account).cloned())
         .collect();
 
     let result = batch_accounts_to_api(&state, &accounts).await;
@@ -1597,13 +1605,21 @@ pub async fn reblogged_by(
         .as_deref()
         .and_then(|s| s.parse::<i64>().ok());
 
-    // Paginate by reblog status.id (matching Mastodon's Status.paginate_by_max_id)
-    let reblog_rows = sqlx::query!(
-        r#"SELECT s.id AS reblog_id, s.account_id FROM statuses s
+    // Paginate by reblog status.id (matching Mastodon's Status.paginate_by_max_id),
+    // with those a remote post's server lists after them, as in `favourited_by`.
+    let reblog_rows: Vec<(i64, i64)> = sqlx::query_as(
+        r#"SELECT s.id, s.account_id FROM (
+               SELECT id, account_id FROM statuses
+               WHERE reblog_of_id = $1 AND deleted_at IS NULL AND visibility IN (0, 1)
+               UNION ALL
+               SELECT -l.id, l.account_id FROM eunha.listed_interactions l
+               WHERE l.status_id = $1 AND l.kind = 'share'
+                 AND NOT EXISTS (SELECT 1 FROM statuses known
+                                 WHERE known.reblog_of_id = $1 AND known.deleted_at IS NULL
+                                   AND known.account_id = l.account_id)
+           ) s
            JOIN accounts a ON a.id = s.account_id
-           WHERE s.reblog_of_id = $1 AND s.deleted_at IS NULL
-             AND s.visibility IN (0, 1)
-             AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
+           WHERE a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
              AND ($2::bigint IS NULL OR NOT EXISTS (
                  SELECT 1 FROM blocks
                  WHERE (account_id = $2 AND target_account_id = a.id)
@@ -1616,19 +1632,19 @@ pub async fn reblogged_by(
              AND ($4::bigint IS NULL OR s.id > $4)
              AND ($5::bigint IS NULL OR s.id > $5)
            ORDER BY s.id DESC LIMIT $6"#,
-        id,
-        viewer_id,
-        max_id,
-        since_id,
-        min_id,
-        limit,
     )
+    .bind(id)
+    .bind(viewer_id)
+    .bind(max_id)
+    .bind(since_id)
+    .bind(min_id)
+    .bind(limit)
     .fetch_all(&state.db)
     .await?;
 
-    let first_reblog_id = reblog_rows.first().map(|r| r.reblog_id.to_string());
-    let last_reblog_id = reblog_rows.last().map(|r| r.reblog_id.to_string());
-    let account_ids: Vec<i64> = reblog_rows.iter().map(|r| r.account_id).collect();
+    let first_reblog_id = reblog_rows.first().map(|(id, _)| id.to_string());
+    let last_reblog_id = reblog_rows.last().map(|(id, _)| id.to_string());
+    let account_ids: Vec<i64> = reblog_rows.iter().map(|(_, account)| *account).collect();
     let account_map: std::collections::HashMap<i64, Account> = if account_ids.is_empty() {
         std::collections::HashMap::new()
     } else {
@@ -1658,7 +1674,7 @@ pub async fn reblogged_by(
     };
     let accounts: Vec<Account> = reblog_rows
         .iter()
-        .filter_map(|r| account_map.get(&r.account_id).cloned())
+        .filter_map(|(_, account)| account_map.get(account).cloned())
         .collect();
 
     let result = batch_accounts_to_api(&state, &accounts).await;

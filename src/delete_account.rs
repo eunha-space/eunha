@@ -1233,8 +1233,14 @@ async fn purge_generated_notifications(state: &AppState, account_id: i64) -> Res
     Ok(())
 }
 
-/// `purge_favourites!` — hand back the favourite counts first.
+/// `purge_favourites!` — hand back the favourite counts first. The lists other
+/// servers name the account in (`crate::federation::interactions`) go too,
+/// and are in no count.
 async fn purge_favourites(state: &AppState, account_id: i64) -> Result<()> {
+    sqlx::query("DELETE FROM eunha.listed_interactions WHERE account_id = $1")
+        .bind(account_id)
+        .execute(&state.db)
+        .await?;
     sqlx::query!(
         r#"UPDATE status_stats ss
            SET favourites_count = GREATEST(0, ss.favourites_count - c.n),

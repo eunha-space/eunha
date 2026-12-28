@@ -149,6 +149,24 @@ test('the favourites list shows which emoji each person reacted with', async ({ 
   await expect(page.getByRole('link', { name: /Dave/ }).locator('..').locator('img[alt^=":"]')).toHaveCount(0)
 })
 
+test('a remote post’s list says how many more there are than it names', async ({ page }) => {
+  await setup(page, false)
+  await page.route('**/api/v1/statuses/10', (r) => r.fulfill({ json: {
+    ...post([]), account: { ...account, acct: 'alice@elsewhere.invalid' }, favourites_count: 3, reblogs_count: 2,
+  } }))
+  await page.route('**/api/v1/statuses/10/favourited_by**', (r) => r.fulfill({ json: [
+    { ...account, id: '4', username: 'dave', acct: 'dave', display_name: 'Dave' },
+  ] }))
+  await page.route('**/api/v1/statuses/10/reblogged_by**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/pleroma/statuses/10/reactions', (r) => r.fulfill({ json: [] }))
+  await page.goto('/@alice@elsewhere.invalid/10/favourites')
+  await expect(page.getByRole('link', { name: /Dave/ })).toBeVisible()
+  await expect(page.getByText('And 2 others')).toBeVisible()
+  await page.getByRole('link', { name: 'Reposts', exact: true }).click()
+  await expect(page.getByText('2 people this server')).toBeVisible()
+  await expect(page.getByText('Nobody has reposted this yet.')).toHaveCount(0)
+})
+
 test.describe('with a finger', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 

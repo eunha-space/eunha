@@ -18,6 +18,7 @@ pub mod followers_synchronization;
 pub mod forwarder;
 pub mod handle;
 pub mod instance_actor;
+pub mod interactions;
 pub mod json_ld;
 pub mod json_ld_contexts;
 pub mod json_ld_helper;

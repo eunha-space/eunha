@@ -68,14 +68,64 @@ The opened post's [preview card](./preview-cards.md) is fetched in the same
 batch when it links somewhere and has none, which Mastodon does not do either.
 It counts in `result_count` too.
 
-The web client follows the refresh and adds the posts, and the card, to the open
-thread as they arrive.
+Who liked, reacted to and boosted the opened post is read in the same batch, as
+[below](#who-liked-and-boosted-a-post).
+
+The web client follows the refresh and adds the posts, the reactions and the
+card to the open thread as they arrive.
 
 Following a refresh costs requests of the token's own 300 in five minutes (see
 [rate limits](./rate-limits.md)), so the web client looks at `retry` seconds
 first and then further and further apart, up to ten seconds, on a thread, a
 profile and a search alike. Refused with a `429`, it waits until the
 `X-RateLimit-Reset` given and goes on.
+
+
+Who liked and boosted a post
+----------------------------
+
+A like is sent only to the server of the post's author, and a boost to that
+server and those of the booster's followers. So for a remote post this server
+has the counts, which the post's server reports, but few of the names. Mastodon
+leaves it at that. When a member opens the thread, Eunha reads the names from
+the collections the post's own document links to:
+
+ -  `likes`, a collection of `Like`s;
+ -  `shares`, a collection of `Announce`s; and
+ -  `emojiReactions` ([FEP-c0e0]), a collection of `Like`s with an emoji and
+    `EmojiReact`s.
+
+An `Eunha::FetchInteractionsWorker` in the walk's batch does this, so it runs
+when the walk does. It reads up to 80 people of each kind, in at most four pages
+of a collection, from the post's server only, and fetches the accounts not known
+here. An activity a collection only names by its IRI is passed over. It counts
+one in `result_count` if a list changed.
+
+What can be read depends on the post's server:
+
+| Server                 | Likes and boosts | Emoji reactions |
+| ---------------------- | ---------------- | --------------- |
+| Eunha                  | named            | named           |
+| Hollo and Hackers' Pub | counted          | named           |
+| Mastodon               | counted          | none            |
+
+The names are kept in `eunha.listed_interactions`, apart from the favourites and
+boosts this server was sent. They appear in the post's **Likes** and
+**Reposts** lists and among its emoji reactions, after those known here, and
+nowhere else: they change no count, are in no feed or profile, and notify
+nobody. Each read replaces the last, so someone who took a like back goes from
+the list the next time it is read. A list that could not be read is left as it
+was.
+
+The names are the word of the post's server, as its counts are, and are not
+checked with the people named. It is not believed about this server's own
+members, whose likes and boosts are known here, nor about what another server's
+custom emoji look like.
+
+The web client says under a remote post's list how many more its count has than
+the list names.
+
+[FEP-c0e0]: https://w3id.org/fep/c0e0
 
 
 How a fetched post is stored

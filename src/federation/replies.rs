@@ -552,6 +552,9 @@ async fn walk_replies(
         },
     )
     .await;
+    // eunha's (`listed-interactions`): who liked and boosted it, from the same
+    // document.
+    crate::federation::interactions::fetch_later(state, root_status_id, &root_json, batch_id).await;
     let Some((mut to_fetch, mut n_pages)) =
         get_replies(state, &root_uri, &root_json, MAX_PAGES, batch_id).await?
     else {

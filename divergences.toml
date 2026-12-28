@@ -4940,3 +4940,29 @@ of a list of everyone, or not listed anywhere, as for sign-ups."""
 evidence = "frontend/e2e/notifications.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "listed-interactions"
+kind = "addition"
+summary = "Posts name who liked, boosted and reacted to them, and a remote post's are read when its thread is opened"
+mastodon = """
+Serves a post's `likes` and `shares` as a `totalItems` alone, and reads only \
+that of a remote post's. `favourited_by` and `reblogged_by` of a remote post \
+have its own members and the boosters somebody on it follows."""
+eunha = """
+Pages through the `Like`s and `Announce`s of a public or unlisted post, and \
+lists its emoji reactions in FEP-c0e0's `emojiReactions`, unless the API is \
+only for those signed in. Opening a remote thread also queues \
+`Eunha::FetchInteractionsWorker` in the walk's batch, which reads up to 80 \
+people of each kind from the post's own server. They are kept in \
+`eunha.listed_interactions`, not in `favourites` or `statuses`, and shown only \
+in `favourited_by`, `reblogged_by` and the post's reactions, after those known \
+here, paged under ids below zero."""
+why = """
+A post counted likes and boosts that its list then did not name, and two \
+servers showed different people under the same post. The names are public \
+where the post is. Kept apart, another server's word about who did what \
+cannot reach counts, feeds, profiles, notifications or trends."""
+evidence = "tests/remote_replies.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

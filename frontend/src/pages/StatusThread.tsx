@@ -12,6 +12,7 @@ import { markDeleted, useDeletedPosts } from '@/lib/deleted-posts.ts'
 import { followRefresh } from '@/lib/follow-refresh.ts'
 import { ListFetching } from '@/components/infinite-scroll.tsx'
 import { getAccounts, getChatMessages, getStatus, getStatusContextWithRefresh, markChatRead, type AsyncRefreshHeader } from '../api.ts'
+import { reactionsOf } from '../eunha-api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader } from '@/components/page-header.tsx'
@@ -75,6 +76,12 @@ function participantNames(
   }
   if (me && seen.size > 1) seen.delete(me)
   return [...seen.entries()]
+}
+
+/** Whether the reader has liked and reacted to a post alike in both. */
+const sameReaction = (a: mastodon.v1.Status, b: mastodon.v1.Status) => {
+  const mine = (s: mastodon.v1.Status) => reactionsOf(s).find((r) => r.me)?.name
+  return !!a.favourited === !!b.favourited && mine(a) === mine(b)
 }
 
 /** How long a thread waits for the posts missing from it. */
@@ -162,8 +169,9 @@ function Thread({ id }: { id: string }) {
     opened.current = status
   }, [status])
 
-  // The posts missing from the thread, and the post's link preview if it has
-  // none, are being fetched from other servers: show them as they come.
+  // The posts missing from the thread, who reacted to the post, and its link
+  // preview if it has none, are being fetched from other servers: show them as
+  // they come.
   useEffect(() => {
     if (!refresh || !token) return
     let cancelled = false
@@ -175,13 +183,18 @@ function Thread({ id }: { id: string }) {
         if (count <= shown) return
         const [{ context }, fresh] = await Promise.all([
           getStatusContextWithRefresh(id, token),
-          opened.current?.card ? null : getStatus(id, token),
+          getStatus(id, token),
         ])
         if (cancelled) return
         shown = count
         setContext(context)
-        // Only the card: the reader may have liked the post meanwhile.
-        if (fresh?.card) setStatus((s) => (s && !s.card ? { ...s, card: fresh.card } : s))
+        // Only these: the reader may have liked the post meanwhile, and then
+        // the reactions on screen are the newer ones.
+        setStatus((s) => s && {
+          ...s,
+          card: s.card ?? fresh.card,
+          ...(sameReaction(s, fresh) ? { pleroma: (fresh as { pleroma?: unknown }).pleroma } : {}),
+        })
       },
     })
       .catch(() => {})

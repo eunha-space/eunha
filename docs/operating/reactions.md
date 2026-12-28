@@ -55,6 +55,11 @@ the `Undo` leaves the new reaction, as it names the old one's `Like`.
 A reaction to a direct message goes to more servers than the author's
 ([below](#in-direct-messages)).
 
+The reactions to a public or unlisted post are also listed in its
+`emojiReactions` collection ([FEP-c0e0]), and those
+to a remote post are read from its server's when a member opens its thread (see
+[remote replies](./remote-replies.md#who-liked-and-boosted-a-post)).
+
 Of what arrives, as for favourites, only reactions to local posts are kept,
 and those to direct messages by the people they are between:
 
@@ -72,6 +77,8 @@ and those to direct messages by the people they are between:
 A member can react only with a Unicode emoji or one of this instance's
 enabled custom emoji; another server's custom emoji are shown and counted but
 cannot be chosen, as on Misskey.
+
+[FEP-c0e0]: https://w3id.org/fep/c0e0
 
 
 In the web client

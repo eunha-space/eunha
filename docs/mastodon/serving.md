@@ -157,7 +157,17 @@ and `atomUri`, as `ActivityPub::NoteSerializer` does, and each is served:
     `ActivityPub::RepliesController` pages it. Its `partOf` is the username
     route whichever scheme the account uses, as Mastodon's is.
  -  `…/statuses/{id}/likes` and `…/statuses/{id}/shares`: how many liked or
-    boosted the post, and nothing else.
+    boosted the post. Mastodon says nothing else. For a public or unlisted
+    post Eunha also links to a `first` page (`?page=true`, then
+    `&max_id=…`) of the `Like`s and `Announce`s themselves, newest first,
+    forty to a page, so that other servers can name who made them. The same
+    people are in `favourited_by` and `reblogged_by`, which anyone may ask
+    for, so where the API is only for those signed in
+    (`disallow_unauthenticated_api_access`, or limited federation mode) the
+    collections say only how many. A followers-only boost is not listed. A
+    `Like` from another server has no `id`, as its own is not kept.
+ -  `…/statuses/{id}/reactions`: the likes that carry an emoji, as FEP-c0e0's
+    `emojiReactions`, which the Note names under the same conditions.
  -  `/contexts/{account}-{status}` and its `items`: a thread started here,
     named by the post that started it, which a post that answers nothing
     becomes (`Status#update_conversation`), with its public and unlisted
