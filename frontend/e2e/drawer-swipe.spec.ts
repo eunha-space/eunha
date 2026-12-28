@@ -223,6 +223,8 @@ test('from a second tab a finger goes to the first, and then back', async ({ pag
   await open(page)
   await go(page, '/bookmarks')
   await expect(page).toHaveURL(/\/bookmarks$/)
+  // The address changes before the page is drawn, and a finger needs the page.
+  await expect(page.locator('.page-frame').getByRole('link', { name: 'Likes', exact: true })).toBeVisible()
   await (await drag(page, 300, 60)).up()
   await expect(page).toHaveURL(/\/favourites$/)
   await expect(page.locator('.timeline-peek')).toHaveCount(0)
