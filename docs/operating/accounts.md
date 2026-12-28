@@ -794,40 +794,7 @@ settings offer none of these but “Protect your posts” (see
  -  `time_zone` is the zone the times in mail are written in (see
     [Time zones](#time-zones)).
  -  `aggregate_reblogs` (on unless turned off) groups boosts in the home
-    timeline and lists (see [Post language and web management
-
-   - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-The web composer posts in the account's effective posting language, with no
-picker and no guess from the text. Editing a post keeps the language it has.
-The composer also shows the character count and can create polls.
-
-The signed-in web client can manage lists, collections, keyword filters,
-personal domain blocks, notification requests and notification policy.
-A profile's private note is visible only to the signed-in account that
-wrote it. It is added from the profile's menu, and the profile shows it,
-with a button to edit it, only once there is one. Browser notifications are
-available in supported browsers over HTTPS when the instance has a Web Push
-key. They are turned on in **Settings**, under **Notifications**, or with
-**Turn on notifications**, which a row over the Notifications page offers until
-this browser has them for the account, or the member dismisses the offer or
-turns them off in Settings. The browser asks for its permission only once the
-button is pressed, and one that has refused is not offered it. In a browser's
-tab on an iPhone or iPad, where only an installed app may have web push, the
-offer explains Add to Home Screen instead, and is made again in the installed
-app.
-
-Followed hashtags
-
-   - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-The web client's *Hashtags* page, `/followed_tags`, lists the tags a member
-follows. It is under Feeds in Settings. Each tag links to its timeline and can
-be unfollowed from the list. The list follows the pagination links from
-`GET /api/v1/followed_tags`.
-
-Boosts in timelines](#boosts-in-timelines)).
-
+    timeline and lists (see [Boosts in timelines](#boosts-in-timelines)).
  -  `display_media` (`default`, which hides media marked sensitive,
     `show_all` or `hide_all`), `expand_content_warnings` and `auto_play`
     are the appearance page's `web.display_media`,
@@ -884,6 +851,34 @@ managed from the Featured tab of their profile.
 `GET /api/v1/preferences` gives as the posting language the one chosen, else
 the member's interface language, else the request's
 (`preferred_posting_language`).
+
+### Post language and web management
+
+The web composer posts in the account's effective posting language, with no
+picker and no guess from the text. Editing a post keeps the language it has.
+The composer also shows the character count and can create polls.
+
+The signed-in web client can manage lists, collections, keyword filters,
+personal domain blocks, notification requests and notification policy.
+A profile's private note is visible only to the signed-in account that
+wrote it. It is added from the profile's menu, and the profile shows it,
+with a button to edit it, only once there is one. Browser notifications are
+available in supported browsers over HTTPS when the instance has a Web Push
+key. They are turned on in **Settings**, under **Notifications**, or with
+**Turn on notifications**, which a row over the Notifications page offers until
+this browser has them for the account, or the member dismisses the offer or
+turns them off in Settings. The browser asks for its permission only once the
+button is pressed, and one that has refused is not offered it. In a browser's
+tab on an iPhone or iPad, where only an installed app may have web push, the
+offer explains Add to Home Screen instead, and is made again in the installed
+app.
+
+### Followed hashtags
+
+The web client's *Hashtags* page, `/followed_tags`, lists the tags a member
+follows. It is under Feeds in Settings. Each tag links to its timeline and can
+be unfollowed from the list. The list follows the pagination links from
+`GET /api/v1/followed_tags`.
 
 
 Who sees a post
