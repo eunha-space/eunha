@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { getCachedInstance, getInstance } from '../api.ts'
-import { Fact, Operator, ServerBanner, signUpAnswer } from '@/pages/About.tsx'
+import { ServerAbout } from '@/pages/About.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
 import { TextSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
 /**
- * The local timeline as a visitor's `/`, under a few lines saying what server
- * this is. While it has no posts the whole introduction stands in for them, so
- * that a new server's front page says whose it is rather than that it has
- * nothing.
+ * The local timeline as a visitor has it, at `/` and `/local` alike, under a
+ * few lines saying what server this is. While it has no posts, what About says
+ * stands in for them, so that a new server's front page says whose it is
+ * rather than that it has nothing.
  */
 export function LandingFeed() {
   const [empty, setEmpty] = useState(false)
@@ -55,7 +55,7 @@ function useInstance() {
   return { instance, failed }
 }
 
-/** Whose server this is, who runs it and who may join; the rest is on About. */
+/** What About says, in place of the posts there are not. */
 function ServerIntro({ onShown }: { onShown: (shown: boolean) => void }) {
   const { instance, failed } = useInstance()
   // The summary over the posts says the same, so it goes while this is here.
@@ -66,21 +66,8 @@ function ServerIntro({ onShown }: { onShown: (shown: boolean) => void }) {
 
   if (!instance) return failed ? null : <TextSkeleton />
   return (
-    <section aria-labelledby="server-intro" className="space-y-4 py-3">
-      <ServerBanner instance={instance} />
-      <div className="space-y-2">
-        <h1 id="server-intro" className="text-2xl font-bold">{instance.title}</h1>
-        {instance.description && <p className="text-foreground/90">{instance.description}</p>}
-      </div>
-      <div className="bg-card divide-y overflow-hidden rounded-xl border">
-        {instance.contact?.account && <Operator account={instance.contact.account} />}
-        <dl>
-          <Fact label={t({ id: 'eunha.about.signing_up', defaultMessage: 'Signing up' })}>{signUpAnswer(instance)}</Fact>
-        </dl>
-      </div>
-      <Link to="/about" className="text-primary inline-block text-sm hover:underline">
-        {t({ id: 'eunha.landing.more_about', defaultMessage: 'More about this server' })}
-      </Link>
+    <section aria-label={instance.title} className="py-3">
+      <ServerAbout instance={instance} heading="h1" />
     </section>
   )
 }

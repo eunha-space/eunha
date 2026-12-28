@@ -179,9 +179,9 @@ What a visitor finds at `/` is **Landing page for new visitors**
 unlike in Mastodon is `local_feed` until an administrator saves another:
 
  -  `local_feed`: the local timeline, under the server's name and description
-    if it has one, and a link to About. While it has no posts, the server's
-    introduction is in their place: its banner, title and description, who
-    runs it, and who may sign up.
+    if it has one, and a link to About. While it has no posts, what the About
+    page says is in their place. `/local` shows a visitor the same, whichever
+    landing page is chosen.
  -  `overview`: a cover page at `/` with the server's thumbnail, or its icon
     if none is uploaded, its title and description, **Create account** and
     **Sign in**, and links to the local timeline and the About page. It has no

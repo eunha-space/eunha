@@ -41,22 +41,30 @@ const post = {
 
 const intro = (page: Page) => page.getByRole('region', { name: 'Community' })
 
-test('an empty front page introduces the server', async ({ page }) => {
-  await arrive(page, 'local_feed')
-  await expect(intro(page).getByText('A place for gardeners.')).toBeVisible()
-  await expect(intro(page).getByText('Open, each account reviewed')).toBeVisible()
-  await expect(intro(page).getByRole('link', { name: /Run by/ })).toBeVisible()
-  await expect(page.getByText('Nothing here yet.')).toHaveCount(0)
-  await intro(page).getByRole('link', { name: 'More about this server' }).click()
-  await expect(page).toHaveURL(/\/about$/)
-})
+// Whichever way a visitor comes to a server with no posts, it says the same.
+for (const path of ['/', '/local', '/about']) {
+  test(`${path} of a server without posts is what About says`, async ({ page }) => {
+    await arrive(page, 'local_feed', [], path, '', { usage: { users: { active_month: 4 } } })
+    const main = page.locator('.page-frame')
+    await expect(main.getByRole('heading', { name: 'Community' })).toBeVisible()
+    await expect(main.getByText('A place for gardeners.')).toBeVisible()
+    await expect(main.getByText('Open, each account reviewed')).toBeVisible()
+    await expect(main.getByText('4 people in the last month')).toBeVisible()
+    await expect(main.getByRole('link', { name: /Run by/ })).toBeVisible()
+    await expect(main.getByRole('link', { name: 'Privacy policy' })).toBeVisible()
+    await expect(page.getByText('Nothing here yet.')).toHaveCount(0)
+  })
+}
 
-test('a front page with posts says what the server is over them', async ({ page }) => {
-  await arrive(page, 'local_feed', [post])
+for (const path of ['/', '/local']) test(`${path} with posts says what the server is over them`, async ({ page }) => {
+  await arrive(page, 'local_feed', [post], path)
   await expect(page.getByText('First tomatoes!')).toBeVisible()
   await expect(intro(page).getByText('A place for gardeners.')).toBeVisible()
   // The short of it: who runs it and who may join are on About.
   await expect(intro(page).getByText('Open, each account reviewed')).toHaveCount(0)
+  await expect(
+    page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'This server' }),
+  ).toHaveAttribute('aria-current', 'page')
   await intro(page).getByRole('link', { name: 'More about this server' }).click()
   await expect(page).toHaveURL(/\/about$/)
 })

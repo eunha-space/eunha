@@ -4275,9 +4275,9 @@ Explore whenever the `trends` setting is on. An empty local timeline says that \
 it is empty."""
 eunha = """
 Defaults `landing_page` to `local_feed`, shown at `/` itself. While it has no \
-posts, the server's banner, description, operator and sign-up policy are in \
-their place. `overview` is a cover page at `/`, with the server's picture, \
-title, description and ways in, and no posts or navigation. With `trends`, \
+posts, what the About page says is in their place, at `/local` too. \
+`overview` is a cover page at `/`, with the server's picture, title, \
+description and ways in, and no posts or navigation. With `trends`, \
 `/` is the local timeline while no post is allowed to trend, even if hashtags \
 or links are. Where visitors \
 may not read the local timeline, `/` is the About page in its place."""

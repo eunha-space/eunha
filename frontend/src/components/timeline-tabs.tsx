@@ -39,7 +39,7 @@ export function useTimelines() {
   const federated = access.federated || pathname === '/public'
   return [
     ...(token ? [{ to: '/', label: t({ id: 'account.following', defaultMessage: 'Following' }) }] : []),
-    ...(local ? [{ to: !token && landingPage() === 'local_feed' ? '/' : '/local', label: t({ id: 'firehose.local', defaultMessage: 'This server' }) }] : []),
+    ...(local ? [{ to: !token && landingPage() === 'local_feed' && pathname !== '/local' ? '/' : '/local', label: t({ id: 'firehose.local', defaultMessage: 'This server' }) }] : []),
     ...(federated ? [{ to: '/public', label: t({ id: 'eunha.navigation.other_servers', defaultMessage: 'Other servers' }) }] : []),
   ]
 }
@@ -49,8 +49,8 @@ export function useTimelines() {
  * the others, the current one in bold over a bar. It stands in for the
  * timeline's heading: the tab says which feed this is. Signed out, "/" is
  * the local timeline unless the administrator chose another landing page, so
- * its tab owns that path; a feed the reader may not
- * read has no tab. The row stays at the top as the page scrolls: on a phone it
+ * its tab owns that path, except at `/local`, which it then names; a feed the
+ * reader may not read has no tab. The row stays at the top as the page scrolls: on a phone it
  * rides in the sticky top bar (`TopBar`'s `tabs`), and a finger going sideways
  * across the feed brings in the one beside it (`TimelinePager`). Each timeline is
  * taken up where it was left (`resumeState`), and takes the place of the one

@@ -29,6 +29,7 @@ const AdvancedLayout = lazyPage(() => import('@/components/advanced-layout.tsx')
 // is the instance's own posts — so "/" is the local timeline unless the
 // administrator chose another landing page, or visitors may not read it
 // (`landingPage`). Explore and About have pages of their own to go to.
+// `/local` shows a visitor the same as "/" does then (`LandingFeed`).
 //
 // One page for all the timelines, `/local` and `/public` too, so that on
 // iPhone and iPad the row they are swiped along stays the same element as the
@@ -67,7 +68,7 @@ export default function Home() {
 
 // A timeline as it is drawn beside another, on its way in.
 const drawTimeline = (path: string) =>
-  path === '/' && !getToken() ? (
+  path !== '/public' && !getToken() ? (
     <LandingFeed />
   ) : (
     <StatusFeed kind={path === '/public' ? 'public' : path === '/local' ? 'local' : 'home'} token={getToken()} />
@@ -119,7 +120,7 @@ function Timeline({ kind, waiting }: { kind: TimelineKind; waiting: boolean }) {
           // Until the instance says whether the feed is offered, the
           // federated feed is not asked for.
           <FeedSkeleton />
-        ) : pathname === '/' ? (
+        ) : kind === 'local' && !token ? (
           <LandingFeed />
         ) : (
           <StatusFeed kind={kind} token={token} />
