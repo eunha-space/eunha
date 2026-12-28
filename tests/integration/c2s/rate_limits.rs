@@ -327,3 +327,42 @@ async fn only_new_follows_are_counted() {
     }
     assert_eq!(redis_get(&ctx, &key).await, Some(2));
 }
+
+/// A counter whose request was dropped before its expiry was set, as when the
+/// client went away, used to be kept for good: only the first count set one.
+#[tokio::test]
+async fn every_count_sets_its_counters_expiry() {
+    let ctx = limited("ratelimit-expiry").await;
+    let ip = "203.0.113.41";
+    let mut redis = ctx.state.redis.clone();
+    // This period's counter and the next's, should the period turn meanwhile.
+    let period = chrono::Utc::now().timestamp() / 300;
+    let keys = [period, period + 1].map(|period| {
+        ctx.state.redis_keys.key(format!(
+            "cache:rack::attack:{period}:throttle_unauthenticated_api:{ip}"
+        ))
+    });
+    for key in &keys {
+        let _: () = redis::cmd("SET")
+            .arg(key)
+            .arg(4)
+            .query_async(&mut redis)
+            .await
+            .unwrap();
+    }
+    from(&ctx, reqwest::Method::GET, "/api/v1/instance", ip)
+        .send()
+        .await
+        .unwrap();
+    let mut expiring = 0;
+    for key in &keys {
+        let ttl: i64 = redis::cmd("TTL")
+            .arg(key)
+            .query_async(&mut redis)
+            .await
+            .unwrap();
+        assert!(ttl <= 301, "{ttl}");
+        expiring += i32::from(ttl > 0);
+    }
+    assert_eq!(expiring, 1);
+}

@@ -134,28 +134,21 @@ async fn record_at(state: &AppState, account_id: i64, family: Family, epoch: i64
         .query_async(&mut redis)
         .await
         .map_err(|e| AppError::Internal(e.into()))?;
-    if count.is_none() {
-        let _: () = redis::cmd("SET")
-            .arg(&key)
-            .arg(0)
-            .query_async(&mut redis)
-            .await
-            .map_err(|e| AppError::Internal(e.into()))?;
-        let _: () = redis::cmd("EXPIRE")
-            .arg(&key)
-            .arg(family.period - epoch % family.period + 1)
-            .query_async(&mut redis)
-            .await
-            .map_err(|e| AppError::Internal(e.into()))?;
-    }
     if count.is_some_and(|count| count >= family.limit) {
         return Err(AppError::TooManyRequests(
             too_many_requests(state.instance.default_locale()).to_owned(),
         ));
     }
-    let _: i64 = redis::cmd("INCRBY")
+    // Together, as in `count_all`.
+    let _: () = redis::pipe()
+        .cmd("INCRBY")
         .arg(&key)
         .arg(1)
+        .ignore()
+        .cmd("EXPIRE")
+        .arg(&key)
+        .arg(family.period - epoch % family.period + 1)
+        .ignore()
         .query_async(&mut redis)
         .await
         .map_err(|e| AppError::Internal(e.into()))?;
@@ -557,16 +550,21 @@ fn count_key(state: &AppState, throttle: &Throttle, discriminator: &str, epoch: 
 /// Every count goes to Redis in one pipeline rather than one round trip
 /// each. A throttle after one that was exceeded was counted too, so it is
 /// given back; until then it reads one higher, which can only refuse a
-/// racing request a moment early. A key the request created is set to
-/// expire with its period.
+/// racing request a moment early. Each count is sent with its key's expiry,
+/// not followed by it: a request dropped in between, as when its client goes
+/// away, would leave a key that never expires.
 async fn count_all(state: &AppState, matched: &[(&Throttle, String)], epoch: i64) -> Vec<i64> {
     if matched.is_empty() {
         return Vec::new();
     }
     let mut redis = state.redis.clone();
     let mut pipe = redis::pipe();
-    for (_, key) in matched {
+    for (throttle, key) in matched {
         pipe.cmd("INCRBY").arg(key).arg(1);
+        pipe.cmd("EXPIRE")
+            .arg(key)
+            .arg(throttle.period - epoch % throttle.period + 1)
+            .ignore();
     }
     // `Rails.cache` fails safe: an unreachable cache counts the request as
     // the first.
@@ -577,24 +575,14 @@ async fn count_all(state: &AppState, matched: &[(&Throttle, String)], epoch: i64
         .iter()
         .zip(&counts)
         .position(|((throttle, _), count)| *count > throttle.limit);
-    let mut after = redis::pipe();
-    let mut follow_up = false;
-    for (index, ((throttle, key), count)) in matched.iter().zip(&counts).enumerate() {
-        if *count == 1 {
-            after
-                .cmd("EXPIRE")
-                .arg(key)
-                .arg(throttle.period - epoch % throttle.period + 1)
-                .ignore();
-            follow_up = true;
+    if let Some(after) = exceeded.map(|exceeded| &matched[exceeded + 1..]) {
+        if !after.is_empty() {
+            let mut give_back = redis::pipe();
+            for (_, key) in after {
+                give_back.cmd("INCRBY").arg(key).arg(-1).ignore();
+            }
+            let _: redis::RedisResult<()> = give_back.query_async(&mut redis).await;
         }
-        if exceeded.is_some_and(|exceeded| index > exceeded) {
-            after.cmd("INCRBY").arg(key).arg(-1).ignore();
-            follow_up = true;
-        }
-    }
-    if follow_up {
-        let _: redis::RedisResult<()> = after.query_async(&mut redis).await;
     }
     match exceeded {
         Some(exceeded) => counts[..=exceeded].to_vec(),
