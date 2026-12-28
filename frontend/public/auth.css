@@ -11,6 +11,8 @@
  * (src/site_look.rs): the accent, page colours and font, which set the same
  * tokens the SPA's page has them set, then their custom stylesheet. */
 
+@import url('/assets/jetbrains-mono-6.0.1/index.css');
+
 :root {
   /* Windows and Linux draw scrollbars and form controls from the UA's own
      palette until the page says which it is, so a dark page keeps light ones.
@@ -669,7 +671,9 @@ a {
 
 .secret,
 .codes {
-  font-family: ui-monospace, monospace;
+  font-family:
+    'JetBrains Mono', ui-monospace, Menlo, Consolas, system-ui, sans-serif;
+  font-variant-ligatures: none;
   word-break: break-all;
 }
 

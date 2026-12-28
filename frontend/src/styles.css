@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "../public/assets/jetbrains-mono-6.0.1/index.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -251,6 +252,13 @@
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Code, keys and addresses: the font the Monospace site font also names
+   (`FONTS` in src/site_look.rs), without its ligatures. */
+@theme {
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, system-ui, sans-serif;
+  --font-mono--font-feature-settings: "calt" 0;
 }
 
 @theme inline {

@@ -503,9 +503,13 @@ wants to look like itself rather than like every other Eunha
     navigation bar keeps the phone's own light or dark colour: Chrome would
     paint it with one manifest colour in both modes.
  -  `font_family` is `default` (the system's sans-serif), `serif`, `rounded`
-    or `mono`. Each names fonts already on the reader's device, so no font
-    file is fetched from anyone. A font of your own goes in `custom_css`,
-    with an `@font-face`.
+    or `mono`. The first three name fonts already on the reader's device.
+    `mono` is JetBrains Mono, which the instance serves itself from
+    */assets/*, so no font file is fetched from anyone else; Korean, Japanese
+    and Chinese in it are drawn in the device's own sans-serif. Its ligatures
+    are off, so `!=` and `->` in a post stay as they were typed. Code in posts
+    is drawn in the same font whatever the site's is. A font of your own goes
+    in `custom_css`, with an `@font-face`.
  -  `sidebar_links`, one link a line as `Label | https://example.com`, puts up
     to eight links of your own at the end of the sidebar, under **New post**
     and the feeds, or under **Create account** and **Sign in** for a visitor,

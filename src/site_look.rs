@@ -15,9 +15,12 @@ use crate::api::eunha::instance::BackgroundOptions;
 use crate::settings::{hex_colour, Snapshot};
 use crate::state::AppState;
 
-/// The fonts `font_family` names, each with its stack. eunha serves no font
-/// files: each stack is the reader's own, so nothing is fetched from anyone.
-/// `default` is eunha's, the system's sans-serif.
+/// The fonts `font_family` names, each with its stack. All but `mono` are the
+/// reader's own. `mono` is JetBrains Mono, which eunha serves itself
+/// (*frontend/public/assets/*), so nothing is fetched from anyone else; what it
+/// has no letters for, Korean among them, is drawn in the system's sans-serif,
+/// since a browser's own `monospace` may be a dated face there. `default` is
+/// eunha's, the system's sans-serif.
 pub const FONTS: &[(&str, &str)] = &[
     ("default", ""),
     (
@@ -30,7 +33,7 @@ pub const FONTS: &[(&str, &str)] = &[
     ),
     (
         "mono",
-        r#"ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", "D2Coding", Menlo, Consolas, monospace"#,
+        r#""JetBrains Mono", ui-monospace, Menlo, Consolas, system-ui, sans-serif"#,
     ),
 ];
 
@@ -207,6 +210,10 @@ pub fn style(settings: &Snapshot) -> String {
         css.push_str(&format!(
             ":root{{--font-sans:{stack}}}html{{font-family:{stack}}}"
         ));
+        // JetBrains Mono would join a post's `!=` or `->` into one symbol.
+        if font == "mono" {
+            css.push_str("html{font-variant-ligatures:none}");
+        }
     }
     if css.is_empty() {
         return css;
@@ -381,6 +388,30 @@ mod tests {
             parse_links("A | B | https://x.example/").unwrap()[0].label,
             "A | B"
         );
+    }
+
+    /// The stack names the font the web client's code and the sign-in pages'
+    /// codes are drawn in, and the files both stylesheets load are there.
+    #[test]
+    fn monospace_is_the_font_eunha_serves() {
+        let stack = FONTS.iter().find(|(name, _)| *name == "mono").unwrap().1;
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("frontend");
+        let read = |path: &str| std::fs::read_to_string(root.join(path)).unwrap();
+        let app = read("src/styles.css");
+        assert!(app.contains(&format!("--font-mono: {stack};")));
+        let faces = "assets/jetbrains-mono-6.0.1/index.css";
+        assert!(app.contains(&format!("@import \"../public/{faces}\";")));
+        assert!(read("public/auth.css").contains(&format!("@import url('/{faces}');")));
+        let faces = read(&format!("public/{faces}"));
+        let files: Vec<_> = faces
+            .split("url(/")
+            .skip(1)
+            .map(|rest| rest.split_once(')').unwrap().0)
+            .collect();
+        assert_eq!(files.len(), 14);
+        for file in files {
+            assert!(root.join("public").join(file).is_file(), "{file}");
+        }
     }
 
     #[test]

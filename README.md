@@ -51,3 +51,6 @@ Eunha is licensed under the [GNU Affero General Public License
 v3.0](./LICENSE), the same license as Mastodon. It includes files copied from
 Mastodon: the schema snapshots in *mastodon/*, and the terms of service and
 privacy policy templates in *src/templates/*.
+
+The web client's monospace font, JetBrains Mono, is under the [SIL Open Font
+License 1.1](./frontend/public/assets/jetbrains-mono-6.0.1/OFL.txt).

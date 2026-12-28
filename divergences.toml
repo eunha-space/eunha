@@ -4230,7 +4230,7 @@ of the theme's own), the custom stylesheet and the site uploads."""
 eunha = """
 The Appearance page adds `theme_color = custom` with an `accent_color` of the \
 administrator's, `background_color` and `background_color_dark`, \
-`font_family` (system font stacks only) and `sidebar_links`, links of their \
+`font_family` (system font stacks, or JetBrains Mono served by the instance) and `sidebar_links`, links of their \
 own in the web client's navigation. The page carries them as a `<style>` \
 before the custom stylesheet, and the links as a `<meta>`; the pages the \
 server draws itself, such as sign-in and sign-up, carry the colours and font \
