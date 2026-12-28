@@ -13,7 +13,7 @@ let cachedSnapshot: InviteSnapshot | null = null
 
 // The desktop rail and the mobile drawer both ask, on every page; they share
 // one request (lib/shared-request.ts). A change to the invites asks afresh.
-const invitesRequest = sharedRequest<Invite[]>(30_000)
+const invitesRequest = sharedRequest<Invite[]>(30_000, 'invites')
 
 export function useAvailableInvites(token: string | null): { count: number | null; hasAvailable: boolean } {
   const pathname = useLocation().pathname

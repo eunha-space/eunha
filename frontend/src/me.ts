@@ -3,7 +3,7 @@
 import { MastoHttpError } from 'masto'
 import { forgetToken, getActiveAccountId, getSavedAccounts, getToken, updateSavedAccount } from './auth.ts'
 import { getCurrentAccount } from './api.ts'
-import { sharedRequest } from './lib/shared-request.ts'
+import { forgetShared, sharedRequest } from './lib/shared-request.ts'
 import type { mastodon } from './masto.ts'
 
 const ID_KEY = 'eunha:me-id'
@@ -163,6 +163,7 @@ export function refreshOtherAccounts(): void {
 
 export function clearMe(): void {
   meRequest.clear()
+  forgetShared()
   cachedId = null
   cachedAccount = null
   localStorage.removeItem(ID_KEY)

@@ -13,27 +13,18 @@ export type FeedShortcuts = {
 const EMPTY: FeedShortcuts = { lists: [], tags: [] }
 
 // Every page draws its own navigation; one answer serves them for a minute.
-const request = sharedRequest<FeedShortcuts>(60_000)
+// Asked for apart, so that either failing is not taken for there being none.
+const listsRequest = sharedRequest<mastodon.v1.List[]>(60_000, 'lists')
+const tagsRequest = sharedRequest<mastodon.v1.Tag[]>(60_000, 'followed-tags')
 let cached: { key: string; data: FeedShortcuts } | null = null
-
-async function first<T>(paginator: PromiseLike<T[]>): Promise<T[] | null> {
-  try {
-    return await paginator
-  } catch {
-    return null
-  }
-}
 
 async function load(token: string): Promise<FeedShortcuts> {
   const client = restClient(token)
   const [lists, tags] = await Promise.all([
-    first(client.v1.lists.list()),
-    first(client.v1.followedTags.list({ limit: 200 })),
+    listsRequest.get(token, async () => await client.v1.lists.list()).catch(() => []),
+    tagsRequest.get(token, async () => await client.v1.followedTags.list({ limit: 200 })).catch(() => []),
   ])
-  return {
-    lists: lists ?? [],
-    tags: tags ?? [],
-  }
+  return { lists, tags }
 }
 
 /**
@@ -49,8 +40,7 @@ export function useFeedShortcuts(token: string | null): FeedShortcuts {
   useEffect(() => {
     if (!token) return
     let cancelled = false
-    request
-      .get(key, () => load(token))
+    load(token)
       .then((loaded) => {
         cached = { key, data: loaded }
         if (!cancelled) setData(loaded)

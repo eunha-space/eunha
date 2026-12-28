@@ -8,7 +8,7 @@ import { sharedRequest } from '../lib/shared-request.ts'
 const POLL_MS = 60_000
 let cachedCount: { token: string; count: number } | null = null
 // The desktop rail and the mobile drawer both ask; see lib/shared-request.ts.
-const countRequest = sharedRequest<number>(10_000)
+const countRequest = sharedRequest<number>(10_000, 'unread-chats')
 
 /**
  * How many direct-message chats are unread, for the badge on

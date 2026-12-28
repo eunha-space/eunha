@@ -84,14 +84,16 @@ export async function getPrivacyPolicy(): Promise<PrivacyPolicy> {
 // Mastodon's web app renders; the `terms-of-service-interstitial-api`
 // divergence).
 const INTERSTITIAL = '/api/eunha/v1/terms_of_service/interstitial'
+const interstitialRequest = sharedRequest<TermsOfService | null>(0, 'terms')
 
-export async function getTermsOfServiceInterstitial(
-  token: string,
-): Promise<TermsOfService | null> {
+export const getTermsOfServiceInterstitial = (token: string) =>
+  interstitialRequest.get(token, () => fetchInterstitial(token))
+
+async function fetchInterstitial(token: string): Promise<TermsOfService | null> {
   const res = await fetch(`${window.location.origin}${INTERSTITIAL}`, {
     headers: { Authorization: `Bearer ${token}` },
   })
-  if (!res.ok) return null
+  if (!res.ok) throw await responseError(res)
   const body = (await res.json()) as { terms_of_service: TermsOfService | null }
   return body.terms_of_service
 }
@@ -101,6 +103,7 @@ export async function dismissTermsOfServiceInterstitial(token: string): Promise<
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   })
+  interstitialRequest.clear()
 }
 
 export async function getHomeTimeline(

@@ -10,7 +10,7 @@ let cachedCount: { token: string; count: number } | null = null
 // The desktop rail and the mobile drawer both ask, on every navigation; they
 // share one request (lib/shared-request.ts), and a count a few seconds old
 // is still the count.
-const countRequest = sharedRequest<number>(10_000)
+const countRequest = sharedRequest<number>(10_000, 'unread-notifications')
 
 /**
  * How many notifications have arrived since the reader last marked the

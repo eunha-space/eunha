@@ -8,7 +8,7 @@ import { sharedRequest } from '../lib/shared-request.ts'
 const POLL_MS = 60_000
 let cached: { token: string; has: boolean } | null = null
 // The desktop rail and the mobile drawer both ask; see lib/shared-request.ts.
-const request = sharedRequest<boolean>(30_000)
+const request = sharedRequest<boolean>(30_000, 'scheduled')
 
 /**
  * Whether the member has a post waiting to be published, so the rail shows
