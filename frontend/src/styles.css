@@ -467,6 +467,8 @@
      more room. */
   .compose-panel {
     inset: 0;
+    /* Within what is seen of it, above an iPhone's keyboard (`useSeen`). */
+    padding-block: var(--unseen-top, 0) var(--unseen-bottom, 0);
   }
 
   .compose-backdrop {
@@ -492,6 +494,7 @@
       bottom: auto;
       width: min(36rem, calc(100vw - 1.5rem));
       max-height: calc(100dvh - var(--compose-top) - 0.75rem);
+      padding-block: 0;
     }
 
     /* On a tablet lying down, the keyboard takes more than half of the

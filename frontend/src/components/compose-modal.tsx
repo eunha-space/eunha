@@ -1,4 +1,5 @@
 import { closeOverlays, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
+import { useSeen, useStillPage } from '@/hooks/use-still-page.ts'
 import {
   createContext,
   useCallback,
@@ -148,6 +149,10 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   }, [finishClose])
 
   const drafting = open && dirty && !closing
+
+  const panel = useRef<HTMLElement>(null)
+  useStillPage(open)
+  useSeen(panel, open)
 
   // A back swipe closes the window as its close button would, asking first
   // when there is a draft to lose.
@@ -508,6 +513,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                 onClick={requestClose}
               />
             <section
+              ref={panel}
               aria-labelledby={headingId}
               data-mode={isMessage ? 'message' : 'post'}
               className={cn(
@@ -555,7 +561,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                   </Button>
                 )}
               </div>
-              <div className="flex flex-1 flex-col overflow-y-auto">
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
                 <Compose
                   key={`${getActiveAccountId()}:${draftVersion}`}
                   token={token}

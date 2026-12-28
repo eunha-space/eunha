@@ -232,6 +232,47 @@ test('the post an app starts has the focus by the time the app is answered', asy
   expect(focused).toBe(true)
 })
 
+// With an iPhone's keyboard up, the page moved under the window and took it along.
+test('a finger on the post being written moves neither it nor the page', async ({ page }) => {
+  await openInApp(page)
+  await compose(page)
+  const box = page.locator('.compose-panel textarea').first()
+  await expect(box).toBeVisible()
+  /** Whether the page is kept from moving for a finger that goes up from the box. */
+  const kept = () =>
+    box.evaluate((el) => {
+      const send = (type: string, y: number) => {
+        const event = new TouchEvent(type, {
+          bubbles: true, cancelable: true,
+          touches: [new Touch({ identifier: 1, target: el, clientX: 200, clientY: y })],
+        })
+        el.dispatchEvent(event)
+        return event.defaultPrevented
+      }
+      send('touchstart', 200)
+      return send('touchmove', 150)
+    })
+  expect(await kept()).toBe(true)
+  // A post longer than the window scrolls in it.
+  await box.fill('a line\n'.repeat(80))
+  await box.evaluate((el) => {
+    for (let at: Element | null = el; at; at = at.parentElement) at.scrollTop = 0
+  })
+  expect(await kept()).toBe(false)
+  // Closed, the page is a finger's again.
+  await box.fill('')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(box).toHaveCount(0)
+  expect(
+    await page.evaluate(() => {
+      const target = document.body
+      const event = new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [new Touch({ identifier: 1, target, clientX: 9, clientY: 9 })] })
+      target.dispatchEvent(event)
+      return event.defaultPrevented
+    }),
+  ).toBe(false)
+})
+
 test('starting a post closes the drawer first', async ({ page }) => {
   await openInApp(page)
   await page.getByRole('banner').getByRole('button').first().click()
