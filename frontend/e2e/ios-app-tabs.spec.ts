@@ -63,8 +63,12 @@ async function scrollDown(page: Page) {
   await expect(page.getByText('post 100.')).toBeVisible()
   await page.getByText('post 88.').scrollIntoViewIfNeeded()
   await expect.poll(() => scrollY(page)).toBeGreaterThan(300)
-  // The page hears of it a frame later, and until then has not left the top.
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  // Until the page hears of it, it has not left the top. The browser tells it
+  // some frames later, more of them on a busy machine, so it is told here.
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('scroll'))
+    return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  })
   return scrollY(page)
 }
 const isBackAt = (page: Page, offset: number) =>

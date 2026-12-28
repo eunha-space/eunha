@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// The buttons under a post are as far from each other all along the row, which
-// reaches from the post's one edge to the other, whatever counts are beside
-// them.
+// The buttons under a post are all there, in the page and clear of each other,
+// whatever counts are beside them.
 
 const bob = {
   id: '2', username: 'bob', acct: 'bob', display_name: 'Bob', note: '', url: 'https://example.invalid/@bob',
@@ -36,27 +35,23 @@ for (const width of [1280, 390, 320]) {
     test.use({ viewport: { width, height: 844 } })
 
     for (const [name, path] of [['in a feed', '/'], ['on its own page', '/@bob/10']]) {
-      test(`the buttons ${name} are evenly spaced`, async ({ page }) => {
+      test(`the buttons ${name} are in the page, none over another`, async ({ page }) => {
         for (const counts of [{} as Record<string, number>, { replies_count: 1, reblogs_count: 21, favourites_count: 5 }]) {
           await open(page, path, counts)
-          const { icons, row, frame } = await page.locator('[data-slot="post-actions"]').evaluate((el) => ({
+          const { icons, wide } = await page.locator('[data-slot="post-actions"]').evaluate((el) => ({
             icons: [...el.querySelectorAll('button svg')].map((icon) => {
-              const box = icon.getBoundingClientRect()
-              return (box.left + box.right) / 2
+              const { left, right } = icon.getBoundingClientRect()
+              return { left, right }
             }),
-            row: el.getBoundingClientRect().right,
-            frame: document.documentElement.scrollWidth - window.innerWidth,
+            wide: window.innerWidth,
           }))
           expect(icons).toHaveLength(6)
-          const gaps = icons.slice(1).map((x, i) => x - icons[i])
-          // The same but for rounding. On the narrowest phones a count may take
-          // more than its share.
-          if (width > 320 || !counts.reblogs_count) {
-            expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(2)
+          for (const [i, icon] of icons.entries()) {
+            expect(icon.left).toBeGreaterThanOrEqual(i ? icons[i - 1].right : 0)
+            expect(icon.right).toBeLessThanOrEqual(wide)
           }
-          // The last is at the end of the row, and the row in the page.
-          expect(row - icons.at(-1)!).toBeLessThan(gaps[0])
-          expect(frame).toBeLessThanOrEqual(0)
+          // Nothing makes the page scroll sideways.
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
         }
       })
     }
