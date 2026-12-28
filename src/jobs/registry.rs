@@ -56,6 +56,7 @@ fn workers() -> Vec<Entry> {
         entry::<crate::fasp::workers::BackfillWorker>(),
         entry::<crate::fasp::workers::AccountSearchWorker>(),
         entry::<crate::fasp::workers::PostSearchWorker>(),
+        entry::<crate::fasp::workers::PostResponsesWorker>(),
         entry::<crate::fasp::workers::FollowRecommendationWorker>(),
         entry::<crate::fasp::declared::DeclaredProvidersWorker>(),
         entry::<crate::moderation::declared_lists::DeclaredListsWorker>(),

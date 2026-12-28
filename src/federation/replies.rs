@@ -178,7 +178,7 @@ async fn filter_all_replies(state: &AppState, status_uri: &str, items: &[Value])
 
 /// `FetchReplyWorker.push_bulk`: one job for each of `uris`, in the batch
 /// `batch_id` when there is one — joined before the jobs are queued.
-async fn push_fetch_reply_workers(
+pub(crate) async fn push_fetch_reply_workers(
     state: &AppState,
     uris: &[String],
     batch_id: Option<&str>,
@@ -535,6 +535,10 @@ async fn walk_replies(
     let Some(root_uri) = root_uri else {
         return Ok(());
     };
+
+    // eunha's (`fasp-post-responses`): what the providers have heard of, whether
+    // or not the post's own server answers.
+    crate::fasp::workers::post_responses_later(state, root_status_id, batch_id).await;
 
     // `get_root_replies`: the root is refreshed from the same document, by a
     // `FetchReplyWorker` outside the batch.

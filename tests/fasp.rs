@@ -51,6 +51,8 @@ struct FakeState {
     documents: HashMap<String, Value>,
     search_results: Vec<String>,
     post_results: Vec<String>,
+    replies: Vec<String>,
+    reposts: Vec<String>,
     recommendations: Vec<String>,
 }
 
@@ -231,6 +233,7 @@ async fn serve(
                     {"id": "data_sharing", "version": "0.1"},
                     {"id": "callback", "version": "0.1"},
                     {"id": "post_search", "version": "0.1"},
+                    {"id": "post_responses", "version": "0.1"},
                 ],
                 "signInUrl": "https://fasp.example/sign_in",
                 "contactEmail": "admin@fasp.example",
@@ -243,6 +246,14 @@ async fn serve(
         }
         ("GET", "/post_search/v0/search") => {
             let results = fake.state.lock().unwrap().post_results.clone();
+            signed(&fake, StatusCode::OK, Some(json!(results)))
+        }
+        ("GET", "/post_responses/v0/replies") => {
+            let results = fake.state.lock().unwrap().replies.clone();
+            signed(&fake, StatusCode::OK, Some(json!(results)))
+        }
+        ("GET", "/post_responses/v0/reposts") => {
+            let results = fake.state.lock().unwrap().reposts.clone();
             signed(&fake, StatusCode::OK, Some(json!(results)))
         }
         ("GET", "/follow_recommendation/v0/accounts") => {
@@ -434,7 +445,7 @@ async fn register_and_confirm(ctx: &TestContext, fake: &Fake) -> String {
     assert_eq!(confirmed["confirmed"], true);
     assert_eq!(confirmed["sign_in_url"], "https://fasp.example/sign_in");
     assert_eq!(confirmed["contact_email"], "admin@fasp.example");
-    assert_eq!(confirmed["capabilities"].as_array().unwrap().len(), 5);
+    assert_eq!(confirmed["capabilities"].as_array().unwrap().len(), 6);
     let info = fake
         .wait_for("the provider info request", |r| r.path == "/provider_info")
         .await;
@@ -1265,6 +1276,144 @@ async fn test_fasp_post_search() {
 }
 
 /// `Fasp::Subscription.active`: a provider has data sharing on to be told.
+/// eunha's own: opening a remote thread asks the providers that know what
+/// answers a post, fetches the replies they name, and lists the boosts, each
+/// only as its own server shows it.
+#[tokio::test]
+async fn test_fasp_post_responses() {
+    let ctx = fasp_ctx("fasp-post-responses").await;
+    let fake = spawn_fake().await;
+    let fasp_id = register_and_confirm(&ctx, &fake).await;
+    let user = |name: &str| format!("{}/users/{name}", fake.base);
+    let public = "https://www.w3.org/ns/activitystreams#Public";
+    let put = |by: &str, id: &str, mut document: Value| {
+        let uri = format!("{}/statuses/{id}", user(by));
+        document["@context"] = json!("https://www.w3.org/ns/activitystreams");
+        document["id"] = json!(uri);
+        document["published"] = json!("2026-12-01T00:00:00Z");
+        fake.state
+            .lock()
+            .unwrap()
+            .documents
+            .insert(format!("/users/{by}/statuses/{id}"), document);
+        uri
+    };
+    let note = |by: &str, id: &str, to: Option<&str>| {
+        put(
+            by,
+            id,
+            json!({
+                "type": "Note", "attributedTo": user(by), "to": [public], "cc": [],
+                "content": format!("<p>{id}</p>"), "inReplyTo": to,
+            }),
+        )
+    };
+    let boost = |by: &str, id: &str, actor: &str, to: &str, object: &str| {
+        put(
+            by,
+            id,
+            json!({"type": "Announce", "actor": actor, "to": [to], "object": object}),
+        )
+    };
+    let post = note("eve", "1", None);
+    let reply = note("frank", "2", Some(&post));
+    let boosted = boost("frank", "3", &user("frank"), public, &post);
+    let named = vec![
+        boosted.clone(),
+        // Not public, of another post, somebody else's, and gone.
+        boost("eve", "4", &user("eve"), &user("eve/followers"), &post),
+        boost("eve", "5", &user("eve"), public, &reply),
+        boost("eve", "6", &alice_uri(&ctx).await, public, &post),
+        format!("{}/statuses/404", user("eve")),
+    ];
+    {
+        let mut state = fake.state.lock().unwrap();
+        state.replies = vec![reply.clone()];
+        state.reposts = named;
+    }
+
+    let id = eunha::api::ap::inbox::fetch_remote_status(&ctx.state, &post)
+        .await
+        .unwrap()
+        .unwrap();
+    ctx.state.jobs.settle().await;
+    let open = async || {
+        sqlx::query("UPDATE statuses SET fetched_replies_at = NULL, created_at = now() - interval '1 hour' WHERE id = $1")
+            .bind(id)
+            .execute(&ctx.db)
+            .await
+            .unwrap();
+        let path = format!("/api/v1/statuses/{id}/context");
+        let response = ctx.api.get(&path, Some(&ctx.alice_token)).await;
+        let finished = wait_finished(&ctx, &async_refresh_header(&response).unwrap()).await;
+        ctx.state.jobs.settle().await;
+        finished["async_refresh"]["result_count"].as_i64().unwrap()
+    };
+    let list = async |path: &str| -> Value {
+        let path = format!("/api/v1/statuses/{id}/{path}");
+        let response = ctx.api.get(&path, Some(&ctx.alice_token)).await;
+        response.json().await.unwrap()
+    };
+    let asked = || {
+        fake.received()
+            .into_iter()
+            .filter(|r| r.path.starts_with("/post_responses/"))
+            .collect::<Vec<_>>()
+    };
+
+    // Nobody to ask yet.
+    assert_eq!(open().await, 0);
+    assert!(asked().is_empty());
+
+    let set = async |enabled: bool| {
+        ctx.api
+            .put_json(
+                &format!("/api/v1/admin/fasp/providers/{fasp_id}"),
+                Some(&ctx.alice_token),
+                &json!({"capabilities": [{"name": "post_responses", "enabled": enabled}]}),
+            )
+            .await;
+    };
+    set(true).await;
+    // The reply, and the list of boosts.
+    assert_eq!(open().await, 2);
+    let uri: String = url::form_urlencoded::byte_serialize(post.as_bytes()).collect();
+    let requests = asked();
+    assert!(requests.iter().all(|r| r.verified));
+    let queries: Vec<&str> = requests.iter().map(|r| r.query.as_str()).collect();
+    assert_eq!(
+        queries,
+        [
+            format!("limit=80&offset=0&uri={uri}"),
+            format!("limit=100&offset=0&uri={uri}"),
+        ]
+    );
+    assert_eq!(list("context").await["descendants"][0]["uri"], json!(reply));
+    let boosters = list("reblogged_by").await;
+    assert_eq!(boosters.as_array().unwrap().len(), 1);
+    assert_eq!(boosters[0]["username"], "frank");
+    let made: i64 = sqlx::query_scalar("SELECT count(*) FROM statuses WHERE reblog_of_id = $1")
+        .bind(id)
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(made, 0, "a name in a list, not a boost");
+
+    // The post's own server lists nobody, which says nothing of this one.
+    assert_eq!(open().await, 0);
+    assert_eq!(list("reblogged_by").await.as_array().unwrap().len(), 1);
+    // Undone.
+    fake.state.lock().unwrap().reposts.clear();
+    assert_eq!(open().await, 1);
+    assert_eq!(list("reblogged_by").await, json!([]));
+    // And with nobody left to say so, forgotten.
+    fake.state.lock().unwrap().reposts = vec![boosted];
+    assert_eq!(open().await, 1);
+    set(false).await;
+    open().await;
+    assert_eq!(list("reblogged_by").await, json!([]));
+}
+
 async fn enable_data_sharing(ctx: &TestContext, fasp_id: &str) {
     let updated = ctx
         .api

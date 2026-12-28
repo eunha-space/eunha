@@ -77,7 +77,7 @@ experimental_features = ["fasp"]
 [[instance.fasp.providers]]
 base_url = "https://discovery.example"
 name = "Example discovery"
-capabilities = ["account_search", "post_search", "follow_recommendation", "data_sharing"]
+capabilities = ["account_search", "post_search", "post_responses", "follow_recommendation", "data_sharing"]
 ~~~~
 
 `name` is what the admin pages show; without it, the host of `base_url` is
@@ -231,6 +231,28 @@ and never the account search's. The page then shows *Searching for posts on
 other servers* and adds the posts as they come. With Elasticsearch, a fetched
 post is found only once it is indexed, which takes a minute or so.
 
+With `post_responses` enabled, which is another capability of Eunha's own, the
+walk that starts when a signed-in member
+[opens a remote thread](./remote-replies.md#when-a-thread-is-opened) also asks
+each such provider what other servers have heard of:
+`/post_responses/v0/replies` for the replies to the post and the replies to
+those, up to 500, and `/post_responses/v0/reposts` for up to 80 boosts of it.
+The provider so learns the URI of a public or unlisted post that somebody on
+the instance opened, but not who did.
+
+ -  A reply the instance neither has nor had and deleted is fetched from its own
+    server like those the walk finds.
+ -  A boost is fetched from the booster's server too, and is believed only if
+    that server shows a public `Announce` of the post by one of its own
+    accounts. The booster then appears in the post's **Reposts** list and
+    nowhere else, as
+    [those the post's server lists](./remote-replies.md#who-liked-and-boosted-a-post)
+    do. One listed already is not fetched again. A boost no provider names any
+    more goes from the list when all of them have answered.
+
+Only replies and boosts by authors who are `indexable` are known this way, and
+never likes or reactions, which no server announces.
+
 With `follow_recommendation` enabled, `GET /api/v2/suggestions` asks each such
 provider's `/follow_recommendation/v0/accounts` whom the account might follow,
 in the same way. Each account it names that the instance did not know is
@@ -247,6 +269,6 @@ Background work
 Each of these is a job on the `fasp` queue of the
 [job queue](./jobs.md), as in Mastodon, retried on Sidekiq's schedule as often
 as Mastodon's worker allows: five times for announcements and backfills, never
-for searches and recommendations. A provider is only called while it is
-confirmed and available, and a request that cannot reach it is retried only
-while it stays available.
+for searches, recommendations and posts' responses. A provider is only called
+while it is confirmed and available, and a request that cannot reach it is
+retried only while it stays available.

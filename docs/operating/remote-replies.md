@@ -71,6 +71,11 @@ It counts in `result_count` too.
 Who liked, reacted to and boosted the opened post is read in the same batch, as
 [below](#who-liked-and-boosted-a-post).
 
+The walk finds only what the servers in the thread list. A [service
+provider](./fasp.md#searches-and-recommendations) with the `post_responses`
+capability is asked, in the same batch, for replies and boosts other servers
+have heard of.
+
 The web client follows the refresh and adds the posts, the reactions and the
 card to the open thread as they arrive.
 
@@ -113,9 +118,10 @@ The names are kept in `eunha.listed_interactions`, apart from the favourites and
 boosts this server was sent. They appear in the post's **Likes** and
 **Reposts** lists and among its emoji reactions, after those known here, and
 nowhere else: they change no count, are in no feed or profile, and notify
-nobody. Each read replaces the last, so someone who took a like back goes from
-the list the next time it is read. A list that could not be read is left as it
-was.
+nobody. Each read replaces the last, but for the boosts a [service
+provider](./fasp.md#searches-and-recommendations) named, so someone who took a
+like back goes from the list the next time it is read. A list that could not be
+read is left as it was.
 
 The names are the word of the post's server, as its counts are, and are not
 checked with the people named. It is not believed about this server's own

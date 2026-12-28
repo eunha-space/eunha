@@ -888,6 +888,29 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "fasp-post-responses"
+kind = "addition"
+summary = "Asks FASPs what replies to and boosts a thread, with a `post_responses` capability of its own"
+mastodon = """
+Fills a remote thread from the `replies` collections its servers serve, and \
+asks no provider about it."""
+eunha = """
+While a provider has the `post_responses` capability enabled, opening a remote \
+thread also queues `Fasp::PostResponsesWorker` in the walk's batch. It asks \
+`/post_responses/v0/replies` and `/post_responses/v0/reposts` about the opened \
+post, fetches up to 500 replies the server does not know, and lists up to 80 \
+boosters in `reblogged_by` once each boost's own server has shown it, in \
+`eunha.listed_interactions` with the boost's `uri`. Without such a provider \
+nothing changes."""
+why = """
+A server hears only of the replies and boosts sent to it, and most servers list \
+few replies and no boosters, so two servers show the same public thread \
+differently. A provider has heard what all of its servers have."""
+evidence = "tests/fasp.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "remote-account-images-not-downloaded"
 kind = "omission"
 summary = "Caches no remote media: avatars, headers, emojis and post media load from their servers"

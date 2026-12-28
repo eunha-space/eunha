@@ -727,6 +727,197 @@ async fn fetch_new_post(state: &AppState, uri: &str) -> bool {
     }
 }
 
+// ── Post responses ───────────────────────────────────────────────────────
+
+/// How many replies are asked for at once, and how many times at most.
+const REPLIES_PER_PAGE: usize = 100;
+const REPLY_PAGES: usize = 5;
+
+/// eunha's own, for providers with its `post_responses` capability: ask each
+/// which public replies to the thread of `status_id` and which boosts of it
+/// other servers have heard of. The replies this server does not know are
+/// fetched as those the thread's walk finds are, in its batch, and the boosts
+/// are listed (`crate::federation::interactions::keep_reposts`).
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct PostResponsesWorker {
+    pub status_id: i64,
+    #[serde(default)]
+    pub batch_id: Option<String>,
+    #[serde(default)]
+    pub jid: Option<String>,
+}
+
+impl crate::jobs::Job for PostResponsesWorker {
+    const KIND: &'static str = "Fasp::PostResponsesWorker";
+    const OPTIONS: crate::jobs::Options = options(0);
+
+    async fn perform(self, state: &AppState) -> anyhow::Result<()> {
+        let membership = crate::worker_batch::Membership::new(
+            state,
+            self.batch_id.as_deref(),
+            self.jid.as_deref(),
+        );
+        let changed = post_responses(state, self.status_id, self.batch_id.as_deref()).await;
+        if let Some(membership) = membership {
+            membership.leave(matches!(changed, Ok(true))).await;
+        }
+        changed.map(|_| ()).map_err(failed)
+    }
+}
+
+/// Queues a [`PostResponsesWorker`] in the batch of a thread's walk, if there
+/// is a provider to ask. Without one, what one once named is forgotten.
+pub async fn post_responses_later(state: &AppState, status_id: i64, batch_id: Option<&str>) {
+    let providers = match super::enabled(state) {
+        true => Provider::with_capability(state, "post_responses").await,
+        false => Ok(vec![]),
+    };
+    match providers {
+        Ok(providers) if providers.is_empty() => {
+            if let Err(error) = sqlx::query(
+                "DELETE FROM eunha.listed_interactions WHERE status_id = $1 AND uri IS NOT NULL",
+            )
+            .bind(status_id)
+            .execute(&state.db)
+            .await
+            {
+                tracing::warn!(%error, status_id, "could not forget the boosts a FASP named");
+            }
+            return;
+        }
+        Ok(_) => {}
+        Err(error) => {
+            tracing::warn!(%error, "could not read which FASPs know posts' responses");
+            return;
+        }
+    }
+    let jid = batch_id.map(|_| crate::worker_batch::random_id());
+    if let (Some(batch_id), Some(jid)) = (batch_id, &jid) {
+        crate::worker_batch::WorkerBatch::new(Some(batch_id.to_owned()))
+            .add_jobs(state, std::slice::from_ref(jid))
+            .await;
+    }
+    crate::jobs::push(
+        state,
+        PostResponsesWorker {
+            status_id,
+            batch_id: batch_id.map(str::to_owned),
+            jid,
+        },
+    )
+    .await;
+}
+
+/// Asks every provider, and says whether the boosts listed changed. The
+/// replies count for themselves. One provider failing does not keep the
+/// others from being asked, but leaves the boosts named before as they were.
+async fn post_responses(
+    state: &AppState,
+    status_id: i64,
+    batch_id: Option<&str>,
+) -> Result<bool, request::Error> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    if !super::enabled(state) {
+        return Ok(false);
+    }
+    let Some(uri) = crate::federation::interactions::post_uri(state, status_id)
+        .await
+        .map_err(anyhow::Error::from)?
+    else {
+        return Ok(false);
+    };
+    let providers = Provider::with_capability(state, "post_responses")
+        .await
+        .map_err(anyhow::Error::from)?;
+    let asked = providers.len();
+    let answered = AtomicUsize::new(0);
+    let reposts = std::sync::Mutex::new(Vec::new());
+    let mut first_error = None;
+    for provider in providers {
+        let outcome = with_provider(state, &provider, async {
+            let named = responses(
+                state,
+                &provider,
+                "reposts",
+                &uri,
+                crate::federation::interactions::MAX_LISTED,
+                0,
+            )
+            .await?;
+            reposts
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .extend(named);
+            answered.fetch_add(1, Ordering::Relaxed);
+            for page in 0..REPLY_PAGES {
+                let offset = page * REPLIES_PER_PAGE;
+                let replies =
+                    responses(state, &provider, "replies", &uri, REPLIES_PER_PAGE, offset).await?;
+                let more = replies.len() >= REPLIES_PER_PAGE;
+                let unknown = unknown_posts(state, replies).await?;
+                crate::federation::replies::push_fetch_reply_workers(
+                    state, &unknown, batch_id, None,
+                )
+                .await;
+                if !more {
+                    break;
+                }
+            }
+            Ok(())
+        })
+        .await;
+        if let Err(error) = outcome {
+            tracing::debug!(provider = provider.id, %error, "could not ask a FASP about a post");
+            first_error.get_or_insert(error);
+        }
+    }
+    let reposts = reposts.into_inner().unwrap_or_else(|e| e.into_inner());
+    let changed = if answered.into_inner() == asked {
+        crate::federation::interactions::keep_reposts(state, status_id, &uri, &reposts)
+            .await
+            .map_err(request::Error::from)?
+    } else {
+        false
+    };
+    first_error.map_or(Ok(changed), Err)
+}
+
+/// A page of the `kind` of responses to the post at `uri` a provider knows.
+async fn responses(
+    state: &AppState,
+    provider: &Provider,
+    kind: &str,
+    uri: &str,
+    limit: usize,
+    offset: usize,
+) -> Result<Vec<String>, request::Error> {
+    let params = serde_urlencoded::to_string([
+        ("limit", limit.to_string().as_str()),
+        ("offset", offset.to_string().as_str()),
+        ("uri", uri),
+    ])
+    .map_err(anyhow::Error::from)?;
+    let path = format!("/post_responses/v0/{kind}?{params}");
+    let mut uris = uri_list(request::get(state, provider, &path).await?);
+    uris.truncate(limit);
+    Ok(uris)
+}
+
+/// Those of `uris` this server neither has nor had and deleted, and that are
+/// not its own.
+async fn unknown_posts(state: &AppState, uris: Vec<String>) -> Result<Vec<String>, request::Error> {
+    let known: Vec<String> = sqlx::query_scalar("SELECT uri FROM statuses WHERE uri = ANY($1)")
+        .bind(&uris)
+        .fetch_all(&state.db)
+        .await
+        .map_err(anyhow::Error::from)?;
+    Ok(uris
+        .into_iter()
+        .filter(|uri| !known.contains(uri) && !crate::federation::local_uri::is_local(state, uri))
+        .collect())
+}
+
 /// The URIs a provider answered with.
 fn uri_list(answer: Option<Value>) -> Vec<String> {
     match answer {

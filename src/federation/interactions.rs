@@ -14,6 +14,9 @@
 //! except about this server's own members, whose likes and boosts are known
 //! here: it is not believed about them.
 //!
+//! A FASP may name more boosts, by their URIs ([`keep_reposts`]). Each is
+//! fetched from the booster's server, so those are the booster's own word.
+//!
 //! Mastodon serves only how many (`totalItems`), which costs no request here.
 //!
 //! Mastodon: none
@@ -114,15 +117,7 @@ async fn fetch_interactions(
     state: &AppState,
     job: &FetchInteractionsWorker,
 ) -> anyhow::Result<bool> {
-    let uri: Option<String> = sqlx::query_scalar(
-        "SELECT uri FROM statuses
-         WHERE id = $1 AND deleted_at IS NULL AND local = false AND uri IS NOT NULL
-           AND visibility IN (0, 1)",
-    )
-    .bind(job.status_id)
-    .fetch_optional(&state.db)
-    .await?;
-    let Some(uri) = uri else {
+    let Some(uri) = post_uri(state, job.status_id).await? else {
         return Ok(false);
     };
 
@@ -147,6 +142,123 @@ async fn fetch_interactions(
     };
     let (shares, likes): (anyhow::Result<bool>, anyhow::Result<bool>) = tokio::join!(shares, likes);
     Ok(shares? | likes?)
+}
+
+/// The URI of a remote post that is public or unlisted.
+pub async fn post_uri(state: &AppState, status_id: i64) -> sqlx::Result<Option<String>> {
+    sqlx::query_scalar(
+        "SELECT uri FROM statuses
+         WHERE id = $1 AND deleted_at IS NULL AND local = false AND uri IS NOT NULL
+           AND visibility IN (0, 1)",
+    )
+    .bind(status_id)
+    .fetch_optional(&state.db)
+    .await
+}
+
+/// Makes the boosts at `named` the ones listed for the post `status_id`, at
+/// `uri`, on a FASP's say, each once its own server has shown it. Those listed
+/// already are not fetched again, and those this server has are left out. Says
+/// whether that changed anything.
+pub async fn keep_reposts(
+    state: &AppState,
+    status_id: i64,
+    uri: &str,
+    named: &[String],
+) -> anyhow::Result<bool> {
+    let known: HashSet<String> = sqlx::query_scalar(
+        "SELECT uri FROM statuses WHERE uri = ANY($1)
+         UNION
+         SELECT uri FROM eunha.listed_interactions WHERE status_id = $2 AND uri = ANY($1)",
+    )
+    .bind(named)
+    .bind(status_id)
+    .fetch_all(&state.db)
+    .await?
+    .into_iter()
+    .collect();
+    let new: Vec<String> = named
+        .iter()
+        .filter(|repost| {
+            !known.contains(*repost) && !crate::federation::local_uri::is_local(state, repost)
+        })
+        .take(MAX_LISTED)
+        .cloned()
+        .collect();
+    let fetched: Vec<Option<(String, String)>> = futures::stream::iter(new)
+        .map(|repost| async move {
+            let document = json_ld::fetch_resource(state, &repost, None, json_ld::RaiseOn::None);
+            let document = tokio::time::timeout(FETCH_TIMEOUT, document)
+                .await
+                .ok()?
+                .ok()??;
+            let actor = reposter(&document, &repost, uri)?.to_owned();
+            // This server's members' own boosts are known here.
+            (!crate::federation::local_uri::is_local(state, &actor)).then_some((repost, actor))
+        })
+        .buffered(FETCHES_AT_ONCE)
+        .collect()
+        .await;
+    let fetched: Vec<(String, String)> = fetched.into_iter().flatten().collect();
+    let accounts = accounts(state, fetched.iter().map(|(_, actor)| actor.clone())).await?;
+    let mut seen = HashSet::new();
+    let (ids, uris): (Vec<i64>, Vec<String>) = fetched
+        .into_iter()
+        .filter_map(|(repost, actor)| Some((*accounts.get(&actor)?, repost)))
+        .filter(|(id, _)| seen.insert(*id))
+        .unzip();
+
+    let mut tx = state.db.begin().await?;
+    let gone = sqlx::query(
+        "DELETE FROM eunha.listed_interactions
+         WHERE status_id = $1 AND kind = 'share' AND uri <> ALL($2)",
+    )
+    .bind(status_id)
+    .bind(named)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+    let added = sqlx::query(
+        "INSERT INTO eunha.listed_interactions (status_id, account_id, kind, uri)
+         SELECT s.id, a.id, 'share', listed.uri
+         FROM UNNEST($2::bigint[], $3::text[]) WITH ORDINALITY AS listed(account_id, uri, place)
+         JOIN statuses s ON s.id = $1
+         JOIN accounts a ON a.id = listed.account_id AND a.domain IS NOT NULL
+         ORDER BY listed.place
+         ON CONFLICT (status_id, kind, account_id) DO UPDATE SET uri = EXCLUDED.uri",
+    )
+    .bind(status_id)
+    .bind(&ids)
+    .bind(&uris)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+    tx.commit().await?;
+    Ok(gone + added > 0)
+}
+
+/// Who boosted the post `uri`, when `document`, served at `repost`, is a
+/// public boost of it by somebody on the server that serves it.
+fn reposter<'a>(document: &'a Value, repost: &str, uri: &str) -> Option<&'a str> {
+    let public = match document.get("to")? {
+        Value::Array(to) => to.iter().filter_map(Value::as_str).any(is_public),
+        to => to.as_str().is_some_and(is_public),
+    };
+    let actor = document.get("actor").and_then(value_or_id)?;
+    let origin = |uri: &str| url::Url::parse(uri).ok().map(|url| url.origin());
+    (public
+        && is_interaction(document, uri, &["Announce"])
+        && origin(actor).is_some_and(|theirs| origin(repost) == Some(theirs)))
+    .then_some(actor)
+}
+
+fn is_public(audience: &str) -> bool {
+    [
+        "https://www.w3.org/ns/activitystreams#Public",
+        "as:Public",
+        "Public",
+    ]
+    .contains(&audience)
 }
 
 /// The activities of `types` on the post `uri` in a collection of its
@@ -191,7 +303,7 @@ fn is_interaction(item: &Value, uri: &str, types: &[&str]) -> bool {
 }
 
 /// Makes the people who made `activities` the ones listed under `kind` for
-/// the post. Says whether that changed anything.
+/// the post, but for those a FASP named. Says whether that changed anything.
 async fn store(
     state: &AppState,
     status_id: i64,
@@ -232,7 +344,7 @@ async fn store(
     let mut tx = state.db.begin().await?;
     let gone = sqlx::query(
         "DELETE FROM eunha.listed_interactions
-         WHERE status_id = $1 AND kind = $2 AND account_id <> ALL($3)",
+         WHERE status_id = $1 AND kind = $2 AND account_id <> ALL($3) AND uri IS NULL",
     )
     .bind(status_id)
     .bind(kind)
@@ -339,6 +451,26 @@ async fn reaction(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_repost_is_public_and_its_servers_own() {
+        let (post, repost) = ("https://a.example/notes/1", "https://b.example/r/1");
+        let boost = json!({
+            "id": repost, "type": "Announce", "actor": "https://b.example/u", "object": post,
+            "to": ["https://www.w3.org/ns/activitystreams#Public"],
+        });
+        assert_eq!(reposter(&boost, repost, post), Some("https://b.example/u"));
+        for (key, value) in [
+            ("to", json!(["https://b.example/u/followers"])),
+            ("actor", json!("https://c.example/u")),
+            ("object", json!("https://a.example/notes/2")),
+            ("type", json!("Like")),
+        ] {
+            let mut other = boost.clone();
+            other[key] = value;
+            assert_eq!(reposter(&other, repost, post), None, "{key}");
+        }
+    }
 
     #[test]
     fn only_an_activity_on_the_post_counts() {
