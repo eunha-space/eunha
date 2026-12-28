@@ -1,4 +1,5 @@
 import { RefreshBar } from '@/components/refresh-bar.tsx'
+import { isIos } from '@/lib/install.ts'
 import { pageDrawn } from '@/lib/page-change.ts'
 import { loadPage, useRefreshKey } from '@/lib/refresh.ts'
 import { Suspense, useEffect, useLayoutEffect } from 'react'
@@ -6,17 +7,50 @@ import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { getToken } from '../auth.ts'
 import { arrivalPosition, onScreenSavedBy, savePosition } from '@/lib/resume.ts'
 
+/**
+ * Keeps the browser from scrolling a page come back to, which is done below.
+ *
+ * On iPhone and iPad a finger from the screen's side uncovers a picture of the
+ * page before, and WebKit leaves it empty for an entry whose scrolling is not
+ * its own, unless both pages are scrolled alike. So there every entry is its
+ * own but while it is being gone to: WebKit scrolls right after `popstate`, and
+ * only if the entry still says so then.
+ */
+function holdScrolling() {
+  const previous = history.scrollRestoration
+  const hold = () => { history.scrollRestoration = 'manual' }
+  if (!isIos()) {
+    hold()
+    return () => { history.scrollRestoration = previous }
+  }
+  const letGo = () => { history.scrollRestoration = 'auto' }
+  let timer = 0
+  const onPop = () => {
+    hold()
+    window.clearTimeout(timer)
+    timer = window.setTimeout(letGo)
+  }
+  letGo()
+  window.addEventListener('popstate', onPop, { capture: true })
+  // Loaded anew, the page starts at its top, as anywhere else.
+  window.addEventListener('pagehide', hold)
+  window.addEventListener('pageshow', letGo)
+  return () => {
+    window.clearTimeout(timer)
+    window.removeEventListener('popstate', onPop, { capture: true })
+    window.removeEventListener('pagehide', hold)
+    window.removeEventListener('pageshow', letGo)
+    history.scrollRestoration = previous
+  }
+}
+
 export function NavigationScroll() {
   const location = useLocation()
   const navigationType = useNavigationType()
   const key = JSON.stringify([getToken(), location.key])
   const refreshKey = useRefreshKey()
 
-  useLayoutEffect(() => {
-    const previous = history.scrollRestoration
-    history.scrollRestoration = 'manual'
-    return () => { history.scrollRestoration = previous }
-  }, [])
+  useLayoutEffect(holdScrolling, [])
 
   useLayoutEffect(() => {
     const target = arrivalPosition(location, navigationType)

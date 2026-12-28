@@ -103,12 +103,13 @@ leaves the page where it was. A swipe from the side of the screen is the app's
 own for going back, and starts the drawer only where there is nothing to go back
 to.
 
-WebKit's swipe from the side (`allowsBackForwardNavigationGestures`) shows an
-empty page under the one it moves, wherever the page before was scrolled to
-another place. An app that sets `leavesBackSwipe: true` has the web client go
-back from there itself, with the page before under it, wherever the state it is
-told ([below](#what-the-page-tells-the-app)) has `swipesBack`. The app is to
-hold WebKit's swipe from the left side back meanwhile, as both would go back
+WebKit's swipe from the side (`allowsBackForwardNavigationGestures`) shows its
+picture of the page before under the one it moves. It keeps the last few
+pictures alone, and shows an empty page for any page further back. An app that
+sets `leavesBackSwipe: true` has the web client go back from there itself, with
+the page before under it, wherever the state it is told
+([below](#what-the-page-tells-the-app)) has `swipesBack`. The app is to hold
+WebKit's swipe from the left side back meanwhile, as both would go back
 otherwise, but not turn it off: WebKit then keeps no picture of the pages left,
 which it needs where the swipe is still its own.
 

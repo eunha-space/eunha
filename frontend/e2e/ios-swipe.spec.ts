@@ -234,3 +234,26 @@ for (const [name, width, height] of [['upright', 834, 1194], ['on its side', 119
     })
   })
 }
+
+test('the browser may show the page before under its own swipe, but scrolls none come back to', async ({ page }) => {
+  await open(page)
+  const restoration = () => page.evaluate(() => history.scrollRestoration)
+  // Safari leaves the page under its swipe empty where this is `manual`.
+  await expect.poll(restoration).toBe('auto')
+  await page.evaluate(() => {
+    const seen: string[] = []
+    Object.assign(window, { seen })
+    // As Safari looks at it, once `popstate` has been heard.
+    window.addEventListener('popstate', () => seen.push(history.scrollRestoration))
+    window.scrollTo(0, 700)
+  })
+  await page.route('**/api/v1/statuses/*', (r) => r.fulfill({ json: post('994', 'the post itself') }))
+  await page.route('**/api/v1/statuses/*/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
+  await page.getByText('home 8.').click()
+  await expect(page.getByText('the post itself')).toBeVisible()
+  await page.goBack()
+  await expect(page.getByText('home 8.')).toBeInViewport()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(700)
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['manual'])
+  await expect.poll(restoration).toBe('auto')
+})

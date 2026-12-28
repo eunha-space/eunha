@@ -30,9 +30,8 @@ export const swipeGoesBack = (target: Element | null = null) =>
   // what is above the tabs, such as a profile's head.
   !target?.closest('.timeline-pager:not([data-first]), .timeline-scroller:not([data-first])')
 
-// WebKit's own swipe from the side uncovers nothing where the page before was
-// scrolled to another place than this one: it shows its picture of that page
-// only if the scroll is WebKit's to bring back, which it is not
+// WebKit's own swipe from the side uncovers a picture of the page before, of
+// which it keeps only the last few, and nothing for a page further back
 // (`NavigationScroll`). So an app that can holds it back where the page says it
 // goes back itself (`HostState`). The page alone cannot: a quick finger has
 // WebKit's under way before the page has answered for it.
