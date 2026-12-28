@@ -53,6 +53,7 @@ export function showPageBefore(place: number, over: HTMLElement): HTMLElement | 
   under.className = 'page-before'
   under.inert = true
   under.setAttribute('aria-hidden', 'true')
+  // i18n-ignore: CSS
   page.frame.style.cssText = `margin: ${page.top}px 0 0 ${page.left}px; width: ${page.width}px`
   under.append(page.frame)
   over.after(under)

@@ -30,6 +30,7 @@ export function useIsMobile() {
 
 // Where the tabs of a page are swiped between: on a phone's width, and on any
 // screen for fingers, as a tablet's is. styles.css lays them out by the same.
+// i18n-ignore: CSS
 const SWIPED = `(max-width: ${MOBILE_BREAKPOINT - 1}px), (any-pointer: coarse)`
 
 const onSwipedChange = (changed: () => void) => {
