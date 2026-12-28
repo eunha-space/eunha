@@ -64,6 +64,15 @@ own, adds `drawsSidebar: true`. The page then has no rail at any width: it is
 one column in the middle, with the phone's header and the drawer behind it,
 which holds what the rail would.
 
+While the app's sidebar is open beside the page, `sidebarOpen: true` has the
+page fill the width it is given instead, up to 1328 pixels, from where it is the
+column again with the web client's right sidebar beside it. As the sidebar opens
+or closes, the app dispatches `eunha:sidebar` with `true` or `false`:
+
+~~~~ js
+window.dispatchEvent(new CustomEvent("eunha:sidebar", { detail: false }));
+~~~~
+
 A page the app's tabs open (`/`, `/local`, `/public`, `/explore`,
 `/notifications` and `/messages`), asked for with `eunha:open`, takes the place
 of every page before it in the web view's history: going back from one tab

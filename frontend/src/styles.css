@@ -387,6 +387,15 @@
     }
   }
 
+  /* Beside an app's own sidebar while that is open (lib/host.ts), a column in
+     the middle would only have a strip of nothing at either side: the page
+     takes the whole width, up to where the right sidebar comes in. */
+  @media (min-width: 768px) and (max-width: 82.99rem) {
+    :root[data-host-sidebar='open'] .page-frame {
+      @apply mx-0 max-w-none border-x-0;
+    }
+  }
+
   /* The small-screen header spans its container edge to edge and supplies its
      own padding, so the menu button sits at the same margin as the posts
      below it wherever the header is mounted. It has to, because that differs:
@@ -1018,6 +1027,13 @@ html[data-drawer-held] [data-slot='sheet-overlay'] {
     left: max(50% - 21rem, var(--rail-room));
     right: auto;
     width: min(42rem, 100vw - max(50% - 21rem, var(--rail-room)));
+  }
+}
+
+@media (min-width: 768px) and (max-width: 82.99rem) {
+  :root[data-host-sidebar='open'] .refresh-bar {
+    left: 0;
+    width: 100%;
   }
 }
 

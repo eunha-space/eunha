@@ -5,7 +5,8 @@
 //  -  `window.eunhaHost`, set before the page's own scripts run;
 //  -  the window event `eunha:open`, to go to a page of the web client without
 //     loading it anew, as for a notification tapped in the app;
-//  -  the window event `eunha:compose`, to start a post (compose-modal.tsx).
+//  -  the window event `eunha:compose`, to start a post (compose-modal.tsx);
+//  -  the window event `eunha:sidebar`, as the app's sidebar opens or closes.
 //
 // And `eunhaHost.onState` is what the web client tells the app
 // (host-state.tsx), and `eunhaHost.onHaptic` asks it for a tap under the
@@ -36,6 +37,7 @@ declare global {
       managesAccounts?: boolean
       drawsNavigation?: boolean
       drawsSidebar?: boolean
+      sidebarOpen?: boolean
       onState?: (state: HostState) => void
       onHaptic?: () => void
     }
@@ -56,7 +58,12 @@ export const hostDrawsSidebar = () => hostDrawsNavigation() && window.eunhaHost?
 
 // For styles.css: the page keeps clear of the app's bar, and has no rail to.
 if (hostDrawsNavigation()) document.documentElement.dataset.hostNavigation = ''
-if (hostDrawsSidebar()) document.documentElement.dataset.hostSidebar = ''
+if (hostDrawsSidebar()) {
+  // Beside the app's sidebar while that is open, the page fills what is left.
+  const show = (open: boolean) => { document.documentElement.dataset.hostSidebar = open ? 'open' : '' }
+  show(window.eunhaHost?.sidebarOpen === true)
+  window.addEventListener('eunha:sidebar', (event) => show((event as CustomEvent<unknown>).detail === true))
+}
 
 // The pages an app's own tabs open.
 const PLACES = ['/', '/local', '/public', '/explore', '/notifications', '/messages']

@@ -336,6 +336,28 @@ test.describe('on a tablet, in an app with a sidebar of its own', () => {
     await expect(page.getByRole('dialog').getByRole('link', { name: 'Notifications' })).toBeVisible()
   })
 
+  test('the page fills the width beside the app’s sidebar while that is open', async ({ page }) => {
+    await page.setViewportSize({ width: 813, height: 744 })
+    await page.addInitScript(() => {
+      Object.assign(window, { eunhaHost: { drawsNavigation: true, drawsSidebar: true, sidebarOpen: true } })
+    })
+    await signIn(page)
+    await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({ json: [post('10', 'at home')] }))
+    await page.goto('/')
+    await expect(page.getByText('at home')).toBeVisible()
+    const width = () => page.locator('.page-frame').evaluate((el) => el.getBoundingClientRect().width)
+    // Without the scroll bar's gutter, which a tablet has none of.
+    const room = await page.evaluate(() => document.body.getBoundingClientRect().width)
+    expect(await width()).toBe(room)
+    const turn = (open: boolean) =>
+      page.evaluate((detail) => { window.dispatchEvent(new CustomEvent('eunha:sidebar', { detail })) }, open)
+    await turn(false)
+    expect(await width()).toBe(672)
+    await turn(true)
+    expect(await width()).toBe(room)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  })
+
   test('without one, the rail stays', async ({ page }) => {
     await page.addInitScript(() => { Object.assign(window, { eunhaHost: { drawsNavigation: true } }) })
     await signIn(page)
