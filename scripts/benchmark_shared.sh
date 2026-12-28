@@ -11,13 +11,13 @@
 #     eunha.space's pooler settings, `database_url` left direct for migrations
 #     and `search_path` set on the database rather than by the pool;
 #  -  the hosting profile: two-connection pools, a 20-second idle timeout, a
-#     300-second queue poll, a Redis key prefix per tenant;
+#     day-long queue poll, a Redis key prefix per tenant;
 #  -  the control plane's health sweep, one check per tenant every 300 seconds,
 #     running for the whole benchmark.
 #
 # For each tenant count it starts a fresh process (timing until every tenant
 # answers, which is what a deploy or a host restart costs), lets it settle and
-# measures it idle over one whole poll period, then runs an open-loop load whose
+# measures it idle over one whole health sweep, then runs an open-loop load whose
 # requests follow a Zipf law over the tenants (benchmark_shared_load.mjs), and
 # finally the same load with one tenant flooded on top.
 #
@@ -25,7 +25,7 @@
 # benchmark-results/shared-*. The traps listed in benchmark_density.sh apply
 # here too: memory is phys_footprint, PostgreSQL's is costed privately, CPU of
 # backends that exit inside a window is lost, and the idle window must cover a
-# whole poll.
+# whole sweep.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -206,7 +206,7 @@ acquire_timeout_seconds = 5
 idle_timeout_seconds = 20
 
 [workers]
-queue_idle_poll_seconds = 300
+queue_idle_poll_seconds = 86400
 
 [limits]
 rate_limits = false

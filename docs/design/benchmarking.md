@@ -673,14 +673,17 @@ a `Delete` and another process's wake-up no longer count as use either; see
 2026-12-28: what a start opens
 ------------------------------
 
-Twenty instances with empty databases and pools of two, in one process behind
-PgBouncer with eunha.space's settings, started on the same Mac and asked only
-for their health. PostgreSQL backends, every two seconds:
+Twenty instances with pools of two, in one process behind PgBouncer with
+eunha.space's settings, asked only for their health. Each build started them on
+new databases, ran for sixteen minutes, and was then restarted on the same ones,
+which is what a release does. PostgreSQL backends, sampled every two seconds:
 
-|        | First 30 s | Most after that | Most |
-| ------ | ---------: | --------------: | ---: |
-| Before |         40 |               4 |   40 |
-| After  |         20 |              21 |   21 |
+|                                      | Before | After |
+| ------------------------------------ | -----: | ----: |
+| Restart, most                        |     40 |    21 |
+| Restart, most after the first minute |     20 |    17 |
+| First start on new databases, most   |     40 |    36 |
+| Asleep, ten minutes after either     |      2 |     2 |
 
 Every instance filled its pool before its background tasks had begun, so
 taking turns at those changed nothing by itself. sqlx tests a connection before
@@ -690,6 +693,23 @@ posts and the encryption key check were such queries, and so was a health check,
 which looked up IP blocks first. The migration check now holds one connection,
 the key check waits its turn, and a health check is one query. After that the
 instances take turns, as *instances.md* describes.
+
+A new database has never run any of its timed tasks, so all of them run in the
+first ten minutes, and taking turns does not cover those.
+
+**Asleep, twenty instances hold two backends**, which is what the health sweep
+costs. Until this date `benchmark_shared.sh` set `queue_idle_poll_seconds` to
+300, which eunha.space stopped doing in November. Three timed tasks sleep no
+longer than that, so they woke every idle instance about every four minutes, and
+the script's idle figures were of that: 1.2 to 1.4 backends an instance on
+2026-12-28. It now sets a day, as eunha.space does. The script still measures
+from five and a half minutes after a start, when new databases are running their
+first tasks, so `EUNHA_SHARED_SETTLE_SECONDS` should be 900 for a figure of
+instances asleep.
+
+The whole benchmark ran that day too, on a workstation busy with builds, so its
+request timings are not used. Two hundred instances were all answering after
+0.9 seconds, against 80.9 on 2026-11-16.
 
 Spikes
 ======
