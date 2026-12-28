@@ -11,6 +11,7 @@ import {
   Heart,
   Pencil,
   Repeat2,
+  Reply,
   UserPlus,
   UserX,
 } from 'lucide-react'
@@ -18,6 +19,7 @@ import {
 import type { mastodon } from '../masto.ts'
 import { getNotifications, markNotificationsRead } from '../api.ts'
 import { getToken } from '../auth.ts'
+import { getMeId } from '../me.ts'
 import { can } from '../admin-api.ts'
 import { useMyPermissions } from '../hooks/use-my-permissions.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
@@ -48,7 +50,27 @@ import { NotificationsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage } from 'react-intl'
 
-function iconFor(type: string): ReactNode {
+/**
+ * What a `status` notification's post is, when it is not just a new post. The
+ * server sends one for a reply to or quote of a post that mentions the reader,
+ * as well as for the posts of an account they asked to hear from, which never
+ * include its replies to others.
+ */
+type PostKind = 'reply' | 'own_reply' | 'quote'
+
+function postKind(n: mastodon.v1.Notification): PostKind | undefined {
+  if (n.type !== 'status' || !n.status) return undefined
+  const { status } = n
+  if (status.inReplyToId) {
+    // One to their own post may be either; the words are true of both.
+    return status.inReplyToAccountId === status.account.id ? 'own_reply' : 'reply'
+  }
+  const quoted = status.quote && 'quotedStatus' in status.quote ? status.quote.quotedStatus : null
+  return quoted?.mentions.some((mention) => mention.id === getMeId()) ? 'quote' : undefined
+}
+
+function iconFor(type: string, kind?: PostKind): ReactNode {
+  if (kind) return kind === 'quote' ? <Repeat2 className="size-4" /> : <Reply className="size-4" />
   switch (type) {
     case 'mention':
       return <AtSign className="size-4" />
@@ -88,7 +110,7 @@ function AccountName({ account }: { account: mastodon.v1.Account }) {
  * named as X names them: both of two, and the newest and how many others of
  * more ("A and 3 others"), their faces above showing the rest.
  */
-function Sentence({ type, accounts }: { type: string; accounts: mastodon.v1.Account[] }) {
+function Sentence({ type, kind, accounts }: { type: string; kind?: PostKind; accounts: mastodon.v1.Account[] }) {
   const name = <AccountName account={accounts[0]} />
   if (accounts.length > 1) {
     const values = { name, second: <AccountName account={accounts[1]} />, others: accounts.length - 1 }
@@ -102,6 +124,14 @@ function Sentence({ type, accounts }: { type: string; accounts: mastodon.v1.Acco
       case 'admin.sign_up':
         return <FormattedMessage id='eunha.notifications.group.sign_up' defaultMessage='{others, plural, =1 {{name} and {second} signed up} other {{name} and # others signed up}}' values={values} />
     }
+  }
+  switch (kind) {
+    case 'reply':
+      return <FormattedMessage id='eunha.notifications.mentioned_post_reply' defaultMessage='{name} replied to a post you’re mentioned in' values={{ name }} />
+    case 'own_reply':
+      return <FormattedMessage id='eunha.notifications.own_reply' defaultMessage='{name} replied to their own post' values={{ name }} />
+    case 'quote':
+      return <FormattedMessage id='eunha.notifications.mentioned_post_quote' defaultMessage='{name} quoted a post you’re mentioned in' values={{ name }} />
   }
   switch (type) {
     case 'mention':
@@ -164,6 +194,7 @@ function Faces({ accounts }: { accounts: mastodon.v1.Account[] }) {
 function Header({ group, indented }: { group: NotificationGroup; indented?: boolean }) {
   const { notification, accounts } = group
   const { type } = notification
+  const kind = postKind(notification)
   const grouped = accounts.length > 1
   return (
     <div
@@ -173,12 +204,12 @@ function Header({ group, indented }: { group: NotificationGroup; indented?: bool
       )}
     >
       <span className={cn('flex shrink-0 items-center justify-end', grouped ? 'h-6' : 'h-5', indented && 'w-10')}>
-        {iconFor(type)}
+        {iconFor(type, kind)}
       </span>
       <div className="min-w-0 flex-1 space-y-1.5">
         {grouped && <Faces accounts={accounts} />}
         <p>
-          <Sentence type={type} accounts={accounts} />
+          <Sentence type={type} kind={kind} accounts={accounts} />
         </p>
       </div>
       {grouped && (

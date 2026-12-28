@@ -129,7 +129,9 @@ pub async fn from_staff(db: &PgPool, recipient: i64, sender: i64) -> bool {
 
 /// The policy part of `NotifyService#drop?` and `#filter?`, for a filterable
 /// notification that got past blocks and mutes. `silenced` is the
-/// `silenced:` option a caller passes for a sender limited in context.
+/// `silenced:` option a caller passes for a sender limited in context, and
+/// `filterable` is [`filterable`] of the type, or whether a `status`
+/// notification may come from someone the recipient did not ask to hear.
 pub async fn decide(
     db: &PgPool,
     recipient: i64,
@@ -137,8 +139,9 @@ pub async fn decide(
     notification_type: &str,
     status_id: Option<i64>,
     silenced: bool,
+    filterable: bool,
 ) -> Decision {
-    if !filterable(notification_type) {
+    if !filterable {
         return Decision::Deliver;
     }
     let row = sqlx::query!(

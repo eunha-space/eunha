@@ -50,6 +50,7 @@ pub mod link_verification;
 pub mod locale;
 pub mod markdown;
 pub mod media;
+pub mod mentioned_posts;
 pub mod middleware;
 pub mod migrate;
 pub mod moderation;

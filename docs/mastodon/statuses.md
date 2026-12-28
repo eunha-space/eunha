@@ -207,6 +207,31 @@ with several mentions, the first one decides. See
 [divergences](./divergences.md).
 
 
+Replies to and quotes of a post that mentions you
+-------------------------------------------------
+
+A local account mentioned in a post is notified of each direct reply to it and
+each quote of it (*src/mentioned\_posts.rs*,
+`replies-and-quotes-notify-the-mentioned` in the
+[divergences](./divergences.md)). Mastodon tells them only of a reply that
+mentions them too, which is still a `mention` and nothing more. A reply further
+down the thread counts only if the post it answers mentions them.
+
+It is a `status` notification, the type of the bell on a profile, because every
+client can show one; an app may word it as “just posted”. Eunha's web client
+and the push title say what happened. A push goes to whoever has alerts for
+mentions or for new posts.
+
+Nobody is told of a direct message this way, or of a post more than six hours
+old when it arrives. Unlike the bell's, these notifications may come from
+strangers, so the notification policy filters them. Blocking or muting the
+author of either post stops them, and so does muting the conversation.
+
+Only a reply or quote this server receives can notify. Another server sends one
+here when an account here follows its author or is mentioned in it, or when it
+answers a post from here; otherwise it may never arrive.
+
+
 Replies in the home feed
 ------------------------
 

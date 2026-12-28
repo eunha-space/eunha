@@ -798,3 +798,45 @@ async fn push_subscriptions_take_forms() {
     assert_eq!(sub["alerts"], json!({"poll": true}));
     assert_eq!(sub["policy"], "all");
 }
+
+/// A reply to a post that mentions the member is pushed under a title that
+/// says so, not as a new post.
+#[tokio::test]
+async fn pushes_say_when_a_post_mentioning_you_is_replied_to() {
+    let ctx = TestContext::new("push-mentioned-post").await;
+    let id = subscribe_with(&ctx, "https://push.example.com/p", json!({})).await;
+    let mut parent = Value::Null;
+    for text in ["@alice look", "and another thing"] {
+        let status: Value = ctx
+            .api
+            .post_json(
+                "/api/v1/statuses",
+                Some(&ctx.bob_token),
+                &json!({"status": text, "in_reply_to_id": parent}),
+            )
+            .await
+            .json()
+            .await
+            .unwrap();
+        parent = status["id"].clone();
+    }
+    let notification: i64 = sqlx::query_scalar(
+        r#"SELECT id FROM notifications WHERE account_id = $1 AND "type" = 'status'"#,
+    )
+    .bind(ctx.alice_id.parse::<i64>().unwrap())
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    let payload = eunha::push::payload(&ctx.state, id, notification)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(
+        payload
+            .title
+            .ends_with("replied to a post you're mentioned in"),
+        "{}",
+        payload.title
+    );
+    assert_eq!(payload.body, "and another thing");
+}

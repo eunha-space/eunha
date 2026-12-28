@@ -2867,3 +2867,113 @@ async fn test_single_notification_status_is_rendered_for_the_recipient() {
     assert_eq!(status["filtered"], json!([]), "{status}");
     assert_eq!(status["quote"]["state"], "muted_account", "{status}");
 }
+
+/// The `status` notifications `token`'s member has, newest first, as the
+/// posts they are about.
+async fn posts_told_of(ctx: &TestContext, token: &str) -> Vec<String> {
+    let notifs: Vec<Value> = ctx
+        .api
+        .get("/api/v1/notifications?types[]=status", Some(token))
+        .await
+        .json()
+        .await
+        .unwrap();
+    notifs
+        .iter()
+        .map(|n| n["status"]["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+async fn post(ctx: &TestContext, token: &str, body: Value) -> String {
+    let resp = ctx
+        .api
+        .post_json("/api/v1/statuses", Some(token), &body)
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let status: Value = resp.json().await.unwrap();
+    status["id"].as_str().unwrap().to_owned()
+}
+
+/// Whoever a post mentions is told of replies to it and quotes of it (the
+/// `replies-and-quotes-notify-the-mentioned` divergence), once each, and not
+/// of a reply that mentions them itself, a direct one, or one further down.
+#[tokio::test]
+async fn test_replies_and_quotes_notify_those_the_post_mentions() {
+    let ctx = TestContext::new("notif-mentioned-post").await;
+    let (_, carol_token) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carolm", "carolm@test.invalid").await;
+    let parent = post(&ctx, &ctx.bob_token, json!({"status": "@alice look"})).await;
+
+    let reply = post(
+        &ctx,
+        &carol_token,
+        json!({"status": "looking", "in_reply_to_id": parent}),
+    )
+    .await;
+    let quote = post(
+        &ctx,
+        &carol_token,
+        json!({"status": "look at this", "quoted_status_id": parent}),
+    )
+    .await;
+    for body in [
+        json!({"status": "@alice hi", "in_reply_to_id": parent}),
+        json!({"status": "@bob psst", "in_reply_to_id": parent, "visibility": "direct"}),
+        json!({"status": "further down", "in_reply_to_id": reply}),
+    ] {
+        post(&ctx, &carol_token, body).await;
+    }
+
+    assert_eq!(posts_told_of(&ctx, &ctx.alice_token).await, [quote, reply]);
+    assert!(posts_told_of(&ctx, &ctx.bob_token).await.is_empty());
+    assert!(posts_told_of(&ctx, &carol_token).await.is_empty());
+}
+
+/// Muting the conversation stops both, though a quote starts a conversation
+/// of its own.
+#[tokio::test]
+async fn test_a_muted_conversation_tells_of_no_replies_or_quotes() {
+    let ctx = TestContext::new("notif-mentioned-muted").await;
+    let (_, carol_token) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carolq", "carolq@test.invalid").await;
+    let parent = post(&ctx, &ctx.bob_token, json!({"status": "@alice look"})).await;
+    let resp = ctx
+        .api
+        .post_json(
+            &format!("/api/v1/statuses/{parent}/mute"),
+            Some(&ctx.alice_token),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    for key in ["in_reply_to_id", "quoted_status_id"] {
+        post(&ctx, &carol_token, json!({"status": "seen", key: parent})).await;
+    }
+    assert!(posts_told_of(&ctx, &ctx.alice_token).await.is_empty());
+}
+
+/// The recipient's policy decides on a stranger's reply, as it does not on a
+/// `status` notification from an account they asked to hear from.
+#[tokio::test]
+async fn test_a_strangers_reply_to_a_post_mentioning_you_is_filtered() {
+    let ctx = TestContext::new("notif-mentioned-filtered").await;
+    filter_strangers(&ctx).await;
+    let (_, carol_token) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carolf", "carolf@test.invalid").await;
+    let parent = post(&ctx, &ctx.bob_token, json!({"status": "@alice look"})).await;
+    post(
+        &ctx,
+        &carol_token,
+        json!({"status": "looking", "in_reply_to_id": parent}),
+    )
+    .await;
+    assert!(posts_told_of(&ctx, &ctx.alice_token).await.is_empty());
+    let filtered: Vec<bool> = sqlx::query_scalar(
+        "SELECT filtered FROM notifications WHERE account_id = $1 AND type = 'status'",
+    )
+    .bind(ctx.alice_id.parse::<i64>().unwrap())
+    .fetch_all(&ctx.db)
+    .await
+    .unwrap();
+    assert_eq!(filtered, [true]);
+}

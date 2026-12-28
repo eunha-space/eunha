@@ -85,6 +85,37 @@ test('a quoted post’s edit is named as one', async ({ page }) => {
   await expect(page.getByText('quoted_update')).toHaveCount(0)
 })
 
+// The server tells whoever a post mentions of these with a `status`.
+test('a reply to and a quote of a post that mentions you are named as such', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+    localStorage.setItem('eunha:me-id', '1')
+  })
+  const post = (id: string, content: string, more: object = {}) => ({
+    id, account: bob, content: `<p>${content}</p>`, created_at: '2026-01-01T00:00:00.000Z',
+    sensitive: false, spoiler_text: '', visibility: 'public', language: 'en', uri: '', url: '',
+    replies_count: 0, reblogs_count: 0, favourites_count: 0, edited_at: null,
+    media_attachments: [], mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null, ...more,
+  })
+  const quoted = post('5', 'Look', { mentions: [{ id: '1', username: 'alice', acct: 'alice', url: '' }] })
+  const told = (id: string, status: object) => ({
+    id, type: 'status', created_at: '2026-01-01T00:00:00.000Z', account: bob, status,
+  })
+  await page.route('**/api/v1/markers', r => r.fulfill({ json: {} }))
+  await page.route('**/api/v1/timelines/**', r => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/notifications**', r => r.fulfill({ json: [
+    told('46', post('9', 'An answer', { in_reply_to_id: '5', in_reply_to_account_id: '77' })),
+    told('45', post('8', 'Look at this', { quote: { state: 'accepted', quoted_status: quoted } })),
+    told('44', post('7', 'News')),
+  ] }))
+  await page.route('**/api/v1/notifications/unread_count**', r => r.fulfill({ json: { count: 0 } }))
+  await page.goto('/notifications')
+  await expect(page.getByText('replied to a post you’re mentioned in')).toBeVisible()
+  await expect(page.getByText('quoted a post you’re mentioned in')).toBeVisible()
+  await expect(page.getByText('just posted')).toHaveCount(1)
+})
+
 // Back-to-back notifications of the same kind read as one: boosts and
 // favourites of the same post, and follows from anyone.
 test('neighbouring notifications of a kind are merged into one', async ({ page }) => {

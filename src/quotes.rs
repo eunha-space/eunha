@@ -652,6 +652,9 @@ async fn try_distribute_update(
                 .await;
         }
 
+        // A quote may have been accepted, or its post fetched, only now.
+        crate::mentioned_posts::notify(state, status.id).await;
+
         // `notify_about_update!`
         let boosters: Vec<i64> = sqlx::query_scalar!(
             r#"SELECT s.account_id FROM statuses s JOIN accounts a ON a.id = s.account_id

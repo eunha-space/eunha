@@ -4966,3 +4966,27 @@ cannot reach counts, feeds, profiles, notifications or trends."""
 evidence = "tests/remote_replies.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "replies-and-quotes-notify-the-mentioned"
+kind = "addition"
+summary = "Tells the accounts a post mentions when it is replied to or quoted"
+mastodon = """
+Notifies those a reply itself mentions, and the author of a quoted post. \
+Someone the post above mentions hears nothing of a reply that leaves them \
+out, nor of a quote. A `status` notification comes only from an account \
+followed with `notify`, and no policy filters it."""
+eunha = """
+Sends the local accounts a post mentions a `status` notification of each \
+direct reply to it and each quote of it, unless the reply or quote mentions \
+them itself. The recipient's blocks, mutes, muted conversations and \
+notification policy apply. A push goes to a subscription with alerts for \
+either `status` or `mention`, titled with what happened."""
+why = """
+A post that names someone is a conversation they are part of, and what is \
+said back to it is meant for them as well. `status` is a type every client \
+draws, and one Mastodon can read should the database go back to it, where a \
+type of Eunha's own would be neither."""
+evidence = "tests/integration/c2s/notifications.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

@@ -1240,6 +1240,10 @@ pub async fn distribute(state: &crate::state::AppState, status_id: i64, update: 
     if !pushed.notify.is_empty() {
         notify_followers(state, status_id, &pushed.notify).await;
     }
+    // After the bell, so that one who has it on is told once.
+    if !update {
+        crate::mentioned_posts::notify(state, status_id).await;
+    }
     crate::streaming::fan_out::distribute(state, status_id, update, &pushed).await;
     // `deliver_to_conversation!`: a direct message, not an edit, into its
     // author's conversations, whoever the author is.

@@ -14,6 +14,7 @@ use p256::{
     pkcs8::{EncodePrivateKey, LineEnding},
 };
 
+use crate::mentioned_posts::About;
 use crate::state::AppState;
 
 // ── VAPID key generation ───────────────────────────────────────────────────
@@ -354,7 +355,10 @@ async fn render(
         notification_id: notification.id,
         notification_type: notification.notification_type.clone(),
         icon: crate::api::mastodon::convert::account_avatar_static_url(&state.urls, &from),
-        title: push_title(&locale, &notification.notification_type, &name),
+        title: match about_mentioned_post(state, notification).await? {
+            Some(about) => mentioned_post_push_title(&locale, about, &name),
+            None => push_title(&locale, &notification.notification_type, &name),
+        },
         body: push_body(&source),
     }))
 }
@@ -406,12 +410,17 @@ async fn pushable(
         // `none`, and any policy Mastodon does not know.
         Some(_) => false,
     };
-    Ok(policy_allows
-        && data
-            .and_then(|d| d.get("alerts"))
-            .and_then(|a| a.get(&notification.notification_type))
+    let alerted = |notification_type: &str| {
+        data.and_then(|d| d.get("alerts"))
+            .and_then(|a| a.get(notification_type))
             .and_then(cast_boolean)
-            .unwrap_or(false))
+            .unwrap_or(false)
+    };
+    Ok(policy_allows
+        && (alerted(&notification.notification_type)
+            // A reply to or quote of a post that mentions them goes with
+            // their mentions too.
+            || (alerted("mention") && about_mentioned_post(state, notification).await?.is_some())))
 }
 
 /// `Account#following?`.
@@ -936,6 +945,7 @@ pub async fn create_and_push_with(
         status_id,
         None,
         silenced,
+        false,
     ))
     .await;
 }
@@ -960,8 +970,57 @@ pub async fn notify_collection(
         None,
         Some(activity),
         false,
+        false,
     ))
     .await;
+}
+
+/// A `status` notification of `status_id`, which replies to or quotes a post
+/// that mentions the recipient ([`crate::mentioned_posts`]). Unlike the bell's,
+/// it may be from a stranger, so the recipient's policy decides on it.
+pub async fn notify_about_mentioned_post(
+    state: &AppState,
+    recipient_id: i64,
+    from_account_id: i64,
+    status_id: i64,
+) {
+    Box::pin(notify(
+        state,
+        recipient_id,
+        from_account_id,
+        "status",
+        Some(status_id),
+        None,
+        false,
+        true,
+    ))
+    .await;
+}
+
+/// The push title of a `status` notification about a post that replies to or
+/// quotes one mentioning the recipient, which `%{name} just posted` would not
+/// explain.
+fn mentioned_post_push_title(locale: &str, about: About, name: &str) -> String {
+    match (locale, about) {
+        ("ko", About::Reply) => format!("{name} 님이 내가 언급된 게시물에 답글을 남겼습니다"),
+        ("ko", About::Quote) => format!("{name} 님이 내가 언급된 게시물을 인용했습니다"),
+        (_, About::Reply) => format!("{name} replied to a post you're mentioned in"),
+        (_, About::Quote) => format!("{name} quoted a post you're mentioned in"),
+    }
+}
+
+/// [`crate::mentioned_posts::about`] for a notification.
+async fn about_mentioned_post(
+    state: &AppState,
+    notification: &Pushed,
+) -> anyhow::Result<Option<About>> {
+    if notification.notification_type != "status" {
+        return Ok(None);
+    }
+    Ok(
+        crate::mentioned_posts::about(&state.db, notification.account_id, notification.activity_id)
+            .await?,
+    )
 }
 
 /// A collection notification's push title. Mastodon's
@@ -1003,6 +1062,7 @@ async fn notify(
     status_id: Option<i64>,
     activity: Option<(&'static str, i64)>,
     silenced: bool,
+    about_mentioned_post: bool,
 ) {
     let db = state.db.clone();
 
@@ -1214,6 +1274,8 @@ async fn notify(
         notification_type,
         status_id,
         silenced,
+        about_mentioned_post
+            || crate::moderation::notification_policy::filterable(notification_type),
     )
     .await
     {
