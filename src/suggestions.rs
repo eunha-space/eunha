@@ -13,7 +13,8 @@
 //! named) suggest only local accounts (divergences.toml,
 //! `local-suggestions-only`). Those sources also leave out accounts with
 //! nothing to read, posts addressed to someone aside
-//! (`empty-accounts-not-suggested`).
+//! (`empty-accounts-not-suggested`). The most interacted-with accounts are
+//! those the most people interacted with (`interactions-counted-by-person`).
 //!
 //! Mastodon: app/models/account_suggestions.rb, app/models/account_suggestions/
 //! Mastodon: app/workers/scheduler/follow_recommendations_scheduler.rb
@@ -445,8 +446,10 @@ pub async fn refresh_account_summaries(state: &AppState) -> anyhow::Result<()> {
 }
 
 /// `FollowRecommendation.refresh`: the accounts most followed by recently
-/// active users, and those whose posts drew the most interactions this month,
-/// leaving out sensitive and suppressed ones.
+/// active users, and those whose posts this month the most people boosted or
+/// favourited, leaving out sensitive and suppressed ones. Mastodon adds up the
+/// boosts and favourites instead, whoever they are from
+/// (`interactions-counted-by-person`).
 pub async fn refresh_follow_recommendations(state: &AppState) -> anyhow::Result<()> {
     let mut tx = state.db.begin().await?;
     sqlx::query!("UPDATE global_follow_recommendations SET stale = true")
@@ -470,18 +473,28 @@ pub async fn refresh_follow_recommendations(state: &AppState) -> anyhow::Result<
              HAVING count(follows.id) >= 5
              UNION ALL
              SELECT account_summaries.account_id AS account_id,
-                    sum(status_stats.reblogs_count + status_stats.favourites_count)
-                      / (1.0 + sum(status_stats.reblogs_count + status_stats.favourites_count)) AS rank,
+                    count(DISTINCT interactions.by_account_id)
+                      / (1.0 + count(DISTINCT interactions.by_account_id)) AS rank,
                     'most_interactions' AS reason
-             FROM status_stats
-             INNER JOIN statuses ON statuses.id = status_stats.status_id
-             INNER JOIN account_summaries ON account_summaries.account_id = statuses.account_id
-             WHERE statuses.id >= ((date_part('epoch', now() - interval '30 days') * 1000)::bigint << 16)
+             FROM (
+               SELECT statuses.account_id, favourites.account_id AS by_account_id
+               FROM favourites
+               INNER JOIN statuses ON statuses.id = favourites.status_id
+               WHERE statuses.id >= ((date_part('epoch', now() - interval '30 days') * 1000)::bigint << 16)
+               UNION ALL
+               SELECT statuses.account_id, reblogs.account_id AS by_account_id
+               FROM statuses reblogs
+               INNER JOIN statuses ON statuses.id = reblogs.reblog_of_id
+               WHERE statuses.id >= ((date_part('epoch', now() - interval '30 days') * 1000)::bigint << 16)
+                 AND reblogs.deleted_at IS NULL
+             ) interactions
+             INNER JOIN account_summaries ON account_summaries.account_id = interactions.account_id
+             WHERE interactions.by_account_id <> interactions.account_id
                AND account_summaries.sensitive = 'f'
                AND NOT EXISTS (SELECT 1 FROM follow_recommendation_suppressions
-                               WHERE follow_recommendation_suppressions.account_id = statuses.account_id)
+                               WHERE follow_recommendation_suppressions.account_id = interactions.account_id)
              GROUP BY account_summaries.account_id
-             HAVING sum(status_stats.reblogs_count + status_stats.favourites_count) >= 5
+             HAVING count(DISTINCT interactions.by_account_id) >= 5
            ) t0
            GROUP BY account_id
            ORDER BY rank DESC

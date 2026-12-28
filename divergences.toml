@@ -4037,6 +4037,26 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "interactions-counted-by-person"
+kind = "behaviour"
+summary = "Recommends the accounts the most people interact with, not those with the most interactions"
+mastodon = """
+Recommends an account to everyone as `most_interactions` once its posts of the \
+last 30 days have five boosts and favourites between them, and ranks it by how \
+many they have, whoever they are from."""
+eunha = """
+Counts the people who boosted or favourited those posts, each once and the \
+author not at all: five of them make the recommendation, and how many there are \
+ranks it."""
+why = """
+A small server hears of few boosts, so one person who boosts someone's every \
+post was enough to recommend that account to everyone, though nobody else had \
+shown any interest in it."""
+evidence = "tests/integration/c2s/server_admin/follow_recommendations.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "suppressed-from-every-source"
 kind = "behaviour"
 summary = "Suppressing an account keeps it out of every automatic follow suggestion"

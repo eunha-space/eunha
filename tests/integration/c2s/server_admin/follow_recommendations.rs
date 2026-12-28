@@ -516,3 +516,57 @@ async fn test_remote_accounts_that_only_mention_not_suggested() {
     post("<p>hello, everyone</p>", false).await;
     assert!(find(&suggested(&ctx).await, &account_id).is_some());
 }
+
+/// An account is recommended for its interactions once five people boosted or
+/// favourited its posts, however often each did, and its own boosts do not
+/// count (`interactions-counted-by-person`).
+#[tokio::test]
+async fn test_interactions_counted_by_person() {
+    let ctx = TestContext::new("srv-follow-recs-people").await;
+    let (carol, carol_token) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
+    discoverable(&ctx, carol).await;
+    let mut posts = vec![];
+    for n in 0..6 {
+        let post = ctx
+            .api
+            .post_status(&carol_token, &format!("post {n}"), "public")
+            .await;
+        posts.push(post["id"].as_str().unwrap().to_owned());
+    }
+    let act = async |token: &str, post: &str, action: &str| {
+        let path = format!("/api/v1/statuses/{post}/{action}");
+        json_ok(ctx.api.post_json(&path, Some(token), &json!({})).await).await
+    };
+    let reasons = || async {
+        eunha::suggestions::refresh(&ctx.state).await.unwrap();
+        sqlx::query_as::<_, (f64, Vec<String>)>(
+            "SELECT rank::float8, reason FROM global_follow_recommendations WHERE account_id = $1",
+        )
+        .bind(carol)
+        .fetch_optional(&ctx.db)
+        .await
+        .unwrap()
+    };
+
+    // One person boosts and favourites everything, and carol boosts herself.
+    let crowd = crate::helpers::crowd(&ctx, 5).await;
+    for post in &posts {
+        act(&crowd[0].1, post, "reblog").await;
+        act(&crowd[0].1, post, "favourite").await;
+    }
+    act(&carol_token, &posts[0], "reblog").await;
+    assert_eq!(reasons().await, None);
+
+    // With three more, by a boost or a favourite, there are four.
+    act(&crowd[1].1, &posts[0], "reblog").await;
+    act(&crowd[2].1, &posts[1], "favourite").await;
+    act(&crowd[3].1, &posts[2], "favourite").await;
+    assert_eq!(reasons().await, None);
+
+    // The fifth makes the recommendation, ranked by the five of them.
+    act(&crowd[4].1, &posts[3], "reblog").await;
+    let (rank, reason) = reasons().await.expect("carol is recommended");
+    assert_eq!(reason, ["most_interactions"]);
+    assert!((rank - 5.0 / 6.0).abs() < 1e-9, "{rank}");
+}

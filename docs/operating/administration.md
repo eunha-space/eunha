@@ -1108,9 +1108,11 @@ refreshes the recommendations as Mastodon's
 `FollowRecommendationsScheduler` does: it records the language and
 sensitivity each discoverable, unlocked account mostly posts with
 (`account_summaries`), then recommends the accounts at least five recently
-active local users follow, and those whose posts drew at least five boosts
-and favourites this month (`global_follow_recommendations`), leaving out
-sensitive ones.
+active local users follow, and those whose posts of the last 30 days at least
+five people boosted or favourited (`global_follow_recommendations`), leaving
+out sensitive ones. Each person counts once, however many of the posts they
+boosted, and the author not at all, where Mastodon adds up the boosts and
+favourites (`interactions-counted-by-person`).
 
 A role with `manage_taxonomies` can also name an account from its profile:
 **Recommend to everyone** in the **⋯** menu adds it to
