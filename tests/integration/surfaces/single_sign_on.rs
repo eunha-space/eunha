@@ -1086,3 +1086,91 @@ async fn test_adding_an_account_asks_the_provider_to_choose() {
         .query_pairs()
         .any(|(key, value)| key == "prompt" && value == "select_account"));
 }
+
+/// An application's authorization page, for the browser with `session`.
+async fn authorization(
+    ctx: &TestContext,
+    session: &str,
+    redirect_uri: &str,
+    extra: &str,
+) -> reqwest::Response {
+    let app: serde_json::Value = ctx
+        .api
+        .post_json(
+            "/api/v1/apps",
+            None,
+            &serde_json::json!({
+                "client_name": "app",
+                "redirect_uris": redirect_uri,
+                "scopes": "read:notifications push",
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    ctx.api
+        .http
+        .get(ctx.api.url(&format!(
+            "/oauth/authorize?client_id={}&redirect_uri={}&response_type=code&scope=read:notifications%20push{extra}",
+            app["client_id"].as_str().unwrap(),
+            urlencoding::encode(redirect_uri),
+        )))
+        .header("host", &ctx.api.host)
+        .header("cookie", session)
+        .send()
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn test_the_only_provider_is_authorized_at_once() {
+    let provider = spawn_provider().await;
+    let claims = serde_json::json!({
+        "sub": "member-at-provider",
+        "preferred_username": "member",
+        "email": "member@example.com",
+        "email_verified": true,
+    });
+    let session_of = |response: &reqwest::Response| {
+        response
+            .headers()
+            .get_all("set-cookie")
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .find(|v| v.starts_with("account_session="))
+            .map(|v| v.split(';').next().unwrap().to_owned())
+            .expect("a session")
+    };
+    let its_own = format!("{}/callback", provider.issuer);
+
+    let only = context("oidc-own-app", &provider, true).await;
+    let member = session_of(&sign_in(&only, &provider, claims.clone()).await);
+    let answered = authorization(&only, &member, &its_own, "").await;
+    assert_eq!(answered.status(), StatusCode::FOUND);
+    let location = answered.headers()["location"].to_str().unwrap();
+    assert!(
+        location.starts_with(&format!("{its_own}?code=")),
+        "{location}"
+    );
+    // Anyone else's application is asked about, and one that asks to be.
+    for elsewhere in ["https://client.example/cb", "urn:ietf:wg:oauth:2.0:oob"] {
+        let asked = authorization(&only, &member, elsewhere, "").await;
+        assert_eq!(asked.status(), StatusCode::OK, "{elsewhere}");
+    }
+    let forced = authorization(&only, &member, &its_own, "&force_login=true").await;
+    assert_ne!(
+        forced
+            .headers()
+            .get("location")
+            .and_then(|v| v.to_str().ok())
+            .map(|to| to.starts_with(&its_own)),
+        Some(true)
+    );
+
+    // Beside other ways in, the provider is one application of many.
+    let beside = context("oidc-own-app-beside", &provider, false).await;
+    let member = session_of(&sign_in(&beside, &provider, claims).await);
+    let asked = authorization(&beside, &member, &its_own, "").await;
+    assert_eq!(asked.status(), StatusCode::OK);
+}

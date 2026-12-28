@@ -1284,7 +1284,8 @@ async fn authorize_signed_in(
         || created_through_app
         || (!params.extras.force_login()
             && app.confidential
-            && matching_token(state, app.id, user_id, scope).await);
+            && (matching_token(state, app.id, user_id, scope).await
+                || is_sign_on_provider(state, &params.redirect_uri, user_id).await));
     if answer_at_once {
         // `after_successful_authorization`: the token exchange, which the
         // grant has to be used in, is what records the application.
@@ -1363,6 +1364,33 @@ async fn record_creating_application(state: &AppState, user_id: i64, app_id: i64
     {
         tracing::warn!(%error, "could not record the application a user signed up with");
     }
+}
+
+/// Whether the code goes to the single sign-on provider that is the only way
+/// in here, for someone it signs in: it can sign in as them as it is, so
+/// asking them guards nothing (`oauth-sign-on-provider-is-not-asked-about` in
+/// divergences.toml).
+async fn is_sign_on_provider(state: &AppState, redirect_uri: &str, user_id: i64) -> bool {
+    let oidc = &state.instance.oidc;
+    if !oidc.only() {
+        return false;
+    }
+    let (Ok(issuer), Ok(redirect)) = (url::Url::parse(&oidc.issuer), url::Url::parse(redirect_uri))
+    else {
+        return false;
+    };
+    // An opaque origin (`urn:`) equals none, itself included.
+    if issuer.origin() != redirect.origin() {
+        return false;
+    }
+    sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND provider = $2)",
+    )
+    .bind(user_id)
+    .bind(crate::api::account::oidc::PROVIDER)
+    .fetch_one(&state.db)
+    .await
+    .unwrap_or(false)
 }
 
 /// `AccessTokenMixin.matching_token_for`: an unrevoked token the user holds

@@ -201,8 +201,9 @@ Mastodon's choice: the client's name, the permissions it asks for grouped as
 Mastodon groups them, and **Authorize** and **Deny**, with who is signed in and
 a logout that comes back to the page. The page answers at once, without asking,
 for the instance's own app (`superapp`), and for a confidential client the user
-already holds an unrevoked token of with the same scopes, unless the request
-says `force_login=true`.
+already holds an unrevoked token of with the same scopes, or that belongs to
+the instance's only [single sign-on](./single-sign-on.md) provider, unless the
+request says `force_login=true`.
 
 Eunha's web app signs in with the instance's own app, so a new member is not
 asked to authorize the site they just joined. `GET /api/eunha/v1/web_app`

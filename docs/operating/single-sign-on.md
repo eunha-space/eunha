@@ -87,6 +87,12 @@ while the provider is down: `/account/login?password=1` shows the password
 form, and skips `one_click`. A staff account made through the provider has
 no password; give it one with **Forgot password** while the provider is up.
 
+With `only`, the provider's own applications are not asked about either: the
+authorization page answers at once for a confidential application whose
+redirect URI is on the issuer's origin, for an account linked to the provider,
+which could sign in as it anyway (`oauth-sign-on-provider-is-not-asked-about`
+in `divergences.toml`).
+
 An account signed in this way skips the second factor, as on Mastodon, and
 its sign-in is recorded as `omniauth` from `openid_connect` among its
 sessions.

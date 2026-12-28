@@ -3568,6 +3568,26 @@ since = "5.0.0"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "oauth-sign-on-provider-is-not-asked-about"
+kind = "behaviour"
+summary = "The authorization page answers at once for the only single sign-on provider"
+mastodon = """
+`Oauth::AuthorizationsController` asks the person to authorize any \
+application that is not a superapp the first time, or when its scopes \
+change."""
+eunha = """
+With `only`, a confidential application whose redirect URI is on the \
+issuer's own origin is answered at once for a user who has an identity at \
+the provider, unless the request says `force_login`."""
+why = """
+The provider signs that person in, so it can act as them already, and the \
+question guards nothing: a member of Naru (naru.pub) who asks for their \
+notifications in its app was asked again here."""
+evidence = "tests/integration/surfaces/single_sign_on.rs"
+since = "5.0.0"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "oidc-link-started-signed-in"
 kind = "behaviour"
 summary = "Single sign-on links a signed-in account only when the sign-in started signed in to it, and the account has no identity at the provider"
