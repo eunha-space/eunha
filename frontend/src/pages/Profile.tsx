@@ -754,22 +754,14 @@ function ProfilePage() {
         })
         .catch(() => {})
     }
-    if (known) askRelationship(known.id)
-    lookupAccount(handle, token ?? undefined)
-      .then((acc) => {
-        if (cancelled) return
-        knowAccount(acc)
-        setAccount(acc)
-        if (acc.id !== known?.id) askRelationship(acc.id)
-      })
-      .catch((e) => {
-        if (cancelled) return
-        if (e instanceof MastoHttpError && e.statusCode === 404) setAccount(null)
-        setError(errorMessage(e))
-      })
-    if (token) {
+    // Only one's own profile needs more of one's account than its id.
+    let asked = false
+    const askMe = () => {
+      if (!token || asked) return
+      asked = true
       getCurrentAccount(token)
         .then((me) => {
+          if (cancelled) return
           setSelfId(me.id)
           setFollowRequests(me.source?.followRequestsCount ?? 0)
           takeSource(me)
@@ -777,6 +769,22 @@ function ProfilePage() {
         })
         .catch(() => {})
     }
+    const meId = getMeId()
+    if (!meId || known?.id === meId) askMe()
+    if (known) askRelationship(known.id)
+    lookupAccount(handle, token ?? undefined)
+      .then((acc) => {
+        if (cancelled) return
+        knowAccount(acc)
+        setAccount(acc)
+        if (acc.id !== known?.id) askRelationship(acc.id)
+        if (acc.id === meId) askMe()
+      })
+      .catch((e) => {
+        if (cancelled) return
+        if (e instanceof MastoHttpError && e.statusCode === 404) setAccount(null)
+        setError(errorMessage(e))
+      })
     return () => {
       cancelled = true
     }

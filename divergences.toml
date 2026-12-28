@@ -3935,7 +3935,8 @@ asked for by a signed-in member and not with `pinned`, queues the same \
 `Eunha::BackfillOutboxWorker` a first follow does, unless one for the account \
 ended within the hour. While it runs the answer carries a \
 `Mastodon-Async-Refresh` header that counts the posts stored, and the web \
-client adds them to the profile as they come. A page with nothing from as far \
+client adds them to the profile as they come, asking after them only while the \
+tab is on screen. A page with nothing from as far \
 down as the outbox was read has it read on, at most 30 times an hour for an \
 account, and `Eunha-Posts-Complete-To` names the id below which posts may be \
 missing. `backfill_posts = 0` turns it off."""

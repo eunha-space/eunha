@@ -534,6 +534,50 @@ for (const busy of [false, true]) test(`a remote profile takes in its latest pos
   expect(olderPolls).toBeGreaterThan(0)
 })
 
+// Profiles opened in tabs of their own, each asking after its account's posts
+// every few seconds, used up the token's requests between them.
+test('a tab out of sight does not ask after the posts being read', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+    let state = 'hidden'
+    Object.defineProperty(document, 'visibilityState', { get: () => state })
+    Object.defineProperty(document, 'hidden', { get: () => state === 'hidden' })
+    Object.assign(window, {
+      look: () => {
+        state = 'visible'
+        document.dispatchEvent(new Event('visibilitychange'))
+      },
+    })
+  })
+  const remote = { ...account, id: '3', acct: 'carol@remote.example', username: 'carol', display_name: 'Carol' }
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: remote }))
+  await page.route('**/api/v1/accounts/3/**', (route) => route.fulfill({ json: [] }))
+  let polls = 0
+  await page.route('**/api/v1/accounts/3/statuses**', (route) =>
+    route.fulfill({
+      json: [],
+      headers: polls === 0 && !route.request().url().includes('pinned')
+        ? { 'Mastodon-Async-Refresh': 'id="abc", retry=1, result_count=0' }
+        : {},
+    }),
+  )
+  await page.route('**/api/v1_alpha/async_refreshes/abc', (route) => {
+    polls += 1
+    return route.fulfill({ json: { async_refresh: { id: 'abc', status: 'finished', result_count: 0 } } })
+  })
+
+  await page.goto('/@carol@remote.example')
+  const fetching = page.getByRole('status').filter({ hasText: 'Fetching recent posts from remote.example' })
+  await expect(fetching).toBeVisible()
+  await page.waitForTimeout(2500)
+  expect(polls).toBe(0)
+
+  await page.evaluate(() => (window as unknown as { look: () => void }).look())
+  await expect(fetching).toBeHidden()
+  expect(polls).toBe(1)
+})
+
 // What another server has not sent is not known to be missing, so the end of
 // each list of a remote account's says it may be, and where the rest is.
 test('the lists of a remote account say more may be on its server', async ({ page }) => {
