@@ -90,7 +90,7 @@ import { PreviewCard } from '@/components/preview-card.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { useInteractionDialog, type InteractionIntent } from '@/components/interaction-dialog.tsx'
 import { DeletePostDialog } from '@/components/delete-post-dialog.tsx'
-import { KickAccountDialog } from '@/components/kick-account-dialog.tsx'
+import { SuspendAccountDialog } from '@/components/suspend-account-dialog.tsx'
 import { LimitAccountDialog } from '@/components/limit-account-dialog.tsx'
 import { ModeratePostDialog } from '@/components/moderate-post-dialog.tsx'
 import { discardChanges, useConfirm } from '@/components/confirm.tsx'
@@ -99,7 +99,7 @@ import { tapFeedback } from '@/lib/haptics.ts'
 import { hasWords, stripQuoteFallback } from '@/lib/content.ts'
 import { actedOn, currentPost } from '@/lib/acted.ts'
 import { markDeleted, useIsDeleted } from '@/lib/deleted-posts.ts'
-import { useIsAccountHidden, useIsAccountKicked } from '@/lib/hidden-accounts.ts'
+import { useIsAccountHidden, useIsAccountSuspended } from '@/lib/hidden-accounts.ts'
 import { useKeptState } from '@/lib/kept-state.ts'
 import { knowPost } from '@/lib/known.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
@@ -505,7 +505,7 @@ export function StatusCard({
   const avatar = useAnimatedImage(status.account.avatar, status.account.avatarStatic)
   const deleted = useIsDeleted(status.id)
   const authorHidden = useIsAccountHidden(status.account.id, boostedBy?.id)
-  const authorKicked = useIsAccountKicked(status.account.id, boostedBy?.id)
+  const authorSuspended = useIsAccountSuspended(status.account.id, boostedBy?.id)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const goBack = useGoBack('/')
   const [editing, setEditing] = useState(false)
@@ -519,7 +519,7 @@ export function StatusCard({
   const [confirmingBlock, setConfirmingBlock] = useState(false)
   const [blocking, setBlocking] = useState(false)
   const [limiting, setLimiting] = useState(false)
-  const [kicking, setKicking] = useState(false)
+  const [suspending, setSuspending] = useState(false)
   const [moderating, setModerating] = useState<ModerationActionType>()
   const [boostOpen, setBoostOpen] = useState(false)
   const [showFiltered, setShowFiltered] = useKeptState(`filtered:${status.id}`, false)
@@ -546,8 +546,8 @@ export function StatusCard({
   const managesUsers = canReport && can(getMeAccount()?.permissions ?? 0, 'manage_users')
   // Muting its author for the whole server.
   const canLimit = managesUsers && !(status.account as { limited?: boolean | null }).limited
-  // Kicking its author out, who has to be a member of this server.
-  const canKick = managesUsers && !status.account.acct.includes('@')
+  // Suspending its author, who has to be a member of this server.
+  const canSuspend = managesUsers && !status.account.acct.includes('@')
   // The server marks only a post with something to hide.
   const canMarkSensitive = canModerate && !status.sensitive && (status.mediaAttachments.length > 0 || !!status.card)
   const booster = boostedBy ?? status.account
@@ -861,7 +861,7 @@ export function StatusCard({
     return postRef(el)
   }
 
-  if (deleted || authorKicked) return null
+  if (deleted || authorSuspended) return null
   // Muted or blocked a moment ago: gone from the timelines, not from their own
   // profile or a thread, where the server still answers with them.
   if (authorHidden && (filterContext === 'home' || filterContext === 'public')) return null
@@ -1103,7 +1103,7 @@ export function StatusCard({
                         <Ban /> {t({ id: 'account.block', defaultMessage: 'Block @{name}' }, { name: status.account.acct })}
                       </DropdownMenuItem>
                     )}
-                    {(canModerate || canLimit || canKick) && (
+                    {(canModerate || canLimit || canSuspend) && (
                       <>
                         <DropdownMenuSeparator />
                         <DropdownMenuGroup>
@@ -1123,9 +1123,9 @@ export function StatusCard({
                               <Trash2 /> {t({ id: 'eunha.moderate_post.delete', defaultMessage: 'Delete as moderator' })}
                             </DropdownMenuItem>
                           )}
-                          {canKick && (
-                            <DropdownMenuItem variant="destructive" onClick={() => setKicking(true)}>
-                              <UserX /> {t({ id: 'eunha.kick_account.menu', defaultMessage: 'Kick out of this server' })}
+                          {canSuspend && (
+                            <DropdownMenuItem variant="destructive" onClick={() => setSuspending(true)}>
+                              <UserX /> {t({ id: 'eunha.profile.suspend', defaultMessage: 'Suspend…' })}
                             </DropdownMenuItem>
                           )}
                         </DropdownMenuGroup>
@@ -1420,11 +1420,11 @@ export function StatusCard({
         />
       )}
       {limiting && <LimitAccountDialog account={status.account} token={token} onClose={() => setLimiting(false)} />}
-      {kicking && (
-        <KickAccountDialog
+      {suspending && (
+        <SuspendAccountDialog
           account={status.account}
           token={token}
-          onClose={() => setKicking(false)}
+          onClose={() => setSuspending(false)}
           onDone={() => {
             if (inViewer) onDeleted?.()
             else if (detailed) goBack()

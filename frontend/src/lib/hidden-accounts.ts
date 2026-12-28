@@ -36,12 +36,12 @@ export const setAccountHidden = hidden.set
 /** Whether any of these accounts was muted or blocked here. */
 export const useIsAccountHidden = hidden.useHasAny
 
-// The accounts kicked out from here since the page was loaded, whose posts the
+// The accounts suspended from here since the page was loaded, whose posts the
 // server no longer answers with anywhere, a thread or a profile included.
-const kicked = accountSet()
+const suspended = accountSet()
 
-/** Notes whether an account was kicked out of the server. */
-export const setAccountKicked = kicked.set
+/** Notes whether an account was suspended. */
+export const setAccountSuspended = suspended.set
 
-/** Whether any of these accounts was kicked out here. */
-export const useIsAccountKicked = kicked.useHasAny
+/** Whether any of these accounts was suspended here. */
+export const useIsAccountSuspended = suspended.useHasAny

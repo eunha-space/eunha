@@ -16,14 +16,14 @@ import {
 import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { t } from '@/i18n.tsx'
-import { setAccountKicked } from '@/lib/hidden-accounts.ts'
+import { setAccountSuspended } from '@/lib/hidden-accounts.ts'
 import { errorMessage } from '@/lib/utils.ts'
 
 /**
- * Asks before a moderator kicks a member out of the server, and does it:
- * Mastodon's *suspend*, from a post of the member's. Needs `manage_users`.
+ * Asks before a moderator suspends a member of the server, and does it, from
+ * a post of the member's. Needs `manage_users`.
  */
-export function KickAccountDialog({
+export function SuspendAccountDialog({
   account,
   token,
   onClose,
@@ -45,8 +45,8 @@ export function KickAccountDialog({
       toast.error(errorMessage(e))
       return
     }
-    setAccountKicked(id, false)
-    toast.success(t({ id: 'eunha.kick_account.undone', defaultMessage: '@{acct} is back on this server.' }, { acct }))
+    setAccountSuspended(id, false)
+    toast.success(t({ id: 'eunha.suspend_account.undone', defaultMessage: '@{acct} is no longer suspended.' }, { acct }))
   }
   const run = async () => {
     setBusy(true)
@@ -58,8 +58,8 @@ export function KickAccountDialog({
       return
     }
     onClose()
-    setAccountKicked(id, true)
-    toast.success(t({ id: 'eunha.kick_account.done', defaultMessage: 'Kicked @{acct} out of this server.' }, { acct }), {
+    setAccountSuspended(id, true)
+    toast.success(t({ id: 'eunha.suspend_account.done', defaultMessage: 'Suspended @{acct}.' }, { acct }), {
       action: {
         label: t({ id: 'eunha.status_card.undo', defaultMessage: 'Undo' }),
         onClick: () => void undo(),
@@ -72,10 +72,10 @@ export function KickAccountDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">
-            {t({ id: 'eunha.kick_account.title', defaultMessage: 'Kick @{acct} out of this server?' }, { acct })}
+            {t({ id: 'eunha.suspend_account.title', defaultMessage: 'Suspend @{acct}?' }, { acct })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {t({ id: 'eunha.kick_account.description', defaultMessage: 'This suspends the account: they can no longer use it, and their profile and posts are hidden from everyone. A strike is recorded, and open reports against it are closed. You can undo it for 30 days; after that, everything they posted is deleted.' })}
+            {t({ id: 'eunha.suspend_account.description', defaultMessage: 'They can no longer use their account, and their profile and posts are hidden from everyone. A strike is recorded, and open reports against it are closed. You can undo it for 30 days; after that, everything they posted is deleted.' })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <Label className="text-sm font-normal">
@@ -85,7 +85,7 @@ export function KickAccountDialog({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>{t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" disabled={busy} onClick={() => void run()}>
-            {t({ id: 'eunha.kick_account.confirm', defaultMessage: 'Kick out' })}
+            {t({ id: 'mastodon.admin.accounts.perform_full_suspension', defaultMessage: 'Suspend' })}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
