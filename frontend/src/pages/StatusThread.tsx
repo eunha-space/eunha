@@ -558,8 +558,8 @@ function Thread({ id }: { id: string }) {
           {status && token && <ReplyBox key={status.id} status={status} token={token} onPosted={load} />}
           {/* Replies come in runs: a reply to the post just above it joins
               that post's run, with a line between them and no rule. */}
-          {replyRuns(context?.descendants ?? []).map((run) => (
-            <div key={run[0].id}>
+          {replyRuns(context?.descendants ?? []).map((run, n) => (
+            <div key={run[0].id} data-replies={n === 0 || undefined}>
               {run.map((s, i) => render(s, false, i < run.length - 1))}
             </div>
           ))}

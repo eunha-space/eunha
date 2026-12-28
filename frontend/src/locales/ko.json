@@ -1642,6 +1642,7 @@
   "eunha.status_card.follow_hashtags": "해시태그 팔로우",
   "eunha.status_card.pin_to_profile": "프로필에 고정",
   "eunha.status_card.pinned_to_your_profile": "프로필에 고정했습니다.",
+  "eunha.status_card.replies_count": "{count, plural, other {답글 {counter}개}}",
   "eunha.status_card.report_post": "게시물 신고",
   "eunha.status_card.show_edit_history": "수정 내역 보기",
   "eunha.status_card.translate_post": "게시물 번역하기",

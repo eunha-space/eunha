@@ -60,12 +60,32 @@ for (const width of [1280, 390, 320]) {
 
 // The button's background shows on hover, and would run under the number.
 test('the count beside a button is not covered by it', async ({ page }) => {
-  await open(page, '/', { reblogs_count: 21, favourites_count: 5 })
-  for (const [button, count] of [['Repost or quote', '21 reposts'], ['Like', '5 likes']]) {
+  await open(page, '/', { replies_count: 3, reblogs_count: 21, favourites_count: 5 })
+  for (const [button, count] of [['Reply', '3 replies'], ['Repost or quote', '21 reposts'], ['Like', '5 likes']]) {
     const at = (await page.getByRole('button', { name: button, exact: true }).boundingBox())!
     const number = (await page.getByRole('link', { name: count }).boundingBox())!
     expect(at.x + at.width).toBeLessThanOrEqual(number.x + 0.5)
   }
+})
+
+test('the reply count leads to the replies, and writes none', async ({ page }) => {
+  await open(page, '/', { replies_count: 2 })
+  // Enough of a post that its replies start off screen.
+  const long = { ...post({ replies_count: 2 }), content: '<p>A line</p>'.repeat(80) }
+  const reply = { ...post(), id: '11', content: '<p>An answer</p>', in_reply_to_id: '10', in_reply_to_account_id: '2' }
+  await page.route('**/api/v1/statuses/10', (r) => r.fulfill({ json: long }))
+  await page.route('**/api/v1/statuses/10/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [reply] } }))
+  const count = page.getByRole('link', { name: '2 replies' })
+  await count.click()
+  await expect(page).toHaveURL(/\/@bob\/10$/)
+  await expect(page.getByText('A line').first()).toBeVisible()
+  const answer = page.getByText('An answer')
+  await expect(answer).toBeAttached()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(answer).not.toBeInViewport()
+  await count.click()
+  await expect(answer).toBeInViewport()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
 test.describe('with a finger', () => {

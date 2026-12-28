@@ -337,17 +337,21 @@ function ActionButton({
   label: string
   // A tooltip saying more than the label, where there is more to say.
   title?: string
-  // Where the count leads: the accounts behind it. With one, the count is a
-  // link of its own beside the button instead of part of it, and a finger held
-  // on the button opens them too, as the count is small to touch.
-  list?: { to: string; label: string }
+  // Where the count leads: the accounts or replies behind it. With one, the
+  // count is a link of its own beside the button instead of part of it, and a
+  // finger held on the button opens them too, as the count is small to touch.
+  // `show` shows them where they are on the page already.
+  list?: { to: string; label: string; show?: (from: Element) => void }
   onClick: () => void
 }) {
   const pops = useTurnedOn(active ?? false)
   const openPage = useOpenPage()
-  const longPress = useLongPress(list && (() => openPage(list.to)))
+  const place = useRef<HTMLSpanElement>(null)
+  const longPress = useLongPress(
+    list && (() => (list.show && place.current ? list.show(place.current) : openPage(list.to))),
+  )
   return (
-    <span className={ACTION_PLACE}>
+    <span ref={place} className={ACTION_PLACE}>
       <Button
         variant="ghost"
         size="sm"
@@ -362,7 +366,7 @@ function ActionButton({
         {count && !list ? <RollingCount value={count} className="text-xs" /> : null}
       </Button>
       {count && list ? (
-        <CountLink to={list.to} label={list.label} value={count} className={cn(active && activeClass)} />
+        <CountLink to={list.to} label={list.label} show={list.show} value={count} className={cn(active && activeClass)} />
       ) : null}
     </span>
   )
@@ -387,7 +391,11 @@ const ACTION_PLACE = 'flex items-center'
 // a count.
 const BESIDE_COUNT = 'ml-1 px-1.5'
 
-// A count beside its button, leading to who is behind it. Mastodon puts these
+// Brings the replies under a post into view, where its thread marks them.
+const showReplies = (from: Element) =>
+  from.closest('.timeline-stack')?.querySelector('[data-replies]')?.scrollIntoView({ block: 'start' })
+
+// A count beside its button, leading to who or what is behind it. Mastodon puts these
 // in a line of their own on a post's page ("12 boosts 48 favorites") and the
 // bare numbers on the buttons in feeds; here the number on the button is the
 // link, the same in a feed and on the post's page, so a count is never shown
@@ -395,11 +403,13 @@ const BESIDE_COUNT = 'ml-1 px-1.5'
 function CountLink({
   to,
   label,
+  show,
   value,
   className,
 }: {
   to: string
   label: string
+  show?: (from: Element) => void
   value: number
   className?: string
 }) {
@@ -407,6 +417,12 @@ function CountLink({
     <Link
       to={to}
       aria-label={label}
+      onClick={show && ((event) => {
+        // A new tab or window is still the browser's to open.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        show(event.currentTarget)
+      })}
       className={cn(
         // As tall as the buttons, so the row does not grow the moment a
         // post gets its first count.
@@ -755,6 +771,12 @@ export function StatusCard({
   const threadPath = `/@${status.account.acct}/${status.id}`
   // The accounts behind a count, which the count beside its button opens.
   const counter = (count: number) => count.toLocaleString(currentLocale())
+  const repliesList = {
+    to: threadPath,
+    label: t({ id: 'eunha.status_card.replies_count', defaultMessage: '{count, plural, one {{counter} reply} other {{counter} replies}}' }, { count: status.repliesCount, counter: counter(status.repliesCount) }),
+    // The post's own page, and the image viewer, have them under the post.
+    show: detailed ? showReplies : undefined,
+  }
   const reblogsList = {
     to: `${threadPath}/reblogs`,
     label: t({ id: 'status.reblogs_count', defaultMessage: '{count, plural, one {{counter} repost} other {{counter} reposts}}' }, { count: status.reblogsCount, counter: counter(status.reblogsCount) }),
@@ -1274,6 +1296,7 @@ export function StatusCard({
                 icon={<MessageCircle />}
                 count={counted ? status.repliesCount : undefined}
                 label={t({ id: 'status.reply', defaultMessage: 'Reply' })}
+                list={repliesList}
                 onClick={reply}
               />
               {!token ? (

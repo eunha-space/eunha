@@ -1756,6 +1756,7 @@
   "eunha.status_card.follow_hashtags": "Follow hashtags",
   "eunha.status_card.pin_to_profile": "Pin to profile",
   "eunha.status_card.pinned_to_your_profile": "Pinned to your profile.",
+  "eunha.status_card.replies_count": "{count, plural, one {{counter} reply} other {{counter} replies}}",
   "eunha.status_card.report_post": "Report post",
   "eunha.status_card.show_edit_history": "Show edit history",
   "eunha.status_card.translate_post": "Translate post",

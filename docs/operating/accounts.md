@@ -1015,7 +1015,8 @@ follows them, as Mastodon's web client does:
     notifications, search or under a thread shows no reply, boost or
     favourite counts beside its buttons (Mastodon's `withCounters`). A post's
     own page shows them whatever the setting. A boost or favourite count is
-    a link to who boosted or favourited the post. A post's page shows each
+    a link to who boosted or favourited the post, and a reply count to the
+    post's page, where it brings the replies into view. A post's page shows each
     count once, beside its button. Mastodon's page instead puts the counts
     in a line of their own and leaves its buttons bare.
  -  With `auto_play`, GIFs (`gifv` attachments), avatars, profile headers

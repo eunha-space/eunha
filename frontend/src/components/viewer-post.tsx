@@ -93,8 +93,8 @@ export function ViewerPost({ post }: { post: PostOfMedia }) {
           />
         </div>
       )}
-      {replyRuns(replies).map((run) => (
-        <div key={run[0].id}>
+      {replyRuns(replies).map((run, n) => (
+        <div key={run[0].id} data-replies={n === 0 || undefined}>
           {run.map((s, i) => (
             <StatusCard key={s.id} status={s} token={token} filterContext="thread" threadLine={i < run.length - 1} />
           ))}
