@@ -138,7 +138,11 @@ async fn reconcile_one(state: &AppState, declared: &DeclaredFaspProvider) -> any
     let provider = Provider::find(state, id)
         .await?
         .ok_or_else(|| anyhow::anyhow!("FASP {id} went away"))?;
-    for capability in provider.capabilities(state).await? {
+    let mut capabilities = provider.capabilities(state).await?;
+    // Last: a provider may ask for a backfill as soon as it is on, and what is
+    // in one depends on the others.
+    capabilities.sort_by_key(|capability| capability.name == "data_sharing");
+    for capability in capabilities {
         let enabled = declared
             .capabilities
             .as_ref()

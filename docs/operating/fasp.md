@@ -184,6 +184,12 @@ each next one when the provider posts to
 `…/backfill_requests/:id/continuation`. The last batch marks the request
 fulfilled.
 
+A provider with `post_responses` enabled is told of those accounts' public
+boosts as well, among the statuses, since it says who boosted a post. Mastodon
+leaves boosts out for every provider, and so does Eunha for the others. A
+declared provider has `data_sharing` enabled after its other capabilities, so
+that its first backfill has the boosts in it.
+
 
 Searches and recommendations
 ----------------------------

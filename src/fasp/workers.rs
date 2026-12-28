@@ -425,9 +425,15 @@ pub async fn backfill(state: &AppState, backfill_request_id: i64) -> Result<(), 
         .as_deref()
         .and_then(|c| c.trim().parse::<i64>().ok());
     with_provider(state, &provider, async {
-        let objects = next_objects(state, &row.category, i64::from(row.max_count), cursor).await?;
+        // Only a provider that says what boosts a post has a use for boosts.
+        let boosts = provider
+            .has_enabled(state, "post_responses")
+            .await
+            .map_err(anyhow::Error::from)?;
+        let limit = i64::from(row.max_count);
+        let objects = next_objects(state, &row.category, limit, cursor, boosts).await?;
         let more = match objects.last() {
-            Some((last, _)) => more_objects_available(state, &row.category, *last).await?,
+            Some((last, _)) => more_objects_available(state, &row.category, *last, boosts).await?,
             None => false,
         };
         let body = json!({
@@ -475,10 +481,20 @@ const DISCOVERABLE_ACCOUNTS: &str = r#"
       AND a.id <> -99"#;
 
 /// `Status.indexable`: public statuses, not boosts, by indexable accounts.
-const INDEXABLE_STATUSES: &str = r#"
-    FROM statuses s JOIN accounts a ON a.id = s.account_id
-    WHERE s.deleted_at IS NULL AND s.reblog_of_id IS NULL
-      AND s.visibility = 0 AND a.indexable"#;
+/// With `boosts`, eunha's own, those accounts' public boosts too, as they are
+/// announced when made.
+fn indexable_statuses(boosts: bool) -> String {
+    let kind = if boosts {
+        ""
+    } else {
+        "AND s.reblog_of_id IS NULL"
+    };
+    format!(
+        "FROM statuses s JOIN accounts a ON a.id = s.account_id
+         WHERE s.deleted_at IS NULL {kind}
+           AND s.visibility = 0 AND a.indexable"
+    )
+}
 
 /// `Fasp::BackfillRequest#next_objects` with `#next_uris`: up to `limit` of
 /// the category, newest first, before the cursor.
@@ -487,6 +503,7 @@ async fn next_objects(
     category: &str,
     limit: i64,
     cursor: Option<i64>,
+    boosts: bool,
 ) -> Result<Vec<(i64, String)>, request::Error> {
     match category {
         "account" => {
@@ -512,8 +529,9 @@ async fn next_objects(
         }
         "content" => {
             let sql = format!(
-                "SELECT s.id {INDEXABLE_STATUSES} AND ($1::bigint IS NULL OR s.id < $1)
-                 ORDER BY s.id DESC LIMIT $2"
+                "SELECT s.id {} AND ($1::bigint IS NULL OR s.id < $1)
+                 ORDER BY s.id DESC LIMIT $2",
+                indexable_statuses(boosts)
             );
             let ids: Vec<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
                 .bind(cursor)
@@ -540,10 +558,14 @@ async fn more_objects_available(
     state: &AppState,
     category: &str,
     last: i64,
+    boosts: bool,
 ) -> Result<bool, request::Error> {
     let sql = match category {
         "account" => format!("SELECT EXISTS (SELECT 1 {DISCOVERABLE_ACCOUNTS} AND a.id < $1)"),
-        "content" => format!("SELECT EXISTS (SELECT 1 {INDEXABLE_STATUSES} AND s.id < $1)"),
+        "content" => format!(
+            "SELECT EXISTS (SELECT 1 {} AND s.id < $1)",
+            indexable_statuses(boosts)
+        ),
         _ => return Ok(false),
     };
     Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))

@@ -135,6 +135,18 @@ impl Provider {
         .await
     }
 
+    /// Whether this provider has the capability `name` enabled.
+    pub async fn has_enabled(&self, state: &AppState, name: &str) -> sqlx::Result<bool> {
+        sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM fasp_capabilities
+                             WHERE fasp_provider_id = $1 AND name = $2 AND enabled)",
+        )
+        .bind(self.id)
+        .bind(name)
+        .fetch_one(&state.db)
+        .await
+    }
+
     /// `#fasp_capabilities`.
     pub async fn capabilities(&self, state: &AppState) -> sqlx::Result<Vec<Capability>> {
         sqlx::query_as!(

@@ -955,6 +955,69 @@ async fn test_fasp_backfill() {
     panic!("the backfill request was never fulfilled");
 }
 
+/// A provider is sent the boosts already made only while it has
+/// `post_responses` enabled, and only those their authors let be found.
+#[tokio::test]
+async fn test_fasp_backfill_with_boosts() {
+    let ctx = fasp_ctx("fasp-backfill-boosts").await;
+    let fake = spawn_fake().await;
+    let fasp_id = register_and_confirm(&ctx, &fake).await;
+    sqlx::query("UPDATE accounts SET indexable = true WHERE id = $1")
+        .bind(ctx.alice_id.parse::<i64>().unwrap())
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    let post = ctx
+        .api
+        .post_status(&ctx.alice_token, "post", "public")
+        .await;
+    let boost = async |token: &str, visibility: &str| -> Value {
+        let path = format!("/api/v1/statuses/{}/reblog", post["id"].as_str().unwrap());
+        let response = ctx
+            .api
+            .post_json(&path, Some(token), &json!({"visibility": visibility}))
+            .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        response.json().await.unwrap()
+    };
+    // Bob is not `indexable`.
+    boost(&ctx.bob_token, "public").await;
+    let boosted = boost(&ctx.alice_token, "public").await;
+
+    let backfill = async || -> Value {
+        let response = provider_call(
+            &ctx,
+            &fake,
+            "POST",
+            "/api/fasp/data_sharing/v0/backfill_requests",
+            Some(json!({"category": "content", "maxCount": 1})),
+            &fasp_id,
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::CREATED);
+        let created = assert_signed_by_eunha(&fake, response).await;
+        let id = created["backfillRequest"]["id"].as_i64().unwrap();
+        fake.wait_for_announcement("the batch", |b| {
+            b["source"]["backfillRequest"]["id"] == json!(id.to_string())
+        })
+        .await
+    };
+    let without = backfill().await;
+    assert_eq!(without["objectUris"], json!([post["uri"]]));
+    assert_eq!(without["moreObjectsAvailable"], false);
+
+    ctx.api
+        .put_json(
+            &format!("/api/v1/admin/fasp/providers/{fasp_id}"),
+            Some(&ctx.alice_token),
+            &json!({"capabilities": [{"name": "post_responses", "enabled": true}]}),
+        )
+        .await;
+    let with = backfill().await;
+    assert_eq!(with["objectUris"], json!([boosted["uri"]]));
+    assert_eq!(with["moreObjectsAvailable"], true);
+}
+
 /// Alice's actor URI, as her account says it.
 async fn alice_uri(ctx: &TestContext) -> String {
     let account: Value = ctx
@@ -1533,7 +1596,11 @@ async fn test_fasp_declared_providers() {
         config.instance.fasp.providers = vec![eunha::config::DeclaredFaspProvider {
             base_url: format!("{base}/"),
             name: Some("Discovery".into()),
-            capabilities: Some(vec!["account_search".into(), "data_sharing".into()]),
+            capabilities: Some(vec![
+                "account_search".into(),
+                "data_sharing".into(),
+                "post_responses".into(),
+            ]),
         }];
     })
     .await;
@@ -1555,7 +1622,7 @@ async fn test_fasp_declared_providers() {
     );
     let fasp_id = registration.body["faspId"].as_str().unwrap().to_owned();
 
-    for name in ["account_search", "data_sharing"] {
+    for name in ["account_search", "post_responses", "data_sharing"] {
         let path = format!("/capabilities/{name}/0/activation");
         let activation = fake
             .wait_for(&path, |r| r.method == "POST" && r.path == path)
@@ -1572,6 +1639,17 @@ async fn test_fasp_declared_providers() {
             .iter()
             .any(|r| r.path.starts_with("/capabilities/follow_recommendation")),
         "a capability the configuration does not name stays off"
+    );
+    let activated: Vec<String> = fake
+        .received()
+        .into_iter()
+        .filter(|r| r.path.ends_with("/activation"))
+        .map(|r| r.path)
+        .collect();
+    assert_eq!(
+        activated.last().unwrap(),
+        "/capabilities/data_sharing/0/activation",
+        "a backfill is asked for once what is in it is settled"
     );
 
     let (confirmed, name, base_url): (bool, String, String) =

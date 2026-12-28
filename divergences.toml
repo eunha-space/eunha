@@ -900,8 +900,9 @@ thread also queues `Fasp::PostResponsesWorker` in the walk's batch. It asks \
 `/post_responses/v0/replies` and `/post_responses/v0/reposts` about the opened \
 post, fetches up to 500 replies the server does not know, and lists up to 80 \
 boosters in `reblogged_by` once each boost's own server has shown it, in \
-`eunha.listed_interactions` with the boost's `uri`. Without such a provider \
-nothing changes."""
+`eunha.listed_interactions` with the boost's `uri`. A content backfill for such \
+a provider also has the public boosts by indexable accounts in it, which \
+`Status.indexable` leaves out. Without such a provider nothing changes."""
 why = """
 A server hears only of the replies and boosts sent to it, and most servers list \
 few replies and no boosters, so two servers show the same public thread \
