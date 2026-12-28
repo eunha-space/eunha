@@ -201,7 +201,7 @@ function PeopleChips({ on }: { on: 'suggestions' | 'directory' }) {
     )
   return (
     <nav
-      className="frame-bleed mb-2 flex gap-2 border-b px-3 py-2.5"
+      className="frame-bleed flex gap-2 border-b px-3 py-2.5"
       aria-label={t({ id: 'explore.suggested_follows', defaultMessage: 'People' })}
     >
       <Link to="/explore/suggestions" aria-current={on === 'suggestions' ? 'page' : undefined} className={chip(on === 'suggestions')}>
@@ -288,28 +288,38 @@ function paneAt(pathname: string, token: string | null, directory: boolean): str
   return directory ? DIRECTORY : POSTS
 }
 
+// What a pane holds, off the line of the tabs or the chips above it, which
+// leave no room of their own: posts meet that line, as they carry their own
+// padding, and so are not in one.
+function UnderTabs({ chips, children }: { chips?: ReactNode; children: ReactNode }) {
+  return (
+    <div>
+      {chips}
+      <div className="pt-2">{children}</div>
+    </div>
+  )
+}
+
 function ExplorePane({ pane }: { pane: string }) {
   const token = getToken()
   const directory = directoryHasPeople(!!token)
   if (pane === SUGGESTIONS && token) {
     return (
-      <>
-        {directory && <PeopleChips on="suggestions" />}
+      <UnderTabs chips={directory && <PeopleChips on="suggestions" />}>
         <FollowSuggestions
           token={token}
           empty={
-            <p className="text-muted-foreground text-sm">
+            <EmptyNote>
               {t({ id: 'eunha.explore.nobody_to_follow', defaultMessage: 'There is nobody new to follow here yet.' })}
-            </p>
+            </EmptyNote>
           }
         />
-      </>
+      </UnderTabs>
     )
   }
   if (pane === DIRECTORY) {
     return (
-      <>
-        {token && <PeopleChips on="directory" />}
+      <UnderTabs chips={token && <PeopleChips on="directory" />}>
         <Pane<mastodon.v1.Account>
           open={() => directoryPages(token)}
           deps={['directory', token]}
@@ -318,43 +328,47 @@ function ExplorePane({ pane }: { pane: string }) {
         >
           {(items) => <DirectoryRows accounts={items} token={token} />}
         </Pane>
-      </>
+      </UnderTabs>
     )
   }
   if (pane === TAGS) {
     return (
-      <Pane<mastodon.v1.Tag>
-        open={() => getTrendingTags(token ?? undefined)}
-        deps={[token, 'tags']}
-        empty={t({ id: 'eunha.explore.no_hashtags_are_trending_yet', defaultMessage: 'No hashtags are trending yet.' })}
-        skeleton={<TagsSkeleton />}
-      >
-        {(items) => (
-          <div className="space-y-1">
-            {items.map((t) => (
-              <TagRow key={t.name} tag={t} />
-            ))}
-          </div>
-        )}
-      </Pane>
+      <UnderTabs>
+        <Pane<mastodon.v1.Tag>
+          open={() => getTrendingTags(token ?? undefined)}
+          deps={[token, 'tags']}
+          empty={t({ id: 'eunha.explore.no_hashtags_are_trending_yet', defaultMessage: 'No hashtags are trending yet.' })}
+          skeleton={<TagsSkeleton />}
+        >
+          {(items) => (
+            <div className="space-y-1">
+              {items.map((t) => (
+                <TagRow key={t.name} tag={t} />
+              ))}
+            </div>
+          )}
+        </Pane>
+      </UnderTabs>
     )
   }
   if (pane === LINKS) {
     return (
-      <Pane<mastodon.v1.TrendLink>
-        open={() => getTrendingLinks(token ?? undefined)}
-        deps={[token, 'links']}
-        empty={t({ id: 'eunha.explore.no_links_are_trending_yet', defaultMessage: 'No links are trending yet.' })}
-        skeleton={<RowsSkeleton />}
-      >
-        {(items) => (
-          <div className="space-y-2">
-            {items.map((c) => (
-              <LinkRow key={c.url} card={c} />
-            ))}
-          </div>
-        )}
-      </Pane>
+      <UnderTabs>
+        <Pane<mastodon.v1.TrendLink>
+          open={() => getTrendingLinks(token ?? undefined)}
+          deps={[token, 'links']}
+          empty={t({ id: 'eunha.explore.no_links_are_trending_yet', defaultMessage: 'No links are trending yet.' })}
+          skeleton={<RowsSkeleton />}
+        >
+          {(items) => (
+            <div className="space-y-2">
+              {items.map((c) => (
+                <LinkRow key={c.url} card={c} />
+              ))}
+            </div>
+          )}
+        </Pane>
+      </UnderTabs>
     )
   }
   // Trends need no token — an instance publishes them to anyone — but passing

@@ -142,7 +142,7 @@ export function FollowSuggestions({
 
   // A short list beside something else says nothing while it loads or fails.
   const aside = limit !== undefined && !onShowPosts
-  if (error) return aside ? null : <p className="text-destructive text-sm">{error}</p>
+  if (error) return aside ? null : <p className="text-destructive px-2 text-sm">{error}</p>
   if (items === null) return aside ? null : <AccountListSkeleton />
   const people = items.filter((s) => !changes.get(s.account.id))
   if (!people.length) return empty
