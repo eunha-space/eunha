@@ -5,7 +5,7 @@ import { defineConfig } from "vitepress";
 export default defineConfig({
   base: "/docs/",
   title: "Eunha",
-  description: "Mastodon, reimplemented in Rust",
+  description: "A Mastodon-compatible fediverse server written in Rust",
   lang: "en",
   cleanUrls: true,
   lastUpdated: true,

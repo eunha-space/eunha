@@ -66,7 +66,7 @@ const og = `<style>
 ${symbol}
 <div>
   <h1>Eunha</h1>
-  <p>Mastodon, reimplemented in Rust. <span class="u">100% schema compatible</span>, so it drops in on the database you already have.</p>
+  <p>A Mastodon-compatible fediverse server in Rust. <span class="u">Features of its own</span>, on the Mastodon database you already have.</p>
 </div>`;
 
 const icon = `<style>

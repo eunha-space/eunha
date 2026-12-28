@@ -1,7 +1,8 @@
 Eunha
 =====
 
-Rust re-implementation of Mastodon. Eunha aims for 100% Mastodon database
+Mastodon-compatible fediverse server written in Rust, with features and
+behaviour of its own. Eunha aims for 100% Mastodon database
 schema compatibility, so that it can be a drop-in replacement on top of an
 existing Mastodon database. It tracks the latest Mastodon release; behavioural
 differences are allowed, but each one is either a bug or a recorded decision.

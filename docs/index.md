@@ -1,7 +1,7 @@
 Eunha
 =====
 
-Rust re-implementation of Mastodon, with drop-in database compatibility.
+Mastodon-compatible fediverse server written in Rust, with features of its own.
 
 Eunha aims for 100% Mastodon database schema compatibility, so that Eunha can
 be a drop-in replacement on top of your existing Mastodon database.
@@ -9,8 +9,10 @@ be a drop-in replacement on top of your existing Mastodon database.
 We track the latest Mastodon release, and provide migration path from old Eunha
 database schema to updated Mastodon database schema.
 
-It's not Eunha's goal to completely mimic Mastodon's feature set or its
-implementation detail, and Eunha may contain behavioral differences.
+Eunha is not a copy of Mastodon. It adds features Mastodon doesn't have, such as
+[emoji reactions](./operating/reactions.md) and [drafts](./operating/drafts.md),
+and deliberately behaves differently in places. Those differences are
+[recorded](./mastodon/divergences.md).
 
 
 Running Eunha
