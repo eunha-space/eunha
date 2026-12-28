@@ -3,10 +3,11 @@ import { MoreHorizontal, UserMinus } from 'lucide-react'
 import { NavLink, useLocation, useParams } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
-import { getFollowers, getFollowing, getRelationships, lookupAccount } from '../api.ts'
+import { getFollowers, getFollowing, lookupAccount } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
+import { useListRelationships } from '../hooks/use-list-relationships.ts'
 import { EmptyNote } from '@/components/page-notes.tsx'
 import { Handle } from '@/components/handle.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
@@ -23,7 +24,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
-import { knowAccount, knownAccount, relationships as knownRelationships } from '@/lib/known.ts'
+import { knowAccount, knownAccount } from '@/lib/known.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -87,37 +88,7 @@ export default function AccountList() {
   const hidden =
     !!(account as { hideCollections?: boolean | null } | null)?.hideCollections && account?.id !== getMeId()
 
-  // Each person's relationship to the reader, so each row can be followed
-  // from the list — Follow back, for a follower not followed yet — as on
-  // Mastodon. Asked about a page at a time, as the pages come in.
-  const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>({})
-  const meId = getMeId()
-  const unknownKey = token
-    ? (accounts ?? [])
-        .filter((a) => a.id !== meId && !(a.id in relationships))
-        .map((a) => a.id)
-        .join(',')
-    : ''
-  useEffect(() => {
-    if (!token || !unknownKey) return
-    let cancelled = false
-    getRelationships(unknownKey.split(','), token)
-      .then((rels) => {
-        for (const r of rels) knownRelationships.set(r.id, r)
-        if (cancelled) return
-        setRelationships((all) => ({ ...all, ...Object.fromEntries(rels.map((r) => [r.id, r])) }))
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [unknownKey, token])
-  const setRelationship = (r: mastodon.v1.Relationship) => {
-    knownRelationships.set(r.id, r)
-    setRelationships((all) => ({ ...all, [r.id]: r }))
-  }
-  const relationshipOf = (id: string) =>
-    token && id !== meId ? (relationships[id] ?? knownRelationships.get(id)) : undefined
+  const { relationshipOf, setRelationship } = useListRelationships(accounts, token)
 
   return (
     <div className="page-frame">

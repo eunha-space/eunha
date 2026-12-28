@@ -95,8 +95,8 @@ function pictureAt({ face, x, y }: Origin): HTMLElement | null {
 }
 
 // The pages of the tab bar, with those within them: from one to another
-// nothing slides, as in any app.
-const isTab = (pathname: string) => isPlace(pathname) || /^\/(explore|notifications)\//.test(pathname)
+// nothing slides, as in any app. A group of notifications is opened from one.
+const isTab = (pathname: string) => isPlace(pathname) || /^\/(explore|notifications)\/(?!groups\/)/.test(pathname)
 
 function kindOf(from: Path, to: Path, action: State['historyAction'], ahead: boolean): Kind | null {
   if (action === 'REPLACE' || from.pathname === to.pathname) return null

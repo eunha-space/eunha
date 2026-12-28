@@ -71,6 +71,7 @@ const InviteTree = occasionalPage('InviteTree')
 const Invites = occasionalPage('Invites')
 const Lists = occasionalPage('Lists')
 const NewApplication = occasionalPage('NewApplication')
+const NotificationGroup = occasionalPage('NotificationGroup')
 const NotificationRequests = occasionalPage('NotificationRequests')
 const OnboardingProfile = occasionalPage('OnboardingProfile')
 const PrivacyPolicy = occasionalPage('PrivacyPolicy')
@@ -158,6 +159,7 @@ const routes = [
   { path: '/share', element: <Share /> },
   { path: '/local', element: <Home /> },
   { path: '/public', element: <Home /> },
+  { path: '/notifications/groups/:id', element: <NotificationGroup /> },
   { path: '/notifications/requests', element: <NotificationRequests /> },
   { path: '/notifications', element: <Notifications /> },
   { path: '/notifications/mentions', element: <Notifications /> },

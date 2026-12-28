@@ -5,6 +5,7 @@ import { AccountLink } from '@/components/account-hover-card.tsx'
 import {
   AtSign,
   Bell,
+  ChevronRight,
   Flag,
   Gavel,
   Heart,
@@ -38,6 +39,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { groupNotifications, type NotificationGroup } from '@/lib/notification-groups.ts'
+import { openedNotifications } from '@/lib/known.ts'
 import { cn } from '@/lib/utils.ts'
 import { useTurnedOn } from '@/lib/motion.ts'
 import { DisplayName } from '@/components/emoji.tsx'
@@ -73,7 +75,8 @@ function AccountName({ account }: { account: mastodon.v1.Account }) {
   return (
     <AccountLink
       account={account}
-      className="text-foreground font-medium no-underline hover:underline"
+      // Over the link to the group's page, which its header is stretched with.
+      className="text-foreground relative z-1 font-medium no-underline hover:underline"
     >
       <DisplayName account={account} />
     </AccountLink>
@@ -137,7 +140,7 @@ function Faces({ accounts }: { accounts: mastodon.v1.Account[] }) {
   return (
     <div className="flex flex-wrap gap-1">
       {accounts.slice(0, FACES).map((account) => (
-        <AccountLink key={account.id} account={account} className="rounded-full">
+        <AccountLink key={account.id} account={account} className="relative z-1 rounded-full">
           <Avatar size="sm">
             <AvatarImage src={account.avatarStatic} alt="" />
             <AvatarFallback>
@@ -154,33 +157,41 @@ function Faces({ accounts }: { accounts: mastodon.v1.Account[] }) {
  * The line over a notification: its icon, and who did what. A group shows
  * its people's faces over the words, as X does. `indented` puts the icon
  * over the avatar of the post below and the words over its text.
+ *
+ * All of a group's line but the people in it opens the page that lists them
+ * all (`NotificationGroup`).
  */
-function Header({
-  type,
-  accounts,
-  indented,
-}: {
-  type: string
-  accounts: mastodon.v1.Account[]
-  indented?: boolean
-}) {
+function Header({ group, indented }: { group: NotificationGroup; indented?: boolean }) {
+  const { notification, accounts } = group
+  const { type } = notification
   const grouped = accounts.length > 1
   return (
     <div
       className={cn(
         'text-muted-foreground flex items-start text-sm pointer-coarse:select-none',
-        indented ? 'gap-3 px-3 pt-3 sm:px-4' : 'gap-1.5',
+        indented ? 'relative gap-3 px-3 pt-3 sm:px-4' : 'gap-1.5',
       )}
     >
       <span className={cn('flex shrink-0 items-center justify-end', grouped ? 'h-6' : 'h-5', indented && 'w-10')}>
         {iconFor(type)}
       </span>
-      <div className="min-w-0 space-y-1.5">
+      <div className="min-w-0 flex-1 space-y-1.5">
         {grouped && <Faces accounts={accounts} />}
         <p>
           <Sentence type={type} accounts={accounts} />
         </p>
       </div>
+      {grouped && (
+        <Link
+          to={`/notifications/groups/${notification.id}`}
+          // The page starts from it.
+          onClick={() => openedNotifications.set(notification.id, notification)}
+          aria-label={t({ id: 'eunha.notifications.see_everyone', defaultMessage: 'See everyone' })}
+          className="hover:text-foreground after:ring-ring flex h-6 shrink-0 items-center outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset"
+        >
+          <ChevronRight className="size-4" />
+        </Link>
+      )}
     </div>
   )
 }
@@ -254,7 +265,6 @@ function NotificationItem({
   onReply: (status: mastodon.v1.Status) => void
 }) {
   const n = group.notification
-  const { accounts } = group
   if (n.type === 'moderation_warning') {
     const w = n.moderationWarning
     return (
@@ -282,7 +292,7 @@ function NotificationItem({
       <div>
         {/* The icon sits over the post's avatar and the words over its
             text, as the post below is indented past its avatar. */}
-        <Header type={n.type} accounts={accounts} indented />
+        <Header group={group} indented />
         <StatusCard
           status={n.status.reblog ?? n.status}
           token={token}
@@ -294,9 +304,9 @@ function NotificationItem({
     )
   }
   return (
-    <Card className="rounded-none border-0 py-3 shadow-none ring-0">
+    <Card className="relative rounded-none border-0 py-3 shadow-none ring-0">
       <CardContent className="space-y-2 px-3 sm:px-4">
-        <Header type={n.type} accounts={accounts} />
+        <Header group={group} />
         {n.type === 'admin.report' && (
           <Link
             to={`/admin/reports/${n.report.id}`}

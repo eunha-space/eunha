@@ -23,6 +23,9 @@ export function knowPost(post: mastodon.v1.Status) {
 
 export const knownPost = (id: string) => posts.get(id)
 
+/** Notifications whose group was opened, by id. */
+export const openedNotifications = kept<mastodon.v1.Notification>(20)
+
 /** How the reader and an account stand, by the account's id. */
 export const relationships = kept<mastodon.v1.Relationship>(500)
 

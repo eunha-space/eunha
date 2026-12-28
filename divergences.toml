@@ -4920,3 +4920,22 @@ default told their members things that are not so \
 evidence = "tests/integration/c2s/terms_of_service.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "web-notification-group-page"
+kind = "addition"
+summary = "A group of notifications opens a page listing everyone in it"
+mastodon = """
+The web client names one of the people in a group and counts the others. The \
+count links to everyone who ever liked or reposted the post, or to all the \
+member's followers; for sign-ups it links nowhere."""
+eunha = """
+A group's line opens `/notifications/groups/:id`, by its newest notification, \
+which lists the people of that group alone, each with a follow button, under \
+the post they liked or reposted."""
+why = """
+Who the others are is what the line leaves out, and they are hard to pick out \
+of a list of everyone, or not listed anywhere, as for sign-ups."""
+evidence = "frontend/e2e/notifications.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"

@@ -1,5 +1,6 @@
 // Mastodon C2S API calls, backed by masto.js. The same API is consumed by
 // third-party mobile apps; this frontend is just one client.
+import { joins } from './lib/notification-groups.ts'
 import { restClient, type mastodon } from './masto.ts'
 import { t } from '@/i18n.tsx'
 import { sharedRequest } from '@/lib/shared-request.ts'
@@ -970,15 +971,54 @@ export async function getNotifications(
   token: string,
   maxId?: string,
   types?: readonly mastodon.v1.NotificationType[],
+  limit = 40,
 ): Promise<mastodon.v1.Notification[]> {
   // Direct messages have Messages, and its badge, to themselves
   // (`notifications-exclude-visibilities` in the divergences).
   return restClient(token).v1.notifications.list({
-    limit: 40,
+    limit,
     maxId,
     types,
     excludeVisibilities: ['direct'],
   } as Parameters<ReturnType<typeof restClient>['v1']['notifications']['list']>[0])
+}
+
+export function getNotification(id: string, token: string): Promise<mastodon.v1.Notification> {
+  return restClient(token).v1.notifications.$select(id).fetch()
+}
+
+/**
+ * Who a group of notifications is from (`groupNotifications`), newest first
+ * and each once, by the group's newest notification. All of them, where the
+ * entry it is drawn as has only those of the pages loaded so far.
+ */
+export async function* getNotificationGroupAccounts(
+  newest: mastodon.v1.Notification,
+  token: string,
+): AsyncGenerator<mastodon.v1.Account[], void> {
+  const seen = new Set([newest.account.id])
+  let page = [newest.account]
+  let maxId = newest.id
+  while (joins(newest, newest) === true) {
+    const older = await getNotifications(token, maxId, [newest.type], 80)
+    let past = older.length === 0
+    for (const n of older) {
+      const joined = joins(newest, n)
+      if (joined === 'past') {
+        past = true
+        break
+      }
+      if (!joined || seen.has(n.account.id)) continue
+      seen.add(n.account.id)
+      page.push(n.account)
+    }
+    if (past) break
+    // A page with nobody new in it is not the end: others liked other posts.
+    if (page.length) yield page
+    page = []
+    maxId = older[older.length - 1].id
+  }
+  if (page.length) yield page
 }
 
 // How many notifications have arrived since the reader last marked the

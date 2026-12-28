@@ -45,6 +45,16 @@ function mergeKey(n: mastodon.v1.Notification): string | null {
  */
 const MAXIMUM_GROUP_SPAN_MS = 12 * 60 * 60 * 1000
 
+/**
+ * Whether `older` is read as one with `newest`, the newest of its group:
+ * `past` once it is too old for that, as all those before it are too.
+ */
+export function joins(newest: mastodon.v1.Notification, older: mastodon.v1.Notification): boolean | 'past' {
+  if (Date.parse(newest.createdAt) - Date.parse(older.createdAt) >= MAXIMUM_GROUP_SPAN_MS) return 'past'
+  const merge = mergeKey(newest)
+  return merge !== null && merge === mergeKey(older)
+}
+
 export function groupNotifications(items: mastodon.v1.Notification[]): NotificationGroup[] {
   const groups: NotificationGroup[] = []
   // The newest group for each merge key, which an older notification of the
@@ -53,10 +63,7 @@ export function groupNotifications(items: mastodon.v1.Notification[]): Notificat
   for (const n of items) {
     const merge = mergeKey(n)
     const group = merge ? open.get(merge) : undefined
-    if (
-      group &&
-      Date.parse(group.notification.createdAt) - Date.parse(n.createdAt) < MAXIMUM_GROUP_SPAN_MS
-    ) {
+    if (group && joins(group.notification, n) === true) {
       group.notifications.push(n)
       if (!group.accounts.some((a) => a.id === n.account.id)) group.accounts.push(n.account)
       continue

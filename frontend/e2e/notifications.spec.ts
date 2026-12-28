@@ -167,3 +167,80 @@ test('Mentions has only what people say to the member, and reads nothing else', 
   await expect(page.getByText('followed you')).toBeVisible()
   await expect.poll(() => marked).toEqual([{ notifications: { last_read_id: '43' } }])
 })
+
+// Notifications read as one open a page naming everyone in them, who may be
+// more than the entry had: it has only those of the pages loaded so far.
+test('a group of notifications opens the list of everyone in it', async ({ page }) => {
+  const person = (id: string, name: string) => ({
+    ...bob, id, username: name.toLowerCase(), acct: name.toLowerCase(), display_name: name,
+  })
+  const at = (hour: number) => `2026-01-02T${String(hour).padStart(2, '0')}:00:00.000Z`
+  const post = (id: string, text: string) => ({
+    id, account: person('1', 'Alice'), content: `<p>${text}</p>`, created_at: '2026-01-01T00:00:00.000Z',
+    sensitive: false, spoiler_text: '', visibility: 'public', language: 'en', uri: '', url: '',
+    replies_count: 0, reblogs_count: 0, favourites_count: 2, edited_at: null,
+    media_attachments: [], mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null,
+  })
+  const all = [
+    { id: '60', type: 'follow', created_at: at(20), account: person('13', 'Dave') },
+    { id: '59', type: 'favourite', created_at: at(19), account: person('11', 'Carol'), status: post('9', 'Liked twice') },
+    { id: '58', type: 'follow', created_at: at(18), account: person('14', 'Frank') },
+    { id: '57', type: 'favourite', created_at: at(17), account: person('12', 'Erin'), status: post('8', 'Liked once') },
+    { id: '56', type: 'favourite', created_at: at(16), account: person('3', 'Bob'), status: post('9', 'Liked twice') },
+    { id: '55', type: 'follow', created_at: at(15), account: person('15', 'Grace') },
+    // Too long before Dave to be told of with them.
+    { id: '54', type: 'follow', created_at: at(2), account: person('16', 'Heidi') },
+  ]
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/markers', r => r.fulfill({ json: {} }))
+  await page.route('**/api/v1/timelines/**', r => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/relationships**', r => r.fulfill({
+    json: new URL(r.request().url()).searchParams.getAll('id[]').map(id => ({ id, following: false, followed_by: true })),
+  }))
+  await page.route('**/api/v1/notifications**', r => {
+    const query = new URL(r.request().url()).searchParams
+    const types = query.getAll('types[]')
+    const before = Number(query.get('max_id') ?? Infinity)
+    const found = all.filter(n => Number(n.id) < before && (!types.length || types.includes(n.type)))
+    // Two to a page, where one kind is asked for.
+    return r.fulfill({ json: found.slice(0, types.length ? 2 : 5) })
+  })
+  await page.route('**/api/v1/notifications/*', r => {
+    const found = all.find(n => r.request().url().endsWith(`/${n.id}`))
+    return found ? r.fulfill({ json: found }) : r.fallback()
+  })
+  await page.route('**/api/v1/notifications/unread_count**', r => r.fulfill({ json: { count: 0 } }))
+
+  const frame = page.locator('.page-frame')
+  const opens = (name: string) => frame.getByRole('link', { name: new RegExp(name) })
+  await page.goto('/notifications')
+  await page.getByRole('link', { name: 'See everyone' }).first().click()
+  await expect(page).toHaveURL(/\/notifications\/groups\/60$/)
+  await expect(page.getByRole('heading', { name: 'New followers' })).toBeVisible()
+  for (const name of ['Dave', 'Frank', 'Grace']) await expect(opens(name)).toBeVisible()
+  await expect(opens('Heidi')).toHaveCount(0)
+  await expect(opens('Carol')).toHaveCount(0)
+  await expect(frame.getByRole('button', { name: /follow back/i })).toHaveCount(3)
+
+  // The address is enough by itself.
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'New followers' })).toBeVisible()
+  await expect(opens('Grace')).toBeVisible()
+
+  // Those who liked a post are listed under it, and nobody who liked another.
+  await page.goto('/notifications')
+  await page.getByRole('link', { name: 'See everyone' }).nth(1).click()
+  await expect(page.getByRole('heading', { name: 'Likes' })).toBeVisible()
+  await expect(page.getByText('Liked twice')).toBeVisible()
+  await expect(opens('Carol')).toBeVisible()
+  await expect(opens('Bob')).toBeVisible()
+  await expect(opens('Erin')).toHaveCount(0)
+
+  // A person named in the line still opens their profile.
+  await page.goto('/notifications')
+  await page.getByRole('link', { name: 'Dave', exact: true }).last().click()
+  await expect(page).toHaveURL(/\/@dave$/)
+})
