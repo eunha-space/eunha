@@ -177,3 +177,36 @@ test('left at its top, a tab shows what is new', async ({ page }) => {
   await open(page, '/')
   await expect(page.getByText('post 101.')).toBeVisible()
 })
+
+test('Explore asked for again is into its search box, from anywhere down the page', async ({ page }) => {
+  await page.route('**/api/v1/trends/statuses**', (r) => {
+    const from = Number(new URL(r.request().url()).searchParams.get('offset') ?? 0)
+    return r.fulfill({ json: from ? [] : Array.from({ length: 20 }, (_, i) => post(100 - i)) })
+  })
+  await start(page)
+  const box = page.locator('.page-frame').getByRole('searchbox')
+  await open(page, '/explore')
+  await expect(page).toHaveURL('/explore/posts')
+  await expect(box).toBeVisible()
+  // Come to from another tab, no keyboard is raised.
+  await expect(box).not.toBeFocused()
+  await scrollDown(page)
+  await open(page, '/explore')
+  // At once, or an iPhone's keyboard would not come up.
+  expect(await box.evaluate((el) => el === document.activeElement)).toBe(true)
+  await expect.poll(() => scrollY(page)).toBe(0)
+  await expect(box).toBeFocused()
+  await expect(page).toHaveURL('/explore/posts')
+
+  // From what was searched for it is back to Explore first.
+  await page.keyboard.type('cats')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL('/search?q=cats')
+  await open(page, '/explore')
+  await expect(page).toHaveURL('/explore/posts')
+  // The address changes before the page is drawn.
+  await expect(page.getByPlaceholder('Search or paste link…').and(box)).toBeVisible()
+  await settled(page)
+  await open(page, '/explore')
+  await expect(box).toBeFocused()
+})

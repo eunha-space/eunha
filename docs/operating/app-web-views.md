@@ -87,7 +87,9 @@ Each tab keeps its pages while another is open. `/`, `/explore`,
 back as it was left: the page opened last in it, those under it to go back to,
 and how far down each was. A tab left at the top of its own page loads what is
 new instead. Asked for while it is the tab open, it goes back to the tab's own
-page, sliding as Back does, and from there to the top of it, with what is new.
+page, sliding as Back does, and from there to the top of it, with what is new;
+from `/explore`, into the search box at its top. For that the app has the
+keyboard come up as it does for a post ([*Starting a post*](#starting-a-post)).
 A page is in the tab it was opened from, unless it is another's own, such as
 `/search`, which is in the tab of `/explore`. Loading the web client anew
 forgets all of it.

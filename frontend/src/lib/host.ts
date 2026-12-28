@@ -17,6 +17,7 @@ import { getToken } from '../auth.ts'
 import { closeOverlays, isOverlayEntry } from '@/hooks/use-back-dismiss.ts'
 import { refreshPage } from '@/lib/refresh.ts'
 import { positionOf } from '@/lib/resume.ts'
+import { scrollToTop } from '@/lib/scroll-to-top.ts'
 
 /** What an app that draws the navigation has to know of the page to draw it. */
 export type HostState = {
@@ -91,6 +92,22 @@ function tabOf(pathname: string): string | null {
 /** A tab's own page, rather than one opened from it. */
 const isTabPage = (pathname: string) =>
   isPlace(pathname) || /^\/(explore\/[^/]+|notifications\/(mentions|moderation))$/.test(pathname)
+
+/**
+ * At Explore already, asked for again: into its search box, or the right
+ * sidebar's where that is shown, atop the page. At once, while the app's call
+ * is being handled, as an iPhone raises its keyboard only for a focus given
+ * then. False where there is none.
+ */
+function searchHere(): boolean {
+  if (!isTabPage(window.location.pathname) || tabOf(window.location.pathname) !== '/explore') return false
+  const box = [...document.querySelectorAll<HTMLInputElement>('form[role="search"] input')]
+    .find((it) => it.checkVisibility())
+  if (!box) return false
+  scrollToTop(window, undefined, 0, true)
+  box.focus({ preventScroll: true })
+  return true
+}
 
 type Navigate = (path: string, options?: { replace: boolean }) => void
 
@@ -272,6 +289,7 @@ export function openForHost(routes: RouteObject[], router: ReturnType<typeof cre
         if (isTab) openTab(path, navigate)
         else backToFirst(() => navigate(path, { replace: true }))
       }
+      else if (isTab && path === '/explore' && searchHere()) return
       // There already, it is asked for to see what is new.
       else if (path === pathname + search + hash) refreshPage()
       else if (isTab) openTab(path, navigate)
