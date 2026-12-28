@@ -116,7 +116,15 @@ description = "Check public trial APIs, WebFinger and actors through Serveo and 
 run = "python3 scripts/trial_tunnel_test.py"
 
 [tasks."bench:shared"]
-description = "Benchmark many instances in one process, as eunha.space runs them (about 90 minutes; macOS)"
+description = "Benchmark many instances in one process, as eunha.space runs them (about 130 minutes; macOS)"
+run = [
+  "SQLX_OFFLINE=true cargo build --release --bin eunha",
+  "scripts/benchmark_shared.sh",
+]
+
+[tasks."bench:shared:awake"]
+description = "Benchmark process_awake_tenants: 200 instances of which 25 are in use (about 40 minutes; macOS)"
+env = { EUNHA_SHARED_COUNTS = "200", EUNHA_SHARED_AWAKE = "25" }
 run = [
   "SQLX_OFFLINE=true cargo build --release --bin eunha",
   "scripts/benchmark_shared.sh",

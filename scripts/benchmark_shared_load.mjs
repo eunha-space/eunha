@@ -11,6 +11,12 @@
 // the spread: one instance saturating while its neighbours carry on. Its
 // requests are reported apart from everyone else's.
 //
+// EUNHA_SHARED_STRAY_RPS and EUNHA_SHARED_LATE_RPS add streams to instances
+// that are not in EUNHA_SHARED_HOSTS, spread evenly and reported apart: what a
+// crawler asks of ones nobody uses (EUNHA_SHARED_STRAY_HOSTS), signed out, which
+// does not count as use, and the whole mix to ones that it wakes
+// (EUNHA_SHARED_LATE_HOSTS).
+//
 // Latency is measured from when a request was due, not from when it was sent,
 // so a saturated server shows up as latency rather than as a slower load.
 import http from "node:http";
@@ -21,6 +27,11 @@ const port = Number(process.env.EUNHA_SHARED_PORT);
 const hosts = process.env.EUNHA_SHARED_HOSTS.split(",");
 const rate = Number(process.env.EUNHA_SHARED_RPS ?? 100);
 const hotRate = Number(process.env.EUNHA_SHARED_HOT_RPS ?? 0);
+const list = (value) => (value ? value.split(",") : []);
+const strayHosts = list(process.env.EUNHA_SHARED_STRAY_HOSTS);
+const strayRate = strayHosts.length ? Number(process.env.EUNHA_SHARED_STRAY_RPS ?? 0) : 0;
+const lateHosts = list(process.env.EUNHA_SHARED_LATE_HOSTS);
+const lateRate = lateHosts.length ? Number(process.env.EUNHA_SHARED_LATE_RPS ?? 0) : 0;
 const seconds = Number(process.env.EUNHA_SHARED_SECONDS ?? 60);
 const skew = Number(process.env.EUNHA_SHARED_SKEW ?? 1);
 const maxInflight = Number(process.env.EUNHA_SHARED_MAX_INFLIGHT ?? 4000);
@@ -67,6 +78,8 @@ function pickHost() {
   }
   return lo;
 }
+const any = (items) => items[Math.floor(Math.random() * items.length)];
+const visits = mix.filter(([, , build]) => build && !build(0).auth);
 function pickRequest() {
   let r = Math.random() * totalWeight;
   for (const entry of mix) if ((r -= entry[0]) < 0) return entry;
@@ -82,8 +95,7 @@ const statusCounts = {};
 let inflight = 0, dropped = 0, sequence = 0;
 const pending = new Set();
 
-function send(hostIndex, name, spec) {
-  const host = hosts[hostIndex];
+function send(host, spec) {
   return new Promise((resolve) => {
     const headers = { host, ...spec.headers };
     if (spec.auth) headers.authorization = `Bearer eunha-bench-token-${1 + Math.floor(Math.random() * 10)}`;
@@ -103,15 +115,26 @@ function send(hostIndex, name, spec) {
   });
 }
 
-async function fire(due, hot) {
+// Which instance a stream's next request goes to, and whose figures it is in.
+const targets = {
+  spread: () => {
+    const i = pickHost();
+    return [hosts[i], i < hotCut ? "busiest_tenth" : "rest"];
+  },
+  hot: () => [hosts[0], "hot"],
+  stray: () => [any(strayHosts), "stray"],
+  late: () => [any(lateHosts), "late"],
+};
+
+async function fire(due, kind) {
   const n = sequence++;
-  const hostIndex = hot ? 0 : pickHost();
-  const [, name, build] = pickRequest();
-  const spec = build ? build(n) : get(`/.well-known/webfinger?resource=acct:user1@${hosts[hostIndex]}`, false)();
-  const status = await send(hostIndex, name, spec);
+  const [host, groupName] = targets[kind]();
+  const [, name, build] = kind === "stray" ? any(visits) : pickRequest();
+  const spec = build ? build(n) : get(`/.well-known/webfinger?resource=acct:user1@${host}`, false)();
+  const status = await send(host, spec);
   const latency = performance.now() - due;
   statusCounts[status] = (statusCounts[status] ?? 0) + 1;
-  const g = group(hot ? "hot" : hostIndex < hotCut ? "busiest_tenth" : "rest");
+  const g = group(groupName);
   const r = (byRequest[name] ??= { latencies: [], errors: 0 });
   for (const s of [g, r]) {
     s.latencies.push(latency);
@@ -120,7 +143,7 @@ async function fire(due, hot) {
   if (status === 503) g.shed++;
 }
 
-function stream(rps, hot) {
+function stream(rps, kind) {
   if (rps <= 0) return Promise.resolve();
   return (async () => {
     const start = performance.now();
@@ -133,7 +156,7 @@ function stream(rps, hot) {
           dropped++;
         } else {
           inflight++;
-          const p = fire(next, hot).finally(() => { inflight--; pending.delete(p); });
+          const p = fire(next, kind).finally(() => { inflight--; pending.delete(p); });
           pending.add(p);
         }
         next += (-Math.log(1 - Math.random()) / rps) * 1000; // Poisson arrivals
@@ -144,7 +167,12 @@ function stream(rps, hot) {
 }
 
 const start = performance.now();
-await Promise.all([stream(rate, false), stream(hotRate, true)]);
+await Promise.all([
+  stream(rate, "spread"),
+  stream(hotRate, "hot"),
+  stream(strayRate, "stray"),
+  stream(lateRate, "late"),
+]);
 await Promise.all(pending);
 const elapsed = (performance.now() - start) / 1000;
 agent.destroy();
@@ -156,8 +184,9 @@ const summarize = ({ latencies, errors, shed }) => {
   if (shed !== undefined) out.shed = shed;
   return out;
 };
-const everyone = Object.entries(groups).filter(([k]) => k !== "hot").flatMap(([, g]) => g.latencies);
-const everyoneErrors = Object.entries(groups).filter(([k]) => k !== "hot").reduce((s, [, g]) => s + g.errors, 0);
+const spread = ["busiest_tenth", "rest"].map((name) => groups[name]).filter(Boolean);
+const everyone = spread.flatMap((g) => g.latencies);
+const everyoneErrors = spread.reduce((s, g) => s + g.errors, 0);
 console.log(JSON.stringify({
   tenants: hosts.length,
   skew,

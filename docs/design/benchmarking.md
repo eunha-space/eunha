@@ -702,10 +702,15 @@ costs. Until this date `benchmark_shared.sh` set `queue_idle_poll_seconds` to
 300, which eunha.space stopped doing in November. Three timed tasks sleep no
 longer than that, so they woke every idle instance about every four minutes, and
 the script's idle figures were of that: 1.2 to 1.4 backends an instance on
-2026-12-28. It now sets a day, as eunha.space does. The script still measures
-from five and a half minutes after a start, when new databases are running their
-first tasks, so `EUNHA_SHARED_SETTLE_SECONDS` should be 900 for a figure of
-instances asleep.
+2026-12-28. It now sets a day, as eunha.space does,
+and settles for fifteen minutes rather than five and a half, by when new
+databases have run their first tasks.
+
+`mise run bench:shared:awake` tests `process_awake_tenants`: 200 instances, 25
+of them in use, and `process_database_connections` at the 225 they then reserve.
+Only those 25 are posted to and loaded. The others get the health sweep and
+one signed-out request a second between them, and in a last case 25 of them are
+asked for as members would, which wakes them past the limit.
 
 The whole benchmark ran that day too, on a workstation busy with builds, so its
 request timings are not used. Two hundred instances were all answering after

@@ -21,6 +21,13 @@
 # requests follow a Zipf law over the tenants (benchmark_shared_load.mjs), and
 # finally the same load with one tenant flooded on top.
 #
+# EUNHA_SHARED_AWAKE=25 tests `process_awake_tenants` instead: it sets that
+# limit, with the `process_database_connections` it then needs and no more, and
+# only that many instances are ever posted to or loaded. The rest sleep, but for
+# the sweep and a crawler's EUNHA_SHARED_STRAY_RPS signed out. Last, as many
+# instances again are asked for at EUNHA_SHARED_LATE_RPS, which would wake them
+# past the limit.
+#
 # PostgreSQL, PgBouncer and Redis are its own and removed on exit. Results go to
 # benchmark-results/shared-*. The traps listed in benchmark_density.sh apply
 # here too: memory is phys_footprint, PostgreSQL's is costed privately, CPU of
@@ -54,7 +61,11 @@ LOAD_RPS=${EUNHA_SHARED_LOAD_RPS:-"100 400 1600"}
 SKEW=${EUNHA_SHARED_SKEW:-1}
 HOT_RPS=${EUNHA_SHARED_HOT_RPS:-1500}
 HOT_BASE_RPS=${EUNHA_SHARED_HOT_BASE_RPS:-200}
-SETTLE=${EUNHA_SHARED_SETTLE_SECONDS:-330}
+AWAKE=${EUNHA_SHARED_AWAKE:-0}
+STRAY_RPS=${EUNHA_SHARED_STRAY_RPS:-1}
+LATE_RPS=${EUNHA_SHARED_LATE_RPS:-20}
+# New databases run all their timed tasks in the first ten minutes.
+SETTLE=${EUNHA_SHARED_SETTLE_SECONDS:-900}
 WINDOW=${EUNHA_SHARED_WINDOW_SECONDS:-300}
 LOAD_SECONDS=${EUNHA_SHARED_LOAD_SECONDS:-60}
 COOLDOWN=${EUNHA_SHARED_COOLDOWN_SECONDS:-120}
@@ -68,6 +79,7 @@ PG_SHARED_BUFFERS=${EUNHA_SHARED_PG_SHARED_BUFFERS:-1GB}
 BOUNCER_PORT=${EUNHA_SHARED_BOUNCER_PORT:-56433}
 REDIS_PORT=${EUNHA_SHARED_REDIS_PORT:-56380}
 PORT=${EUNHA_SHARED_PORT:-22000}
+METRICS_PORT=${EUNHA_SHARED_METRICS_PORT:-$((PORT + 1))}
 RESULTS=${EUNHA_SHARED_RESULTS:-$ROOT/benchmark-results/shared-$(date +%Y%m%d-%H%M%S)}
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/eunha-shared.XXXXXX")
@@ -84,6 +96,7 @@ pool=$POOL pooler=$POOLER skew=$SKEW worker_threads=${TOKIO_WORKER_THREADS:-core
 postgres max_connections=$PG_MAX_CONNECTIONS shared_buffers=$PG_SHARED_BUFFERS
 settle=$SETTLE window=$WINDOW load_seconds=$LOAD_SECONDS cooldown=$COOLDOWN warm_posts=$WARM_POSTS
 hot_rps=$HOT_RPS over hot_base_rps=$HOT_BASE_RPS
+awake=$AWAKE stray_rps=$STRAY_RPS late_rps=$LATE_RPS
 EOF
 
 stop_eunha() {
@@ -110,7 +123,11 @@ bq() { psql -h 127.0.0.1 -p "$BOUNCER_PORT" -U eunha -At -F ' ' pgbouncer -c "$1
 now_ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000'; }
 free_percent() { memory_pressure | awk -F': ' '/free percentage/ {print $2+0}'; }
 host_of() { echo "t$1.bench.test"; }
-hosts_upto() { local i; for i in $(seq 1 "$1"); do host_of "$i"; done | paste -sd, -; }
+# The hosts numbered $1 to $2, and none when that is none.
+hosts_between() { local i; [ "$1" -le "$2" ] || return 0; for i in $(seq "$1" "$2"); do host_of "$i"; done | paste -sd, -; }
+hosts_upto() { hosts_between 1 "$1"; }
+# How many of $1 instances are to be in use.
+used_of() { if [ "$AWAKE" -gt 0 ] && [ "$AWAKE" -lt "$1" ]; then echo "$AWAKE"; else echo "$1"; fi; }
 
 # ── Servers ────────────────────────────────────────────────────────────────
 
@@ -182,6 +199,11 @@ vapid_pub=$(printf '%s' "$vapid" | openssl ec -pubout -outform DER 2>/dev/null |
 # traffic, far past the five requests a second one user is allowed, which real
 # instances spread over many more.
 max_count=$(printf '%s\n' $COUNTS | sort -n | tail -1)
+budget=$((max_count * POOL)) awake_limit=
+if [ "$AWAKE" -gt 0 ]; then
+  budget=$((max_count + $(used_of "$max_count") * (POOL - 1)))
+  awake_limit="process_awake_tenants = $AWAKE"
+fi
 provision() {
   local i=$1 db="eunha_t$1" pooled=
   pgq -d postgres -c "CREATE DATABASE $db OWNER tenant TEMPLATE eunha_template" >/dev/null
@@ -211,7 +233,8 @@ queue_idle_poll_seconds = 86400
 [limits]
 rate_limits = false
 process_max_tenants = $max_count
-process_database_connections = $((max_count * POOL))
+process_database_connections = $budget
+$awake_limit
 
 [instance]
 domain = "$(host_of "$i")"
@@ -306,7 +329,8 @@ start_eunha() {
   for i in $(seq 1 "$count"); do cp "$WORK/tenants.all/t$i.toml" "$WORK/tenants/"; done
   local since
   since=$(now_ms)
-  RUST_LOG=$LOG_FILTER "$EUNHA" --tenants "$WORK/tenants" >>"$WORK/eunha.log" 2>&1 &
+  RUST_LOG=$LOG_FILTER "$EUNHA" --tenants "$WORK/tenants" \
+    --metrics-bind-address "127.0.0.1:$METRICS_PORT" >>"$WORK/eunha.log" 2>&1 &
   EUNHA_PID=$!
   EUNHA_SHARED_PORT=$PORT EUNHA_SHARED_HOSTS=$(hosts_upto "$count") EUNHA_SHARED_SINCE_MS=$since \
     node "$ROOT/scripts/benchmark_shared_probe.mjs" wait > "$WORK/wait.json"
@@ -319,13 +343,23 @@ start_eunha() {
   SWEEP_PID=$!
 }
 
-run_load() { # count rps hot_rps output
-  EUNHA_SHARED_PORT=$PORT EUNHA_SHARED_HOSTS=$(hosts_upto "$1") EUNHA_SHARED_RPS=$2 EUNHA_SHARED_HOT_RPS=$3 \
-    EUNHA_SHARED_SECONDS=$LOAD_SECONDS EUNHA_SHARED_SKEW=$SKEW node "$ROOT/scripts/benchmark_shared_load.mjs" > "$4"
+# How many instances eunha says are in use.
+in_use() { curl -s -m 5 "http://127.0.0.1:$METRICS_PORT/metrics" | awk '$1 == "eunha_awake_tenants" { print $2 }'; }
+
+run_load() { # count rps hot_rps late_rps output
+  local used asleep_from=$(($1 + 1)) late_to
+  used=$(used_of "$1")
+  late_to=$((used * 2 < $1 ? used * 2 : $1))
+  # Those that are woken last are never strayed to, so that both stay apart.
+  [ "$used" -lt "$1" ] && asleep_from=$((late_to + 1))
+  EUNHA_SHARED_PORT=$PORT EUNHA_SHARED_HOSTS=$(hosts_upto "$used") EUNHA_SHARED_RPS=$2 EUNHA_SHARED_HOT_RPS=$3 \
+    EUNHA_SHARED_STRAY_HOSTS=$(hosts_between "$asleep_from" "$1") EUNHA_SHARED_STRAY_RPS=$STRAY_RPS \
+    EUNHA_SHARED_LATE_HOSTS=$(hosts_between "$((used + 1))" "$late_to") EUNHA_SHARED_LATE_RPS=$4 \
+    EUNHA_SHARED_SECONDS=$LOAD_SECONDS EUNHA_SHARED_SKEW=$SKEW node "$ROOT/scripts/benchmark_shared_load.mjs" > "$5"
 }
 
 printf 'tenants,startup_all_ms,startup_p50_ms,startup_failed,footprint_mib,footprint_mib_per_tenant,threads,eunha_cpu_pct,postgres_cpu_pct,pgbouncer_cpu_pct,postgres_tps,postgres_sessions_per_min,redis_ops_per_s,backends_mean,backends_max,clients_mean,clients_max,postgres_private_mib_per_backend,database_mib_per_tenant,redis_used_mib,free_percent,decompressions_per_s\n' > "$RESULTS/idle.csv"
-printf 'tenants,offered_rps,hot_rps,achieved_rps,p50_ms,p95_ms,p99_ms,max_ms,errors,busiest_p95_ms,rest_p95_ms,hot_p95_ms,hot_shed,eunha_cpu_pct,postgres_cpu_pct,pgbouncer_cpu_pct,backends_mean,backends_max,clients_max,footprint_after_mib,footprint_cooldown_mib,decompressions_per_s\n' > "$RESULTS/load.csv"
+printf 'tenants,offered_rps,hot_rps,achieved_rps,p50_ms,p95_ms,p99_ms,max_ms,errors,busiest_p95_ms,rest_p95_ms,hot_p95_ms,hot_shed,eunha_cpu_pct,postgres_cpu_pct,pgbouncer_cpu_pct,backends_mean,backends_max,clients_max,footprint_after_mib,footprint_cooldown_mib,decompressions_per_s,late_rps,in_use,stray_p95_ms,stray_errors,late_p95_ms,late_sent,late_refused\n' > "$RESULTS/load.csv"
 
 echo "results: $RESULTS"
 for count in $COUNTS; do
@@ -338,7 +372,7 @@ for count in $COUNTS; do
   # Every tenant posts a little first, so that timelines and notifications
   # are not empty when they are read. Tenants carried over from the last step
   # post again, which does them no harm.
-  node - "$PORT" "$(hosts_upto "$count")" "$WARM_POSTS" <<'NODE'
+  node - "$PORT" "$(hosts_upto "$(used_of "$count")")" "$WARM_POSTS" <<'NODE'
 const http = require("node:http");
 const [port, hosts, posts] = [Number(process.argv[2]), process.argv[3].split(","), Number(process.argv[4])];
 const agent = new http.Agent({ keepAlive: true, maxSockets: 32 });
@@ -380,34 +414,38 @@ NODE
   tail -1 "$RESULTS/idle.csv"
 
   cases=()
-  for rps in $LOAD_RPS; do cases+=("$rps:0"); done
-  [ "$HOT_RPS" -gt 0 ] && [ "$count" -gt 1 ] && cases+=("$HOT_BASE_RPS:$HOT_RPS")
+  for rps in $LOAD_RPS; do cases+=("$rps:0:0"); done
+  [ "$HOT_RPS" -gt 0 ] && [ "$count" -gt 1 ] && cases+=("$HOT_BASE_RPS:$HOT_RPS:0")
+  # Last, since those it wakes stay in use for an hour.
+  [ "$(used_of "$count")" -lt "$count" ] && cases+=("$HOT_BASE_RPS:0:$LATE_RPS")
   for c in "${cases[@]}"; do
-    rps=${c%:*} hot=${c#*:}
-    out="$RESULTS/load-$count-$rps-$hot.json"
+    IFS=: read -r rps hot late <<< "$c"
+    out="$RESULTS/load-$count-$rps-$hot-$late.json"
     read -r e0 p0 b0 _ _ _ d0 < <(counters)
     : > "$WORK/conn-load"
     sample_connections "$WORK/conn-load" & sampler=$!
-    run_load "$count" "$rps" "$hot" "$out"
+    run_load "$count" "$rps" "$hot" "$late" "$out"
     kill "$sampler"; wait "$sampler" 2>/dev/null || true
     read -r e1 p1 b1 _ _ _ d1 < <(counters)
     read -r fp_after _ < <(footprint)
+    used_now=$(in_use)
     read -r bmean bmax _ cmax < <(summarize_connections "$WORK/conn-load")
     sleep "$COOLDOWN"
     read -r fp_cool _ < <(footprint)
     node -e '
-      const [file, e, p, b, w, bmean, bmax, cmax, fa, fc, d] = process.argv.slice(1);
+      const [file, e, p, b, w, bmean, bmax, cmax, fa, fc, d, count, late, used] = process.argv.slice(1);
       const j = require(file), l = j.latency_ms, g = j.by_group;
       const f = (x) => (x === undefined ? "" : x.toFixed(1));
-      console.log([j.tenants, j.offered_rps, j.hot_rps, j.achieved_rps.toFixed(1), f(l.p50), f(l.p95), f(l.p99), f(l.max), l.errors,
+      console.log([count, j.offered_rps, j.hot_rps, j.achieved_rps.toFixed(1), f(l.p50), f(l.p95), f(l.p99), f(l.max), l.errors,
         f(g.busiest_tenth?.p95), f(g.rest?.p95), f(g.hot?.p95), g.hot?.shed ?? "",
-        (e / w * 100).toFixed(1), (p / w * 100).toFixed(1), (b / w * 100).toFixed(1), bmean, bmax, cmax, fa, fc, (d / w).toFixed(1)].join(","));
+        (e / w * 100).toFixed(1), (p / w * 100).toFixed(1), (b / w * 100).toFixed(1), bmean, bmax, cmax, fa, fc, (d / w).toFixed(1),
+        late, used, f(g.stray?.p95), g.stray?.errors ?? "", f(g.late?.p95), g.late?.count ?? "", g.late?.shed ?? ""].join(","));
     ' "$out" "$(echo "$e1 - $e0" | bc)" "$(echo "$p1 - $p0" | bc)" "$(echo "$b1 - $b0" | bc)" "$LOAD_SECONDS" \
-      "$bmean" "$bmax" "$cmax" "$fp_after" "$fp_cool" "$((d1 - d0))" >> "$RESULTS/load.csv"
+      "$bmean" "$bmax" "$cmax" "$fp_after" "$fp_cool" "$((d1 - d0))" "$count" "$late" "$used_now" >> "$RESULTS/load.csv"
     tail -1 "$RESULTS/load.csv"
   done
 done
 
 echo "load_average_at_end=$(sysctl -n vm.loadavg)" >> "$RESULTS/config.txt"
 printf '\n%s\n' "$RESULTS"
-for f in idle load; do printf '\n%s\n' "$f"; column -s, -t < "$RESULTS/$f.csv"; done
+for f in idle load; do printf '\n%s\n' "$f"; sed -e 's/,,/,-,/g' -e 's/,,/,-,/g' -e 's/,$/,-/' "$RESULTS/$f.csv" | column -s, -t; done
