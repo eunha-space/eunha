@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, COALESCE(hide_collections, false) AS \"hides!\" FROM accounts\n           WHERE id = ANY($1) AND suspended_at IS NULL AND requested_deletion_at IS NULL",
+  "query": "SELECT id, (domain IS NULL AND COALESCE(hide_collections, false)) AS \"hides!\"\n           FROM accounts\n           WHERE id = ANY($1) AND suspended_at IS NULL AND requested_deletion_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -31,5 +31,5 @@
       null
     ]
   },
-  "hash": "b7ca42ccabed6aebcabdaebb53920913a5625f89ae42ded3423cfec6e81da74d"
+  "hash": "b0ae2b87557a6109e103015c321d7489221be5435f3cd3328aa9a4f35702758f"
 }

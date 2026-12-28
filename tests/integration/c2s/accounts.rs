@@ -2249,8 +2249,8 @@ async fn test_familiar_followers_correctness() {
         "alice should not appear in her own familiar followers list",
     );
 
-    // When Bob hides his followers, no familiar followers are revealed for him
-    // (Mastodon: hides_followers? → empty).
+    // When Bob, a member here, hides his followers, no familiar followers are
+    // revealed for him (Mastodon: hides_followers? → empty).
     let bob_id_num: i64 = ctx.bob_id.parse().unwrap();
     sqlx::query!(
         "UPDATE accounts SET hide_collections = true WHERE id = $1",
@@ -4105,6 +4105,53 @@ async fn test_familiar_followers_as_mastodon_finds_them() {
     assert_eq!(body.len(), 1, "{body:?}");
     assert_eq!(body[0]["id"], json!(target.to_string()));
     assert_eq!(body[0]["accounts"].as_array().unwrap().len(), 11);
+}
+
+/// A remote account that hides its collections is answered for all the same,
+/// from the follows held here; an intermediary that hides its own stays out.
+/// Unlike Mastodon: `remote-familiar-followers` in *divergences.toml*.
+#[tokio::test]
+async fn test_familiar_followers_of_a_remote_account_hiding_its_collections() {
+    let ctx = TestContext::new("familiar-remote").await;
+    let mut middles = vec![];
+    for name in ["shown", "hiding"] {
+        let (id, token) =
+            seed_user(&ctx.db, &ctx.domain, name, &format!("{name}@example.com")).await;
+        ctx.api.follow(&token, &ctx.bob_id).await;
+        ctx.api.follow(&ctx.alice_token, &id.to_string()).await;
+        middles.push(id);
+    }
+    sqlx::query("UPDATE accounts SET hide_collections = true WHERE id = $1")
+        .bind(middles[1])
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    let target: i64 = ctx.bob_id.parse().unwrap();
+    sqlx::query(
+        "UPDATE accounts SET hide_collections = true, domain = 'remote.example' WHERE id = $1",
+    )
+    .bind(target)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+
+    let body: Vec<Value> = ctx
+        .api
+        .get(
+            &format!("/api/v1/accounts/familiar_followers?id[]={target}"),
+            Some(&ctx.alice_token),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let found: Vec<&str> = body[0]["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|a| a["id"].as_str())
+        .collect();
+    assert_eq!(found, [middles[0].to_string()], "{body:?}");
 }
 
 /// `GET /api/v1/accounts/lookup`: `user@` this domain is local, a lookup

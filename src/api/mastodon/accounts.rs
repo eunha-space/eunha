@@ -1173,8 +1173,10 @@ pub async fn get_account_featured_tags(
 
 /// `FamiliarFollowersController#index`: for each of the accounts asked
 /// about that exists and is not suspended (`Account.without_suspended`),
-/// the accounts the viewer follows that follow it, unless it hides its
-/// collections. An account the viewer follows that hides its own
+/// the accounts the viewer follows that follow it, unless it is a member here
+/// who hides their collections. A remote account that hides its own is
+/// answered for, unlike Mastodon's (`remote-familiar-followers` in
+/// *divergences.toml*). An account the viewer follows that hides its own
 /// collections is no intermediary (`FamiliarFollowersPresenter`).
 pub async fn get_familiar_followers(
     state: AppState,
@@ -1191,7 +1193,8 @@ pub async fn get_familiar_followers(
         .collect();
 
     let targets = sqlx::query!(
-        r#"SELECT id, COALESCE(hide_collections, false) AS "hides!" FROM accounts
+        r#"SELECT id, (domain IS NULL AND COALESCE(hide_collections, false)) AS "hides!"
+           FROM accounts
            WHERE id = ANY($1) AND suspended_at IS NULL AND requested_deletion_at IS NULL"#,
         &ids,
     )

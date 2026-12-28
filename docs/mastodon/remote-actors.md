@@ -74,6 +74,10 @@ Columns
 | `protocol`                                                  | `activitypub`                                                                                                                     |
 | `public_key`                                                | `''`: keys live in `keypairs`                                                                                                     |
 
+An account with `hide_collections` has empty follower and following lists here
+too, but unlike on Mastodon its profile still names the followers the reader
+knows, from the follows this instance holds.
+
 The keys are the `Multikey`s under `assertionMethod` ([FEP-521a]) and the
 `publicKey`s, at most ten of each, each fetched when it is not embedded under
 the actor's own id. They are stored in `keypairs` by their id, with `type`

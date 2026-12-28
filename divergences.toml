@@ -3789,6 +3789,29 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "remote-familiar-followers"
+kind = "behaviour"
+summary = "Names the followers a reader knows of a remote account that hides its own"
+mastodon = """
+`GET /api/v1/accounts/familiar_followers` answers with nobody for any account \
+that hides its collections (`FamiliarFollowersPresenter`), a remote one \
+included."""
+eunha = """
+Only a member of the instance who hides their collections is answered for with \
+nobody. For a remote account the answer comes from the follows the instance \
+holds. As on Mastodon, an account the reader follows that hides its own \
+collections is never named."""
+why = """
+A remote server that keeps its followers collection private decides what it \
+serves, not what other servers know of their own follows. The people named \
+are ones the reader follows, who do not hide whom they follow. An empty \
+answer also looks like having nobody in common. For a member, hiding is a \
+setting the instance itself offers, and protected accounts rest on it."""
+evidence = "tests/integration/c2s/accounts.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "email-verification-codes"
 kind = "addition"
 summary = "Mails a six-digit code beside each link that proves an address"
