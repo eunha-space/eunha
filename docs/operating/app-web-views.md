@@ -73,6 +73,8 @@ or closes, the app dispatches `eunha:sidebar` with `true` or `false`:
 window.dispatchEvent(new CustomEvent("eunha:sidebar", { detail: false }));
 ~~~~
 
+No swipe opens the drawer while it is open; the header's menu button still does.
+
 A page the app's tabs open (`/`, `/local`, `/public`, `/explore`,
 `/notifications` and `/messages`), asked for with `eunha:open`, takes the place
 of every page before it in the web view's history: going back from one tab

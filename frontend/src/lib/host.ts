@@ -57,6 +57,9 @@ export const hostDrawsNavigation = () => window.eunhaHost?.drawsNavigation === t
     and no rail. */
 export const hostDrawsSidebar = () => hostDrawsNavigation() && window.eunhaHost?.drawsSidebar === true
 
+/** That sidebar is open beside the page now, with all the drawer would have. */
+export const hostSidebarOpen = () => document.documentElement.dataset.hostSidebar === 'open'
+
 // For styles.css: the page keeps clear of the app's bar, and has no rail to.
 if (hostDrawsNavigation()) document.documentElement.dataset.hostNavigation = ''
 if (hostDrawsSidebar()) {

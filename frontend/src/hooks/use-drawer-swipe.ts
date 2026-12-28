@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { isClearOfEdges, OVERLAY, useSwipe } from '@/hooks/use-swipe.ts'
-import { hostDrawsNavigation, isFirstPage, isPlace } from '@/lib/host.ts'
+import { hostDrawsNavigation, hostSidebarOpen, isFirstPage, isPlace } from '@/lib/host.ts'
 import { motionReduced } from '@/lib/motion.ts'
 
 // Faster than this, in pixels a millisecond, a finger letting go is a flick.
@@ -13,10 +13,12 @@ const SETTLE = { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 
  * Whether a finger going right on this page opens the drawer, as in X's app:
  * in an app that draws the navigation, where there is no page to go back to.
  * In a browser no swipe opens it: from the screen's side the same swipe is the
- * way back, so one motion would do two things by where it began.
+ * way back, so one motion would do two things by where it began. Nor does one
+ * beside the app's own sidebar, which has the same places.
  */
 export const swipeOpensDrawer = () =>
   hostDrawsNavigation() &&
+  !hostSidebarOpen() &&
   (isFirstPage() || isPlace(window.location.pathname)) &&
   // From another timeline or tab it goes to the one before.
   !document.querySelector('.timeline-pager:not([data-first]), .timeline-scroller:not([data-first])')
