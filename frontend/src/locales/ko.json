@@ -685,6 +685,8 @@
   "eunha.admin.settings.server_settings": "서버 설정 · {title}",
   "eunha.admin.settings.sidebar_links": "내비게이션 링크",
   "eunha.admin.settings.sidebar_links_hint": "최대 8개, 한 줄에 하나씩 이름 | https://example.com 형식으로 적습니다. 사이드바와 휴대폰 메뉴에서 새 탭으로 열립니다.",
+  "eunha.admin.settings.skip_generic_hashtags": "흔한 낱말 해시태그를 유행에서 빼기",
+  "eunha.admin.settings.skip_generic_hashtags_hint": "#일상, #사진 같은 흔한 낱말은 달리 유행하는 것이 없어도 유행에 오르지 않고 검토 대기에도 들어가지 않습니다. 중재자가 허용한 해시태그는 예외입니다.",
   "eunha.admin.settings.surfacing_interesting_content_is_instrumental_in": "흥미로운 콘텐츠를 보여주는 것은 아는 사람이 없을 수도 있는 새 사용자를 맞이하는 데 중요합니다. 서버의 여러 발견 기능이 어떻게 작동할지 정하세요.",
   "eunha.admin.settings.tells_other_services_this_server_may": "다른 서비스에 이 서버를 사람들에게 추천해도 된다고 알립니다.",
   "eunha.admin.settings.tells_other_services_this_server_wants": "다른 서비스에 이 서버가 목록에 오르기를 원한다고 알립니다.",

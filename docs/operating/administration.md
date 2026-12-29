@@ -458,6 +458,7 @@ API refuses it to them; members still have theirs. The page says which in two
 | `allow_referrer_origin`                                          | the web client's `Referrer-Policy`                                                               |
 | `profile_directory`                                              | `/api/v1/directory` and the `/directory` page, a 404 when off                                    |
 | `trends`, `trendable_by_default`                                 | trends (see [moderation](./moderation#trends))                                                   |
+| `skip_generic_hashtags`                                          | Eunha's: everyday words do not trend (see [moderation](./moderation#generic-hashtags))           |
 | `*_feed_access`                                                  | the public, hashtag and link timelines                                                           |
 | `show_domain_blocks`, `show_domain_blocks_rationale`             | `/api/v1/instance/domain_blocks`                                                                 |
 | `peers_api_enabled`, `activity_api_enabled`                      | `/api/v1/instance/peers` and `/api/v1/instance/activity`                                         |

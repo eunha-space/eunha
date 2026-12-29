@@ -797,6 +797,8 @@
   "eunha.admin.settings.server_settings": "Server settings · {title}",
   "eunha.admin.settings.sidebar_links": "Links in the navigation",
   "eunha.admin.settings.sidebar_links_hint": "Up to eight, one a line, as Label | https://example.com. They open in a new tab, from the sidebar and the phone menu.",
+  "eunha.admin.settings.skip_generic_hashtags": "Keep generic hashtags out of trends",
+  "eunha.admin.settings.skip_generic_hashtags_hint": "Everyday words such as #art or #photo do not trend or wait for review, even if nothing else is trending. A hashtag a moderator allows still can.",
   "eunha.admin.settings.surfacing_interesting_content_is_instrumental_in": "Surfacing interesting content is instrumental in onboarding new users who may not know anyone. Control how various discovery features work on your server.",
   "eunha.admin.settings.tells_other_services_this_server_may": "Tells other services this server may be recommended to people.",
   "eunha.admin.settings.tells_other_services_this_server_wants": "Tells other services this server wants to be listed.",

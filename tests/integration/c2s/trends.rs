@@ -394,3 +394,74 @@ async fn test_trending_links_default_and_max_limit() {
     assert_eq!(count("?limit=0").await, 0);
     assert_eq!(count("?limit=-15").await, 15);
 }
+
+/// An everyday word neither trends nor waits for review, until a moderator
+/// allows it.
+#[tokio::test]
+async fn test_generic_hashtags_do_not_trend() {
+    async fn names(ctx: &TestContext, path: &str, token: Option<&str>) -> Vec<String> {
+        let tags: Vec<Value> = ctx.api.get(path, token).await.json().await.unwrap();
+        let mut names: Vec<String> = tags
+            .iter()
+            .map(|tag| tag["name"].as_str().unwrap().to_owned())
+            .collect();
+        names.sort();
+        names
+    }
+    const PUBLIC: &str = "/api/v1/trends/tags";
+    const REVIEW: &str = "/api/v1/admin/trends/tags";
+
+    let ctx = TestContext::new("trends-generic").await;
+    crate::helpers::make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    crate::helpers::open_trends(&ctx.db).await;
+    crate::helpers::posted_by_crowd(&ctx, "#photo #일상 #genericphotowalk").await;
+    crate::helpers::refresh_trends(&ctx).await;
+    let alice = Some(ctx.alice_token.as_str());
+    assert_eq!(names(&ctx, PUBLIC, None).await, ["genericphotowalk"]);
+    assert_eq!(names(&ctx, REVIEW, alice).await, ["genericphotowalk"]);
+
+    // The administration says so, and allowing it lets it trend.
+    let id: i64 = sqlx::query_scalar("SELECT id FROM tags WHERE name = 'photo'")
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    let tag: Value = ctx
+        .api
+        .get(&format!("/api/v1/admin/tags/{id}"), alice)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(tag["trendable"], false);
+    ctx.api
+        .post_json(
+            &format!("/api/v1/admin/trends/tags/{id}/approve"),
+            alice,
+            &serde_json::json!({}),
+        )
+        .await;
+    crate::helpers::refresh_trends(&ctx).await;
+    assert_eq!(
+        names(&ctx, PUBLIC, None).await,
+        ["genericphotowalk", "photo"]
+    );
+}
+
+/// With `skip_generic_hashtags` off, an everyday word trends as in Mastodon.
+#[tokio::test]
+async fn test_generic_hashtags_trend_when_not_skipped() {
+    let ctx = TestContext::new("trends-generic-off").await;
+    crate::helpers::open_trends(&ctx.db).await;
+    crate::helpers::set_setting(&ctx.db, "skip_generic_hashtags", "false").await;
+    crate::helpers::posted_by_crowd(&ctx, "Hello #photo").await;
+    crate::helpers::refresh_trends(&ctx).await;
+    let tags: Vec<Value> = ctx
+        .api
+        .get("/api/v1/trends/tags", None)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(tags.len(), 1);
+    assert_eq!(tags[0]["name"], "photo");
+}

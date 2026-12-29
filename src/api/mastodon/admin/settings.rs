@@ -70,6 +70,8 @@ const KEYS: &[(&str, Kind)] = &[
     ("background_phones", Kind::Text),
     ("trends", Kind::Boolean),
     ("trendable_by_default", Kind::Boolean),
+    // eunha's own: keep everyday words out of the trends (`generic_hashtags`).
+    ("skip_generic_hashtags", Kind::Boolean),
     ("show_domain_blocks", Kind::Text),
     ("show_domain_blocks_rationale", Kind::Text),
     ("allow_referrer_origin", Kind::Boolean),

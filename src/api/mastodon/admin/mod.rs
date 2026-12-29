@@ -403,7 +403,7 @@ pub async fn list_admin_tags(
     Query(params): Query<AdminTagsParams>,
 ) -> AppResult<Json<Vec<AdminTag>>> {
     require_permission(&state, auth.account_id, perm::MANAGE_TAXONOMIES).await?;
-    let trendable_by_default = crate::settings::boolean(&state, "trendable_by_default").await;
+    let policy = crate::generic_hashtags::Policy::load(&state).await;
     let domain = &instance.web_domain();
     let limit = params.pagination.limit_clamped(100, 100);
     let max_id = params
@@ -456,8 +456,7 @@ pub async fn list_admin_tags(
                 url: admin_tag_url(domain, &r.name),
                 following: r.following,
                 featuring: r.featuring,
-                // `Tag#trendable`: the column, else `trendable_by_default`.
-                trendable: r.trendable.unwrap_or(trendable_by_default),
+                trendable: policy.trendable(&r.name, r.trendable),
                 usable: r.usable.unwrap_or(true),
                 listable: r.listable.unwrap_or(true),
                 requires_review: r.reviewed_at.is_none(),
@@ -473,7 +472,7 @@ pub async fn get_admin_tag(
     Path(id): Path<i64>,
 ) -> AppResult<Json<AdminTag>> {
     require_permission(&state, auth.account_id, perm::MANAGE_TAXONOMIES).await?;
-    let trendable_by_default = crate::settings::boolean(&state, "trendable_by_default").await;
+    let policy = crate::generic_hashtags::Policy::load(&state).await;
     let domain = &instance.web_domain();
     let r = sqlx::query!(
         r#"SELECT id, name, trendable, usable, listable, reviewed_at,
@@ -497,7 +496,7 @@ pub async fn get_admin_tag(
         url: admin_tag_url(domain, &r.name),
         following: r.following,
         featuring: r.featuring,
-        trendable: r.trendable.unwrap_or(trendable_by_default),
+        trendable: policy.trendable(&r.name, r.trendable),
         usable: r.usable.unwrap_or(true),
         listable: r.listable.unwrap_or(true),
         requires_review: r.reviewed_at.is_none(),
@@ -512,7 +511,7 @@ pub async fn update_admin_tag(
     super::extractors::Params(form): super::extractors::Params<UpdateAdminTagForm>,
 ) -> AppResult<Json<AdminTag>> {
     require_permission(&state, auth.account_id, perm::MANAGE_TAXONOMIES).await?;
-    let trendable_by_default = crate::settings::boolean(&state, "trendable_by_default").await;
+    let policy = crate::generic_hashtags::Policy::load(&state).await;
     let domain = &instance.web_domain();
     let r = sqlx::query!(
         r#"UPDATE tags SET
@@ -551,7 +550,7 @@ pub async fn update_admin_tag(
         url: admin_tag_url(domain, &r.name),
         following: r.following,
         featuring: r.featuring,
-        trendable: r.trendable.unwrap_or(trendable_by_default),
+        trendable: policy.trendable(&r.name, r.trendable),
         usable: r.usable.unwrap_or(true),
         listable: r.listable.unwrap_or(true),
         requires_review: r.reviewed_at.is_none(),

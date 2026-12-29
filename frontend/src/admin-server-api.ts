@@ -60,6 +60,8 @@ export interface AdminSettings {
   background_phones: 'none' | 'drawer'
   trends: boolean
   trendable_by_default: boolean
+  /** eunha's own: everyday words such as #art do not trend. */
+  skip_generic_hashtags: boolean
   show_domain_blocks: 'disabled' | 'users' | 'all'
   show_domain_blocks_rationale: 'disabled' | 'users' | 'all'
   allow_referrer_origin: boolean

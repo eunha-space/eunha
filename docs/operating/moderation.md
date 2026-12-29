@@ -495,6 +495,27 @@ ranked third in their language. It marks each one as asked about and
 mails every moderator with `manage_taxonomies` who has trend emails on,
 through their [staff alert digest](#staff-alert-digests).
 
+### Generic hashtags
+
+Everyday words, such as `#art`, `#photo` or `#일상`, do not trend, unlike on
+Mastodon. People tag posts with them whatever is going on, most of them on
+other servers, so on a small instance they would crowd out the rest. Trends
+with nothing in them are preferred to that.
+
+A hashtag is held back only when the whole of it is a word in
+*src/generic\_hashtags.txt*, which covers English, Korean, Japanese, Chinese,
+German, French, Spanish, Portuguese, Italian and Dutch: `#sunday` is,
+`#SilentSunday` is not. Words whose trending would mean that something
+happened, such as `#election`, are left out of the list. It makes no
+difference which server the posts come from.
+
+One held back does not wait for review either. A moderator can still let it
+trend, by turning on **Trendable** for it in the administration's hashtags or
+with **Make it trend** on its page, and what a moderator has already decided
+about a hashtag stands. To let them all trend, turn off **Keep generic hashtags
+out of trends** under Discovery in the server settings
+(`skip_generic_hashtags`), which takes effect at the next rescoring.
+
 
 The moderation tools
 --------------------

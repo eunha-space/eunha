@@ -96,14 +96,23 @@ pub async fn admin_trending_tags(
 
 /// The `REST::Admin::TagSerializer` of one tag.
 async fn admin_tag(state: &AppState, domain: &str, id: i64) -> AppResult<Value> {
-    let trendable_by_default = crate::settings::boolean(state, "trendable_by_default").await;
-    let r = sqlx::query!(
-        r#"SELECT id, name, COALESCE(trendable, $2) AS "trendable!", COALESCE(usable, true) AS "usable!",
-                  COALESCE(listable, true) AS "listable!", (reviewed_at IS NULL) AS "requires_review!"
-           FROM tags WHERE id = $1"#,
-        id,
-        trendable_by_default,
+    let policy = crate::generic_hashtags::Policy::load(state).await;
+
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        id: i64,
+        name: String,
+        trendable: Option<bool>,
+        usable: bool,
+        listable: bool,
+        requires_review: bool,
+    }
+    let r: Row = sqlx::query_as(
+        "SELECT id, name, trendable, COALESCE(usable, true) AS usable,
+                COALESCE(listable, true) AS listable, (reviewed_at IS NULL) AS requires_review
+         FROM tags WHERE id = $1",
     )
+    .bind(id)
     .fetch_one(&state.db)
     .await?;
     let history = super::super::tags::fetch_tags_histories(state, &[id])
@@ -115,7 +124,7 @@ async fn admin_tag(state: &AppState, domain: &str, id: i64) -> AppResult<Value> 
         "name": r.name,
         "url": crate::formatter::text::tag_url(domain, &r.name),
         "history": history,
-        "trendable": r.trendable,
+        "trendable": policy.trendable(&r.name, r.trendable),
         "usable": r.usable,
         "requires_review": r.requires_review,
         "listable": r.listable,

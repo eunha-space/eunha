@@ -439,7 +439,8 @@ pub async fn demote_tag(state: &AppState, tag_id: i64) -> sqlx::Result<()> {
     recalculate_ordered_rank(state, "tag_trends").await
 }
 
-/// `Trends::Tags#refresh`, which keeps the promoted hashtags too.
+/// `Trends::Tags#refresh`, which keeps the promoted hashtags too, and leaves
+/// out the generic ones ([`crate::generic_hashtags`]).
 async fn refresh_tags(state: &AppState, at: NaiveDateTime) -> anyhow::Result<()> {
     let mut trending = sqlx::query_scalar!("SELECT tag_id FROM tag_trends")
         .fetch_all(&state.db)
@@ -447,18 +448,30 @@ async fn refresh_tags(state: &AppState, at: NaiveDateTime) -> anyhow::Result<()>
     let promoted = promoted_tags(state).await?;
     trending.extend(&promoted);
     let ids = candidates(state, Kind::Tags, trending).await;
-    let trendable_by_default = crate::settings::boolean(state, "trendable_by_default").await;
+    let policy = crate::generic_hashtags::Policy::load(state).await;
+
+    #[derive(sqlx::FromRow)]
+    struct Candidate {
+        id: i64,
+        name: String,
+        max_score: Option<f64>,
+        max_score_at: Option<NaiveDateTime>,
+        trendable: Option<bool>,
+    }
     for batch in ids.chunks(100) {
-        let tags = sqlx::query!(
-            r#"SELECT id, max_score, max_score_at, COALESCE(trendable, $2) AS "trendable!"
-               FROM tags WHERE id = ANY($1)"#,
-            batch,
-            trendable_by_default,
+        let tags: Vec<Candidate> = sqlx::query_as(
+            "SELECT id, name, max_score, max_score_at, trendable FROM tags WHERE id = ANY($1)",
         )
+        .bind(batch)
         .fetch_all(&state.db)
         .await?;
         let (mut insert, mut delete) = (vec![], vec![]);
         for tag in tags {
+            // Neither trending nor waiting for a review.
+            if policy.skips(&tag.name, tag.trendable) {
+                delete.push(tag.id);
+                continue;
+            }
             let (score, peak) = peak_score(
                 state,
                 "tags",
@@ -480,7 +493,7 @@ async fn refresh_tags(state: &AppState, at: NaiveDateTime) -> anyhow::Result<()>
                 .await?;
             }
             if score >= TAGS_DECAY_THRESHOLD || promoted.contains(&tag.id) {
-                insert.push((tag.id, score, tag.trendable));
+                insert.push((tag.id, score, policy.trendable(&tag.name, tag.trendable)));
             } else {
                 delete.push(tag.id);
             }

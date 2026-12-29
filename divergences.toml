@@ -1206,6 +1206,26 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "generic-hashtags-do-not-trend"
+kind = "behaviour"
+summary = "Keep everyday words out of the trending hashtags"
+mastodon = """
+Any usable hashtag enough people use in a day is scored, and trends once \
+allowed or while `trendable_by_default` is on."""
+eunha = """
+A hashtag that is an everyday word listed in `src/generic_hashtags.txt`, such \
+as `#art`, is neither scored nor put up for review unless a moderator allowed \
+it, and the admin API answers `trendable` false for it. The \
+`skip_generic_hashtags` site setting, on by default, turns this off."""
+why = """
+On a small instance the few hashtags that reach the threshold are mostly \
+everyday words from other servers' posts, which tell members nothing about \
+what is going on. No trends are better than those."""
+evidence = "tests/integration/c2s/trends.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "promoted-accounts"
 kind = "behaviour"
 summary = "Moderators name the accounts recommended to everyone, who come first"
