@@ -216,8 +216,28 @@ jobs:
 
       # Media uploads are transcoded with ffmpeg, as in the container image,
       # and the media tests make their videos and audio with it.
+      # Its packages are kept from run to run: the runners' mirror at times
+      # gives them so slowly that this took ten minutes. By the runner image's
+      # version, which decides what else has to come with it.
+      - name: Runner image
+        id: image
+        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/ffmpeg-packages
+          key: ffmpeg-${{ steps.image.outputs.version }}
+
       - name: Install ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: |
+          mkdir -p ~/ffmpeg-packages
+          if ! compgen -G "$HOME/ffmpeg-packages/*.deb" > /dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --download-only ffmpeg
+            cp /var/cache/apt/archives/*.deb ~/ffmpeg-packages/
+          fi
+          sudo apt-get install -y ~/ffmpeg-packages/*.deb
+          ffmpeg -version | head -1
 
       - uses: actions/download-artifact@v4
         with:
@@ -234,11 +254,24 @@ jobs:
       # make databases of their own, so only this needs `eunha_test` migrated,
       # and one runner does it. `sqlx-toml`, because sqlx-cli refuses to run
       # beside *sqlx.toml* without it.
+      - name: Keep sqlx-cli
+        if: matrix.partition == 1
+        id: sqlx
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-sqlx
+          key: sqlx-cli-0.9.1-${{ steps.image.outputs.version }}
+
+      - name: Install sqlx-cli
+        if: matrix.partition == 1 && steps.sqlx.outputs.cache-hit != 'true'
+        run: >-
+          cargo install sqlx-cli --version 0.9.1 --locked
+          --no-default-features --features postgres,rustls,sqlx-toml
+
       - name: Prepare the database
         if: matrix.partition == 1
         run: |
           psql "$DATABASE_URL" -c "CREATE SCHEMA IF NOT EXISTS eunha"
-          cargo install sqlx-cli --no-default-features --features postgres,rustls,sqlx-toml --locked
           DATABASE_URL="$DATABASE_URL?options=-c%20search_path%3Deunha,public" \
             cargo sqlx migrate run
 
