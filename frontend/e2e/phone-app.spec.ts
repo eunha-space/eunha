@@ -55,6 +55,45 @@ test('the home timeline opens on its last posts while the newest are fetched', a
   await expect(page.getByText('brand new')).toBeVisible()
 })
 
+test('switching accounts does not open on the timeline of the one left', async ({ page }) => {
+  // Signed in once, for the switch to last as the page loads again.
+  await page.addInitScript(() => {
+    if (localStorage.getItem('eunha:accounts')) return
+    localStorage.setItem('eunha:accounts', JSON.stringify([
+      { token: 'alice-token', account: { id: '1', acct: 'alice', displayName: 'Alice' } },
+      { token: 'carol-token', account: { id: '3', acct: 'carol', displayName: 'Carol' } },
+    ]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) => {
+    const me = r.request().headers().authorization === 'Bearer carol-token' ? person('3', 'carol') : person('1', 'alice')
+    return r.fulfill({ json: { ...me, source: { privacy: 'public' } } })
+  })
+  await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+  await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/v1/timelines/home**', async (r) => {
+    if (r.request().headers().authorization !== 'Bearer carol-token') return r.fulfill({ json: [post('10', 'for alice')] })
+    await held
+    await r.fulfill({ json: [post('11', 'for carol')] })
+  })
+  await page.goto('/')
+  await expect(page.getByText('for alice')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Account menu' }).click()
+  const asked = page.waitForRequest((r) =>
+    r.url().includes('/api/v1/timelines/home') && r.headers().authorization === 'Bearer carol-token')
+  await page.getByRole('menuitem', { name: /@carol/ }).click()
+  await asked
+  // Alice's posts are still kept, as hers alone.
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('eunha:last-home') ?? '{}'))
+  expect(Object.keys(kept)).toEqual(['1'])
+  await expect(page.getByText('for alice')).toHaveCount(0)
+  release()
+  await expect(page.getByText('for carol')).toBeVisible()
+})
+
 test('signing out forgets the last home timeline', async ({ page }) => {
   await signIn(page)
   // The page signs in again as it loads after, for this test's own reasons.

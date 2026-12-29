@@ -4,7 +4,7 @@
 // and forgotten as it signs out. Messages are left out: the timeline does not
 // draw them.
 import type { mastodon } from '../masto.ts'
-import { getActiveAccountId } from '../auth.ts'
+import { getSavedAccounts } from '../auth.ts'
 
 const LAST_HOME_KEY = 'eunha:last-home'
 /** Posts older than this say nothing of what is going on. */
@@ -33,18 +33,26 @@ function write(all: Stored) {
   }
 }
 
-/** The active account's home timeline, as `useInfiniteFeed` keeps it. */
-export const lastHome = {
-  read(): mastodon.v1.Status[] | null {
-    const own = read()[getActiveAccountId() ?? '']
-    return own && Array.isArray(own.posts) && own.posts.length && Date.now() - own.at < KEPT_FOR_MS ? own.posts : null
-  },
-  write(posts: mastodon.v1.Status[]) {
-    const id = getActiveAccountId()
-    if (!id) return
-    const kept = posts.filter((post) => (post.reblog ?? post).visibility !== 'direct').slice(0, MOST_KEPT)
-    write({ ...read(), [id]: { at: Date.now(), posts: kept } })
-  },
+/**
+ * The home timeline of the account `token` signs in, as `useInfiniteFeed`
+ * keeps it. By token rather than by the active account: a page keeps its posts
+ * as it goes away, and when it goes because of a switch, the active account is
+ * the next one already. A token signed out since keeps nothing.
+ */
+export function lastHomeOf(token: string) {
+  const accountId = () => getSavedAccounts().find((entry) => entry.token === token)?.account.id
+  return {
+    read(): mastodon.v1.Status[] | null {
+      const own = read()[accountId() ?? '']
+      return own && Array.isArray(own.posts) && own.posts.length && Date.now() - own.at < KEPT_FOR_MS ? own.posts : null
+    },
+    write(posts: mastodon.v1.Status[]) {
+      const id = accountId()
+      if (!id) return
+      const kept = posts.filter((post) => (post.reblog ?? post).visibility !== 'direct').slice(0, MOST_KEPT)
+      write({ ...read(), [id]: { at: Date.now(), posts: kept } })
+    },
+  }
 }
 
 /** Forgets an account's, as it signs out. */

@@ -8,7 +8,7 @@ import { gatherThreads, withoutMessages, type TimelineRow } from '../lib/statuse
 import { useOwnPosts, withOwnPosts } from '../lib/own-posts.ts'
 import { fetchAbove, postsAbove, rowLead, withoutRepeats } from '../lib/posts-above.ts'
 import { EmptyNote, FeedError } from '@/components/page-notes.tsx'
-import { lastHome } from '@/lib/last-home.ts'
+import { lastHomeOf } from '@/lib/last-home.ts'
 import { StatusCard } from '@/components/status-card.tsx'
 import { ThreadPosts } from '@/components/thread-posts.tsx'
 import { NewPostsButton } from '@/components/new-posts-button.tsx'
@@ -88,7 +88,7 @@ export function StatusFeed({
         : getPublicTimeline(kind === 'local' ? 'local' : 'remote', token ?? undefined, maxId),
     [kind, token],
     `timeline:${kind}`,
-    kind === 'home' && token ? lastHome : undefined,
+    kind === 'home' && token ? lastHomeOf(token) : undefined,
   )
 
   const subscribe = useCallback(
