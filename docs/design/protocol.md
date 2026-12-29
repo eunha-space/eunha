@@ -65,22 +65,22 @@ Some of the cost is Mastodon's architecture rather than ActivityPub's design,
 and Eunha already avoids parts of it. These exist today.
 
  -  **Remote media is not re-hosted.** Ingest stores `remote_url` and serves the
-    origin's URL to clients (`src/federation/inbox/create.rs`). Mastodon downloads
-    every attachment it federates. This is the single largest difference in
-    running cost, and it trades many server-side downloads for client-side ones
-    — usually a large win, but not unconditionally, and it is currently
-    undocumented. It needs a `divergences.toml` entry.
+    origin's URL to clients (`src/federation/inbox/create.rs`). Mastodon
+    downloads every attachment it federates. This is the single largest
+    difference in running cost, and it trades many server-side downloads for
+    client-side ones — usually a large win, but not unconditionally, and it is
+    currently undocumented. It needs a `divergences.toml` entry.
  -  **Home feeds are kept only for active accounts.** As in Mastodon, posts are
     fanned out only to the feeds of accounts signed in within a week, and a
-    returning account's feed is rebuilt from the database (`src/home_feed.rs`).
+    returning account's feed is rebuilt from the database (`src/feed/home.rs`).
  -  **Per-account Ed25519 keys already exist.** `src/federation/keypair.rs`
     provisions them in `keypairs` under `#ed25519-key` and publishes them as a
     FEP-521a `Multikey` under `assertionMethod`.
  -  **FEP-8b32 object integrity proofs are signed and verified.** Outgoing
     activities carry an `eddsa-jcs-2022` proof when `sign_integrity_proofs` is
     on; inbound verification falls back to the proof when the HTTP Signature
-    does not check out (`src/federation/inbox.rs`). Mastodon 4.7 verifies these and
-    produces none.
+    does not check out (`src/federation/inbox.rs`). Mastodon 4.7 verifies these
+    and produces none.
  -  **Post-quantum proofs are verified, not signed.** Inbound verification
     takes `mldsa44-jcs-2024` as well as `eddsa-jcs-2022`, through
     `ojak::sig::integrity`, and a remote actor's ML-DSA-44 key is kept in
@@ -344,9 +344,9 @@ specification, whatever the document is called.
 Ojak needs no extension points for this. Its signature and proof primitives,
 `ojak::sig`, are standalone and do no I/O, and composition
 already happens in Eunha, which tries the HTTP Signature and falls back to the
-integrity proof itself (`src/federation/inbox.rs`). An extension supplies a third
-primitive and Eunha composes three instead of two. No hooks, no inversion of
-control.
+integrity proof itself (`src/federation/inbox.rs`). An extension supplies a
+third primitive and Eunha composes three instead of two. No hooks, no inversion
+of control.
 
 Signing `mldsa44-jcs-2024` is the exception. ojak verifies the suite but cannot
 sign it, and the suite is specified rather than ours, so by the test below

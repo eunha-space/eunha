@@ -23,7 +23,7 @@ pub mod sign_in;
 
 use crate::{
     crypto::{hash_password, verify_password},
-    locale::Locale,
+    i18n::locale::Locale,
     middleware::ResolvedInstance,
     state::AppState,
     templates,
@@ -121,7 +121,7 @@ async fn get_session(
     ip: Option<std::net::IpAddr>,
 ) -> Option<AccountSession> {
     let session_id = extract_session_token(headers)?;
-    let session = crate::sessions::fetch(&state.db, &session_id, ip).await?;
+    let session = crate::auth::sessions::fetch(&state.db, &session_id, ip).await?;
     let row = sqlx::query!(
         r#"SELECT u.id as user_id, a.username
            FROM users u
@@ -160,8 +160,10 @@ fn clear_cookie() -> &'static str {
 /// either names one of `I18n.available_locales`.
 fn requested_locale(state: &AppState, query: Option<&str>, headers: &HeaderMap) -> &'static str {
     query_lang(query)
-        .and_then(|lang| crate::languages::available_locale(&lang))
-        .or_else(|| accept_language(headers).and_then(crate::languages::accept_language_locale))
+        .and_then(|lang| crate::i18n::languages::available_locale(&lang))
+        .or_else(|| {
+            accept_language(headers).and_then(crate::i18n::languages::accept_language_locale)
+        })
         .unwrap_or_else(|| state.instance.default_locale())
 }
 
@@ -231,7 +233,8 @@ pub async fn account_home(
 /// one whose account redirects elsewhere. Without them, someone an app's
 /// sign-in sent here would not know why.
 async fn status_notices(state: &AppState, user_id: i64, locale: Locale) -> Vec<String> {
-    let Ok(Some(standing)) = crate::user_standing::UserStanding::of_user(&state.db, user_id).await
+    let Ok(Some(standing)) =
+        crate::auth::user_standing::UserStanding::of_user(&state.db, user_id).await
     else {
         return Vec::new();
     };
@@ -314,7 +317,7 @@ pub async fn login_page(
         "account_login.html",
         minijinja::context! {
             lang => locale.as_str(),
-            lang_url => crate::locale::switch_url(&uri.to_string()),
+            lang_url => crate::i18n::locale::switch_url(&uri.to_string()),
             domain,
             error,
             notice,
@@ -483,7 +486,8 @@ pub async fn login_post(
     };
 
     // `sign_in(user)`, and the session it activates.
-    let session_id = match crate::sessions::activate(&state.db, user_id, ip, user_agent).await {
+    let session_id = match crate::auth::sessions::activate(&state.db, user_id, ip, user_agent).await
+    {
         Ok(id) => id,
         Err(error) => {
             tracing::error!(%error, "could not activate a session");
@@ -654,7 +658,7 @@ pub async fn backup_download(
 ) -> Response {
     let session = match extract_session_token(&headers) {
         Some(session_id) => {
-            crate::sessions::fetch(&state.db, &session_id, client_addr(client_ip)).await
+            crate::auth::sessions::fetch(&state.db, &session_id, client_addr(client_ip)).await
         }
         None => None,
     };
@@ -717,8 +721,8 @@ pub async fn logout_post(state: AppState, headers: HeaderMap, body: axum::body::
                 return ().into_response();
             }
         }
-        if let Ok(tokens) = crate::sessions::deactivate(&state.db, &session_id).await {
-            crate::sessions::kill_streams(&state, tokens).await;
+        if let Ok(tokens) = crate::auth::sessions::deactivate(&state.db, &session_id).await {
+            crate::auth::sessions::kill_streams(&state, tokens).await;
         }
     }
 
@@ -891,14 +895,14 @@ pub async fn password_post(
         Ok(_) => {
             // `Auth::RegistrationsController#update`: every other session
             // ends, and Devise's `password_change` mail goes out.
-            match crate::sessions::destroy_others(
+            match crate::auth::sessions::destroy_others(
                 &state.db,
                 session.user_id,
                 Some(session.activation_id),
             )
             .await
             {
-                Ok(tokens) => crate::sessions::kill_streams(&state, tokens).await,
+                Ok(tokens) => crate::auth::sessions::kill_streams(&state, tokens).await,
                 Err(error) => tracing::warn!(%error, "could not end the other sessions"),
             }
             crate::accounts::notify_password_change(&state, session.user_id).await;
@@ -1043,7 +1047,7 @@ pub async fn delete_post(
     }
 
     // `challenge_passed?`
-    let passed = crate::delete_account::challenge_passed(
+    let passed = crate::accounts::deletion::challenge_passed(
         &account.username,
         state.instance.web_domain(),
         &account.encrypted_password,
@@ -1062,7 +1066,7 @@ pub async fn delete_post(
         return Redirect::to("/account/delete?err=1").into_response();
     }
 
-    if let Err(e) = crate::delete_account::mark_deleted(&state, account.account_id).await {
+    if let Err(e) = crate::accounts::deletion::mark_deleted(&state, account.account_id).await {
         tracing::error!(account_id = account.account_id, error = %e, "failed to mark account deleted");
         if htmx {
             return Html(format!(
@@ -1074,17 +1078,17 @@ pub async fn delete_post(
         return Redirect::to("/account/delete?err=1").into_response();
     }
 
-    crate::delete_account::call_later(
+    crate::accounts::deletion::call_later(
         &state,
         account.account_id,
-        crate::delete_account::Options::self_service(),
+        crate::accounts::deletion::Options::self_service(),
     )
     .await;
 
     // `sign_out`
     if let Some(session_id) = extract_session_token(&headers) {
-        if let Ok(tokens) = crate::sessions::deactivate(&state.db, &session_id).await {
-            crate::sessions::kill_streams(&state, tokens).await;
+        if let Ok(tokens) = crate::auth::sessions::deactivate(&state.db, &session_id).await {
+            crate::auth::sessions::kill_streams(&state, tokens).await;
         }
     }
     let mut h = HeaderMap::new();
@@ -1152,14 +1156,20 @@ pub async fn registration_post(
     let user_agent = headers
         .get(header::USER_AGENT)
         .and_then(|v| v.to_str().ok());
-    let session_id =
-        match crate::sessions::activate(&state.db, registered.user_id, ip, user_agent).await {
-            Ok(id) => id,
-            Err(error) => {
-                tracing::error!(%error, "could not activate a session");
-                return axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response();
-            }
-        };
+    let session_id = match crate::auth::sessions::activate(
+        &state.db,
+        registered.user_id,
+        ip,
+        user_agent,
+    )
+    .await
+    {
+        Ok(id) => id,
+        Err(error) => {
+            tracing::error!(%error, "could not activate a session");
+            return axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
     let mut h = HeaderMap::new();
     h.append(header::SET_COOKIE, set_cookie(&session_id).parse().unwrap());
     // A language that came in the address alone, as from a link, holds on the
@@ -1287,7 +1297,7 @@ async fn render_setup(
             t_email => locale.t("email"),
             t_resend_confirmation => locale.t(if user.mails_disabled { "setup_correct_email" } else { "resend_confirmation" }),
             t_sign_out => locale.t("sign_out"),
-            // The code mailed beside the link (`crate::email_codes`), while
+            // The code mailed beside the link (`crate::email::codes`), while
             // there is an address to confirm and a mail went to it.
             takes_code => !user.confirmed && !user.mails_disabled,
             t_setup_code_hint => locale.t("setup_code_hint"),
@@ -1401,7 +1411,8 @@ pub async fn sign_in_and_redirect(
     target: &str,
     return_to: Option<&str>,
 ) -> Response {
-    let session_id = match crate::sessions::activate(&state.db, user_id, ip, user_agent).await {
+    let session_id = match crate::auth::sessions::activate(&state.db, user_id, ip, user_agent).await
+    {
         Ok(id) => id,
         Err(error) => {
             tracing::error!(%error, "could not activate a session");

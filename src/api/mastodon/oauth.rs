@@ -671,7 +671,7 @@ pub async fn revoke_token(
         )
         .execute(&state.db)
         .await?;
-        crate::sessions::kill_streams(&state, vec![found.id]).await;
+        crate::auth::sessions::kill_streams(&state, vec![found.id]).await;
     }
     Ok(Json(serde_json::json!({})).into_response())
 }
@@ -1021,7 +1021,7 @@ pub async fn authorize_form(
         return (StatusCode::BAD_REQUEST, INVALID_REDIRECT_URI).into_response();
     }
 
-    let locale = crate::locale::Locale::from_request(params.lang.as_deref(), &headers);
+    let locale = crate::i18n::locale::Locale::from_request(params.lang.as_deref(), &headers);
     // Whether to offer signing up is the registrations setting's.
     let instance = crate::settings::Snapshot::load(&state)
         .await
@@ -1214,7 +1214,7 @@ fn clear_cookie(response: &mut Response, name: &str) {
 /// `oauth/authorizations/require_reauth`.
 async fn render_require_reauth(
     state: &AppState,
-    locale: crate::locale::Locale,
+    locale: crate::i18n::locale::Locale,
     user_id: i64,
     here: &str,
 ) -> Response {
@@ -1241,7 +1241,7 @@ async fn render_require_reauth(
             domain => state.instance.local_domain,
             prompt => prompt,
             continue_to => here,
-            lang_url => crate::locale::switch_url(here),
+            lang_url => crate::i18n::locale::switch_url(here),
             t_title => locale.t("require_reauth_title"),
             t_log_out_and_continue => locale.t("require_reauth_log_out_and_continue"),
         },
@@ -1257,7 +1257,7 @@ async fn authorize_signed_in(
     app: &OauthApplication,
     params: &AuthorizeParams,
     scope: &str,
-    locale: crate::locale::Locale,
+    locale: crate::i18n::locale::Locale,
     user_id: i64,
     here: &str,
     created_by_app: bool,
@@ -1476,7 +1476,7 @@ async fn render_consent(
     redirect_uri: &str,
     scope: &str,
     extras: &AuthorizationExtras,
-    locale: crate::locale::Locale,
+    locale: crate::i18n::locale::Locale,
     user_id: i64,
     here: &str,
 ) -> Response {
@@ -1516,7 +1516,7 @@ async fn render_consent(
             permissions => permissions,
             prompt => prompt,
             continue_to => here,
-            lang_url => crate::locale::switch_url(here),
+            lang_url => crate::i18n::locale::switch_url(here),
             t_title => locale.t("authorization_required"),
             t_review_permissions => locale.t("review_permissions"),
             t_authorize => locale.t("authorize_button"),
@@ -1558,7 +1558,7 @@ async fn render_authorize(
     redirect_uri: &str,
     scope: &str,
     extras: &AuthorizationExtras,
-    locale: crate::locale::Locale,
+    locale: crate::i18n::locale::Locale,
     error: &str,
 ) -> Response {
     let base = format!(
@@ -1670,7 +1670,7 @@ pub async fn authorize_submit(
     let Some(user_id) = crate::api::account::signed_in_user(&headers, &state).await else {
         return found(&page);
     };
-    let locale = crate::locale::Locale::from_request(form.lang.as_deref(), &headers);
+    let locale = crate::i18n::locale::Locale::from_request(form.lang.as_deref(), &headers);
     let continuation = crate::api::account::sign_in::Continuation::Oauth {
         client_id: form.client_id.clone(),
         redirect_uri: form.redirect_uri.clone(),
@@ -1713,7 +1713,7 @@ async fn sign_in_to_authorize(
         .get(axum::http::header::USER_AGENT)
         .and_then(|v| v.to_str().ok())
         .map(str::to_owned);
-    let locale = crate::locale::Locale::from_request(form.lang.as_deref(), &headers);
+    let locale = crate::i18n::locale::Locale::from_request(form.lang.as_deref(), &headers);
     let instance = crate::settings::Snapshot::load(&state)
         .await
         .amend(&instance);
@@ -1884,10 +1884,10 @@ async fn require_functional(
     user_id: i64,
     page: &str,
     continuation: crate::api::account::sign_in::Continuation,
-    locale: crate::locale::Locale,
+    locale: crate::i18n::locale::Locale,
 ) -> Option<Response> {
     use crate::api::account::sign_in::{self, Step};
-    let standing = crate::user_standing::UserStanding::of_user(&state.db, user_id)
+    let standing = crate::auth::user_standing::UserStanding::of_user(&state.db, user_id)
         .await
         .ok()
         .flatten()?;
@@ -2073,7 +2073,7 @@ pub async fn authorize_deny(
         "/oauth/authorize?{}",
         params.extras.query(&client_id, &redirect_uri, "read")
     );
-    let locale = crate::locale::Locale::detect(None, None);
+    let locale = crate::i18n::locale::Locale::detect(None, None);
     let continuation = crate::api::account::sign_in::Continuation::Oauth {
         client_id,
         redirect_uri,

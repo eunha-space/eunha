@@ -27,6 +27,9 @@ Rules
  -  Every Redis key Eunha owns goes through the configured key prefix. A new
     Redis command must be added to the ACL list in
     *docs/operating/redis.md*, because tenant users are granted only those.
+ -  *src/api/* holds request handlers only. Code outside it and *src/web/* never
+    names `api::mastodon`, which `cargo test` checks; see *Where code goes* in
+    *docs/contributing/index.md*.
  -  The name is Eunha in prose and in what people see, and `eunha` where it is
     an identifier: the command, the crate, the schema, API paths and domains.
  -  Migrations are applied by `eunha migrate`, never by starting the server.

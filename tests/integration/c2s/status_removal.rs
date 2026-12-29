@@ -223,7 +223,7 @@ async fn test_reported_status_kept_until_cleanup() {
 
     // Not yet a month: nothing to purge.
     assert_eq!(
-        eunha::remove_status::clean_discarded_statuses(&ctx.state)
+        eunha::statuses::remove::clean_discarded_statuses(&ctx.state)
             .await
             .unwrap(),
         0
@@ -234,7 +234,7 @@ async fn test_reported_status_kept_until_cleanup() {
         .await
         .unwrap();
     assert_eq!(
-        eunha::remove_status::clean_discarded_statuses(&ctx.state)
+        eunha::statuses::remove::clean_discarded_statuses(&ctx.state)
             .await
             .unwrap(),
         1
@@ -424,7 +424,8 @@ async fn test_removal_takes_lockables_distribute_key() {
         .await
         .expect("the lock is free");
     let removed =
-        eunha::remove_status::call(&ctx.state, id, eunha::remove_status::Options::default()).await;
+        eunha::statuses::remove::call(&ctx.state, id, eunha::statuses::remove::Options::default())
+            .await;
     assert!(removed.is_err(), "removed while another held the lock");
     assert_eq!(
         rows(
@@ -439,9 +440,13 @@ async fn test_removal_takes_lockables_distribute_key() {
 
     let mut removed = false;
     for _ in 0..40 {
-        if eunha::remove_status::call(&ctx.state, id, eunha::remove_status::Options::default())
-            .await
-            .is_ok()
+        if eunha::statuses::remove::call(
+            &ctx.state,
+            id,
+            eunha::statuses::remove::Options::default(),
+        )
+        .await
+        .is_ok()
         {
             removed = true;
             break;

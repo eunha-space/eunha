@@ -45,7 +45,10 @@
 //!
 //! Mastodon: none
 
-use crate::{capacity::Capacity, config, migrate, state::AppState};
+pub mod capacity;
+pub mod growth_limits;
+
+use crate::{config, db::migrate, state::AppState, tenants::capacity::Capacity};
 use anyhow::{Context as _, Result};
 use axum::http::Extensions;
 use axum::{
@@ -252,8 +255,8 @@ struct ProcessSettings {
 
 impl ProcessSettings {
     /// How many instances may be in use at once, when that is limited.
-    fn capacity(&self) -> Option<crate::capacity::Limits> {
-        Some(crate::capacity::Limits {
+    fn capacity(&self) -> Option<crate::tenants::capacity::Limits> {
+        Some(crate::tenants::capacity::Limits {
             awake: self.awake_tenants?,
             connections: self.database_connections?,
         })
@@ -361,7 +364,7 @@ fn admit(configs: &[TenantConfig], settings: &ProcessSettings) -> Result<()> {
         settings.max_tenants,
     );
     if let Some(budget) = settings.database_connections {
-        let wanted = crate::capacity::reserved(
+        let wanted = crate::tenants::capacity::reserved(
             configs
                 .iter()
                 .map(|tenant| tenant.config.database_pool.max_connections.into()),
@@ -720,7 +723,7 @@ struct Running {
 
 impl Running {
     /// Raise the instance's stop and wait for its background tasks, each of
-    /// which gives up on itself after [`crate::background::STOP_GRACE`].
+    /// which gives up on itself after [`crate::jobs::background::STOP_GRACE`].
     /// Requests already in flight finish on their own, and the instance's pool
     /// closes once nothing holds it any more.
     async fn stop(self) {
@@ -913,7 +916,7 @@ async fn start_on(
         .with_context(|| format!("{source}: starting"))?;
 
     capacity.insert(&normalize_host(&state.instance.local_domain), &state);
-    let tasks = crate::background::spawn(state.clone(), turns);
+    let tasks = crate::jobs::background::spawn(state.clone(), turns);
     Ok(Running {
         state,
         fingerprint: fingerprint(config),
@@ -1277,7 +1280,9 @@ impl Tenants {
                         Ok(permit) => Some(permit),
                         Err(_) => {
                             if let Some(state) = tenant.extensions.get::<AppState>() {
-                                crate::telemetry::capacity_rejection(&state.instance.local_domain);
+                                crate::monitoring::telemetry::capacity_rejection(
+                                    &state.instance.local_domain,
+                                );
                             }
                             return busy();
                         }
@@ -1286,7 +1291,9 @@ impl Tenants {
                 };
                 if let Some(state) = tenant.extensions.get::<AppState>() {
                     if !self.capacity.admit(state, req.uri().path()).await {
-                        crate::telemetry::capacity_rejection(&state.instance.local_domain);
+                        crate::monitoring::telemetry::capacity_rejection(
+                            &state.instance.local_domain,
+                        );
                         return full();
                     }
                 }

@@ -212,13 +212,13 @@ async fn configured_terms_are_not_read_until_imported() {
 
     // `eunha settings import-config` publishes it as the version eunha
     // served it as, effective 2025-01-01, with nobody to tell.
-    let report = eunha::settings_import::import_config(&ctx.db, &instance, true)
+    let report = eunha::settings::import::import_config(&ctx.db, &instance, true)
         .await
         .unwrap();
     assert!(report.terms_published);
     let (status, _) = get_json(&ctx, "/api/v1/instance/terms_of_service", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "a dry run writes nothing");
-    let report = eunha::settings_import::import_config(&ctx.db, &instance, false)
+    let report = eunha::settings::import::import_config(&ctx.db, &instance, false)
         .await
         .unwrap();
     assert!(report.terms_published);
@@ -236,7 +236,7 @@ async fn configured_terms_are_not_read_until_imported() {
     assert!(notified);
 
     // Once anything is published, it is not imported again.
-    let report = eunha::settings_import::import_config(&ctx.db, &instance, false)
+    let report = eunha::settings::import::import_config(&ctx.db, &instance, false)
         .await
         .unwrap();
     assert!(!report.terms_published);
@@ -296,7 +296,7 @@ async fn configured_privacy_policy_is_imported_into_site_terms() {
     let (_, body) = get_json(&ctx, "/api/v1/instance/privacy_policy", None).await;
     assert_eq!(body["updated_at"], "2026-12-28T00:00:00+00:00");
 
-    let report = eunha::settings_import::import_config(&ctx.db, &instance, false)
+    let report = eunha::settings::import::import_config(&ctx.db, &instance, false)
         .await
         .unwrap();
     assert!(report.written.contains(&"site_terms".to_owned()));
@@ -615,8 +615,10 @@ async fn distributing_mails_the_active_and_flags_the_rest() {
         .await
         .unwrap();
 
-    let tos = eunha::terms_of_service::find(&ctx.db, id).await.unwrap();
-    let mailed: Vec<String> = eunha::terms_of_service::scope_for_notification(&ctx.db, &tos)
+    let tos = eunha::site::terms_of_service::find(&ctx.db, id)
+        .await
+        .unwrap();
+    let mailed: Vec<String> = eunha::site::terms_of_service::scope_for_notification(&ctx.db, &tos)
         .await
         .unwrap()
         .into_iter()

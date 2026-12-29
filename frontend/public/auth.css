@@ -8,7 +8,7 @@
  * that file moves.
  *
  * After this file the layout puts what the instance's administrator chose
- * (src/site_look.rs): the accent, page colours and font, which set the same
+ * (src/site/look.rs): the accent, page colours and font, which set the same
  * tokens the SPA's page has them set, then their custom stylesheet. */
 
 @import url('/assets/jetbrains-mono-6.0.1/index.css');
@@ -126,7 +126,7 @@ body {
 /* ── The instance's background ─────────────────────────────────────────── */
 
 /* The SPA's `.site-background-layer` (styles.css), drawn from the `--sb-*`
-   properties src/site_look.rs puts in the page's head. */
+   properties src/site/look.rs puts in the page's head. */
 .site-background-layer {
   --sb-veil: linear-gradient(
     color-mix(in oklab, var(--background) var(--sb-fade, 0%), transparent) 0 0

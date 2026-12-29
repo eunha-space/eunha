@@ -150,7 +150,11 @@ pub async fn vote_poll(
 
     // `VoteService`: `ActivityTracker.increment('activity:interactions')`.
     if !form.choices.is_empty() {
-        crate::activity_tracker::increment(&state, crate::activity_tracker::INTERACTIONS).await;
+        crate::monitoring::activity_tracker::increment(
+            &state,
+            crate::monitoring::activity_tracker::INTERACTIONS,
+        )
+        .await;
     }
 
     // `if @poll.account.local?` `distribute_poll!`, else `deliver_votes!`.

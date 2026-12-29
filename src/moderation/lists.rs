@@ -1269,7 +1269,7 @@ pub async fn run_scheduled(state: &AppState) -> Result<()> {
 }
 
 /// `#mail_suggestions!`, through each moderator's staff alert digest
-/// ([`crate::admin_digest`]).
+/// ([`crate::email::admin_digest`]).
 pub(super) async fn mail_suggestions(state: &AppState) -> Result<()> {
     let any_new = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM moderation_suggestions WHERE state = $1) AS "e!""#,
@@ -1300,11 +1300,11 @@ pub(super) async fn mail_suggestions(state: &AppState) -> Result<()> {
         ) {
             continue;
         }
-        crate::admin_digest::alert(
+        crate::email::admin_digest::alert(
             state,
             account_id,
             &recipient.email,
-            crate::admin_digest::Alert::ModerationSuggestions,
+            crate::email::admin_digest::Alert::ModerationSuggestions,
         )
         .await;
     }

@@ -89,7 +89,7 @@ async fn feeds_are_cleared_and_built_again() {
 
     let found = feeds::find_local(&ctx.state, "ALICE").await.unwrap();
     assert_eq!(found, Some(alice));
-    eunha::home_feed::precompute(&ctx.state, alice, false, eunha::feed::reason::BUILD_COMMAND)
+    eunha::feed::home::precompute(&ctx.state, alice, false, eunha::feed::reason::BUILD_COMMAND)
         .await;
     assert!(zcard(&ctx, &home).await > 0);
 

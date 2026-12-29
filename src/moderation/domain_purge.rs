@@ -41,10 +41,10 @@ pub async fn purge_domain(state: &AppState, domain: &str) -> anyhow::Result<()> 
     .fetch_all(&state.db)
     .await?;
     for account_id in accounts {
-        crate::delete_account::call(
+        crate::accounts::deletion::call(
             state,
             account_id,
-            crate::delete_account::Options {
+            crate::accounts::deletion::Options {
                 reserve_username: false,
                 reserve_email: false,
                 skip_side_effects: true,

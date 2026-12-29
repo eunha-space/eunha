@@ -144,11 +144,11 @@ async fn notify_staff(state: &AppState, strike: &Strike, target_id: i64, text: &
             ) {
                 continue;
             }
-            crate::admin_digest::alert(
+            crate::email::admin_digest::alert(
                 &state,
                 staff_id,
                 &recipient.email,
-                crate::admin_digest::Alert::Appeal {
+                crate::email::admin_digest::Alert::Appeal {
                     strike_id,
                     target: target.clone(),
                     action_taken_by: issuer.clone(),
@@ -272,7 +272,7 @@ pub async fn approve(state: &AppState, id: i64, actor_id: i64) -> AppResult<()> 
         }
         action::SUSPEND => {
             // `target_account.unsuspend!`, then `Admin::UnsuspensionWorker`.
-            crate::delete_account::unsuspend(state, target_id).await?;
+            crate::accounts::deletion::unsuspend(state, target_id).await?;
             super::suspension::unsuspend_later(state, target_id).await;
         }
         action::MARK_STATUSES_AS_SENSITIVE => {
@@ -342,7 +342,7 @@ async fn unmark_statuses_as_sensitive(state: &AppState, strike: &Strike) -> AppR
     };
     for id in candidates {
         let mut tx = state.db.begin().await?;
-        crate::status_snapshot::create_previous_edit(&mut tx, id).await?;
+        crate::statuses::snapshot::create_previous_edit(&mut tx, id).await?;
         let status = sqlx::query_as!(
             crate::db::models::Status,
             r#"UPDATE statuses SET sensitive = false, edited_at = now(), updated_at = now()
@@ -357,7 +357,7 @@ async fn unmark_statuses_as_sensitive(state: &AppState, strike: &Strike) -> AppR
         )
         .fetch_one(&mut *tx)
         .await?;
-        crate::status_snapshot::create_edit(&mut tx, id, representative).await?;
+        crate::statuses::snapshot::create_edit(&mut tx, id, representative).await?;
         tx.commit().await?;
         statuses.push(status);
     }

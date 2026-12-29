@@ -21,8 +21,8 @@ use anyhow::{anyhow, bail, Context as _, Result};
 use futures::future::BoxFuture;
 use serde_json::{Map, Value};
 
+use crate::accounts::deletion::suspension_origin;
 use crate::db::{lookup, models::Account};
-use crate::delete_account::suspension_origin;
 use crate::federation::json_ld::{self, is_present};
 use crate::federation::json_ld_helper::{
     as_array, equals_or_includes, first_lang_string, first_of_value, truthy,
@@ -322,9 +322,9 @@ async fn process_inner(
         if account
             .fields
             .as_ref()
-            .is_some_and(crate::link_verification::any_requires_verification_remote)
+            .is_some_and(crate::accounts::link_verification::any_requires_verification_remote)
         {
-            crate::link_verification::verify_later(state, account_id).await;
+            crate::accounts::link_verification::verify_later(state, account_id).await;
         }
     }
 
@@ -1475,11 +1475,11 @@ async fn queue_deletion_if_gone(state: &AppState, uri: &str, error: &anyhow::Err
 /// `AccountDeletionWorker` with `reserve_username: false` and
 /// `skip_activitypub: true`.
 async fn queue_deletion(state: &AppState, account_id: i64) -> Result<()> {
-    crate::delete_account::suspend(state, account_id, suspension_origin::REMOTE, true).await?;
-    crate::delete_account::call_later(
+    crate::accounts::deletion::suspend(state, account_id, suspension_origin::REMOTE, true).await?;
+    crate::accounts::deletion::call_later(
         state,
         account_id,
-        crate::delete_account::Options {
+        crate::accounts::deletion::Options {
             reserve_username: false,
             skip_activitypub: true,
             ..Default::default()
@@ -1657,7 +1657,7 @@ async fn refollow(state: &AppState, account_id: i64) -> Result<()> {
         sqlx::query!("DELETE FROM follows WHERE id = $1", row.id)
             .execute(&state.db)
             .await?;
-        crate::counters::on_follow_removed(state, row.account_id, account_id).await?;
+        crate::accounts::counters::on_follow_removed(state, row.account_id, account_id).await?;
         let Some(follower) = find_by_id(state, row.account_id).await? else {
             continue;
         };

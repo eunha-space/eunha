@@ -327,7 +327,7 @@ pub async fn get_notifications(
         &uri,
         bounds.as_ref().map(|(n, o)| (n.as_str(), o.as_str())),
     );
-    crate::email_subscriptions::fill(&state, result.iter_mut().map(|n| &mut n.account)).await;
+    crate::email::subscriptions::fill(&state, result.iter_mut().map(|n| &mut n.account)).await;
     Ok((resp_headers, Json(result)))
 }
 

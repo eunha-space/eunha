@@ -12,7 +12,7 @@ use axum::{routing::get, Extension, Json, Router};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    email_subscriptions as subs,
+    email::subscriptions as subs,
     error::{AppError, AppResult},
     extractors::{FlexBool, Params},
     middleware::AuthenticatedUser,
@@ -90,7 +90,7 @@ pub struct ConfirmCodeForm {
 }
 
 /// `POST /api/eunha/v1/accounts/:id/email_subscriptions/confirmation`: the
-/// code mailed beside the confirmation link ([`crate::email_codes`]), typed
+/// code mailed beside the confirmation link ([`crate::email::codes`]), typed
 /// into the form the address was subscribed with. No token, as subscribing
 /// asks none. A right code answers `{}`; anything else `422`, with `locked`
 /// when too many wrong codes hold this subscription's back, and the same
@@ -100,7 +100,7 @@ async fn confirm_code(
     axum::extract::Path(account_id): axum::extract::Path<i64>,
     Params(form): Params<ConfirmCodeForm>,
 ) -> AppResult<axum::response::Response> {
-    use crate::email_codes::{self, Outcome, Purpose};
+    use crate::email::codes::{self, Outcome, Purpose};
     use axum::response::IntoResponse as _;
     let email = subs::normalize_email(form.email.as_deref().unwrap_or(""));
     let id: Option<i64> = sqlx::query_scalar(
@@ -112,7 +112,7 @@ async fn confirm_code(
     .await?;
     let outcome = match id {
         Some(id) => {
-            email_codes::check(
+            codes::check(
                 &state,
                 Purpose::EmailSubscription,
                 id,

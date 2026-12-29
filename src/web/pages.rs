@@ -440,7 +440,7 @@ pub async fn instance_head(state: &AppState, url: &str) -> Head {
     if !description.is_empty() {
         head.push_str(&opengraph("og:description", &description));
     }
-    let thumbnail = crate::site_uploads::find(state, "thumbnail")
+    let thumbnail = crate::site::uploads::find(state, "thumbnail")
         .await
         .ok()
         .flatten();
@@ -560,7 +560,7 @@ fn verifiable_fields(account: &Account) -> Vec<String> {
         .into_iter()
         .flatten()
         .filter_map(|field| field.get("value")?.as_str())
-        .filter(|value| crate::link_verification::is_verifiable(value))
+        .filter(|value| crate::accounts::link_verification::is_verifiable(value))
         .map(str::to_owned)
         .collect()
 }

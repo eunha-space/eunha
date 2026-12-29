@@ -136,7 +136,7 @@ pub async fn unmute(state: &AppState, account_id: i64, target_id: i64) -> AppRes
     // `MergeWorker`s into the home feed and the lists holding the account,
     // when it is followed.
     if unmuted.rows_affected() > 0 && follows(state, account_id, target_id).await? {
-        crate::home_feed::merge_into_home_and_lists(state, target_id, account_id).await;
+        crate::feed::home::merge_into_home_and_lists(state, target_id, account_id).await;
     }
     Ok(())
 }
@@ -187,7 +187,7 @@ pub async fn block(state: &AppState, account_id: i64, target_id: i64) -> AppResu
     )
     .execute(&mut *tx)
     .await?;
-    crate::relays::opt_out_on_block(&mut tx, account_id, target_id).await?;
+    crate::federation::relays::opt_out_on_block(&mut tx, account_id, target_id).await?;
     tx.commit().await?;
     let block = sqlx::query!(
         "SELECT id, uri FROM blocks WHERE account_id = $1 AND target_account_id = $2",

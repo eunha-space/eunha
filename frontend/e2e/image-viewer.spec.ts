@@ -93,7 +93,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`the viewer follows the instance's look in the ${scheme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme })
     await setup(page)
-    // As src/site_look.rs writes what an administrator chose.
+    // As src/site/look.rs writes what an administrator chose.
     await page.addStyleTag({ content: `
       :root:not(.dark){--background:rgb(255, 240, 245)}
       :root.dark{--background:rgb(40, 10, 20)}

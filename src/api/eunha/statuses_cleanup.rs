@@ -1,6 +1,6 @@
 //! A member's automated post deletion, for the settings page:
 //! `StatusesCleanupController`, the form Mastodon has no API for, and the
-//! validations of `AccountStatusesCleanupPolicy`. [`crate::statuses_cleanup`]
+//! validations of `AccountStatusesCleanupPolicy`. [`crate::statuses::cleanup`]
 //! carries the policy out.
 //!
 //! Mastodon: app/controllers/statuses_cleanup_controller.rb
@@ -16,12 +16,12 @@ use serde_json::Value;
 
 use crate::{
     api::eunha::two_factor::signed_in,
-    email_subscriptions::ValidationErrors,
+    email::subscriptions::ValidationErrors,
     error::AppResult,
     extractors::Params,
     middleware::AuthenticatedUser,
     state::AppState,
-    statuses_cleanup::{self, Policy},
+    statuses::cleanup::{self, Policy},
 };
 
 pub fn routes() -> Router {
@@ -180,7 +180,7 @@ pub async fn show(
     auth: Option<Extension<AuthenticatedUser>>,
 ) -> AppResult<Json<PolicyEntity>> {
     let (account_id, _) = signed_in(auth, "read:accounts")?;
-    let policy = statuses_cleanup::find_policy(&state, account_id).await?;
+    let policy = cleanup::find_policy(&state, account_id).await?;
     Ok(Json(policy.map_or_else(
         PolicyEntity::unsaved,
         PolicyEntity::from_policy,
@@ -193,7 +193,7 @@ pub async fn update(
     Params(form): Params<Update>,
 ) -> AppResult<Response> {
     let (account_id, _) = signed_in(auth, "write:accounts")?;
-    let existing = statuses_cleanup::find_policy(&state, account_id).await?;
+    let existing = cleanup::find_policy(&state, account_id).await?;
     let saved = existing.is_some();
     let old = existing.map_or_else(PolicyEntity::unsaved, PolicyEntity::from_policy);
 
@@ -277,11 +277,13 @@ pub async fn update(
         .await?;
     }
     if old.widened_by(&new) {
-        statuses_cleanup::forget_last_inspected(&state, account_id).await;
+        cleanup::forget_last_inspected(&state, account_id).await;
     }
     if new.enabled {
         // The scheduler sleeps while no account has a policy.
-        state.queues.raise(crate::background::Wake::StatusesCleanup);
+        state
+            .queues
+            .raise(crate::jobs::background::Wake::StatusesCleanup);
     }
     Ok(Json(new).into_response())
 }

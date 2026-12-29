@@ -241,7 +241,7 @@ async fn test_no_mail_for_a_disabled_user() {
 #[tokio::test]
 async fn test_unsubscribe_link_with_a_signed_global_id() {
     let ctx = TestContext::with_instance_config("notifmail-sgid", |instance| {
-        instance.secret_key_base = Some(eunha::secret_key_base::SecretKeyBase::new(
+        instance.secret_key_base = Some(eunha::crypto::secret_key_base::SecretKeyBase::new(
             "0123456789abcdef".repeat(8),
         ));
     })

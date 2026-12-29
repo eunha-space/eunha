@@ -121,7 +121,8 @@ pub async fn reblog_status(
         }
     }
 
-    crate::protected::check(&state.db, auth.account_id, form.visibility.as_deref()).await?;
+    crate::accounts::protected::check(&state.db, auth.account_id, form.visibility.as_deref())
+        .await?;
 
     let boost_account = fetch_account(&state, auth.account_id).await?;
 
@@ -215,7 +216,7 @@ pub async fn reblog_status(
     .fetch_one(&state.db)
     .await?;
     // `set_conversation`: a boost starts a conversation of its own.
-    crate::conversation::assign(&state.db, boost.id).await?;
+    crate::statuses::conversation::assign(&state.db, boost.id).await?;
 
     sqlx::query!(
         r#"INSERT INTO status_stats (status_id, reblogs_count, created_at, updated_at)
@@ -234,7 +235,7 @@ pub async fn reblog_status(
     .await?;
 
     // A boost is a status of the booster's, counted like any other.
-    if let Err(e) = crate::counters::on_status_created(
+    if let Err(e) = crate::accounts::counters::on_status_created(
         &state.db,
         auth.account_id,
         boost.visibility,
@@ -253,8 +254,8 @@ pub async fn reblog_status(
     // `ReblogService`: `Trends.register!`.
     crate::trends::register(&state, boost.id).await;
     // `Status#update_statistics` for the boost, and `ReblogService#increment_statistics`.
-    crate::activity_tracker::local_status_created(&state, boost.visibility).await;
-    crate::activity_tracker::increment(&state, crate::activity_tracker::INTERACTIONS).await;
+    crate::monitoring::activity_tracker::local_status_created(&state, boost.visibility).await;
+    crate::monitoring::activity_tracker::increment(&state, crate::monitoring::activity_tracker::INTERACTIONS).await;
     crate::fasp::events::status_created(&state, boost.id).await;
 
     // Notify original author
@@ -390,9 +391,13 @@ pub async fn unreblog_status(
         // `count = [@reblog.reblogs_count - 1, 0].max`, then `@status.discard`
         // and `RemovalWorker`.
         let count = (rendered.reblogs_count - 1).max(0);
-        crate::remove_status::discard(&state, boost_id).await?;
-        crate::remove_status::call(&state, boost_id, crate::remove_status::Options::default())
-            .await?;
+        crate::statuses::remove::discard(&state, boost_id).await?;
+        crate::statuses::remove::call(
+            &state,
+            boost_id,
+            crate::statuses::remove::Options::default(),
+        )
+        .await?;
         rendered = serialize_status_for_viewer(&state, &original, auth.account_id).await?;
         rendered.reblogs_count = count;
         rendered.reblogged = Some(false);
@@ -445,11 +450,11 @@ pub async fn unbookmark_status(
     .execute(&state.db)
     .await?;
     if unbookmarked.rows_affected() > 0 {
-        crate::statuses_cleanup::invalidate_cleanup_info(
+        crate::statuses::cleanup::invalidate_cleanup_info(
             &state,
             auth.account_id,
             id,
-            crate::statuses_cleanup::Undone::Unbookmark,
+            crate::statuses::cleanup::Undone::Unbookmark,
         )
         .await;
     }
@@ -560,11 +565,11 @@ pub async fn unpin_status(
     .execute(&state.db)
     .await?;
     if deleted.rows_affected() > 0 {
-        crate::statuses_cleanup::invalidate_cleanup_info(
+        crate::statuses::cleanup::invalidate_cleanup_info(
             &state,
             auth.account_id,
             id,
-            crate::statuses_cleanup::Undone::Unpin,
+            crate::statuses::cleanup::Undone::Unpin,
         )
         .await;
         federate_pin_change(&state, &account, &status, false).await;

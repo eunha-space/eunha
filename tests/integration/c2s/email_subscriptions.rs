@@ -372,7 +372,7 @@ async fn test_mail_links_to_the_privacy_policy() {
 #[tokio::test]
 async fn test_unsubscribing_with_a_signed_global_id() {
     let ctx = TestContext::with_instance_config("emailsub-sgid", |instance| {
-        instance.secret_key_base = Some(eunha::secret_key_base::SecretKeyBase::new(
+        instance.secret_key_base = Some(eunha::crypto::secret_key_base::SecretKeyBase::new(
             "0123456789abcdef".repeat(8),
         ));
     })
@@ -508,7 +508,7 @@ async fn test_distribution_batches_public_posts_for_confirmed_subscribers() {
 
     let state = &ctx.state;
     assert_eq!(
-        eunha::email_subscriptions::pending_batch(state, alice).await,
+        eunha::email::subscriptions::pending_batch(state, alice).await,
         vec![public_id, self_reply_id]
     );
     // One worker for the batch, five minutes after its first post, however
@@ -521,7 +521,7 @@ async fn test_distribution_batches_public_posts_for_confirmed_subscribers() {
     assert!(queued[0].seconds_until_due > 280.0 && queued[0].seconds_until_due <= 300.0);
     // Bob offers nothing, so nothing of his is batched.
     let bob: i64 = ctx.bob_id.parse().unwrap();
-    assert!(eunha::email_subscriptions::pending_batch(state, bob)
+    assert!(eunha::email::subscriptions::pending_batch(state, bob)
         .await
         .is_empty());
 
@@ -567,7 +567,7 @@ async fn test_distribution_batches_public_posts_for_confirmed_subscribers() {
         .await;
     let next_id: i64 = next["id"].as_str().unwrap().parse().unwrap();
     assert_eq!(
-        eunha::email_subscriptions::pending_batch(state, alice).await,
+        eunha::email::subscriptions::pending_batch(state, alice).await,
         vec![next_id]
     );
     let _: () = redis::cmd("SADD")
@@ -610,17 +610,17 @@ async fn test_distribution_batches_public_posts_for_confirmed_subscribers() {
             .await
             .unwrap();
     }
-    let sent = eunha::email_subscriptions::distribute(state, alice)
+    let sent = eunha::email::subscriptions::distribute(state, alice)
         .await
         .unwrap();
     assert_eq!(sent.statuses, vec![self_reply_id, public_id]);
     assert_eq!(sent.recipients, vec!["confirmed@example.com".to_string()]);
-    assert!(eunha::email_subscriptions::pending_batch(state, alice)
+    assert!(eunha::email::subscriptions::pending_batch(state, alice)
         .await
         .is_empty());
     // Nothing left: the next run sends nothing.
     assert_eq!(
-        eunha::email_subscriptions::distribute(state, alice)
+        eunha::email::subscriptions::distribute(state, alice)
             .await
             .unwrap(),
         Default::default()
@@ -631,7 +631,7 @@ async fn test_distribution_batches_public_posts_for_confirmed_subscribers() {
     ctx.api
         .post_status(&ctx.alice_token, "Quiet", "public")
         .await;
-    assert!(eunha::email_subscriptions::pending_batch(state, alice)
+    assert!(eunha::email::subscriptions::pending_batch(state, alice)
         .await
         .is_empty());
 }
@@ -931,7 +931,7 @@ async fn test_unconfirmed_subscriptions_are_cleaned_up() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    let removed = eunha::email_subscriptions::clean_unconfirmed(&ctx.state)
+    let removed = eunha::email::subscriptions::clean_unconfirmed(&ctx.state)
         .await
         .unwrap();
     assert_eq!(removed, 1);

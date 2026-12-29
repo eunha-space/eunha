@@ -173,7 +173,7 @@ pub struct StatusesQuery {
     #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     pub pinned: Option<bool>,
     /// Eunha's own: leaves out posts addressed to someone
-    /// (`crate::leading_mention`), as `exclude_replies` does replies.
+    /// (`crate::statuses::leading_mention`), as `exclude_replies` does replies.
     #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     pub exclude_leading_mentions: Option<bool>,
     pub tagged: Option<String>,
@@ -308,7 +308,7 @@ pub async fn get_account_statuses(
              ))
              -- `no_replies_scope`: `without_replies`.
              AND (NOT $11::boolean OR reply = false OR in_reply_to_account_id = account_id)
-             -- A post opening with someone else's mention (`crate::leading_mention`).
+             -- A post opening with someone else's mention (`crate::statuses::leading_mention`).
              AND NOT ($16::boolean AND NOT reply AND reblog_of_id IS NULL
                       AND eunha.opens_with_mention(left(statuses.text, 2048), $17::boolean)
                       AND EXISTS (SELECT 1 FROM mentions om
@@ -803,7 +803,7 @@ pub async fn remove_from_followers(
         // `AccountStat`'s `update_index('accounts', :account)`.
         crate::search::elasticsearch::indexing::accounts(&state, &[requester_id, auth.account_id])
             .await;
-        crate::counters::on_follow_removed(&state, requester_id, auth.account_id).await?;
+        crate::accounts::counters::on_follow_removed(&state, requester_id, auth.account_id).await?;
 
         let follower = fetch_account(&state, requester_id).await?;
         if follower.domain.is_some() && follower.is_activitypub() {
@@ -973,7 +973,7 @@ pub struct DirectoryQuery {
 /// it blocks, is blocked by or mutes, nor, beyond the local directory,
 /// those of domains it blocks. With Eunha's `has_posts`, which the web client
 /// asks with where it shows these people as suggestions, an account needs a
-/// post of its own and not to be suppressed, as [`crate::suggestions`] has it.
+/// post of its own and not to be suppressed, as [`crate::accounts::suggestions`] has it.
 pub async fn get_directory(
     state: AppState,
     Query(q): Query<DirectoryQuery>,
@@ -1038,7 +1038,7 @@ pub async fn get_directory(
                SELECT 1 FROM account_domain_blocks adb
                WHERE adb.account_id = $4 AND adb.domain = a.domain
              ))
-             -- `has_posts`: `crate::suggestions`'s, of the posts here.
+             -- `has_posts`: `crate::accounts::suggestions`'s, of the posts here.
              AND (NOT $6::bool OR EXISTS (
                SELECT 1 FROM statuses p
                WHERE p.account_id = a.id AND p.deleted_at IS NULL
@@ -1247,7 +1247,7 @@ pub async fn delete_account(
 
     // `challenge_passed?`: the username, and the password for an account
     // that has one.
-    if !crate::delete_account::challenge_passed(
+    if !crate::accounts::deletion::challenge_passed(
         &user.username,
         &state.instance.local_domain,
         &user.encrypted_password,
@@ -1260,16 +1260,16 @@ pub async fn delete_account(
     }
 
     // `Account#mark_deleted!`.
-    crate::delete_account::mark_deleted(&state, auth.account_id).await?;
+    crate::accounts::deletion::mark_deleted(&state, auth.account_id).await?;
 
     // `AccountDeletionWorker`, run in place under the tests'
     // synchronous-fanout switch.
     let account_id = auth.account_id;
-    let options = crate::delete_account::Options::self_service();
+    let options = crate::accounts::deletion::Options::self_service();
     if crate::feed::sync_fanout() {
-        crate::delete_account::call(&state, account_id, options).await?;
+        crate::accounts::deletion::call(&state, account_id, options).await?;
     } else {
-        crate::delete_account::call_later(&state, account_id, options).await;
+        crate::accounts::deletion::call_later(&state, account_id, options).await;
     }
 
     Ok(axum::http::StatusCode::OK)

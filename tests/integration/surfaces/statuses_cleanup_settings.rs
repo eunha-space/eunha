@@ -62,7 +62,7 @@ async fn saving_stores_what_the_job_reads_and_a_member_can_turn_it_off() {
     )
     .await;
     assert_eq!(resp.status(), StatusCode::OK);
-    let policy = eunha::statuses_cleanup::find_policy(&ctx.state, account_id)
+    let policy = eunha::statuses::cleanup::find_policy(&ctx.state, account_id)
         .await
         .unwrap()
         .unwrap();
@@ -89,7 +89,7 @@ async fn saving_stores_what_the_job_reads_and_a_member_can_turn_it_off() {
         .await
         .unwrap();
     assert_eq!(body["enabled"], false);
-    let policy = eunha::statuses_cleanup::find_policy(&ctx.state, account_id)
+    let policy = eunha::statuses::cleanup::find_policy(&ctx.state, account_id)
         .await
         .unwrap()
         .unwrap();
@@ -141,7 +141,7 @@ async fn widening_forgets_how_far_the_job_had_looked() {
     let ctx = TestContext::new("cleanup-widen").await;
     let account_id: i64 = ctx.alice_id.parse().unwrap();
     patch(&ctx, json!({ "enabled": true })).await;
-    let policy = eunha::statuses_cleanup::find_policy(&ctx.state, account_id)
+    let policy = eunha::statuses::cleanup::find_policy(&ctx.state, account_id)
         .await
         .unwrap()
         .unwrap();

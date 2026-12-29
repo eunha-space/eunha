@@ -67,7 +67,7 @@ async fn enable_totp(ctx: &TestContext, token: &str) -> (String, Vec<String>) {
         .await
         .unwrap();
     let secret = setup["secret"].as_str().unwrap().to_string();
-    let code = eunha::two_factor::totp_at(&secret, now()).unwrap();
+    let code = eunha::auth::two_factor::totp_at(&secret, now()).unwrap();
     let confirmed = ctx
         .api
         .post_json(
@@ -159,7 +159,7 @@ async fn test_totp_setup_stores_what_mastodon_stores() {
         .await;
     assert_eq!(bad.status(), StatusCode::UNPROCESSABLE_ENTITY);
 
-    let code = eunha::two_factor::totp_at(secret, now()).unwrap();
+    let code = eunha::auth::two_factor::totp_at(secret, now()).unwrap();
     let confirmed: Value = ctx
         .api
         .post_json(
@@ -200,7 +200,7 @@ async fn test_totp_setup_stores_what_mastodon_stores() {
     assert_eq!(digests.len(), 10);
     assert!(digests.iter().all(|d| d.starts_with("$2")));
     assert!(bcrypt::verify(codes[0].as_str().unwrap(), &digests[0]).unwrap());
-    let step = eunha::two_factor::timestep(now()) as i32;
+    let step = eunha::auth::two_factor::timestep(now()) as i32;
     assert!(
         consumed.is_some_and(|c| c == step || c == step - 1),
         "the confirming code is consumed"
@@ -368,7 +368,7 @@ async fn test_sign_in_asks_for_the_second_factor() {
         .await;
     let attempt = attempt_token(&page.text().await.unwrap());
     forget_consumed_step(&ctx, alice_user).await;
-    let code = eunha::two_factor::totp_at(&secret, now()).unwrap();
+    let code = eunha::auth::two_factor::totp_at(&secret, now()).unwrap();
     let signed_in = ctx
         .api
         .post_form(
@@ -517,7 +517,7 @@ async fn test_a_long_inactive_sign_in_asks_for_a_security_code() {
         .execute(&ctx.db)
         .await
         .unwrap();
-    eunha::sign_in_token::disable(&ctx.state, alice_user)
+    eunha::auth::sign_in_token::disable(&ctx.state, alice_user)
         .await
         .unwrap();
     let spared = authorize(
@@ -628,7 +628,7 @@ async fn test_a_role_requiring_two_factor_forces_setup() {
         .unwrap()
         .contains("The entered code was invalid"));
 
-    let code = eunha::two_factor::totp_at(&secret, now()).unwrap();
+    let code = eunha::auth::two_factor::totp_at(&secret, now()).unwrap();
     let codes_page = authorize(
         &ctx,
         &client_id,
@@ -1045,7 +1045,7 @@ async fn test_an_authenticator_app_and_security_keys_stand_alone() {
         .post_json(
             &format!("{otp}/confirm"),
             Some(&alice_token),
-            &json!({ "otp_attempt": eunha::two_factor::totp_at(secret, now()).unwrap() }),
+            &json!({ "otp_attempt": eunha::auth::two_factor::totp_at(secret, now()).unwrap() }),
         )
         .await
         .json()
@@ -1113,7 +1113,7 @@ async fn test_an_authenticator_app_and_security_keys_stand_alone() {
         .post_json(
             &format!("{otp}/confirm"),
             Some(&alice_token),
-            &json!({ "otp_attempt": eunha::two_factor::totp_at(secret, now()).unwrap() }),
+            &json!({ "otp_attempt": eunha::auth::two_factor::totp_at(secret, now()).unwrap() }),
         )
         .await;
     assert_eq!(confirmed.status(), StatusCode::OK);

@@ -317,8 +317,11 @@ async fn test_duplicates_are_merged_and_the_indexes_restored() {
     assert_eq!(block, (1, true, Some("noisy".to_owned())));
 
     // The indexes are the tracked schema's again.
-    let live = eunha::schema_check::introspect(&ctx.db).await.unwrap();
-    let findings = eunha::schema_check::diff(&live, &eunha::upstream::reference_schema());
+    let live = eunha::mastodon::schema_check::introspect(&ctx.db)
+        .await
+        .unwrap();
+    let findings =
+        eunha::mastodon::schema_check::diff(&live, &eunha::mastodon::upstream::reference_schema());
     assert!(
         findings.is_empty(),
         "fix-duplicates left the schema drifted:\n{}",

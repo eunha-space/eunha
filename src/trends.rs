@@ -252,7 +252,7 @@ async fn eligible_statuses(state: &AppState, ids: &[i64]) -> sqlx::Result<HashSe
     .await?;
     Ok(rows
         .into_iter()
-        .filter(|r| crate::languages::valid_locale(r.language.as_deref()))
+        .filter(|r| crate::i18n::languages::valid_locale(r.language.as_deref()))
         .map(|r| r.id)
         .collect())
 }
@@ -440,7 +440,7 @@ pub async fn demote_tag(state: &AppState, tag_id: i64) -> sqlx::Result<()> {
 }
 
 /// `Trends::Tags#refresh`, which keeps the promoted hashtags too, and leaves
-/// out the generic ones ([`crate::generic_hashtags`]).
+/// out the generic ones ([`crate::tags::generic`]).
 async fn refresh_tags(state: &AppState, at: NaiveDateTime) -> anyhow::Result<()> {
     let mut trending = sqlx::query_scalar!("SELECT tag_id FROM tag_trends")
         .fetch_all(&state.db)
@@ -448,7 +448,7 @@ async fn refresh_tags(state: &AppState, at: NaiveDateTime) -> anyhow::Result<()>
     let promoted = promoted_tags(state).await?;
     trending.extend(&promoted);
     let ids = candidates(state, Kind::Tags, trending).await;
-    let policy = crate::generic_hashtags::Policy::load(state).await;
+    let policy = crate::tags::generic::Policy::load(state).await;
 
     #[derive(sqlx::FromRow)]
     struct Candidate {
@@ -562,7 +562,7 @@ async fn refresh_links(state: &AppState, at: NaiveDateTime) -> anyhow::Result<()
                 .await?;
             }
             // A link in no known language never trends.
-            let score = if crate::languages::valid_locale(card.language.as_deref()) {
+            let score = if crate::i18n::languages::valid_locale(card.language.as_deref()) {
                 score
             } else {
                 0.0
@@ -711,7 +711,7 @@ pub const REVIEW_MAIL_DEFAULT: bool = false;
 /// trends are off, mark what outscores the third allowed trend but awaits a
 /// review as asked about, and alert each `manage_taxonomies` user who asked
 /// for it to the list, through their staff alert digest
-/// ([`crate::admin_digest`]).
+/// ([`crate::email::admin_digest`]).
 pub async fn request_review(state: &AppState) -> anyhow::Result<Requested> {
     if crate::settings::boolean(state, "trendable_by_default").await
         || !crate::settings::boolean(state, "trends").await
@@ -747,11 +747,11 @@ pub async fn request_review(state: &AppState) -> anyhow::Result<Requested> {
         ) {
             continue;
         }
-        crate::admin_digest::alert(
+        crate::email::admin_digest::alert(
             state,
             staff_id,
             &recipient.email,
-            crate::admin_digest::Alert::Trends(requested.clone()),
+            crate::email::admin_digest::Alert::Trends(requested.clone()),
         )
         .await;
     }
@@ -943,7 +943,7 @@ async fn request_link_reviews(state: &AppState) -> anyhow::Result<Vec<ReviewItem
 /// `standard_locale_name`.
 fn language_name(code: Option<&str>) -> String {
     code.and_then(|code| {
-        crate::languages::SUPPORTED_LOCALES
+        crate::i18n::languages::SUPPORTED_LOCALES
             .iter()
             .find(|(c, _, _)| *c == code)
             .map(|(_, name, _)| (*name).to_owned())
@@ -1009,7 +1009,7 @@ fn accept_language(headers: &axum::http::HeaderMap) -> Option<String> {
     tags.sort_by(|a, b| b.0.total_cmp(&a.0));
     tags.into_iter()
         .map(|(_, tag)| tag.split(['-', '_']).next().unwrap_or(tag).to_lowercase())
-        .find(|code| crate::languages::valid_locale(Some(code)))
+        .find(|code| crate::i18n::languages::valid_locale(Some(code)))
 }
 
 #[cfg(test)]

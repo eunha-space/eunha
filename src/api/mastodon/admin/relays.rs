@@ -14,12 +14,12 @@ use serde::{Deserialize, Serialize};
 use crate::{
     error::{AppError, AppResult},
     extractors::Params,
+    federation::relays,
     middleware::AuthenticatedUser,
     moderation::{
         action_log::{self, Target},
         role::flag,
     },
-    relays,
     state::AppState,
 };
 
@@ -166,7 +166,7 @@ pub async fn create_admin_relay(
         Some(direction) => relays::direction::parse(direction)
             .ok_or_else(|| invalid(&["Direction is not included in the list"]))?,
     };
-    let account = crate::moves::resolve_account(&state, acct, false)
+    let account = crate::accounts::moves::resolve_account(&state, acct, false)
         .await
         .ok()
         .flatten()

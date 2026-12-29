@@ -196,7 +196,11 @@ pub async fn follow(
 
     // `ActivityTracker.increment('activity:interactions')`, for a follow or
     // request that is new.
-    crate::activity_tracker::increment(state, crate::activity_tracker::INTERACTIONS).await;
+    crate::monitoring::activity_tracker::increment(
+        state,
+        crate::monitoring::activity_tracker::INTERACTIONS,
+    )
+    .await;
 
     let show_reblogs = options.reblogs.unwrap_or(true);
     let notify = options.notify.unwrap_or(false);
@@ -212,7 +216,7 @@ pub async fn follow(
     .fetch_one(&state.db)
     .await?;
     if !following_anyone {
-        crate::home_feed::regeneration_in_progress(state, source.id).await;
+        crate::feed::home::regeneration_in_progress(state, source.id).await;
     }
 
     // Mastodon FollowLimitValidator: cap new follows/requests. Free up to LIMIT,
@@ -376,11 +380,11 @@ pub async fn follow(
     // `AccountStat`'s `update_index('accounts', :account)`.
     crate::search::elasticsearch::indexing::accounts(state, &[source.id, target_id]).await;
 
-    crate::counters::on_follow_created(state, source.id, target_id).await?;
+    crate::accounts::counters::on_follow_created(state, source.id, target_id).await?;
 
     push::create_and_push(state, target_id, source.id, "follow", None).await;
 
-    crate::home_feed::merge_into_home_and_lists(state, target_id, source.id).await;
+    crate::feed::home::merge_into_home_and_lists(state, target_id, source.id).await;
 
     Ok(FollowOutcome::Followed)
 }
@@ -433,7 +437,7 @@ pub(crate) async fn unfollow_locked(
     let list_ids = if skip_unmerge {
         Vec::new()
     } else {
-        crate::home_feed::lists_with_account(state, follower_id, target_id).await
+        crate::feed::home::lists_with_account(state, follower_id, target_id).await
     };
     let deleted = sqlx::query!(
         "DELETE FROM follows WHERE account_id = $1 AND target_account_id = $2 RETURNING id, uri",
@@ -452,7 +456,7 @@ pub(crate) async fn unfollow_locked(
         .await?;
         // `AccountStat`'s `update_index('accounts', :account)`.
         crate::search::elasticsearch::indexing::accounts(state, &[follower_id, target_id]).await;
-        crate::counters::on_follow_removed(state, follower_id, target_id).await?;
+        crate::accounts::counters::on_follow_removed(state, follower_id, target_id).await?;
 
         let follower = fetch_account(state, follower_id).await?;
         let target = fetch_account(state, target_id).await?;
@@ -475,7 +479,7 @@ pub(crate) async fn unfollow_locked(
         // `UnmergeWorker`s of the ex-followee's posts out of the home feed
         // and the lists that held it.
         if !skip_unmerge {
-            crate::home_feed::unmerge_from_home_and_lists(state, target_id, follower_id, list_ids)
+            crate::feed::home::unmerge_from_home_and_lists(state, target_id, follower_id, list_ids)
                 .await;
         }
         return Ok(());
@@ -720,7 +724,7 @@ pub async fn authorize(
     if follow.inserted {
         // `AccountStat`'s `update_index('accounts', :account)`.
         crate::search::elasticsearch::indexing::accounts(state, &[requester_id, target_id]).await;
-        crate::counters::on_follow_created(state, requester_id, target_id).await?;
+        crate::accounts::counters::on_follow_created(state, requester_id, target_id).await?;
     }
     // The memberships move before the request goes, which would take them
     // with it.
@@ -752,7 +756,7 @@ pub async fn authorize(
     .await?
     .unwrap_or(false);
     if requester_is_local {
-        crate::home_feed::merge_into_home_and_lists(state, target_id, requester_id).await;
+        crate::feed::home::merge_into_home_and_lists(state, target_id, requester_id).await;
     }
 
     Ok(Some(Authorized {
@@ -849,7 +853,11 @@ pub async fn autofollow_inviter(state: &AppState, follower_account_id: i64, invi
             return;
         }
         // `FollowService`: `ActivityTracker.increment('activity:interactions')`.
-        crate::activity_tracker::increment(state, crate::activity_tracker::INTERACTIONS).await;
+        crate::monitoring::activity_tracker::increment(
+            state,
+            crate::monitoring::activity_tracker::INTERACTIONS,
+        )
+        .await;
         crate::push::create_and_push(
             state,
             target_id,
@@ -875,13 +883,18 @@ pub async fn autofollow_inviter(state: &AppState, follower_account_id: i64, invi
         return;
     }
     // `FollowService`: `ActivityTracker.increment('activity:interactions')`.
-    crate::activity_tracker::increment(state, crate::activity_tracker::INTERACTIONS).await;
+    crate::monitoring::activity_tracker::increment(
+        state,
+        crate::monitoring::activity_tracker::INTERACTIONS,
+    )
+    .await;
     // `AccountStat`'s `update_index('accounts', :account)`.
     crate::search::elasticsearch::indexing::accounts(state, &[follower_account_id, target_id])
         .await;
 
-    let _ = crate::counters::on_follow_created(state, follower_account_id, target_id).await;
+    let _ =
+        crate::accounts::counters::on_follow_created(state, follower_account_id, target_id).await;
     crate::push::create_and_push(state, target_id, follower_account_id, "follow", None).await;
     // `FollowService#direct_follow!`'s `MergeWorker`s.
-    crate::home_feed::merge_into_home_and_lists(state, target_id, follower_account_id).await;
+    crate::feed::home::merge_into_home_and_lists(state, target_id, follower_account_id).await;
 }

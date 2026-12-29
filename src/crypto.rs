@@ -2,6 +2,10 @@
 //!
 //! Mastodon: none
 
+pub mod encryption_keys;
+pub mod rails_encryption;
+pub mod secret_key_base;
+
 use crate::error::{AppError, AppResult};
 
 /// Run deliberately expensive work — a password hash takes tens of

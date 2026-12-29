@@ -4524,7 +4524,7 @@ async fn test_next_scheduled_status_due() {
     let ctx = TestContext::new("sched-next-due").await;
 
     assert_eq!(
-        eunha::background::next_scheduled_status_due(&ctx.state)
+        eunha::jobs::background::next_scheduled_status_due(&ctx.state)
             .await
             .unwrap(),
         None,
@@ -4548,7 +4548,7 @@ async fn test_next_scheduled_status_due() {
         .await
         .unwrap();
     let id: i64 = created["id"].as_str().unwrap().parse().unwrap();
-    let seconds = eunha::background::next_scheduled_status_due(&ctx.state)
+    let seconds = eunha::jobs::background::next_scheduled_status_due(&ctx.state)
         .await
         .unwrap()
         .expect("a schedule is waiting");
@@ -4574,7 +4574,7 @@ async fn test_next_scheduled_status_due() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    let seconds = eunha::background::next_scheduled_status_due(&ctx.state)
+    let seconds = eunha::jobs::background::next_scheduled_status_due(&ctx.state)
         .await
         .unwrap()
         .expect("a retry is waiting");
@@ -4592,7 +4592,7 @@ async fn test_next_scheduled_status_due() {
     .await
     .unwrap();
     assert_eq!(
-        eunha::background::next_scheduled_status_due(&ctx.state)
+        eunha::jobs::background::next_scheduled_status_due(&ctx.state)
             .await
             .unwrap(),
         None,
@@ -4649,7 +4649,7 @@ async fn test_scheduled_status_publish_end_to_end() {
     .unwrap();
 
     // Run the background job synchronously.
-    eunha::background::publish_due_statuses(&ctx.state)
+    eunha::jobs::background::publish_due_statuses(&ctx.state)
         .await
         .expect("publish_due_statuses failed");
 
@@ -4770,7 +4770,7 @@ async fn test_scheduled_status_carries_its_media_into_the_post() {
         .execute(&ctx.db)
         .await
         .unwrap();
-    eunha::background::publish_due_statuses(&ctx.state)
+    eunha::jobs::background::publish_due_statuses(&ctx.state)
         .await
         .unwrap();
 
@@ -4875,7 +4875,7 @@ async fn test_scheduled_status_media_is_validated() {
         .execute(&ctx.db)
         .await
         .unwrap();
-    eunha::background::publish_due_statuses(&ctx.state)
+    eunha::jobs::background::publish_due_statuses(&ctx.state)
         .await
         .unwrap();
     let left: i64 = sqlx::query_scalar("SELECT count(*) FROM scheduled_statuses")
@@ -4930,7 +4930,7 @@ async fn test_failed_scheduled_publish_keeps_the_schedule() {
     .await
     .unwrap();
 
-    eunha::background::publish_due_statuses(&ctx.state)
+    eunha::jobs::background::publish_due_statuses(&ctx.state)
         .await
         .expect("a failing publish must not abort the whole run");
 
@@ -4971,7 +4971,7 @@ async fn test_failed_scheduled_publish_keeps_the_schedule() {
 
     // Running again immediately must respect the backoff rather than hammering
     // the same doomed row every tick.
-    eunha::background::publish_due_statuses(&ctx.state)
+    eunha::jobs::background::publish_due_statuses(&ctx.state)
         .await
         .unwrap();
     let attempts: i32 = sqlx::query_scalar!(
@@ -4992,7 +4992,7 @@ async fn test_failed_scheduled_publish_keeps_the_schedule() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    eunha::background::publish_due_statuses(&ctx.state)
+    eunha::jobs::background::publish_due_statuses(&ctx.state)
         .await
         .unwrap();
     let attempts: i32 = sqlx::query_scalar!(
@@ -5025,7 +5025,7 @@ async fn test_unpublishable_scheduled_status_is_dropped() {
     .await
     .unwrap();
 
-    eunha::background::publish_due_statuses(&ctx.state)
+    eunha::jobs::background::publish_due_statuses(&ctx.state)
         .await
         .unwrap();
 
@@ -8541,7 +8541,7 @@ async fn test_a_scheduled_quote_keeps_its_quote_and_policy() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    eunha::background::publish_due_statuses(&ctx.state)
+    eunha::jobs::background::publish_due_statuses(&ctx.state)
         .await
         .unwrap();
     let (status_id, policy): (i64, i32) = sqlx::query_as(
@@ -8585,7 +8585,7 @@ async fn test_a_scheduled_quote_keeps_its_quote_and_policy() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    eunha::background::publish_due_statuses(&ctx.state)
+    eunha::jobs::background::publish_due_statuses(&ctx.state)
         .await
         .unwrap();
     let left: i64 = sqlx::query_scalar("SELECT count(*) FROM scheduled_statuses WHERE id = $1")

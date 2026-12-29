@@ -2561,7 +2561,7 @@ async fn regenerated_home(ctx: &TestContext) -> Vec<Value> {
     let alice: i64 = ctx.alice_id.parse().unwrap();
     let mut redis = ctx.state.redis.clone();
     eunha::feed::delete_home_feed(&mut redis, &ctx.state.redis_keys, alice).await;
-    eunha::home_feed::regenerate(&ctx.state, alice).await;
+    eunha::feed::home::regenerate(&ctx.state, alice).await;
     ctx.api.home_timeline(&ctx.alice_token).await
 }
 

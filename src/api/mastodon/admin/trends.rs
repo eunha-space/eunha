@@ -97,7 +97,7 @@ pub async fn admin_trending_tags(
 
 /// The `REST::Admin::TagSerializer` of one tag.
 async fn admin_tag(state: &AppState, domain: &str, id: i64) -> AppResult<Value> {
-    let policy = crate::generic_hashtags::Policy::load(state).await;
+    let policy = crate::tags::generic::Policy::load(state).await;
 
     #[derive(sqlx::FromRow)]
     struct Row {

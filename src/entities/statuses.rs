@@ -24,8 +24,8 @@ use crate::{
         types::{self},
     },
     error::AppResult,
-    reactions::{EmojiReaction, ReactedBy},
     state::AppState,
+    statuses::reactions::{EmojiReaction, ReactedBy},
 };
 use std::collections::HashMap;
 
@@ -203,7 +203,7 @@ struct ResolvedQuote {
     /// `quotes.id`.
     id: i64,
     /// `quotes.state`, or accepted for a quote shown without its
-    /// author's approval (`crate::quotes::shown_unapproved`).
+    /// author's approval (`crate::statuses::quotes::shown_unapproved`).
     state: i32,
     /// `object.quoted_status`, under `Status`'s `default_scope { kept }`:
     /// `None` when the quoted post is gone or was never known.
@@ -295,7 +295,7 @@ async fn resolve_quotes(
         .filter(|r| r.state != crate::db::models::quote_state::ACCEPTED)
         .map(|r| r.id)
         .collect();
-    let shown = crate::quotes::shown_unapproved(&state.db, &unapproved).await?;
+    let shown = crate::statuses::quotes::shown_unapproved(&state.db, &unapproved).await?;
     for row in &mut quote_rows {
         if shown.contains_key(&row.id) {
             row.state = crate::db::models::quote_state::ACCEPTED;
@@ -1032,12 +1032,12 @@ pub(crate) async fn hydrate_without_quotes(
         crate::entities::collections::tagged_collections(state, &status_ids, viewer)
             .await
             .unwrap_or_default();
-    // `pleroma.emoji_reactions` (`crate::reactions`).
-    let reactions = crate::reactions::for_statuses(state, &status_ids, viewer).await;
+    // `pleroma.emoji_reactions` (`crate::statuses::reactions`).
+    let reactions = crate::statuses::reactions::for_statuses(state, &status_ids, viewer).await;
     let reacted_by = crate::entities::statuses::reacted_by(state, &message_ids, viewer).await;
     // `AccountSerializer#email_subscriptions`, while the feature is enabled.
-    let offering = if crate::email_subscriptions::enabled(state).await {
-        Some(crate::email_subscriptions::offering(state, &account_ids).await)
+    let offering = if crate::email::subscriptions::enabled(state).await {
+        Some(crate::email::subscriptions::offering(state, &account_ids).await)
     } else {
         None
     };
@@ -1071,7 +1071,7 @@ pub(crate) async fn hydrate_without_quotes(
             s.tagged_collections = collections.clone();
         }
         if let Some(found) = s.id.parse::<i64>().ok().and_then(|sid| reactions.get(&sid)) {
-            s.pleroma = Some(crate::reactions::StatusPleroma {
+            s.pleroma = Some(crate::statuses::reactions::StatusPleroma {
                 emoji_reactions: found.clone(),
             });
         }
@@ -1087,8 +1087,10 @@ pub(crate) async fn hydrate_without_quotes(
             && s.reblog.is_none()
             && matches!(s.visibility.as_str(), "public" | "unlisted")
         {
-            s.detected_language =
-                crate::language_detection::differing_from_tag(&s.content, s.language.as_deref());
+            s.detected_language = crate::i18n::language_detection::differing_from_tag(
+                &s.content,
+                s.language.as_deref(),
+            );
         }
     };
     for s in refs.iter_mut() {
@@ -1399,7 +1401,7 @@ pub(crate) async fn reactions(
     id: i64,
     viewer: Option<i64>,
 ) -> AppResult<Vec<EmojiReaction>> {
-    let mut found = crate::reactions::with_accounts(state, id, viewer).await;
+    let mut found = crate::statuses::reactions::with_accounts(state, id, viewer).await;
     let ids: Vec<i64> = found.iter().flat_map(|r| r.account_ids.clone()).collect();
     let accounts = shown_accounts(state, &ids, viewer).await?;
     for reaction in &mut found {
@@ -1423,7 +1425,7 @@ pub async fn reacted_by(
     ids: &[i64],
     viewer: Option<i64>,
 ) -> HashMap<i64, Vec<ReactedBy>> {
-    let found = crate::reactions::favourites_of(state, ids).await;
+    let found = crate::statuses::reactions::favourites_of(state, ids).await;
     let mut people: Vec<i64> = found.values().flatten().map(|(id, _)| *id).collect();
     people.sort_unstable();
     people.dedup();

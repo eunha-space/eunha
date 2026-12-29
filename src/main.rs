@@ -9,7 +9,13 @@ mod try_instance;
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
-use eunha::{accounts, config, import, migrate, software_updates, telemetry, tenants, version};
+use eunha::{
+    accounts, config,
+    db::migrate,
+    mastodon::import,
+    monitoring::{software_updates, telemetry},
+    tenants, version,
+};
 use std::{future::IntoFuture as _, path::PathBuf, sync::Arc};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
@@ -468,7 +474,7 @@ async fn main() -> anyhow::Result<()> {
     let result = run().await;
     // A command that queued work wakes the instance's servers over Redis; let
     // that land before the process ends.
-    eunha::background::wakes_published(std::time::Duration::from_secs(5)).await;
+    eunha::jobs::background::wakes_published(std::time::Duration::from_secs(5)).await;
     result
 }
 
@@ -489,15 +495,15 @@ async fn run() -> anyhow::Result<()> {
         .clone()
         .or_else(|| std::env::var("SENTRY_DSN").ok());
     // Kept to the end of `run`: dropping it sends what is still queued.
-    let sentry_guard = eunha::error_reporting::init(sentry_dsn.as_deref())?;
+    let sentry_guard = eunha::monitoring::error_reporting::init(sentry_dsn.as_deref())?;
     tracing_subscriber::registry()
         .with(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| "eunha=debug,tower_http=info,sqlx=warn".into()),
         )
         .with(tracing_subscriber::fmt::layer())
-        .with(eunha::error_reporting::ErrorLayer)
-        .with(eunha::error_reporting::sentry_layer())
+        .with(eunha::monitoring::error_reporting::ErrorLayer)
+        .with(eunha::monitoring::error_reporting::sentry_layer())
         .init();
     if sentry_guard.is_some() {
         tracing::info!("reporting errors to Sentry");
@@ -750,7 +756,7 @@ async fn run() -> anyhow::Result<()> {
             let config = command_config(args.tenants.as_deref(), instance.as_deref())?;
             let db = command_database(&config).await?;
             let report =
-                eunha::settings_import::import_config(&db, &config.instance, dry_run).await?;
+                eunha::settings::import::import_config(&db, &config.instance, dry_run).await?;
             print_settings_import("", &report, dry_run);
             println!("OK");
             return Ok(());
@@ -934,12 +940,15 @@ async fn migrate_databases(
         String,
         String,
         anyhow::Result<config::InstanceConfig>,
-        Option<eunha::rails_encryption::Encryptor>,
+        Option<eunha::crypto::rails_encryption::Encryptor>,
         Option<config::MediaStorageConfig>,
     );
     let encryptor = |config: &config::Config| {
         config.active_record_encryption.as_ref().map(|keys| {
-            eunha::rails_encryption::Encryptor::new(&keys.primary_key, &keys.key_derivation_salt)
+            eunha::crypto::rails_encryption::Encryptor::new(
+                &keys.primary_key,
+                &keys.key_derivation_salt,
+            )
         })
     };
     let targets: Vec<Target> = match tenants {
@@ -1040,7 +1049,7 @@ async fn migrate_databases(
                 // Before the migration that drops `eunha.account_reach`. An
                 // instance with no configuration to say whether actor fetches
                 // must be signed keeps none, and deletes broadly.
-                let reach = eunha::account_reach_filter::convert_legacy(
+                let reach = eunha::accounts::reach_filter::convert_legacy(
                     &db,
                     instance
                         .as_ref()
@@ -1073,7 +1082,9 @@ async fn migrate_databases(
                     }
                 }
                 if let Some(encryptor) = &encryptor {
-                    for problem in eunha::encryption_keys::check_and_report(&db, encryptor).await {
+                    for problem in
+                        eunha::crypto::encryption_keys::check_and_report(&db, encryptor).await
+                    {
                         println!("{label}Warning: {problem}");
                     }
                 }
@@ -1081,11 +1092,11 @@ async fn migrate_databases(
                 // The one-time `eunha settings import-config` an instance that
                 // was serving before eunha read the settings alone is owed, so
                 // that no deploy has to remember it.
-                if eunha::settings_import::owed(&db).await? {
+                if eunha::settings::import::owed(&db).await? {
                     match instance {
                         Ok(instance) => {
                             if let Some(report) =
-                                eunha::settings_import::import_if_owed(&db, &instance).await?
+                                eunha::settings::import::import_if_owed(&db, &instance).await?
                             {
                                 print_settings_import(&label, &report, false);
                                 println!("{label}Site settings imported from the configuration.");
@@ -1140,7 +1151,7 @@ async fn move_custom_emojis(
 }
 
 /// What `eunha settings import-config` wrote, kept, or would write.
-fn print_settings_import(label: &str, report: &eunha::settings_import::Report, dry_run: bool) {
+fn print_settings_import(label: &str, report: &eunha::settings::import::Report, dry_run: bool) {
     for var in &report.written {
         println!(
             "{label}{} {var}",
@@ -1417,7 +1428,7 @@ fn command_config(
 
 /// `Mastodon::CLI::Federation#self_destruct`.
 async fn self_destruct(config: config::Config) -> anyhow::Result<()> {
-    use eunha::self_destruct::{self, Progress};
+    use eunha::maintenance::self_destruct::{self, Progress};
     let instance = &config.instance;
     anyhow::ensure!(
         !instance.hosted,

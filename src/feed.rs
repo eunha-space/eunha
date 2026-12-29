@@ -13,12 +13,13 @@
 //! A feed exists only for a user who signed in recently
 //! (`User.signed_in_recently`): the fan-out and the merges skip everyone
 //! else, the daily vacuum removes their feeds, and the feed is rebuilt only
-//! by `RegenerationWorker` ([`crate::home_feed`]), which `User#regenerate_feed!`
+//! by `RegenerationWorker` ([`crate::feed::home`]), which `User#regenerate_feed!`
 //! queues for a returning user. An empty feed is an empty feed: reading one
 //! never fills it.
 //!
 //! Mastodon: app/lib/feed_manager.rb, app/lib/vacuum/feeds_vacuum.rb
 
+pub mod home;
 pub mod reach;
 
 use crate::redis_keys::RedisKeyspace;
@@ -406,8 +407,8 @@ struct Candidate {
     reblog_of_id: Option<i64>,
     /// The boosted status, when it is kept: its author and their domain.
     reblog: Option<(i64, Option<String>)>,
-    /// Whom the status opens by mentioning (`crate::leading_mention`).
-    leading_mention: Option<crate::leading_mention::LeadingMention>,
+    /// Whom the status opens by mentioning (`crate::statuses::leading_mention`).
+    leading_mention: Option<crate::statuses::leading_mention::LeadingMention>,
     /// For a reply to its author's own post, the thread above it
     /// ([`self_threads`]).
     self_thread: Option<SelfThread>,
@@ -423,7 +424,7 @@ impl Candidate {
     /// Whom it replies to, or whom it opens by mentioning; `None` when that
     /// account is not known here.
     fn addressee(&self) -> Option<i64> {
-        crate::leading_mention::addressed_to(
+        crate::statuses::leading_mention::addressed_to(
             self.reply,
             self.in_reply_to_account_id,
             self.leading_mention,
@@ -531,10 +532,10 @@ pub(crate) async fn self_threads(
     .fetch_all(db)
     .await?;
 
-    let openings: Vec<crate::leading_mention::Opening> = rows
+    let openings: Vec<crate::statuses::leading_mention::Opening> = rows
         .iter()
         .filter_map(|r| {
-            Some(crate::leading_mention::Opening {
+            Some(crate::statuses::leading_mention::Opening {
                 id: r.id,
                 account_id: r.account_id,
                 reply: r.reply,
@@ -543,7 +544,7 @@ pub(crate) async fn self_threads(
             })
         })
         .collect();
-    let leading = crate::leading_mention::leading_mentions(db, &openings).await;
+    let leading = crate::statuses::leading_mention::leading_mentions(db, &openings).await;
 
     let mut chains: HashMap<i64, Vec<&_>> = HashMap::new();
     for r in &rows {
@@ -667,10 +668,10 @@ async fn eligible_statuses(
     .fetch_all(db)
     .await
     .unwrap_or_default();
-    let openings: Vec<crate::leading_mention::Opening> = rows
+    let openings: Vec<crate::statuses::leading_mention::Opening> = rows
         .iter()
         .filter_map(|s| {
-            Some(crate::leading_mention::Opening {
+            Some(crate::statuses::leading_mention::Opening {
                 id: s.id,
                 account_id: s.account_id,
                 reply: s.reply,
@@ -679,7 +680,7 @@ async fn eligible_statuses(
             })
         })
         .collect();
-    let leading = crate::leading_mention::leading_mentions(db, &openings).await;
+    let leading = crate::statuses::leading_mention::leading_mentions(db, &openings).await;
     let mut statuses: Vec<Candidate> = rows
         .into_iter()
         .map(|s| Candidate {
@@ -1049,7 +1050,7 @@ async fn is_signed_in_recently(db: &PgPool, account_id: i64) -> bool {
 }
 
 /// Those of `account_ids` whose user signed in within
-/// [`crate::home_feed::ACTIVE_DAYS`] (`User.signed_in_recently`), in order.
+/// [`crate::feed::home::ACTIVE_DAYS`] (`User.signed_in_recently`), in order.
 async fn signed_in_recently(db: &PgPool, account_ids: &[i64]) -> Vec<i64> {
     if account_ids.is_empty() {
         return Vec::new();
@@ -1059,7 +1060,7 @@ async fn signed_in_recently(db: &PgPool, account_ids: &[i64]) -> Vec<i64> {
            WHERE account_id = ANY($1)
              AND current_sign_in_at >= now() - make_interval(days => $2)"#,
         account_ids,
-        crate::home_feed::ACTIVE_DAYS,
+        crate::feed::home::ACTIVE_DAYS,
     )
     .fetch_all(db)
     .await
@@ -1246,7 +1247,7 @@ pub async fn distribute(state: &crate::state::AppState, status_id: i64, update: 
     }
     // After the bell, so that one who has it on is told once.
     if !update {
-        crate::mentioned_posts::notify(state, status_id).await;
+        crate::statuses::mentioned_posts::notify(state, status_id).await;
     }
     crate::streaming::fan_out::distribute(state, status_id, update, &pushed).await;
     // `deliver_to_conversation!`: a direct message, not an edit, into its
@@ -1264,7 +1265,7 @@ pub async fn distribute(state: &crate::state::AppState, status_id: i64, update: 
         .ok()
         .flatten();
         if let Some(author) = author {
-            crate::statuses::conversations::add_status(state, author, status_id).await;
+            crate::statuses::direct_conversations::add_status(state, author, status_id).await;
         }
     }
 }
@@ -1394,9 +1395,9 @@ async fn distributed(db: &PgPool, status_id: i64) -> Option<Distributed> {
         return None;
     }
     let leading_mention = match row.opening.as_deref() {
-        Some(text) => crate::leading_mention::leading_mentions(
+        Some(text) => crate::statuses::leading_mention::leading_mentions(
             db,
-            &[crate::leading_mention::Opening {
+            &[crate::statuses::leading_mention::Opening {
                 id: row.id,
                 account_id: row.account_id,
                 reply: row.reply,
@@ -1673,7 +1674,7 @@ async fn fan_out_home(
                  AND u.current_sign_in_at >= now() - make_interval(days => $3)"#,
             status_id,
             author,
-            crate::home_feed::ACTIVE_DAYS,
+            crate::feed::home::ACTIVE_DAYS,
         )
         .fetch_all(db)
         .await
@@ -1688,7 +1689,7 @@ async fn fan_out_home(
                WHERE st.status_id = $1
                  AND u.current_sign_in_at >= now() - make_interval(days => $2)"#,
             status_id,
-            crate::home_feed::ACTIVE_DAYS,
+            crate::feed::home::ACTIVE_DAYS,
         )
         .fetch_all(db)
         .await
@@ -1817,7 +1818,7 @@ pub async fn fanout_remove_boost(
                   AND EXISTS (SELECT 1 FROM follows f
                               WHERE f.account_id = u.account_id AND f.target_account_id = $1))"#,
         author_id,
-        crate::home_feed::ACTIVE_DAYS,
+        crate::feed::home::ACTIVE_DAYS,
     )
     .fetch_all(db)
     .await
@@ -1847,7 +1848,7 @@ pub async fn followers_for_local_distribution(db: &PgPool, account_id: i64) -> V
            WHERE f.target_account_id = $1
              AND u.current_sign_in_at >= now() - make_interval(days => $2)"#,
         account_id,
-        crate::home_feed::ACTIVE_DAYS,
+        crate::feed::home::ACTIVE_DAYS,
     )
     .fetch_all(db)
     .await
@@ -1875,7 +1876,7 @@ async fn lists_for_local_distribution(db: &PgPool, author_id: i64) -> Vec<(i64, 
              AND (la.follow_id IS NOT NULL OR l.account_id = $1)
              AND u.current_sign_in_at >= now() - make_interval(days => $2)"#,
         author_id,
-        crate::home_feed::ACTIVE_DAYS,
+        crate::feed::home::ACTIVE_DAYS,
     )
     .fetch_all(db)
     .await
@@ -2982,7 +2983,7 @@ pub async fn list_size(redis: &mut ConnectionManager, keys: &RedisKeyspace, list
 }
 
 /// `Vacuum::FeedsVacuum`: remove the home feeds and list feeds of confirmed
-/// users who have not signed in within [`crate::home_feed::ACTIVE_DAYS`]
+/// users who have not signed in within [`crate::feed::home::ACTIVE_DAYS`]
 /// (`User.confirmed.not_signed_in_recently`), so that they are regenerated
 /// when those users return.
 ///
@@ -3011,7 +3012,7 @@ pub async fn vacuum_inactive_feeds(
                  AND u.current_sign_in_at < now() - make_interval(days => $1)
                  AND u.id > $2
                ORDER BY u.id LIMIT $3"#,
-            crate::home_feed::ACTIVE_DAYS,
+            crate::feed::home::ACTIVE_DAYS,
             after,
             BATCH,
         )
@@ -3074,7 +3075,7 @@ pub async fn vacuum_inactive_feeds(
 #[cfg(test)]
 mod tests {
     use super::{displays_own, filter_from_home, id_at, Candidate, Crutches, Receiver, SelfThread};
-    use crate::leading_mention::LeadingMention;
+    use crate::statuses::leading_mention::LeadingMention;
 
     /// The `own-boosts-in-home-feed` divergence: a member who never chose
     /// sees their own boosts in their home feed, as well as their own posts;
@@ -3230,7 +3231,7 @@ mod tests {
         assert!(!filter_from_home(&reply, 2, &crutches, Receiver::Home));
     }
 
-    // `crate::leading_mention`: no Mastodon counterpart.
+    // `crate::statuses::leading_mention`: no Mastodon counterpart.
     #[test]
     fn a_post_opening_with_a_mention_goes_where_a_reply_would() {
         let mut opening = post(10, 2);

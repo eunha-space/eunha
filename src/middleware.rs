@@ -272,7 +272,7 @@ pub const SIGN_IN_UPDATE_FREQUENCY: chrono::Duration = chrono::Duration::hours(2
 /// towards the day's logins (`ActivityTracker.record('activity:logins', id)`)
 /// and, when the sign-in before this one was longer ago than
 /// `User::ACTIVE_DURATION`, has the home feed regenerated
-/// (`User#regenerate_feed!`, [`crate::home_feed::regenerate_feed`]).
+/// (`User#regenerate_feed!`, [`crate::feed::home::regenerate_feed`]).
 pub async fn update_sign_in(state: &AppState, user_id: i64, new_sign_in: bool) {
     let row = match sqlx::query!(
         r#"UPDATE users SET last_sign_in_at = COALESCE(current_sign_in_at, now()),
@@ -283,7 +283,7 @@ pub async fn update_sign_in(state: &AppState, user_id: i64, new_sign_in: bool) {
                      last_sign_in_at < now() - make_interval(days => $3) AS "inactive!""#,
         user_id,
         new_sign_in,
-        crate::home_feed::ACTIVE_DAYS,
+        crate::feed::home::ACTIVE_DAYS,
     )
     .fetch_optional(&state.db)
     .await
@@ -295,9 +295,14 @@ pub async fn update_sign_in(state: &AppState, user_id: i64, new_sign_in: bool) {
             return;
         }
     };
-    crate::activity_tracker::record(state, crate::activity_tracker::LOGINS, user_id).await;
+    crate::monitoring::activity_tracker::record(
+        state,
+        crate::monitoring::activity_tracker::LOGINS,
+        user_id,
+    )
+    .await;
     if row.inactive {
-        crate::home_feed::regenerate_feed(state, row.account_id).await;
+        crate::feed::home::regenerate_feed(state, row.account_id).await;
     }
 }
 
@@ -535,7 +540,7 @@ pub async fn record_route(req: Request, next: Next) -> Response {
 }
 
 /// Log failed requests (4xx/5xx) with their method, path and status, and
-/// report each server error (see [`crate::error_reporting`]).
+/// report each server error (see [`crate::monitoring::error_reporting`]).
 ///
 /// Never the body, nor the query string: a refused password grant, sign-up or
 /// password reset carries the very credentials that were refused, and a

@@ -597,7 +597,7 @@ pub async fn statuses(
     let time_zone = time_zone
         .as_deref()
         .filter(|tz| !tz.is_empty())
-        .and_then(crate::time_zones::find)
+        .and_then(crate::i18n::time_zones::find)
         .map_or_else(|| "UTC".to_string(), |tz| tz.name().to_string());
 
     let tagged = match as_typed.as_ref().and_then(Query::only_words) {

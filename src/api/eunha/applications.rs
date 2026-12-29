@@ -304,7 +304,7 @@ pub async fn update_application(
     };
     let application = with_token(&mut tx, &row, user_id).await?;
     tx.commit().await?;
-    crate::sessions::kill_streams(&state, gone).await;
+    crate::auth::sessions::kill_streams(&state, gone).await;
     Ok(Json(application))
 }
 
@@ -331,7 +331,7 @@ pub async fn delete_application(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    crate::sessions::kill_streams(&state, tokens).await;
+    crate::auth::sessions::kill_streams(&state, tokens).await;
     Ok(Json(serde_json::json!({})))
 }
 
@@ -349,6 +349,6 @@ pub async fn regenerate_token(
     let gone = delete_own_tokens(&mut tx, id, user_id).await?;
     let application = with_token(&mut tx, &row, user_id).await?;
     tx.commit().await?;
-    crate::sessions::kill_streams(&state, gone).await;
+    crate::auth::sessions::kill_streams(&state, gone).await;
     Ok(Json(application))
 }

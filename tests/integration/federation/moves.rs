@@ -362,7 +362,7 @@ async fn test_a_follower_moved_to_a_remote_account_leaves_once_the_follow_is_del
     .await
     .unwrap();
 
-    eunha::moves::move_worker(&ctx.state, olga_id, nora_id)
+    eunha::accounts::moves::move_worker(&ctx.state, olga_id, nora_id)
         .await
         .unwrap();
 

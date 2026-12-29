@@ -304,15 +304,15 @@ pub async fn delete_status(
     let s = serialize_status_for_viewer(&state, &status, auth.account_id).await?;
     let s = source_requested(&state, &status, s, auth.account_id).await?;
 
-    crate::remove_status::discard_with_reblogs(&state, &status).await?;
+    crate::statuses::remove::discard_with_reblogs(&state, &status).await?;
     sqlx::query!("DELETE FROM status_pins WHERE status_id = $1", id)
         .execute(&state.db)
         .await?;
     let delete_media = params.delete_media.is_some_and(|b| b.0);
-    crate::remove_status::call(
+    crate::statuses::remove::call(
         &state,
         id,
-        crate::remove_status::Options {
+        crate::statuses::remove::Options {
             redraft: !delete_media,
             ..Default::default()
         },
@@ -383,7 +383,7 @@ pub async fn update_interaction_policy(
     if changed {
         // `broadcast_updates!`: local timelines, without notifying anyone, and
         // the servers that have it.
-        crate::quotes::distribute_update(&state, id, true).await;
+        crate::statuses::quotes::distribute_update(&state, id, true).await;
         if let Err(error) = federate_status_update(&state, id, &account, &status).await {
             tracing::warn!(
                 status_id = id,

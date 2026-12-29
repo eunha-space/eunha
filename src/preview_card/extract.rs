@@ -312,11 +312,11 @@ pub(crate) fn ruby_to_i(s: &str) -> i32 {
 /// `LanguagesHelper#valid_locale_or_nil`.
 pub(crate) fn valid_locale_or_nil(s: Option<&str>) -> Option<String> {
     let s = s.filter(|s| !is_blank(s))?;
-    if crate::languages::valid_locale(Some(s)) {
+    if crate::i18n::languages::valid_locale(Some(s)) {
         return Some(s.to_owned());
     }
     let code = s.split(['_', '-']).next().unwrap_or_default();
-    crate::languages::valid_locale(Some(code)).then(|| code.to_owned())
+    crate::i18n::languages::valid_locale(Some(code)).then(|| code.to_owned())
 }
 
 /// A datetime column's cast of a string: ISO 8601 in its common shapes, or

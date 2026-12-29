@@ -97,7 +97,7 @@ async fn give_reach_filter(ctx: &TestContext, account_id: i64, salt: &str) {
 async fn reach_filter(
     ctx: &TestContext,
     account_id: i64,
-) -> Option<eunha::account_reach_filter::ReachFilter> {
+) -> Option<eunha::accounts::reach_filter::ReachFilter> {
     let row: Option<(String, bool, Option<Vec<u8>>)> = sqlx::query_as(
         "SELECT salt, saturated, bloom_filter FROM account_reach_filters WHERE account_id = $1",
     )
@@ -106,7 +106,7 @@ async fn reach_filter(
     .await
     .unwrap();
     row.map(|(salt, saturated, bytes)| {
-        eunha::account_reach_filter::ReachFilter::load(salt, saturated, bytes.as_deref()).unwrap()
+        eunha::accounts::reach_filter::ReachFilter::load(salt, saturated, bytes.as_deref()).unwrap()
     })
 }
 
@@ -192,7 +192,7 @@ async fn test_deletion_reaches_signed_fetchers_and_followers() {
     assert!(filter.include("fetcher.invalid"));
     assert!(!filter.include("unreached.invalid"));
     // The bits Mastodon's `bloom_fit` sets for `test:fetcher.invalid`, once.
-    let mut expected = eunha::account_reach_filter::ReachFilter {
+    let mut expected = eunha::accounts::reach_filter::ReachFilter {
         salt: "test".into(),
         saturated: false,
         filters: vec![],
@@ -200,7 +200,7 @@ async fn test_deletion_reaches_signed_fetchers_and_followers() {
     expected.add(["fetcher.invalid"]);
     assert_eq!(filter, expected);
 
-    eunha::delete_account::call(&ctx.state, alice_id, Default::default())
+    eunha::accounts::deletion::call(&ctx.state, alice_id, Default::default())
         .await
         .unwrap();
     assert_eq!(
@@ -224,7 +224,7 @@ async fn test_deletion_reads_mastodon_reach_filters() {
     let (_, queued, _) = seed_remote(&ctx, "dave", "queued.invalid").await;
     seed_remote(&ctx, "eve", "unreached.invalid").await;
 
-    let mut filter = eunha::account_reach_filter::ReachFilter {
+    let mut filter = eunha::accounts::reach_filter::ReachFilter {
         salt: "Ab3x".into(),
         saturated: false,
         filters: vec![],
@@ -252,7 +252,7 @@ async fn test_deletion_reads_mastodon_reach_filters() {
         .await
         .unwrap();
 
-    eunha::delete_account::call(&ctx.state, alice_id, Default::default())
+    eunha::accounts::deletion::call(&ctx.state, alice_id, Default::default())
         .await
         .unwrap();
     assert_eq!(
@@ -278,7 +278,7 @@ async fn test_deletion_reads_mastodon_reach_filters() {
         .execute(&ctx.db)
         .await
         .unwrap();
-    eunha::delete_account::call(&ctx.state, bob_id, Default::default())
+    eunha::accounts::deletion::call(&ctx.state, bob_id, Default::default())
         .await
         .unwrap();
     assert_eq!(delete_inboxes(&ctx).await, [format!("{follower}/inbox")]);
@@ -434,7 +434,7 @@ async fn test_legacy_reach_histories_become_filters() {
     let alice_id = ctx.alice_id.parse::<i64>().unwrap();
     let bob_id = ctx.bob_id.parse::<i64>().unwrap();
     assert_eq!(
-        eunha::account_reach_filter::convert_legacy(&ctx.db, true)
+        eunha::accounts::reach_filter::convert_legacy(&ctx.db, true)
             .await
             .unwrap(),
         0,
@@ -461,14 +461,14 @@ async fn test_legacy_reach_histories_become_filters() {
     .unwrap();
 
     assert_eq!(
-        eunha::account_reach_filter::convert_legacy(&ctx.db, false)
+        eunha::accounts::reach_filter::convert_legacy(&ctx.db, false)
             .await
             .unwrap(),
         0,
         "nothing narrows unless actor fetches must be signed"
     );
     assert_eq!(
-        eunha::account_reach_filter::convert_legacy(&ctx.db, true)
+        eunha::accounts::reach_filter::convert_legacy(&ctx.db, true)
             .await
             .unwrap(),
         1

@@ -10,7 +10,7 @@ use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     moderation::role::flag,
-    software_updates::{check_enabled, pending, SoftwareUpdate},
+    monitoring::software_updates::{check_enabled, pending, SoftwareUpdate},
     state::AppState,
 };
 
@@ -43,7 +43,7 @@ pub async fn list_software_updates(
 
 #[cfg(test)]
 mod tests {
-    use crate::software_updates::compare_versions;
+    use crate::monitoring::software_updates::compare_versions;
     use std::cmp::Ordering;
 
     #[test]

@@ -21,7 +21,7 @@
 //! the reply again and processes it as the `Create` it would have come in —
 //! so its own first page of replies is read in turn — or, when it is already
 //! held, as an `Update`. The walk and the replies it queues are one
-//! [`crate::worker_batch::WorkerBatch`], whose end finishes the refresh.
+//! [`crate::jobs::worker_batch::WorkerBatch`], whose end finishes the refresh.
 //!
 //! eunha also fetches the posts above an opened one that are missing, and
 //! joins a held reply to its post (`thread-ancestors-on-open`): a post stored
@@ -186,10 +186,10 @@ pub(crate) async fn push_fetch_reply_workers(
 ) {
     let jids: Vec<Option<String>> = uris
         .iter()
-        .map(|_| batch_id.map(|_| crate::worker_batch::random_id()))
+        .map(|_| batch_id.map(|_| crate::jobs::worker_batch::random_id()))
         .collect();
     if let Some(batch_id) = batch_id {
-        let batch = crate::worker_batch::WorkerBatch::new(Some(batch_id.to_owned()));
+        let batch = crate::jobs::worker_batch::WorkerBatch::new(Some(batch_id.to_owned()));
         let jids: Vec<String> = jids.iter().flatten().cloned().collect();
         batch.add_jobs(state, &jids).await;
     }
@@ -248,11 +248,11 @@ async fn get_replies(
 /// fetches the posts above (`thread-ancestors-on-open`) and the opened post's
 /// card if it has none (`link-card-on-open`).
 pub async fn fetch_all_replies(state: &AppState, root_status_id: i64, refresh_key: String) {
-    let batch = crate::worker_batch::WorkerBatch::new(None);
+    let batch = crate::jobs::worker_batch::WorkerBatch::new(None);
     batch.connect(state, &refresh_key, 1.0).await;
-    let jid = crate::worker_batch::random_id();
-    let above = crate::worker_batch::random_id();
-    let card = crate::worker_batch::random_id();
+    let jid = crate::jobs::worker_batch::random_id();
+    let above = crate::jobs::worker_batch::random_id();
+    let card = crate::jobs::worker_batch::random_id();
     batch
         .add_jobs(state, &[jid.clone(), above.clone(), card.clone()])
         .await;
@@ -305,7 +305,7 @@ impl crate::jobs::Job for FetchAllRepliesWorker {
     }
 
     async fn perform(self, state: &AppState) -> anyhow::Result<()> {
-        let membership = crate::worker_batch::Membership::new(
+        let membership = crate::jobs::worker_batch::Membership::new(
             state,
             self.batch_id.as_deref(),
             self.jid.as_deref(),
@@ -344,8 +344,11 @@ impl crate::jobs::Job for FetchAncestorsWorker {
     }
 
     async fn perform(self, state: &AppState) -> anyhow::Result<()> {
-        let membership =
-            crate::worker_batch::Membership::new(state, Some(&self.batch_id), Some(&self.jid));
+        let membership = crate::jobs::worker_batch::Membership::new(
+            state,
+            Some(&self.batch_id),
+            Some(&self.jid),
+        );
         let fetched = fetch_ancestors(state, self.status_id).await;
         if let Some(membership) = membership {
             membership.leave(false).await;
@@ -480,7 +483,7 @@ impl crate::jobs::Job for FetchReplyWorker {
     }
 
     async fn perform(self, state: &AppState) -> anyhow::Result<()> {
-        let membership = crate::worker_batch::Membership::new(
+        let membership = crate::jobs::worker_batch::Membership::new(
             state,
             self.batch_id.as_deref(),
             self.jid.as_deref(),

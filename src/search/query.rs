@@ -389,7 +389,7 @@ fn is_iso8601(term: &str) -> bool {
 /// `language_code_from_term`: the code as Mastodon knows it, trying it as
 /// given, lowercased, then the part before `_` or `-`.
 fn language_code_from_term(term: &str) -> String {
-    let known = |code: &str| crate::languages::valid_locale(Some(code));
+    let known = |code: &str| crate::i18n::languages::valid_locale(Some(code));
     if known(term) {
         return term.to_string();
     }

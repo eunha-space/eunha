@@ -238,7 +238,7 @@ pub async fn update_scheduled_status(
     .ok_or(AppError::NotFound)?;
     state
         .queues
-        .raise(crate::background::Wake::ScheduledStatuses);
+        .raise(crate::jobs::background::Wake::ScheduledStatuses);
 
     let media_attachments = fetch_scheduled_media(&state, row.id).await;
     Ok(Json(ScheduledStatus {

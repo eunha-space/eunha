@@ -1,4 +1,4 @@
-//! Emoji reactions (`eunha::reactions`): Misskey's `Like` with an emoji and
+//! Emoji reactions (`eunha::statuses::reactions`): Misskey's `Like` with an emoji and
 //! Pleroma's `EmojiReact` received as favourites with their emoji, and a
 //! member's reaction sent as a `Like` carrying it.
 

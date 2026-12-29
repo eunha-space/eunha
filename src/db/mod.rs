@@ -10,6 +10,7 @@
 //! Mastodon: none
 
 pub mod lookup;
+pub mod migrate;
 pub mod models;
 
 /// `statuses.ordered_media_attachment_ids` and

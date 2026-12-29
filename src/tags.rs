@@ -4,6 +4,8 @@
 //!
 //! Mastodon: app/models/tag.rb
 
+pub mod generic;
+
 use crate::state::AppState;
 use sqlx::PgPool;
 

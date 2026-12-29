@@ -20,8 +20,8 @@ use crate::{
         inbox::{fetch_remote_status_prefetched, resolve_or_fetch_remote_account, same_host},
         json_ld_helper::{first_of_value, unsupported_uri_scheme, value_or_id},
     },
-    quotes::Quote,
     state::AppState,
+    statuses::quotes::Quote,
 };
 
 /// `TagManager#local_url?`: whether `url`'s host, and its port unless it is
@@ -173,10 +173,10 @@ pub(crate) async fn process_quote(
     else {
         return Ok(());
     };
-    let Some(quote) = crate::quotes::find(&state.db, quote_id).await? else {
+    let Some(quote) = crate::statuses::quotes::find(&state.db, quote_id).await? else {
         return Ok(());
     };
-    let account_uri = crate::quotes::account_uri(state, account_id)
+    let account_uri = crate::statuses::quotes::account_uri(state, account_id)
         .await?
         .unwrap_or_default();
     let embedded = fields.embedded(&account_uri, context);
@@ -214,13 +214,13 @@ pub(crate) async fn update_quote(
     explicit: bool,
 ) -> AppResult<bool> {
     let fields = QuoteFields::parse(object, state.instance.web_domain());
-    let existing = crate::quotes::find_by_status(&state.db, status_id).await?;
-    let account_uri = crate::quotes::account_uri(state, account_id)
+    let existing = crate::statuses::quotes::find_by_status(&state.db, status_id).await?;
+    let account_uri = crate::statuses::quotes::account_uri(state, account_id)
         .await?
         .unwrap_or_default();
 
     let quoted_uri = match existing.as_ref().and_then(|q| q.quoted_status_id) {
-        Some(id) => crate::quotes::status_uri(state, id).await?,
+        Some(id) => crate::statuses::quotes::status_uri(state, id).await?,
         None => None,
     };
 
@@ -266,7 +266,7 @@ pub(crate) async fn update_quote(
     // `update_quote!`
     let Some(fields) = fields else {
         if let Some(quote) = existing {
-            crate::quotes::destroy(&state.db, &quote).await?;
+            crate::statuses::quotes::destroy(&state.db, &quote).await?;
             return Ok(true);
         }
         return Ok(false);
@@ -278,11 +278,11 @@ pub(crate) async fn update_quote(
             // The quoted post changed: the old quote goes, revoked first if
             // it was an accepted quote of ours.
             if quote.accepted() && quoted_account_local(state, &quote).await? {
-                crate::quotes::revoke(state, &quote)
+                crate::statuses::quotes::revoke(state, &quote)
                     .await
                     .map_err(crate::error::AppError::Internal)?;
             }
-            crate::quotes::destroy(&state.db, &quote).await?;
+            crate::statuses::quotes::destroy(&state.db, &quote).await?;
             insert_pending(state, status_id, account_id, &fields, fields.deleted).await?
         }
         Some(quote) => Some(
@@ -349,7 +349,7 @@ async fn insert_pending(
     .fetch_optional(&state.db)
     .await?;
     Ok(match id {
-        Some(id) => crate::quotes::find(&state.db, id).await?,
+        Some(id) => crate::statuses::quotes::find(&state.db, id).await?,
         None => None,
     })
 }
@@ -379,7 +379,7 @@ async fn reset_if_stamp_changed(
     .execute(&state.db)
     .await?;
     saved.state_changed = quote.state != quote_state::PENDING;
-    crate::quotes::state_changed(
+    crate::statuses::quotes::state_changed(
         &state.db,
         quote.quoted_status_id,
         legacy,
@@ -387,7 +387,7 @@ async fn reset_if_stamp_changed(
         quote_state::PENDING,
     )
     .await;
-    Ok(crate::quotes::find(&state.db, quote.id)
+    Ok(crate::statuses::quotes::find(&state.db, quote.id)
         .await?
         .unwrap_or(quote))
 }
@@ -507,7 +507,7 @@ async fn verify(
         _ => false,
     };
     // `matching_quote_uri?`
-    let quoting_uri = crate::quotes::status_uri(state, quote.status_id).await?;
+    let quoting_uri = crate::statuses::quotes::status_uri(state, quote.status_id).await?;
     if !supported_context
         || !is_authorization
         || quoting_uri.as_deref() != json.get("interactingObject").and_then(value_or_id)
@@ -553,15 +553,16 @@ async fn verify(
 
     // `matching_quoted_post?` and `matching_quoted_author?`
     let target = json.get("interactionTarget").and_then(value_or_id);
-    let quoted_status_uri = crate::quotes::status_uri(state, quoted_status_id).await?;
+    let quoted_status_uri = crate::statuses::quotes::status_uri(state, quoted_status_id).await?;
     let quoted_account_uri = match quote.quoted_account_id {
-        Some(id) => crate::quotes::account_uri(state, id).await?,
+        Some(id) => crate::statuses::quotes::account_uri(state, id).await?,
         None => None,
     };
     if quoted_status_uri.as_deref() != target || quoted_account_uri.as_deref() != attributed_to {
         return Ok(false);
     }
-    saved.state_changed = crate::quotes::accept(&state.db, &quote, Some(&approval_uri)).await?;
+    saved.state_changed =
+        crate::statuses::quotes::accept(&state.db, &quote, Some(&approval_uri)).await?;
     Ok(false)
 }
 
@@ -614,7 +615,7 @@ impl crate::jobs::Job for RefetchAndVerifyQuoteWorker {
 
     async fn perform(self, state: &AppState) -> anyhow::Result<()> {
         // `Quote.find(quote_id)`, else nothing to do.
-        let Some(quote) = crate::quotes::find(&state.db, self.quote_id).await? else {
+        let Some(quote) = crate::statuses::quotes::find(&state.db, self.quote_id).await? else {
             return Ok(());
         };
         let status_id = quote.status_id;
@@ -632,7 +633,7 @@ impl crate::jobs::Job for RefetchAndVerifyQuoteWorker {
         .map_err(|error| anyhow::anyhow!("{error:?}"))?;
         // `if quote.state_previously_changed?`
         if saved.state_changed {
-            crate::quotes::distribute_update(state, status_id, false).await;
+            crate::statuses::quotes::distribute_update(state, status_id, false).await;
         }
         anyhow::ensure!(!retry, "the quote's stamp could not be fetched for now");
         Ok(())
@@ -641,7 +642,7 @@ impl crate::jobs::Job for RefetchAndVerifyQuoteWorker {
 
 async fn fast_track(state: &AppState, quote: &mut Quote, saved: &mut Saved) -> AppResult<()> {
     if quote.quoted_status_id.is_some() && Some(quote.account_id) == quote.quoted_account_id {
-        saved.state_changed = crate::quotes::accept(&state.db, quote, None).await?;
+        saved.state_changed = crate::statuses::quotes::accept(&state.db, quote, None).await?;
         quote.state = quote_state::ACCEPTED;
     }
     Ok(())
@@ -652,7 +653,7 @@ async fn reject(state: &AppState, quote: &mut Quote, saved: &mut Saved) -> AppRe
     if quote.state == quote_state::REVOKED {
         return Ok(());
     }
-    saved.state_changed = crate::quotes::reject(&state.db, quote).await?;
+    saved.state_changed = crate::statuses::quotes::reject(&state.db, quote).await?;
     quote.state = if quote.accepted() {
         quote_state::REVOKED
     } else {
@@ -756,7 +757,7 @@ async fn set_quoted_status(
     .execute(&state.db)
     .await?;
     saved.state_changed = false;
-    Ok(crate::quotes::find(&state.db, quote.id)
+    Ok(crate::statuses::quotes::find(&state.db, quote.id)
         .await?
         .unwrap_or(quote))
 }
@@ -952,7 +953,7 @@ pub(crate) async fn handle_quote_request(
             .fetch_one(&state.db)
             .await?;
     // `status.quote.quoted_status` raises for a status that quotes nothing.
-    let Some(quote) = crate::quotes::find_by_status(&state.db, quoting_id).await? else {
+    let Some(quote) = crate::statuses::quotes::find_by_status(&state.db, quoting_id).await? else {
         return Err(crate::error::AppError::Internal(anyhow::anyhow!(
             "the QuoteRequest's instrument {instrument_uri:?} quotes nothing"
         )));
@@ -961,7 +962,7 @@ pub(crate) async fn handle_quote_request(
         return Ok(());
     }
 
-    crate::quotes::ensure_quoted_access(&state.db, &quote).await;
+    crate::statuses::quotes::ensure_quoted_access(&state.db, &quote).await;
     if let Err(error) = sqlx::query!(
         "UPDATE quotes SET activity_uri = $2, updated_at = now() WHERE id = $1",
         quote.id,
@@ -972,14 +973,14 @@ pub(crate) async fn handle_quote_request(
     {
         tracing::debug!(quote_id = quote.id, %error, "could not keep the QuoteRequest's id");
     }
-    crate::quotes::accept(&state.db, &quote, None).await?;
-    let Some(quote) = crate::quotes::find(&state.db, quote.id).await? else {
+    crate::statuses::quotes::accept(&state.db, &quote, None).await?;
+    let Some(quote) = crate::statuses::quotes::find(&state.db, quote.id).await? else {
         return Ok(());
     };
 
     // `ActivityPub::AcceptQuoteRequestSerializer`, to the quoter's own inbox.
-    let result = crate::quotes::approval_uri_for(state, &quote, true).await?;
-    let instrument = crate::quotes::status_uri(state, quote.status_id)
+    let result = crate::statuses::quotes::approval_uri_for(state, &quote, true).await?;
+    let instrument = crate::statuses::quotes::status_uri(state, quote.status_id)
         .await?
         .unwrap_or_default();
     let accept = json!({
@@ -1010,8 +1011,8 @@ pub(crate) async fn handle_quote_request(
 
     // `LocalNotificationWorker`, then `DistributionWorker` with
     // `skip_notifications` so local followers see the approval.
-    crate::quotes::notify(state, &quote).await;
-    crate::quotes::distribute_update(state, quote.status_id, true).await;
+    crate::statuses::quotes::notify(state, &quote).await;
+    crate::statuses::quotes::distribute_update(state, quote.status_id, true).await;
     Ok(())
 }
 
@@ -1040,7 +1041,7 @@ pub(crate) async fn handle_quote_answer(
     else {
         return Ok(false);
     };
-    let Some(quote) = crate::quotes::find(&state.db, quote_id).await? else {
+    let Some(quote) = crate::statuses::quotes::find(&state.db, quote_id).await? else {
         return Ok(false);
     };
     // `quote.status.local?` (a deleted status's quote went with it).
@@ -1058,7 +1059,7 @@ pub(crate) async fn handle_quote_answer(
 
     if !accept {
         // TODO upstream: "broadcast an update?" It does not.
-        crate::quotes::reject(&state.db, &quote).await?;
+        crate::statuses::quotes::reject(&state.db, &quote).await?;
         return Ok(true);
     }
 
@@ -1072,12 +1073,12 @@ pub(crate) async fn handle_quote_answer(
     if quote.state != quote_state::PENDING {
         return Ok(true);
     }
-    crate::quotes::accept(&state.db, &quote, Some(approval_uri)).await?;
+    crate::statuses::quotes::accept(&state.db, &quote, Some(approval_uri)).await?;
 
     // `DistributionWorker` with `update`, and
     // `ActivityPub::StatusUpdateDistributionWorker`: the quote is shown
     // approved here, and federated with its stamp.
-    crate::quotes::distribute_update(state, quote.status_id, false).await;
+    crate::statuses::quotes::distribute_update(state, quote.status_id, false).await;
     if let (Ok(Some(quoting)), Ok(Some(author))) = (
         lookup::status(&state.db, quote.status_id).await,
         lookup::account(&state.db, quote.account_id).await,
@@ -1112,7 +1113,7 @@ pub(crate) async fn revoke_by_stamp(
     else {
         return Ok(false);
     };
-    let Some(quote) = crate::quotes::find(&state.db, quote_id).await? else {
+    let Some(quote) = crate::statuses::quotes::find(&state.db, quote_id).await? else {
         return Ok(false);
     };
     // `ActivityPub::Forwarder.new(@account, @options[:forwardable_json],
@@ -1131,7 +1132,7 @@ pub(crate) async fn revoke_by_stamp(
             crate::federation::forwarder::forward(state, sender, activity, quote.status_id).await;
         }
     }
-    crate::quotes::reject(&state.db, &quote).await?;
-    crate::quotes::distribute_update(state, quote.status_id, false).await;
+    crate::statuses::quotes::reject(&state.db, &quote).await?;
+    crate::statuses::quotes::distribute_update(state, quote.status_id, false).await;
     Ok(true)
 }

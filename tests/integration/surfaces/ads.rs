@@ -528,7 +528,7 @@ async fn test_reports_are_listed_mailed_and_resolved() {
         crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
     assert_eq!(report(carol, json!({})).await, StatusCode::NO_CONTENT);
     let alice: i64 = ctx.alice_id.parse().unwrap();
-    assert!(eunha::admin_digest::held(&ctx.state, alice)
+    assert!(eunha::email::admin_digest::held(&ctx.state, alice)
         .await
         .is_empty());
     let ad: Value = ctx

@@ -28,9 +28,9 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    locale::Locale,
+    auth::two_factor::{self, NoticeKind, OwnedNotice, UserTwoFactor},
+    i18n::locale::Locale,
     state::AppState,
-    two_factor::{self, NoticeKind, OwnedNotice, UserTwoFactor},
 };
 
 /// How long a pending sign-in lasts.
@@ -195,7 +195,7 @@ pub async fn after_password(
             recovery_codes: Vec::new(),
         }));
     }
-    if crate::sign_in_token::suspicious_inactive_sign_in(state, user_id).await {
+    if crate::auth::sign_in_token::suspicious_inactive_sign_in(state, user_id).await {
         return prompt_for_sign_in_token(
             state,
             user,
@@ -228,12 +228,12 @@ async fn prompt_for_sign_in_token(
     ip: Option<std::net::IpAddr>,
     user_agent: Option<&str>,
 ) -> Step {
-    let expired = crate::sign_in_token::is_expired(state, user.user_id)
+    let expired = crate::auth::sign_in_token::is_expired(state, user.user_id)
         .await
         .unwrap_or(true);
     let mut user = user;
     if resend || expired {
-        let code = match crate::sign_in_token::generate(state, user.user_id).await {
+        let code = match crate::auth::sign_in_token::generate(state, user.user_id).await {
             Ok(code) => code,
             Err(error) => {
                 tracing::warn!(%error, "could not generate a sign-in token");
@@ -249,7 +249,7 @@ async fn prompt_for_sign_in_token(
         let to = user.email.clone();
         let domain = state.instance.clone();
         let remote_ip = ip.map(|ip| ip.to_string()).unwrap_or_default();
-        let browser = crate::browser_detection::describe(user_agent.unwrap_or(""));
+        let browser = crate::auth::browser_detection::describe(user_agent.unwrap_or(""));
         let time_zone = user.time_zone.clone();
         crate::tenants::spawn(async move {
             if let Err(error) = email
@@ -411,11 +411,11 @@ pub async fn continue_attempt(
             if two_factor::second_factor_rate_limited(state, user.user_id).await {
                 return prompt(user, Some("rate_limited"), false).await;
             }
-            if crate::sign_in_token::valid(state, user.user_id, code)
+            if crate::auth::sign_in_token::valid(state, user.user_id, code)
                 .await
                 .unwrap_or(false)
             {
-                if let Err(error) = crate::sign_in_token::clear(state, user.user_id).await {
+                if let Err(error) = crate::auth::sign_in_token::clear(state, user.user_id).await {
                     tracing::warn!(%error, "could not clear a sign-in token");
                     return Step::Failed(continuation);
                 }
@@ -631,7 +631,7 @@ async fn on_authentication_success(
         let to = user.email.clone();
         let domain = state.instance.clone();
         let ip = ip.map(|ip| ip.to_string()).unwrap_or_default();
-        let browser = crate::browser_detection::describe(user_agent.unwrap_or(""));
+        let browser = crate::auth::browser_detection::describe(user_agent.unwrap_or(""));
         let time_zone = user.time_zone.clone();
         {
             if let Err(error) = email

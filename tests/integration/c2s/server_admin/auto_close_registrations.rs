@@ -29,9 +29,11 @@ async fn test_idle_moderators_close_open_registrations() {
     moderator_last_seen(&ctx, 9).await;
     assert_eq!(mode(&ctx).await, "open");
 
-    assert!(eunha::auto_close_registrations::check(&ctx.state)
-        .await
-        .unwrap());
+    assert!(
+        eunha::maintenance::auto_close_registrations::check(&ctx.state)
+            .await
+            .unwrap()
+    );
     assert_eq!(mode(&ctx).await, "approved");
     let mail = ctx
         .mail_to("alice@test.invalid", "have been automatically switched")
@@ -40,18 +42,22 @@ async fn test_idle_moderators_close_open_registrations() {
     assert!(mail.text.contains("lack of recent moderator activity"));
 
     // Already approval: nothing more to do.
-    assert!(!eunha::auto_close_registrations::check(&ctx.state)
-        .await
-        .unwrap());
+    assert!(
+        !eunha::maintenance::auto_close_registrations::check(&ctx.state)
+            .await
+            .unwrap()
+    );
 }
 
 #[tokio::test]
 async fn test_a_moderator_seen_this_week_keeps_them_open() {
     let ctx = TestContext::new("auto-close-active").await;
     moderator_last_seen(&ctx, 6).await;
-    assert!(!eunha::auto_close_registrations::check(&ctx.state)
-        .await
-        .unwrap());
+    assert!(
+        !eunha::maintenance::auto_close_registrations::check(&ctx.state)
+            .await
+            .unwrap()
+    );
     assert_eq!(mode(&ctx).await, "open");
 }
 
@@ -100,9 +106,11 @@ async fn test_a_moderator_using_the_api_counts_as_active() {
         .await;
     assert_eq!(times().await.unwrap().0, current);
 
-    assert!(!eunha::auto_close_registrations::check(&ctx.state)
-        .await
-        .unwrap());
+    assert!(
+        !eunha::maintenance::auto_close_registrations::check(&ctx.state)
+            .await
+            .unwrap()
+    );
     assert_eq!(mode(&ctx).await, "open");
 }
 
@@ -120,9 +128,11 @@ async fn test_token_use_alone_does_not_count() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    assert!(eunha::auto_close_registrations::check(&ctx.state)
-        .await
-        .unwrap());
+    assert!(
+        eunha::maintenance::auto_close_registrations::check(&ctx.state)
+            .await
+            .unwrap()
+    );
     assert_eq!(mode(&ctx).await, "approved");
 }
 
@@ -131,9 +141,11 @@ async fn test_only_open_registrations_are_switched() {
     let ctx = TestContext::new("auto-close-closed").await;
     moderator_last_seen(&ctx, 30).await;
     set_setting(&ctx.db, "registrations_mode", "none").await;
-    assert!(!eunha::auto_close_registrations::check(&ctx.state)
-        .await
-        .unwrap());
+    assert!(
+        !eunha::maintenance::auto_close_registrations::check(&ctx.state)
+            .await
+            .unwrap()
+    );
     assert_eq!(mode(&ctx).await, "none");
 }
 
@@ -144,8 +156,10 @@ async fn test_the_configuration_can_turn_it_off() {
     })
     .await;
     moderator_last_seen(&ctx, 30).await;
-    assert!(!eunha::auto_close_registrations::check(&ctx.state)
-        .await
-        .unwrap());
+    assert!(
+        !eunha::maintenance::auto_close_registrations::check(&ctx.state)
+            .await
+            .unwrap()
+    );
     assert_eq!(mode(&ctx).await, "open");
 }

@@ -1,5 +1,5 @@
 //! `SuspendAccountService` and `UnsuspendAccountService`: what follows
-//! `Account#suspend!` and `#unsuspend!` (in [`crate::delete_account`]) when a
+//! `Account#suspend!` and `#unsuspend!` (in [`crate::accounts::deletion`]) when a
 //! moderator acts, run where Mastodon runs them, on `Admin::SuspensionWorker`
 //! and `Admin::UnsuspensionWorker`.
 //!
@@ -76,7 +76,7 @@ pub async fn suspend(state: &AppState, account_id: i64) -> Result<()> {
 
     reject_remote_follows(state, &account).await?;
     distribute_update_actor(state, &account).await?;
-    crate::delete_account::suspend_side_effects(state, account.id).await?;
+    crate::accounts::deletion::suspend_side_effects(state, account.id).await?;
     Ok(())
 }
 
@@ -113,11 +113,11 @@ pub async fn unsuspend(state: &AppState, account_id: i64) -> Result<()> {
 async fn reject_remote_follows(state: &AppState, account: &Account) -> Result<()> {
     if account.is_local()
         || !account.is_activitypub()
-        || account.suspension_origin == Some(crate::delete_account::suspension_origin::REMOTE)
+        || account.suspension_origin == Some(crate::accounts::deletion::suspension_origin::REMOTE)
     {
         return Ok(());
     }
-    let targets = crate::delete_account::reject_follows_by(state, account).await?;
+    let targets = crate::accounts::deletion::reject_follows_by(state, account).await?;
     for target in targets {
         sqlx::query!(
             "DELETE FROM follows WHERE account_id = $1 AND target_account_id = $2",
@@ -128,7 +128,7 @@ async fn reject_remote_follows(state: &AppState, account: &Account) -> Result<()
         .await?;
         // `AccountStat`'s `update_index('accounts', :account)`.
         crate::search::elasticsearch::indexing::accounts(state, &[account.id, target]).await;
-        crate::counters::on_follow_removed(state, account.id, target).await?;
+        crate::accounts::counters::on_follow_removed(state, account.id, target).await?;
     }
     Ok(())
 }

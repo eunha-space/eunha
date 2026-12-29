@@ -36,7 +36,7 @@ use crate::{
     middleware::AuthenticatedUser,
     state::AppState,
     statuses::{
-        conversations::{push_to_streaming, render_conversations, ConvRow},
+        direct_conversations::{push_to_streaming, render_conversations, ConvRow},
         visibility::permitted_statuses,
     },
 };

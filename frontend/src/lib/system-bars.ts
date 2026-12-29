@@ -1,5 +1,5 @@
 // The installed app's system bars: Android colours its status bar from the
-// page's `theme-color`, and the server's two tags (src/site_look.rs's
+// page's `theme-color`, and the server's two tags (src/site/look.rs's
 // `theme_color_tags`) follow only the system's colour scheme. This keeps one
 // tag on the colour the page is drawn on now, so the bar runs into the page
 // whichever theme the reader picked in eunha, whichever palette or contrast,

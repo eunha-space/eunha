@@ -132,7 +132,7 @@ pub fn language(object: &Value) -> Option<String> {
         .or_else(|| tagged("content"))
         .or_else(|| tagged("name"))
         .or_else(|| tagged("summary"))?;
-    (!raw.trim().is_empty()).then(|| crate::languages::normalized_locale_name(&raw))
+    (!raw.trim().is_empty()).then(|| crate::i18n::languages::normalized_locale_name(&raw))
 }
 
 /// `StatusParser#url`: the `text/html` link among `url`, if it is `http` or

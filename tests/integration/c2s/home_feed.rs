@@ -57,7 +57,7 @@ async fn test_home_timeline_is_partial_while_the_feed_regenerates() {
     assert_eq!(resp.status(), StatusCode::OK);
     assert!(resp.headers().get("mastodon-async-refresh").is_none());
 
-    eunha::home_feed::regeneration_in_progress(&ctx.state, alice).await;
+    eunha::feed::home::regeneration_in_progress(&ctx.state, alice).await;
     let resp = ctx
         .api
         .get("/api/v1/timelines/home", Some(&ctx.alice_token))
@@ -88,7 +88,7 @@ async fn test_home_timeline_is_partial_while_the_feed_regenerates() {
         .unwrap();
     assert_eq!(body["async_refresh"]["status"], "running");
 
-    eunha::home_feed::regeneration_finished(&ctx.state, alice).await;
+    eunha::feed::home::regeneration_finished(&ctx.state, alice).await;
     let resp = ctx
         .api
         .get("/api/v1/timelines/home", Some(&ctx.alice_token))
@@ -106,7 +106,7 @@ async fn test_a_string_regeneration_key_is_upgraded() {
     let key = ctx
         .state
         .redis_keys
-        .key(eunha::home_feed::regeneration_key(alice));
+        .key(eunha::feed::home::regeneration_key(alice));
     let mut redis = ctx.state.redis_coordination.clone();
     let _: () = redis::cmd("SET")
         .arg(&key)
@@ -114,7 +114,7 @@ async fn test_a_string_regeneration_key_is_upgraded() {
         .query_async(&mut redis)
         .await
         .unwrap();
-    assert!(eunha::home_feed::regenerating(&ctx.state, alice).await);
+    assert!(eunha::feed::home::regenerating(&ctx.state, alice).await);
     let status: Option<String> = redis::cmd("HGET")
         .arg(&key)
         .arg("status")
@@ -191,7 +191,7 @@ async fn test_a_returning_users_feed_is_regenerated() {
     .await
     .unwrap();
     assert!(recent && previous, "the sign-in was moved along");
-    let refresh = eunha::home_feed::async_refresh(&ctx.state, alice).await;
+    let refresh = eunha::feed::home::async_refresh(&ctx.state, alice).await;
     assert!(refresh.is_finished(), "the regeneration ran and finished");
 }
 
@@ -325,7 +325,7 @@ async fn test_an_empty_feed_is_read_as_it_is() {
     let body: Value = resp.json().await.unwrap();
     assert_eq!(body, serde_json::json!([]));
     assert!(!feed_exists(&ctx).await, "reading built nothing");
-    let refresh = eunha::home_feed::async_refresh(&ctx.state, alice).await;
+    let refresh = eunha::feed::home::async_refresh(&ctx.state, alice).await;
     assert!(!refresh.is_running() && !refresh.is_finished());
 }
 

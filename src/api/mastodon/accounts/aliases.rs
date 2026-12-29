@@ -1,6 +1,6 @@
 //! Account migration over REST: moving to a new account, redirecting to one,
 //! and managing the `alsoKnownAs` aliases. Mastodon serves these as web
-//! settings forms; the work is [`crate::moves`], and these only translate.
+//! settings forms; the work is [`crate::accounts::moves`], and these only translate.
 //!
 //! Mastodon: app/controllers/settings/aliases_controller.rb
 //! Mastodon: app/controllers/settings/migrations_controller.rb
@@ -15,10 +15,10 @@ use super::*;
 pub async fn move_account(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<crate::moves::MoveForm>,
-) -> AppResult<Json<crate::moves::Migration>> {
+    crate::extractors::Params(form): crate::extractors::Params<crate::accounts::moves::MoveForm>,
+) -> AppResult<Json<crate::accounts::moves::Migration>> {
     auth.require_scope("write:accounts")?;
-    crate::moves::create_migration(&state, auth.account_id, &form)
+    crate::accounts::moves::create_migration(&state, auth.account_id, &form)
         .await
         .map(Json)
 }
@@ -29,10 +29,10 @@ pub async fn move_account(
 pub async fn create_redirect(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<crate::moves::MoveForm>,
+    crate::extractors::Params(form): crate::extractors::Params<crate::accounts::moves::MoveForm>,
 ) -> AppResult<Json<ApiAccount>> {
     auth.require_scope("write:accounts")?;
-    crate::moves::create_redirect(&state, auth.account_id, &form).await?;
+    crate::accounts::moves::create_redirect(&state, auth.account_id, &form).await?;
     get_account(state, Path(auth.account_id)).await
 }
 
@@ -42,7 +42,7 @@ pub async fn cancel_redirect(
     Extension(auth): Extension<AuthenticatedUser>,
 ) -> AppResult<Json<ApiAccount>> {
     auth.require_scope("write:accounts")?;
-    crate::moves::cancel_redirect(&state, auth.account_id).await?;
+    crate::accounts::moves::cancel_redirect(&state, auth.account_id).await?;
     get_account(state, Path(auth.account_id)).await
 }
 
@@ -51,9 +51,9 @@ pub async fn cancel_redirect(
 pub async fn list_aliases(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-) -> AppResult<Json<Vec<crate::moves::Alias>>> {
+) -> AppResult<Json<Vec<crate::accounts::moves::Alias>>> {
     auth.require_scope("read:accounts")?;
-    crate::moves::list_aliases(&state, auth.account_id)
+    crate::accounts::moves::list_aliases(&state, auth.account_id)
         .await
         .map(Json)
 }
@@ -68,9 +68,9 @@ pub async fn create_alias(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
     crate::extractors::Params(form): crate::extractors::Params<CreateAliasForm>,
-) -> AppResult<Json<crate::moves::Alias>> {
+) -> AppResult<Json<crate::accounts::moves::Alias>> {
     auth.require_scope("write:accounts")?;
-    crate::moves::create_alias(&state, auth.account_id, &form.acct)
+    crate::accounts::moves::create_alias(&state, auth.account_id, &form.acct)
         .await
         .map(Json)
 }
@@ -81,6 +81,6 @@ pub async fn delete_alias(
     Path(id): Path<i64>,
 ) -> AppResult<Json<serde_json::Value>> {
     auth.require_scope("write:accounts")?;
-    crate::moves::destroy_alias(&state, auth.account_id, id).await?;
+    crate::accounts::moves::destroy_alias(&state, auth.account_id, id).await?;
     Ok(Json(serde_json::json!({})))
 }

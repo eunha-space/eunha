@@ -119,19 +119,19 @@ pub fn migrated_follow_tag(follower_id: i64, old_target_id: i64) -> String {
 /// queued as a job.
 pub async fn delivery_settled(
     db: &sqlx::PgPool,
-    queues: &Arc<crate::background::QueueWakes>,
+    queues: &Arc<crate::jobs::background::QueueWakes>,
     settled: &ojak::deliverer::Settled,
 ) {
     let Some((follower, old_target)) = settled.tag.as_deref().and_then(parse_migrated_follow_tag)
     else {
         return;
     };
-    let job = crate::moves::UnfollowMigratedWorker {
+    let job = crate::accounts::moves::UnfollowMigratedWorker {
         source_account_id: follower,
         old_target_account_id: old_target,
     };
     match crate::jobs::perform_async_in(db, job).await {
-        Ok(_) => queues.raise(crate::background::Wake::Jobs),
+        Ok(_) => queues.raise(crate::jobs::background::Wake::Jobs),
         Err(error) => {
             tracing::error!(%error, "could not queue the unfollow of a migrated follow");
         }
@@ -190,12 +190,12 @@ pub type Deliverer = ojak::deliverer::Deliverer<
 pub fn deliverer(
     tenant: &str,
     db: sqlx::PgPool,
-    encryptor: Option<crate::rails_encryption::Encryptor>,
+    encryptor: Option<crate::crypto::rails_encryption::Encryptor>,
     workers: &crate::config::WorkersConfig,
     client: ojak::client::Client,
     tracker: DeliveryFailureTracker,
     breakers: RedisBreakers,
-    queues: Arc<crate::background::QueueWakes>,
+    queues: Arc<crate::jobs::background::QueueWakes>,
     synchronization: Option<crate::federation::followers_synchronization::DigestCache>,
 ) -> anyhow::Result<Deliverer> {
     let queue = ojak_postgres::PostgresQueue::with_table(db.clone(), QUEUE_TABLE)
@@ -266,7 +266,7 @@ pub fn deliverer(
 /// loaded from the database and decrypted.
 pub struct SigningKeys {
     db: sqlx::PgPool,
-    encryptor: Option<crate::rails_encryption::Encryptor>,
+    encryptor: Option<crate::crypto::rails_encryption::Encryptor>,
 }
 
 /// How long a loaded signing key is used before it is loaded again, so that a
@@ -507,7 +507,7 @@ pub async fn account_reach_inboxes(
     state: &AppState,
     account_id: i64,
 ) -> anyhow::Result<Vec<String>> {
-    use crate::delete_account::suspension_origin;
+    use crate::accounts::deletion::suspension_origin;
     let account = sqlx::query!(
         "SELECT suspended_at, suspension_origin FROM accounts WHERE id = $1",
         account_id,
@@ -1187,11 +1187,11 @@ pub async fn run_delivery_cleanup(state: AppState) {
             Ok(n) => tracing::info!(deleted = n, "pruned failed deliveries"),
             Err(e) => tracing::error!(error = %e, "delivery cleanup failed"),
         }
-        crate::background::rest(&state.stop, DELIVERY_CLEANUP_INTERVAL).await;
+        crate::jobs::background::rest(&state.stop, DELIVERY_CLEANUP_INTERVAL).await;
         // Once a day on an instance nobody uses, like the timed tasks.
         let ran = std::time::Instant::now() - DELIVERY_CLEANUP_INTERVAL;
         while state.queues.asleep() && !state.stop.is_cancelled() {
-            let Some(nap) = crate::scheduled_tasks::asleep_nap(Some(ran)) else {
+            let Some(nap) = crate::jobs::scheduled_tasks::asleep_nap(Some(ran)) else {
                 break;
             };
             state.queues.until_in_use(&state.stop, nap).await;

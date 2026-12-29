@@ -11,19 +11,28 @@
 //! Mastodon: app/services/bootstrap_timeline_service.rb
 //! Mastodon: app/workers/scheduler/user_cleanup_scheduler.rb
 
+pub mod counters;
+pub mod deletion;
 pub mod domain_blocks;
+pub mod featured_tags;
 pub mod filters;
 pub mod find;
+pub mod link_verification;
+pub mod moves;
 pub mod mutes_blocks;
 pub mod preferences;
+pub mod profile_link;
+pub mod protected;
+pub mod reach_filter;
 pub mod relationships;
+pub mod suggestions;
 
 use anyhow::{anyhow, bail, Context, Result};
 use sqlx::PgPool;
 
 use crate::{
     api::ap::serving::{AccountUris, Own},
-    rails_encryption::Encryptor,
+    crypto::rails_encryption::Encryptor,
 };
 
 /// Mastodon's `Account::USERNAME_LENGTH_LIMIT`, which applies to local accounts.
@@ -191,7 +200,7 @@ pub async fn insert_local(
             )
             .await?;
             if reach_filter {
-                crate::account_reach_filter::create_for(tx, id).await?;
+                crate::accounts::reach_filter::create_for(tx, id).await?;
             }
             id
         }
@@ -218,7 +227,7 @@ pub async fn insert_local(
         user.invite_id,
         user.approved,
         // `normalizes :locale`.
-        crate::languages::user_locale(user.locale),
+        crate::i18n::languages::user_locale(user.locale),
         user.app_id,
         user.sign_up_ip.map(|ip| ip.to_string()),
         age_verified,
@@ -568,8 +577,12 @@ pub async fn create_from_command(
     if let Some(account_id) = replace {
         // `DeleteAccountService.new.call(account, reserve_email: false,
         // reserve_username: false)`: the user and the account both go.
-        crate::delete_account::call(state, account_id, crate::delete_account::Options::purge())
-            .await?;
+        crate::accounts::deletion::call(
+            state,
+            account_id,
+            crate::accounts::deletion::Options::purge(),
+        )
+        .await?;
     }
 
     // `SecureRandom.hex`: 16 random bytes, written as 32 hex digits.
@@ -778,14 +791,14 @@ pub async fn modify_from_command(
         set_unconfirmed_email(&mut *tx, user.id, email).await?;
     }
     if options.disable_2fa {
-        crate::two_factor::disable(&mut tx, user.id).await?;
+        crate::auth::two_factor::disable(&mut tx, user.id).await?;
     }
     tx.commit().await?;
     if options.disable_sign_in_token {
-        crate::sign_in_token::disable(state, user.id).await?;
+        crate::auth::sign_in_token::disable(state, user.id).await?;
     }
     if options.enable_sign_in_token {
-        crate::sign_in_token::enable(state, user.id).await?;
+        crate::auth::sign_in_token::enable(state, user.id).await?;
     }
     // `send_reconfirmation_instructions`, after the save — unless `--confirm`
     // is about to take the address, which would leave the link mailed for it
@@ -844,17 +857,19 @@ pub async fn set_password(
     )
     .execute(&state.db)
     .await?;
-    let tokens = crate::sessions::destroy_all(&state.db, user_id).await?;
-    crate::sessions::kill_streams(state, tokens).await;
+    let tokens = crate::auth::sessions::destroy_all(&state.db, user_id).await?;
+    crate::auth::sessions::kill_streams(state, tokens).await;
     // `revoke_access!`: grants and tokens revoked, the push subscriptions made
     // through them deleted, and `kill` for each token.
-    crate::sessions::revoke_access(state, user_id).await?;
+    crate::auth::sessions::revoke_access(state, user_id).await?;
     // Devise's `send_password_change_notification`.
-    if let Ok(Some(user)) = crate::two_factor::load(&state.db, user_id).await {
-        crate::two_factor::notify_now(
+    if let Ok(Some(user)) = crate::auth::two_factor::load(&state.db, user_id).await {
+        crate::auth::two_factor::notify_now(
             state,
             &user,
-            crate::two_factor::NoticeKind::Security(crate::two_factor::OwnedNotice::PasswordChange),
+            crate::auth::two_factor::NoticeKind::Security(
+                crate::auth::two_factor::OwnedNotice::PasswordChange,
+            ),
         )
         .await;
     }
@@ -883,13 +898,13 @@ fn reset_password_sha256(token: &str) -> String {
 
 /// `set_reset_password_token`: `Devise.friendly_token`, stored as its digest,
 /// replacing any token mailed before. Also what a right reset code
-/// ([`crate::email_codes`]) is exchanged for, so the new password form takes
+/// ([`crate::email::codes`]) is exchanged for, so the new password form takes
 /// the same token whichever way the address was proven.
 pub async fn set_reset_password_token(
     state: &crate::state::AppState,
     user_id: i64,
 ) -> Result<String> {
-    let token = crate::email_subscriptions::friendly_token();
+    let token = crate::email::subscriptions::friendly_token();
     sqlx::query!(
         "UPDATE users SET reset_password_token = $1, reset_password_sent_at = now() WHERE id = $2",
         reset_password_digest(state, &token).await,
@@ -925,10 +940,10 @@ pub async fn send_reset_password_instructions(
     if user.memorial {
         return Ok(());
     }
-    // The code beside the link ([`crate::email_codes`]).
-    let code = crate::email_codes::issue(
+    // The code beside the link ([`crate::email::codes`]).
+    let code = crate::email::codes::issue(
         state,
-        crate::email_codes::Purpose::PasswordReset,
+        crate::email::codes::Purpose::PasswordReset,
         user_id,
         &user.email,
     )
@@ -1028,19 +1043,19 @@ pub async fn reset_password_by_token(
     .await
     .map_err(|_| "Could not set the password")?;
     // The code mailed beside the link is spent with it.
-    if let Err(error) = crate::email_codes::clear(
+    if let Err(error) = crate::email::codes::clear(
         &state.db,
-        crate::email_codes::Purpose::PasswordReset,
+        crate::email::codes::Purpose::PasswordReset,
         user_id,
     )
     .await
     {
         tracing::warn!(%error, "could not clear a password reset code");
     }
-    if let Ok(tokens) = crate::sessions::destroy_all(&state.db, user_id).await {
-        crate::sessions::kill_streams(state, tokens).await;
+    if let Ok(tokens) = crate::auth::sessions::destroy_all(&state.db, user_id).await {
+        crate::auth::sessions::kill_streams(state, tokens).await;
     }
-    if let Err(error) = crate::sessions::revoke_access(state, user_id).await {
+    if let Err(error) = crate::auth::sessions::revoke_access(state, user_id).await {
         tracing::warn!(%error, "could not revoke access after a password reset");
     }
     notify_password_change(state, user_id).await;
@@ -1086,13 +1101,13 @@ pub async fn send_confirmation_instructions(
         return Ok(());
     };
     // `confirmation_url`, and the code mailed beside it
-    // ([`crate::email_codes`]), which proves only the address it goes to.
+    // ([`crate::email::codes`]), which proves only the address it goes to.
     let web_domain = state.instance.web_domain();
     let url = format!("https://{web_domain}/auth/confirm?token={}", user.token);
     let code_url = format!("https://{web_domain}/auth/confirmation/code");
-    let code = crate::email_codes::issue(
+    let code = crate::email::codes::issue(
         state,
-        crate::email_codes::Purpose::Confirmation,
+        crate::email::codes::Purpose::Confirmation,
         user_id,
         &user.to,
     )
@@ -1204,9 +1219,9 @@ pub async fn confirm_user(
         return Ok(());
     };
     // The code mailed beside the link is spent with it, whichever was used.
-    crate::email_codes::clear(
+    crate::email::codes::clear(
         &state.db,
-        crate::email_codes::Purpose::Confirmation,
+        crate::email::codes::Purpose::Confirmation,
         user_id,
     )
     .await?;
@@ -1616,9 +1631,18 @@ pub async fn prepare_new_user(state: &crate::state::AppState, account_id: i64) {
     let welcome_email = crate::settings::boolean(state, "welcome_email").await;
     // `ActivityTracker.increment('activity:accounts:local')` and
     // `ActivityTracker.record('activity:logins', id)`.
-    crate::activity_tracker::increment(state, crate::activity_tracker::ACCOUNTS_LOCAL).await;
+    crate::monitoring::activity_tracker::increment(
+        state,
+        crate::monitoring::activity_tracker::ACCOUNTS_LOCAL,
+    )
+    .await;
     if let Some(user) = &user {
-        crate::activity_tracker::record(state, crate::activity_tracker::LOGINS, user.id).await;
+        crate::monitoring::activity_tracker::record(
+            state,
+            crate::monitoring::activity_tracker::LOGINS,
+            user.id,
+        )
+        .await;
     }
     // `UserMailer.welcome(self).deliver_later(wait: 1.hour)`, when the
     // instance sends welcome mail at all.
@@ -1714,7 +1738,7 @@ pub async fn send_welcome(state: &crate::state::AppState, user_id: i64) -> Resul
         return Ok(());
     }
     // `AccountSuggestions.new(account).get(5)`.
-    let suggested: Vec<i64> = crate::suggestions::get(state, user.account_id, 5, 0)
+    let suggested: Vec<i64> = crate::accounts::suggestions::get(state, user.account_id, 5, 0)
         .await
         .unwrap_or_default()
         .into_iter()
@@ -1966,7 +1990,7 @@ pub async fn clean_unconfirmed(db: &PgPool) -> Result<u64> {
         r#"SELECT id, account_id FROM users
            WHERE confirmed_at IS NULL
              AND confirmation_sent_at <= now() - make_interval(days => $1)"#,
-        crate::email_subscriptions::UNCONFIRMED_MAX_AGE_DAYS as i32,
+        crate::email::subscriptions::UNCONFIRMED_MAX_AGE_DAYS as i32,
     )
     .fetch_all(&mut *tx)
     .await?;
@@ -2034,11 +2058,11 @@ pub async fn notify_staff_about_pending_account(state: &crate::state::AppState, 
             ) {
                 continue;
             }
-            crate::admin_digest::alert(
+            crate::email::admin_digest::alert(
                 state,
                 staff_id,
                 &recipient.email,
-                crate::admin_digest::Alert::PendingAccount {
+                crate::email::admin_digest::Alert::PendingAccount {
                     account_id,
                     username: account.username.clone(),
                     invite_request: account.invite_request.clone(),
@@ -2139,11 +2163,13 @@ pub async fn notify_staff_about_postponed_accounts(state: &crate::state::AppStat
 
 /// Devise's `send_password_change_notification`: `UserMailer#password_change`.
 pub async fn notify_password_change(state: &crate::state::AppState, user_id: i64) {
-    if let Ok(Some(user)) = crate::two_factor::load(&state.db, user_id).await {
-        crate::two_factor::notify(
+    if let Ok(Some(user)) = crate::auth::two_factor::load(&state.db, user_id).await {
+        crate::auth::two_factor::notify(
             state,
             &user,
-            crate::two_factor::NoticeKind::Security(crate::two_factor::OwnedNotice::PasswordChange),
+            crate::auth::two_factor::NoticeKind::Security(
+                crate::auth::two_factor::OwnedNotice::PasswordChange,
+            ),
         );
     }
 }

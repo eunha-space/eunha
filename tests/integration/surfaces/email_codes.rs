@@ -1,5 +1,5 @@
 //! The six-digit codes mailed beside each link that proves an address
-//! (`eunha::email_codes`, the `email-verification-codes` divergence): typed
+//! (`eunha::email::codes`, the `email-verification-codes` divergence): typed
 //! in, they do what the link does, and wrong ones are held back.
 
 use reqwest::StatusCode;
@@ -259,7 +259,7 @@ async fn test_wrong_codes_are_held_back() {
     let ctx = TestContext::new("email-codes-limits").await;
     let code = code_in(&change_address(&ctx, "alice.new@example.com").await);
     let wrong = not(&code);
-    for _ in 0..eunha::email_codes::MAX_FAILURES {
+    for _ in 0..eunha::email::codes::MAX_FAILURES {
         html_post(
             &ctx,
             "/auth/confirmation/code",
@@ -280,7 +280,7 @@ async fn test_wrong_codes_are_held_back() {
     let code = code_in(&change_address(&ctx, "alice.new@example.com").await);
     let user_id = user_id_for(&ctx.db, ctx.alice_id.parse().unwrap()).await;
     sqlx::query("UPDATE eunha.email_codes SET window_failures = $1 WHERE subject_id = $2")
-        .bind(eunha::email_codes::MAX_WINDOW_FAILURES)
+        .bind(eunha::email::codes::MAX_WINDOW_FAILURES)
         .bind(user_id)
         .execute(&ctx.db)
         .await

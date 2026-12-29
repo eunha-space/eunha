@@ -286,10 +286,10 @@ pub(crate) async fn handle_undo(
             }
             match boost_id {
                 Some(boost_id) => {
-                    crate::remove_status::call(
+                    crate::statuses::remove::call(
                         state,
                         boost_id,
-                        crate::remove_status::Options::default(),
+                        crate::statuses::remove::Options::default(),
                     )
                     .await?;
                 }
@@ -318,18 +318,18 @@ pub(crate) async fn handle_undo(
         }
         Some("Like") => {
             // `undo_like`: the sender's favourite of a local post, or of a
-            // direct message (`crate::reactions::accepts`).
+            // direct message (`crate::statuses::reactions::accepts`).
             let Some(status_id) = (match target_uri {
                 Some(uri) => crate::federation::inbox::kept_status(state, uri).await?,
                 None => None,
             }) else {
                 return Ok(());
             };
-            if !crate::reactions::accepts(state, status_id, actor_uri).await? {
+            if !crate::statuses::reactions::accepts(state, status_id, actor_uri).await? {
                 return Ok(());
             }
             if let Some(uri) = object_uri {
-                if crate::reactions::replaced(state, account_id, status_id, uri).await? {
+                if crate::statuses::reactions::replaced(state, account_id, status_id, uri).await? {
                     delete_later(state, actor_uri, uri).await;
                     return Ok(());
                 }
@@ -341,12 +341,12 @@ pub(crate) async fn handle_undo(
             }
         }
         Some("EmojiReact") => {
-            // The sender's reaction taken back (`crate::reactions`), and the
+            // The sender's reaction taken back (`crate::statuses::reactions`), and the
             // favourite with it when the reaction is what made it.
             let Some(uri) = object_uri else {
                 return Ok(());
             };
-            match crate::reactions::undo(state, account_id, uri).await? {
+            match crate::statuses::reactions::undo(state, account_id, uri).await? {
                 Some((status_id, true)) => {
                     unfavourite(state, account_id, status_id).await?;
                 }
@@ -384,10 +384,10 @@ pub(crate) async fn handle_undo(
             .fetch_optional(&state.db)
             .await?;
             if let Some(boost_id) = boost_id {
-                crate::remove_status::call(
+                crate::statuses::remove::call(
                     state,
                     boost_id,
-                    crate::remove_status::Options::default(),
+                    crate::statuses::remove::Options::default(),
                 )
                 .await?;
                 return Ok(());
@@ -459,7 +459,9 @@ async fn unfollow(state: &AppState, account_id: i64, target_id: i64) -> AppResul
         .await?;
         // `AccountStat`'s `update_index('accounts', :account)`.
         crate::search::elasticsearch::indexing::accounts(state, &[account_id, target_id]).await;
-        if let Err(e) = crate::counters::on_follow_removed(state, account_id, target_id).await {
+        if let Err(e) =
+            crate::accounts::counters::on_follow_removed(state, account_id, target_id).await
+        {
             tracing::error!(error = %e, "failed to uncount a federated unfollow");
         }
         return Ok(true);
@@ -498,7 +500,7 @@ async fn unfavourite(state: &AppState, account_id: i64, status_id: i64) -> AppRe
     else {
         return Ok(false);
     };
-    crate::remove_status::destroy_notification_of(&state.db, "Favourite", favourite_id).await?;
+    crate::statuses::remove::destroy_notification_of(&state.db, "Favourite", favourite_id).await?;
     crate::search::elasticsearch::indexing::status_interaction(state, status_id).await;
     sqlx::query!(
         r#"UPDATE status_stats SET favourites_count = (SELECT COUNT(*) FROM favourites WHERE status_id = $1), untrusted_favourites_count = CASE WHEN untrusted_favourites_count IS NULL THEN NULL ELSE LEAST(GREATEST(untrusted_favourites_count + (SELECT COUNT(*) FROM favourites WHERE status_id = $1) - favourites_count, 0), 100000000) END, updated_at = now() WHERE status_id = $1"#,
@@ -564,7 +566,9 @@ async fn revoke_follow_request(state: &AppState, target_id: i64, uri: &str) -> A
     .await?;
     tx.commit().await?;
     crate::search::elasticsearch::indexing::accounts(state, &[follow.account_id, target_id]).await;
-    if let Err(e) = crate::counters::on_follow_removed(state, follow.account_id, target_id).await {
+    if let Err(e) =
+        crate::accounts::counters::on_follow_removed(state, follow.account_id, target_id).await
+    {
         tracing::error!(error = %e, "failed to uncount a revoked follow");
     }
     Ok(())
@@ -589,7 +593,7 @@ pub(crate) async fn handle_accept_reject(
     // `return accept_follow_for_relay if relay_follow?`, and the same for a
     // Reject: the answer to a relay's Follow, found by the Follow's id.
     if let Some(uri) = object_uri {
-        if crate::relays::answered(state, uri, accept)
+        if crate::federation::relays::answered(state, uri, accept)
             .await
             .map_err(crate::error::AppError::Internal)?
         {

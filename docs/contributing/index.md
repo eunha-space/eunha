@@ -49,6 +49,24 @@ today, and it says which is which.
 [ojak]: https://github.com/eunha-space/ojak
 
 
+Where code goes
+---------------
+
+*src/api/* holds request handlers: they read a request, call what does the work
+and answer. The work itself lives outside it, by subject, because jobs, other
+servers' activities, moderators and `tootctl` do the same things:
+
+ -  *src/entities/*: what the API answers with, and how rows become it.
+ -  *src/statuses/*, *src/accounts/*, *src/collections.rs*, *src/push/*: what
+    happens to posts, accounts, collections and notifications.
+ -  *src/federation/*: what is sent to other servers and what arrives from them.
+ -  *src/db/lookup.rs*: reading an account or a post by its id.
+ -  *src/jobs/*: the queue, its workers and the timed tasks.
+
+Nothing outside *src/api/* and *src/web/* may name `api::mastodon`, which
+`cargo test` checks. What two callers need moves out of the handler.
+
+
 Request parameters
 ------------------
 

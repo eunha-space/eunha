@@ -11,6 +11,8 @@
 //!
 //! Mastodon: app/models/setting.rb, config/settings.yml
 
+pub mod import;
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -176,7 +178,7 @@ pub async fn changed(state: &AppState) {
     state
         .streaming
         .publish(
-            crate::background::WAKE_CHANNEL,
+            crate::jobs::background::WAKE_CHANNEL,
             serde_json::json!({"settings": true, "from": state.queues.sender()}),
         )
         .await;

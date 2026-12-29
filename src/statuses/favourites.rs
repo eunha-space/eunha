@@ -17,12 +17,12 @@ pub fn like_id(actor_url: &str, favourite_id: i64) -> String {
 
 /// `FavouriteService#call`: `account_id`'s favourite of the post `id`, which
 /// the caller has checked they may see, with an emoji when it is a reaction
-/// (`crate::reactions`). A favourite already there is left, reaction and all.
+/// (`crate::statuses::reactions`). A favourite already there is left, reaction and all.
 pub async fn favourite(
     state: &AppState,
     account_id: i64,
     id: i64,
-    reaction: Option<&crate::reactions::Reaction>,
+    reaction: Option<&crate::statuses::reactions::Reaction>,
 ) -> AppResult<()> {
     let state = state.clone();
     let favourite_id = sqlx::query_scalar!(
@@ -33,12 +33,16 @@ pub async fn favourite(
     .await?;
     let favourited = favourite_id.is_some();
     if let (Some(favourite_id), Some(reaction)) = (favourite_id, reaction) {
-        crate::reactions::attach(&state, favourite_id, reaction, None, false).await?;
+        crate::statuses::reactions::attach(&state, favourite_id, reaction, None, false).await?;
     }
     if favourited {
         crate::fasp::events::favourite_created(&state, id).await;
         // `FavouriteService#increment_statistics`, for a new favourite.
-        crate::activity_tracker::increment(&state, crate::activity_tracker::INTERACTIONS).await;
+        crate::monitoring::activity_tracker::increment(
+            &state,
+            crate::monitoring::activity_tracker::INTERACTIONS,
+        )
+        .await;
     }
     // `Favourite`'s `update_index('statuses', :status)`.
     crate::search::elasticsearch::indexing::status_interaction(&state, id).await;
@@ -69,9 +73,12 @@ pub async fn favourite(
     // `FavouriteService#create_notification`: a new favourite of a remote
     // account's post is a `Like` to that account's own inbox, if it speaks
     // ActivityPub (`status.account.activitypub?`). One of a direct message
-    // goes to everyone it is between (`crate::reactions::inboxes`).
+    // goes to everyone it is between (`crate::statuses::reactions::inboxes`).
     let inboxes = match favourite_id {
-        Some(_) => crate::reactions::inboxes(&state, &status, &account, account_id, false).await?,
+        Some(_) => {
+            crate::statuses::reactions::inboxes(&state, &status, &account, account_id, false)
+                .await?
+        }
         None => Vec::new(),
     };
     if let Some(favourite_id) = favourite_id.filter(|_| !inboxes.is_empty()) {
@@ -83,13 +90,13 @@ pub async fn favourite(
             let actor_url = crate::federation::tag::account_uri_of(&domain, &from_account);
             // `ActivityPub::LikeSerializer#id`.
             let like_id = like_id(&actor_url, favourite_id);
-            let status_uri = crate::quotes::status_uri(&state, id)
+            let status_uri = crate::statuses::quotes::status_uri(&state, id)
                 .await?
                 .unwrap_or_default();
             let like = match reaction {
                 Some(reaction) => {
                     let (content, tag) =
-                        crate::reactions::activity_fields(&state, reaction).await?;
+                        crate::statuses::reactions::activity_fields(&state, reaction).await?;
                     crate::federation::activity::reaction_like(
                         &like_id,
                         &actor_url,
@@ -127,12 +134,13 @@ pub async fn unfavourite(state: &AppState, account_id: i64, id: i64) -> AppResul
     .await?;
     if let Some(favourite_id) = unfavourited {
         // `Favourite`'s `has_one :notification, dependent: :destroy`.
-        crate::remove_status::destroy_notification_of(&state.db, "Favourite", favourite_id).await?;
-        crate::statuses_cleanup::invalidate_cleanup_info(
+        crate::statuses::remove::destroy_notification_of(&state.db, "Favourite", favourite_id)
+            .await?;
+        crate::statuses::cleanup::invalidate_cleanup_info(
             &state,
             account_id,
             id,
-            crate::statuses_cleanup::Undone::Unfav,
+            crate::statuses::cleanup::Undone::Unfav,
         )
         .await;
     }
@@ -156,7 +164,9 @@ pub async fn unfavourite(state: &AppState, account_id: i64, id: i64) -> AppResul
     // ActivityPub, or to everyone a direct message is between, as its `Like`
     // was.
     let inboxes = match unfavourited {
-        Some(_) => crate::reactions::inboxes(&state, &s, &account, account_id, true).await?,
+        Some(_) => {
+            crate::statuses::reactions::inboxes(&state, &s, &account, account_id, true).await?
+        }
         None => Vec::new(),
     };
     if let Some(favourite_id) = unfavourited.filter(|_| !inboxes.is_empty()) {
@@ -180,7 +190,7 @@ pub async fn unfavourite(state: &AppState, account_id: i64, id: i64) -> AppResul
                 );
                 // `ActivityPub::UndoLikeSerializer#id`, and its `Like`'s.
                 let like_id = like_id(&actor_url, favourite_id);
-                let status_uri = crate::quotes::status_uri(&state, id)
+                let status_uri = crate::statuses::quotes::status_uri(&state, id)
                     .await?
                     .unwrap_or_default();
                 let undo_id = format!("{like_id}/undo");

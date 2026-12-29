@@ -300,7 +300,7 @@ async fn libre_translate_translates_every_text_and_caches() {
     assert_eq!(again, body);
     assert_eq!(fake.translate_calls.load(Ordering::SeqCst), 1);
     age(29).await.unwrap();
-    assert_eq!(eunha::translation::vacuum(&ctx.db).await.unwrap(), 0);
+    assert_eq!(eunha::i18n::translation::vacuum(&ctx.db).await.unwrap(), 0);
     translate(&ctx, id, "de").await;
     let read: bool = sqlx::query_scalar(
         "SELECT last_read_at > now() - interval '1 hour' FROM eunha.translations",
@@ -310,7 +310,7 @@ async fn libre_translate_translates_every_text_and_caches() {
     .unwrap();
     assert!(read);
     age(31).await.unwrap();
-    assert_eq!(eunha::translation::vacuum(&ctx.db).await.unwrap(), 1);
+    assert_eq!(eunha::i18n::translation::vacuum(&ctx.db).await.unwrap(), 1);
     let anew: Value = translate(&ctx, id, "de").await.json().await.unwrap();
     assert_eq!(anew, body);
     assert_eq!(fake.translate_calls.load(Ordering::SeqCst), 2);

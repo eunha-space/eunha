@@ -394,7 +394,7 @@ async fn run_subscriber(
             Err(error) => {
                 tracing::warn!(%error, "could not open the streaming connection to Redis");
                 drop(bus);
-                crate::background::rest(&stop, Duration::from_secs(1)).await;
+                crate::jobs::background::rest(&stop, Duration::from_secs(1)).await;
                 continue;
             }
         };
@@ -415,7 +415,7 @@ async fn run_subscriber(
         }
         if failed {
             drop(bus);
-            crate::background::rest(&stop, Duration::from_secs(1)).await;
+            crate::jobs::background::rest(&stop, Duration::from_secs(1)).await;
             continue;
         }
         for ack in waiting.drain(..) {
@@ -480,7 +480,7 @@ async fn run_subscriber(
                 }
             }
         }
-        crate::background::rest(&stop, Duration::from_secs(1)).await;
+        crate::jobs::background::rest(&stop, Duration::from_secs(1)).await;
     }
 }
 

@@ -54,9 +54,9 @@ async fn limited_federation_requires_an_authenticated_user() {
     );
 
     // The instance itself stays open, and says the mode it is in.
-    eunha::activity_tracker::record(
+    eunha::monitoring::activity_tracker::record(
         &ctx.state,
-        eunha::activity_tracker::LOGINS,
+        eunha::monitoring::activity_tracker::LOGINS,
         ctx.alice_id.parse().unwrap(),
     )
     .await;

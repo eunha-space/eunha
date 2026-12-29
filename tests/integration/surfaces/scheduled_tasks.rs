@@ -1,4 +1,4 @@
-//! The timed tasks' schedule (src/scheduled_tasks.rs): one run per slot across
+//! The timed tasks' schedule (src/jobs/scheduled_tasks.rs): one run per slot across
 //! the processes serving an instance, none at once, and a missed run made up
 //! after a restart. Each test's two "processes" are two connection pools on
 //! the instance's database, the server's and the test's own, which share
@@ -8,7 +8,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use chrono::{TimeZone, Utc};
-use eunha::scheduled_tasks::{self as tasks, Outcome, Slot};
+use eunha::jobs::{
+    scheduled_tasks as tasks,
+    scheduled_tasks::{Outcome, Slot},
+};
 
 use crate::helpers::TestContext;
 

@@ -224,7 +224,7 @@ pub fn like(id: &str, actor_uri: &str, object: &str) -> anyhow::Result<Value> {
     }))
 }
 
-/// A `Like` that is an emoji reaction (`crate::reactions`): the emoji as its
+/// A `Like` that is an emoji reaction (`crate::statuses::reactions`): the emoji as its
 /// `content` and as Misskey's `_misskey_reaction`, and a custom emoji's
 /// `Emoji` tag, as Misskey writes its own reactions.
 pub fn reaction_like(

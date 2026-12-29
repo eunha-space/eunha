@@ -1,5 +1,5 @@
 //! Emoji reactions to posts over Pleroma's API, which the clients that show
-//! reactions already speak (`crate::reactions`):
+//! reactions already speak (`crate::statuses::reactions`):
 //!
 //!  -  `GET /api/v1/pleroma/statuses/:id/reactions`, and `…/:emoji` for one
 //!     reaction: each reaction with who reacted;
@@ -18,10 +18,10 @@ use crate::{
     },
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
-    reactions::EmojiReaction,
     state::AppState,
     statuses::{
         favourites::{favourite, unfavourite},
+        reactions::EmojiReaction,
         visibility::{check_status_visible, fetch_status_with_account},
     },
 };
@@ -72,7 +72,7 @@ async fn show(
 ) -> AppResult<Json<Vec<EmojiReaction>>> {
     let viewer = auth.map(|Extension(a)| a.account_id);
     visible(&state, id, viewer).await?;
-    let name = crate::reactions::shown_name(emoji.trim_matches(':'));
+    let name = crate::statuses::reactions::shown_name(emoji.trim_matches(':'));
     Ok(Json(
         reactions(&state, id, viewer)
             .await?
@@ -97,10 +97,10 @@ async fn react(
     };
     auth.require_scope("write:favourites")?;
     visible(&state, id, Some(auth.account_id)).await?;
-    let Some(reaction) = crate::reactions::local(&state, &emoji).await? else {
+    let Some(reaction) = crate::statuses::reactions::local(&state, &emoji).await? else {
         return Err(AppError::Unprocessable("Unrecognized emoji".into()));
     };
-    match crate::reactions::of(&state, auth.account_id, id).await? {
+    match crate::statuses::reactions::of(&state, auth.account_id, id).await? {
         Some((_, Some(current))) if current == reaction => {}
         Some(_) => {
             unfavourite(&state, auth.account_id, id).await?;
@@ -117,7 +117,7 @@ async fn react(
 /// DELETE /api/v1/pleroma/statuses/:id/reactions/:emoji
 ///
 /// The emoji is the one shown, so the red heart takes back any that is
-/// counted as one (`crate::reactions::shown_name`).
+/// counted as one (`crate::statuses::reactions::shown_name`).
 async fn unreact(
     state: AppState,
     Path((id, emoji)): Path<(i64, String)>,
@@ -128,9 +128,11 @@ async fn unreact(
     };
     auth.require_scope("write:favourites")?;
     visible(&state, id, Some(auth.account_id)).await?;
-    let name = crate::reactions::shown_name(emoji.trim_matches(':'));
-    if let Some((_, Some(current))) = crate::reactions::of(&state, auth.account_id, id).await? {
-        if crate::reactions::shown_name(&current.name) == name {
+    let name = crate::statuses::reactions::shown_name(emoji.trim_matches(':'));
+    if let Some((_, Some(current))) =
+        crate::statuses::reactions::of(&state, auth.account_id, id).await?
+    {
+        if crate::statuses::reactions::shown_name(&current.name) == name {
             unfavourite(&state, auth.account_id, id).await?;
         }
     }

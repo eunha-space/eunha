@@ -3,7 +3,7 @@
 //! A promoted hashtag trends whatever its score, ahead of the others
 //! (`crate::trends`). A promoted account is one `bootstrap_timeline_accounts`
 //! names, which is suggested to everyone who may follow it, ahead of the other
-//! suggestions (`crate::suggestions`). Both ask for `manage_taxonomies`, which
+//! suggestions (`crate::accounts::suggestions`). Both ask for `manage_taxonomies`, which
 //! already decides what may trend and who is kept out of recommendations.
 //!
 //! Mastodon: none
@@ -12,11 +12,12 @@ use axum::{extract::Path, routing::get, Extension, Json, Router};
 use serde::Serialize;
 
 use crate::{
+    accounts::suggestions,
     api::mastodon::{admin, tags::set_or_create_tag},
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     state::AppState,
-    suggestions, trends,
+    trends,
 };
 
 pub fn routes() -> Router {

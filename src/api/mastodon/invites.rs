@@ -333,7 +333,7 @@ pub fn invite_url(domain: &str, code: &str) -> String {
 /// `Invite#valid_for_use?`'s `user&.functional?`.
 async fn inviter_functional(state: &AppState, account_id: i64) -> AppResult<bool> {
     Ok(
-        crate::user_standing::UserStanding::of_account(&state.db, account_id)
+        crate::auth::user_standing::UserStanding::of_account(&state.db, account_id)
             .await?
             .is_some_and(|standing| standing.functional()),
     )

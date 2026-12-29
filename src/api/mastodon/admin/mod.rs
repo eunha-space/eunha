@@ -245,7 +245,7 @@ async fn ffmpeg_version() -> Option<String> {
 /// when search is on and answers.
 pub(super) async fn space_usage(
     state: &AppState,
-    locale: crate::locale::Locale,
+    locale: crate::i18n::locale::Locale,
 ) -> AppResult<Vec<serde_json::Value>> {
     let human = metrics::number_to_human_size;
     let size = |key: &str, human_key: &str, value: i64| {
@@ -375,7 +375,7 @@ pub async fn list_admin_tags(
     Query(params): Query<AdminTagsParams>,
 ) -> AppResult<Json<Vec<AdminTag>>> {
     require_permission(&state, auth.account_id, perm::MANAGE_TAXONOMIES).await?;
-    let policy = crate::generic_hashtags::Policy::load(&state).await;
+    let policy = crate::tags::generic::Policy::load(&state).await;
     let domain = &instance.web_domain();
     let limit = params.pagination.limit_clamped(100, 100);
     let max_id = params
@@ -444,7 +444,7 @@ pub async fn get_admin_tag(
     Path(id): Path<i64>,
 ) -> AppResult<Json<AdminTag>> {
     require_permission(&state, auth.account_id, perm::MANAGE_TAXONOMIES).await?;
-    let policy = crate::generic_hashtags::Policy::load(&state).await;
+    let policy = crate::tags::generic::Policy::load(&state).await;
     let domain = &instance.web_domain();
     let r = sqlx::query!(
         r#"SELECT id, name, trendable, usable, listable, reviewed_at,
@@ -483,7 +483,7 @@ pub async fn update_admin_tag(
     crate::extractors::Params(form): crate::extractors::Params<UpdateAdminTagForm>,
 ) -> AppResult<Json<AdminTag>> {
     require_permission(&state, auth.account_id, perm::MANAGE_TAXONOMIES).await?;
-    let policy = crate::generic_hashtags::Policy::load(&state).await;
+    let policy = crate::tags::generic::Policy::load(&state).await;
     let domain = &instance.web_domain();
     let r = sqlx::query!(
         r#"UPDATE tags SET

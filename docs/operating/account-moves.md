@@ -5,7 +5,7 @@ A member who leaves for another account, here or on another server, takes
 their followers with them the way Mastodon does it. Eunha runs upstream's models
 and workers for this; what differs is that it serves them over REST rather than
 as settings pages (the `account-moves-rest-api` divergence). The code is in
-*src/moves.rs*.
+*src/accounts/moves.rs*.
 
 
 Aliases

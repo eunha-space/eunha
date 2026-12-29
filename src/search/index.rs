@@ -10,7 +10,7 @@
 //!     others, so it is a tenth of the size, and asks nothing of the locale.
 //!
 //! They are eunha's own, on Mastodon's table, and named so that the schema
-//! check ([`crate::schema_check`]) knows them. They are no migration: the
+//! check ([`crate::mastodon::schema_check`]) knows them. They are no migration: the
 //! first needs the `pg_trgm` extension, which a server may lack or not let the
 //! instance's role create, and an instance with Elasticsearch has no use for
 //! either.

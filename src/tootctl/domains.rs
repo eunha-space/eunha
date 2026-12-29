@@ -251,10 +251,10 @@ pub async fn purge(
         options.verbose,
         |id| async move {
             if !dry_run {
-                crate::delete_account::call(
+                crate::accounts::deletion::call(
                     state,
                     id,
-                    crate::delete_account::Options {
+                    crate::accounts::deletion::Options {
                         reserve_username: false,
                         skip_side_effects: true,
                         ..Default::default()
@@ -300,7 +300,7 @@ pub async fn purge(
             .fetch_all(&state.db)
             .await?;
         super::emoji::delete_ids(state, &ids).await?;
-        crate::background::refresh_instances(state).await?;
+        crate::jobs::background::refresh_instances(state).await?;
     }
     console.say(&format!("Removed {emoji_count} custom emojis{suffix}"));
     Ok(())

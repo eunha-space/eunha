@@ -364,11 +364,11 @@ async fn test_instances_view_is_refreshed() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    eunha::background::refresh_instances(&ctx.state)
+    eunha::jobs::background::refresh_instances(&ctx.state)
         .await
         .unwrap();
     // A second refresh runs concurrently against the populated view.
-    eunha::background::refresh_instances(&ctx.state)
+    eunha::jobs::background::refresh_instances(&ctx.state)
         .await
         .unwrap();
     let domains: Vec<String> = sqlx::query_scalar("SELECT domain FROM instances")

@@ -35,7 +35,7 @@ use openidconnect::{
 use serde::{Deserialize, Serialize};
 
 use super::{client_addr, set_cookie, stored_location, ClientIpExt};
-use crate::{locale::Locale, state::AppState, templates};
+use crate::{i18n::locale::Locale, state::AppState, templates};
 
 /// OmniAuth's name for the strategy: `identities.provider` and
 /// `login_activities.provider`.
@@ -499,14 +499,20 @@ pub async fn callback(
     } else {
         pending.return_to.unwrap_or_else(|| "/".to_owned())
     };
-    let session_id =
-        match crate::sessions::activate(&state.db, user_id, ip, user_agent.as_deref()).await {
-            Ok(id) => id,
-            Err(error) => {
-                tracing::error!(%error, "could not activate a session");
-                return fail(Failure::Server).await;
-            }
-        };
+    let session_id = match crate::auth::sessions::activate(
+        &state.db,
+        user_id,
+        ip,
+        user_agent.as_deref(),
+    )
+    .await
+    {
+        Ok(id) => id,
+        Err(error) => {
+            tracing::error!(%error, "could not activate a session");
+            return fail(Failure::Server).await;
+        }
+    };
     let mut response = (StatusCode::FOUND, [(header::LOCATION, target)]).into_response();
     let h = response.headers_mut();
     if let Ok(value) = set_cookie(&session_id).parse() {
@@ -783,7 +789,7 @@ async fn release_deleted(
     .bind(username)
     .fetch_all(&mut *tx)
     .await?;
-    crate::delete_account::free_usernames(&mut tx, state.instance.web_domain(), &named).await?;
+    crate::accounts::deletion::free_usernames(&mut tx, state.instance.web_domain(), &named).await?;
     if let Some(email) = verified_email {
         let released: Vec<i64> = sqlx::query_scalar(
             "UPDATE users u

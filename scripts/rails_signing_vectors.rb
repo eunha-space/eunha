@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Prints the test vectors in src/secret_key_base.rs: what a Mastodon 4.7.1
+# Prints the test vectors in src/crypto/secret_key_base.rs: what a Mastodon 4.7.1
 # (Rails 8.1, globalid 1.4, Devise 5.0) configured with a given
 # SECRET_KEY_BASE signs and stores.
 #

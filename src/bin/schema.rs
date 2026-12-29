@@ -16,7 +16,10 @@ use std::collections::BTreeSet;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use eunha::{counterparts, schema_check, upstream, version};
+use eunha::{
+    mastodon::{counterparts, schema_check, upstream},
+    version,
+};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -239,7 +242,7 @@ async fn plan(to: Option<String>, sql: bool) -> Result<()> {
         );
         println!("scripts/build_mastodon_schema.sh, which records the new reference.");
 
-        let divergences = eunha::divergence::all();
+        let divergences = eunha::mastodon::divergence::all();
         if !divergences.is_empty() {
             println!(
                 "\nThen re-examine {} deliberate divergence(s) against {target}. For each:\n\

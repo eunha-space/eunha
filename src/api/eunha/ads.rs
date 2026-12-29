@@ -4,7 +4,7 @@
 //! put them, or the right sidebar's; the client reports back what was shown,
 //! clicked, hidden and reported, each as one more on the ad's total for the
 //! day. Administrators with `manage_settings` write the ads and their
-//! settings, and work members' reports of them (`crate::ad_reports`), under
+//! settings, and work members' reports of them (`crate::ads::reports`), under
 //! `/api/eunha/v1/admin/ads`.
 //!
 //! Mastodon: none
@@ -20,8 +20,11 @@ use serde::{Deserialize, Serialize};
 use serde_yaml::Value as Yaml;
 
 use crate::{
-    ad_reports::{self, Reopened},
-    ads::{self, Ad, Event, Fields, Place, Reader, Totals},
+    ads::{
+        self,
+        reports::{self, Reopened},
+        Ad, Event, Fields, Place, Reader, Totals,
+    },
     api::mastodon::admin,
     error::{AppError, AppResult},
     extractors::{rails, Params},
@@ -187,7 +190,7 @@ async fn unhide(
 
 #[derive(Debug, Deserialize)]
 pub struct ReportForm {
-    /// One of [`ad_reports::CATEGORIES`], or `other` when it is left out.
+    /// One of [`reports::CATEGORIES`], or `other` when it is left out.
     #[serde(default, deserialize_with = "rails::opt_string")]
     category: Option<String>,
     #[serde(default, deserialize_with = "rails::opt_string")]
@@ -209,20 +212,20 @@ async fn report(
     let comment = form.comment.unwrap_or_default();
     let comment = comment.trim();
     let mut errors = vec![];
-    if !ad_reports::CATEGORIES.contains(&category) {
+    if !reports::CATEGORIES.contains(&category) {
         errors.push(("category", "is not included in the list".into()));
     }
-    if comment.chars().count() > ad_reports::COMMENT_LIMIT {
+    if comment.chars().count() > reports::COMMENT_LIMIT {
         errors.push((
             "comment",
             format!(
                 "is too long (maximum is {} characters)",
-                ad_reports::COMMENT_LIMIT
+                reports::COMMENT_LIMIT
             ),
         ));
     }
     invalid(errors)?;
-    ad_reports::file(&state, auth.account_id, &ad, category, comment).await?;
+    reports::file(&state, auth.account_id, &ad, category, comment).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -655,11 +658,11 @@ async fn admin_reports(
     state: AppState,
     auth: Option<Extension<AuthenticatedUser>>,
     Query(query): Query<ReportsQuery>,
-) -> AppResult<Json<Vec<ad_reports::Entity>>> {
+) -> AppResult<Json<Vec<reports::Entity>>> {
     require_admin(&state, auth, "admin:read").await?;
     let resolved = query.resolved.unwrap_or(false);
     Ok(Json(
-        ad_reports::list(&state, resolved, query.ad_id, query.max_id).await?,
+        reports::list(&state, resolved, query.ad_id, query.max_id).await?,
     ))
 }
 
@@ -670,7 +673,7 @@ async fn admin_resolve_report(
     auth: Option<Extension<AuthenticatedUser>>,
 ) -> AppResult<StatusCode> {
     let auth = require_admin(&state, auth, "admin:write").await?;
-    if ad_reports::resolve(&state, id, auth.account_id).await? {
+    if reports::resolve(&state, id, auth.account_id).await? {
         Ok(StatusCode::NO_CONTENT)
     } else {
         Err(AppError::NotFound)
@@ -684,7 +687,7 @@ async fn admin_reopen_report(
     auth: Option<Extension<AuthenticatedUser>>,
 ) -> AppResult<StatusCode> {
     require_admin(&state, auth, "admin:write").await?;
-    match ad_reports::reopen(&state, id).await? {
+    match reports::reopen(&state, id).await? {
         Reopened::Done => Ok(StatusCode::NO_CONTENT),
         Reopened::Missing => Err(AppError::NotFound),
         Reopened::Superseded => Err(invalid_error(vec![(

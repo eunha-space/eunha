@@ -11,7 +11,7 @@ use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     state::AppState,
-    statuses::conversations::{
+    statuses::direct_conversations::{
         build_conversation_response, push_to_streaming, render_conversations, ConvRow,
     },
 };

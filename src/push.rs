@@ -17,8 +17,8 @@ use p256::{
 };
 
 use crate::db::lookup;
-use crate::mentioned_posts::About;
 use crate::state::AppState;
+use crate::statuses::mentioned_posts::About;
 
 // ── VAPID key generation ───────────────────────────────────────────────────
 
@@ -318,7 +318,7 @@ async fn render(
     let target = match notification.notification_type.as_str() {
         "status" | "update" | "quoted_update" | "reblog" | "favourite" | "mention" | "quote"
         | "poll" => {
-            crate::notification_mail::target_status(
+            crate::email::notifications::target_status(
                 state,
                 &notification.activity_type,
                 notification.activity_id,
@@ -360,9 +360,9 @@ fn push_title(locale: &str, notification_type: &str, name: &str) -> String {
     }
     let key = format!("notification_mailer.{notification_type}.subject");
     let lang = if locale == "ko" {
-        crate::locale::Locale::Ko
+        crate::i18n::locale::Locale::Ko
     } else {
-        crate::locale::Locale::En
+        crate::i18n::locale::Locale::En
     };
     match lang.t(&key) {
         "" => format!("Translation missing: {locale}.{key}"),
@@ -958,7 +958,7 @@ pub async fn notify_collection(
 }
 
 /// A `status` notification of `status_id`, which replies to or quotes a post
-/// that mentions the recipient ([`crate::mentioned_posts`]). Unlike the bell's,
+/// that mentions the recipient ([`crate::statuses::mentioned_posts`]). Unlike the bell's,
 /// it may be from a stranger, so the recipient's policy decides on it.
 pub async fn notify_about_mentioned_post(
     state: &AppState,
@@ -991,7 +991,7 @@ fn mentioned_post_push_title(locale: &str, about: About, name: &str) -> String {
     }
 }
 
-/// [`crate::mentioned_posts::about`] for a notification.
+/// [`crate::statuses::mentioned_posts::about`] for a notification.
 async fn about_mentioned_post(
     state: &AppState,
     notification: &Pushed,
@@ -999,10 +999,12 @@ async fn about_mentioned_post(
     if notification.notification_type != "status" {
         return Ok(None);
     }
-    Ok(
-        crate::mentioned_posts::about(&state.db, notification.account_id, notification.activity_id)
-            .await?,
+    Ok(crate::statuses::mentioned_posts::about(
+        &state.db,
+        notification.account_id,
+        notification.activity_id,
     )
+    .await?)
 }
 
 /// A collection notification's push title. Mastodon's
@@ -1399,14 +1401,14 @@ async fn notify(
         .flatten()
         .unwrap_or(false);
         if direct {
-            crate::statuses::conversations::add_status(state, recipient_id, sid).await;
+            crate::statuses::direct_conversations::add_status(state, recipient_id, sid).await;
         }
     }
 
     deliver(state, notification_id).await;
 
     // `send_email! if email_needed?`
-    crate::notification_mail::notification_delivered(
+    crate::email::notifications::notification_delivered(
         state,
         notification_id,
         recipient_id,

@@ -47,8 +47,8 @@ Thirty were found in the work leading here, and they clustered:
  -  **The ActivityPub ingest paths.** Eunha's own API maintained counters that
     its inbox handlers did not — six bugs of one shape, because Mastodon gets
     this from model callbacks that fire however a record came to exist.
-    `src/counters.rs` now owns those rules; keep new paths calling it rather
-    than writing their own.
+    `src/accounts/counters.rs` now owns those rules; keep new paths calling it
+    rather than writing their own.
  -  **Sub-resources of the second URI scheme.** A local actor is served under
     `/users/{username}` or `/ap/users/{id}`, and every sub-resource is the actor
     URI with a suffix. The numeric block mirrored `followers` and `following`

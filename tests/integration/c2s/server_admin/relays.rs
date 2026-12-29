@@ -129,13 +129,13 @@ async fn test_relays() {
     assert_eq!(list[0]["state"], "accepted");
     assert_eq!(list[0]["enabled"], true);
     // A bidirectional relay passes others' posts on.
-    assert!(eunha::relays::forwards_to_us(&ctx.state, actor).await);
+    assert!(eunha::federation::relays::forwards_to_us(&ctx.state, actor).await);
 
     let id = relay["id"].as_str().unwrap();
     let disabled =
         json_ok(post(format!("/api/v1/admin/relays/{id}/disable"), json!({})).await).await;
     assert_eq!(disabled["state"], "idle");
-    assert!(!eunha::relays::forwards_to_us(&ctx.state, actor).await);
+    assert!(!eunha::federation::relays::forwards_to_us(&ctx.state, actor).await);
     let undos = queued(&ctx, "Undo").await;
     assert_eq!(undos[0].0["object"]["id"], follow_id.as_str());
     let enabled = json_ok(post(format!("/api/v1/admin/relays/{id}/enable"), json!({})).await).await;
@@ -188,7 +188,7 @@ async fn test_opt_in_broadcast_relay() {
         .await
         .unwrap();
     // A broadcast relay passes nothing on to this server.
-    assert!(!eunha::relays::forwards_to_us(&ctx.state, actor).await);
+    assert!(!eunha::federation::relays::forwards_to_us(&ctx.state, actor).await);
 
     let alice = id(&ctx.alice_id);
     let inbox = "https://relay.invalid/relay/inbox".to_owned();
@@ -316,7 +316,7 @@ async fn test_relays_turned_off() {
     .fetch_one(&ctx.db)
     .await
     .unwrap();
-    assert!(eunha::relays::forwards_to_us(&ctx.state, actor).await);
+    assert!(eunha::federation::relays::forwards_to_us(&ctx.state, actor).await);
     let disabled =
         json_ok(post(format!("/api/v1/admin/relays/{id}/disable"), json!({})).await).await;
     assert_eq!(disabled["state"], "idle");

@@ -6,7 +6,7 @@
 //! Mastodon: app/models/concerns/account/avatar.rb
 //! Mastodon: app/models/concerns/account/header.rb
 
-use crate::email_subscriptions::ValidationErrors;
+use crate::email::subscriptions::ValidationErrors;
 use crate::media::picture::{Fit, Picture};
 use image::ImageFormat;
 

@@ -33,7 +33,7 @@ use crate::state::AppState;
 /// distributed.
 const REAL_TIME_WINDOW_HOURS: i64 = 6;
 
-use crate::home_feed::ACTIVE_DAYS;
+use crate::feed::home::ACTIVE_DAYS;
 
 /// What a status needs for the feed filters.
 struct Subject {
@@ -48,8 +48,8 @@ struct Subject {
     mentions: Vec<i64>,
     tag_names: Vec<String>,
     tag_ids: Vec<i64>,
-    /// Whom the status opens by mentioning (`crate::leading_mention`).
-    leading_mention: Option<crate::leading_mention::LeadingMention>,
+    /// Whom the status opens by mentioning (`crate::statuses::leading_mention`).
+    leading_mention: Option<crate::statuses::leading_mention::LeadingMention>,
     /// For a reply to its author's own post, the thread above it.
     self_thread: Option<crate::feed::SelfThread>,
 }
@@ -64,7 +64,7 @@ impl Subject {
     /// account is not known here.
     fn addressee(&self) -> Option<i64> {
         let st = &self.status;
-        crate::leading_mention::addressed_to(
+        crate::statuses::leading_mention::addressed_to(
             st.reply || st.in_reply_to_id.is_some(),
             st.in_reply_to_account_id,
             self.leading_mention,
@@ -127,9 +127,9 @@ async fn subject(state: &AppState, status_id: i64) -> anyhow::Result<Option<Subj
     )
     .fetch_all(&state.db)
     .await?;
-    let leading_mention = crate::leading_mention::leading_mentions(
+    let leading_mention = crate::statuses::leading_mention::leading_mentions(
         &state.db,
-        &[crate::leading_mention::Opening {
+        &[crate::statuses::leading_mention::Opening {
             id: status.id,
             account_id: status.account_id,
             reply: status.reply || status.in_reply_to_id.is_some(),
@@ -589,7 +589,7 @@ async fn try_distribute(
         }
         // `return if @status.reply? && @status.in_reply_to_account_id != @account.id`
         // A post opening with someone else's mention counts as a reply to
-        // them (`crate::leading_mention`).
+        // them (`crate::statuses::leading_mention`).
         let reply_to_other = s.addressed() && s.addressee() != Some(s.status.account_id);
         let mut media_channels = false;
         if !reply_to_other {
@@ -949,7 +949,7 @@ fn filter_from_tags(s: &Subject, receiver: i64, crutches: &Crutches) -> bool {
 /// homes and lists the status was pushed to, and, unless `skip_streaming`,
 /// to the accounts it mentions and the public and hashtag streams. Each boost
 /// of it is removed by a `RemoveStatusService` of its own
-/// ([`crate::remove_status`]). Call it after the status was discarded and
+/// ([`crate::statuses::remove`]). Call it after the status was discarded and
 /// before the feeds let go of it.
 pub async fn remove(state: &AppState, status_id: i64, skip_streaming: bool) {
     if let Err(error) = try_remove(state, status_id, true, skip_streaming).await {

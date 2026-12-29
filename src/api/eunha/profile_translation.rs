@@ -20,10 +20,12 @@ use crate::{
     entities::accounts::render_account,
     error::{AppError, AppResult},
     extractors::Params,
-    language_detection,
+    i18n::{
+        language_detection,
+        translation::{self, Source},
+    },
     middleware::AuthenticatedUser,
     state::AppState,
-    translation::{self, Source},
 };
 
 pub fn routes() -> Router {
@@ -31,7 +33,7 @@ pub fn routes() -> Router {
 }
 
 /// The bio and every field, as they were where there was nothing to translate.
-/// A target is chosen, and the answer cached or refused, as for a post (`crate::translation`).
+/// A target is chosen, and the answer cached or refused, as for a post (`crate::i18n::translation`).
 pub async fn create(
     state: AppState,
     auth: Option<Extension<AuthenticatedUser>>,

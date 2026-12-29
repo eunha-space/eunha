@@ -1,6 +1,6 @@
 //! `Api::V1::Accounts::EmailSubscriptionsController`, and the pages a
 //! subscriber reaches from their email: `EmailSubscriptions::ConfirmationsController`
-//! and `UnsubscriptionsController`. See [`crate::email_subscriptions`].
+//! and `UnsubscriptionsController`. See [`crate::email::subscriptions`].
 //!
 //! Mastodon: app/controllers/api/v1/accounts/email_subscriptions_controller.rb
 //! Mastodon: app/controllers/email_subscriptions/confirmations_controller.rb
@@ -16,10 +16,10 @@ use serde::Deserialize;
 
 use crate::{
     db::{lookup, models::Account},
-    email_subscriptions as subs,
+    email::subscriptions as subs,
     error::{AppError, AppResult},
     extractors::Params,
-    locale::Locale,
+    i18n::locale::Locale,
     state::AppState,
 };
 
@@ -243,7 +243,7 @@ async fn code_page(state: &AppState, locale: Locale, id: i64, error: Option<&str
 }
 
 /// GET /email_subscriptions/confirmation/code: the code mailed beside the
-/// link ([`crate::email_codes`]), for a subscriber who has closed the page
+/// link ([`crate::email::codes`]), for a subscriber who has closed the page
 /// they subscribed on. The id says which subscription, not whether it exists.
 pub async fn code_form(
     state: AppState,
@@ -268,9 +268,9 @@ pub async fn code_post(
     };
     let locale = page_locale(&headers);
     let code = form.code.as_deref().unwrap_or("");
-    let outcome = match crate::email_codes::check(
+    let outcome = match crate::email::codes::check(
         &state,
-        crate::email_codes::Purpose::EmailSubscription,
+        crate::email::codes::Purpose::EmailSubscription,
         id,
         code,
     )
@@ -283,7 +283,7 @@ pub async fn code_post(
         }
     };
     let error = match outcome {
-        crate::email_codes::Outcome::Good { .. } => {
+        crate::email::codes::Outcome::Good { .. } => {
             return match subs::confirm_by_code(&state, id).await {
                 Ok(Some((account, token))) => {
                     signed_up(&state, &headers, id, &account, &token).await
@@ -295,8 +295,8 @@ pub async fn code_post(
                 }
             };
         }
-        crate::email_codes::Outcome::Locked => locale.t("code_locked"),
-        crate::email_codes::Outcome::Wrong => locale.t("code_wrong"),
+        crate::email::codes::Outcome::Locked => locale.t("code_locked"),
+        crate::email::codes::Outcome::Wrong => locale.t("code_wrong"),
     };
     code_page(&state, locale, id, Some(error)).await
 }
@@ -318,7 +318,7 @@ pub async fn unsubscribe_page(
     let Some(token) = q.token.filter(|t| !t.is_empty()) else {
         return not_found(&state).await;
     };
-    if let Some(user_id) = crate::notification_mail::user_from_token(&state, &token) {
+    if let Some(user_id) = crate::email::notifications::user_from_token(&state, &token) {
         return user_page(&state, &headers, &token, user_id, q.kind.as_deref(), false).await;
     }
     let account = match subs::subscription_account(&state, &token).await {
@@ -371,7 +371,7 @@ pub async fn unsubscribe(
     let Some(token) = token else {
         return not_found(&state).await;
     };
-    if let Some(user_id) = crate::notification_mail::user_from_token(&state, &token) {
+    if let Some(user_id) = crate::email::notifications::user_from_token(&state, &token) {
         return user_page(&state, &headers, &token, user_id, kind.as_deref(), true).await;
     }
     let account = match subs::unsubscribe(&state, &token).await {
@@ -429,7 +429,7 @@ async fn user_page(
     create: bool,
 ) -> Response {
     let Some(kind) = kind.and_then(|k| {
-        crate::notification_mail::UNSUBSCRIBABLE_TYPES
+        crate::email::notifications::UNSUBSCRIBABLE_TYPES
             .iter()
             .find(|t| **t == k)
     }) else {
@@ -484,7 +484,7 @@ async fn user_page(
         )
         .await;
     }
-    match crate::notification_mail::unsubscribe(state, user_id, kind).await {
+    match crate::email::notifications::unsubscribe(state, user_id, kind).await {
         Ok(true) => {}
         Ok(false) => return not_found(state).await,
         Err(error) => {

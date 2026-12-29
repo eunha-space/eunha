@@ -38,9 +38,9 @@ use crate::{
 #[must_use]
 pub fn too_many_requests(default_locale: &str) -> &'static str {
     let locale = if default_locale == "ko" {
-        crate::locale::Locale::Ko
+        crate::i18n::locale::Locale::Ko
     } else {
-        crate::locale::Locale::En
+        crate::i18n::locale::Locale::En
     };
     locale.t("errors.429")
 }
@@ -289,7 +289,7 @@ impl Facts {
     }
 
     /// A code mailed beside a verification link, typed in
-    /// (`crate::email_codes`).
+    /// (`crate::email::codes`).
     fn email_code(&self) -> bool {
         self.post()
             && (matches!(
@@ -466,7 +466,7 @@ static THROTTLES: [Throttle; 22] = [
         },
     },
     // eunha's own: the codes mailed beside verification links, typed in
-    // (`crate::email_codes`), which also caps the wrong ones per subject.
+    // (`crate::email::codes`), which also caps the wrong ones per subject.
     Throttle {
         name: "throttle_email_codes/ip",
         limit: 25,

@@ -72,7 +72,7 @@ pub async fn run(state: &AppState, command: Command) -> anyhow::Result<()> {
                         .await?
                         .ok_or_else(|| anyhow::anyhow!("No such account"))?;
                     if !dry_run {
-                        crate::home_feed::precompute(
+                        crate::feed::home::precompute(
                             state,
                             account_id,
                             skip_filled_timelines,
@@ -134,7 +134,7 @@ pub async fn build_all(
                                      WHERE r.account_id = a.id)
                      AND a.id > $2
                    ORDER BY a.id LIMIT $3"#,
-                crate::home_feed::ACTIVE_DAYS,
+                crate::feed::home::ACTIVE_DAYS,
                 after,
                 super::BATCH,
             )
@@ -143,7 +143,7 @@ pub async fn build_all(
         },
         |account_id| async move {
             if !dry_run {
-                crate::home_feed::precompute(
+                crate::feed::home::precompute(
                     state,
                     account_id,
                     skip_filled_timelines,
@@ -193,7 +193,7 @@ pub async fn vacuum_home(state: &AppState) -> anyhow::Result<u64> {
                WHERE confirmed_at IS NOT NULL
                  AND current_sign_in_at >= now() - make_interval(days => $1)
                  AND account_id = ANY($2)"#,
-            crate::home_feed::ACTIVE_DAYS,
+            crate::feed::home::ACTIVE_DAYS,
             &ids,
         )
         .fetch_all(&state.db)
@@ -216,7 +216,7 @@ pub async fn vacuum_lists(state: &AppState) -> anyhow::Result<u64> {
                WHERE u.confirmed_at IS NOT NULL
                  AND u.current_sign_in_at >= now() - make_interval(days => $1)
                  AND l.id = ANY($2)"#,
-            crate::home_feed::ACTIVE_DAYS,
+            crate::feed::home::ACTIVE_DAYS,
             &ids,
         )
         .fetch_all(&state.db)

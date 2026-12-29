@@ -722,7 +722,7 @@ async fn test_tenants_come_and_go_without_a_restart() {
         "the removed tenant is told to stop"
     );
     assert!(
-        began.elapsed() < eunha::background::STOP_GRACE,
+        began.elapsed() < eunha::jobs::background::STOP_GRACE,
         "its background tasks stopped by themselves, not when the grace period ran out ({:?})",
         began.elapsed()
     );
@@ -794,7 +794,10 @@ async fn test_tenants_come_and_go_without_a_restart() {
 #[tokio::test]
 async fn test_a_database_ahead_of_the_binary_is_named_but_still_served() {
     let ctx = TestContext::new("migrate-ahead").await;
-    assert!(eunha::migrate::unknown(&ctx.db).await.unwrap().is_none());
+    assert!(eunha::db::migrate::unknown(&ctx.db)
+        .await
+        .unwrap()
+        .is_none());
     sqlx::query(
         "INSERT INTO eunha._sqlx_migrations(version,description,success,checksum,execution_time)
          VALUES (99999999999999,'from a newer build',true,'\\x00',0)",
@@ -802,9 +805,12 @@ async fn test_a_database_ahead_of_the_binary_is_named_but_still_served() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    let unknown = eunha::migrate::unknown(&ctx.db).await.unwrap().unwrap();
+    let unknown = eunha::db::migrate::unknown(&ctx.db).await.unwrap().unwrap();
     assert_eq!(unknown.versions, vec![99999999999999]);
-    assert!(eunha::migrate::pending(&ctx.db).await.unwrap().is_none());
+    assert!(eunha::db::migrate::pending(&ctx.db)
+        .await
+        .unwrap()
+        .is_none());
 }
 
 #[tokio::test]

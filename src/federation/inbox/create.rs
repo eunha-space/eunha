@@ -256,7 +256,7 @@ async fn create_locked(
     };
     // `Status#thread`, and `carried_over_reply_to_account_id`.
     let thread = match &replied_to {
-        Some(r) => crate::conversation::thread(&state.db, r.id).await?,
+        Some(r) => crate::statuses::conversation::thread(&state.db, r.id).await?,
         None => None,
     };
     let in_reply_to_id = thread.map(|t| t.id);
@@ -470,7 +470,7 @@ async fn create_locked(
 
     // `conversation_from_uri(@object['conversation'])`.
     let conversation_id = match object.get("conversation").and_then(Value::as_str) {
-        Some(uri) => crate::conversation::from_uri(state, uri).await?,
+        Some(uri) => crate::statuses::conversation::from_uri(state, uri).await?,
         None => None,
     };
 
@@ -551,12 +551,12 @@ async fn create_locked(
         return Ok(()); // duplicate
     };
     // `set_conversation` and `update_conversation`.
-    crate::conversation::assign(&state.db, inserted_id).await?;
+    crate::statuses::conversation::assign(&state.db, inserted_id).await?;
 
     // The same call the API path makes: a status is a status however it
     // arrived, and the conditions belong to `counters`, not here. `inserted_id`
     // is only `Some` for a row that was new, so a redelivered Create counts once.
-    if let Err(e) = crate::counters::on_status_created(
+    if let Err(e) = crate::accounts::counters::on_status_created(
         &state.db,
         account_id,
         visibility,
@@ -707,7 +707,7 @@ async fn create_locked(
     .fetch_optional(&state.db)
     .await
     {
-        if let Err(error) = crate::featured_tags::update_for_status(
+        if let Err(error) = crate::accounts::featured_tags::update_for_status(
             &state.db,
             account_id,
             inserted_id,

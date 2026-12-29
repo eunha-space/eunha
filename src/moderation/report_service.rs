@@ -342,11 +342,11 @@ pub async fn notify_staff(state: &AppState, report_id: i64, target_id: i64) {
                 None => (Some(report.reporter_username.clone()), None),
                 Some(d) => (None, Some(d.clone())),
             };
-            crate::admin_digest::alert(
+            crate::email::admin_digest::alert(
                 &state,
                 staff_id,
                 &recipient.email,
-                crate::admin_digest::Alert::Report {
+                crate::email::admin_digest::Alert::Report {
                     report_id,
                     reporter,
                     reporter_domain,

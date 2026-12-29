@@ -15,6 +15,8 @@
 //!
 //! Mastodon: none
 
+pub mod reports;
+
 use std::io::Cursor;
 
 use chrono::{DateTime, Utc};

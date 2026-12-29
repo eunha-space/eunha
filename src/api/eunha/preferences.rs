@@ -160,31 +160,32 @@ async fn load(state: &AppState, user_id: i64) -> AppResult<Preferences> {
         show_remote_reactions: user_setting_bool(settings, "web.show_remote_reactions", true),
         reduce_motion: user_setting_bool(settings, "web.reduce_motion", false),
         contrast: string_of("web.contrast", "auto"),
-        theme_color: crate::palettes::known(&string_of("web.theme_color", "")).map(str::to_owned),
+        theme_color: crate::site::palettes::known(&string_of("web.theme_color", ""))
+            .map(str::to_owned),
         notification_emails: NotificationEmails {
             follow: bool_of(
                 "notification_emails.follow",
-                crate::notification_mail::default_for("follow"),
+                crate::email::notifications::default_for("follow"),
             ),
             reblog: bool_of(
                 "notification_emails.reblog",
-                crate::notification_mail::default_for("reblog"),
+                crate::email::notifications::default_for("reblog"),
             ),
             favourite: bool_of(
                 "notification_emails.favourite",
-                crate::notification_mail::default_for("favourite"),
+                crate::email::notifications::default_for("favourite"),
             ),
             mention: bool_of(
                 "notification_emails.mention",
-                crate::notification_mail::default_for("mention"),
+                crate::email::notifications::default_for("mention"),
             ),
             quote: bool_of(
                 "notification_emails.quote",
-                crate::notification_mail::default_for("quote"),
+                crate::email::notifications::default_for("quote"),
             ),
             follow_request: bool_of(
                 "notification_emails.follow_request",
-                crate::notification_mail::default_for("follow_request"),
+                crate::email::notifications::default_for("follow_request"),
             ),
             report: bool_of("notification_emails.report", true),
             pending_account: bool_of("notification_emails.pending_account", true),
@@ -261,7 +262,7 @@ pub async fn update(
         .and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok())
         .filter(serde_json::Value::is_object)
         .unwrap_or_else(|| serde_json::json!({}));
-    let protected = crate::protected::in_settings(&settings);
+    let protected = crate::accounts::protected::in_settings(&settings);
     let old_own_posts = crate::feed::displays_own(&settings, false);
     let old_own_boosts = crate::feed::displays_own(&settings, true);
     let object = settings.as_object_mut().expect("an object");
@@ -287,7 +288,7 @@ pub async fn update(
         set("show_application", show.into());
     }
     if let Some(language) = &form.default_language {
-        if !crate::languages::valid_locale(Some(language)) {
+        if !crate::i18n::languages::valid_locale(Some(language)) {
             return Err(AppError::Unprocessable(
                 "Validation failed: Default language is not included in the list".into(),
             ));
@@ -353,7 +354,7 @@ pub async fn update(
     if form.theme_color.as_deref() == Some("") {
         set("web.theme_color", "".into());
     } else if let Some(color) = &form.theme_color {
-        let Some(palette) = crate::palettes::known(color) else {
+        let Some(palette) = crate::site::palettes::known(color) else {
             return Err(AppError::Unprocessable(
                 "Validation failed: Theme color is not included in the list".into(),
             ));
@@ -400,7 +401,7 @@ pub async fn update(
         if crate::feed::displays_own(&settings, false) != old_own_posts
             || crate::feed::displays_own(&settings, true) != old_own_boosts
         {
-            crate::home_feed::reload_own(&state, account_id, old_own_posts, old_own_boosts).await;
+            crate::feed::home::reload_own(&state, account_id, old_own_posts, old_own_boosts).await;
         }
     }
 
@@ -410,7 +411,7 @@ pub async fn update(
         let chosen: Vec<String> = languages
             .into_iter()
             .map(|l| l.trim().to_owned())
-            .filter(|l| crate::languages::valid_locale(Some(l)))
+            .filter(|l| crate::i18n::languages::valid_locale(Some(l)))
             .collect();
         let chosen = (!chosen.is_empty()).then_some(chosen);
         sqlx::query!(
@@ -426,7 +427,7 @@ pub async fn update(
         // is no locale.
         sqlx::query!(
             "UPDATE users SET locale = $1, updated_at = now() WHERE id = $2",
-            crate::languages::user_locale(Some(&locale)),
+            crate::i18n::languages::user_locale(Some(&locale)),
             user_id,
         )
         .execute(&state.db)
@@ -435,7 +436,7 @@ pub async fn update(
     if let Some(time_zone) = form.time_zone {
         sqlx::query!(
             "UPDATE users SET time_zone = $1, updated_at = now() WHERE id = $2",
-            crate::time_zones::normalize(Some(time_zone.trim())),
+            crate::i18n::time_zones::normalize(Some(time_zone.trim())),
             user_id,
         )
         .execute(&state.db)
@@ -452,9 +453,9 @@ pub async fn update(
 /// value the preference takes.
 pub async fn time_zones(
     auth: Option<Extension<AuthenticatedUser>>,
-) -> AppResult<Json<Vec<crate::time_zones::Choice>>> {
+) -> AppResult<Json<Vec<crate::i18n::time_zones::Choice>>> {
     signed_in(auth, "read:accounts")?;
-    Ok(Json(crate::time_zones::choices(chrono::Utc::now())))
+    Ok(Json(crate::i18n::time_zones::choices(chrono::Utc::now())))
 }
 
 async fn push_key(

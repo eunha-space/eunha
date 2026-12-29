@@ -23,7 +23,7 @@ async fn test_recount_follows_fixes_drift() {
     .await
     .unwrap();
 
-    eunha::counters::recount_follows(&ctx.db, alice_id)
+    eunha::accounts::counters::recount_follows(&ctx.db, alice_id)
         .await
         .unwrap();
 
@@ -3558,10 +3558,10 @@ async fn test_purging_an_account_that_owns_a_collection() {
     give_alice_purgeable_associations(&ctx).await;
     let alice: i64 = ctx.alice_id.parse().unwrap();
 
-    Box::pin(eunha::delete_account::call(
+    Box::pin(eunha::accounts::deletion::call(
         &ctx.state,
         alice,
-        eunha::delete_account::Options::purge(),
+        eunha::accounts::deletion::Options::purge(),
     ))
     .await
     .unwrap();
@@ -3615,10 +3615,10 @@ async fn test_delete_account_removes_card_links_and_featured_items() {
         .await
         .unwrap();
 
-    Box::pin(eunha::delete_account::call(
+    Box::pin(eunha::accounts::deletion::call(
         &ctx.state,
         bob,
-        eunha::delete_account::Options::purge(),
+        eunha::accounts::deletion::Options::purge(),
     ))
     .await
     .unwrap();
@@ -5932,7 +5932,7 @@ async fn test_a_protected_account_posts_to_followers_alone() {
         .execute(&ctx.db)
         .await
         .unwrap();
-    eunha::background::publish_due_statuses(&ctx.state)
+    eunha::jobs::background::publish_due_statuses(&ctx.state)
         .await
         .unwrap();
     let visibility: i32 =

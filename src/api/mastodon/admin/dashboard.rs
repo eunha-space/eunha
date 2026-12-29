@@ -51,7 +51,8 @@ pub async fn get_admin_dashboard(
         sqlx::query_scalar("SELECT count(*) FROM eunha.ad_reports WHERE action_taken_at IS NULL")
             .fetch_one(&state.db)
             .await?;
-    let pending_server_checks = crate::server_checks::important_count(&state, &acting).await?;
+    let pending_server_checks =
+        crate::monitoring::server_checks::important_count(&state, &acting).await?;
     Ok(Json(Dashboard {
         pending_appeals_count: counts.appeals,
         pending_reports_count: counts.reports,

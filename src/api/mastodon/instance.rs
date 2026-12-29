@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 /// `LanguagesHelper::SUPPORTED_LOCALES`, each as `REST::LanguageSerializer`.
 pub async fn get_instance_languages() -> Json<Vec<serde_json::Value>> {
     Json(
-        crate::languages::SUPPORTED_LOCALES
+        crate::i18n::languages::SUPPORTED_LOCALES
             .iter()
             .map(|(code, name, _)| serde_json::json!({ "code": code, "name": name }))
             .collect(),
@@ -42,7 +42,7 @@ async fn functional_or_moved(state: &AppState, auth: Option<&AuthenticatedUser>)
     let Some(auth) = auth else {
         return false;
     };
-    crate::user_standing::UserStanding::of_account(&state.db, auth.account_id)
+    crate::auth::user_standing::UserStanding::of_account(&state.db, auth.account_id)
         .await
         .ok()
         .flatten()
@@ -137,9 +137,13 @@ pub async fn get_instance_rules(state: AppState) -> AppResult<Json<Vec<Rule>>> {
 // ── GET /api/v1/instance/privacy_policy ──────────────────────────────────
 
 /// `Api::V1::Instances::PrivacyPoliciesController`: `PrivacyPolicy.current`.
-pub async fn get_privacy_policy(state: AppState) -> AppResult<Json<crate::privacy_policy::Rest>> {
-    let policy = crate::privacy_policy::current(&state).await?;
-    Ok(Json(crate::privacy_policy::serialize(&state, &policy)?))
+pub async fn get_privacy_policy(
+    state: AppState,
+) -> AppResult<Json<crate::site::privacy_policy::Rest>> {
+    let policy = crate::site::privacy_policy::current(&state).await?;
+    Ok(Json(crate::site::privacy_policy::serialize(
+        &state, &policy,
+    )?))
 }
 
 // ── GET /api/v1/instance/extended_description ────────────────────────────
@@ -215,7 +219,7 @@ pub async fn get_instance_v1(
     let registrations = settings.registrations_mode(&instance);
 
     let base_url = format!("https://{}", instance.web_domain());
-    let thumbnail = crate::site_uploads::find(&state, "thumbnail").await?;
+    let thumbnail = crate::site::uploads::find(&state, "thumbnail").await?;
     Ok(Json(InstanceV1 {
         uri: instance.local_domain.to_owned(),
         title: settings.site_title(&instance),
@@ -333,12 +337,12 @@ pub async fn search_peers(
 /// a 404 when there is none.
 pub async fn get_terms_of_service(
     state: AppState,
-) -> AppResult<Json<crate::terms_of_service::Rest>> {
-    let tos = crate::terms_of_service::current(&state)
+) -> AppResult<Json<crate::site::terms_of_service::Rest>> {
+    let tos = crate::site::terms_of_service::current(&state)
         .await?
         .ok_or(AppError::NotFound)?;
     Ok(Json(
-        crate::terms_of_service::serialize(&state, &tos).await?,
+        crate::site::terms_of_service::serialize(&state, &tos).await?,
     ))
 }
 
@@ -348,10 +352,10 @@ pub async fn get_terms_of_service(
 pub async fn get_terms_of_service_by_date(
     state: AppState,
     Path(date): Path<String>,
-) -> AppResult<Json<crate::terms_of_service::Rest>> {
-    let tos = crate::terms_of_service::published_by_date(&state, &date).await?;
+) -> AppResult<Json<crate::site::terms_of_service::Rest>> {
+    let tos = crate::site::terms_of_service::published_by_date(&state, &date).await?;
     Ok(Json(
-        crate::terms_of_service::serialize(&state, &tos).await?,
+        crate::site::terms_of_service::serialize(&state, &tos).await?,
     ))
 }
 
@@ -363,14 +367,14 @@ pub async fn get_instance_v2(
     let settings = crate::settings::Snapshot::load(&state).await;
     let contact_account = fetch_contact_account(&state, &settings).await;
     let registrations = settings.registrations_mode(&instance);
-    let thumbnail = crate::site_uploads::find(&state, "thumbnail").await?;
-    let app_icon = crate::site_uploads::find(&state, "app_icon").await?;
+    let thumbnail = crate::site::uploads::find(&state, "thumbnail").await?;
+    let app_icon = crate::site::uploads::find(&state, "app_icon").await?;
     // `usage`: `active_user_count(4)`, or none to show in limited
     // federation mode.
     let active_month = if state.instance.limited_federation_mode {
         0
     } else {
-        crate::activity_tracker::active_user_count(&state, 4).await
+        crate::monitoring::activity_tracker::active_user_count(&state, 4).await
     };
 
     Ok(Json(InstanceV2 {
@@ -399,7 +403,7 @@ pub async fn get_instance_v2(
         },
         // Each of `SiteUpload::ANDROID_ICON_SIZES`: the uploaded app icon's,
         // else the frontend's own `icons/android-chrome-#{size}x#{size}.png`.
-        icon: crate::site_uploads::ANDROID_ICON_SIZES
+        icon: crate::site::uploads::ANDROID_ICON_SIZES
             .iter()
             .map(|size| {
                 let src = app_icon
@@ -422,7 +426,7 @@ pub async fn get_instance_v2(
                 // the one Mastodon ships.
                 privacy_policy: Some(format!("{base_url}/privacy-policy")),
                 // `terms_of_service_url` when `TermsOfService.current` exists.
-                terms_of_service: crate::terms_of_service::current(&state)
+                terms_of_service: crate::site::terms_of_service::current(&state)
                     .await?
                     .map(|_| format!("{base_url}/terms-of-service")),
             },
@@ -615,7 +619,7 @@ pub async fn get_instance_activity(state: AppState) -> AppResult<axum::response:
 
 /// `ActivityController#activity`.
 async fn activity_weeks(state: &AppState) -> AppResult<Vec<ActivityWeek>> {
-    use crate::activity_tracker::{sum, Kind, ACCOUNTS_LOCAL, LOGINS, STATUSES_LOCAL};
+    use crate::monitoring::activity_tracker::{sum, Kind, ACCOUNTS_LOCAL, LOGINS, STATUSES_LOCAL};
 
     let now = chrono::Utc::now();
     let mut weeks = Vec::new();

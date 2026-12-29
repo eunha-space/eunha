@@ -4,6 +4,11 @@
 //! Mastodon: app/mailers/admin_mailer.rb, app/mailers/notification_mailer.rb
 //! Mastodon: app/mailers/email_subscription_mailer.rb
 
+pub mod admin_digest;
+pub mod codes;
+pub mod notifications;
+pub mod subscriptions;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -130,7 +135,7 @@ impl EmailSender {
     }
 
     /// Devise's `confirmation_instructions`: the code to type
-    /// ([`crate::email_codes`]) and the link that does the same, good for
+    /// ([`crate::email::codes`]) and the link that does the same, good for
     /// `CONFIRM_WITHIN_DAYS`. `code_url` is the page that takes the code.
     /// The subject and the first line name the server by its `domain`, as the
     /// mail may be read long after the page that asked for it.
@@ -624,7 +629,7 @@ impl EmailSender {
         self.send_admin(to, &subject, &body, false).await
     }
 
-    /// A member reported an ad (`crate::ad_reports`), sent as
+    /// A member reported an ad (`crate::ads::reports`), sent as
     /// `AdminMailer#new_report` is.
     pub async fn send_new_ad_report(
         &self,
@@ -760,7 +765,7 @@ impl EmailSender {
     }
 
     /// The summary of a staff member's held alerts (see
-    /// [`crate::admin_digest`]): each report, appeal and account awaiting
+    /// [`crate::email::admin_digest`]): each report, appeal and account awaiting
     /// review in the order they came in, worded as their own mails word them,
     /// then the trends awaiting review and the moderation suggestions, if
     /// any; sent as an `AdminMailer` mail is.
@@ -768,9 +773,9 @@ impl EmailSender {
         &self,
         to: &str,
         instance: &crate::config::InstanceConfig,
-        alerts: &[crate::admin_digest::Alert],
+        alerts: &[crate::email::admin_digest::Alert],
     ) -> anyhow::Result<()> {
-        use crate::admin_digest::Alert;
+        use crate::email::admin_digest::Alert;
         let instance_domain = instance.local_domain.as_str();
         let web_domain = instance.web_domain();
         let count = |f: fn(&Alert) -> bool| alerts.iter().filter(|a| f(a)).count();
@@ -1216,7 +1221,7 @@ impl EmailSender {
         // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
         // links are on `WEB_DOMAIN`.
         let web_domain = instance.web_domain();
-        use crate::time_zones::format_with_time_zone;
+        use crate::i18n::time_zones::format_with_time_zone;
         let date = appeal_created_at.format("%b %d, %Y, %H:%M");
         let appeal_date = format_with_time_zone(appeal_created_at.and_utc(), time_zone, "en");
         let strike_date = format_with_time_zone(strike_created_at.and_utc(), time_zone, "en");
@@ -1452,7 +1457,7 @@ impl EmailSender {
              <a href=\"{url}\">change your password</a> {further}</p>",
             html_escape(remote_ip),
             html_escape(browser),
-            crate::time_zones::format_with_time_zone(timestamp, time_zone, "en"),
+            crate::i18n::time_zones::format_with_time_zone(timestamp, time_zone, "en"),
         );
         self.send(to, subject, &body).await
     }
@@ -1488,7 +1493,7 @@ impl EmailSender {
             html_escape(code),
             html_escape(remote_ip),
             html_escape(browser),
-            crate::time_zones::format_with_time_zone(timestamp, time_zone, "en"),
+            crate::i18n::time_zones::format_with_time_zone(timestamp, time_zone, "en"),
         );
         self.send(to, "Please confirm attempted sign in", &body)
             .await
@@ -1683,7 +1688,7 @@ pub struct WelcomeMail {
 }
 
 /// Escape text for an HTML email body.
-/// A code from [`crate::email_codes`], for a mail: large, bold and spaced
+/// A code from [`crate::email::codes`], for a mail: large, bold and spaced
 /// out, in a monospace face, so it reads off and types easily. The mail's
 /// subject ends with it too, so it shows in a notification.
 fn code_block(code: &str) -> String {
@@ -1739,7 +1744,7 @@ fn ad_report(
         "<p>{} has reported the ad from {}: {}</p>{comment}<p><a href=\"{url}\">{url}</a></p>",
         html_escape(reporter),
         html_escape(advertiser),
-        crate::ad_reports::reason(category),
+        crate::ads::reports::reason(category),
     )
 }
 

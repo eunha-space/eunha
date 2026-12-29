@@ -282,7 +282,7 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
         }
     }
 
-    crate::protected::check(&state.db, account.id, form.visibility.as_deref()).await?;
+    crate::accounts::protected::check(&state.db, account.id, form.visibility.as_deref()).await?;
 
     // Fall back to the user's stored posting defaults when the form omits them.
     let defaults = crate::accounts::preferences::user_defaults(&state, account.id).await;
@@ -303,7 +303,7 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
     // posting language, I18n.default_locale)` — a status always ends up with a
     // language, so a client offering a translation or filtering by one has
     // something to read. eunha stopped at the user's setting and left it null.
-    let language = crate::languages::valid_locale_cascade(&[
+    let language = crate::i18n::languages::valid_locale_cascade(&[
         form.language.as_deref(),
         defaults.language.as_deref(),
         Some(state.instance.default_locale()),
@@ -316,7 +316,8 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
     // The thread (`Status#thread`, a boost's original in its place) and
     // `carried_over_reply_to_account_id`.
     let (in_reply_to_id, in_reply_to_account_id) = if let Some(parent_id) = in_reply_to_id {
-        let Some(thread) = crate::conversation::thread(&state.db, parent_id).await? else {
+        let Some(thread) = crate::statuses::conversation::thread(&state.db, parent_id).await?
+        else {
             return Err(AppError::Unprocessable("in_reply_to_id does not exist".into()).into());
         };
         (Some(thread.id), thread.reply_to_account_id(account.id))
@@ -474,11 +475,11 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
     // is named under the quoter (`Quote#set_activity_uri`).
     //
     // No approval is needed to show a quote of a public post
-    // (`crate::quotes::shown_unapproved`). A remote author is asked only for
+    // (`crate::statuses::quotes::shown_unapproved`). A remote author is asked only for
     // Mastodon's readers, who are shown no quote without a stamp; not when
     // their policy has already answered, and never about a followers-only
     // post, which asking would hand to them.
-    let mut quote_row: Option<crate::quotes::Quote> = None;
+    let mut quote_row: Option<crate::statuses::quotes::Quote> = None;
     if let Some(quoted_status) = quoted.as_ref() {
         let qid = quoted_status.id;
         let quoted = sqlx::query!(
@@ -523,8 +524,8 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
         .fetch_optional(&state.db)
         .await?;
         if let Some(quote_id) = quote_id {
-            crate::quotes::created(&state.db, Some(qid), quote_state).await;
-            quote_row = crate::quotes::find(&state.db, quote_id).await?;
+            crate::statuses::quotes::created(&state.db, Some(qid), quote_state).await;
+            quote_row = crate::statuses::quotes::find(&state.db, quote_id).await?;
         }
     }
 
@@ -533,14 +534,14 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
     store_status_mentions(&state, status.id, &resolved).await?;
     // `status.quote.ensure_quoted_access`
     if let Some(quote) = &quote_row {
-        crate::quotes::ensure_quoted_access(&state.db, quote).await;
+        crate::statuses::quotes::ensure_quoted_access(&state.db, quote).await;
     }
 
     // `set_conversation` and `update_conversation`.
-    crate::conversation::assign(&state.db, status.id).await?;
+    crate::statuses::conversation::assign(&state.db, status.id).await?;
 
     // What happened, not what to count: the rules live in `counters`.
-    if let Err(e) = crate::counters::on_status_created(
+    if let Err(e) = crate::accounts::counters::on_status_created(
         &state.db,
         account.id,
         visibility_int,
@@ -552,9 +553,13 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
         tracing::error!(status_id = status.id, error = %e, "failed to count a new status");
     }
     // `Status#update_statistics` and `PostStatusService#bump_potential_friendship!`.
-    crate::activity_tracker::local_status_created(&state, visibility_int).await;
+    crate::monitoring::activity_tracker::local_status_created(&state, visibility_int).await;
     if in_reply_to_id.is_some() && in_reply_to_account_id != Some(account.id) {
-        crate::activity_tracker::increment(&state, crate::activity_tracker::INTERACTIONS).await;
+        crate::monitoring::activity_tracker::increment(
+            &state,
+            crate::monitoring::activity_tracker::INTERACTIONS,
+        )
+        .await;
     }
     // `update_index('statuses', :proper)` and the account's stats.
     crate::search::elasticsearch::indexing::status(&state, status.id).await;
@@ -621,9 +626,9 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
     // `LinkCrawlWorker.perform_async(@status.id)`.
     crate::preview_card::crawl(&state, status.id).await;
     // `process_email_subscriptions!`
-    crate::email_subscriptions::status_posted(
+    crate::email::subscriptions::status_posted(
         &state,
-        &crate::email_subscriptions::PostedStatus {
+        &crate::email::subscriptions::PostedStatus {
             id: status.id,
             account_id: account.id,
             visibility: visibility.clone(),
@@ -648,7 +653,7 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
     // accepted or not, so that they can take their post out of it. They hear
     // of a followers-only one only as a follower.
     if let Some(quote) = &quote_row {
-        crate::quotes::notify(&state, quote).await;
+        crate::statuses::quotes::notify(&state, quote).await;
     }
 
     // The "bell" — `FeedInsertWorker#notify?` — is the fan-out's

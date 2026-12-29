@@ -133,7 +133,7 @@ pub async fn create(state: &AppState, account_id: i64) -> AppResult<Backup> {
     if crate::feed::sync_fanout() {
         drain(state).await?;
     } else {
-        state.queues.raise(crate::background::Wake::Backups);
+        state.queues.raise(crate::jobs::background::Wake::Backups);
     }
     let processed = sqlx::query!(
         "SELECT processed, dump_file_size FROM backups WHERE id = $1",
@@ -168,7 +168,7 @@ pub async fn request(state: &AppState, user_id: i64) -> anyhow::Result<i64> {
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    state.queues.raise(crate::background::Wake::Backups);
+    state.queues.raise(crate::jobs::background::Wake::Backups);
     Ok(id)
 }
 
@@ -230,7 +230,7 @@ pub async fn run_queue(state: AppState) {
                     tracing::warn!(%error, "could not find when the next archive is due");
                     Some(Duration::from_secs(30))
                 });
-                crate::background::idle_until(
+                crate::jobs::background::idle_until(
                     &state.queues.backups,
                     &state.stop,
                     due.map(|due| due.max(Duration::from_secs(1))),
@@ -240,7 +240,7 @@ pub async fn run_queue(state: AppState) {
             }
             Err(error) => {
                 tracing::error!(%error, "archive queue pass failed");
-                crate::background::rest(&state.stop, Duration::from_secs(30)).await;
+                crate::jobs::background::rest(&state.stop, Duration::from_secs(30)).await;
             }
         }
     }

@@ -47,7 +47,7 @@ pub async fn signing_key(state: &AppState, account_id: i64) -> Result<SigningKey
 /// state: what the deliverer, which the state holds, reads keys with.
 pub async fn signing_key_in(
     db: &sqlx::PgPool,
-    encryptor: Option<&crate::rails_encryption::Encryptor>,
+    encryptor: Option<&crate::crypto::rails_encryption::Encryptor>,
     account_id: i64,
 ) -> Result<SigningKey> {
     let row = sqlx::query!(
@@ -157,8 +157,8 @@ pub async fn store_local(
 
 /// The encryptor a new signing key has to go through.
 pub fn required_encryptor(
-    encryptor: Option<&crate::rails_encryption::Encryptor>,
-) -> Result<&crate::rails_encryption::Encryptor> {
+    encryptor: Option<&crate::crypto::rails_encryption::Encryptor>,
+) -> Result<&crate::crypto::rails_encryption::Encryptor> {
     encryptor.ok_or_else(|| {
         anyhow!(
             "signing keys are kept encrypted, but no ActiveRecord encryption keys are configured; \
@@ -174,7 +174,7 @@ pub fn required_encryptor(
 /// be given its key in the same transaction.
 pub async fn store_sealed(
     conn: &mut sqlx::PgConnection,
-    encryptor: &crate::rails_encryption::Encryptor,
+    encryptor: &crate::crypto::rails_encryption::Encryptor,
     account_id: i64,
     private_key: &str,
     public_key: &str,
@@ -256,7 +256,7 @@ pub async fn rsa_public_key<'e>(db: impl sqlx::PgExecutor<'e>, account_id: i64) 
 /// and nothing to encrypt them with.
 pub async fn move_legacy_keys(
     db: &sqlx::PgPool,
-    encryptor: Option<&crate::rails_encryption::Encryptor>,
+    encryptor: Option<&crate::crypto::rails_encryption::Encryptor>,
 ) -> Result<usize> {
     let column_exists: bool = sqlx::query_scalar(
         "SELECT EXISTS (

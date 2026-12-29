@@ -1,7 +1,7 @@
 //! A member's relay preferences, for the privacy settings: the relays that take
 //! only the posts of members who opt in, and which of them this member has.
 //! `Settings::RelayPreferencesController` is a page Mastodon has no API for;
-//! [`crate::relays`] keeps the preferences.
+//! [`crate::federation::relays`] keeps the preferences.
 //!
 //! Mastodon: app/controllers/settings/relay_preferences_controller.rb
 
@@ -12,8 +12,8 @@ use crate::{
     api::eunha::two_factor::signed_in,
     error::AppResult,
     extractors::Params,
+    federation::relays::{self, OptInRelay},
     middleware::AuthenticatedUser,
-    relays::{self, OptInRelay},
     state::AppState,
 };
 

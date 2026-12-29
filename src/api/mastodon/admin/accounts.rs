@@ -519,7 +519,8 @@ pub async fn reject_account(
     let target = s.user_target(user);
     // `DeleteAccountService.new.call(@account, reserve_email: false,
     // reserve_username: false)` — a rejected signup leaves nothing behind.
-    crate::delete_account::call(&state, id, crate::delete_account::Options::purge()).await?;
+    crate::accounts::deletion::call(&state, id, crate::accounts::deletion::Options::purge())
+        .await?;
     action_log::log(&state.db, auth.account_id, "reject", &target).await?;
     Ok(Json(serde_json::json!({})))
 }
@@ -599,9 +600,10 @@ pub async fn unsuspend_account(
     // `AccountPolicy#unsuspend?`: only a suspension made here is undone here.
     authorize(
         s.acting.can(&[flag::MANAGE_USERS])
-            && s.account.suspension_origin == Some(crate::delete_account::suspension_origin::LOCAL),
+            && s.account.suspension_origin
+                == Some(crate::accounts::deletion::suspension_origin::LOCAL),
     )?;
-    crate::delete_account::unsuspend(&state, id).await?;
+    crate::accounts::deletion::unsuspend(&state, id).await?;
     // `Admin::UnsuspensionWorker`.
     crate::moderation::suspension::unsuspend_later(&state, id).await;
     // `unsuspend!` above triggered `account.updated`.
@@ -619,7 +621,7 @@ pub struct DeleteAccountForm {
 /// `Admin::AccountDeletionWorker`: purge the data of an account a moderator has
 /// already suspended, keeping both the account and user records. With
 /// `release`, an Eunha addition, the username and address are then given up
-/// ([`crate::delete_account::release`]), also for one deleted before.
+/// ([`crate::accounts::deletion::release`]), also for one deleted before.
 pub async fn delete_admin_account(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
@@ -642,13 +644,13 @@ pub async fn delete_admin_account(
             && s.acting.can(&[flag::DELETE_USER_DATA]),
     )?;
     // `Admin::AccountDeletionWorker`.
-    let worker = crate::delete_account::AdminAccountDeletionWorker {
+    let worker = crate::accounts::deletion::AdminAccountDeletionWorker {
         account_id: id,
         release,
     };
     if !has_request {
         // Deleted already: only what it kept is left.
-        crate::delete_account::release(&state, id).await?;
+        crate::accounts::deletion::release(&state, id).await?;
     } else if crate::feed::sync_fanout() {
         crate::jobs::Job::perform(worker, &state).await?;
     } else {

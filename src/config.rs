@@ -397,7 +397,7 @@ pub struct LimitsConfig {
     pub process_database_connections: Option<u64>,
     /// Instances that may be in use at once in this process, which lets each
     /// reserve one connection of `process_database_connections` rather than
-    /// its whole pool ([`crate::capacity`]). Past it, what would wake another
+    /// its whole pool ([`crate::tenants::capacity`]). Past it, what would wake another
     /// waits for room. Needs `process_database_connections`. Unset, every
     /// instance reserves its whole pool. Instances sharing a process must all
     /// name the same value.
@@ -566,12 +566,12 @@ pub struct InstanceConfig {
     /// GlobalIDs in unsubscribe links and password reset digests are made and
     /// read exactly as that Mastodon makes them, so what it handed out keeps
     /// working. Unset, eunha keeps schemes of its own (see
-    /// [`crate::secret_key_base`]).
+    /// [`crate::crypto::secret_key_base`]).
     #[serde(
         default,
-        deserialize_with = "crate::secret_key_base::deserialize_optional"
+        deserialize_with = "crate::crypto::secret_key_base::deserialize_optional"
     )]
-    pub secret_key_base: Option<crate::secret_key_base::SecretKeyBase>,
+    pub secret_key_base: Option<crate::crypto::secret_key_base::SecretKeyBase>,
     /// Mastodon's `SELF_DESTRUCT`: the value `eunha self-destruct` prints,
     /// which signs this instance's domain. While it verifies, the instance
     /// refuses nearly every request and tells every server it knows that its
@@ -976,7 +976,7 @@ impl InstanceConfig {
     pub fn default_locale(&self) -> &'static str {
         self.default_locale
             .as_deref()
-            .and_then(crate::languages::available_locale)
+            .and_then(crate::i18n::languages::available_locale)
             .unwrap_or("en")
     }
 

@@ -330,6 +330,6 @@ async fn process_move(
     .execute(&state.db)
     .await?;
 
-    crate::moves::queue_move_worker(state, origin_id, target_id).await;
+    crate::accounts::moves::queue_move_worker(state, origin_id, target_id).await;
     Ok(true)
 }

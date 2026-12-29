@@ -22,7 +22,7 @@ use crate::{
     middleware::AuthenticatedUser,
     moderation::role::flag,
     settings::{focal_point, hex_colour, Snapshot},
-    site_uploads,
+    site::uploads,
     state::AppState,
 };
 
@@ -56,7 +56,7 @@ const KEYS: &[(&str, Kind)] = &[
     ("thumbnail", Kind::Upload),
     ("thumbnail_description", Kind::Text),
     ("mascot", Kind::Upload),
-    // eunha's own (`site_uploads::VARS`).
+    // eunha's own (`uploads::VARS`).
     ("background", Kind::Upload),
     ("background_dark", Kind::Upload),
     ("background_portrait", Kind::Upload),
@@ -134,7 +134,7 @@ async fn authorize(state: &AppState, auth: &AuthenticatedUser, scope: &str) -> A
 async fn current(state: &AppState) -> AppResult<Value> {
     let snapshot = Snapshot::load(state).await;
     let instance = &state.instance;
-    let uploads: HashMap<String, site_uploads::SiteUpload> = site_uploads::all(state)
+    let uploads: HashMap<String, uploads::SiteUpload> = uploads::all(state)
         .await?
         .into_iter()
         .map(|u| (u.var.clone(), u))
@@ -264,7 +264,7 @@ pub async fn update_admin_settings(
     }
     // The files, taken out whole rather than copied: a camera's photo is
     // tens of megabytes. A blank field leaves the upload as it is.
-    let files: Vec<(&str, String, Vec<u8>)> = site_uploads::VARS
+    let files: Vec<(&str, String, Vec<u8>)> = uploads::VARS
         .into_iter()
         .filter_map(|var| match given.remove(var)? {
             Part::File {
@@ -370,7 +370,7 @@ pub async fn update_admin_settings(
     // thread, all of them at once.
     let rendered = futures::future::try_join_all(files.into_iter().map(
         |(var, content_type, data)| async move {
-            site_uploads::prepare(var, &content_type, data)
+            uploads::prepare(var, &content_type, data)
                 .await
                 .map(|r| (var, r))
         },
@@ -402,7 +402,7 @@ pub async fn update_admin_settings(
             error(key, "is invalid".into());
         }
     }
-    let fonts: Vec<&str> = crate::site_look::FONTS
+    let fonts: Vec<&str> = crate::site::look::FONTS
         .iter()
         .map(|(name, _)| *name)
         .collect();
@@ -414,7 +414,7 @@ pub async fn update_admin_settings(
         error("accent_color", "can't be blank".into());
     }
     if let Some(links) = text("sidebar_links") {
-        if let Err(message) = crate::site_look::parse_links(&links) {
+        if let Err(message) = crate::site::look::parse_links(&links) {
             error("sidebar_links", message);
         }
     }
@@ -448,7 +448,7 @@ pub async fn update_admin_settings(
     crate::settings::changed(&state).await;
 
     for (var, rendered) in uploads {
-        site_uploads::store(&state, var, rendered).await?;
+        uploads::store(&state, var, rendered).await?;
     }
 
     Ok(Json(current(&state).await?))
@@ -461,7 +461,7 @@ pub async fn delete_site_upload(
     Path(id): Path<i64>,
 ) -> AppResult<Json<Value>> {
     authorize(&state, &auth, "admin:write").await?;
-    site_uploads::destroy(&state, id).await?;
+    uploads::destroy(&state, id).await?;
     Ok(Json(json!({})))
 }
 

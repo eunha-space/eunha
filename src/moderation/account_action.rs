@@ -284,10 +284,10 @@ pub async fn save(
     match kind.as_str() {
         "disable" => state.streaming.kill_account(target.id).await,
         "suspend" => {
-            crate::delete_account::suspend(
+            crate::accounts::deletion::suspend(
                 state,
                 target.id,
-                crate::delete_account::suspension_origin::LOCAL,
+                crate::accounts::deletion::suspension_origin::LOCAL,
                 true,
             )
             .await?;

@@ -375,7 +375,7 @@ async fn through_enabled_relay(state: &AppState, actor: &str) -> bool {
     .ok()
     .flatten();
     match account {
-        Some(id) => crate::relays::forwards_to_us(state, id).await,
+        Some(id) => crate::federation::relays::forwards_to_us(state, id).await,
         None => false,
     }
 }
@@ -397,7 +397,7 @@ async fn received_now(state: &AppState, activity: Value) -> AppResult<()> {
         body = %activity,
         "received ActivityPub activity"
     );
-    if crate::background::activity_is_use(&activity_type) {
+    if crate::jobs::background::activity_is_use(&activity_type) {
         state.queues.mark_in_use();
     }
     // A portable actor is named with the gateways it can be fetched from,
@@ -494,7 +494,7 @@ pub(crate) async fn process_activity(
             "handled"
         }
         // Pleroma's and Akkoma's emoji reaction, a favourite with an emoji
-        // as a reacting `Like` is (`crate::reactions`).
+        // as a reacting `Like` is (`crate::statuses::reactions`).
         "Like" | "EmojiReact" => {
             handle_like(state, instance, activity).await?;
             "handled"
@@ -690,7 +690,7 @@ async fn update_remote_poll(
                     .fetch_optional(&state.db)
                     .await?
             {
-                crate::remove_status::destroy_poll(&state.db, previous)
+                crate::statuses::remove::destroy_poll(&state.db, previous)
                     .await
                     .map_err(crate::error::AppError::Internal)?;
             }

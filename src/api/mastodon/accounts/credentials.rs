@@ -14,7 +14,7 @@
 
 use super::*;
 use crate::db::lookup;
-use crate::email_subscriptions::ValidationErrors;
+use crate::email::subscriptions::ValidationErrors;
 use crate::media::profile;
 
 // ── GET /api/v1/accounts/verify_credentials ────────────────────────────────
@@ -78,8 +78,8 @@ pub async fn verify_credentials(
     api_account.set_roles(fetch_account_roles(&state, account.id).await);
     api_account.role = fetch_account_role(&state, account.id).await;
     api_account.email_subscriptions =
-        crate::email_subscriptions::serialized(&state, &account).await;
-    api_account.state = crate::user_standing::UserStanding::of_account(&state.db, account.id)
+        crate::email::subscriptions::serialized(&state, &account).await;
+    api_account.state = crate::auth::user_standing::UserStanding::of_account(&state.db, account.id)
         .await?
         .map(|standing| crate::entities::types::CredentialAccountState::of(&standing));
 
@@ -254,7 +254,7 @@ async fn do_update_credentials(
                     ));
                 }
             }
-            // eunha's (`crate::protected`).
+            // eunha's (`crate::accounts::protected`).
             "source[protected]" => {
                 source_protected = Some(cast_bool(&part.text()).unwrap_or(false));
             }
@@ -294,13 +294,13 @@ async fn do_update_credentials(
     // profile out of discovery and search, so none is undone while it is on.
     // Turning it off opens all of it, whatever it was before, but for what the
     // same request sets.
-    let mut before_protection: Option<crate::protected::Before> = None;
-    let was_protected = crate::protected::is(&state.db, auth.account_id).await?;
+    let mut before_protection: Option<crate::accounts::protected::Before> = None;
+    let was_protected = crate::accounts::protected::is(&state.db, auth.account_id).await?;
     if source_protected.unwrap_or(was_protected) {
         if matches!(locked, Some(Some(false)))
             || source_privacy
                 .as_deref()
-                .is_some_and(crate::protected::is_wider)
+                .is_some_and(crate::accounts::protected::is_wider)
             || discoverable == Some(Some(true))
             || indexable == Some(Some(true))
             || source_hide_collections.is_some_and(|hides| hides != Some(true))
@@ -314,11 +314,11 @@ async fn do_update_credentials(
         }
         if source_protected.is_some() {
             let settings = user_settings_json(state, auth.account_id).await;
-            before_protection = match crate::protected::Before::in_settings(&settings) {
+            before_protection = match crate::accounts::protected::Before::in_settings(&settings) {
                 Some(before) => Some(before),
                 None => {
                     let account = fetch_account(state, auth.account_id).await?;
-                    Some(crate::protected::Before::of(&account))
+                    Some(crate::accounts::protected::Before::of(&account))
                 }
             };
             locked = Some(Some(true));
@@ -399,7 +399,7 @@ async fn do_update_credentials(
     // length message speaks of characters), and none with a value but no
     // name (`EmptyProfileFieldNamesValidator`). A long field name or value
     // is no error: `Account::Field` truncates it when it is read.
-    let mut errors = crate::email_subscriptions::ValidationErrors::default();
+    let mut errors = crate::email::subscriptions::ValidationErrors::default();
     if display_name
         .as_ref()
         .is_some_and(|dn| dn.chars().count() > 40)
@@ -495,18 +495,21 @@ async fn do_update_credentials(
         }
         match source_protected {
             Some(true) => {
-                obj.insert(crate::protected::SETTING.into(), serde_json::json!(true));
+                obj.insert(
+                    crate::accounts::protected::SETTING.into(),
+                    serde_json::json!(true),
+                );
                 obj.insert("noindex".into(), serde_json::json!(true));
                 if let Some(before) = &before_protection {
                     obj.insert(
-                        crate::protected::BEFORE.into(),
+                        crate::accounts::protected::BEFORE.into(),
                         serde_json::to_value(before).unwrap_or_default(),
                     );
                 }
             }
             Some(false) => {
-                obj.remove(crate::protected::SETTING);
-                obj.remove(crate::protected::BEFORE);
+                obj.remove(crate::accounts::protected::SETTING);
+                obj.remove(crate::accounts::protected::BEFORE);
                 if was_protected {
                     obj.insert("noindex".into(), serde_json::json!(false));
                     obj.insert("show_application".into(), serde_json::json!(true));
@@ -780,7 +783,7 @@ async fn do_update_credentials(
         // `UpdateAccountService` has saved the account and queued its link
         // checks; the settings then raise an `ArgumentError` nothing
         // rescues, before the update is distributed.
-        crate::link_verification::verify(state, auth.account_id).await;
+        crate::accounts::link_verification::verify(state, auth.account_id).await;
         return Err(AppError::Unrescued(message));
     }
     Ok(account)
@@ -839,7 +842,7 @@ pub async fn update_credentials(
     auth.require_scope("write:accounts")?;
     let account = do_update_credentials(&state, &auth, parts, UpdateEndpoint::Credentials).await?;
     distribute_account_update(&state, instance.web_domain(), &account).await;
-    crate::link_verification::verify(&state, auth.account_id).await;
+    crate::accounts::link_verification::verify(&state, auth.account_id).await;
     build_credential_account_response(&state, &auth, account).await
 }
 
@@ -856,7 +859,7 @@ pub async fn patch_profile(
     auth.require_scope("write:accounts")?;
     let account = do_update_credentials(&state, &auth, parts, UpdateEndpoint::Profile).await?;
     distribute_account_update(&state, instance.web_domain(), &account).await;
-    crate::link_verification::verify(&state, auth.account_id).await;
+    crate::accounts::link_verification::verify(&state, auth.account_id).await;
 
     Ok(Json(
         build_profile(&state, instance.web_domain(), account.id).await?,
@@ -908,12 +911,14 @@ async fn build_credential_account_response(
         quote_policy: defaults.quote_policy,
         protected: defaults.protected,
     });
-    api_account.state = crate::user_standing::UserStanding::of_account(&state.db, auth.account_id)
-        .await?
-        .map(|standing| crate::entities::types::CredentialAccountState::of(&standing));
+    api_account.state =
+        crate::auth::user_standing::UserStanding::of_account(&state.db, auth.account_id)
+            .await?
+            .map(|standing| crate::entities::types::CredentialAccountState::of(&standing));
     api_account.set_roles(fetch_account_roles(state, auth.account_id).await);
     api_account.role = fetch_account_role(state, auth.account_id).await;
-    api_account.email_subscriptions = crate::email_subscriptions::serialized(state, &account).await;
+    api_account.email_subscriptions =
+        crate::email::subscriptions::serialized(state, &account).await;
     Ok(Json(api_account))
 }
 
@@ -952,7 +957,7 @@ pub async fn get_preferences(
     )
     .await?;
     // `User#preferred_posting_language`.
-    let language = crate::languages::valid_locale_cascade(&[
+    let language = crate::i18n::languages::valid_locale_cascade(&[
         d.language.as_deref(),
         user_locale.as_deref(),
         Some(&request_locale),

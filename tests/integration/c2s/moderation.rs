@@ -341,7 +341,7 @@ async fn test_purge_spares_accounts_no_longer_unavailable() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    eunha::background::process_deletion_requests(&ctx.state)
+    eunha::jobs::background::process_deletion_requests(&ctx.state)
         .await
         .unwrap();
     let username: String = sqlx::query_scalar("SELECT display_name FROM accounts WHERE id = $1")

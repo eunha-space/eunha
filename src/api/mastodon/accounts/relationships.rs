@@ -102,7 +102,7 @@ pub async fn follow_account(
         },
     )
     .await?;
-    crate::feature_usage::increment_follow(&state, params.reference.as_deref()).await;
+    crate::monitoring::feature_usage::increment_follow(&state, params.reference.as_deref()).await;
     build_relationship(&state, auth.account_id, target_id)
         .await
         .map(Json)
@@ -138,7 +138,7 @@ pub async fn get_account_followers(
     let viewer_id = viewer.map(|Extension(a)| a.account_id);
     // `hide_collections`, but from the account itself and, while it is
     // protected, its followers.
-    if !crate::protected::shows_follows(&state.db, &target, viewer_id).await? {
+    if !crate::accounts::protected::shows_follows(&state.db, &target, viewer_id).await? {
         return Ok((HeaderMap::new(), Json(Vec::<ApiAccount>::new())));
     }
     // If target has blocked the viewer, return empty list
@@ -243,7 +243,7 @@ pub async fn get_account_following(
     let viewer_id = viewer.map(|Extension(a)| a.account_id);
     // `hide_collections`, but from the account itself and, while it is
     // protected, its followers.
-    if !crate::protected::shows_follows(&state.db, &target, viewer_id).await? {
+    if !crate::accounts::protected::shows_follows(&state.db, &target, viewer_id).await? {
         return Ok((HeaderMap::new(), Json(Vec::<ApiAccount>::new())));
     }
     // If target has blocked the viewer, return empty list

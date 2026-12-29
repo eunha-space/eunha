@@ -33,6 +33,7 @@ pub mod objects;
 pub mod portable;
 pub mod process_account;
 pub mod relationships;
+pub mod relays;
 pub mod replies;
 pub mod tag;
 pub mod tag_manager;

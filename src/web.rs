@@ -208,11 +208,11 @@ async fn intent(state: &AppState, query: Option<&str>) -> Response {
 async fn manifest(state: &AppState) -> Response {
     let settings = crate::settings::Snapshot::load(state).await;
     let title = settings.site_title(&state.instance);
-    let app_icon = crate::site_uploads::find(state, "app_icon")
+    let app_icon = crate::site::uploads::find(state, "app_icon")
         .await
         .ok()
         .flatten();
-    let icons: Vec<serde_json::Value> = crate::site_uploads::ANDROID_ICON_SIZES
+    let icons: Vec<serde_json::Value> = crate::site::uploads::ANDROID_ICON_SIZES
         .iter()
         .map(|size| {
             let src = app_icon
@@ -698,7 +698,7 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
         "<html lang=\"en\">",
         &format!(
             "<html lang=\"en\" data-site-palette=\"{}\">",
-            crate::site_look::site_palette(&settings)
+            crate::site::look::site_palette(&settings)
         ),
         1,
     );
@@ -714,7 +714,7 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
         escape_html_attribute(&site_title)
     ));
     head.push_str(r#"<link rel="manifest" href="/manifest.json" />"#);
-    head.push_str(&crate::site_look::theme_color_tags(&settings));
+    head.push_str(&crate::site::look::theme_color_tags(&settings));
     // The initial state's `trends_enabled` (`Setting.trends`): the rail shows
     // Explore while it is on, and Search in its place while it is off. Unlike
     // Mastodon, it also counts as off while nothing is allowed to trend, so a
@@ -762,11 +762,11 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
         r#"<meta name="sign-up-through-provider-only" content="{}" />"#,
         state.instance.oidc.only()
     ));
-    let favicon = crate::site_uploads::find(state, "favicon")
+    let favicon = crate::site::uploads::find(state, "favicon")
         .await
         .ok()
         .flatten();
-    let app_icon = crate::site_uploads::find(state, "app_icon")
+    let app_icon = crate::site::uploads::find(state, "app_icon")
         .await
         .ok()
         .flatten();
@@ -778,14 +778,14 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
     html = with_icons(&html, &icons, favicon.is_none());
     // The accent, background colours and font an administrator chose, before
     // the custom stylesheet so that it can still override them.
-    head.push_str(&crate::site_look::style(&settings));
-    if let Some(links) = crate::site_look::links_json(&settings) {
+    head.push_str(&crate::site::look::style(&settings));
+    if let Some(links) = crate::site::look::links_json(&settings) {
         head.push_str(&format!(
             r#"<meta name="sidebar-links" content="{}" />"#,
             escape_html_attribute(&links)
         ));
     }
-    head.push_str(&crate::site_look::custom_css_link(&settings));
+    head.push_str(&crate::site::look::custom_css_link(&settings));
     if !head.is_empty() {
         html = html.replacen("</head>", &format!("{head}</head>"), 1);
     }
@@ -813,7 +813,7 @@ pub(crate) fn icon_links(
     app_icon: impl Fn(u32) -> Option<String>,
 ) -> String {
     let mut links = String::new();
-    for size in crate::site_uploads::FAVICON_SIZES {
+    for size in crate::site::uploads::FAVICON_SIZES {
         let href = favicon(size)
             .unwrap_or_else(|| format!("https://{web_domain}/icons/favicon-{size}x{size}.png"));
         links.push_str(&format!(
@@ -821,7 +821,7 @@ pub(crate) fn icon_links(
             escape_html_attribute(&href)
         ));
     }
-    for size in crate::site_uploads::APPLE_ICON_SIZES {
+    for size in crate::site::uploads::APPLE_ICON_SIZES {
         let href = app_icon(size).unwrap_or_else(|| {
             format!("https://{web_domain}/icons/apple-touch-icon-{size}x{size}.png")
         });

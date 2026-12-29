@@ -67,7 +67,7 @@ pub struct Account {
     /// email, present only while the instance has the feature enabled.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub email_subscriptions: Option<bool>,
-    /// Eunha's: the language the profile is in (`crate::language_detection`),
+    /// Eunha's: the language the profile is in (`crate::i18n::language_detection`),
     /// where one account is asked for on an instance that translates.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detected_language: Option<&'static str>,
@@ -119,7 +119,7 @@ pub struct AccountSource {
     pub hide_collections: Option<bool>,
     pub attribution_domains: Vec<String>,
     pub quote_policy: String,
-    /// eunha's (`crate::protected`), left out unless it is on.
+    /// eunha's (`crate::accounts::protected`), left out unless it is on.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub protected: bool,
 }
@@ -136,7 +136,7 @@ pub struct CredentialAccountState {
 }
 
 impl CredentialAccountState {
-    pub fn of(standing: &crate::user_standing::UserStanding) -> Self {
+    pub fn of(standing: &crate::auth::user_standing::UserStanding) -> Self {
         let error_code = standing.nonfunctional_reason();
         Self {
             functional: standing.functional(),
@@ -239,16 +239,16 @@ pub struct Status {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
     /// eunha's emoji reactions, under Pleroma's name for them
-    /// (`crate::reactions`); absent while the post has none.
+    /// (`crate::statuses::reactions`); absent while the post has none.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub pleroma: Option<crate::reactions::StatusPleroma>,
+    pub pleroma: Option<crate::statuses::reactions::StatusPleroma>,
     /// Who reacted to a direct message with what, for its chat to show
     /// (`crate::entities::statuses::reacted_by`); absent on any other post,
     /// and while nobody has.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub reacted_by: Option<Vec<crate::reactions::ReactedBy>>,
+    pub reacted_by: Option<Vec<crate::statuses::reactions::ReactedBy>>,
     /// The language the post's text is in, when that is not `language`
-    /// (`crate::language_detection`); `und` when it is only known not to be.
+    /// (`crate::i18n::language_detection`); `und` when it is only known not to be.
     /// Present only on an instance that translates.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detected_language: Option<&'static str>,

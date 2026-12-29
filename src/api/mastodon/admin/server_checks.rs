@@ -22,7 +22,7 @@ use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     moderation::role::{self, flag},
-    server_checks::{self, severity, status, Check},
+    monitoring::server_checks::{self, severity, status, Check},
     state::AppState,
 };
 

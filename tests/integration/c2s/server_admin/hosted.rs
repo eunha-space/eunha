@@ -73,7 +73,7 @@ async fn test_hosted_instance_hides_the_server() {
     assert_eq!(keys, ["languages"]);
 
     // The scheduled health checks find nothing to record.
-    eunha::server_checks::run_scheduled(&ctx.state)
+    eunha::monitoring::server_checks::run_scheduled(&ctx.state)
         .await
         .unwrap();
     let recorded: i64 = sqlx::query_scalar("SELECT count(*) FROM admin_server_checks")
@@ -84,10 +84,10 @@ async fn test_hosted_instance_hides_the_server() {
 
     // A self-destruct value, even a valid one, does nothing.
     let mut instance = ctx.state.instance.as_ref().clone();
-    instance.self_destruct = Some(eunha::self_destruct::value(&instance));
-    assert!(!eunha::self_destruct::enabled(&instance));
+    instance.self_destruct = Some(eunha::maintenance::self_destruct::value(&instance));
+    assert!(!eunha::maintenance::self_destruct::enabled(&instance));
     instance.hosted = false;
-    assert!(eunha::self_destruct::enabled(&instance));
+    assert!(eunha::maintenance::self_destruct::enabled(&instance));
 }
 
 /// `[instance.hosting_provider]` credits the host on the About page, through

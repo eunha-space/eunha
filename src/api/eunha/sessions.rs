@@ -78,11 +78,11 @@ pub async fn list_sessions(
     Ok(Json(
         rows.into_iter()
             .map(|r| {
-                let (browser, platform) = crate::browser_detection::detect(&r.user_agent);
+                let (browser, platform) = crate::auth::browser_detection::detect(&r.user_agent);
                 Session {
                     id: r.id.to_string(),
                     ip: r.ip,
-                    description: crate::browser_detection::describe(&r.user_agent),
+                    description: crate::auth::browser_detection::describe(&r.user_agent),
                     user_agent: r.user_agent,
                     browser,
                     platform,
@@ -112,8 +112,8 @@ pub async fn revoke_session(
     .fetch_optional(&state.db)
     .await?
     .ok_or(AppError::NotFound)?;
-    let tokens = crate::sessions::destroy_where_ids(&state.db, &[owned]).await?;
-    crate::sessions::kill_streams(&state, tokens).await;
+    let tokens = crate::auth::sessions::destroy_where_ids(&state.db, &[owned]).await?;
+    crate::auth::sessions::kill_streams(&state, tokens).await;
     Ok(Json(serde_json::json!({})))
 }
 
@@ -187,7 +187,7 @@ pub async fn revoke_application(
     if superapp {
         return Err(AppError::Forbidden);
     }
-    crate::sessions::revoke_application(&state, id, user_id).await?;
+    crate::auth::sessions::revoke_application(&state, id, user_id).await?;
     Ok(Json(serde_json::json!({})))
 }
 
@@ -239,7 +239,7 @@ pub async fn list_login_activities(
         rows.into_iter()
             .map(|r| {
                 let (browser, platform) =
-                    crate::browser_detection::detect(r.user_agent.as_deref().unwrap_or(""));
+                    crate::auth::browser_detection::detect(r.user_agent.as_deref().unwrap_or(""));
                 LoginActivity {
                     id: r.id.to_string(),
                     authentication_method: r.authentication_method,

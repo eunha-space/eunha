@@ -22,9 +22,9 @@ use crate::{
     },
     error::{AppError, AppResult},
     extractors::Params,
+    i18n::translation::{self, Source, TranslateError},
     middleware::AuthenticatedUser,
     state::AppState,
-    translation::{self, Source, TranslateError},
 };
 
 fn error(status: StatusCode, message: &str) -> Response {
@@ -85,7 +85,7 @@ pub(crate) async fn requested_locale(
     headers: &HeaderMap,
     lang: Option<&str>,
 ) -> AppResult<String> {
-    if let Some(locale) = lang.and_then(crate::languages::available_locale) {
+    if let Some(locale) = lang.and_then(crate::i18n::languages::available_locale) {
         return Ok(locale.to_string());
     }
     if let Some(user_id) = user_id {
@@ -95,7 +95,7 @@ pub(crate) async fn requested_locale(
             .flatten();
         if let Some(locale) = locale
             .as_deref()
-            .and_then(crate::languages::available_locale)
+            .and_then(crate::i18n::languages::available_locale)
         {
             return Ok(locale.to_string());
         }
@@ -103,7 +103,7 @@ pub(crate) async fn requested_locale(
     if let Some(locale) = headers
         .get(header::ACCEPT_LANGUAGE)
         .and_then(|v| v.to_str().ok())
-        .and_then(crate::languages::accept_language_locale)
+        .and_then(crate::i18n::languages::accept_language_locale)
     {
         return Ok(locale.to_string());
     }

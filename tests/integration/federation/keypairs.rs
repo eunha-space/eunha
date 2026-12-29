@@ -171,7 +171,7 @@ async fn test_actor_document_serves_the_moved_public_key() {
 /// found when it starts, not by members whose TOTP stops working.
 #[tokio::test]
 async fn test_encryption_keys_are_checked_against_what_the_database_holds() {
-    use eunha::{encryption_keys, rails_encryption::Encryptor};
+    use eunha::crypto::{encryption_keys, rails_encryption::Encryptor};
 
     let ctx = TestContext::new("kp-key-check").await;
     let encryptor = ctx.state.encryptor.clone().unwrap();

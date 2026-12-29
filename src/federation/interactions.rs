@@ -28,8 +28,8 @@ use futures::StreamExt;
 use serde_json::Value;
 
 use crate::federation::json_ld::{self, value_or_id};
-use crate::reactions::Reaction;
 use crate::state::AppState;
+use crate::statuses::reactions::Reaction;
 
 /// The most people kept from one list: as many as one page of
 /// `favourited_by` or `reblogged_by` holds.
@@ -69,7 +69,7 @@ impl crate::jobs::Job for FetchInteractionsWorker {
     }
 
     async fn perform(self, state: &AppState) -> anyhow::Result<()> {
-        let membership = crate::worker_batch::Membership::new(
+        let membership = crate::jobs::worker_batch::Membership::new(
             state,
             self.batch_id.as_deref(),
             self.jid.as_deref(),
@@ -91,9 +91,9 @@ pub async fn fetch_later(
     batch_id: Option<&str>,
 ) {
     let member = |name: &str| document.get(name).cloned().unwrap_or(Value::Null);
-    let jid = batch_id.map(|_| crate::worker_batch::random_id());
+    let jid = batch_id.map(|_| crate::jobs::worker_batch::random_id());
     if let (Some(batch_id), Some(jid)) = (batch_id, &jid) {
-        crate::worker_batch::WorkerBatch::new(Some(batch_id.to_owned()))
+        crate::jobs::worker_batch::WorkerBatch::new(Some(batch_id.to_owned()))
             .add_jobs(state, std::slice::from_ref(jid))
             .await;
     }
@@ -427,7 +427,9 @@ async fn reaction(
             .ok()
             .and_then(|url| url.host_str().map(str::to_owned))
     };
-    if let (Some(shortcode), Some(domain)) = (crate::reactions::shortcode(activity), host(actor)) {
+    if let (Some(shortcode), Some(domain)) =
+        (crate::statuses::reactions::shortcode(activity), host(actor))
+    {
         let known: Option<i64> =
             sqlx::query_scalar("SELECT id FROM custom_emojis WHERE shortcode = $1 AND domain = $2")
                 .bind(shortcode)
@@ -444,7 +446,7 @@ async fn reaction(
     let Some(host) = host(post_uri) else {
         return Ok(None);
     };
-    Ok(crate::reactions::from_activity(state, activity, Some(&host)).await?)
+    Ok(crate::statuses::reactions::from_activity(state, activity, Some(&host)).await?)
 }
 
 #[cfg(test)]

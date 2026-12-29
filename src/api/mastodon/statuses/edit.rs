@@ -138,7 +138,7 @@ pub async fn edit_status(
     // for a post that quotes nothing, a blank text becomes the content
     // warning given (`@options.delete(:spoiler_text)`), which then no longer
     // changes the content warning or marks the post sensitive.
-    let quotes = crate::quotes::find_by_status(&state.db, id)
+    let quotes = crate::statuses::quotes::find_by_status(&state.db, id)
         .await?
         .is_some();
     let mut new_text = form
@@ -165,7 +165,7 @@ pub async fn edit_status(
     let preferred = crate::accounts::preferences::user_defaults(&state, status.account_id)
         .await
         .language;
-    let new_language = crate::languages::valid_locale_cascade(&[
+    let new_language = crate::i18n::languages::valid_locale_cascade(&[
         form.language.as_deref(),
         status.language.as_deref(),
         preferred.as_deref(),
@@ -321,7 +321,7 @@ pub async fn edit_status(
     // original goes into the history first if the post has none, then the
     // edit changes the post, then the version it made goes in too.
     let mut tx = state.db.begin().await?;
-    crate::status_snapshot::create_previous_edit(&mut tx, id).await?;
+    crate::statuses::snapshot::create_previous_edit(&mut tx, id).await?;
 
     // `update_media_attachments!`: `media.update!(attributes.slice(:thumbnail,
     // :description, :focus))` for the next attachments, the added ones
@@ -428,7 +428,7 @@ pub async fn edit_status(
         _ => {
             // `previous_poll.destroy`, its votes and notifications with it.
             if let Some(ep) = &existing_poll {
-                crate::remove_status::destroy_poll_in(&mut tx, ep.id)
+                crate::statuses::remove::destroy_poll_in(&mut tx, ep.id)
                     .await
                     .map_err(AppError::Internal)?;
             }
@@ -442,7 +442,7 @@ pub async fn edit_status(
     )
     .execute(&mut *tx)
     .await?;
-    crate::status_snapshot::create_edit(&mut tx, id, auth.account_id).await?;
+    crate::statuses::snapshot::create_edit(&mut tx, id, auth.account_id).await?;
     tx.commit().await?;
 
     // `update_metadata!`.
@@ -470,7 +470,7 @@ pub async fn edit_status(
 
     // `broadcast_updates!`: `DistributionWorker` with `update`, which tells
     // the boosters and quoters, and the timelines that have it.
-    crate::quotes::distribute_update(&state, id, false).await;
+    crate::statuses::quotes::distribute_update(&state, id, false).await;
 
     let (updated_status, _) = fetch_status_with_account(&state, id).await?;
     let api_status = serialize_status_for_viewer(&state, &updated_status, auth.account_id).await?;
@@ -540,7 +540,7 @@ pub(crate) async fn status_edits(
         // `[@status.build_snapshot(at_time: @status.edited_at ||
         // @status.created_at)]`.
         let mut conn = state.db.acquire().await?;
-        if let Some(snapshot) = crate::status_snapshot::build(&mut conn, id).await? {
+        if let Some(snapshot) = crate::statuses::snapshot::build(&mut conn, id).await? {
             let at = status.edited_at.unwrap_or(status.created_at);
             edits.push(crate::db::models::StatusEdit {
                 id: 0,

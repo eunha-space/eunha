@@ -109,7 +109,8 @@ pub async fn post_status(
     // must be at least MINIMUM_OFFSET (5 min) in the future and is bounded by
     // total (300) and daily (25) per-account limits.
     if let Some(scheduled_at) = scheduled_at {
-        crate::protected::check(&state.db, account.id, form.visibility.as_deref()).await?;
+        crate::accounts::protected::check(&state.db, account.id, form.visibility.as_deref())
+            .await?;
         // `schedule_status!`: the post it would be is validated
         // (`status_for_validation.valid?`), and one that is not valid is a
         // bare `RecordInvalid`.
@@ -226,7 +227,7 @@ pub async fn post_status(
         tx.commit().await?;
         state
             .queues
-            .raise(crate::background::Wake::ScheduledStatuses);
+            .raise(crate::jobs::background::Wake::ScheduledStatuses);
         let resp = crate::api::mastodon::scheduled_statuses::load(&state, account.id, scheduled_id)
             .await?
             .ok_or(AppError::NotFound)?;

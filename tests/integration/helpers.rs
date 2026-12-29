@@ -100,7 +100,7 @@ async fn migrated_template(admin_url: &str) -> String {
                 )
                 .await
                 .expect("connect to template database");
-                eunha::migrate::run(&db)
+                eunha::db::migrate::run(&db)
                     .await
                     .expect("run migrations on template database");
                 db.close().await;
@@ -886,7 +886,7 @@ impl TestContext {
         )
         .await
         .expect("connect to per-test database");
-        eunha::migrate::run(&db)
+        eunha::db::migrate::run(&db)
             .await
             .expect("run migrations on per-test database");
 
@@ -1000,7 +1000,7 @@ impl TestContext {
         // alone, as Mastodon reads them; each test instance has the
         // configuration's copied there, as an upgraded instance would have
         // run `eunha settings import-config`.
-        eunha::settings_import::import_config(&db, &config.instance, false)
+        eunha::settings::import::import_config(&db, &config.instance, false)
             .await
             .expect("failed to import the configured site settings");
         let state = eunha::state::AppState::new(db, config)

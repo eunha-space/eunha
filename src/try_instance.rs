@@ -128,8 +128,8 @@ async fn trial_image(requested: &str) -> Result<String> {
 
 fn configuration(public: &str, secret: &str) -> Result<String> {
     let (vapid_private, vapid_public) = eunha::push::generate_vapid_keypair()?;
-    let primary_key = eunha::rails_encryption::generate_secret();
-    let salt = eunha::rails_encryption::generate_secret();
+    let primary_key = eunha::crypto::rails_encryption::generate_secret();
+    let salt = eunha::crypto::rails_encryption::generate_secret();
     let domain = url::Url::parse(public)?.host_str().unwrap().to_owned();
     Ok(format!(
         r#"database_url = "postgres://eunha:{secret}@postgres/eunha"

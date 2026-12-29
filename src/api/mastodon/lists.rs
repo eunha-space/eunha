@@ -355,7 +355,7 @@ pub async fn add_list_accounts(
     .fetch_all(&state.db)
     .await?;
     for account_id in merge_ids {
-        crate::home_feed::enqueue_merge(&state, account_id, id, crate::home_feed::FeedType::List)
+        crate::feed::home::enqueue_merge(&state, account_id, id, crate::feed::home::FeedType::List)
             .await;
     }
 
@@ -389,8 +389,13 @@ pub async fn remove_list_accounts(
     .fetch_all(&state.db)
     .await?;
     for account_id in unmerge_ids {
-        crate::home_feed::enqueue_unmerge(&state, account_id, id, crate::home_feed::FeedType::List)
-            .await;
+        crate::feed::home::enqueue_unmerge(
+            &state,
+            account_id,
+            id,
+            crate::feed::home::FeedType::List,
+        )
+        .await;
     }
     sqlx::query!(
         "DELETE FROM list_accounts WHERE list_id = $1 AND account_id = ANY($2)",

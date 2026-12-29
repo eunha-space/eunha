@@ -114,7 +114,7 @@ impl crate::jobs::Job for LinkCrawlWorker {
         .retry(0);
 
     async fn perform(self, state: &AppState) -> anyhow::Result<()> {
-        let membership = crate::worker_batch::Membership::new(
+        let membership = crate::jobs::worker_batch::Membership::new(
             state,
             self.batch_id.as_deref(),
             self.jid.as_deref(),

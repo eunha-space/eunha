@@ -691,7 +691,7 @@ pub(super) async fn dimension(
     params: &serde_json::Map<String, Value>,
     window: &super::metrics::Window,
     limit: Option<i64>,
-    locale: crate::locale::Locale,
+    locale: crate::i18n::locale::Locale,
 ) -> AppResult<Vec<Value>> {
     use super::metrics::{dimension_row, standard_locale_name, string_param};
 

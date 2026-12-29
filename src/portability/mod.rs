@@ -4,7 +4,7 @@
 //! `BulkImportService`, `BulkImportRowService`), and the archive takeout
 //! (`Backup`, `BackupService`).
 //!
-//! This is not `eunha import-mastodon` (*src/import.rs*), which moves a
+//! This is not `eunha import-mastodon` (*src/mastodon/import.rs*), which moves a
 //! whole instance's database; this is one account's lists and archive.
 //!
 //! Mastodon serves all of it from web forms. eunha's client is a single-page

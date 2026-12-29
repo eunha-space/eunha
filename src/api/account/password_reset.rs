@@ -14,7 +14,7 @@ use axum::{
 };
 use serde::Deserialize;
 
-use crate::{locale::Locale, state::AppState};
+use crate::{i18n::locale::Locale, state::AppState};
 
 const SENT: &str = "If your email address exists in our database, you will receive a password \
                     recovery link at your email address in a few minutes. Please check your spam \

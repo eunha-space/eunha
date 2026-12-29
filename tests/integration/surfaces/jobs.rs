@@ -351,7 +351,7 @@ async fn test_an_idle_loop_wakes_when_a_job_falls_due() {
 /// poll; an instance under another key prefix hears nothing.
 #[tokio::test]
 async fn test_wake_ups_reach_the_instances_other_processes() {
-    use eunha::background::Wake;
+    use eunha::jobs::background::Wake;
 
     let ctx = durable("jobs-wake-relay").await;
     let config = (*ctx.state.config).clone();
@@ -368,7 +368,7 @@ async fn test_wake_ups_reach_the_instances_other_processes() {
     let mut relays = Vec::new();
     for state in [&other_process, &other_tenant] {
         let mut connected = state.streaming.connections();
-        relays.push(eunha::tenants::spawn(eunha::background::relay_wakes(
+        relays.push(eunha::tenants::spawn(eunha::jobs::background::relay_wakes(
             state.clone(),
         )));
         tokio::time::timeout(Duration::from_secs(5), connected.changed())

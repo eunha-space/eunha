@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 #[derive(Clone)]
 pub struct AppState {
-    pub growth_limits: Arc<crate::growth_limits::GrowthLimits>,
+    pub growth_limits: Arc<crate::tenants::growth_limits::GrowthLimits>,
     pub db: PgPool,
     /// Requests awaiting response headers; sampled only by the private metrics listener.
     pub metrics_in_flight: Arc<std::sync::atomic::AtomicU64>,
@@ -46,13 +46,13 @@ pub struct AppState {
     /// Reads and writes Mastodon's encrypted `keypairs.private_key` column.
     /// `None` when the instance has not been given the encryption keys, in
     /// which case signing keys stay in the legacy `accounts` columns.
-    pub encryptor: Option<crate::rails_encryption::Encryptor>,
+    pub encryptor: Option<crate::crypto::rails_encryption::Encryptor>,
     /// The instance actor's signing key, parsed on first use. Every signed GET
     /// uses it, and loading, decrypting and parsing an RSA key costs more than
     /// signing with it — a post going viral had that at a tenth of eunha's CPU.
     pub instance_actor_key: Arc<tokio::sync::OnceCell<Arc<ojak::sig::signature::PrivateKey>>>,
     /// Raised on enqueue so the durable queue loops need not poll for work.
-    pub queues: Arc<crate::background::QueueWakes>,
+    pub queues: Arc<crate::jobs::background::QueueWakes>,
     /// How this instance runs the jobs in its job queue (crate::jobs).
     pub jobs: Arc<crate::jobs::Runtime>,
     /// Outgoing deliveries, queued in `eunha.ojak_queue` (federation::delivery).
@@ -156,7 +156,10 @@ impl AppState {
         ));
 
         let encryptor = config.active_record_encryption.as_ref().map(|keys| {
-            crate::rails_encryption::Encryptor::new(&keys.primary_key, &keys.key_derivation_salt)
+            crate::crypto::rails_encryption::Encryptor::new(
+                &keys.primary_key,
+                &keys.key_derivation_salt,
+            )
         });
 
         // Deliveries, fetches and every other request to a URL someone else
@@ -174,7 +177,7 @@ impl AppState {
             redis_coordination.clone(),
             redis_keys.clone(),
         );
-        let queues: Arc<crate::background::QueueWakes> = Arc::default();
+        let queues: Arc<crate::jobs::background::QueueWakes> = Arc::default();
         let deliverer = Arc::new(crate::federation::delivery::deliverer(
             &config.instance.local_domain,
             db.clone(),
@@ -213,7 +216,9 @@ impl AppState {
         );
         queues.relay_through(streaming.clone());
         Ok(Self {
-            growth_limits: Arc::new(crate::growth_limits::GrowthLimits::new(&config.limits)),
+            growth_limits: Arc::new(crate::tenants::growth_limits::GrowthLimits::new(
+                &config.limits,
+            )),
             db,
             metrics_in_flight: Arc::default(),
             redis,

@@ -22,8 +22,8 @@ use crate::{
     extractors::Params,
     middleware::AuthenticatedUser,
     moderation::action_log,
+    site::{terms_of_service as tos, terms_of_service::TermsOfService},
     state::AppState,
-    terms_of_service::{self as tos, TermsOfService},
 };
 
 /// A version as the admin pages show it: its source, its rendered text, and

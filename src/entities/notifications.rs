@@ -278,7 +278,7 @@ pub(crate) fn notification_fallback(
     if baseline || supported.iter().any(|t| t == notification_type) {
         return None;
     }
-    let h = crate::translation::html_escape;
+    let h = crate::i18n::translation::html_escape;
     let mention = |account: &crate::entities::types::Account| {
         let domain = account.acct.split_once('@').map(|(_, d)| d.to_owned());
         link_to_mention(
@@ -419,7 +419,7 @@ pub(crate) async fn build_notification(
         m.get(&from_account.id).cloned().unwrap_or_default()
     });
     apply_account_stats(state, &mut notif_account, from_account.id).await;
-    crate::email_subscriptions::fill(state, std::iter::once(&mut notif_account)).await;
+    crate::email::subscriptions::fill(state, std::iter::once(&mut notif_account)).await;
     let notification_type = n.r#type.clone().unwrap_or_default();
     let event = severance_event_of(state, n).await;
     let moderation_warning = moderation_warning_of(state, n).await;

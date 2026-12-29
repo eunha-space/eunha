@@ -101,7 +101,7 @@ async fn test_async_refresh_lifecycle() {
 #[tokio::test]
 async fn test_async_refresh_ids_with_a_secret_key_base() {
     let ctx = TestContext::with_instance_config("async-refresh-skb", |instance| {
-        instance.secret_key_base = Some(eunha::secret_key_base::SecretKeyBase::new(
+        instance.secret_key_base = Some(eunha::crypto::secret_key_base::SecretKeyBase::new(
             "0123456789abcdef".repeat(8),
         ));
     })

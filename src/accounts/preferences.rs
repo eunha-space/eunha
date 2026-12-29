@@ -25,7 +25,7 @@ pub struct UserDefaults {
     pub sensitive: bool,
     pub language: Option<String>,
     pub quote_policy: String,
-    /// `crate::protected`, which holds `privacy` at followers-only.
+    /// `crate::accounts::protected`, which holds `privacy` at followers-only.
     pub protected: bool,
 }
 
@@ -44,7 +44,7 @@ pub async fn user_defaults(state: &AppState, account_id: i64) -> UserDefaults {
         .ok()
         .flatten()
         .unwrap_or(false);
-    let protected = crate::protected::in_settings(&s);
+    let protected = crate::accounts::protected::in_settings(&s);
     UserDefaults {
         protected,
         privacy: s

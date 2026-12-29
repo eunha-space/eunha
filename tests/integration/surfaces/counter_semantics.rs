@@ -758,7 +758,7 @@ async fn test_a_scheduled_direct_message_is_not_counted() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    eunha::background::publish_due_statuses(&ctx.state)
+    eunha::jobs::background::publish_due_statuses(&ctx.state)
         .await
         .expect("publishing must not error");
     assert_eq!(
@@ -785,7 +785,7 @@ async fn test_a_scheduled_direct_message_is_not_counted() {
     .await
     .unwrap();
 
-    eunha::background::publish_due_statuses(&ctx.state)
+    eunha::jobs::background::publish_due_statuses(&ctx.state)
         .await
         .expect("publishing must not error");
 

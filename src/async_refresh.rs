@@ -10,7 +10,7 @@
 //! Mastodon's id is the Redis key signed with `Rails.application.
 //! message_verifier('async_refreshes')`, which derives its key from
 //! `SECRET_KEY_BASE`. An instance configured with its Mastodon's
-//! `secret_key_base` signs ids exactly so ([`crate::secret_key_base`]). One
+//! `secret_key_base` signs ids exactly so ([`crate::crypto::secret_key_base`]). One
 //! without it signs an id of the same shape (the key in base64, `--`, an
 //! HMAC-SHA256 of it) keyed from the instance's VAPID private key, the one
 //! secret every instance is configured with, and both read that kind. Ids are

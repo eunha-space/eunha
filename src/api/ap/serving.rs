@@ -444,7 +444,7 @@ pub fn federation() -> Federation<AppState> {
                         let signer = signer(&ctx).await;
                         let requires_signature =
                             crate::settings::actors_require_signature(ctx.data());
-                        if !crate::delete_account::record_actor_fetch(
+                        if !crate::accounts::deletion::record_actor_fetch(
                             ctx.data(),
                             account.id,
                             signer.as_deref().filter(|_| requires_signature),
@@ -2001,8 +2001,9 @@ async fn nodeinfo(ctx: Ctx) -> Answer<NodeInfo> {
         .fetch_one(&state.db),
     )?;
     // `InstancePresenter#active_user_count(4)` and `(24)`.
-    let active_month = Some(crate::activity_tracker::active_user_count(state, 4).await);
-    let active_halfyear = Some(crate::activity_tracker::active_user_count(state, 24).await);
+    let active_month = Some(crate::monitoring::activity_tracker::active_user_count(state, 4).await);
+    let active_halfyear =
+        Some(crate::monitoring::activity_tracker::active_user_count(state, 24).await);
     let count = |n: Option<i64>| u64::try_from(n.unwrap_or(0)).ok();
     let instance = &state.instance;
     let mut nodeinfo = NodeInfo::new(Software {
@@ -2027,7 +2028,7 @@ async fn nodeinfo(ctx: Ctx) -> Answer<NodeInfo> {
         "optInServerRecommendation": settings.boolean("opt_in_server_recommendation"),
         // Misskey's, which it and its forks draw the instance ticker of a
         // post from this server in.
-        "themeColor": crate::site_look::site_accent(&settings),
+        "themeColor": crate::site::look::site_accent(&settings),
     });
     Ok(nodeinfo)
 }

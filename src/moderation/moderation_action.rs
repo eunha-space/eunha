@@ -181,7 +181,7 @@ pub async fn save(
         // `delete_statuses!`: each one, discarded or not, is discarded with
         // its boosts and logged, and `RemovalWorker` below removes it.
         for status in &statuses {
-            crate::remove_status::discard_with_reblogs_in(&mut tx, status).await?;
+            crate::statuses::remove::discard_with_reblogs_in(&mut tx, status).await?;
             action_log::log(
                 &mut *tx,
                 actor_id,
@@ -238,14 +238,15 @@ pub async fn save(
                 // already sensitive is not changed (`NoChangesSubmittedError`):
                 // no edit, and nothing is sent.
                 if !status.sensitive {
-                    crate::status_snapshot::create_previous_edit(&mut tx, status.id).await?;
+                    crate::statuses::snapshot::create_previous_edit(&mut tx, status.id).await?;
                     sqlx::query!(
                         "UPDATE statuses SET sensitive = true, edited_at = now(), updated_at = now() WHERE id = $1",
                         status.id
                     )
                     .execute(&mut *tx)
                     .await?;
-                    crate::status_snapshot::create_edit(&mut tx, status.id, representative).await?;
+                    crate::statuses::snapshot::create_edit(&mut tx, status.id, representative)
+                        .await?;
                     to_update.push(status.clone());
                 }
                 to_update.push(status.clone());
@@ -355,7 +356,7 @@ pub async fn save(
     tx.commit().await?;
     // The discarded posts' `after_update_commit`s.
     for status in &to_remove {
-        crate::remove_status::after_discard(state, status.id).await;
+        crate::statuses::remove::after_discard(state, status.id).await;
     }
     // A local post marked sensitive was saved by `UpdateStatusService`: its
     // `status.updated` webhook.
@@ -395,13 +396,13 @@ pub async fn save(
 
     // `RemovalWorker` for each post, a local one kept for the strike
     // (`preserve`) and a remote one destroyed (`immediate`).
-    let options = crate::remove_status::Options {
+    let options = crate::statuses::remove::Options {
         preserve: target.is_local(),
         immediate: !target.is_local(),
         ..Default::default()
     };
     for status in &to_remove {
-        crate::remove_status::call(state, status.id, options).await?;
+        crate::statuses::remove::call(state, status.id, options).await?;
     }
     for status in &to_update {
         let Some(updated) = lookup::status_or_discarded(&state.db, status.id).await? else {

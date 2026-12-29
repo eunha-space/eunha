@@ -97,7 +97,7 @@ async fn test_announcements() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    eunha::announcements::run_schedule_once(&ctx.state)
+    eunha::site::announcements::run_schedule_once(&ctx.state)
         .await
         .unwrap();
     let published: bool = sqlx::query_scalar("SELECT published FROM announcements WHERE id = $1")
@@ -192,7 +192,11 @@ async fn test_announcements() {
 async fn test_next_announcement_due() {
     let ctx = TestContext::new("srv-announcements-due").await;
     give_role(&ctx, &ctx.bob_id, 10, MANAGE_ANNOUNCEMENTS).await;
-    let due = || async { eunha::announcements::next_due(&ctx.state).await.unwrap() };
+    let due = || async {
+        eunha::site::announcements::next_due(&ctx.state)
+            .await
+            .unwrap()
+    };
     assert_eq!(
         due().await,
         None,

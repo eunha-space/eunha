@@ -113,8 +113,8 @@ pub(crate) async fn after_block_domain(
         // `AccountStat`'s `update_index('accounts', :account)`.
         crate::search::elasticsearch::indexing::accounts(state, &[account_id, follow.target_id])
             .await;
-        crate::counters::on_follow_removed(state, account_id, follow.target_id).await?;
-        crate::home_feed::unmerge_from_home_and_lists(
+        crate::accounts::counters::on_follow_removed(state, account_id, follow.target_id).await?;
+        crate::feed::home::unmerge_from_home_and_lists(
             state,
             follow.target_id,
             account_id,
@@ -168,7 +168,7 @@ pub(crate) async fn after_block_domain(
     for f in followers {
         // `AccountStat`'s `update_index('accounts', :account)`.
         crate::search::elasticsearch::indexing::accounts(state, &[f.follower_id, account_id]).await;
-        crate::counters::on_follow_removed(state, f.follower_id, account_id).await?;
+        crate::accounts::counters::on_follow_removed(state, f.follower_id, account_id).await?;
         // `return unless follow.account.activitypub?`.
         if f.protocol == crate::db::models::PROTOCOL_ACTIVITYPUB {
             rejects.push((f.id, f.uri, f.follower_uri, f.inbox_url));

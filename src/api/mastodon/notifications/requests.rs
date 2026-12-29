@@ -146,7 +146,7 @@ pub async fn get_notification_requests(
         .zip(result.last())
         .map(|(n, o)| (n.id.as_str(), o.id.as_str()));
     let resp_headers = crate::api::mastodon::link_headers(&req_headers, &uri, bounds);
-    crate::email_subscriptions::fill(&state, result.iter_mut().map(|n| &mut n.account)).await;
+    crate::email::subscriptions::fill(&state, result.iter_mut().map(|n| &mut n.account)).await;
     Ok((resp_headers, Json(result)))
 }
 
@@ -286,7 +286,7 @@ pub async fn get_notification_request(
         m.get(&acc.id).cloned().unwrap_or_default()
     });
     apply_account_stats(&state, &mut api_account, acc.id).await;
-    crate::email_subscriptions::fill(&state, std::iter::once(&mut api_account)).await;
+    crate::email::subscriptions::fill(&state, std::iter::once(&mut api_account)).await;
     Ok(Json(NotificationRequest {
         id: r.id.to_string(),
         created_at: crate::entities::convert::mastodon_date(r.created_at),

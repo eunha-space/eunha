@@ -1,4 +1,4 @@
-//! The pages that take a code mailed beside a link ([`crate::email_codes`]):
+//! The pages that take a code mailed beside a link ([`crate::email::codes`]):
 //! an account's confirmation, from `/auth/setup` while signed in or from
 //! `/auth/confirmation/code` with the address, and a password reset, from the
 //! page that asked for it or from `/auth/password/code`. A right code does
@@ -15,8 +15,8 @@ use serde::Deserialize;
 
 use super::{client_addr, get_session, redirect_to_sign_in, ClientIpExt};
 use crate::{
-    email_codes::{self, Outcome, Purpose},
-    locale::Locale,
+    email::codes::{self, Outcome, Purpose},
+    i18n::locale::Locale,
     state::AppState,
 };
 
@@ -159,14 +159,13 @@ pub async fn confirmation_post(
     let locale = locale(&headers);
     let email = form.email.as_deref().unwrap_or("").trim().to_lowercase();
     let code = form.code.as_deref().unwrap_or("");
-    let outcome =
-        match email_codes::check_by_email(&state, Purpose::Confirmation, &email, code).await {
-            Ok(outcome) => outcome,
-            Err(error) => {
-                tracing::error!(%error, "could not check a confirmation code");
-                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-            }
-        };
+    let outcome = match codes::check_by_email(&state, Purpose::Confirmation, &email, code).await {
+        Ok(outcome) => outcome,
+        Err(error) => {
+            tracing::error!(%error, "could not check a confirmation code");
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
     match confirm(&state, &headers, outcome).await {
         Ok(response) => response,
         Err(outcome) => {
@@ -187,14 +186,13 @@ pub async fn setup_post(
         return redirect_to_sign_in("/auth/setup");
     };
     let code = form.code.as_deref().unwrap_or("");
-    let outcome =
-        match email_codes::check(&state, Purpose::Confirmation, session.user_id, code).await {
-            Ok(outcome) => outcome,
-            Err(error) => {
-                tracing::error!(%error, "could not check a confirmation code");
-                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-            }
-        };
+    let outcome = match codes::check(&state, Purpose::Confirmation, session.user_id, code).await {
+        Ok(outcome) => outcome,
+        Err(error) => {
+            tracing::error!(%error, "could not check a confirmation code");
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
     match confirm(&state, &headers, outcome).await {
         Ok(response) => response,
         Err(Outcome::Locked) => Redirect::to("/auth/setup?code=locked").into_response(),
@@ -278,14 +276,13 @@ pub async fn reset_post(
     let html = super::password_reset::wants_html(&headers);
     let email = form.email.as_deref().unwrap_or("").trim().to_lowercase();
     let code = form.code.as_deref().unwrap_or("");
-    let outcome =
-        match email_codes::check_by_email(&state, Purpose::PasswordReset, &email, code).await {
-            Ok(outcome) => outcome,
-            Err(error) => {
-                tracing::error!(%error, "could not check a password reset code");
-                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-            }
-        };
+    let outcome = match codes::check_by_email(&state, Purpose::PasswordReset, &email, code).await {
+        Ok(outcome) => outcome,
+        Err(error) => {
+            tracing::error!(%error, "could not check a password reset code");
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
     let user_id = match reset_user(&state, outcome).await {
         Ok(user_id) => user_id,
         Err(outcome) if html => {

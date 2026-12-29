@@ -301,7 +301,7 @@ pub async fn run_media_queue(state: AppState) {
                     tracing::warn!(%error, "could not find when the next media job is due");
                     Some(MEDIA_QUEUE_ERROR_IDLE)
                 });
-                crate::background::idle_until(
+                crate::jobs::background::idle_until(
                     &state.queues.media,
                     &state.stop,
                     due.map(|due| due.max(MEDIA_QUEUE_IDLE)),
@@ -312,7 +312,7 @@ pub async fn run_media_queue(state: AppState) {
             Ok(_) => {}
             Err(e) => {
                 tracing::error!(error = %e, "media processing queue batch failed");
-                crate::background::rest(&state.stop, MEDIA_QUEUE_ERROR_IDLE).await;
+                crate::jobs::background::rest(&state.stop, MEDIA_QUEUE_ERROR_IDLE).await;
             }
         }
     }

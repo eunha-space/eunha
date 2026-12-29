@@ -128,7 +128,7 @@ uuid = { version = "1", features = ["v4", "serde"] }
 # Time
 chrono = { version = "0.4", features = ["serde"] }
 # The IANA zones behind `users.time_zone`, which Rails resolves through tzinfo
-# (src/time_zones.rs)
+# (src/i18n/time_zones.rs)
 chrono-tz = "0.10"
 
 # Error handling
@@ -144,7 +144,7 @@ serde_urlencoded = "0.7"
 hex = "0.4"
 sha2 = "0.10"
 hmac = "0.12"
-# Base32 TOTP secrets and the QR code that carries them (src/two_factor.rs)
+# Base32 TOTP secrets and the QR code that carries them (src/auth/two_factor.rs)
 data-encoding = "2"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 rsa = { version = "0.9", features = ["sha2", "pem"] }
@@ -195,7 +195,7 @@ futures = "0.3"
 itertools = "0.14"
 indexmap = "2"
 regex = "1"
-# Which language a post is in (`src/language_detection.rs`).
+# Which language a post is in (`src/i18n/language_detection.rs`).
 whatlang = "0.18"
 whichlang = "0.1"
 unicode-normalization = "0.1"
@@ -243,15 +243,15 @@ roxmltree = "0.21.1"
 encoding_rs = "0.8"
 # The public suffix list, for `PublicSuffix.domain` (src/federation/process_account.rs)
 psl = "2"
-# Optional error reporting to a Sentry-protocol server (src/error_reporting.rs)
+# Optional error reporting to a Sentry-protocol server (src/monitoring/error_reporting.rs)
 sentry ={ version = "0.49.6", default-features = false, features = ["backtrace", "contexts", "panic", "reqwest", "rustls", "tracing"] }
 openidconnect = { version = "4.1", default-features = false, features = ["timing-resistant-secret-traits"] }
-# Claude, one of the services that translate posts (src/translation.rs).
+# Claude, one of the services that translate posts (src/i18n/translation.rs).
 anthropic = { version = "0.5.0", default-features = false, features = ["log", "reqwest-0_13"] }
 
 [dev-dependencies]
 # `DebuggingRecorder` and captured Sentry events, to read back what a test
-# reported (src/error_reporting.rs)
+# reported (src/monitoring/error_reporting.rs)
 sentry = { version = "0.49.6", default-features = false, features = ["test", "tracing"] }
 metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
 axum-test = "17"

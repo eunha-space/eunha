@@ -6,15 +6,15 @@
 //! Mastodon: app/policies/announcement_policy.rb
 
 use crate::{
-    announcements::mail::{
-        find, mail, AdminAnnouncement, DistributeAnnouncementNotificationWorker, Row,
-    },
     error::{AppError, AppResult},
     extractors::{FlexBool, Params},
     middleware::AuthenticatedUser,
     moderation::{
         action_log::{self, Target},
         role::{self, flag},
+    },
+    site::announcements::mail::{
+        find, mail, AdminAnnouncement, DistributeAnnouncementNotificationWorker, Row,
     },
     state::AppState,
 };
@@ -202,9 +202,11 @@ pub async fn create_admin_announcement(
     action_log::log(&mut *tx, auth.account_id, "create", &target(&row)).await?;
     tx.commit().await?;
     // The schedule sleeps until the next announcement it knows of is due.
-    state.queues.raise(crate::background::Wake::Announcements);
+    state
+        .queues
+        .raise(crate::jobs::background::Wake::Announcements);
     if row.published {
-        crate::announcements::publish_later(&state, row.id).await;
+        crate::site::announcements::publish_later(&state, row.id).await;
     }
     Ok(Json(row.into_api(&state.urls)))
 }
@@ -241,9 +243,11 @@ pub async fn update_admin_announcement(
     action_log::log(&mut *tx, auth.account_id, "update", &target(&row)).await?;
     tx.commit().await?;
     // The schedule sleeps until the next announcement it knows of is due.
-    state.queues.raise(crate::background::Wake::Announcements);
+    state
+        .queues
+        .raise(crate::jobs::background::Wake::Announcements);
     if row.published {
-        crate::announcements::publish_later(&state, row.id).await;
+        crate::site::announcements::publish_later(&state, row.id).await;
     }
     Ok(Json(row.into_api(&state.urls)))
 }
@@ -272,8 +276,10 @@ pub async fn publish_admin_announcement(
     action_log::log(&mut *tx, auth.account_id, "update", &target(&row)).await?;
     tx.commit().await?;
     // The schedule sleeps until the next announcement it knows of is due.
-    state.queues.raise(crate::background::Wake::Announcements);
-    crate::announcements::publish_later(&state, id).await;
+    state
+        .queues
+        .raise(crate::jobs::background::Wake::Announcements);
+    crate::site::announcements::publish_later(&state, id).await;
     Ok(Json(row.into_api(&state.urls)))
 }
 
@@ -300,7 +306,7 @@ pub async fn unpublish_admin_announcement(
     .await?;
     action_log::log(&mut *tx, auth.account_id, "update", &target(&row)).await?;
     tx.commit().await?;
-    crate::announcements::unpublish(&state, id).await;
+    crate::site::announcements::unpublish(&state, id).await;
     Ok(Json(row.into_api(&state.urls)))
 }
 
@@ -332,7 +338,7 @@ pub async fn delete_admin_announcement(
     action_log::log(&mut *tx, auth.account_id, "destroy", &target(&row)).await?;
     tx.commit().await?;
     if row.published {
-        crate::announcements::unpublish(&state, id).await;
+        crate::site::announcements::unpublish(&state, id).await;
     }
     Ok(Json(serde_json::json!({})))
 }

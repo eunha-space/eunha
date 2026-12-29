@@ -5,7 +5,7 @@
 //! Mastodon: none
 
 use crate::{
-    config::HostingProvider, settings::Snapshot, site_look::BackgroundOptions, state::AppState,
+    config::HostingProvider, settings::Snapshot, site::look::BackgroundOptions, state::AppState,
 };
 use axum::Json;
 use serde::Serialize;
@@ -33,7 +33,7 @@ pub async fn show(state: AppState) -> Json<InstanceExtras> {
     let url = |var: &'static str| {
         let state = &state;
         async move {
-            crate::site_uploads::find(state, var)
+            crate::site::uploads::find(state, var)
                 .await
                 .ok()
                 .flatten()

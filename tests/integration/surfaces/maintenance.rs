@@ -83,7 +83,7 @@ async fn statuses_cleanup_deletes_what_the_policy_does_not_keep() {
     .await
     .unwrap();
 
-    eunha::statuses_cleanup::perform(&ctx.state).await.unwrap();
+    eunha::statuses::cleanup::perform(&ctx.state).await.unwrap();
     assert!(deleted(&ctx, plain).await);
     for kept in [direct, pinned, favourited, recent] {
         assert!(!deleted(&ctx, kept).await, "{kept} should be kept");
@@ -98,7 +98,7 @@ async fn statuses_cleanup_deletes_what_the_policy_does_not_keep() {
         )
         .await;
     assert_eq!(resp.status(), StatusCode::OK);
-    eunha::statuses_cleanup::perform(&ctx.state).await.unwrap();
+    eunha::statuses::cleanup::perform(&ctx.state).await.unwrap();
     assert!(deleted(&ctx, favourited).await);
     assert!(!deleted(&ctx, pinned).await);
 }
@@ -109,7 +109,7 @@ async fn statuses_cleanup_deletes_what_the_policy_does_not_keep() {
 async fn a_disabled_policy_deletes_nothing() {
     let ctx = TestContext::new("statuses-cleanup-off").await;
     let alice: i64 = ctx.alice_id.parse().unwrap();
-    assert!(!eunha::statuses_cleanup::any_enabled(&ctx.state)
+    assert!(!eunha::statuses::cleanup::any_enabled(&ctx.state)
         .await
         .unwrap());
     let old = id_days_ago(30, 1);
@@ -121,10 +121,10 @@ async fn a_disabled_policy_deletes_nothing() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    assert!(!eunha::statuses_cleanup::any_enabled(&ctx.state)
+    assert!(!eunha::statuses::cleanup::any_enabled(&ctx.state)
         .await
         .unwrap());
-    eunha::statuses_cleanup::perform(&ctx.state).await.unwrap();
+    eunha::statuses::cleanup::perform(&ctx.state).await.unwrap();
     assert!(!deleted(&ctx, old).await);
 
     sqlx::query(
@@ -134,7 +134,7 @@ async fn a_disabled_policy_deletes_nothing() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    assert!(eunha::statuses_cleanup::any_enabled(&ctx.state)
+    assert!(eunha::statuses::cleanup::any_enabled(&ctx.state)
         .await
         .unwrap());
 }
@@ -178,7 +178,9 @@ async fn ip_cleanup_forgets_addresses_after_a_year() {
     .await
     .unwrap();
 
-    eunha::ip_cleanup::perform(&ctx.state).await.unwrap();
+    eunha::maintenance::ip_cleanup::perform(&ctx.state)
+        .await
+        .unwrap();
 
     let sign_up_ip: Option<String> =
         sqlx::query_scalar("SELECT host(sign_up_ip) FROM users WHERE id = $1")
@@ -223,7 +225,9 @@ async fn access_tokens_vacuum_deletes_spent_tokens() {
         .fetch_one(&ctx.db)
         .await
         .unwrap();
-    let deleted = eunha::vacuum::vacuum_access_tokens(&ctx.db).await.unwrap();
+    let deleted = eunha::maintenance::vacuum::vacuum_access_tokens(&ctx.db)
+        .await
+        .unwrap();
     assert_eq!(deleted, 2);
     let after: i64 = sqlx::query_scalar("SELECT count(*) FROM oauth_access_tokens")
         .fetch_one(&ctx.db)
@@ -268,7 +272,7 @@ async fn collection_item_cleanup_deletes_spent_items() {
     .await
     .unwrap();
     assert_eq!(
-        eunha::collection_item_cleanup::perform(&ctx.db)
+        eunha::maintenance::collection_item_cleanup::perform(&ctx.db)
             .await
             .unwrap(),
         1

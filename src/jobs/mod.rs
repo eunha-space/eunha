@@ -21,7 +21,10 @@
 //!
 //! Mastodon: config/sidekiq.yml, config/initializers/sidekiq.rb
 
+pub mod background;
 mod registry;
+pub mod scheduled_tasks;
+pub mod worker_batch;
 
 use std::future::Future;
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
@@ -317,7 +320,7 @@ pub async fn requeue_at<J: Job>(
     let args = serde_json::to_value(&job)?;
     let id = insert(&state.db, J::KIND, &J::OPTIONS, &args, delay).await?;
     if id.is_some() {
-        state.queues.raise(crate::background::Wake::Jobs);
+        state.queues.raise(crate::jobs::background::Wake::Jobs);
     }
     Ok(id)
 }
@@ -420,7 +423,7 @@ async fn enqueue<J: Job>(state: &AppState, delay: Duration, job: J) -> anyhow::R
 /// Wake the job loops for job `id`, which has just been queued, or run it
 /// at once under [`Mode::Immediate`].
 fn wake(state: &AppState, id: i64) {
-    state.queues.raise(crate::background::Wake::Jobs);
+    state.queues.raise(crate::jobs::background::Wake::Jobs);
     if state.jobs.mode() == Mode::Immediate {
         let state = state.clone();
         let running = Running::start(&state.jobs);
@@ -799,7 +802,7 @@ pub async fn run(state: AppState, index: usize) {
                 }
                 Err(error) => {
                     tracing::error!(%error, "could not claim jobs");
-                    crate::background::rest(&state.stop, Duration::from_secs(5)).await;
+                    crate::jobs::background::rest(&state.stop, Duration::from_secs(5)).await;
                     continue;
                 }
             }

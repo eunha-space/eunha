@@ -150,10 +150,10 @@ async fn suspend_accounts(state: &AppState, block: &Block) -> Result<Option<i64>
                 id
             }
         };
-        crate::delete_account::call(
+        crate::accounts::deletion::call(
             state,
             account_id,
-            crate::delete_account::Options {
+            crate::accounts::deletion::Options {
                 reserve_username: true,
                 suspended_at: Some(block.created_at),
                 relationship_severance_event: Some(event_id),
@@ -234,10 +234,10 @@ pub async fn after_unallow(state: &AppState, domain: &str) -> Result<()> {
     .fetch_all(&state.db)
     .await?;
     for account_id in accounts {
-        crate::delete_account::call(
+        crate::accounts::deletion::call(
             state,
             account_id,
-            crate::delete_account::Options {
+            crate::accounts::deletion::Options {
                 reserve_username: false,
                 ..Default::default()
             },

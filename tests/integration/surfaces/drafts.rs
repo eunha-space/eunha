@@ -133,7 +133,7 @@ async fn the_vacuum_spares_a_drafts_files_until_it_is_deleted() {
     let orphan = upload(&ctx, &ctx.alice_id, 3).await;
     let draft = save(&ctx, json!({ "media_ids": [kept.to_string()] })).await;
 
-    eunha::vacuum::vacuum_media_attachments(&ctx.state, None)
+    eunha::maintenance::vacuum::vacuum_media_attachments(&ctx.state, None)
         .await
         .unwrap();
     assert!(media_exists(&ctx, kept).await);
@@ -141,7 +141,7 @@ async fn the_vacuum_spares_a_drafts_files_until_it_is_deleted() {
 
     let path = format!("{PATH}/{}", draft["id"].as_str().unwrap());
     ctx.api.delete(&path, &ctx.alice_token).await;
-    eunha::vacuum::vacuum_media_attachments(&ctx.state, None)
+    eunha::maintenance::vacuum::vacuum_media_attachments(&ctx.state, None)
         .await
         .unwrap();
     assert!(!media_exists(&ctx, kept).await);
@@ -151,7 +151,7 @@ async fn the_vacuum_spares_a_drafts_files_until_it_is_deleted() {
 async fn drafts_go_with_the_account() {
     let ctx = TestContext::new("drafts-account").await;
     save(&ctx, json!({ "text": "never sent" })).await;
-    Box::pin(eunha::delete_account::call(
+    Box::pin(eunha::accounts::deletion::call(
         &ctx.state,
         ctx.alice_id.parse().unwrap(),
         Default::default(),

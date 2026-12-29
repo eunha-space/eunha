@@ -797,7 +797,7 @@ async fn test_times_without_seconds_are_read() {
 
 /// A post from another server that opens with a mention reaches a follower's
 /// home feed only when they follow the account it mentions
-/// (`eunha::leading_mention`), whether or not that account could be fetched,
+/// (`eunha::statuses::leading_mention`), whether or not that account could be fetched,
 /// and whatever address the link gives for it.
 #[tokio::test]
 async fn test_a_remote_post_opening_with_a_mention_needs_that_account_followed() {

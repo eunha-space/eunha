@@ -62,10 +62,10 @@ pub(crate) async fn handle_delete(
         else {
             return Ok(());
         };
-        let deleted = crate::delete_account::call(
+        let deleted = crate::accounts::deletion::call(
             state,
             account_id,
-            crate::delete_account::Options {
+            crate::accounts::deletion::Options {
                 reserve_username: false,
                 skip_activitypub: true,
                 ..Default::default()
@@ -208,12 +208,12 @@ async fn delete_status(
     if crate::federation::forwarder::forwardable(state, activity, status_id).await {
         crate::federation::forwarder::forward(state, account_id, activity, status_id).await;
     }
-    crate::remove_status::call(
+    crate::statuses::remove::call(
         state,
         status_id,
-        crate::remove_status::Options {
+        crate::statuses::remove::Options {
             redraft: false,
-            ..crate::remove_status::Options::default()
+            ..crate::statuses::remove::Options::default()
         },
     )
     .await?;
@@ -223,7 +223,12 @@ async fn delete_status(
 /// `RemoveStatusService` with `redraft: false` for a remote status whose
 /// server says it is gone (`FetchRemoteStatusService#fetch_status`).
 pub(crate) async fn remove_remote_status(state: &AppState, status_id: i64) -> AppResult<()> {
-    crate::remove_status::call(state, status_id, crate::remove_status::Options::default()).await?;
+    crate::statuses::remove::call(
+        state,
+        status_id,
+        crate::statuses::remove::Options::default(),
+    )
+    .await?;
     Ok(())
 }
 
@@ -282,7 +287,7 @@ pub(crate) async fn handle_announce(
     let requested_through_relay = activity
         .get(crate::federation::inbox::THROUGH_RELAY)
         .is_some_and(|flag| flag == &Value::Bool(true))
-        || crate::relays::forwards_to_us(state, booster_id).await;
+        || crate::federation::relays::forwards_to_us(state, booster_id).await;
 
     // Find the boosted status in our database.
     let original_id = sqlx::query_scalar!(
@@ -519,10 +524,11 @@ async fn store_boost(state: &AppState, activity: &Value, announce: Announce<'_>)
     // announce was already recorded, which is how a redelivery counts once.
     if let Some(boost_id) = inserted {
         // `set_conversation`: a boost starts a conversation of its own.
-        crate::conversation::assign(&state.db, boost_id).await?;
-        if let Err(e) =
-            crate::counters::on_status_created(&state.db, booster_id, visibility, None, published)
-                .await
+        crate::statuses::conversation::assign(&state.db, boost_id).await?;
+        if let Err(e) = crate::accounts::counters::on_status_created(
+            &state.db, booster_id, visibility, None, published,
+        )
+        .await
         {
             tracing::error!(booster_id, error = %e, "failed to count a federated boost");
         }
@@ -597,7 +603,7 @@ pub(crate) async fn handle_like(
     let Some(status_id) = crate::federation::inbox::kept_status(state, object_uri).await? else {
         return Ok(());
     };
-    if !crate::reactions::accepts(state, status_id, actor_uri).await? {
+    if !crate::statuses::reactions::accepts(state, status_id, actor_uri).await? {
         return Ok(());
     }
 
@@ -607,14 +613,14 @@ pub(crate) async fn handle_like(
     };
 
     // An emoji reaction, a `Like` carrying an emoji or an `EmojiReact`, is
-    // the favourite with its emoji kept beside it (`crate::reactions`). An
+    // the favourite with its emoji kept beside it (`crate::statuses::reactions`). An
     // `EmojiReact` without a reaction eunha can read is nothing.
     let emoji_react = activity.get("type").and_then(Value::as_str) == Some("EmojiReact");
     let actor_domain = url::Url::parse(actor_uri)
         .ok()
         .and_then(|u| u.host_str().map(str::to_owned));
     let reaction =
-        crate::reactions::from_activity(state, activity, actor_domain.as_deref()).await?;
+        crate::statuses::reactions::from_activity(state, activity, actor_domain.as_deref()).await?;
     if emoji_react && reaction.is_none() {
         return Ok(());
     }
@@ -643,7 +649,7 @@ pub(crate) async fn handle_like(
         match &reaction {
             // The favourite is the `EmojiReact`'s own only when it made it.
             Some(reaction) => {
-                crate::reactions::attach(
+                crate::statuses::reactions::attach(
                     state,
                     favourite_id,
                     reaction,
@@ -654,7 +660,7 @@ pub(crate) async fn handle_like(
             }
             // A plain `Like` of what an `EmojiReact` favourited makes the
             // favourite the `Like`'s, to outlast the reaction's `Undo`.
-            None => crate::reactions::keep_favourite(state, favourite_id).await?,
+            None => crate::statuses::reactions::keep_favourite(state, favourite_id).await?,
         }
     }
     if favourited {
@@ -902,10 +908,10 @@ pub(crate) async fn handle_update(
             let previous_edit = match &previous {
                 Some(p) => {
                     let mut conn = state.db.acquire().await?;
-                    if crate::status_snapshot::has_edits(&mut conn, p.id).await? {
+                    if crate::statuses::snapshot::has_edits(&mut conn, p.id).await? {
                         None
                     } else {
-                        crate::status_snapshot::build(&mut conn, p.id).await?
+                        crate::statuses::snapshot::build(&mut conn, p.id).await?
                     }
                 }
                 None => None,
@@ -1161,7 +1167,7 @@ pub(crate) async fn handle_update(
             .fetch_optional(&state.db)
             .await?
             {
-                if let Err(error) = crate::featured_tags::update_for_status(
+                if let Err(error) = crate::accounts::featured_tags::update_for_status(
                     &state.db,
                     row.account_id,
                     row.id,
@@ -1219,7 +1225,7 @@ pub(crate) async fn handle_update(
                 if let Some(original) = &previous_edit {
                     original.save(&mut conn, row.id, None, created_at).await?;
                 }
-                crate::status_snapshot::create_edit(&mut conn, row.id, row.account_id).await?;
+                crate::statuses::snapshot::create_edit(&mut conn, row.id, row.account_id).await?;
                 drop(conn);
                 // `reset_preview_card!`: the card is fetched again, from the
                 // `Link` attachment if there is one.
@@ -1232,7 +1238,7 @@ pub(crate) async fn handle_update(
                 .await;
             }
             if if explicit { significant } else { quote_moved } {
-                crate::quotes::distribute_update(state, row.id, false).await;
+                crate::statuses::quotes::distribute_update(state, row.id, false).await;
             }
             // `forward_activity! if significant_changes? &&
             // @status_parser.edited_at > last_edit_date`.
@@ -1343,7 +1349,7 @@ async fn implicit_status_update(
     )
     .await?
     {
-        crate::quotes::distribute_update(state, row.id, false).await;
+        crate::statuses::quotes::distribute_update(state, row.id, false).await;
     }
     Ok(())
 }

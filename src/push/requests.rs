@@ -145,7 +145,8 @@ impl crate::jobs::Job for UnfilterNotificationsWorker {
         .fetch_all(&state.db)
         .await?;
         for status_id in direct {
-            crate::statuses::conversations::add_status(state, self.account_id, status_id).await;
+            crate::statuses::direct_conversations::add_status(state, self.account_id, status_id)
+                .await;
         }
 
         // `unfilter_notifications!`

@@ -44,7 +44,7 @@ async fn test_dashboard() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    eunha::server_checks::run_scheduled(&ctx.state)
+    eunha::monitoring::server_checks::run_scheduled(&ctx.state)
         .await
         .unwrap();
 
@@ -92,7 +92,7 @@ async fn test_dashboard() {
             .await,
     )
     .await;
-    eunha::server_checks::run_scheduled(&ctx.state)
+    eunha::monitoring::server_checks::run_scheduled(&ctx.state)
         .await
         .unwrap();
     let dashboard = json_ok(
@@ -139,7 +139,7 @@ async fn test_media_privacy_check() {
     })
     .await;
     make_admin(&ctx).await;
-    eunha::server_checks::run_scheduled(&ctx.state)
+    eunha::monitoring::server_checks::run_scheduled(&ctx.state)
         .await
         .unwrap();
     let exposed = pending_server_checks(&ctx).await;

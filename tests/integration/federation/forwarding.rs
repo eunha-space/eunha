@@ -703,7 +703,7 @@ async fn test_a_rename_moves_local_addresses_to_the_new_domain() {
 
     let new = format!("new-{}", ctx.domain);
     for _ in 0..2 {
-        eunha::import::rename(&ctx.db, &ctx.domain, &new)
+        eunha::mastodon::import::rename(&ctx.db, &ctx.domain, &new)
             .await
             .unwrap();
     }

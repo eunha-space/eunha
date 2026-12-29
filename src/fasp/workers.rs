@@ -774,7 +774,7 @@ impl crate::jobs::Job for PostResponsesWorker {
     const OPTIONS: crate::jobs::Options = options(0);
 
     async fn perform(self, state: &AppState) -> anyhow::Result<()> {
-        let membership = crate::worker_batch::Membership::new(
+        let membership = crate::jobs::worker_batch::Membership::new(
             state,
             self.batch_id.as_deref(),
             self.jid.as_deref(),
@@ -813,9 +813,9 @@ pub async fn post_responses_later(state: &AppState, status_id: i64, batch_id: Op
             return;
         }
     }
-    let jid = batch_id.map(|_| crate::worker_batch::random_id());
+    let jid = batch_id.map(|_| crate::jobs::worker_batch::random_id());
     if let (Some(batch_id), Some(jid)) = (batch_id, &jid) {
-        crate::worker_batch::WorkerBatch::new(Some(batch_id.to_owned()))
+        crate::jobs::worker_batch::WorkerBatch::new(Some(batch_id.to_owned()))
             .add_jobs(state, std::slice::from_ref(jid))
             .await;
     }

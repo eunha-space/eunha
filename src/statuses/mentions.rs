@@ -183,7 +183,7 @@ pub async fn store_statuses_tags(
     .fetch_optional(&state.db)
     .await?
     {
-        crate::featured_tags::update_for_status(
+        crate::accounts::featured_tags::update_for_status(
             &state.db,
             account_id,
             status_id,

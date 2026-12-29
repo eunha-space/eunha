@@ -1359,7 +1359,7 @@ async fn test_suspended_account_cleanup_after_delay() {
         .await;
 
     // A fresh suspension is still reversible, so nothing is purged yet.
-    eunha::background::process_deletion_requests(&ctx.state)
+    eunha::jobs::background::process_deletion_requests(&ctx.state)
         .await
         .unwrap();
     let requests: i64 =
@@ -1378,7 +1378,7 @@ async fn test_suspended_account_cleanup_after_delay() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    eunha::background::process_deletion_requests(&ctx.state)
+    eunha::jobs::background::process_deletion_requests(&ctx.state)
         .await
         .unwrap();
 
@@ -1987,7 +1987,7 @@ async fn test_admin_tag_metrics() {
     let language = languages[0]["key"].as_str().unwrap();
     assert_eq!(
         languages[0]["human_key"],
-        eunha::languages::standard_locale_name(language)
+        eunha::i18n::languages::standard_locale_name(language)
     );
 }
 

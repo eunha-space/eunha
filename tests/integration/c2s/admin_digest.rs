@@ -2,7 +2,7 @@
 //! what follows within the window goes out as one summary, and a summary opens
 //! the next window.
 
-use eunha::admin_digest::{self, Alert};
+use eunha::email::admin_digest::{self, Alert};
 
 use crate::helpers::{make_admin, TestContext};
 

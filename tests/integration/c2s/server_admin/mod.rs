@@ -407,7 +407,7 @@ async fn test_import_config_fills_only_what_is_not_saved() {
     instance.contact_email = Some("staff@example.com".into());
     instance.approval_required = true;
 
-    let report = eunha::settings_import::import_config(&ctx.db, &instance, false)
+    let report = eunha::settings::import::import_config(&ctx.db, &instance, false)
         .await
         .unwrap();
     assert_eq!(report.kept, ["site_title"]);
@@ -430,7 +430,7 @@ async fn test_import_config_fills_only_what_is_not_saved() {
     assert_eq!(v2["registrations"]["approval_required"], true);
 
     // A second run writes nothing.
-    let again = eunha::settings_import::import_config(&ctx.db, &instance, false)
+    let again = eunha::settings::import::import_config(&ctx.db, &instance, false)
         .await
         .unwrap();
     assert!(again.written.is_empty(), "{again:?}");
@@ -453,7 +453,7 @@ async fn test_migrate_imports_the_configuration_once_when_owed() {
     let mut instance = ctx.state.instance.as_ref().clone();
     instance.title = "Configured title".into();
 
-    let nothing = eunha::settings_import::import_if_owed(&ctx.db, &instance)
+    let nothing = eunha::settings::import::import_if_owed(&ctx.db, &instance)
         .await
         .unwrap();
     assert_eq!(nothing, None, "nothing owed");
@@ -465,12 +465,12 @@ async fn test_migrate_imports_the_configuration_once_when_owed() {
         .execute(&ctx.db)
         .await
         .unwrap();
-    let report = eunha::settings_import::import_if_owed(&ctx.db, &instance)
+    let report = eunha::settings::import::import_if_owed(&ctx.db, &instance)
         .await
         .unwrap()
         .expect("owed");
     assert!(report.written.iter().any(|w| w == "site_title"));
-    assert!(!eunha::settings_import::owed(&ctx.db).await.unwrap());
+    assert!(!eunha::settings::import::owed(&ctx.db).await.unwrap());
     let v2 = json_ok(ctx.api.get("/api/v2/instance", None).await).await;
     assert_eq!(v2["title"], "Configured title");
 
@@ -478,7 +478,7 @@ async fn test_migrate_imports_the_configuration_once_when_owed() {
         .execute(&ctx.db)
         .await
         .unwrap();
-    let again = eunha::settings_import::import_if_owed(&ctx.db, &instance)
+    let again = eunha::settings::import::import_if_owed(&ctx.db, &instance)
         .await
         .unwrap();
     assert_eq!(again, None, "imported once");
@@ -809,7 +809,7 @@ async fn test_content_retention() {
     .unwrap();
 
     // Without periods, nothing goes.
-    eunha::vacuum::perform(&ctx.state).await;
+    eunha::maintenance::vacuum::perform(&ctx.state).await;
     let count = |ids: Vec<i64>| {
         let db = ctx.db.clone();
         async move {
@@ -824,7 +824,7 @@ async fn test_content_retention() {
 
     crate::helpers::set_setting(&ctx.db, "content_cache_retention_period", "30").await;
     crate::helpers::set_setting(&ctx.db, "media_cache_retention_period", "14").await;
-    eunha::vacuum::perform(&ctx.state).await;
+    eunha::maintenance::vacuum::perform(&ctx.state).await;
     assert_eq!(count(vec![old_remote]).await, 0);
     assert_eq!(count(vec![new_remote, old_local]).await, 2);
     let (file, remote_url): (Option<String>, String) =

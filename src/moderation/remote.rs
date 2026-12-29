@@ -7,8 +7,8 @@
 
 use anyhow::Result;
 
+use crate::accounts::deletion::suspension_origin;
 use crate::db::models::Account;
-use crate::delete_account::suspension_origin;
 use crate::state::AppState;
 
 /// `set_suspension!` and `after_suspension_change!`: follow the actor's
@@ -20,11 +20,12 @@ pub async fn set_suspension(state: &AppState, account: &Account, suspended: bool
         return Ok(true);
     }
     if is_suspended && !suspended {
-        crate::delete_account::unsuspend(state, account.id).await?;
+        crate::accounts::deletion::unsuspend(state, account.id).await?;
         super::suspension::unsuspend_later(state, account.id).await;
         Ok(false)
     } else if !is_suspended && suspended {
-        crate::delete_account::suspend(state, account.id, suspension_origin::REMOTE, true).await?;
+        crate::accounts::deletion::suspend(state, account.id, suspension_origin::REMOTE, true)
+            .await?;
         super::suspension::suspend_later(state, account.id).await;
         Ok(true)
     } else {

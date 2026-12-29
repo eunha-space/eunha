@@ -3,10 +3,18 @@
 //!
 //! Mastodon: none
 
-pub mod conversations;
+pub mod cleanup;
+pub mod conversation;
+pub mod direct_conversations;
 pub mod favourites;
+pub mod leading_mention;
+pub mod mentioned_posts;
 pub mod mentions;
 pub mod polls;
 pub mod post;
+pub mod quotes;
+pub mod reactions;
+pub mod remove;
+pub mod snapshot;
 pub mod updates;
 pub mod visibility;

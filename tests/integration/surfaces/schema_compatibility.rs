@@ -20,12 +20,12 @@ use crate::helpers::TestContext;
 async fn test_migrations_produce_the_tracked_mastodon_schema() {
     let ctx = TestContext::new("schema-compat").await;
 
-    let live = eunha::schema_check::introspect(&ctx.db)
+    let live = eunha::mastodon::schema_check::introspect(&ctx.db)
         .await
         .expect("introspect the migrated database");
-    let expected = eunha::upstream::reference_schema();
+    let expected = eunha::mastodon::upstream::reference_schema();
 
-    let findings = eunha::schema_check::diff(&live, &expected);
+    let findings = eunha::mastodon::schema_check::diff(&live, &expected);
     assert!(
         findings.is_empty(),
         "migrations drifted from Mastodon {}:\n{}",
@@ -42,7 +42,7 @@ async fn test_migrations_produce_the_tracked_mastodon_schema() {
 /// one — which is what a comparison against it would otherwise silently pass.
 #[tokio::test]
 async fn test_the_reference_is_a_whole_schema() {
-    let reference = eunha::upstream::reference_schema();
+    let reference = eunha::mastodon::upstream::reference_schema();
     assert!(
         reference.tables.len() > 100,
         "the recorded reference looks truncated: {} tables",

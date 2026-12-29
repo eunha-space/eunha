@@ -301,8 +301,8 @@ async fn suggestions_are_mailed_confirmed_applied_and_dismissed() {
     // Suggestions are not urgent: they wait for alice's staff alert digest.
     let alice: i64 = ctx.alice_id.parse().unwrap();
     assert_eq!(
-        eunha::admin_digest::held(&ctx.state, alice).await,
-        vec![eunha::admin_digest::Alert::ModerationSuggestions]
+        eunha::email::admin_digest::held(&ctx.state, alice).await,
+        vec![eunha::email::admin_digest::Alert::ModerationSuggestions]
     );
     ctx.state.jobs.set_mode(eunha::jobs::Mode::Immediate);
     let waiting = suggestions(&ctx).await;

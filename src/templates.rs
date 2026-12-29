@@ -2,12 +2,12 @@
 //!
 //! Every page extends *_layout.html*, which draws the header, the language
 //! switcher and the footer around it. A page that can be reloaded where it
-//! stands passes `lang_url` (see [`crate::locale::switch_url`]) to get the
+//! stands passes `lang_url` (see [`crate::i18n::locale::switch_url`]) to get the
 //! switcher; one rendered in answer to a form has no address to reload and
 //! goes without.
 //!
 //! [`page`] also gives the layout the instance's own look
-//! ([`crate::site_look::PageLook`]): its colours, font, icons, background and
+//! ([`crate::site::look::PageLook`]): its colours, font, icons, background and
 //! custom stylesheet, as the web app's page carries them.
 //!
 //! Mastodon: none
@@ -15,8 +15,8 @@
 use minijinja::{Environment, State, Value};
 use once_cell::sync::Lazy;
 
-use crate::locale::Locale;
-use crate::site_look::PageLook;
+use crate::i18n::locale::Locale;
+use crate::site::look::PageLook;
 use crate::state::AppState;
 
 macro_rules! templates {
@@ -65,7 +65,7 @@ static ENV: Lazy<Environment<'static>> = Lazy::new(|| {
     });
     // `url | with_lang("ko")`: the address a language's link falls back to.
     env.add_filter("with_lang", |url: &str, code: &str| -> String {
-        crate::locale::with_lang(url, code)
+        crate::i18n::locale::with_lang(url, code)
     });
     env
 });

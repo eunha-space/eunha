@@ -113,7 +113,7 @@ pub(crate) async fn tags_query(
     staff: bool,
     languages: &[String],
 ) -> AppResult<Vec<(Tag, TagReview)>> {
-    let policy = crate::generic_hashtags::Policy::load(state).await;
+    let policy = crate::tags::generic::Policy::load(state).await;
 
     #[derive(sqlx::FromRow)]
     struct Row {

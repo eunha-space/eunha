@@ -25,11 +25,11 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    auth::two_factor::{self, NoticeKind, OwnedNotice, UserTwoFactor},
     error::{AppError, AppResult},
     extractors::Params,
     middleware::AuthenticatedUser,
     state::AppState,
-    two_factor::{self, NoticeKind, OwnedNotice, UserTwoFactor},
 };
 
 /// `ChallengableConcern::CHALLENGE_TIMEOUT`: how long a setup begun with the

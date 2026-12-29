@@ -124,7 +124,9 @@ async fn test_follow_recommendations() {
             .await
             .unwrap();
     }
-    eunha::suggestions::refresh(&ctx.state).await.unwrap();
+    eunha::accounts::suggestions::refresh(&ctx.state)
+        .await
+        .unwrap();
     let dave_id = dave.to_string();
     let found = suggested(&ctx).await;
     let dave_suggestion = find(&found, &dave_id).expect("dave is recommended");
@@ -539,7 +541,9 @@ async fn test_interactions_counted_by_person() {
         json_ok(ctx.api.post_json(&path, Some(token), &json!({})).await).await
     };
     let reasons = || async {
-        eunha::suggestions::refresh(&ctx.state).await.unwrap();
+        eunha::accounts::suggestions::refresh(&ctx.state)
+            .await
+            .unwrap();
         sqlx::query_as::<_, (f64, Vec<String>)>(
             "SELECT rank::float8, reason FROM global_follow_recommendations WHERE account_id = $1",
         )

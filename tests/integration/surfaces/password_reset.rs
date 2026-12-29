@@ -236,7 +236,7 @@ const MASTODON_RESET_DIGEST: &str =
 #[tokio::test]
 async fn test_a_reset_mastodon_mailed_works_with_its_secret_key_base() {
     let ctx = TestContext::with_instance_config("password-reset-skb", |instance| {
-        instance.secret_key_base = Some(eunha::secret_key_base::SecretKeyBase::new(
+        instance.secret_key_base = Some(eunha::crypto::secret_key_base::SecretKeyBase::new(
             MASTODON_SECRET_KEY_BASE,
         ));
     })

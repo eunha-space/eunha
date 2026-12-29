@@ -8,7 +8,7 @@
 //! mailed to it (`reconfirmation_instructions`) is followed, and the address
 //! being left is told (`email_changed`), as `send_email_changed_notification`
 //! does with `reconfirmable`. The code mailed beside that link
-//! ([`crate::email_codes`]) can be typed in here instead, by the member who is
+//! ([`crate::email::codes`]) can be typed in here instead, by the member who is
 //! signed in, so the settings page confirms the address without a trip to
 //! `/auth/confirmation/code`.
 //!
@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     api::eunha::two_factor::signed_in,
-    email_subscriptions::ValidationErrors,
+    email::subscriptions::ValidationErrors,
     error::{AppError, AppResult},
     extractors::Params,
     middleware::AuthenticatedUser,
@@ -138,12 +138,12 @@ pub async fn update(
         // `send_reconfirmation_instructions`
         crate::accounts::send_confirmation_instructions(&state, user_id).await?;
         // `send_email_changed_notification`, to the address being left.
-        if let Some(two_factor) = crate::two_factor::load(&state.db, user_id).await? {
-            crate::two_factor::notify(
+        if let Some(two_factor) = crate::auth::two_factor::load(&state.db, user_id).await? {
+            crate::auth::two_factor::notify(
                 &state,
                 &two_factor,
-                crate::two_factor::NoticeKind::Security(
-                    crate::two_factor::OwnedNotice::EmailChanged(new_email.clone()),
+                crate::auth::two_factor::NoticeKind::Security(
+                    crate::auth::two_factor::OwnedNotice::EmailChanged(new_email.clone()),
                 ),
             );
         }
@@ -166,9 +166,9 @@ pub async fn confirm_code(
     auth: Option<Extension<AuthenticatedUser>>,
     Params(form): Params<ConfirmCode>,
 ) -> AppResult<Response> {
-    use crate::email_codes::{self, Outcome, Purpose};
+    use crate::email::codes::{self, Outcome, Purpose};
     let (_, user_id) = signed_in(auth, "write:accounts")?;
-    let outcome = email_codes::check(
+    let outcome = codes::check(
         &state,
         Purpose::Confirmation,
         user_id,

@@ -8,7 +8,7 @@ use crate::helpers::TestContext;
 
 async fn closing(label: &str) -> TestContext {
     TestContext::with_instance_config(label, |instance| {
-        instance.self_destruct = Some(eunha::self_destruct::value(instance));
+        instance.self_destruct = Some(eunha::maintenance::self_destruct::value(instance));
     })
     .await
 }
@@ -91,10 +91,12 @@ async fn a_value_for_another_domain_changes_nothing() {
     let ctx = TestContext::with_instance_config("self-destruct-wrong", |instance| {
         let mut other = instance.clone();
         other.local_domain = format!("other-{}", instance.local_domain);
-        instance.self_destruct = Some(eunha::self_destruct::value(&other));
+        instance.self_destruct = Some(eunha::maintenance::self_destruct::value(&other));
     })
     .await;
-    assert!(!eunha::self_destruct::enabled(&ctx.state.instance));
+    assert!(!eunha::maintenance::self_destruct::enabled(
+        &ctx.state.instance
+    ));
     let resp = ctx.api.get("/api/v1/instance", None).await;
     assert_eq!(resp.status(), StatusCode::OK);
 }
@@ -102,7 +104,9 @@ async fn a_value_for_another_domain_changes_nothing() {
 #[tokio::test]
 async fn each_pass_tells_every_server_that_a_batch_of_accounts_is_gone() {
     let ctx = closing("self-destruct-pass").await;
-    assert!(eunha::self_destruct::enabled(&ctx.state.instance));
+    assert!(eunha::maintenance::self_destruct::enabled(
+        &ctx.state.instance
+    ));
     give_signing_key(&ctx, "alice").await;
     let inbox = seed_remote(&ctx, "zed", "far.test").await;
 
@@ -122,7 +126,9 @@ async fn each_pass_tells_every_server_that_a_batch_of_accounts_is_gone() {
     .await
     .unwrap();
 
-    eunha::self_destruct::perform(&ctx.state).await.unwrap();
+    eunha::maintenance::self_destruct::perform(&ctx.state)
+        .await
+        .unwrap();
 
     let marked: Vec<(String, bool)> = sqlx::query_as(
         "SELECT username, requested_deletion_at IS NOT NULL FROM accounts
@@ -166,7 +172,9 @@ async fn each_pass_tells_every_server_that_a_batch_of_accounts_is_gone() {
 
     // Nothing is left to do, so another pass sends nothing more.
     let before = queued.len();
-    eunha::self_destruct::perform(&ctx.state).await.unwrap();
+    eunha::maintenance::self_destruct::perform(&ctx.state)
+        .await
+        .unwrap();
     let after: i64 =
         sqlx::query_scalar("SELECT count(*) FROM eunha.ojak_queue WHERE payload->>'inbox' = $1")
             .bind(&inbox)

@@ -165,7 +165,7 @@ pub async fn signup_get(
     }
     // Someone with only the link may paste the whole of it.
     let invite = invite_code_from(q.invite.as_deref().unwrap_or(""));
-    let locale = crate::locale::Locale::from_request(q.lang.as_deref(), &headers);
+    let locale = crate::i18n::locale::Locale::from_request(q.lang.as_deref(), &headers);
     let instance = crate::settings::Snapshot::load(&state)
         .await
         .amend(&instance);
@@ -183,7 +183,7 @@ pub async fn signup_get(
         // A language picked on the form is the account's; otherwise
         // `POST /auth` goes by the browser's, from every language Mastodon
         // offers.
-        picked_language: crate::locale::Locale::chosen(q.lang.as_deref(), &headers)
+        picked_language: crate::i18n::locale::Locale::chosen(q.lang.as_deref(), &headers)
             .is_some()
             .then(|| locale.as_str()),
         min_age: crate::settings::Snapshot::load(&state).await.min_age(),
@@ -191,7 +191,7 @@ pub async fn signup_get(
             && !invitation.as_ref().is_some_and(|i| i.bypasses_approval),
         reason_required: reason_required(&state, &instance, invitation.as_ref().map(|i| i.id))
             .await,
-        terms_of_service: crate::terms_of_service::live_first(&state)
+        terms_of_service: crate::site::terms_of_service::live_first(&state)
             .await
             .ok()
             .flatten()
@@ -294,7 +294,7 @@ pub async fn username_check(
     state: AppState,
     Query(q): Query<UsernameQuery>,
 ) -> AppResult<Json<serde_json::Value>> {
-    let mut errors = crate::email_subscriptions::ValidationErrors::default();
+    let mut errors = crate::email::subscriptions::ValidationErrors::default();
     validate_username(&state, &mut errors, q.username.trim()).await?;
     Ok(Json(errors.body()))
 }
@@ -334,11 +334,12 @@ async fn validate_invite(state: &AppState, code: &str) -> Result<i64, &'static s
     {
         return Err("err_invite_expired");
     }
-    let inviter_functional = crate::user_standing::UserStanding::of_user(&state.db, inv.user_id)
-        .await
-        .ok()
-        .flatten()
-        .is_some_and(|standing| standing.functional());
+    let inviter_functional =
+        crate::auth::user_standing::UserStanding::of_user(&state.db, inv.user_id)
+            .await
+            .ok()
+            .flatten()
+            .is_some_and(|standing| standing.functional());
     if !inviter_functional {
         return Err("err_invalid_invite");
     }
@@ -431,7 +432,7 @@ impl<'de> Deserialize<'de> for Acceptance {
 /// `ValidationErrorFormatter` renders them.
 pub enum SignupError {
     App(AppError),
-    Invalid(crate::email_subscriptions::ValidationErrors),
+    Invalid(crate::email::subscriptions::ValidationErrors),
     /// A staff-granted invite was used up while this sign-up was being
     /// saved; [`register`] retries, so no response is ever made of it.
     GrantedInviteUsedUp,
@@ -468,7 +469,7 @@ const REASON_SIZE_LIMIT: usize = 420;
 const PASSWORD_LENGTH: std::ops::RangeInclusive<usize> = 8..=72;
 
 /// Devise's validatable for the password: present, and of `password_length`.
-fn validate_password(errors: &mut crate::email_subscriptions::ValidationErrors, password: &str) {
+fn validate_password(errors: &mut crate::email::subscriptions::ValidationErrors, password: &str) {
     let password_length = password.chars().count();
     if password.is_empty() {
         errors.add("password", "blank", "can't be blank");
@@ -492,7 +493,7 @@ fn validate_password(errors: &mut crate::email_subscriptions::ValidationErrors, 
 /// and length, and not reserved.
 async fn validate_username(
     state: &AppState,
-    errors: &mut crate::email_subscriptions::ValidationErrors,
+    errors: &mut crate::email::subscriptions::ValidationErrors,
     username: &str,
 ) -> Result<(), sqlx::Error> {
     if username.is_empty() {
@@ -541,7 +542,7 @@ async fn validate_username(
 /// (`'invite_request.text': :reason`): present when it is required, and at
 /// most 420 characters.
 fn validate_reason(
-    errors: &mut crate::email_subscriptions::ValidationErrors,
+    errors: &mut crate::email::subscriptions::ValidationErrors,
     reason: Option<&str>,
     required: bool,
 ) {
@@ -563,7 +564,7 @@ fn validate_reason(
 /// `agreement`'s acceptance, then `date_of_birth` against `Setting.min_age`.
 async fn validate_agreement_and_age(
     state: &AppState,
-    errors: &mut crate::email_subscriptions::ValidationErrors,
+    errors: &mut crate::email::subscriptions::ValidationErrors,
     form: &ApiCreateAccountForm,
 ) {
     if !form.agreement.0 {
@@ -697,7 +698,7 @@ async fn register_once(
     let locale = form.locale.clone().filter(|l| !l.is_empty());
     // `User`'s validations, every one of them, in the order the model runs
     // them, so that a refusal names everything wrong at once.
-    let mut errors = crate::email_subscriptions::ValidationErrors::default();
+    let mut errors = crate::email::subscriptions::ValidationErrors::default();
     let email_label = "E-mail address";
     // Devise's validatable: the address present, unique among users confirmed
     // or not, and shaped like one; then the password.
@@ -778,7 +779,7 @@ async fn register_once(
         .map(str::trim)
         .filter(|s| !s.is_empty());
     let confirmation_token = crypto::generate_token(32);
-    let time_zone = crate::time_zones::normalize(form.time_zone.as_deref());
+    let time_zone = crate::i18n::time_zones::normalize(form.time_zone.as_deref());
 
     let prepared = crate::accounts::prepare_local(
         &state.db,
@@ -817,7 +818,7 @@ async fn register_once(
         // Saved by someone else between the check and the insert:
         // `ActiveRecord::RecordNotUnique`.
         Some(sqlx::Error::Database(db)) if db.is_unique_violation() => {
-            let mut errors = crate::email_subscriptions::ValidationErrors::default();
+            let mut errors = crate::email::subscriptions::ValidationErrors::default();
             errors.add_as("username", "Username", "taken", "has already been taken");
             SignupError::Invalid(errors)
         }
@@ -1066,7 +1067,7 @@ pub async fn confirm_email(
 /// signed up in is, goes straight on into the web app. Any other gets the
 /// sign-in page with the confirmation result, even with someone else signed in,
 /// and signing in there goes on into the web app. Where a mailed link and a
-/// mailed code ([`crate::email_codes`]) both end.
+/// mailed code ([`crate::email::codes`]) both end.
 pub async fn after_confirmation(
     state: &AppState,
     headers: &axum::http::HeaderMap,
@@ -1236,7 +1237,7 @@ async fn render(
     show_form: bool,
     error: Option<&'static str>,
     invitation: Option<&Invitation>,
-    locale: crate::locale::Locale,
+    locale: crate::i18n::locale::Locale,
     form: &FormRequirements,
 ) -> Response {
     // Only a code good for use goes along with the sign-up; with another, the

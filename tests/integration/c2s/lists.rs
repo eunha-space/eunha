@@ -1771,7 +1771,7 @@ async fn regenerated_list(ctx: &TestContext, list_id: &str) -> Vec<Value> {
     let mut redis = ctx.state.redis.clone();
     eunha::feed::delete_list_feed(&mut redis, &ctx.state.redis_keys, list_id.parse().unwrap())
         .await;
-    eunha::home_feed::regenerate(&ctx.state, alice).await;
+    eunha::feed::home::regenerate(&ctx.state, alice).await;
     list_timeline(ctx, list_id).await
 }
 

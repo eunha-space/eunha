@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 
-use eunha::divergence;
+use eunha::mastodon::divergence;
 
 /// Every divergence has been weighed against the release eunha now tracks.
 ///

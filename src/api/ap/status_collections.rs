@@ -439,11 +439,12 @@ async fn likes(
             like["id"] = json!(crate::statuses::favourites::like_id(&actor, row.get("id")));
         }
         if let Some(name) = row.get::<Option<String>, _>("name") {
-            let reaction = crate::reactions::Reaction {
+            let reaction = crate::statuses::reactions::Reaction {
                 name,
                 custom_emoji_id: row.get("custom_emoji_id"),
             };
-            let (content, tag) = crate::reactions::activity_fields(state, &reaction).await?;
+            let (content, tag) =
+                crate::statuses::reactions::activity_fields(state, &reaction).await?;
             like["content"] = json!(content);
             if let Some(tag) = tag {
                 like["tag"] = json!([tag]);

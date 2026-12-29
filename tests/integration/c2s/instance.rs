@@ -426,10 +426,10 @@ async fn test_interactions_are_counted_in_activity_tracker() {
         .await;
     let id = status["id"].as_str().unwrap();
     let interactions = || async {
-        eunha::activity_tracker::sum(
+        eunha::monitoring::activity_tracker::sum(
             &ctx.state,
-            eunha::activity_tracker::INTERACTIONS,
-            eunha::activity_tracker::Kind::Basic,
+            eunha::monitoring::activity_tracker::INTERACTIONS,
+            eunha::monitoring::activity_tracker::Kind::Basic,
             chrono::Utc::now().date_naive(),
             chrono::Utc::now().date_naive(),
         )

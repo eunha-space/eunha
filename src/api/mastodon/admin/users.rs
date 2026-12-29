@@ -175,7 +175,7 @@ pub async fn disable_user_two_factor(
     // `UserPolicy#disable_2fa?`
     authorize(s.acting.can(&[flag::MANAGE_USER_ACCESS]) && s.acting.overrides(s.role.as_ref()))?;
     let mut tx = state.db.begin().await?;
-    crate::two_factor::disable(&mut tx, s.user.id).await?;
+    crate::auth::two_factor::disable(&mut tx, s.user.id).await?;
     action_log::log(&mut *tx, auth.account_id, "disable_2fa", &s.target).await?;
     tx.commit().await?;
     // `UserMailer.two_factor_disabled`, which `active_for_authentication?`
@@ -206,7 +206,7 @@ pub async fn enable_user_sign_in_token(
     let s = subject(&state, &auth, id).await?;
     // `UserPolicy#enable_sign_in_token?`
     authorize(s.acting.can(&[flag::MANAGE_USER_ACCESS]) && s.acting.overrides(s.role.as_ref()))?;
-    crate::sign_in_token::enable(&state, s.user.id).await?;
+    crate::auth::sign_in_token::enable(&state, s.user.id).await?;
     action_log::log(
         &state.db,
         auth.account_id,
@@ -228,7 +228,7 @@ pub async fn disable_user_sign_in_token(
     let s = subject(&state, &auth, id).await?;
     // `UserPolicy#disable_sign_in_token?`
     authorize(s.acting.can(&[flag::MANAGE_USER_ACCESS]) && s.acting.overrides(s.role.as_ref()))?;
-    crate::sign_in_token::disable(&state, s.user.id).await?;
+    crate::auth::sign_in_token::disable(&state, s.user.id).await?;
     action_log::log(
         &state.db,
         auth.account_id,
@@ -409,7 +409,7 @@ pub async fn set_translation_grant(
                 .map_err(|_| AppError::Unprocessable("expires_at is not an ISO 8601 time".into()))
         })
         .transpose()?;
-    crate::translation::set_grant(&state.db, s.user.id, allowed, expires_at).await?;
+    crate::i18n::translation::set_grant(&state.db, s.user.id, allowed, expires_at).await?;
     Ok(Json(serde_json::json!({
         "allowed": allowed,
         "expires_at": expires_at.map(|at| at.to_rfc3339()),
@@ -429,7 +429,7 @@ pub struct ProfileLinkForm {
 
 /// Put a link to the member's page at the service that signs them in among
 /// their profile fields, an eunha addition (`admin-profile-links` in
-/// divergences.toml, [`crate::profile_link`]). The administrator whose token
+/// divergences.toml, [`crate::accounts::profile_link`]). The administrator whose token
 /// the service holds may be one of those members, so it takes an account of
 /// lower rank or one's own.
 pub async fn set_profile_link(
@@ -465,10 +465,10 @@ pub async fn set_profile_link(
     if !url::Url::parse(&url).is_ok_and(|url| matches!(url.scheme(), "http" | "https")) {
         return Err(AppError::Unprocessable("url is not a web address".into()));
     }
-    let changed = crate::profile_link::set(
+    let changed = crate::accounts::profile_link::set(
         &state,
         id,
-        &crate::profile_link::ProfileLink {
+        &crate::accounts::profile_link::ProfileLink {
             name: &name,
             url: &url,
             previous_url: given(&form.previous_url).as_deref(),

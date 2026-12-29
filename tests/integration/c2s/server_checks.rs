@@ -42,7 +42,7 @@ async fn checks_run_on_schedule_and_can_be_ignored() {
     // The synchronous check has run for this answer, and is not behind.
     assert_eq!(check(&before, "sidekiq_process")["category"], "completed");
 
-    eunha::server_checks::run_scheduled(&ctx.state)
+    eunha::monitoring::server_checks::run_scheduled(&ctx.state)
         .await
         .unwrap();
     let after = checks(&ctx).await;
@@ -73,7 +73,7 @@ async fn checks_run_on_schedule_and_can_be_ignored() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    eunha::server_checks::run_scheduled(&ctx.state)
+    eunha::monitoring::server_checks::run_scheduled(&ctx.state)
         .await
         .unwrap();
     assert_eq!(check(&checks(&ctx).await, "rules")["category"], "completed");
@@ -137,7 +137,7 @@ async fn v2_lists_checks_as_the_rest_serializer_does() {
     let alice = ctx.alice_id.parse().unwrap();
     make_admin(&ctx.db, alice).await;
     grant_admin_scopes(&ctx.db, alice).await;
-    eunha::server_checks::run_scheduled(&ctx.state)
+    eunha::monitoring::server_checks::run_scheduled(&ctx.state)
         .await
         .unwrap();
 

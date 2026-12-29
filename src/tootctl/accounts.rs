@@ -487,10 +487,10 @@ pub async fn delete(
         "Deleting user with {statuses} statuses, this might take a while...{suffix}"
     ));
     if !dry_run {
-        crate::delete_account::call(
+        crate::accounts::deletion::call(
             state,
             account.id,
-            crate::delete_account::Options {
+            crate::accounts::deletion::Options {
                 reserve_email: false,
                 ..Default::default()
             },
@@ -606,10 +606,10 @@ pub async fn cull(
         };
         if matches!(code, 404 | 410) {
             if !dry_run {
-                crate::delete_account::call(
+                crate::accounts::deletion::call(
                     state,
                     account.id,
-                    crate::delete_account::Options {
+                    crate::accounts::deletion::Options {
                         reserve_username: false,
                         ..Default::default()
                     },

@@ -15,7 +15,7 @@
 //! Mastodon: config/initializers/active_record_encryption.rb
 
 use clap::Parser;
-use eunha::rails_encryption::generate_secret;
+use eunha::crypto::rails_encryption::generate_secret;
 
 #[derive(Parser, Debug)]
 #[command(

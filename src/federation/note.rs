@@ -553,8 +553,10 @@ pub async fn build_note(
             }
             None => note["quote"] = json!({ "type": "Tombstone" }),
         }
-        if let Some(quote) = crate::quotes::find(&state.db, quote_id).await? {
-            if let Some(stamp) = crate::quotes::approval_uri_for(state, &quote, true).await? {
+        if let Some(quote) = crate::statuses::quotes::find(&state.db, quote_id).await? {
+            if let Some(stamp) =
+                crate::statuses::quotes::approval_uri_for(state, &quote, true).await?
+            {
                 note["quoteAuthorization"] = json!(stamp);
             }
         }

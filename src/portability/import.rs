@@ -1250,11 +1250,11 @@ async fn bulk_import_service(
                             .execute(&state.db)
                             .await?;
                             if let Some(status_id) = bookmark.status_id {
-                                crate::statuses_cleanup::invalidate_cleanup_info(
+                                crate::statuses::cleanup::invalidate_cleanup_info(
                                     state,
                                     account.id,
                                     status_id,
-                                    crate::statuses_cleanup::Undone::Unbookmark,
+                                    crate::statuses::cleanup::Undone::Unbookmark,
                                 )
                                 .await;
                             }
@@ -1454,7 +1454,7 @@ async fn find_or_create_list(state: &AppState, account_id: i64, title: &str) -> 
 /// handle on a server deliveries have given up on is not looked up there,
 /// though an account already known from it still resolves.
 async fn resolve_target(state: &AppState, acct: &str) -> AppResult<Option<Account>> {
-    let acct = crate::moves::normalize_acct(acct);
+    let acct = crate::accounts::moves::normalize_acct(acct);
     if let Some((username, domain)) = acct.split_once('@') {
         let domain = domain.to_lowercase();
         let local = domain.eq_ignore_ascii_case(&state.instance.local_domain)
@@ -1490,7 +1490,7 @@ async fn resolve_target(state: &AppState, acct: &str) -> AppResult<Option<Accoun
             .await?);
         }
     }
-    crate::moves::resolve_account(state, &acct, false).await
+    crate::accounts::moves::resolve_account(state, &acct, false).await
 }
 
 /// `BulkImportRowService#call`: carry out one row. `Ok(false)` is a row

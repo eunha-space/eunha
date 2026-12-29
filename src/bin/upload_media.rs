@@ -4,7 +4,7 @@
 
 /// Uploads a Mastodon media tree into an instance's storage.
 ///
-/// The work is `eunha::import::upload_media`, which `eunha import-media` also
+/// The work is `eunha::mastodon::import::upload_media`, which `eunha import-media` also
 /// runs; this exists for a media directory that has to go somewhere no config
 /// file describes.
 ///
@@ -123,11 +123,11 @@ async fn main() -> Result<()> {
                 },
             )
             .await?;
-            Some(eunha::import::OwnMedia::read(&db).await?)
+            Some(eunha::mastodon::import::OwnMedia::read(&db).await?)
         }
         _ => None,
     };
-    let uploaded = eunha::import::upload_media(
+    let uploaded = eunha::mastodon::import::upload_media(
         &storage,
         &PathBuf::from(&args.media_dir),
         args.concurrency,

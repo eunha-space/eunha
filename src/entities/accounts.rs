@@ -90,9 +90,9 @@ pub async fn render_account(state: &AppState, account: &Account) -> ApiAccount {
     api_account.emojis = fetch_account_emojis(state, account).await;
     api_account.set_roles(fetch_account_roles(state, account.id).await);
     apply_account_stats(state, &mut api_account, account.id).await;
-    api_account.email_subscriptions = crate::email_subscriptions::serialized(state, account).await;
+    api_account.email_subscriptions = crate::email::subscriptions::serialized(state, account).await;
     if state.instance.translation.configured() {
-        api_account.detected_language = crate::language_detection::of_profile(&api_account);
+        api_account.detected_language = crate::i18n::language_detection::of_profile(&api_account);
     }
     if let Some(moved_account_id) = account.moved_to_account_id {
         if let Ok(Some(moved)) = sqlx::query_as!(
@@ -377,13 +377,13 @@ pub async fn batch_accounts_to_api(
     let ids: Vec<i64> = accounts.iter().map(|a| a.id).collect();
     let (stats_map, noindex_map) = batch_account_extras(state, &ids).await;
     // `AccountSerializer#email_subscriptions`, while the feature is enabled.
-    let email_subscriptions = if crate::email_subscriptions::enabled(state).await {
+    let email_subscriptions = if crate::email::subscriptions::enabled(state).await {
         let local: Vec<i64> = accounts
             .iter()
             .filter(|a| a.domain.is_none())
             .map(|a| a.id)
             .collect();
-        Some(crate::email_subscriptions::offering(state, &local).await)
+        Some(crate::email::subscriptions::offering(state, &local).await)
     } else {
         None
     };

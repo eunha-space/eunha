@@ -103,7 +103,7 @@ pub async fn public_timeline(
                  AND s.deleted_at IS NULL
                  AND s.reblog_of_id IS NULL
                  AND (NOT s.reply OR s.in_reply_to_account_id = s.account_id)
-                 -- A post opening with someone else's mention (`crate::leading_mention`).
+                 -- A post opening with someone else's mention (`crate::statuses::leading_mention`).
                  AND NOT (NOT s.reply AND eunha.opens_with_mention(s.text, a.domain IS NULL)
                           AND EXISTS (SELECT 1 FROM mentions om
                                       WHERE om.status_id = s.id AND NOT om.silent
@@ -162,7 +162,7 @@ pub async fn public_timeline(
                  AND s.deleted_at IS NULL
                  AND s.reblog_of_id IS NULL
                  AND (NOT s.reply OR s.in_reply_to_account_id = s.account_id)
-                 -- A post opening with someone else's mention (`crate::leading_mention`).
+                 -- A post opening with someone else's mention (`crate::statuses::leading_mention`).
                  AND NOT (NOT s.reply AND eunha.opens_with_mention(s.text, a.domain IS NULL)
                           AND EXISTS (SELECT 1 FROM mentions om
                                       WHERE om.status_id = s.id AND NOT om.silent
@@ -295,8 +295,8 @@ pub async fn home_timeline(
     let mut resp = timeline_response(&state, &req_headers, &uri, statuses, viewer_id).await;
     // `add_async_refresh_header(account_home_feed.async_refresh, retry_seconds:
     // 5)`, and `206` while `regenerating?`.
-    let refresh = crate::home_feed::async_refresh(&state, auth.account_id).await;
-    if let Some(value) = refresh.header_value(&state, crate::home_feed::RETRY_SECONDS) {
+    let refresh = crate::feed::home::async_refresh(&state, auth.account_id).await;
+    if let Some(value) = refresh.header_value(&state, crate::feed::home::RETRY_SECONDS) {
         if let Ok(value) = axum::http::HeaderValue::from_str(&value) {
             resp.headers_mut()
                 .insert(crate::async_refresh::HEADER, value);

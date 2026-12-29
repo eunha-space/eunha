@@ -12,7 +12,7 @@
 
 use crate::{
     db::lookup,
-    email_subscriptions::ValidationErrors,
+    email::subscriptions::ValidationErrors,
     entities::convert::media_from_db,
     error::{AppError, AppResult},
     extractors::{Part, Parts},
@@ -445,7 +445,7 @@ async fn create(
         )
         .execute(&state.db)
         .await?;
-        state.queues.raise(crate::background::Wake::Media);
+        state.queues.raise(crate::jobs::background::Wake::Media);
     }
 
     // v1 answers 200 whatever; v2 202 while processing waits in the queue.

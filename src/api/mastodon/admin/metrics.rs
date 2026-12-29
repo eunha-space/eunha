@@ -272,8 +272,8 @@ pub async fn get_measures(
                 activity_measure(
                     &state,
                     key,
-                    crate::activity_tracker::LOGINS,
-                    crate::activity_tracker::Kind::Unique,
+                    crate::monitoring::activity_tracker::LOGINS,
+                    crate::monitoring::activity_tracker::Kind::Unique,
                     &window,
                 )
                 .await?
@@ -282,8 +282,8 @@ pub async fn get_measures(
                 activity_measure(
                     &state,
                     key,
-                    crate::activity_tracker::INTERACTIONS,
-                    crate::activity_tracker::Kind::Basic,
+                    crate::monitoring::activity_tracker::INTERACTIONS,
+                    crate::monitoring::activity_tracker::Kind::Basic,
                     &window,
                 )
                 .await?
@@ -351,10 +351,10 @@ async fn activity_measure(
     state: &AppState,
     key: &str,
     prefix: &str,
-    kind: crate::activity_tracker::Kind,
+    kind: crate::monitoring::activity_tracker::Kind,
     window: &Window,
 ) -> AppResult<Value> {
-    use crate::activity_tracker::{get, sum};
+    use crate::monitoring::activity_tracker::{get, sum};
 
     let (previous_first, previous_last) = window.previous();
     let redis_error = |e: redis::RedisError| AppError::Internal(e.into());
@@ -546,9 +546,9 @@ pub async fn get_dimensions(
             super::super::translations::requested_locale(&state, auth.user_id, &headers, lang)
                 .await?;
         if locale == "ko" {
-            crate::locale::Locale::Ko
+            crate::i18n::locale::Locale::Ko
         } else {
-            crate::locale::Locale::En
+            crate::i18n::locale::Locale::En
         }
     };
 
@@ -597,11 +597,11 @@ fn tag_id(params: &serde_json::Map<String, Value>) -> i64 {
 
 /// `LanguagesHelper#standard_locale_name`, `generic.none` in the request's
 /// locale for a blank one.
-pub(super) fn standard_locale_name(locale: &str, ui: crate::locale::Locale) -> String {
+pub(super) fn standard_locale_name(locale: &str, ui: crate::i18n::locale::Locale) -> String {
     if locale.trim().is_empty() {
         ui.t("generic.none").to_owned()
     } else {
-        crate::languages::standard_locale_name(locale)
+        crate::i18n::languages::standard_locale_name(locale)
     }
 }
 
@@ -616,7 +616,7 @@ async fn languages_dimension(
     state: &AppState,
     window: &Window,
     limit: Option<i64>,
-    locale: crate::locale::Locale,
+    locale: crate::i18n::locale::Locale,
 ) -> AppResult<Vec<Value>> {
     let rows: Vec<(String, i64)> = sqlx::query_as(
         "SELECT locale, count(*) AS value FROM users
@@ -641,7 +641,7 @@ async fn sources_dimension(
     state: &AppState,
     window: &Window,
     limit: Option<i64>,
-    locale: crate::locale::Locale,
+    locale: crate::i18n::locale::Locale,
 ) -> AppResult<Vec<Value>> {
     let rows: Vec<(Option<String>, i64)> = sqlx::query_as(
         "SELECT oauth_applications.name, count(*) AS value FROM users
@@ -704,7 +704,7 @@ async fn tag_languages_dimension(
     window: &Window,
     limit: Option<i64>,
     tag_id: i64,
-    locale: crate::locale::Locale,
+    locale: crate::i18n::locale::Locale,
 ) -> AppResult<Vec<Value>> {
     let rows: Vec<(String, i64)> = sqlx::query_as(
         "SELECT COALESCE(statuses.language, 'und') AS language, count(*) AS value

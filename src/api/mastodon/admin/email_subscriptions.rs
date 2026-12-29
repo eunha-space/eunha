@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use super::{perm, require_permission, PageParams};
 use crate::{
     db::models::Account,
-    email_subscriptions as subs,
+    email::subscriptions as subs,
     error::{AppError, AppResult},
     extractors::{FlexBool, Params},
     middleware::AuthenticatedUser,

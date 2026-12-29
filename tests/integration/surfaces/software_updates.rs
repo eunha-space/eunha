@@ -35,7 +35,7 @@ async fn test_available_updates_are_recorded() {
     )
     .await;
 
-    eunha::software_updates::check_once(&ctx.state, &url)
+    eunha::monitoring::software_updates::check_once(&ctx.state, &url)
         .await
         .expect("the check should succeed");
 
@@ -74,7 +74,7 @@ async fn test_withdrawn_updates_are_dropped() {
             "currentVersion":{"endOfSupport":null}}"#,
     )
     .await;
-    eunha::software_updates::check_once(&ctx.state, &url)
+    eunha::monitoring::software_updates::check_once(&ctx.state, &url)
         .await
         .unwrap();
 
@@ -96,7 +96,7 @@ async fn test_end_of_support_is_recorded_for_the_tracked_branch() {
     )
     .await;
 
-    eunha::software_updates::check_once(&ctx.state, &url)
+    eunha::monitoring::software_updates::check_once(&ctx.state, &url)
         .await
         .unwrap();
 
@@ -140,7 +140,7 @@ async fn test_stale_branches_are_cleared() {
         r#"{"updatesAvailable":[],"currentVersion":{"endOfSupport":"2099-01-01"}}"#,
     )
     .await;
-    eunha::software_updates::check_once(&ctx.state, &url)
+    eunha::monitoring::software_updates::check_once(&ctx.state, &url)
         .await
         .unwrap();
 
@@ -170,7 +170,7 @@ async fn test_only_newly_seen_releases_are_reported() {
            ],"currentVersion":{"endOfSupport":null}}"#;
     let url = spawn_update_server(body).await;
 
-    eunha::software_updates::check_once(&ctx.state, &url)
+    eunha::monitoring::software_updates::check_once(&ctx.state, &url)
         .await
         .unwrap();
     let first: i64 = sqlx::query_scalar("SELECT count(*) FROM software_updates")
@@ -180,7 +180,7 @@ async fn test_only_newly_seen_releases_are_reported() {
     assert_eq!(first, 1);
 
     // Running again records the same row and finds nothing new to report.
-    eunha::software_updates::check_once(&ctx.state, &url)
+    eunha::monitoring::software_updates::check_once(&ctx.state, &url)
         .await
         .unwrap();
     let second: i64 = sqlx::query_scalar("SELECT count(*) FROM software_updates")
@@ -210,10 +210,10 @@ async fn test_a_warning_is_not_reissued() {
     )
     .await;
 
-    eunha::software_updates::check_once(&ctx.state, &url)
+    eunha::monitoring::software_updates::check_once(&ctx.state, &url)
         .await
         .unwrap();
-    eunha::software_updates::check_once(&ctx.state, &url)
+    eunha::monitoring::software_updates::check_once(&ctx.state, &url)
         .await
         .unwrap();
 
@@ -240,7 +240,7 @@ async fn test_a_later_date_does_not_lower_the_warning() {
         r#"{"updatesAvailable":[],"currentVersion":{"endOfSupport":"2020-01-01"}}"#,
     )
     .await;
-    eunha::software_updates::check_once(&ctx.state, &near)
+    eunha::monitoring::software_updates::check_once(&ctx.state, &near)
         .await
         .unwrap();
 
@@ -248,7 +248,7 @@ async fn test_a_later_date_does_not_lower_the_warning() {
         r#"{"updatesAvailable":[],"currentVersion":{"endOfSupport":"2099-01-01"}}"#,
     )
     .await;
-    eunha::software_updates::check_once(&ctx.state, &far)
+    eunha::monitoring::software_updates::check_once(&ctx.state, &far)
         .await
         .unwrap();
 
@@ -298,7 +298,7 @@ async fn test_one_request_serves_every_instance() {
 
     let a = TestContext::reaching_loopback("sw-shared-a").await;
     let b = TestContext::reaching_loopback("sw-shared-b").await;
-    eunha::software_updates::check_once_for(&[a.state.clone(), b.state.clone()], &url)
+    eunha::monitoring::software_updates::check_once_for(&[a.state.clone(), b.state.clone()], &url)
         .await
         .expect("the check should succeed");
 

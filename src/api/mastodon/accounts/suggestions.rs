@@ -1,5 +1,5 @@
 //! Follow suggestions (`/api/v1` and `/api/v2`) and dismissing a suggestion,
-//! from [`crate::suggestions`].
+//! from [`crate::accounts::suggestions`].
 //!
 //! Mastodon: app/controllers/api/v1/suggestions_controller.rb
 //! Mastodon: app/controllers/api/v2/suggestions_controller.rb
@@ -42,7 +42,7 @@ async fn suggested(
     limit: usize,
     offset: usize,
 ) -> AppResult<Vec<(Account, Vec<String>)>> {
-    let found = crate::suggestions::get(state, viewer, limit, offset)
+    let found = crate::accounts::suggestions::get(state, viewer, limit, offset)
         .await
         .map_err(AppError::Internal)?;
     let ids: Vec<i64> = found.iter().map(|(id, _)| *id).collect();
@@ -117,7 +117,7 @@ pub async fn get_suggestions_v2(
             api.emojis = emojis_map.get(&a.id).cloned().unwrap_or_default();
             api.set_roles(roles_map.get(&a.id).cloned().unwrap_or_default());
             SuggestionV2 {
-                source: crate::suggestions::legacy_source(&sources).map(str::to_owned),
+                source: crate::accounts::suggestions::legacy_source(&sources).map(str::to_owned),
                 sources,
                 account: api,
             }
