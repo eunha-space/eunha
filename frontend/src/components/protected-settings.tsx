@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { FormattedMessage } from 'react-intl'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { getCurrentAccount, setProtected } from '../api.ts'
@@ -75,11 +77,15 @@ export function ProtectedSettings({ token, onKnown }: {
   }
 
   // Only what differs from X is ticked; the summary has what is as it is there.
-  const offLines = [
+  const offLines: ReactNode[] = [
     t({ id: 'eunha.protected.off_posts', defaultMessage: 'What you posted, liked and reposted while protected does not become public. Only your followers can see it, including new ones.' }),
-    t({ id: 'eunha.protected.off_requests', defaultMessage: 'Everyone waiting for your approval becomes your follower. To keep someone out, reject their request first.' }),
+    <FormattedMessage
+      id="eunha.protected.off_requests"
+      defaultMessage="Everyone waiting for your approval becomes your follower. To keep someone out, reject their <a>follow request</a> first."
+      values={{ a: (chunks) => <Link to="/follow-requests" className="underline underline-offset-3">{chunks}</Link> }}
+    />,
   ]
-  const onLines = [
+  const onLines: ReactNode[] = [
     t({ id: 'eunha.protected.on_public', defaultMessage: 'Posts that are already public stay public, and other sites may have copies.' }),
     t({ id: 'eunha.protected.on_likes', defaultMessage: 'What you already liked and reposted stays visible. Only new likes and reposts are kept to your followers.' }),
     t({ id: 'eunha.protected.on_sites', defaultMessage: 'If a follower is on another site, your posts are sent there. Whoever runs that site could read them, and it may show that they follow you.' }),
@@ -113,7 +119,7 @@ export function ProtectedSettings({ token, onKnown }: {
           </AlertDialogHeader>
           <div className="space-y-3">
             {lines.map((line, i) => (
-              <Label key={line} className="items-start text-sm leading-snug font-normal">
+              <Label key={i} className="items-start text-sm leading-snug font-normal">
                 <Checkbox
                   checked={ticked.includes(i)}
                   onCheckedChange={(tick) => setTicked((now) => tick ? [...now, i] : now.filter((n) => n !== i))}

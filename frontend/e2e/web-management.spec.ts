@@ -61,6 +61,8 @@ test('protecting posts asks first, and is the only privacy setting', async ({ pa
   await protect.click()
   await expect(page.getByText('Everyone waiting for your approval becomes your follower')).toBeVisible()
   await expect(page.getByText('while protected does not become public')).toBeVisible()
+  await expect(page.getByRole('alertdialog').getByRole('link', { name: 'follow request' }))
+    .toHaveAttribute('href', '/follow-requests')
   await tickEach(page.getByRole('button', { name: 'Stop protecting' }))
   await expect(protect).not.toBeChecked()
   await expect(page.getByRole('switch')).toHaveCount(1)

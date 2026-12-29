@@ -1565,7 +1565,7 @@
   "eunha.protected.confirm_on_title": "Protect your posts?",
   "eunha.protected.hint": "Only followers you approve can see what you post from now on, and who you follow and who follows you. Your profile is kept out of suggestions and search engines. A follower on another site has your posts sent there, where whoever runs it could read them.",
   "eunha.protected.off_posts": "What you posted, liked and reposted while protected does not become public. Only your followers can see it, including new ones.",
-  "eunha.protected.off_requests": "Everyone waiting for your approval becomes your follower. To keep someone out, reject their request first.",
+  "eunha.protected.off_requests": "Everyone waiting for your approval becomes your follower. To keep someone out, reject their <a>follow request</a> first.",
   "eunha.protected.off_summary": "New posts are public and show which app you used. Anyone can follow you, see your follows and followers, and find you in search.",
   "eunha.protected.on_likes": "What you already liked and reposted stays visible. Only new likes and reposts are kept to your followers.",
   "eunha.protected.on_public": "Posts that are already public stay public, and other sites may have copies.",
