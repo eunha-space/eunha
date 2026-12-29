@@ -23,6 +23,11 @@ async function signedIn(page: import('@playwright/test').Page) {
   await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
 }
 
+// The columns are drawn before the code that moves them is here, and the Add
+// button comes with it.
+const columnsReady = (page: import('@playwright/test').Page) =>
+  expect(page.getByRole('button', { name: 'Add a timeline' })).toBeVisible()
+
 // Picking a column up and carrying it somewhere. Two moves rather than one:
 // the press has to travel a few pixels before it counts as a drag at all —
 // that is what leaves the title its click — and only what follows is carried
@@ -32,6 +37,7 @@ async function dragColumn(
   from: number,
   to: number,
 ) {
+  await columnsReady(page)
   const bar = (await page.locator('.advanced-pane > header').nth(from).boundingBox())!
   const target = (await page.locator('.advanced-pane').nth(to).boundingBox())!
   await page.mouse.move(bar.x + 40, bar.y + 3)
@@ -135,6 +141,7 @@ test('the advanced layout opens on timeline, notifications and one more', async 
   await page.goto('/settings/preferences/appearance')
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
+  await columnsReady(page)
 
   const titles = page.locator('.advanced-pane > header button').first()
   await expect(titles).toHaveText('Following')
@@ -174,6 +181,7 @@ test('the last pane cannot be closed', async ({ page }) => {
   await page.goto('/settings/preferences/appearance')
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
+  await columnsReady(page)
 
   await page.getByRole('button', { name: 'Close localhost' }).click()
   await page.getByRole('button', { name: 'Close Notifications' }).click()
@@ -192,6 +200,7 @@ test('a column can be dragged into a new place, and it sticks', async ({ page })
   await page.goto('/settings/preferences/appearance')
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
+  await columnsReady(page)
 
   const titles = page.locator('.advanced-pane > header > button')
   await expect(titles).toHaveText(['Following', 'Notifications', 'localhost'])
@@ -220,6 +229,7 @@ test('the whole bar is the grip, except the close button', async ({ page }) => {
   await page.goto('/settings/preferences/appearance')
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
+  await columnsReady(page)
 
   const titles = page.locator('.advanced-pane > header > button')
 
@@ -249,6 +259,7 @@ test('the whole bar shows a cursor that says it can be dragged', async ({ page }
   await page.goto('/settings/preferences/appearance')
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
+  await columnsReady(page)
   await expect(page.locator('.advanced-pane').first()).toBeVisible()
 
   const cursors = await page.evaluate(() => {
@@ -274,6 +285,7 @@ test('the title still scrolls its column to the top', async ({ page }) => {
   await page.goto('/settings/preferences/appearance')
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
+  await columnsReady(page)
 
   const list = page.locator('.advanced-pane').first().locator(':scope > .overflow-y-auto')
   await list.evaluate((el) => {
@@ -302,6 +314,7 @@ test('creeping across a boundary settles on one order', async ({ page }) => {
   await page.goto('/settings/preferences/appearance')
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
+  await columnsReady(page)
 
   const header = page.locator('.advanced-pane > header').first()
   const hb = (await header.boundingBox())!
@@ -327,6 +340,7 @@ test('the column itself is what is dragged', async ({ page }) => {
   await page.goto('/settings/preferences/appearance')
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
+  await columnsReady(page)
 
   const first = page.locator('.advanced-pane').first()
   const hb = (await first.locator('header').boundingBox())!
@@ -350,6 +364,7 @@ test('columns slide into their new places', async ({ page }) => {
   await page.goto('/settings/preferences/appearance')
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
+  await columnsReady(page)
 
   const titles = page.locator('.advanced-pane > header > button')
   const header = page.locator('.advanced-pane > header').first()
@@ -381,6 +396,7 @@ test('escape abandons a drag; letting go keeps what is shown', async ({ page }) 
   await page.goto('/settings/preferences/appearance')
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
+  await columnsReady(page)
 
   const titles = page.locator('.advanced-pane > header > button')
   const hb = (await page.locator('.advanced-pane > header').first().boundingBox())!
@@ -416,6 +432,7 @@ test('a column can be moved with the keyboard', async ({ page }) => {
   await page.goto('/settings/preferences/appearance')
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
+  await columnsReady(page)
 
   const titles = page.locator('.advanced-pane > header > button')
   await page.locator('.advanced-pane > header').first().focus()
@@ -442,6 +459,43 @@ test('the advanced layout leaves the right sidebar out', async ({ page }) => {
   await page.goto('/settings/preferences/appearance')
   await page.getByRole('switch', { name: 'Advanced layout' }).click()
   await page.goto('/')
+  await columnsReady(page)
   await expect(page.locator('.advanced-pane')).toHaveCount(3)
   await expect(page.locator('.right-sidebar')).toBeHidden()
+})
+
+// The layout's code comes in a file of its own. Until it is here the columns
+// stand where they will be, and the loading bar is on their headers rather than
+// across a reading column this layout does not have.
+test('the first loading bar is on the columns while their code is fetched', async ({ page }) => {
+  await signedIn(page)
+  await page.addInitScript(() => localStorage.setItem('eunha:panes', 'on'))
+  // Held, so the page is still loading when the bar is looked for.
+  let release: () => void = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/v1/accounts/verify_credentials**', async (r) => {
+    await held
+    await r.fulfill({ json: me })
+  })
+  let arrive: () => void = () => {}
+  const code = new Promise<void>((resolve) => { arrive = resolve })
+  await page.route(/\/advanced-layout[.-]/, async (r) => {
+    await code
+    await r.continue()
+  })
+  await page.goto('/')
+
+  const add = page.getByRole('button', { name: 'Add a timeline' })
+  const bars = page.locator('.advanced-pane > header').getByRole('progressbar', { name: 'Loading' })
+  await expect(bars).toHaveCount(3)
+  await expect(add).toHaveCount(0)
+  await expect(page.locator('.refresh-bar')).toHaveCount(0)
+
+  arrive()
+  await expect(add).toBeVisible()
+  await expect(bars).toHaveCount(3)
+  await expect(page.locator('.refresh-bar')).toHaveCount(0)
+
+  release()
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
 })

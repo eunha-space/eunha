@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 
 import { getToken } from '../auth.ts'
@@ -5,6 +6,7 @@ import { hostDrawsSidebar } from '../lib/host.ts'
 import { isAdvancedLayout } from '../lib/panes.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { TopBar } from '@/components/top-bar.tsx'
+import { AdvancedFramePlaceholder } from '@/components/advanced-frame.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { StatusFeed, type TimelineKind } from '@/components/status-feed.tsx'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
@@ -56,7 +58,16 @@ export default function Home() {
     if (page === 'about') return <Navigate to="/about" replace />
     if (page === 'overview') return <Cover />
   }
-  if (kind === 'home' && isAdvancedLayout() && !isMobile && !hostDrawsSidebar()) return <AdvancedLayout />
+  if (kind === 'home' && isAdvancedLayout() && !isMobile && !hostDrawsSidebar()) {
+    return (
+      <>
+        <TopBar />
+        <Suspense fallback={<AdvancedFramePlaceholder />}>
+          <AdvancedLayout />
+        </Suspense>
+      </>
+    )
+  }
   return (
     <Timeline
       key={isIos() ? 'row' : kind === 'home' ? 'home' : 'public'}
