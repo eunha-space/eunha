@@ -28,6 +28,9 @@ import { t } from '@/i18n.tsx'
  * would take it to: turning it on leaves earlier public posts public, and
  * turning it off leaves protected ones protected and accepts everyone waiting.
  * Each difference is ticked before either, as a list is easily clicked past.
+ *
+ * An account can approve its followers without being protected, as on Mastodon.
+ * It has a lock on its profile all the same, so it is told what it lacks.
  */
 export function ProtectedSettings({ token, onKnown }: {
   token: string
@@ -35,6 +38,7 @@ export function ProtectedSettings({ token, onKnown }: {
   onKnown: (on: boolean) => void
 }) {
   const [on, setOn] = useState<boolean>()
+  const [locked, setLocked] = useState(false)
   const [failed, setFailed] = useState(false)
   const [asking, setAsking] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -47,6 +51,7 @@ export function ProtectedSettings({ token, onKnown }: {
       .then((me) => {
         if (!active) return
         setOn(isProtected(me))
+        setLocked(me.locked)
         onKnown(isProtected(me))
       })
       .catch(() => { if (active) setFailed(true) })
@@ -64,8 +69,10 @@ export function ProtectedSettings({ token, onKnown }: {
     setAsking(false)
     setSaving(true)
     try {
-      const now = isProtected(await setProtected(token, !on))
+      const me = await setProtected(token, !on)
+      const now = isProtected(me)
       setOn(now)
+      setLocked(me.locked)
       // The composer reads it from the cached account.
       await loadMe(token, true)
       onKnown(now)
@@ -101,6 +108,11 @@ export function ProtectedSettings({ token, onKnown }: {
       <p className="text-muted-foreground text-xs">
         {t({ id: 'eunha.protected.hint', defaultMessage: 'Only followers you approve can see what you post from now on, and who you follow and who follows you. Your profile is kept out of suggestions and search engines. A follower on another site has your posts sent there, where whoever runs it could read them.' })}
       </p>
+      {locked && !on && (
+        <p className="text-sm text-pretty">
+          {t({ id: 'eunha.protected.only_locked', defaultMessage: 'You approve who follows you, but your posts are not protected. When you like or repost a post, its author is notified even if they don’t follow you. Turn this on to keep new likes and reposts to your followers. You can then no longer post publicly.' })}
+        </p>
+      )}
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
           <AlertDialogHeader>

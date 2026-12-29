@@ -968,6 +968,12 @@ protected. It is `source[protected]` in `update_credentials`, kept as
     the posts public, and that waiting requests are accepted, where X accepts
     none. The latter links to */follow-requests*. What works as on X is only
     summed up above the list.
+ -  An account can be `locked` without being protected, as one set up on
+    Mastodon may be, even with followers-only as its default audience. Its
+    likes and reposts then work as on Mastodon: the post's author is notified,
+    whether or not they follow the member. As its profile has a lock all the
+    same, the privacy page says under the switch that the account is not
+    protected and what turning it on would change.
  -  The member's own profile has a Follow requests button only while requests
     wait, filled in the primary color, and only if they approve followers
     (`locked`). An open account can still hold a request, from an account

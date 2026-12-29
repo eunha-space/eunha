@@ -1573,6 +1573,7 @@
   "eunha.protected.on_public": "Posts that are already public stay public, and other sites may have copies.",
   "eunha.protected.on_sites": "If a follower is on another site, your posts are sent there. Whoever runs that site could read them, and it may show that they follow you.",
   "eunha.protected.on_summary": "Only followers you approve see your new posts, who you follow and who follows you. Your current followers stay, and your profile is kept out of suggestions and search engines.",
+  "eunha.protected.only_locked": "You approve who follows you, but your posts are not protected. When you like or repost a post, its author is notified even if they don’t follow you. Turn this on to keep new likes and reposts to your followers. You can then no longer post publicly.",
   "eunha.protected.tick_each": "Tick each one to go on.",
   "eunha.protected.title": "Protect your posts",
   "eunha.protected.turn_off": "Stop protecting",

@@ -33,6 +33,7 @@ test('protecting posts asks first, and is the only privacy setting', async ({ pa
   await expect(page).toHaveURL(/\/settings\/privacy$/)
   const protect = page.getByRole('switch', { name: 'Protect your posts' })
   await expect(protect).not.toBeChecked()
+  await expect(page.getByText('You approve who follows you')).toHaveCount(0)
   await expect(page.getByRole('switch')).toHaveCount(1)
   await expect(page.getByRole('combobox')).toHaveCount(0)
 
@@ -66,6 +67,31 @@ test('protecting posts asks first, and is the only privacy setting', async ({ pa
   await tickEach(page.getByRole('button', { name: 'Stop protecting' }))
   await expect(protect).not.toBeChecked()
   await expect(page.getByRole('switch')).toHaveCount(1)
+})
+
+test('an account that only approves followers is told it is not protected', async ({ page }) => {
+  let source: Record<string, unknown> = { privacy: 'private', language: 'en' }
+  const me = () => ({
+    id: '1', acct: 'alice', username: 'alice', display_name: 'Alice', emojis: [], locked: true, source,
+  })
+  await page.route('**/api/v1/accounts/verify_credentials', (route) => route.fulfill({ json: me() }))
+  await page.route('**/api/v1/accounts/update_credentials', (route) => {
+    source = { ...source, protected: true }
+    return route.fulfill({ json: me() })
+  })
+  await page.goto('/settings/privacy')
+  const protect = page.getByRole('switch', { name: 'Protect your posts' })
+  const note = page.getByText('its author is notified even if they don’t follow you')
+  await expect(protect).not.toBeChecked()
+  await expect(note).toBeVisible()
+
+  await protect.click()
+  const ticks = page.getByRole('alertdialog').getByRole('checkbox')
+  await expect(ticks.first()).toBeVisible()
+  for (const tick of await ticks.all()) await tick.click()
+  await page.getByRole('button', { name: 'Protect', exact: true }).click()
+  await expect(protect).toBeChecked()
+  await expect(note).toHaveCount(0)
 })
 
 test('a keyword filter is created with the selected contexts and action', async ({ page }) => {
