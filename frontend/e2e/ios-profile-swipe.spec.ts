@@ -141,9 +141,9 @@ test.describe('on an iPhone', () => {
   })
 })
 
-test.describe('on another phone', () => {
+// Touches are sent through Chromium's DevTools.
+test.describe('on another phone', { tag: '@chromium' }, () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
-  test.skip(({ browserName }) => browserName !== 'chromium', 'touches are sent through Chromium’s DevTools')
 
   const drag = async (page: Page, from: [number, number], to: [number, number], halfway?: () => Promise<void>) => {
     const cdp = await page.context().newCDPSession(page)

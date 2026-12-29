@@ -25,9 +25,14 @@ export default defineConfig({
     locale: 'en-US',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // Not what only iPhone and iPad do, but for the tests marked `@chromium`.
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+      grepInvert: /ios-(app-tabs|profile-swipe|swipe)\.spec\.ts(?!.*@chromium)/,
+    },
     // What only iPhone and iPad do, in the engine they do it in.
-    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: 'ios-*.spec.ts' },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: 'ios-*.spec.ts', grepInvert: /@chromium/ },
   ],
   // A production build, served by `vite preview`: each page is a few bundled
   // files, where the dev server sends hundreds of modules for every test's

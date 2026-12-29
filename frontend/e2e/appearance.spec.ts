@@ -158,7 +158,6 @@ test("the account's palette replaces the site's, and choosing one saves it", asy
 for (const [locale, title, hint] of [
   ['en-US', 'Galaxy', 'Normally, e-mail notifications are not sent while you are actively using Galaxy.'],
   ['ko-KR', '나루 소셜', '기본적으로 나루 소셜을 활발히 사용하는 동안에는 이메일 알림을 보내지 않습니다.'],
-  ['ko-KR', '은하', '기본적으로 은하를 활발히 사용하는 동안에는 이메일 알림을 보내지 않습니다.'],
 ]) {
   test.describe(`emails on ${title}, ${locale}`, () => {
     test.use({ locale })

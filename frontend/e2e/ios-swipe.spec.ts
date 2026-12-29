@@ -146,6 +146,7 @@ test('turning the phone keeps the timeline and its place', async ({ page }) => {
   // Its posts are there to keep before the phone turns.
   await expect(page.getByText('local 0.')).toBeInViewport()
   await expect(page.locator('.timeline-peek')).toHaveCount(0)
+  const before = loads.local
   await page.setViewportSize({ width: 844, height: 390 })
   await expect.poll(() => place(page)).toBe(1)
   await expect(page.getByText('local 0.')).toBeInViewport()
@@ -154,7 +155,8 @@ test('turning the phone keeps the timeline and its place', async ({ page }) => {
   await expect.poll(() => place(page)).toBe(1)
   await expect(page.getByText('local 0.')).toBeInViewport()
   await on(page, 'localhost')
-  expect(loads.local).toBe(1)
+  // Turning it asked for nothing again.
+  expect(loads.local).toBe(before)
 })
 
 test('new posts are offered over the row, where they stay in sight', async ({ page }) => {
@@ -173,8 +175,8 @@ test('new posts are offered over the row, where they stay in sight', async ({ pa
   await expect(page.getByText('fresh')).toBeInViewport()
 })
 
-test('a finger scrolls the row, and up and down is the page’s', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'touches are sent through Chromium’s DevTools')
+// Touches are sent through Chromium's DevTools.
+test('a finger scrolls the row, and up and down is the page’s', { tag: '@chromium' }, async ({ page }) => {
   await open(page)
   const cdp = await page.context().newCDPSession(page)
   const drag = async (from: [number, number], to: [number, number]) => {

@@ -263,7 +263,8 @@ test('a group of notifications opens the list of everyone in it', async ({ page 
 
   // Those who liked a post are listed under it, and nobody who liked another.
   await page.goto('/notifications')
-  await page.getByRole('link', { name: 'See everyone' }).nth(1).click()
+  // By its corner: over its middle, wherever the words fall, is the link to the post.
+  await page.getByRole('link', { name: 'See everyone' }).nth(1).click({ position: { x: 4, y: 4 } })
   await expect(page.getByRole('heading', { name: 'Likes' })).toBeVisible()
   await expect(page.getByText('Liked twice')).toBeVisible()
   await expect(opens('Carol')).toBeVisible()

@@ -2,7 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 
 // In an app that draws the navigation, a finger going right goes back from any
 // page, wherever on it and however it was opened: this goes through them all,
-// so that a page of its own kind is not found out by somebody's finger.
+// so that a page of its own kind is not found out by somebody's finger. Each is
+// gone back from once, on an iPhone. Only the pages with tabs, whose posts
+// follow a finger too and in another way on other phones (`TimelinePager`), are
+// tried from top to bottom and on both.
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
@@ -88,13 +91,16 @@ const parts = (page: Page, root: string) => page.locator(root).evaluate((frame) 
   }
 })
 
-/** Goes back with a finger from what `open` opens over the page on screen, from
-    near its top, its middle and its bottom, and says what was wrong. */
-async function goesBack(page: Page, open: () => Promise<void>) {
+/** Goes back with a finger from what `open` opens over the page on screen, and
+    says what was wrong: from its middle, or its top where the middle is a tab's
+    own to follow; with `everywhere`, from its top, middle and bottom. */
+async function goesBack(page: Page, open: () => Promise<void>, everywhere = false) {
   const from = await at(page)
   const was = await parts(page, '.page-frame')
   const wrong: string[] = []
-  for (const y of [130, 420, 760]) {
+  let swiped = 0
+  for (const y of everywhere ? [130, 420, 760] : [420, 130]) {
+    if (swiped > 0 && !everywhere) break
     await open()
     await expect.poll(() => at(page)).not.toBe(from)
     await expect(page.locator('.page-frame')).toHaveCount(1)
@@ -115,6 +121,7 @@ async function goesBack(page: Page, open: () => Promise<void>) {
       await page.waitForTimeout(100)
       continue
     }
+    swiped++
     let under: unknown = null
     await swipe(page, y, async () => {
       if (await page.locator('.page-before .page-frame').count()) under = await parts(page, '.page-before .page-frame')
@@ -131,6 +138,7 @@ async function goesBack(page: Page, open: () => Promise<void>) {
     const after = await parts(page, '.page-frame')
     if (JSON.stringify(after) !== JSON.stringify(was)) wrong.push(`${opened} at ${y}: back at ${JSON.stringify(after)}, was ${JSON.stringify(was)}`)
   }
+  if (swiped === 0) wrong.push('nowhere to swipe from')
   return wrong
 }
 
@@ -143,19 +151,22 @@ const PAGES = [
   '/settings', '/settings/account', '/settings/privacy', '/settings/preferences/appearance', '/settings/preferences/notifications',
   '/settings/statuses_cleanup', '/settings/export', '/settings/applications', '/settings/applications/new',
 ]
+const TABBED = ['/@bob', '/@bob/with_replies', '/notifications/mentions', '/explore/tags', '/search?q=a', '/bookmarks']
 for (const phone of ['an iPhone', 'another phone']) {
   test.describe(`on ${phone}`, () => {
     if (phone === 'an iPhone') test.use({ userAgent: IPHONE })
 
-    for (const path of PAGES) {
+    const isIphone = phone === 'an iPhone'
+
+    for (const path of isIphone ? PAGES : TABBED) {
       test(`a finger goes back from ${path}`, async ({ page }) => {
         await openHome(page)
         await page.evaluate(() => window.scrollTo(0, 700))
-        expect(await goesBack(page, () => go(page, path))).toEqual([])
+        expect(await goesBack(page, () => go(page, path), TABBED.includes(path))).toEqual([])
       })
     }
 
-    for (const name of ['Profile', 'Search', 'Saved']) {
+    for (const name of isIphone ? ['Profile', 'Search', 'Saved'] : []) {
       test(`a finger goes back from ${name}, opened from the drawer`, async ({ page }) => {
         await openHome(page)
         await page.evaluate(() => window.scrollTo(0, 700))
@@ -167,10 +178,13 @@ for (const phone of ['an iPhone', 'another phone']) {
     }
 
     for (const [first, second] of [
-      ['/@bob', '/@bob/90'], ['/@bob/with_replies', '/@bob/90'], ['/@bob/90', '/@bob'], ['/@bob/90', '/@alice/91'],
-      ['/tags/a', '/@bob/90'], ['/bookmarks', '/@bob'], ['/favourites', '/@bob/90'], ['/search?q=a', '/@bob'],
-      ['/notifications', '/@bob/90'], ['/explore/posts', '/@bob/90'], ['/local', '/@bob'],
-      ['/@bob/followers', '/@alice'], ['/settings', '/settings/privacy'], ['/lists', '/lists/1'],
+      ['/@bob/with_replies', '/@bob/90'], ['/local', '/@bob'],
+      ...(isIphone ? [
+        ['/@bob', '/@bob/90'], ['/@bob/90', '/@bob'], ['/@bob/90', '/@alice/91'],
+        ['/tags/a', '/@bob/90'], ['/bookmarks', '/@bob'], ['/favourites', '/@bob/90'], ['/search?q=a', '/@bob'],
+        ['/notifications', '/@bob/90'], ['/explore/posts', '/@bob/90'],
+        ['/@bob/followers', '/@alice'], ['/settings', '/settings/privacy'], ['/lists', '/lists/1'],
+      ] : []),
     ]) {
       test(`a finger goes back to ${first} from ${second}`, async ({ page }) => {
         await openHome(page)

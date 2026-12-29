@@ -442,6 +442,8 @@ for (const phone of ['an iPhone', 'another phone']) {
       }
       await swipe(800)
       await expect(page).toHaveURL(/\/@alice$/)
+      // Until it is drawn, Replies is still the tab open, and a click on it asks for it again.
+      await expect(tabs.getByRole('link', { name: 'Posts' })).toHaveAttribute('aria-current', 'page')
       await replies()
       await swipe(300)
       await isHome(page)

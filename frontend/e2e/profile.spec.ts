@@ -630,7 +630,7 @@ test('the server in a handle explains itself', async ({ page }) => {
   await expect(server).toHaveText('@remote.example')
   await server.click()
   await expect(page.getByText('A handle is like an email address')).toBeVisible()
-  await expect(page.getByText('remote.example is the server that hosts')).toBeVisible()
+  await expect(page.getByText('remote.example is the site this account’s profile and posts are on.')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByText('A handle is like an email address')).toBeHidden()
   // By keyboard too, as it is not a native button.

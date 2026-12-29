@@ -119,29 +119,17 @@ test('nothing is offered without a Web Push key', async ({ page }) => {
   await expectNoOffer(page)
 })
 
-// 이 after a consonant and 가 after a vowel; both where the spelling does not
-// say how the name ends.
+// Which particle a name takes is in particles.spec.ts.
 test.describe('in Korean', () => {
   test.use({ locale: 'ko-KR' })
 
-  for (const [title, text] of [
-    ['은하 마을', '은하 마을이 닫혀'],
-    ['은하', '은하가 닫혀'],
-    ['우리 (서울)', '우리 (서울)이 닫혀'],
-    ['Mastodon', 'Mastodon이 닫혀'],
-    ['eunha', 'eunha가 닫혀'],
-    ['모임 2', '모임 2가 닫혀'],
-    ['Space', 'Space이(가) 닫혀'],
-  ]) {
-    test(`the instance's name takes its particle: ${title}`, async ({ page }) => {
-      await setUp(page, { title })
-      await page.goto('/notifications')
-      await expect(page.getByRole('region', { name: '알림 켜기' })).toContainText(`${text} 있을 때도`)
-      if (title !== '은하 마을') return
-      await page.goto('/settings/preferences/notifications')
-      await expect(page.getByText('은하 마을이 닫혀 있을 때도 이 계정의 알림을 받습니다.')).toBeVisible()
-    })
-  }
+  test('the instance\'s name takes its particle', async ({ page }) => {
+    await setUp(page, { title: '은하 마을' })
+    await page.goto('/notifications')
+    await expect(page.getByRole('region', { name: '알림 켜기' })).toContainText('은하 마을이 닫혀 있을 때도')
+    await page.goto('/settings/preferences/notifications')
+    await expect(page.getByText('은하 마을이 닫혀 있을 때도 이 계정의 알림을 받습니다.')).toBeVisible()
+  })
 })
 
 test.describe('in a tab on an iPhone', () => {

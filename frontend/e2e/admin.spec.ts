@@ -947,27 +947,17 @@ test('the suggestions that take no decision are applied together', async ({ page
   await expect(page.getByRole('button', { name: 'Apply all' })).toHaveCount(0)
 })
 
-// The way back names the server: 으로 after a consonant, 로 after a vowel or ㄹ,
-// and both where the spelling does not say how the name ends.
+// Which particle a name takes is in particles.spec.ts.
 test.describe('in Korean', () => {
   test.use({ locale: 'ko-KR' })
 
-  for (const [title, back] of [
-    ['나루 소셜', '나루 소셜로 돌아가기'],
-    ['은하', '은하로 돌아가기'],
-    ['우리 모임', '우리 모임으로 돌아가기'],
-    ['모임 7', '모임 7로 돌아가기'],
-    ['Mastodon', 'Mastodon으로 돌아가기'],
-    ['Space', 'Space(으)로 돌아가기'],
-  ]) {
-    test(`the way back from the administration names the server: ${title}`, async ({ page }) => {
-      await signIn(page, ADMINISTRATOR)
-      await page.route('**/api/v1/admin/**', (r) => r.fulfill({ json: [] }))
-      await page.route('**/api/v2/instance', (r) =>
-        r.fulfill({ json: { domain: 'example.com', title, registrations: { enabled: false }, configuration: {} } }),
-      )
-      await page.goto('/admin/reports')
-      await expect(page.getByRole('link', { name: back, exact: true })).toHaveAttribute('href', '/')
-    })
-  }
+  test('the way back from the administration names the server', async ({ page }) => {
+    await signIn(page, ADMINISTRATOR)
+    await page.route('**/api/v1/admin/**', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v2/instance', (r) =>
+      r.fulfill({ json: { domain: 'example.com', title: '우리 모임', registrations: { enabled: false }, configuration: {} } }),
+    )
+    await page.goto('/admin/reports')
+    await expect(page.getByRole('link', { name: '우리 모임으로 돌아가기', exact: true })).toHaveAttribute('href', '/')
+  })
 })

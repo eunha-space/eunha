@@ -81,7 +81,7 @@ test('a visitor follows from their own server, by its FEP-3b86 handler', async (
 
   await page.getByRole('button', { name: 'Follow', exact: true }).click()
   const dialog = page.getByTestId('interaction-dialog')
-  await expect(dialog.getByText('To follow Bob, sign in to your account')).toBeVisible()
+  await expect(dialog.getByText('To follow Bob, sign in where you have an account')).toBeVisible()
   await dialog.getByTestId('interaction-server').fill('me@home.example')
   await dialog.getByRole('button', { name: 'Go' }).click()
 
@@ -132,7 +132,7 @@ test('an address that cannot name a server is refused', async ({ page }) => {
   await visitBob(page)
   await page.getByRole('button', { name: 'Reply' }).click()
   await page.getByTestId('interaction-server').fill('/nope')
-  await expect(page.getByRole('alert')).toContainText('Could not find that server')
+  await expect(page.getByRole('alert')).toContainText('Could not find that site')
   await expect(page.getByRole('button', { name: 'Go' })).toBeDisabled()
 })
 

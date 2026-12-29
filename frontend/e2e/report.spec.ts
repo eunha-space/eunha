@@ -155,7 +155,7 @@ test('a rule violation names its rules and the posts picked', async ({ page }) =
   await page.getByRole('button', { name: /More actions/ }).click()
   await page.getByRole('menuitem', { name: 'Report account' }).click()
   await page.getByRole('combobox', { name: 'Reason' }).click()
-  await page.getByRole('option', { name: 'Breaks a server rule' }).click()
+  await page.getByRole('option', { name: /^Breaks a rule of / }).click()
 
   const report = page.getByRole('button', { name: 'Report', exact: true })
   await expect(report).toBeDisabled()

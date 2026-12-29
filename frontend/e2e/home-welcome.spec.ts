@@ -138,6 +138,7 @@ test('a server with nobody to suggest leads somewhere', async ({ page }) => {
   const composer = page.getByRole('region', { name: 'New post' })
   await expect(composer.getByRole('textbox')).toBeVisible()
   await composer.getByRole('button', { name: 'Close' }).click()
+  await expect(composer).toHaveCount(0)
   await page.getByRole('link', { name: 'Find people' }).click()
   await expect(page).toHaveURL(/\/search$/)
 })
