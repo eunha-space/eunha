@@ -23,6 +23,19 @@
 //! Mastodon: app/services/delete_collection_item_service.rb
 //! Mastodon: app/services/revoke_collection_item_service.rb
 
+use crate::collections::collection_uri;
+use crate::collections::delete_item;
+use crate::collections::destroy_notifications;
+use crate::collections::distribute_collection;
+use crate::collections::distribute_collection_raw;
+use crate::collections::distribute_collection_removal;
+use crate::collections::notify_of_collection_update;
+use crate::collections::revoke_item;
+use crate::collections::update_item_count;
+use crate::entities::collections::collection_entity;
+use crate::entities::collections::item_entity;
+use crate::entities::collections::load_collection;
+use crate::entities::collections::visible_items;
 use axum::{
     extract::{Path, Query},
     response::IntoResponse,
@@ -50,36 +63,11 @@ pub const NAME_MAX: usize = 40;
 pub const DESCRIPTION_MAX: usize = 100;
 const DEFAULT_COLLECTION_LIMIT: i64 = 10;
 
-// State enum: pending=0, accepted=1, rejected=2, revoked=3
-fn state_str(state: i32) -> &'static str {
-    match state {
-        1 => "accepted",
-        2 => "rejected",
-        3 => "revoked",
-        _ => "pending",
-    }
-}
-
-/// `TagManager#uri_for` a local collection.
-pub(crate) fn collection_uri(domain: &str, account_id: i64, id: i64) -> String {
-    ap_coll::collection_uri(domain, account_id, id)
-}
-
-fn tag_url(domain: &str, name: &str) -> String {
-    crate::formatter::text::tag_url(domain, name)
-}
-
 #[derive(Debug, Deserialize, Default)]
 pub struct OffsetParams {
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_int"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
     pub offset: Option<i64>,
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_int"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
     pub limit: Option<i64>,
 }
 
@@ -90,214 +78,6 @@ impl OffsetParams {
     fn limit(&self) -> i64 {
         self.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT)
     }
-}
-
-/// A loaded collection row plus its (optional) tag name.
-struct CollectionRow {
-    id: i64,
-    account_id: i64,
-    name: String,
-    description: Option<String>,
-    description_html: Option<String>,
-    language: Option<String>,
-    sensitive: bool,
-    discoverable: bool,
-    local: bool,
-    uri: Option<String>,
-    url: Option<String>,
-    tag_name: Option<String>,
-    created_at: chrono::NaiveDateTime,
-    updated_at: chrono::NaiveDateTime,
-}
-
-async fn load_collection(state: &AppState, id: i64) -> AppResult<Option<CollectionRow>> {
-    let row = sqlx::query!(
-        r#"SELECT c.id, c.account_id, c.name, c.description, c.description_html,
-                  c.language, c.sensitive, c.discoverable, c.local, c.uri, c.url,
-                  c.created_at, c.updated_at, t.name AS "tag_name?"
-           FROM collections c
-           LEFT JOIN tags t ON t.id = c.tag_id
-           WHERE c.id = $1"#,
-        id,
-    )
-    .fetch_optional(&state.db)
-    .await?;
-
-    Ok(row.map(|r| CollectionRow {
-        id: r.id,
-        account_id: r.account_id,
-        name: r.name,
-        description: r.description,
-        description_html: r.description_html,
-        language: r.language,
-        sensitive: r.sensitive,
-        discoverable: r.discoverable,
-        local: r.local,
-        uri: r.uri,
-        url: r.url,
-        tag_name: r.tag_name,
-        created_at: r.created_at,
-        updated_at: r.updated_at,
-    }))
-}
-
-/// Items visible to `viewer`: the owner sees pending+accepted, others only
-/// accepted; items whose account is blocked by the viewer are excluded.
-async fn visible_items(
-    state: &AppState,
-    c: &CollectionRow,
-    viewer_id: Option<i64>,
-) -> AppResult<Vec<(i64, i32, chrono::NaiveDateTime, Option<i64>)>> {
-    let is_owner = viewer_id == Some(c.account_id);
-    let rows = sqlx::query!(
-        r#"SELECT ci.id, ci.state, ci.created_at, ci.account_id
-           FROM collection_items ci
-           WHERE ci.collection_id = $1
-             AND ( ($2 AND ci.state IN (0, 1)) OR (NOT $2 AND ci.state = 1) )
-             AND ( $3::bigint IS NULL OR ci.account_id IS NULL OR NOT EXISTS (
-                   SELECT 1 FROM blocks b
-                   WHERE b.account_id = $3 AND b.target_account_id = ci.account_id) )
-           ORDER BY ci.position ASC, ci.id ASC"#,
-        c.id,
-        is_owner,
-        viewer_id,
-    )
-    .fetch_all(&state.db)
-    .await?;
-
-    Ok(rows
-        .into_iter()
-        .map(|r| (r.id, r.state, r.created_at, r.account_id))
-        .collect())
-}
-
-fn item_entity(
-    id: i64,
-    state: i32,
-    created_at: chrono::NaiveDateTime,
-    account_id: Option<i64>,
-) -> Value {
-    let mut v = json!({
-        "id": id.to_string(),
-        "state": state_str(state),
-        "created_at": created_at.and_utc().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
-    });
-    // account_id only included for pending/accepted items.
-    if matches!(state, 0 | 1) {
-        if let Some(aid) = account_id {
-            v["account_id"] = Value::String(aid.to_string());
-        }
-    }
-    v
-}
-
-/// Build the `REST::CollectionSerializer` JSON for a collection.
-async fn collection_entity(
-    state: &AppState,
-    domain: &str,
-    c: &CollectionRow,
-    viewer_id: Option<i64>,
-) -> AppResult<Value> {
-    let items = visible_items(state, c, viewer_id).await?;
-    let items_json: Vec<Value> = items
-        .iter()
-        .map(|(id, st, created, aid)| item_entity(*id, *st, *created, *aid))
-        .collect();
-
-    let uri = c
-        .uri
-        .clone()
-        .unwrap_or_else(|| collection_uri(domain, c.account_id, c.id));
-    // `TagManager#url_for`: a local collection's page.
-    let url = if c.local {
-        ap_coll::collection_url(domain, c.id)
-    } else {
-        c.url.clone().unwrap_or_else(|| uri.clone())
-    };
-
-    // `REST::CollectionSerializer#description`: a local collection's as
-    // written, a remote one's HTML through `MASTODON_STRICT`.
-    let description = if c.local {
-        c.description.clone()
-    } else {
-        c.description_html
-            .as_deref()
-            .map(crate::formatter::sanitize::strict)
-    };
-
-    let tag = c
-        .tag_name
-        .as_ref()
-        .map(|name| json!({ "name": name, "url": tag_url(domain, name) }));
-
-    Ok(json!({
-        "id": c.id.to_string(),
-        "uri": uri,
-        "name": c.name,
-        "description": description,
-        "language": c.language,
-        "account_id": c.account_id.to_string(),
-        "local": c.local,
-        "sensitive": c.sensitive,
-        "discoverable": c.discoverable,
-        "url": url,
-        "item_count": items_json.len(),
-        "created_at": c.created_at.and_utc().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
-        "updated_at": c.updated_at.and_utc().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
-        "tag": tag,
-        "items": items_json,
-    }))
-}
-
-/// A collection as `REST::CollectionSerializer` renders it for `viewer`, or
-/// `None` when it is gone.
-pub(crate) async fn render(
-    state: &AppState,
-    collection_id: i64,
-    viewer_id: Option<i64>,
-) -> AppResult<Option<Value>> {
-    let Some(c) = load_collection(state, collection_id).await? else {
-        return Ok(None);
-    };
-    collection_entity(state, state.instance.web_domain(), &c, viewer_id)
-        .await
-        .map(Some)
-}
-
-/// `REST::StatusSerializer#tagged_collections` for each of `status_ids`:
-/// the collections its `tagged_objects` name (`FeaturedCollection`s), as
-/// `REST::CollectionSerializer` writes them for the account `viewer`,
-/// who reads them: their owner sees pending items too.
-pub(crate) async fn tagged_collections(
-    state: &AppState,
-    status_ids: &[i64],
-    viewer: Option<i64>,
-) -> AppResult<std::collections::HashMap<i64, Vec<Value>>> {
-    let mut by_status: std::collections::HashMap<i64, Vec<Value>> =
-        std::collections::HashMap::new();
-    if status_ids.is_empty() {
-        return Ok(by_status);
-    }
-    let rows = sqlx::query!(
-        r#"SELECT t.status_id, t.object_id AS "collection_id!"
-           FROM tagged_objects t JOIN collections c ON c.id = t.object_id
-           WHERE t.status_id = ANY($1) AND t.ap_type = 'FeaturedCollection'
-             AND t.object_type = 'Collection'
-           ORDER BY t.id"#,
-        status_ids,
-    )
-    .fetch_all(&state.db)
-    .await?;
-    let domain = &state.instance.web_domain();
-    for row in rows {
-        if let Some(c) = load_collection(state, row.collection_id).await? {
-            by_status
-                .entry(row.status_id)
-                .or_default()
-                .push(collection_entity(state, domain, &c, viewer).await?);
-        }
-    }
-    Ok(by_status)
 }
 
 // ── GET /api/v1/accounts/{id}/collections ─────────────────────────────────
@@ -314,7 +94,7 @@ pub async fn account_collections(
     }
     // `Account.without_suspended.find`: neither suspended nor asked to be
     // deleted.
-    if super::accounts::find_account(&state, account_id)
+    if crate::accounts::find::find_account(&state, account_id)
         .await?
         .suspended_at
         .is_some()
@@ -358,7 +138,7 @@ pub async fn account_in_collections(
 ) -> AppResult<Json<Value>> {
     auth.require_scope("read:collections")?;
     // `Account.without_requested_deletion.find`.
-    super::accounts::find_account(&state, account_id).await?;
+    crate::accounts::find::find_account(&state, account_id).await?;
 
     let ids = sqlx::query_scalar!(
         r#"SELECT DISTINCT c.id
@@ -427,7 +207,7 @@ pub async fn show_collection(
         .iter()
         .filter_map(|id| by_id.get(id).cloned())
         .collect();
-    let accounts = super::accounts::batch_accounts_to_api(&state, &ordered).await;
+    let accounts = crate::entities::accounts::batch_accounts_to_api(&state, &ordered).await;
 
     Ok(Json(
         json!({ "collection": collection, "accounts": accounts }),
@@ -458,19 +238,19 @@ async fn may_show(state: &AppState, owner_id: i64, viewer_id: Option<i64>) -> Ap
 
 #[derive(Debug, Deserialize, Default)]
 pub struct CreateCollectionForm {
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_string")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
     pub name: Option<String>,
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_string")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
     pub description: Option<String>,
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_string")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
     pub language: Option<String>,
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     pub sensitive: Option<bool>,
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     pub discoverable: Option<bool>,
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_string")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
     pub tag_name: Option<String>,
-    #[serde(default, deserialize_with = "super::extractors::rails::strings")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::strings")]
     pub account_ids: Vec<String>,
 }
 
@@ -485,7 +265,7 @@ pub async fn create_collection(
     state: AppState,
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
     Extension(auth): Extension<AuthenticatedUser>,
-    super::extractors::Params(form): super::extractors::Params<CreateCollectionForm>,
+    crate::extractors::Params(form): crate::extractors::Params<CreateCollectionForm>,
 ) -> AppResult<Json<Value>> {
     auth.require_scope("write:collections")?;
 
@@ -580,17 +360,17 @@ pub async fn create_collection(
 
 #[derive(Debug, Deserialize, Default)]
 pub struct UpdateCollectionForm {
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_string")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
     pub name: Option<String>,
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_string")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
     pub description: Option<String>,
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_string")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
     pub language: Option<String>,
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     pub sensitive: Option<bool>,
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     pub discoverable: Option<bool>,
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_string")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
     pub tag_name: Option<String>,
 }
 
@@ -599,7 +379,7 @@ pub async fn update_collection(
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
     Extension(auth): Extension<AuthenticatedUser>,
     Path(id): Path<i64>,
-    super::extractors::Params(form): super::extractors::Params<UpdateCollectionForm>,
+    crate::extractors::Params(form): crate::extractors::Params<UpdateCollectionForm>,
 ) -> AppResult<Json<Value>> {
     auth.require_scope("write:collections")?;
     let c = load_collection(&state, id)
@@ -684,56 +464,6 @@ pub async fn update_collection(
         distribute_collection(&state, instance.web_domain(), id, false).await;
     }
     Ok(Json(json!({ "collection": entity })))
-}
-
-/// `NotifyOfCollectionUpdateService`, once the collection has changed in a
-/// way its members are told of: a `collection_update` for each local account
-/// whose item is accepted, from the collection's owner, replacing the one
-/// before.
-pub(crate) async fn notify_of_collection_update(state: &AppState, collection_id: i64) {
-    let members = sqlx::query!(
-        r#"SELECT ci.account_id AS "account_id!", c.account_id AS owner_id
-           FROM collection_items ci
-           JOIN collections c ON c.id = ci.collection_id
-           JOIN accounts a ON a.id = ci.account_id
-           WHERE ci.collection_id = $1 AND ci.state = 1 AND a.domain IS NULL
-           ORDER BY ci.id"#,
-        collection_id,
-    )
-    .fetch_all(&state.db)
-    .await;
-    let members = match members {
-        Ok(members) => members,
-        Err(error) => {
-            tracing::warn!(%error, collection_id, "could not find a collection's members");
-            return;
-        }
-    };
-    for member in members {
-        crate::push::notify_collection(
-            state,
-            member.account_id,
-            "collection_update",
-            ("Collection", collection_id),
-            member.owner_id,
-        )
-        .await;
-    }
-}
-
-/// `has_many :notifications, as: :activity, dependent: :destroy`: what a
-/// collection's members were told of it goes with it.
-pub(crate) async fn destroy_notifications<'e>(
-    executor: impl sqlx::PgExecutor<'e>,
-    collection_id: i64,
-) -> sqlx::Result<()> {
-    sqlx::query!(
-        "DELETE FROM notifications WHERE activity_type = 'Collection' AND activity_id = $1",
-        collection_id,
-    )
-    .execute(executor)
-    .await?;
-    Ok(())
 }
 
 // ── DELETE /api/v1/collections/{id} ───────────────────────────────────────
@@ -937,379 +667,9 @@ async fn add_item(
     ))
 }
 
-// ── ActivityPub distribution (best-effort) ────────────────────────────────────
-
-/// The owner's username, if it's a local account with a usable signing key.
-/// (The key itself is loaded from the account at delivery time.)
-async fn owner_signing_username(state: &AppState, owner_account_id: i64) -> Option<String> {
-    let row = sqlx::query!(
-        "SELECT username FROM accounts WHERE id = $1 AND domain IS NULL",
-        owner_account_id,
-    )
-    .fetch_optional(&state.db)
-    .await
-    .ok()??;
-    crate::federation::keypair::has_signing_key(state, owner_account_id)
-        .await
-        .ok()?
-        .then_some(row.username)
-}
-
-/// `CreateCollectionService#distribute_add_activity` and
-/// `UpdateCollectionService#distribute_update_activity`: the `Add` (or, for
-/// an update, the `Update`) of the local collection, to the collection's
-/// reach (`CollectionRawDistributionWorker`).
-pub(crate) async fn distribute_collection(
-    state: &AppState,
-    domain: &str,
-    collection_id: i64,
-    is_create: bool,
-) {
-    let Some(ap) = ap_coll::load_ap_collection(state, collection_id)
-        .await
-        .ok()
-        .flatten()
-    else {
-        return;
-    };
-    let Ok(body) = ap_coll::featured_collection_body(state, domain, &ap).await else {
-        return;
-    };
-    let activity = if is_create {
-        ap_coll::add_collection_activity(domain, &ap, body)
-    } else {
-        ap_coll::update_collection_activity(domain, &ap, body)
-    };
-    if let Err(e) = distribute_collection_raw(state, collection_id, activity).await {
-        tracing::warn!(error = %e, "failed to enqueue a collection's activity");
-    }
-}
-
-/// `DeleteCollectionService#distribute_remove_activity`: the `Remove` of a
-/// deleted collection, to its owner's reach (`AccountRawDistributionWorker`,
-/// `AccountReachFinder`). The collection is gone, so the accounts it
-/// featured are not reached through it. Upstream also queues a
-/// `DeliveryWorker` per featured account, signed as that account and
-/// addressed to the owner's `inbox_url`, which a local owner does not have:
-/// none of those is ever delivered, so eunha does not queue them.
-pub(crate) async fn distribute_collection_removal(
-    state: &AppState,
-    domain: &str,
-    collection_id: i64,
-    owner_account_id: i64,
-) {
-    if owner_signing_username(state, owner_account_id)
-        .await
-        .is_none()
-    {
-        return;
-    }
-    let Ok(Some(owner)) = sqlx::query!(
-        "SELECT id_scheme, username FROM accounts WHERE id = $1",
-        owner_account_id,
-    )
-    .fetch_optional(&state.db)
-    .await
-    else {
-        return;
-    };
-    let actor = crate::federation::tag::account_uri(
-        domain,
-        owner_account_id,
-        owner.id_scheme,
-        &owner.username,
-    );
-    let inboxes =
-        match crate::federation::delivery::account_reach_inboxes(state, owner_account_id).await {
-            Ok(inboxes) => inboxes,
-            Err(error) => {
-                tracing::warn!(%error, "could not find a collection owner's reach");
-                return;
-            }
-        };
-    let activity =
-        ap_coll::remove_collection_activity(domain, &actor, owner_account_id, collection_id);
-    if let Err(e) = crate::federation::delivery::deliver_to_inboxes(
-        state,
-        activity,
-        inboxes,
-        format!("{actor}#main-key"),
-    )
-    .await
-    {
-        tracing::warn!(error = %e, "failed to enqueue collection removal");
-    }
-}
-
-/// `RevokeCollectionItemService`: the featured account takes its item back.
-/// From a remote collection, its `Delete` of the `FeatureAuthorization` it
-/// gave goes to the collection's owner (`DeliveryWorker`); from a local one,
-/// signed by the account, to the collection's reach
-/// (`CollectionRawDistributionWorker`). Upstream hands a remote collection's
-/// to that worker too, which signs as the collection's owner and so cannot
-/// send for it; that leg is left out.
-pub(crate) async fn revoke_item(state: &AppState, item_id: i64) -> AppResult<()> {
-    let Some(item) = sqlx::query!(
-        r#"UPDATE collection_items ci SET state = 3, updated_at = now()
-           FROM collections c
-           WHERE ci.id = $1 AND c.id = ci.collection_id
-           RETURNING ci.account_id, c.local, c.uri AS "collection_uri?",
-                     c.id AS collection_id, c.account_id AS owner_id"#,
-        item_id,
-    )
-    .fetch_optional(&state.db)
-    .await?
-    else {
-        return Ok(());
-    };
-    let Some(account_id) = item.account_id else {
-        return Ok(());
-    };
-    let Some(signer) = lookup::local_account(&state.db, account_id).await? else {
-        return Ok(());
-    };
-    if item.local {
-        return revoke_from_local_collection(state, &signer, item_id, item.collection_id).await;
-    }
-    let owner_inbox = sqlx::query_scalar!(
-        "SELECT inbox_url FROM accounts WHERE id = $1",
-        item.owner_id
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .filter(|inbox| !inbox.is_empty());
-    let (Some(owner_inbox), Some(collection_uri)) = (owner_inbox, item.collection_uri) else {
-        return Ok(());
-    };
-    if !crate::federation::keypair::has_signing_key(state, signer.id)
-        .await
-        .unwrap_or(false)
-    {
-        return Ok(());
-    }
-    let domain = &state.instance.web_domain();
-    let actor = crate::federation::tag::account_uri_of(domain, &signer);
-    let stamp = ap_coll::feature_authorization_uri(domain, signer.id, item_id);
-    let activity =
-        crate::federation::consent::delete_feature_authorization(&stamp, &actor, &collection_uri)
-            .map_err(AppError::Internal)?;
-    // `signer: @account, always_sign: true`.
-    if let Err(e) = crate::federation::delivery::deliver_to_inboxes_signed(
-        state,
-        activity,
-        vec![owner_inbox],
-        format!("{actor}#main-key"),
-        crate::federation::delivery::LinkedData::Always,
-    )
-    .await
-    {
-        tracing::warn!(error = %e, "failed to enqueue a feature authorization's deletion");
-    }
-    Ok(())
-}
-
-/// `distribute_stamp_deletion!` for an item of a local collection: the
-/// account's own `Delete` goes out to the collection's reach, as the Linked
-/// Data signature lets the collection's owner pass it on.
-async fn revoke_from_local_collection(
-    state: &AppState,
-    signer: &Account,
-    item_id: i64,
-    collection_id: i64,
-) -> AppResult<()> {
-    let Ok(key) = crate::federation::keypair::signing_key(state, signer.id).await else {
-        return Ok(());
-    };
-    let domain = &state.instance.web_domain();
-    let actor = crate::federation::tag::account_uri_of(domain, signer);
-    let stamp = ap_coll::feature_authorization_uri(domain, signer.id, item_id);
-    let Some(collection) = ap_coll::load_ap_collection(state, collection_id)
-        .await
-        .ok()
-        .flatten()
-    else {
-        return Ok(());
-    };
-    let collection_uri = collection.uri(domain);
-    let activity =
-        crate::federation::consent::delete_feature_authorization(&stamp, &actor, &collection_uri)
-            .map_err(AppError::Internal)?;
-    let signed = crate::federation::delivery::sign_linked_data_with(
-        activity,
-        &format!("{actor}#main-key"),
-        &key.private_key,
-    );
-    distribute_collection_raw(state, collection_id, signed).await
-}
-
-/// `DeleteCollectionItemService`: an item taken out of its collection, or
-/// with `revoke`, marked revoked. Out of a local collection, a `Remove` of
-/// the item goes to the collection's reach (`CollectionRawDistributionWorker`:
-/// its owner's reach and the accounts it features).
-pub(crate) async fn delete_item(state: &AppState, item_id: i64, revoke: bool) -> AppResult<()> {
-    let Some(item) = sqlx::query!(
-        r#"SELECT ci.collection_id, c.local, c.account_id AS owner_id
-           FROM collection_items ci JOIN collections c ON c.id = ci.collection_id
-           WHERE ci.id = $1"#,
-        item_id,
-    )
-    .fetch_optional(&state.db)
-    .await?
-    else {
-        return Ok(());
-    };
-    if item.local && revoke {
-        sqlx::query!(
-            "UPDATE collection_items SET state = 3, updated_at = now() WHERE id = $1",
-            item_id
-        )
-        .execute(&state.db)
-        .await?;
-    } else {
-        // `destroy!`, and the counter cache with it.
-        let mut tx = state.db.begin().await?;
-        sqlx::query!("DELETE FROM collection_items WHERE id = $1", item_id)
-            .execute(&mut *tx)
-            .await?;
-        update_item_count(&mut *tx, item.collection_id, -1).await?;
-        tx.commit().await?;
-    }
-    if !item.local || owner_signing_username(state, item.owner_id).await.is_none() {
-        return Ok(());
-    }
-    let Some(owner) = lookup::account(&state.db, item.owner_id).await? else {
-        return Ok(());
-    };
-    let domain = &state.instance.web_domain();
-    let actor = crate::federation::tag::account_uri_of(domain, &owner);
-    // `ActivityPub::RemoveFeaturedItemSerializer`.
-    let activity = json!({
-        "@context": "https://www.w3.org/ns/activitystreams",
-        "type": "Remove",
-        "actor": actor,
-        "target": ap_coll::collection_uri(domain, owner.id, item.collection_id),
-        "object": ap_coll::item_uri(domain, owner.id, item_id),
-    });
-    distribute_collection_raw(state, item.collection_id, activity).await
-}
-
-/// `ActivityPub::CollectionRawDistributionWorker`: `activity`, as it is and
-/// with no Linked Data Signature, from the local collection's owner to the
-/// collection's reach (`CollectionReachFinder#inboxes`): the owner's reach,
-/// and the inboxes of the remote accounts the collection features or has
-/// asked to.
-pub(crate) async fn distribute_collection_raw(
-    state: &AppState,
-    collection_id: i64,
-    activity: Value,
-) -> AppResult<()> {
-    let Some(owner_id) = sqlx::query_scalar!(
-        "SELECT account_id FROM collections WHERE id = $1 AND local",
-        collection_id
-    )
-    .fetch_optional(&state.db)
-    .await?
-    else {
-        return Ok(());
-    };
-    if owner_signing_username(state, owner_id).await.is_none() {
-        return Ok(());
-    }
-    let Some(owner) = lookup::local_account(&state.db, owner_id).await? else {
-        return Ok(());
-    };
-    let actor = crate::federation::tag::account_uri_of(state.instance.web_domain(), &owner);
-    let mut inboxes = crate::federation::delivery::account_reach_inboxes(state, owner.id)
-        .await
-        .map_err(AppError::Internal)?;
-    // `@collection.accounts.inboxes`: the accounts of its pending and
-    // accepted items, suspended or not.
-    inboxes.extend(
-        sqlx::query_scalar!(
-            r#"SELECT DISTINCT COALESCE(NULLIF(a.shared_inbox_url, ''), a.inbox_url) AS "inbox!"
-               FROM collection_items ci JOIN accounts a ON a.id = ci.account_id
-               WHERE ci.collection_id = $1 AND ci.state IN (0, 1)
-                 AND a.domain IS NOT NULL AND a.protocol = 1"#,
-            collection_id,
-        )
-        .fetch_all(&state.db)
-        .await?,
-    );
-    inboxes.sort();
-    inboxes.dedup();
-    if inboxes.is_empty() {
-        return Ok(());
-    }
-    if let Err(e) = crate::federation::delivery::deliver_to_inboxes(
-        state,
-        activity,
-        inboxes,
-        format!("{actor}#main-key"),
-    )
-    .await
-    {
-        tracing::warn!(error = %e, "failed to enqueue a collection's activity");
-    }
-    Ok(())
-}
-
-/// `BlockService#handle_collections`: `account_id`, blocking `target_id`,
-/// takes itself out of the target's collections
-/// (`RevokeCollectionItemService`) and the target out of its own
-/// (`DeleteCollectionItemService`).
-pub(crate) async fn handle_block(
-    state: &AppState,
-    account_id: i64,
-    target_id: i64,
-) -> AppResult<()> {
-    let revoked = sqlx::query_scalar!(
-        r#"SELECT ci.id FROM collection_items ci JOIN collections c ON c.id = ci.collection_id
-           WHERE c.account_id = $1 AND ci.account_id = $2 ORDER BY ci.id"#,
-        target_id,
-        account_id,
-    )
-    .fetch_all(&state.db)
-    .await?;
-    for item_id in revoked {
-        revoke_item(state, item_id).await?;
-    }
-    let deleted = sqlx::query_scalar!(
-        r#"SELECT ci.id FROM collection_items ci JOIN collections c ON c.id = ci.collection_id
-           WHERE c.account_id = $1 AND ci.account_id = $2 ORDER BY ci.id"#,
-        account_id,
-        target_id,
-    )
-    .fetch_all(&state.db)
-    .await?;
-    for item_id in deleted {
-        delete_item(state, item_id, false).await?;
-    }
-    Ok(())
-}
-
-/// `CollectionItem`'s `belongs_to :collection, counter_cache: :item_count`:
-/// creating an item adds one to its collection's `item_count` and destroying
-/// one takes one away (`update_counters`), whatever the item's state. A state
-/// change — accepted, rejected, revoked — leaves the count alone, and so does
-/// Mastodon's `delete_all`, which skips callbacks.
-pub(crate) async fn update_item_count<'e>(
-    db: impl sqlx::PgExecutor<'e>,
-    collection_id: i64,
-    by: i32,
-) -> AppResult<()> {
-    sqlx::query!(
-        "UPDATE collections SET item_count = COALESCE(item_count, 0) + $2 WHERE id = $1",
-        collection_id,
-        by,
-    )
-    .execute(db)
-    .await?;
-    Ok(())
-}
-
 #[derive(Debug, Deserialize)]
 pub struct AddItemForm {
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_string")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
     pub account_id: Option<String>,
 }
 
@@ -1319,7 +679,7 @@ pub async fn add_collection_item(
     Extension(ResolvedInstance(_instance)): Extension<ResolvedInstance>,
     Extension(auth): Extension<AuthenticatedUser>,
     Path(collection_id): Path<i64>,
-    super::extractors::Params(form): super::extractors::Params<AddItemForm>,
+    crate::extractors::Params(form): crate::extractors::Params<AddItemForm>,
 ) -> AppResult<Json<Value>> {
     auth.require_scope("write:collections")?;
     let c = load_collection(&state, collection_id)

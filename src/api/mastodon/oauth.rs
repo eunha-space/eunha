@@ -17,7 +17,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::extractors::Params;
+use crate::extractors::Params;
 
 use crate::entities::types::{AppCredentials, CredentialApplication};
 use crate::{

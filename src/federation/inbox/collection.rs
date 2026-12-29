@@ -305,7 +305,7 @@ pub(crate) async fn handle_remove(state: &AppState, activity: &Value) -> AppResu
         .fetch_optional(&state.db)
         .await?;
         if let Some(id) = removed {
-            crate::api::mastodon::collections::destroy_notifications(&state.db, id).await?;
+            crate::collections::destroy_notifications(&state.db, id).await?;
         }
         return Ok(());
     }
@@ -326,7 +326,7 @@ pub(crate) async fn handle_remove(state: &AppState, activity: &Value) -> AppResu
     .fetch_optional(&state.db)
     .await?;
     if let Some(collection_id) = removed {
-        crate::api::mastodon::collections::update_item_count(&state.db, collection_id, -1).await?;
+        crate::collections::update_item_count(&state.db, collection_id, -1).await?;
     }
     Ok(())
 }

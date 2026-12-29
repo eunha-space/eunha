@@ -417,7 +417,7 @@ async fn account_and_post_heads_say_what_crawlers_read() {
         .await
         .unwrap()
         .unwrap();
-    let entity = eunha::api::mastodon::statuses::serialize_status(&ctx.state, &row, None)
+    let entity = eunha::entities::statuses::serialize_status(&ctx.state, &row, None)
         .await
         .unwrap();
     let head = status_head(&ctx.state, &account, &row, &entity)
@@ -511,7 +511,7 @@ async fn heads_carry_schema_org_profiles_replies_and_quotes() {
         .await
         .unwrap()
         .unwrap();
-    let entity = eunha::api::mastodon::statuses::serialize_status(&ctx.state, &row, None)
+    let entity = eunha::entities::statuses::serialize_status(&ctx.state, &row, None)
         .await
         .unwrap();
     let head = status_head(&ctx.state, &account, &row, &entity)
@@ -701,7 +701,7 @@ async fn media_pages_send_the_file_and_play_it_for_any_site() {
         .await
         .unwrap()
         .unwrap();
-    let entity = eunha::api::mastodon::statuses::serialize_status(&ctx.state, &db_status, None)
+    let entity = eunha::entities::statuses::serialize_status(&ctx.state, &db_status, None)
         .await
         .unwrap();
     let page = status_head(&ctx.state, &account, &db_status, &entity)

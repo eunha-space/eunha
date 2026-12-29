@@ -14,8 +14,8 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::super::extractors::{FlexBool, FlexId, FlexIds, Params};
 use crate::entities::types::{Status, StatusEdit};
+use crate::extractors::{FlexBool, FlexId, FlexIds, Params};
 use crate::{
     db::{
         lookup,
@@ -111,7 +111,7 @@ pub async fn list_admin_account_statuses(
     if min_id.is_some() {
         ids.reverse();
     }
-    let statuses = super::report_statuses(&state, &ids, None).await?;
+    let statuses = crate::entities::admin_reports::report_statuses(&state, &ids, None).await?;
     let bounds = statuses
         .first()
         .zip(statuses.last())
@@ -176,13 +176,13 @@ pub async fn get_admin_account_status(
     let acting = role::acting(&state.db, auth.account_id).await?;
     let eligible = matches!(status.visibility, vis::PUBLIC | vis::UNLISTED)
         || reported(&state, &status).await?
-        || super::super::statuses::check_status_visible(&state, &status, auth.account_id)
+        || crate::statuses::visibility::check_status_visible(&state, &status, auth.account_id)
             .await
             .is_ok();
     authorize(acting.can(&[flag::MANAGE_REPORTS, flag::MANAGE_USERS]) && eligible)?;
     let edits =
         super::super::statuses::status_edits(&state, &status, Some(auth.account_id)).await?;
-    let status = super::report_statuses(&state, &[id], None)
+    let status = crate::entities::admin_reports::report_statuses(&state, &[id], None)
         .await?
         .pop()
         .ok_or(AppError::NotFound)?;
@@ -387,7 +387,7 @@ pub async fn batch_admin_account_statuses(
     };
 
     match report_id {
-        Some(id) => match super::admin_report_entity(&state, id).await? {
+        Some(id) => match crate::entities::admin_reports::admin_report_entity(&state, id).await? {
             Some(report) => Ok(Json(
                 serde_json::to_value(report).map_err(anyhow::Error::from)?,
             )),

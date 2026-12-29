@@ -15,8 +15,8 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::super::extractors::Params;
-use super::accounts::AdminAccount;
+use crate::entities::admin_accounts::AdminAccount;
+use crate::extractors::Params;
 use crate::{
     db::lookup,
     error::{AppError, AppResult},
@@ -80,7 +80,9 @@ async fn subject(
 
 async fn render(state: &AppState, account_id: i64) -> AppResult<Json<AdminAccount>> {
     let account = lookup::existing_account(&state.db, account_id).await?;
-    Ok(Json(super::build_admin_account(state, &account).await?))
+    Ok(Json(
+        crate::entities::admin_accounts::build_admin_account(state, &account).await?,
+    ))
 }
 
 // ── GET /api/v1/admin/roles ───────────────────────────────────────────────
@@ -281,7 +283,7 @@ pub struct ChangeUsernameForm {
     /// Check the name without changing anything: whether the account could
     /// be renamed to it.
     #[serde(default)]
-    pub dry_run: Option<super::super::extractors::FlexBool>,
+    pub dry_run: Option<crate::extractors::FlexBool>,
 }
 
 /// Rename a local account, an eunha addition (`admin-account-renames` in
@@ -372,7 +374,7 @@ pub async fn change_user_username(
 
 #[derive(Debug, Deserialize)]
 pub struct TranslationGrantForm {
-    pub allowed: Option<super::super::extractors::FlexBool>,
+    pub allowed: Option<crate::extractors::FlexBool>,
     /// When the grant ends; without one it lasts until taken back.
     #[serde(default)]
     pub expires_at: Option<String>,

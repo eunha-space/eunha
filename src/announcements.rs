@@ -10,6 +10,8 @@
 //! Mastodon: app/workers/publish_announcement_reaction_worker.rb
 //! Mastodon: app/workers/scheduler/scheduled_statuses_scheduler.rb
 
+pub mod mail;
+
 use crate::state::AppState;
 
 /// `Status.from_text`: the posts the announcement's text links to, local ones
@@ -80,7 +82,7 @@ pub async fn publish(state: &AppState, id: i64) -> anyhow::Result<()> {
     )
     .execute(&state.db)
     .await?;
-    let rendered = crate::api::mastodon::announcements::render(state, &[id], None)
+    let rendered = crate::entities::announcements::render(state, &[id], None)
         .await
         .map_err(|e| anyhow::anyhow!("{e:?}"))?;
     if let Some(announcement) = rendered.into_iter().next() {

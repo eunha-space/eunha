@@ -9,6 +9,7 @@ use crate::{
     error::{AppError, AppResult},
 };
 
+pub mod attachments;
 pub mod colors;
 pub mod picture;
 pub mod profile;

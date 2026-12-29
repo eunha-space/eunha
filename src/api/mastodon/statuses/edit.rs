@@ -115,7 +115,7 @@ pub async fn edit_status(
     state: AppState,
     Path(id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-    super::super::extractors::Params(form): super::super::extractors::Params<EditStatusForm>,
+    crate::extractors::Params(form): crate::extractors::Params<EditStatusForm>,
 ) -> AppResult<Json<Status>> {
     auth.require_scope("write:statuses")?;
     let (status, account) = fetch_status_with_account(&state, id).await?;
@@ -162,7 +162,7 @@ pub async fn edit_status(
         form.sensitive.unwrap_or(false) || spoiler_given.as_deref().is_some_and(|s| !blank(s));
     // `valid_locale_cascade(options[:language], status.language, user's
     // preferred posting language, I18n.default_locale)`.
-    let preferred = crate::api::mastodon::accounts::user_defaults(&state, status.account_id)
+    let preferred = crate::accounts::preferences::user_defaults(&state, status.account_id)
         .await
         .language;
     let new_language = crate::languages::valid_locale_cascade(&[
@@ -460,13 +460,9 @@ pub async fn edit_status(
     // (`@previous_expires_at`). A poll that was kept has its notice queued.
     if !keep_poll {
         let previous_expires_at = existing_poll.as_ref().and_then(|p| p.expires_at);
-        if let Err(error) = crate::api::mastodon::polls::queue_poll_notifications(
-            &state,
-            id,
-            previous_expires_at,
-            false,
-        )
-        .await
+        if let Err(error) =
+            crate::statuses::polls::queue_poll_notifications(&state, id, previous_expires_at, false)
+                .await
         {
             tracing::error!(status_id = id, %error, "could not queue a poll's expiration notice");
         }
@@ -629,8 +625,7 @@ pub(crate) async fn status_edits(
         let mut api_account = account_from_db(&state.urls, editor);
         api_account.emojis = editor_emojis.get(&editor.id).cloned().unwrap_or_default();
         api_account.set_roles(editor_roles.get(&editor.id).cloned().unwrap_or_default());
-        crate::api::mastodon::accounts::apply_account_stats(state, &mut api_account, editor.id)
-            .await;
+        crate::entities::accounts::apply_account_stats(state, &mut api_account, editor.id).await;
         api_editors.insert(editor.id, api_account);
     }
 
@@ -738,8 +733,8 @@ pub async fn get_status_source(
     auth.require_scope("read:statuses")?;
     // `Api::V1::Statuses::SourcesController#set_status`: `authorize @status,
     // :show?`, as for the status itself.
-    let (status, _) = super::fetch_status_with_account(&state, id).await?;
-    super::check_status_visible(&state, &status, auth.account_id).await?;
+    let (status, _) = crate::statuses::visibility::fetch_status_with_account(&state, id).await?;
+    crate::statuses::visibility::check_status_visible(&state, &status, auth.account_id).await?;
 
     Ok(Json(StatusSource {
         id: status.id.to_string(),

@@ -22,12 +22,10 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    api::{
-        eunha::two_factor::signed_in,
-        mastodon::extractors::{rails, Params},
-    },
+    api::eunha::two_factor::signed_in,
     entities::{convert::media_from_db, types::MediaAttachment},
     error::{AppError, AppResult},
+    extractors::{rails, Params},
     middleware::AuthenticatedUser,
     state::AppState,
 };
@@ -57,17 +55,17 @@ struct Poll {
 
 #[derive(Debug, sqlx::FromRow)]
 struct Row {
-    id: i64,
-    text: String,
-    spoiler_text: Option<String>,
-    visibility: Option<String>,
-    sensitive: Option<bool>,
-    poll: Option<sqlx::types::Json<Poll>>,
-    scheduled_at: Option<DateTime<Utc>>,
-    in_reply_to_id: Option<i64>,
-    quoted_status_id: Option<i64>,
-    media_ids: Vec<i64>,
-    updated_at: DateTime<Utc>,
+    pub(crate) id: i64,
+    pub(crate) text: String,
+    pub(crate) spoiler_text: Option<String>,
+    pub(crate) visibility: Option<String>,
+    pub(crate) sensitive: Option<bool>,
+    pub(crate) poll: Option<sqlx::types::Json<Poll>>,
+    pub(crate) scheduled_at: Option<DateTime<Utc>>,
+    pub(crate) in_reply_to_id: Option<i64>,
+    pub(crate) quoted_status_id: Option<i64>,
+    pub(crate) media_ids: Vec<i64>,
+    pub(crate) updated_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Serialize)]

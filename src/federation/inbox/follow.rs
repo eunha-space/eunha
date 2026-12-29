@@ -133,7 +133,7 @@ pub(crate) async fn handle_follow(
         return Ok(());
     }
 
-    let follower = crate::api::mastodon::accounts::fetch_account(state, follower_id).await?;
+    let follower = crate::accounts::find::fetch_account(state, follower_id).await?;
 
     // Reject the follow up front when the target blocks the follower —
     // directly or by domain — or has moved (`instance_actor?` was answered
@@ -153,7 +153,7 @@ pub(crate) async fn handle_follow(
         .fetch_one(&state.db)
         .await?;
     if should_reject {
-        crate::api::mastodon::accounts::send_reject_follow(
+        crate::accounts::relationships::send_reject_follow(
             state,
             &target,
             &follower,
@@ -176,7 +176,7 @@ pub(crate) async fn handle_follow(
     .execute(&state.db)
     .await?;
     if refollowed.rows_affected() > 0 {
-        crate::api::mastodon::accounts::send_accept_follow(
+        crate::accounts::relationships::send_accept_follow(
             state,
             &target,
             &follower,
@@ -217,7 +217,7 @@ pub(crate) async fn handle_follow(
     if target.locked || follower.silenced_at.is_some() {
         crate::push::create_and_push(state, target.id, follower_id, "follow_request", None).await;
     } else {
-        crate::api::mastodon::accounts::authorize_follow(state, follower_id, target.id).await?;
+        crate::accounts::relationships::authorize_follow(state, follower_id, target.id).await?;
         crate::push::create_and_push(state, target.id, follower_id, "follow", None).await;
     }
 
@@ -637,7 +637,7 @@ pub(crate) async fn handle_accept_reject(
             .fetch_optional(&state.db)
             .await?
             {
-                crate::api::mastodon::accounts::unfollow(state, follower_id, account_id, false)
+                crate::accounts::relationships::unfollow(state, follower_id, account_id, false)
                     .await?;
                 return Ok(());
             }
@@ -690,7 +690,7 @@ pub(crate) async fn handle_accept_reject(
             .fetch_one(&state.db)
             .await?;
             if following {
-                crate::api::mastodon::accounts::unfollow(state, target_id, account_id, false)
+                crate::accounts::relationships::unfollow(state, target_id, account_id, false)
                     .await?;
             }
         }
@@ -752,7 +752,7 @@ pub(crate) async fn authorize_follow_request(state: &AppState, request_id: i64) 
     .fetch_optional(&state.db)
     .await?
     {
-        crate::api::mastodon::accounts::authorize(
+        crate::accounts::relationships::authorize(
             state,
             request.account_id,
             request.target_account_id,

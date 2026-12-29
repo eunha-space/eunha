@@ -25,7 +25,7 @@
 //! Mastodon: app/services/move_service.rb, app/workers/move_worker.rb
 //! Mastodon: app/models/form/redirect.rb, app/lib/activitypub/activity/move.rb
 
-use crate::api::mastodon::accounts as relationships;
+use crate::accounts::relationships;
 use crate::db::{lookup, models::Account};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -191,20 +191,11 @@ async fn challenge(
 /// What a migration, redirect or alias form submits.
 #[derive(Debug, Default, serde::Deserialize)]
 pub struct MoveForm {
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::string"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::string")]
     pub acct: String,
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_string"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
     pub current_password: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_string"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
     pub current_username: Option<String>,
 }
 
@@ -1036,7 +1027,7 @@ async fn carry_blocks_over(
             continue;
         }
         let result = async {
-            relationships::block(state, blocker.account_id, target.id).await?;
+            crate::accounts::mutes_blocks::block(state, blocker.account_id, target.id).await?;
             add_account_note_if_needed(
                 state,
                 blocker.account_id,
@@ -1088,7 +1079,7 @@ async fn carry_mutes_over(
             continue;
         }
         let result = async {
-            relationships::mute(
+            crate::accounts::mutes_blocks::mute(
                 state,
                 muter.account_id,
                 target.id,

@@ -12,9 +12,9 @@ use axum::{
 };
 use serde_json::{json, Value};
 
-use super::super::extractors::Params;
 use super::super::trends::TrendParams;
 use super::{perm, PageParams};
+use crate::extractors::Params;
 use crate::{
     db::lookup,
     error::{AppError, AppResult},
@@ -249,7 +249,7 @@ async fn review_status(
     let account = lookup::existing_account(&state.db, s.account_id).await?;
     // Rendered for the reviewer, the controller's `current_user`.
     let status =
-        super::super::statuses::serialize_status_for_viewer(state, &s, auth.account_id).await?;
+        crate::entities::statuses::serialize_status_for_viewer(state, &s, auth.account_id).await?;
     let pending = s.trendable.is_none() && account.reviewed_at.is_none();
     Ok(Json(merge(status, json!({ "requires_review": pending }))))
 }
@@ -333,7 +333,7 @@ async fn review_link(
     .fetch_optional(&state.db)
     .await?
     .ok_or(AppError::NotFound)?;
-    let mut card = super::super::preview_cards::by_ids(state, &[id], Some(auth.account_id))
+    let mut card = crate::entities::preview_cards::by_ids(state, &[id], Some(auth.account_id))
         .await?
         .remove(&id)
         .ok_or(AppError::NotFound)?;

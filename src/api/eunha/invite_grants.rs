@@ -20,12 +20,9 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    api::mastodon::{
-        admin,
-        extractors::{rails, Params},
-        invites::generate_code,
-    },
+    api::mastodon::{admin, invites::generate_code},
     error::{AppError, AppResult},
+    extractors::{rails, Params},
     middleware::AuthenticatedUser,
     state::AppState,
 };

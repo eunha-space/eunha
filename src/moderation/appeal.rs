@@ -367,10 +367,9 @@ async fn unmark_statuses_as_sensitive(state: &AppState, strike: &Strike) -> AppR
         let Some(account) = lookup::account(&state.db, status.account_id).await? else {
             continue;
         };
-        if let Err(error) = crate::api::mastodon::statuses::federate_status_update(
-            state, status.id, &account, &status,
-        )
-        .await
+        if let Err(error) =
+            crate::statuses::updates::federate_status_update(state, status.id, &account, &status)
+                .await
         {
             tracing::warn!(status_id = status.id, %error, "could not federate an unmarked post");
         }

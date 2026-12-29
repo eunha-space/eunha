@@ -14,7 +14,7 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::extractors::Params;
+use crate::extractors::Params;
 use crate::{
     db::{lookup, models::Account},
     email_subscriptions as subs,

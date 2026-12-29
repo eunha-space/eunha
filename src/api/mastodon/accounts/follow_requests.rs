@@ -7,6 +7,7 @@
 //! Mastodon: app/workers/authorize_follow_worker.rb
 
 use super::*;
+use crate::accounts::relationships::authorize_follow;
 use crate::db::lookup;
 
 // ── GET /api/v1/follow_requests ───────────────────────────────────────────
@@ -85,142 +86,6 @@ pub async fn authorize_follow_request(
         .map(Json)
 }
 
-/// What [`authorize`] made a follow of: the request's id and `uri`.
-pub struct Authorized {
-    pub id: i64,
-    pub uri: Option<String>,
-}
-
-/// Mastodon's `FollowRequest#authorize!`: the request becomes a follow with
-/// the request's options and `uri` (`account.follow!`, which updates a
-/// follow already there), the requester's list memberships that hung on the
-/// request now hang on the follow, the target's posts are merged into a
-/// local requester's home feed, and the request goes with its notification.
-/// `None` when there was no request.
-pub async fn authorize(
-    state: &AppState,
-    requester_id: i64,
-    target_id: i64,
-) -> AppResult<Option<Authorized>> {
-    let Some(request) = sqlx::query!(
-        "SELECT id, uri, show_reblogs, notify, languages FROM follow_requests
-         WHERE account_id = $1 AND target_account_id = $2",
-        requester_id,
-        target_id
-    )
-    .fetch_optional(&state.db)
-    .await?
-    else {
-        return Ok(None);
-    };
-
-    let follow = sqlx::query!(
-        r#"INSERT INTO follows (account_id, target_account_id, show_reblogs, notify, languages, uri, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, now(), now())
-           ON CONFLICT (account_id, target_account_id) DO UPDATE
-             SET show_reblogs = EXCLUDED.show_reblogs, notify = EXCLUDED.notify,
-                 languages = COALESCE(EXCLUDED.languages, follows.languages),
-                 updated_at = now()
-           RETURNING id, (xmax = 0) AS "inserted!""#,
-        requester_id,
-        target_id,
-        request.show_reblogs,
-        request.notify,
-        request.languages.as_deref(),
-        // `set_uri`, for a request that came without one.
-        request
-            .uri
-            .clone()
-            .unwrap_or_else(|| crate::federation::relationships::generate_uri(&state.instance.web_domain())),
-    )
-    .fetch_one(&state.db)
-    .await?;
-    if follow.inserted {
-        // `AccountStat`'s `update_index('accounts', :account)`.
-        crate::search::elasticsearch::indexing::accounts(state, &[requester_id, target_id]).await;
-        crate::counters::on_follow_created(state, requester_id, target_id).await?;
-    }
-    // The memberships move before the request goes, which would take them
-    // with it.
-    sqlx::query!(
-        "UPDATE list_accounts SET follow_request_id = NULL, follow_id = $2
-         WHERE follow_request_id = $1",
-        request.id,
-        follow.id,
-    )
-    .execute(&state.db)
-    .await?;
-    sqlx::query!("DELETE FROM follow_requests WHERE id = $1", request.id)
-        .execute(&state.db)
-        .await?;
-    // `has_one :notification, dependent: :destroy`.
-    sqlx::query!(
-        "DELETE FROM notifications WHERE activity_type = 'FollowRequest' AND activity_id = $1",
-        request.id,
-    )
-    .execute(&state.db)
-    .await?;
-
-    // `MergeWorker` into the home feed, which only a local requester has.
-    let requester_is_local = sqlx::query_scalar!(
-        r#"SELECT domain IS NULL AS "local!" FROM accounts WHERE id = $1"#,
-        requester_id,
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .unwrap_or(false);
-    if requester_is_local {
-        crate::home_feed::merge_into_home_and_lists(state, target_id, requester_id).await;
-    }
-
-    Ok(Some(Authorized {
-        id: request.id,
-        uri: request.uri,
-    }))
-}
-
-/// Mastodon's `AuthorizeFollowService`: the request authorized, and a
-/// remote requester told with an `Accept` of it. Says whether there was a
-/// request (`find_by!`).
-pub async fn authorize_follow(state: &AppState, source_id: i64, target_id: i64) -> AppResult<bool> {
-    let Some(request) = authorize(state, source_id, target_id).await? else {
-        return Ok(false);
-    };
-    let source = fetch_account(state, source_id).await?;
-    if source.domain.is_some() && source.is_activitypub() {
-        let target = fetch_account(state, target_id).await?;
-        super::relationships::send_accept_follow(
-            state,
-            &target,
-            &source,
-            Some(request.id),
-            request.uri.as_deref(),
-        )
-        .await;
-    }
-    Ok(true)
-}
-
-/// `AuthorizeFollowWorker`: `AuthorizeFollowService`, for a request that
-/// may have gone since (`rescue ActiveRecord::RecordNotFound`).
-#[derive(serde::Serialize, serde::Deserialize)]
-pub struct AuthorizeFollowWorker {
-    pub source_account_id: i64,
-    pub target_account_id: i64,
-}
-
-impl crate::jobs::Job for AuthorizeFollowWorker {
-    const KIND: &'static str = "AuthorizeFollowWorker";
-    const OPTIONS: crate::jobs::Options = crate::jobs::Options::DEFAULT;
-
-    async fn perform(self, state: &AppState) -> anyhow::Result<()> {
-        authorize_follow(state, self.source_account_id, self.target_account_id)
-            .await
-            .map_err(|error| anyhow::anyhow!("{error:?}"))?;
-        Ok(())
-    }
-}
-
 // ── POST /api/v1/follow_requests/:id/reject ───────────────────────────────
 
 /// `Api::V1::FollowRequestsController#reject`: `RejectFollowService`, which
@@ -231,7 +96,8 @@ pub async fn reject_follow_request(
     Extension(auth): Extension<AuthenticatedUser>,
 ) -> AppResult<Json<Relationship>> {
     auth.require_scope("write:follows")?;
-    if !super::relationships::reject_follow(&state, requester_id, auth.account_id).await? {
+    if !crate::accounts::relationships::reject_follow(&state, requester_id, auth.account_id).await?
+    {
         return Err(AppError::NotFound);
     }
     build_relationship(&state, auth.account_id, requester_id)

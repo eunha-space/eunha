@@ -75,7 +75,7 @@ pub async fn serialize(state: &AppState, warning_id: i64) -> Option<Value> {
     .flatten()?;
     let target_id = row.target_account_id?;
     let target = lookup::account(&state.db, target_id).await.ok().flatten()?;
-    let target = crate::api::mastodon::accounts::account_to_api(state, &target).await;
+    let target = crate::entities::accounts::account_to_api(state, &target).await;
     let appeal = row.has_appeal.then(|| {
         json!({
             "text": row.appeal_text.unwrap_or_default(),

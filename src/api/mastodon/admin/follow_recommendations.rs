@@ -13,7 +13,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::super::extractors::{FlexIds, Params};
+use crate::extractors::{FlexIds, Params};
 use crate::{
     error::AppResult, middleware::AuthenticatedUser, moderation::role::flag, state::AppState,
 };
@@ -40,10 +40,7 @@ pub struct AdminFollowRecommendation {
 pub struct FollowRecommendationFilter {
     pub language: Option<String>,
     pub status: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_int"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
     pub page: Option<i64>,
 }
 

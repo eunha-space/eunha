@@ -16,8 +16,8 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::super::extractors::{FlexBool, FlexId, Params};
 use super::{perm, require_permission, PageParams};
+use crate::extractors::{FlexBool, FlexId, Params};
 use crate::{
     db::models::ip_severity,
     error::{AppError, AppResult},
@@ -473,7 +473,7 @@ impl From<CanonicalRow> for CanonicalEmailBlock {
 
 /// `CanonicalEmailBlock.digest(canonicalize_email(email))`.
 fn canonical_hash(email: &str) -> String {
-    super::sha256_hex(&crate::moderation::signup::canonicalize_email(email))
+    crate::crypto::sha256_hex(&crate::moderation::signup::canonicalize_email(email))
 }
 
 async fn find_canonical(state: &AppState, id: i64) -> AppResult<CanonicalRow> {

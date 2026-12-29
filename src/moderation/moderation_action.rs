@@ -18,10 +18,10 @@ use super::warning::action as warning_action;
 pub const TYPES: &[&str] = &["delete", "mark_as_sensitive"];
 
 struct CollectionRow {
-    id: i64,
-    account_id: i64,
-    uri: Option<String>,
-    local: bool,
+    pub(crate) id: i64,
+    pub(crate) account_id: i64,
+    pub(crate) uri: Option<String>,
+    pub(crate) local: bool,
 }
 
 /// What `Admin::ModerationAction` is given besides the report and the
@@ -113,11 +113,7 @@ pub async fn save(
     let collection_uri = |c: &CollectionRow| {
         c.uri.clone().or_else(|| {
             c.local.then(|| {
-                crate::api::mastodon::collections::collection_uri(
-                    state.instance.web_domain(),
-                    c.account_id,
-                    c.id,
-                )
+                crate::collections::collection_uri(state.instance.web_domain(), c.account_id, c.id)
             })
         })
     };
@@ -200,8 +196,7 @@ pub async fn save(
             sqlx::query!("DELETE FROM collections WHERE id = $1", collection.id)
                 .execute(&mut *tx)
                 .await?;
-            crate::api::mastodon::collections::destroy_notifications(&mut *tx, collection.id)
-                .await?;
+            crate::collections::destroy_notifications(&mut *tx, collection.id).await?;
             action_log::log(
                 &mut *tx,
                 actor_id,
@@ -412,10 +407,9 @@ pub async fn save(
         let Some(updated) = lookup::status_or_discarded(&state.db, status.id).await? else {
             continue;
         };
-        if let Err(error) = crate::api::mastodon::statuses::federate_status_update(
-            state, updated.id, &target, &updated,
-        )
-        .await
+        if let Err(error) =
+            crate::statuses::updates::federate_status_update(state, updated.id, &target, &updated)
+                .await
         {
             tracing::warn!(status_id = updated.id, %error, "could not federate a sensitive post");
         }
@@ -429,9 +423,9 @@ pub async fn save(
         .iter()
         .filter(|c| made_sensitive.contains(&c.id))
     {
-        crate::api::mastodon::collections::notify_of_collection_update(state, collection.id).await;
+        crate::collections::notify_of_collection_update(state, collection.id).await;
         if collection.local {
-            crate::api::mastodon::collections::distribute_collection(
+            crate::collections::distribute_collection(
                 state,
                 state.instance.web_domain(),
                 collection.id,

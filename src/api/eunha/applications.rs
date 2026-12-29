@@ -42,14 +42,14 @@ pub fn routes() -> Router {
 
 #[derive(Debug, sqlx::FromRow)]
 struct Row {
-    id: i64,
-    name: String,
-    website: Option<String>,
-    scopes: String,
-    redirect_uri: String,
-    uid: String,
-    secret: String,
-    created_at: Option<chrono::NaiveDateTime>,
+    pub(crate) id: i64,
+    pub(crate) name: String,
+    pub(crate) website: Option<String>,
+    pub(crate) scopes: String,
+    pub(crate) redirect_uri: String,
+    pub(crate) uid: String,
+    pub(crate) secret: String,
+    pub(crate) created_at: Option<chrono::NaiveDateTime>,
 }
 
 /// An application as the list has it, without its secrets.

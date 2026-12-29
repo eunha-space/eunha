@@ -149,7 +149,7 @@ enum UpdateEndpoint {
 async fn do_update_credentials(
     state: &AppState,
     auth: &AuthenticatedUser,
-    parts: Vec<(String, super::super::extractors::Part)>,
+    parts: Vec<(String, crate::extractors::Part)>,
     endpoint: UpdateEndpoint,
 ) -> AppResult<Account> {
     let mut display_name: Option<String> = None;
@@ -571,9 +571,11 @@ async fn do_update_credentials(
             .await?;
             crate::jobs::perform_bulk(
                 state,
-                requests.into_iter().map(|r| super::AuthorizeFollowWorker {
-                    source_account_id: r.account_id,
-                    target_account_id: auth.account_id,
+                requests.into_iter().map(|r| {
+                    crate::accounts::relationships::AuthorizeFollowWorker {
+                        source_account_id: r.account_id,
+                        target_account_id: auth.account_id,
+                    }
                 }),
             )
             .await
@@ -786,7 +788,7 @@ async fn do_update_credentials(
 
 /// `ActiveModel::Type::Boolean#cast` of a form value; blank is nil.
 fn cast_bool(value: &str) -> Option<bool> {
-    crate::api::mastodon::extractors::rails::cast_bool(&serde_json::Value::String(value.to_owned()))
+    crate::extractors::rails::cast_bool(&serde_json::Value::String(value.to_owned()))
 }
 
 /// `UpdateAccountService#process_hashtags`: the account's profile hashtags
@@ -794,7 +796,7 @@ fn cast_bool(value: &str) -> Option<bool> {
 /// which its actor names in `tag`.
 pub(crate) async fn process_hashtags(state: &AppState, account: &Account) -> AppResult<()> {
     let mut tag_ids: Vec<i64> = Vec::new();
-    for name in crate::api::mastodon::statuses::extract_hashtags(&account.note) {
+    for name in crate::statuses::mentions::extract_hashtags(&account.note) {
         if let Some(id) = crate::tags::find_or_create(&state.db, &name).await? {
             if !tag_ids.contains(&id) {
                 tag_ids.push(id);
@@ -832,7 +834,7 @@ pub async fn update_credentials(
     Extension(crate::middleware::ResolvedInstance(instance)): Extension<
         crate::middleware::ResolvedInstance,
     >,
-    super::super::extractors::Parts(parts): super::super::extractors::Parts,
+    crate::extractors::Parts(parts): crate::extractors::Parts,
 ) -> AppResult<Json<ApiAccount>> {
     auth.require_scope("write:accounts")?;
     let account = do_update_credentials(&state, &auth, parts, UpdateEndpoint::Credentials).await?;
@@ -849,7 +851,7 @@ pub async fn patch_profile(
     Extension(crate::middleware::ResolvedInstance(instance)): Extension<
         crate::middleware::ResolvedInstance,
     >,
-    super::super::extractors::Parts(parts): super::super::extractors::Parts,
+    crate::extractors::Parts(parts): crate::extractors::Parts,
 ) -> AppResult<Json<crate::entities::types::Profile>> {
     auth.require_scope("write:accounts")?;
     let account = do_update_credentials(&state, &auth, parts, UpdateEndpoint::Profile).await?;

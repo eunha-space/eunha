@@ -271,20 +271,11 @@ pub async fn delete_admin_custom_emoji(
 /// Read from Rails-style params: a form, a JSON body or the query string.
 #[derive(Debug, Deserialize)]
 pub struct PatchEmojiForm {
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_string"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
     pub shortcode: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     pub visible_in_picker: Option<bool>,
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     pub disabled: Option<bool>,
 }
 
@@ -296,9 +287,7 @@ pub async fn update_admin_custom_emoji(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
     Path(id): Path<i64>,
-    crate::api::mastodon::extractors::Params(form): crate::api::mastodon::extractors::Params<
-        PatchEmojiForm,
-    >,
+    crate::extractors::Params(form): crate::extractors::Params<PatchEmojiForm>,
 ) -> AppResult<Json<AdminCustomEmoji>> {
     require_permission(&state, auth.account_id, perm::MANAGE_CUSTOM_EMOJIS).await?;
     let current = sqlx::query!(

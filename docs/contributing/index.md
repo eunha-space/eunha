@@ -60,7 +60,7 @@ form names nest as Rack nests them, so `poll[options][]` is an array under
 
 Take a handler's parameters with `Params<T>` (or `NestedParams` for the raw
 hash, or `Parts` for a body that may carry files) from
-*src/api/mastodon/extractors.rs*, never with axum's `Json` or `Form`, which
+*src/extractors.rs*, never with axum's `Json` or `Form`, which
 refuse the other encodings. All three merge the query string the same way. A
 form gives every value as a string, so a field that is not one reads through
 the `rails` casts there: `opt_bool` casts as `ActiveModel::Type::Boolean` does

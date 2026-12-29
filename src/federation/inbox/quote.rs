@@ -1080,10 +1080,9 @@ pub(crate) async fn handle_quote_answer(
         lookup::status(&state.db, quote.status_id).await,
         lookup::account(&state.db, quote.account_id).await,
     ) {
-        if let Err(e) = crate::api::mastodon::statuses::federate_status_update(
-            state, quoting.id, &author, &quoting,
-        )
-        .await
+        if let Err(e) =
+            crate::statuses::updates::federate_status_update(state, quoting.id, &author, &quoting)
+                .await
         {
             tracing::warn!(error = %e, "failed to federate quote acceptance Update");
         }

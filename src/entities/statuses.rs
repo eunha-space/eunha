@@ -11,12 +11,22 @@
 //! Mastodon: app/serializers/rest/shallow_status_serializer.rb
 //! Mastodon: app/presenters/status_relationships_presenter.rb
 
-use crate::api::mastodon::accounts::{
-    batch_account_extras, fetch_account, fetch_account_emojis, fetch_account_roles,
-};
 use crate::db::{lookup, models::Account};
 use crate::error::AppResult;
 use crate::state::AppState;
+use crate::{
+    accounts::find::fetch_account,
+    entities::accounts::{batch_account_extras, fetch_account_emojis, fetch_account_roles},
+};
+use crate::{
+    db::models::Status as DbStatus,
+    entities::{
+        accounts::batch_accounts_to_api,
+        types::{self},
+    },
+    reactions::{EmojiReaction, ReactedBy},
+};
+use std::collections::HashMap;
 
 pub async fn batch_status_media(
     state: &AppState,
@@ -453,7 +463,7 @@ pub(crate) async fn render_quotes(
     // quoted posts are rendered whole, for the viewer, with what
     // `StatusRelationshipsPresenter` gives them (their flags and `filtered`);
     // `hydrate_status_stats` adds their counts as it does the quoting posts'.
-    let built = crate::api::mastodon::timelines::build_status_list_unhydrated(
+    let built = crate::entities::status_lists::build_status_list_unhydrated(
         state,
         &quoted_statuses,
         viewer_id,
@@ -461,12 +471,8 @@ pub(crate) async fn render_quotes(
     .await?;
     let filters = match viewer_id {
         Some(vid) => {
-            crate::api::mastodon::timelines::compute_filter_results(
-                &state.db,
-                vid,
-                &quoted_statuses,
-            )
-            .await
+            crate::entities::status_lists::compute_filter_results(&state.db, vid, &quoted_statuses)
+                .await
         }
         None => HashMap::new(),
     };
@@ -701,7 +707,7 @@ pub async fn batch_status_parts(
         }
     }
     parts.polls = batch_status_polls(state, &polled, viewer_id).await?;
-    parts.cards = crate::api::mastodon::preview_cards::from_links(state, links, viewer_id).await?;
+    parts.cards = crate::entities::preview_cards::from_links(state, links, viewer_id).await?;
     Ok(parts)
 }
 
@@ -799,8 +805,7 @@ pub async fn batch_status_polls(
     )
     .fetch_all(&state.db)
     .await?;
-    let mut serialized =
-        crate::api::mastodon::polls::serialize_many(state, &polls, viewer_id).await?;
+    let mut serialized = crate::entities::polls::serialize_many(state, &polls, viewer_id).await?;
     Ok(polls
         .iter()
         .filter_map(|poll| Some((poll.status_id, serialized.remove(&poll.id)?)))
@@ -1023,12 +1028,12 @@ pub(crate) async fn hydrate_without_quotes(
     let (account_stats, noindex) = batch_account_extras(state, &account_ids).await;
     let status_stats = batch_status_stats(state, &status_ids).await;
     let tagged_collections =
-        crate::api::mastodon::collections::tagged_collections(state, &status_ids, viewer)
+        crate::entities::collections::tagged_collections(state, &status_ids, viewer)
             .await
             .unwrap_or_default();
     // `pleroma.emoji_reactions` (`crate::reactions`).
     let reactions = crate::reactions::for_statuses(state, &status_ids, viewer).await;
-    let reacted_by = crate::api::eunha::reactions::reacted_by(state, &message_ids, viewer).await;
+    let reacted_by = crate::entities::statuses::reacted_by(state, &message_ids, viewer).await;
     // `AccountSerializer#email_subscriptions`, while the feature is enabled.
     let offering = if crate::email_subscriptions::enabled(state).await {
         Some(crate::email_subscriptions::offering(state, &account_ids).await)
@@ -1154,7 +1159,7 @@ pub(crate) async fn fetch_status_card(
     status_id: i64,
     viewer_id: Option<i64>,
 ) -> Option<crate::entities::types::PreviewCard> {
-    crate::api::mastodon::preview_cards::for_statuses(state, &[status_id], viewer_id)
+    crate::entities::preview_cards::for_statuses(state, &[status_id], viewer_id)
         .await
         .ok()?
         .remove(&status_id)
@@ -1201,4 +1206,253 @@ pub async fn fetch_status_applications(
         )
     })
     .collect()
+}
+
+/// `filtered`: `current_user.account.status_matches_filters(object)`, every
+/// filter the viewer has that matches, whatever its context, on a status
+/// rendered alone and on the post it boosts.
+pub async fn apply_filters(
+    state: &AppState,
+    viewer_id: i64,
+    status: &DbStatus,
+    s: &mut crate::entities::types::Status,
+) {
+    let matches = crate::entities::status_lists::compute_filter_results(
+        &state.db,
+        viewer_id,
+        std::slice::from_ref(status),
+    )
+    .await;
+    if let Some(serde_json::Value::Array(found)) = matches.get(&status.id) {
+        s.filtered = Some(found.clone());
+    }
+    if let Some(reblog) = s.reblog.as_mut() {
+        let reblog_id = reblog.id.parse().unwrap_or(0);
+        if let Some(serde_json::Value::Array(found)) = matches.get(&reblog_id) {
+            reblog.filtered = Some(found.clone());
+        }
+    }
+}
+
+/// Batch-fetch viewer context for a list of status IDs, in one query.
+/// Returns a map from status_id → StatusViewerContext, with an entry for
+/// every requested id.
+pub async fn batch_viewer_contexts(
+    state: &AppState,
+    viewer_id: i64,
+    status_ids: &[i64],
+) -> AppResult<std::collections::HashMap<i64, crate::entities::convert::StatusViewerContext>> {
+    use crate::entities::convert::StatusViewerContext;
+    use std::collections::HashMap;
+
+    if status_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+
+    // A boost answers for the post it boosts: `Account#favourited?`,
+    // `#reblogged?` and `#bookmarked?` ask of `status.proper`, and so does
+    // `quote_policy_for_account`, which the follow flags feed. `s` is that
+    // post. A status that is gone has no flags.
+    let rows = sqlx::query!(
+        r#"SELECT ids.id AS "id!",
+                  EXISTS (SELECT 1 FROM favourites f
+                          WHERE f.account_id = $1 AND f.status_id = s.id) AS "favourited!",
+                  EXISTS (SELECT 1 FROM statuses r
+                          WHERE r.account_id = $1 AND r.reblog_of_id = s.id
+                            AND r.deleted_at IS NULL) AS "reblogged!",
+                  EXISTS (SELECT 1 FROM bookmarks b
+                          WHERE b.account_id = $1 AND b.status_id = s.id) AS "bookmarked!",
+                  EXISTS (SELECT 1 FROM conversation_mutes cm
+                          WHERE cm.account_id = $1
+                            AND cm.conversation_id = s.conversation_id) AS "muted!",
+                  EXISTS (SELECT 1 FROM status_pins p
+                          WHERE p.account_id = $1 AND p.status_id = s.id) AS "pinned!",
+                  EXISTS (SELECT 1 FROM follows f
+                          WHERE f.account_id = $1
+                            AND f.target_account_id = s.account_id) AS "follows_author!",
+                  EXISTS (SELECT 1 FROM follows f
+                          WHERE f.account_id = s.account_id
+                            AND f.target_account_id = $1) AS "author_follows!"
+           FROM unnest($2::bigint[]) AS ids(id)
+           LEFT JOIN statuses asked ON asked.id = ids.id
+           LEFT JOIN statuses s ON s.id = COALESCE(asked.reblog_of_id, asked.id)"#,
+        viewer_id,
+        status_ids,
+    )
+    .fetch_all(&state.db)
+    .await?;
+
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            (
+                r.id,
+                StatusViewerContext {
+                    account_id: viewer_id,
+                    follows_author: r.follows_author,
+                    author_follows: r.author_follows,
+                    favourited: r.favourited,
+                    reblogged: r.reblogged,
+                    bookmarked: r.bookmarked,
+                    muted: r.muted,
+                    pinned: r.pinned,
+                },
+            )
+        })
+        .collect())
+}
+
+/// Fully serialize a single status for an optional viewer.
+///
+/// Performs the account / media / reblog / viewer-context fetches that every
+/// single-status endpoint needs, then delegates to [`build_status`]. Pass
+/// `viewer_id` as `None` for unauthenticated serialization (omits per-viewer
+/// flags such as `favourited`). This is the single entry point single-status
+/// endpoints should use instead of re-inlining the fetch quintet.
+pub async fn serialize_status(
+    state: &AppState,
+    status: &DbStatus,
+    viewer_id: Option<i64>,
+) -> AppResult<crate::entities::types::Status> {
+    let account = fetch_account(state, status.account_id).await?;
+    let media = fetch_status_media(state, status.id).await?;
+    let reblog = fetch_reblog_data(state, status).await?;
+    let viewer_ctx = match viewer_id {
+        Some(vid) => Some(build_viewer_context(state, vid, status.id).await?),
+        None => None,
+    };
+    build_status(state, status, &account, media, reblog, viewer_ctx).await
+}
+
+/// [`serialize_status`] for a signed-in viewer, with the viewer's matching
+/// filters in `filtered`: what `REST::StatusSerializer` renders with a
+/// `current_user` and no `StatusRelationshipsPresenter`.
+pub async fn serialize_status_for_viewer(
+    state: &AppState,
+    status: &DbStatus,
+    viewer_id: i64,
+) -> AppResult<crate::entities::types::Status> {
+    let mut s = serialize_status(state, status, Some(viewer_id)).await?;
+    apply_filters(state, viewer_id, status, &mut s).await;
+    Ok(s)
+}
+
+pub async fn build_viewer_context(
+    state: &AppState,
+    viewer_id: i64,
+    status_id: i64,
+) -> AppResult<crate::entities::convert::StatusViewerContext> {
+    // Delegate to the batched implementation so the per-viewer flag logic
+    // (favourited / reblogged / bookmarked / muted / pinned + follow
+    // relationships) lives in exactly one place. `batch_viewer_contexts`
+    // inserts an entry for every requested id, so the fallback is a safety
+    // net that only fires if the id list is somehow dropped.
+    Ok(batch_viewer_contexts(state, viewer_id, &[status_id])
+        .await?
+        .remove(&status_id)
+        .unwrap_or(crate::entities::convert::StatusViewerContext {
+            account_id: viewer_id,
+            follows_author: false,
+            author_follows: false,
+            favourited: false,
+            reblogged: false,
+            muted: false,
+            bookmarked: false,
+            pinned: false,
+        }))
+}
+
+/// Those of the accounts `ids` to show as having reacted, by id: not the
+/// suspended, those blocked either way, or those the viewer muted, as
+/// `favourited_by` leaves them out.
+pub(crate) async fn shown_accounts(
+    state: &AppState,
+    ids: &[i64],
+    viewer: Option<i64>,
+) -> sqlx::Result<HashMap<i64, types::Account>> {
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let accounts: Vec<Account> = sqlx::query_as::<_, Account>(
+        r#"SELECT * FROM accounts a
+           WHERE a.id = ANY($1::bigint[])
+             AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
+             AND ($2::bigint IS NULL OR NOT EXISTS (
+                 SELECT 1 FROM blocks
+                 WHERE (account_id = $2 AND target_account_id = a.id)
+                    OR (account_id = a.id AND target_account_id = $2)))
+             AND ($2::bigint IS NULL OR NOT EXISTS (
+                 SELECT 1 FROM mutes WHERE account_id = $2 AND target_account_id = a.id))"#,
+    )
+    .bind(ids)
+    .bind(viewer)
+    .fetch_all(&state.db)
+    .await?;
+    let entities = batch_accounts_to_api(state, &accounts).await;
+    Ok(accounts.iter().map(|a| a.id).zip(entities).collect())
+}
+
+/// The post's reactions, each with the accounts that made it.
+pub(crate) async fn reactions(
+    state: &AppState,
+    id: i64,
+    viewer: Option<i64>,
+) -> AppResult<Vec<EmojiReaction>> {
+    let mut found = crate::reactions::with_accounts(state, id, viewer).await;
+    let ids: Vec<i64> = found.iter().flat_map(|r| r.account_ids.clone()).collect();
+    let accounts = shown_accounts(state, &ids, viewer).await?;
+    for reaction in &mut found {
+        reaction.accounts = Some(
+            reaction
+                .account_ids
+                .iter()
+                .filter_map(|id| serde_json::to_value(accounts.get(id)?).ok())
+                .collect(),
+        );
+    }
+    Ok(found)
+}
+
+/// Who reacted to each of the direct messages `ids`, first to last, a plain
+/// favourite included: `reacted_by` on the status of a message, which a chat
+/// draws under it. A public post only counts its reactions, since there may be
+/// any number, and lists who made them when asked.
+pub async fn reacted_by(
+    state: &AppState,
+    ids: &[i64],
+    viewer: Option<i64>,
+) -> HashMap<i64, Vec<ReactedBy>> {
+    let found = crate::reactions::favourites_of(state, ids).await;
+    let mut people: Vec<i64> = found.values().flatten().map(|(id, _)| *id).collect();
+    people.sort_unstable();
+    people.dedup();
+    let accounts = match shown_accounts(state, &people, viewer).await {
+        Ok(accounts) => accounts,
+        Err(error) => {
+            tracing::warn!(%error, "could not read the accounts that reacted");
+            return HashMap::new();
+        }
+    };
+    found
+        .into_iter()
+        .map(|(id, reactions)| {
+            let shown = reactions
+                .into_iter()
+                .filter_map(|(account_id, emoji)| {
+                    let account = accounts.get(&account_id)?.clone();
+                    let (name, url, static_url) = match emoji {
+                        Some(emoji) => (Some(emoji.name), emoji.url, emoji.static_url),
+                        None => (None, None, None),
+                    };
+                    Some(ReactedBy {
+                        name,
+                        url,
+                        static_url,
+                        account,
+                    })
+                })
+                .collect();
+            (id, shown)
+        })
+        .collect()
 }

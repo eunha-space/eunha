@@ -180,9 +180,7 @@ pub struct ResetForm {
 pub async fn update(
     state: AppState,
     headers: HeaderMap,
-    crate::api::mastodon::extractors::Params(form): crate::api::mastodon::extractors::Params<
-        ResetForm,
-    >,
+    crate::extractors::Params(form): crate::extractors::Params<ResetForm>,
 ) -> Response {
     let token = form.reset_password_token.or(form.token).unwrap_or_default();
     let result = match reset_user(&state, &token).await {

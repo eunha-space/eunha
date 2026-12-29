@@ -76,7 +76,7 @@ pub fn spawn(
     tasks.push(until_stopped(
         &state,
         "media queue",
-        crate::api::mastodon::media::run_media_queue(state.clone()),
+        crate::media::attachments::run_media_queue(state.clone()),
     ));
     tasks.push(until_stopped(
         &state,
@@ -1045,7 +1045,7 @@ async fn record_publish_failure(
 
 /// Publish one scheduled status: `PublishScheduledStatusWorker`, which hands
 /// the params to `PostStatusService` as the API does
-/// ([`process_status`](crate::api::mastodon::statuses::process_status)), so a
+/// ([`process_status`](crate::statuses::post::process_status)), so a
 /// scheduled post is written, distributed and federated as any other.
 ///
 /// Retrying is safe because the status's id is chosen here: a failure before
@@ -1058,7 +1058,7 @@ async fn publish_one(
     account_id: i64,
     params: &Option<serde_json::Value>,
 ) -> Result<(), PublishError> {
-    use crate::api::mastodon::statuses::{PollForm, PostStatusForm};
+    use crate::statuses::post::{PollForm, PostStatusForm};
     let params = params
         .as_ref()
         .ok_or_else(|| PublishError::Permanent(anyhow::anyhow!("no params")))?;
@@ -1148,7 +1148,7 @@ async fn publish_one(
     // uploads, which `scheduled_status.destroy!` has handed back (`dependent:
     // :nullify`) before it runs. A refusal is raised past the worker's rescue
     // with the schedule already gone, so the post is never made.
-    let media_ids = match crate::api::mastodon::statuses::validate_media(
+    let media_ids = match crate::statuses::post::validate_media(
         state,
         account.id,
         form.media_ids.as_deref(),
@@ -1186,9 +1186,9 @@ async fn publish_one(
     let application_id = id("application_id");
 
     let status_id = crate::snowflake::next_id();
-    let posted = crate::api::mastodon::statuses::process_status(
+    let posted = crate::statuses::post::process_status(
         state,
-        crate::api::mastodon::statuses::Posting {
+        crate::statuses::post::Posting {
             account: &account,
             application_id,
             form: &form,
@@ -1201,14 +1201,12 @@ async fn publish_one(
     .await;
     let error = match posted {
         Ok(_) => return Ok(()),
-        Err(crate::api::mastodon::statuses::PostError::App(e)) => {
+        Err(crate::statuses::post::PostError::App(e)) => {
             classify_app(e, "publish scheduled status")
         }
-        Err(crate::api::mastodon::statuses::PostError::UnexpectedMentions(_)) => {
-            PublishError::Permanent(anyhow::anyhow!(
-                "the post would mention accounts it was not allowed to"
-            ))
-        }
+        Err(crate::statuses::post::PostError::UnexpectedMentions(_)) => PublishError::Permanent(
+            anyhow::anyhow!("the post would mention accounts it was not allowed to"),
+        ),
     };
     // Whatever failed after the status was written, it has been posted.
     let written = sqlx::query_scalar!(

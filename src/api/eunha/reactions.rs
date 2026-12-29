@@ -10,7 +10,7 @@
 //!
 //! Mastodon: none
 
-use std::collections::HashMap;
+use crate::entities::statuses::reactions;
 
 use axum::{
     extract::Path,
@@ -19,19 +19,16 @@ use axum::{
 };
 
 use crate::{
-    api::mastodon::{
-        accounts::batch_accounts_to_api,
-        statuses::{
-            check_status_visible, favourite, fetch_status_with_account,
-            serialize_status_for_viewer, unfavourite,
-        },
-    },
-    db::models::{vis, Account},
-    entities::types::{self, Status},
+    db::models::vis,
+    entities::{statuses::serialize_status_for_viewer, types::Status},
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
-    reactions::{EmojiReaction, ReactedBy},
+    reactions::EmojiReaction,
     state::AppState,
+    statuses::{
+        favourites::{favourite, unfavourite},
+        visibility::{check_status_visible, fetch_status_with_account},
+    },
 };
 
 pub fn routes() -> Router {
@@ -53,101 +50,6 @@ async fn visible(state: &AppState, id: i64, viewer: Option<i64>) -> AppResult<()
         }
         None => Ok(()),
     }
-}
-
-/// Those of the accounts `ids` to show as having reacted, by id: not the
-/// suspended, those blocked either way, or those the viewer muted, as
-/// `favourited_by` leaves them out.
-async fn shown_accounts(
-    state: &AppState,
-    ids: &[i64],
-    viewer: Option<i64>,
-) -> sqlx::Result<HashMap<i64, types::Account>> {
-    if ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let accounts: Vec<Account> = sqlx::query_as::<_, Account>(
-        r#"SELECT * FROM accounts a
-           WHERE a.id = ANY($1::bigint[])
-             AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
-             AND ($2::bigint IS NULL OR NOT EXISTS (
-                 SELECT 1 FROM blocks
-                 WHERE (account_id = $2 AND target_account_id = a.id)
-                    OR (account_id = a.id AND target_account_id = $2)))
-             AND ($2::bigint IS NULL OR NOT EXISTS (
-                 SELECT 1 FROM mutes WHERE account_id = $2 AND target_account_id = a.id))"#,
-    )
-    .bind(ids)
-    .bind(viewer)
-    .fetch_all(&state.db)
-    .await?;
-    let entities = batch_accounts_to_api(state, &accounts).await;
-    Ok(accounts.iter().map(|a| a.id).zip(entities).collect())
-}
-
-/// The post's reactions, each with the accounts that made it.
-async fn reactions(
-    state: &AppState,
-    id: i64,
-    viewer: Option<i64>,
-) -> AppResult<Vec<EmojiReaction>> {
-    let mut found = crate::reactions::with_accounts(state, id, viewer).await;
-    let ids: Vec<i64> = found.iter().flat_map(|r| r.account_ids.clone()).collect();
-    let accounts = shown_accounts(state, &ids, viewer).await?;
-    for reaction in &mut found {
-        reaction.accounts = Some(
-            reaction
-                .account_ids
-                .iter()
-                .filter_map(|id| serde_json::to_value(accounts.get(id)?).ok())
-                .collect(),
-        );
-    }
-    Ok(found)
-}
-
-/// Who reacted to each of the direct messages `ids`, first to last, a plain
-/// favourite included: `reacted_by` on the status of a message, which a chat
-/// draws under it. A public post only counts its reactions, since there may be
-/// any number, and lists who made them when asked.
-pub(crate) async fn reacted_by(
-    state: &AppState,
-    ids: &[i64],
-    viewer: Option<i64>,
-) -> HashMap<i64, Vec<ReactedBy>> {
-    let found = crate::reactions::favourites_of(state, ids).await;
-    let mut people: Vec<i64> = found.values().flatten().map(|(id, _)| *id).collect();
-    people.sort_unstable();
-    people.dedup();
-    let accounts = match shown_accounts(state, &people, viewer).await {
-        Ok(accounts) => accounts,
-        Err(error) => {
-            tracing::warn!(%error, "could not read the accounts that reacted");
-            return HashMap::new();
-        }
-    };
-    found
-        .into_iter()
-        .map(|(id, reactions)| {
-            let shown = reactions
-                .into_iter()
-                .filter_map(|(account_id, emoji)| {
-                    let account = accounts.get(&account_id)?.clone();
-                    let (name, url, static_url) = match emoji {
-                        Some(emoji) => (Some(emoji.name), emoji.url, emoji.static_url),
-                        None => (None, None, None),
-                    };
-                    Some(ReactedBy {
-                        name,
-                        url,
-                        static_url,
-                        account,
-                    })
-                })
-                .collect();
-            (id, shown)
-        })
-        .collect()
 }
 
 /// GET /api/v1/pleroma/statuses/:id/reactions

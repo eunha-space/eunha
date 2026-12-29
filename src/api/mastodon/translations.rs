@@ -15,7 +15,7 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::extractors::Params;
+use crate::extractors::Params;
 use crate::{
     db::{
         lookup,
@@ -135,7 +135,7 @@ async fn visible_status(
             return Ok(None);
         }
     }
-    match super::statuses::check_status_visible(state, &status, viewer_id).await {
+    match crate::statuses::visibility::check_status_visible(state, &status, viewer_id).await {
         Ok(()) => Ok(Some(status)),
         Err(AppError::NotFound) => Ok(None),
         Err(e) => Err(e),
@@ -158,7 +158,8 @@ pub async fn translate_status(
     let Some(status) = visible_status(&state, id, auth.account_id).await? else {
         return Ok(not_found());
     };
-    let api = super::statuses::serialize_status(&state, &status, Some(auth.account_id)).await?;
+    let api =
+        crate::entities::statuses::serialize_status(&state, &status, Some(auth.account_id)).await?;
 
     // `TranslateStatusService#source_texts`.
     let shortcodes: Vec<String> = api.emojis.iter().map(|e| e.shortcode.clone()).collect();

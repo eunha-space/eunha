@@ -12,9 +12,9 @@ use axum::{routing::get, Extension, Json, Router};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    api::mastodon::extractors::{FlexBool, Params},
     email_subscriptions as subs,
     error::{AppError, AppResult},
+    extractors::{FlexBool, Params},
     middleware::AuthenticatedUser,
     state::AppState,
 };

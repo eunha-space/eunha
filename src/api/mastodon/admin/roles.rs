@@ -10,7 +10,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::super::extractors::{FlexBool, Params};
+use crate::extractors::{FlexBool, Params};
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
@@ -29,7 +29,7 @@ const POSITION_LIMIT: i64 = (1 << 31) - 1;
 #[derive(Debug, Serialize)]
 pub struct AdminRole {
     #[serde(flatten)]
-    pub role: super::accounts::RoleEntity,
+    pub role: crate::entities::admin_accounts::RoleEntity,
     pub position: i32,
     pub require_2fa: bool,
     /// `permissions_as_keys`: the role's own flags, not the computed ones.
@@ -46,16 +46,16 @@ pub struct AdminRole {
 }
 
 struct Row {
-    id: i64,
-    name: String,
-    color: String,
-    position: i32,
-    permissions: i64,
-    highlighted: bool,
-    collection_limit: i32,
-    require_2fa: bool,
-    created_at: chrono::NaiveDateTime,
-    updated_at: chrono::NaiveDateTime,
+    pub(crate) id: i64,
+    pub(crate) name: String,
+    pub(crate) color: String,
+    pub(crate) position: i32,
+    pub(crate) permissions: i64,
+    pub(crate) highlighted: bool,
+    pub(crate) collection_limit: i32,
+    pub(crate) require_2fa: bool,
+    pub(crate) created_at: chrono::NaiveDateTime,
+    pub(crate) updated_at: chrono::NaiveDateTime,
 }
 
 impl Row {
@@ -121,7 +121,7 @@ async fn entities(state: &AppState, acting: &Role, rows: Vec<Row>) -> AppResult<
         .map(|row| {
             let role = row.role(everyone);
             AdminRole {
-                role: super::accounts::RoleEntity::of(&role),
+                role: crate::entities::admin_accounts::RoleEntity::of(&role),
                 position: role.position,
                 require_2fa: row.require_2fa,
                 permissions_as_keys: flag::as_keys(row.permissions),

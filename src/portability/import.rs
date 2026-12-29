@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::csv::{self, Field};
-use crate::api::mastodon::accounts as relationships;
+use crate::accounts::relationships;
 use crate::db::{lookup, models::Account};
 use crate::error::{AppError, AppResult};
 use crate::jobs::{Job, Options, Queue};
@@ -968,8 +968,8 @@ async fn settle_row(state: &AppState, id: i64, row_id: i64) -> AppResult<()> {
 }
 
 struct Row {
-    id: i64,
-    data: Value,
+    pub(crate) id: i64,
+    pub(crate) data: Value,
 }
 
 async fn all_rows(state: &AppState, id: i64) -> AppResult<Vec<Row>> {
@@ -1111,11 +1111,15 @@ async fn bulk_import_service(
                 .await?;
                 for target in blocked {
                     match rows.shift_remove(&raw_acct(&target.username, target.domain.as_deref())) {
-                        None => relationships::unblock(state, account.id, target.id).await?,
+                        None => {
+                            crate::accounts::mutes_blocks::unblock(state, account.id, target.id)
+                                .await?
+                        }
                         Some(row) => {
                             settle_row(state, id, row.id).await?;
                             processed += 1;
-                            relationships::block(state, account.id, target.id).await?;
+                            crate::accounts::mutes_blocks::block(state, account.id, target.id)
+                                .await?;
                         }
                     }
                 }
@@ -1134,11 +1138,14 @@ async fn bulk_import_service(
                 .await?;
                 for target in muted {
                     match rows.shift_remove(&raw_acct(&target.username, target.domain.as_deref())) {
-                        None => relationships::unmute(state, account.id, target.id).await?,
+                        None => {
+                            crate::accounts::mutes_blocks::unmute(state, account.id, target.id)
+                                .await?
+                        }
                         Some(row) => {
                             settle_row(state, id, row.id).await?;
                             processed += 1;
-                            relationships::mute(
+                            crate::accounts::mutes_blocks::mute(
                                 state,
                                 account.id,
                                 target.id,
@@ -1178,7 +1185,7 @@ async fn bulk_import_service(
                 let domain = domain
                     .filter(|d| !d.trim().is_empty())
                     .ok_or_else(|| AppError::Unprocessable("Domain can't be blank".into()))?;
-                crate::api::mastodon::domain_blocks::block_domain_for(state, account.id, &domain)
+                crate::accounts::domain_blocks::block_domain_for(state, account.id, &domain)
                     .await?;
             }
             sqlx::query!(
@@ -1309,7 +1316,7 @@ async fn bulk_import_service(
                 )
                 .execute(&state.db)
                 .await?;
-                crate::api::mastodon::filters::publish_filters_changed(state, account.id).await;
+                crate::accounts::filters::publish_filters_changed(state, account.id).await;
             }
             rows.iter().map(|row| row.id).collect()
         }
@@ -1516,11 +1523,14 @@ async fn import_row(
                     )
                     .await?;
                 }
-                ImportType::Blocking => relationships::block(state, account.id, target.id).await?,
+                ImportType::Blocking => {
+                    crate::accounts::mutes_blocks::block(state, account.id, target.id).await?
+                }
                 ImportType::Muting => {
                     // `Account#mute!` takes a missing choice as `true`.
                     let hide = data_bool(data, "hide_notifications").unwrap_or(true);
-                    relationships::mute(state, account.id, target.id, hide, 0).await?;
+                    crate::accounts::mutes_blocks::mute(state, account.id, target.id, hide, 0)
+                        .await?;
                 }
                 _ => {
                     let title = data_str(data, "list_name").unwrap_or_default();
@@ -1559,13 +1569,9 @@ async fn import_row(
                 return Ok(false);
             };
             // `StatusPolicy#show?`.
-            if crate::api::mastodon::resolve_url::authorized_status(
-                state,
-                status_id,
-                Some(account.id),
-            )
-            .await?
-            .is_none()
+            if crate::statuses::visibility::authorized_status(state, status_id, Some(account.id))
+                .await?
+                .is_none()
             {
                 return Ok(false);
             }
@@ -1689,7 +1695,7 @@ fn boolean_attribute(value: Option<&Value>) -> Option<bool> {
 /// steps before it saved, so a row whose action is bad leaves its filter
 /// and keywords behind, and leaves another each time it is retried.
 async fn create_filter(state: &AppState, account_id: i64, data: &Value) -> AppResult<bool> {
-    use crate::api::mastodon::filters::{FILTER_TITLE_MAX, VALID_FILTER_CONTEXTS};
+    use crate::accounts::filters::{FILTER_TITLE_MAX, VALID_FILTER_CONTEXTS};
 
     // `@account.custom_filters.create!(title:, context:)`.
     let title = string_attribute(data.get("title"));
@@ -1746,7 +1752,7 @@ async fn create_filter(state: &AppState, account_id: i64, data: &Value) -> AppRe
     .await?;
     let result = complete_filter(state, account_id, filter_id, data).await;
     // `invalidate_cache!`, after each commit.
-    crate::api::mastodon::filters::publish_filters_changed(state, account_id).await;
+    crate::accounts::filters::publish_filters_changed(state, account_id).await;
     result.map(|()| true)
 }
 
@@ -1832,13 +1838,9 @@ async fn complete_filter(
         // `filter.statuses = …`, saved at once; `CustomFilterStatus`
         // refuses a post the account may not see.
         for &status_id in &status_ids {
-            if crate::api::mastodon::resolve_url::authorized_status(
-                state,
-                status_id,
-                Some(account_id),
-            )
-            .await?
-            .is_none()
+            if crate::statuses::visibility::authorized_status(state, status_id, Some(account_id))
+                .await?
+                .is_none()
             {
                 return Err(AppError::Unprocessable(
                     "Failed to replace statuses because one or more of the new records could not be saved."

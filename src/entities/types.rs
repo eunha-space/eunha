@@ -243,7 +243,7 @@ pub struct Status {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pleroma: Option<crate::reactions::StatusPleroma>,
     /// Who reacted to a direct message with what, for its chat to show
-    /// (`crate::api::eunha::reactions::reacted_by`); absent on any other post,
+    /// (`crate::entities::statuses::reacted_by`); absent on any other post,
     /// and while nobody has.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reacted_by: Option<Vec<crate::reactions::ReactedBy>>,
@@ -253,9 +253,9 @@ pub struct Status {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detected_language: Option<&'static str>,
     /// The conversation above a reply, only where the web client asks for it
-    /// (`crate::api::mastodon::posts_above`).
+    /// (`crate::entities::posts_above`).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub above: Option<crate::api::mastodon::posts_above::PostsAbove>,
+    pub above: Option<crate::entities::posts_above::PostsAbove>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1019,10 +1019,7 @@ pub struct NotificationRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct NotificationPagination {
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_int"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
     pub limit: Option<i64>,
     pub max_id: Option<String>,
     pub since_id: Option<String>,

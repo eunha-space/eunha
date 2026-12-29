@@ -6,6 +6,9 @@
 //! Mastodon: app/serializers/rest/admin/domain_allow_serializer.rb
 //! Mastodon: app/serializers/rest/admin/existing_domain_block_error_serializer.rb
 
+use crate::moderation::domain_block::spawn_block;
+use crate::moderation::domain_block::stricter_than;
+use crate::moderation::domain_block::unallow_domain;
 use std::collections::HashMap;
 
 use axum::{
@@ -16,9 +19,10 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::super::extractors::{FlexBool, FlexId, Params};
 use super::moderation_subscriptions::SubscriptionRef;
-use super::{perm, require_permission, sha256_hex, PageParams};
+use super::{perm, require_permission, PageParams};
+use crate::crypto::sha256_hex;
+use crate::extractors::{FlexBool, FlexId, Params};
 use crate::{
     db::models::domain_severity,
     error::{AppError, AppResult},
@@ -160,7 +164,7 @@ async fn find_block(state: &AppState, id: i64) -> AppResult<BlockRow> {
 
 /// `TagManager#normalize_domain` (`DomainNormalizable`), `None` for a
 /// domain that is blank or that Addressable refuses.
-pub(super) fn normalize_domain(domain: &str) -> Option<String> {
+pub(crate) fn normalize_domain(domain: &str) -> Option<String> {
     crate::federation::tag_manager::normalize_domain(domain)
         .ok()
         .filter(|domain| !domain.is_empty())
@@ -283,27 +287,6 @@ pub struct DomainBlockForm {
     pub obfuscate: Option<FlexBool>,
 }
 
-/// `DomainBlock#stricter_than?`.
-pub(crate) fn stricter_than(
-    severity: i32,
-    reject_media: bool,
-    reject_reports: bool,
-    other: &crate::federation::moderation::DomainBlock,
-) -> bool {
-    if severity == domain_severity::SUSPEND {
-        return true;
-    }
-    if other.severity == domain_severity::SUSPEND
-        && (severity == domain_severity::SILENCE || severity == domain_severity::NOOP)
-    {
-        return false;
-    }
-    if other.severity == domain_severity::SILENCE && severity == domain_severity::NOOP {
-        return false;
-    }
-    (reject_media || !other.reject_media) && (reject_reports || !other.reject_reports)
-}
-
 pub async fn create_domain_block(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
@@ -386,41 +369,6 @@ pub async fn create_domain_block(
     )
     .await?;
     Ok(Json(AdminDomainBlock::from(find_block(&state, id).await?)).into_response())
-}
-
-/// `DomainBlockWorker.perform_async`; run in place under the tests'
-/// synchronous switch, so they see the block take effect.
-pub(crate) async fn spawn_block(state: &AppState, id: i64, update: bool) {
-    if crate::feed::sync_fanout() {
-        if let Err(error) = crate::moderation::domain_block::block(state, id, update).await {
-            tracing::warn!(domain_block = id, %error, "BlockDomainService failed");
-        }
-    } else {
-        crate::jobs::push(
-            state,
-            crate::moderation::domain_block::DomainBlockWorker {
-                domain_block_id: id,
-                update,
-            },
-        )
-        .await;
-    }
-}
-
-/// `AfterUnallowDomainWorker.perform_async`, run in place under the tests'
-/// synchronous switch as [`spawn_block`] is.
-async fn spawn_after_unallow(state: &AppState, domain: String) {
-    if crate::feed::sync_fanout() {
-        if let Err(error) = crate::moderation::domain_block::after_unallow(state, &domain).await {
-            tracing::warn!(domain, %error, "AfterUnallowDomainService failed");
-        }
-    } else {
-        crate::jobs::push(
-            state,
-            crate::moderation::domain_block::AfterUnallowDomainWorker { domain },
-        )
-        .await;
-    }
 }
 
 // ── PATCH /api/v1/admin/domain_blocks/:id ────────────────────────────────
@@ -626,23 +574,6 @@ pub async fn create_domain_allow(
     )
     .await?;
     Ok(Json(row.into()))
-}
-
-/// `UnallowDomainService`: in limited federation mode the domain's accounts
-/// are suspended, and deleted afterwards (`AfterUnallowDomainWorker`);
-/// otherwise the allow just goes.
-pub(crate) async fn unallow_domain(state: &AppState, id: i64, domain: &str) -> anyhow::Result<()> {
-    let limited = state.instance.limited_federation_mode;
-    if limited {
-        crate::moderation::domain_block::suspend_unallowed(state, domain).await?;
-    }
-    sqlx::query!("DELETE FROM domain_allows WHERE id = $1", id)
-        .execute(&state.db)
-        .await?;
-    if limited {
-        spawn_after_unallow(state, domain.to_owned()).await;
-    }
-    Ok(())
 }
 
 pub async fn delete_domain_allow(

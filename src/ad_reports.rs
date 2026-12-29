@@ -155,17 +155,17 @@ pub struct Person {
 
 #[derive(FromRow)]
 struct Row {
-    id: i64,
-    ad_id: i64,
-    advertiser: String,
-    account_id: i64,
-    username: String,
-    category: String,
-    comment: String,
-    created_at: DateTime<Utc>,
-    action_taken_at: Option<DateTime<Utc>>,
-    action_taken_by_account_id: Option<i64>,
-    action_taken_by_username: Option<String>,
+    pub(crate) id: i64,
+    pub(crate) ad_id: i64,
+    pub(crate) advertiser: String,
+    pub(crate) account_id: i64,
+    pub(crate) username: String,
+    pub(crate) category: String,
+    pub(crate) comment: String,
+    pub(crate) created_at: DateTime<Utc>,
+    pub(crate) action_taken_at: Option<DateTime<Utc>>,
+    pub(crate) action_taken_by_account_id: Option<i64>,
+    pub(crate) action_taken_by_username: Option<String>,
 }
 
 impl From<Row> for Entity {

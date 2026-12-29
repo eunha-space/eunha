@@ -451,7 +451,7 @@ async fn remove_email_domain_blocks(
 
 /// `CanonicalEmailBlock.email_to_canonical_email_hash`.
 fn canonical_hash(email: &str) -> String {
-    crate::api::mastodon::admin::sha256_hex(&crate::moderation::signup::canonicalize_email(email))
+    crate::crypto::sha256_hex(&crate::moderation::signup::canonicalize_email(email))
 }
 
 impl CanonicalEmailBlocksCommand {

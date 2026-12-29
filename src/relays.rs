@@ -264,7 +264,7 @@ pub async fn save_preferences(
     .fetch_all(&state.db)
     .await?;
     for preference in leaving {
-        crate::api::mastodon::accounts::block(state, account_id, preference.account_id).await?;
+        crate::accounts::mutes_blocks::block(state, account_id, preference.account_id).await?;
         sqlx::query!(
             "UPDATE relay_preferences SET enabled = false, updated_at = now() WHERE id = $1",
             preference.id,
@@ -282,7 +282,7 @@ pub async fn save_preferences(
     .fetch_all(&state.db)
     .await?;
     for preference in returning {
-        crate::api::mastodon::accounts::unblock(state, account_id, preference.account_id).await?;
+        crate::accounts::mutes_blocks::unblock(state, account_id, preference.account_id).await?;
         sqlx::query!(
             "UPDATE relay_preferences SET enabled = true, updated_at = now() WHERE id = $1",
             preference.id,

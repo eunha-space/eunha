@@ -21,9 +21,12 @@ use chrono::NaiveDateTime;
 use serde_json::{json, Value};
 
 use crate::{
-    api::mastodon::admin::{check_enabled, compare_versions, pending as pending_updates},
     moderation::role::{flag, Role},
-    search::elasticsearch::{deploy::mapping_changed, deploy::specification_changed, Index},
+    search::elasticsearch::{
+        deploy::{mapping_changed, specification_changed},
+        Index,
+    },
+    software_updates::{check_enabled, compare_versions, pending as pending_updates},
     state::AppState,
 };
 

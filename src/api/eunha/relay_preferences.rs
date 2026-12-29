@@ -9,8 +9,9 @@ use axum::{routing::get, Extension, Json, Router};
 use serde::Deserialize;
 
 use crate::{
-    api::{eunha::two_factor::signed_in, mastodon::extractors::Params},
+    api::eunha::two_factor::signed_in,
     error::AppResult,
+    extractors::Params,
     middleware::AuthenticatedUser,
     relays::{self, OptInRelay},
     state::AppState,

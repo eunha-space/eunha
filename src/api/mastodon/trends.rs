@@ -9,8 +9,8 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::extractors::RubyInt;
 use crate::entities::types::{Status, Tag};
+use crate::extractors::RubyInt;
 use crate::{
     error::AppResult,
     middleware::{AuthenticatedUser, ResolvedInstance},
@@ -321,7 +321,9 @@ pub(crate) async fn statuses_query(
     .into_iter()
     .collect();
 
-    let result = super::timelines::build_status_list_with_filters(state, rows, viewer_id).await?;
+    let result =
+        crate::entities::status_lists::build_status_list_with_filters(state, rows, viewer_id)
+            .await?;
 
     Ok(result
         .into_iter()
@@ -406,7 +408,7 @@ pub(crate) async fn links_query(
     .await?;
 
     let ids: Vec<i64> = rows.iter().map(|r| r.id).collect();
-    let mut by_id = super::preview_cards::by_ids(state, &ids, viewer_id).await?;
+    let mut by_id = crate::entities::preview_cards::by_ids(state, &ids, viewer_id).await?;
     let mut cards = Vec::with_capacity(rows.len());
     for r in rows {
         let Some(mut card) = by_id.remove(&r.id) else {

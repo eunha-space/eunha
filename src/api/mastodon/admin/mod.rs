@@ -18,11 +18,11 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-mod accounts;
+pub(crate) mod accounts;
 mod blocks;
 mod custom_emojis;
 mod email_subscriptions;
-mod federation;
+pub(crate) mod federation;
 mod reports;
 mod terms_of_service;
 mod trends;
@@ -43,7 +43,7 @@ mod fasp;
 mod follow_recommendations;
 pub(crate) mod instances;
 mod invites;
-mod moderation_subscriptions;
+pub(crate) mod moderation_subscriptions;
 mod relays;
 mod roles;
 mod rules;
@@ -92,7 +92,9 @@ pub(super) async fn api_account(
     id: i64,
 ) -> AppResult<Option<crate::entities::types::Account>> {
     match lookup::account(&state.db, id).await? {
-        Some(account) => Ok(Some(super::accounts::account_to_api(state, &account).await)),
+        Some(account) => Ok(Some(
+            crate::entities::accounts::account_to_api(state, &account).await,
+        )),
         None => Ok(None),
     }
 }
@@ -100,10 +102,10 @@ pub(super) async fn api_account(
 /// `limit` and the id bounds of `to_a_paginated_by_id`.
 #[derive(Debug, Deserialize)]
 pub struct PageParams {
-    pub limit: Option<super::extractors::FlexId>,
-    pub max_id: Option<super::extractors::FlexId>,
-    pub since_id: Option<super::extractors::FlexId>,
-    pub min_id: Option<super::extractors::FlexId>,
+    pub limit: Option<crate::extractors::FlexId>,
+    pub max_id: Option<crate::extractors::FlexId>,
+    pub since_id: Option<crate::extractors::FlexId>,
+    pub min_id: Option<crate::extractors::FlexId>,
 }
 
 impl PageParams {
@@ -116,18 +118,6 @@ impl PageParams {
 // ── Admin auth guard ──────────────────────────────────────────────────────
 
 pub use crate::moderation::role::flag as perm;
-
-/// Mastodon's `UserRole#computed_permissions` of an account's role, as
-/// `(position, permissions)`; see [`crate::moderation::role`].
-pub(super) async fn computed_permissions(
-    state: &AppState,
-    account_id: i64,
-) -> AppResult<(i32, i64)> {
-    let role = crate::moderation::role::of_account(&state.db, account_id)
-        .await?
-        .ok_or(AppError::Unauthorized)?;
-    Ok((role.position, role.computed))
-}
 
 /// `authorize` against a policy that is a single `role.can?(flag)`, judged by
 /// the acting role (nobody's when the user is disabled).
@@ -363,11 +353,11 @@ fn admin_tag_url(domain: &str, name: &str) -> String {
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateAdminTagForm {
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     pub trendable: Option<bool>,
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     pub usable: Option<bool>,
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     pub listable: Option<bool>,
 }
 
@@ -490,7 +480,7 @@ pub async fn update_admin_tag(
     Extension(auth): Extension<AuthenticatedUser>,
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
     Path(id): Path<i64>,
-    super::extractors::Params(form): super::extractors::Params<UpdateAdminTagForm>,
+    crate::extractors::Params(form): crate::extractors::Params<UpdateAdminTagForm>,
 ) -> AppResult<Json<AdminTag>> {
     require_permission(&state, auth.account_id, perm::MANAGE_TAXONOMIES).await?;
     let policy = crate::generic_hashtags::Policy::load(&state).await;
@@ -537,13 +527,6 @@ pub async fn update_admin_tag(
         listable: r.listable.unwrap_or(true),
         requires_review: r.reviewed_at.is_none(),
     }))
-}
-
-pub(crate) fn sha256_hex(s: &str) -> String {
-    use sha2::{Digest, Sha256};
-    let mut h = Sha256::new();
-    h.update(s.as_bytes());
-    hex::encode(h.finalize())
 }
 
 #[cfg(test)]

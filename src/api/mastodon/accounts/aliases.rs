@@ -15,9 +15,7 @@ use super::*;
 pub async fn move_account(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::api::mastodon::extractors::Params(form): crate::api::mastodon::extractors::Params<
-        crate::moves::MoveForm,
-    >,
+    crate::extractors::Params(form): crate::extractors::Params<crate::moves::MoveForm>,
 ) -> AppResult<Json<crate::moves::Migration>> {
     auth.require_scope("write:accounts")?;
     crate::moves::create_migration(&state, auth.account_id, &form)
@@ -31,9 +29,7 @@ pub async fn move_account(
 pub async fn create_redirect(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::api::mastodon::extractors::Params(form): crate::api::mastodon::extractors::Params<
-        crate::moves::MoveForm,
-    >,
+    crate::extractors::Params(form): crate::extractors::Params<crate::moves::MoveForm>,
 ) -> AppResult<Json<ApiAccount>> {
     auth.require_scope("write:accounts")?;
     crate::moves::create_redirect(&state, auth.account_id, &form).await?;
@@ -64,19 +60,14 @@ pub async fn list_aliases(
 
 #[derive(Debug, Deserialize)]
 pub struct CreateAliasForm {
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::string"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::string")]
     pub acct: String,
 }
 
 pub async fn create_alias(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::api::mastodon::extractors::Params(form): crate::api::mastodon::extractors::Params<
-        CreateAliasForm,
-    >,
+    crate::extractors::Params(form): crate::extractors::Params<CreateAliasForm>,
 ) -> AppResult<Json<crate::moves::Alias>> {
     auth.require_scope("write:accounts")?;
     crate::moves::create_alias(&state, auth.account_id, &form.acct)

@@ -11,7 +11,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::super::extractors::Params;
+use crate::extractors::Params;
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
@@ -46,17 +46,17 @@ pub struct AdminRelay {
 }
 
 struct Row {
-    id: i64,
-    uri: String,
-    inbox_url: String,
-    account_id: i64,
-    display_name: String,
-    direction: i32,
-    requires_opt_in: bool,
-    state: i32,
-    follow_activity_id: Option<String>,
-    created_at: chrono::NaiveDateTime,
-    updated_at: chrono::NaiveDateTime,
+    pub(crate) id: i64,
+    pub(crate) uri: String,
+    pub(crate) inbox_url: String,
+    pub(crate) account_id: i64,
+    pub(crate) display_name: String,
+    pub(crate) direction: i32,
+    pub(crate) requires_opt_in: bool,
+    pub(crate) state: i32,
+    pub(crate) follow_activity_id: Option<String>,
+    pub(crate) created_at: chrono::NaiveDateTime,
+    pub(crate) updated_at: chrono::NaiveDateTime,
 }
 
 impl From<Row> for AdminRelay {
@@ -132,10 +132,7 @@ pub struct RelayForm {
     pub acct: Option<String>,
     /// `bidirectional`, the default, or `broadcast`.
     pub direction: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     pub requires_opt_in: Option<bool>,
 }
 

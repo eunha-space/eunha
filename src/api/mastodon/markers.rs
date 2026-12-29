@@ -82,7 +82,7 @@ impl MarkerPosition {
 pub async fn set_markers(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    super::extractors::NestedParams(params): super::extractors::NestedParams,
+    crate::extractors::NestedParams(params): crate::extractors::NestedParams,
 ) -> AppResult<Json<HashMap<String, MarkerInfo>>> {
     auth.require_scope("write:statuses")?;
     let user_id = auth.user_id.ok_or(AppError::Unauthorized)?;

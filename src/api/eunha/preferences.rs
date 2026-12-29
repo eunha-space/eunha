@@ -22,8 +22,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     accounts::user_setting_bool,
-    api::{eunha::two_factor::signed_in, mastodon::extractors::Params},
+    api::eunha::two_factor::signed_in,
     error::{AppError, AppResult},
+    extractors::Params,
     middleware::AuthenticatedUser,
     state::AppState,
 };

@@ -1133,7 +1133,7 @@ pub async fn registration_post(
     client_ip: ClientIpExt,
     headers: HeaderMap,
     uri: axum::http::Uri,
-    crate::api::mastodon::extractors::Params(mut form): crate::api::mastodon::extractors::Params<
+    crate::extractors::Params(mut form): crate::extractors::Params<
         crate::api::mastodon::signup::ApiCreateAccountForm,
     >,
 ) -> Response {

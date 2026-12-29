@@ -17,13 +17,10 @@ use super::{
     pages::{with_custom_emojis, Tab, Words},
 };
 use crate::{
-    api::mastodon::{
-        accounts::account_to_api,
-        timelines::{build_status_list_with_filters, feed_reach, FeedKind},
-    },
     db::models::{Account, Status as DbStatus},
-    entities::types,
+    entities::{accounts::account_to_api, status_lists::build_status_list_with_filters, types},
     error::AppResult,
+    feed::reach::{feed_reach, FeedKind},
     search::tags::FoundTag,
     state::AppState,
 };

@@ -29,9 +29,11 @@ use serde_json::{json, Value};
 
 use super::{escape_html_attribute, escape_html_text, json_escape};
 use crate::{
-    api::mastodon::accounts::{account_to_api, batch_noindex},
     db::models::{Account, Status as DbStatus},
-    entities::types::{self, MediaAttachment},
+    entities::{
+        accounts::{account_to_api, batch_noindex},
+        types::{self, MediaAttachment},
+    },
     error::AppResult,
     state::AppState,
 };
@@ -1284,7 +1286,7 @@ pub async fn media(state: &AppState, id: &str) -> AppResult<Option<(types::Statu
     let Some(status) = readable_status(state, account.id, status_id).await? else {
         return Ok(None);
     };
-    let entity = crate::api::mastodon::statuses::serialize_status(state, &status, None).await?;
+    let entity = crate::entities::statuses::serialize_status(state, &status, None).await?;
     Ok(Some((entity, media_id.to_string())))
 }
 

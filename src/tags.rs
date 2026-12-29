@@ -4,6 +4,7 @@
 //!
 //! Mastodon: app/models/tag.rb
 
+use crate::state::AppState;
 use sqlx::PgPool;
 
 /// `Tag::HASHTAG_LENGTH_LIMIT` (Mastodon 5.0.2): the longest name a new tag
@@ -77,5 +78,49 @@ mod tests {
     fn counts_the_length_limit_in_characters() {
         assert!(super::indexable(&"가".repeat(512)));
         assert!(!super::indexable(&"a".repeat(513)));
+    }
+}
+
+/// `TagUnmergeWorker`, in the `pull` queue: the posts of a hashtag just
+/// unfollowed out of the home feed (`FeedManager#unmerge_tag_from_home`).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct TagUnmergeWorker {
+    pub from_tag_id: i64,
+    pub into_account_id: i64,
+}
+
+impl TagUnmergeWorker {
+    pub(crate) async fn unmerge(&self, state: &AppState) -> anyhow::Result<()> {
+        // `rescue ActiveRecord::RecordNotFound`: a tag or account gone since.
+        let found = sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM tags WHERE id = $1)
+                  AND EXISTS (SELECT 1 FROM accounts WHERE id = $2) AS "found!""#,
+            self.from_tag_id,
+            self.into_account_id,
+        )
+        .fetch_one(&state.db)
+        .await?;
+        if found {
+            let mut redis = state.redis.clone();
+            crate::feed::unmerge_tag_from_home(
+                &mut redis,
+                &state.redis_keys,
+                &state.db,
+                self.from_tag_id,
+                self.into_account_id,
+            )
+            .await;
+        }
+        Ok(())
+    }
+}
+
+impl crate::jobs::Job for TagUnmergeWorker {
+    const KIND: &'static str = "TagUnmergeWorker";
+    const OPTIONS: crate::jobs::Options =
+        crate::jobs::Options::DEFAULT.queue(crate::jobs::Queue::Pull);
+
+    async fn perform(self, state: &AppState) -> anyhow::Result<()> {
+        self.unmerge(state).await
     }
 }

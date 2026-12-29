@@ -90,7 +90,7 @@ pub(crate) async fn handle_delete(
     .fetch_optional(&state.db)
     .await?
     {
-        crate::api::mastodon::collections::delete_item(state, item.id, true).await?;
+        crate::collections::delete_item(state, item.id, true).await?;
         return Ok(());
     }
 

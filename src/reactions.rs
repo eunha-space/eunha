@@ -60,7 +60,7 @@ pub struct EmojiReaction {
 }
 
 /// One person's reaction to a direct message, `reacted_by[]` on its status
-/// (`crate::api::eunha::reactions::reacted_by`).
+/// (`crate::entities::statuses::reacted_by`).
 #[derive(Debug, Clone, Serialize)]
 pub struct ReactedBy {
     /// The emoji, named as in [`EmojiReaction`]; null for a plain favourite.

@@ -756,11 +756,11 @@ pub async fn follow(
             let Some(source) = load(&state.db, id).await? else {
                 return Ok(None);
             };
-            crate::api::mastodon::accounts::follow(
+            crate::accounts::relationships::follow(
                 state,
                 &source,
                 target,
-                crate::api::mastodon::accounts::FollowOptions {
+                crate::accounts::relationships::FollowOptions {
                     bypass_limit: true,
                     ..Default::default()
                 },
@@ -806,7 +806,7 @@ pub async fn unfollow(
 
 /// `UnfollowService.new.call(follower, target)`.
 async fn unfollow_one(state: &AppState, follower: i64, target: i64) -> anyhow::Result<()> {
-    crate::api::mastodon::accounts::unfollow(state, follower, target, false)
+    crate::accounts::relationships::unfollow(state, follower, target, false)
         .await
         .map_err(|e| anyhow::anyhow!("{e:?}"))
 }

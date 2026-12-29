@@ -10,20 +10,20 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::{
-    accounts::batch_accounts_to_api,
-    extractors::FlexBool,
-    timelines::{feed_reach, FeedKind},
-};
 use crate::entities::types::{SearchResults, Tag};
 use crate::{
-    api::mastodon::resolve_url::Resolved,
     db::lookup,
     error::{AppError, AppResult},
     fasp::QueryFasp,
     middleware::{AuthenticatedUser, ResolvedInstance},
     search::ruby_to_i,
     state::AppState,
+    statuses::visibility::Resolved,
+};
+use crate::{
+    entities::accounts::batch_accounts_to_api,
+    extractors::FlexBool,
+    feed::reach::{feed_reach, FeedKind},
 };
 
 /// `RESULTS_LIMIT`.
@@ -292,7 +292,7 @@ async fn render_statuses(
         rows.into_iter().map(|s| (s.id, s)).collect();
     let ordered: Vec<crate::db::models::Status> =
         ids.iter().filter_map(|id| by_id.remove(id)).collect();
-    super::timelines::build_status_list_with_filters(state, ordered, viewer_id).await
+    crate::entities::status_lists::build_status_list_with_filters(state, ordered, viewer_id).await
 }
 
 /// `REST::TagSerializer` for each hashtag found: its history, and for a

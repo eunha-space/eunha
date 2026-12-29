@@ -7,8 +7,8 @@
 use axum::{extract::Extension, Json};
 use serde::Deserialize;
 
-use super::extractors::{FlexBool, FlexId, FlexIds, Params};
 use crate::entities::types::Report;
+use crate::extractors::{FlexBool, FlexId, FlexIds, Params};
 use crate::{
     db::lookup,
     error::{AppError, AppResult},
@@ -64,7 +64,7 @@ pub async fn file_report(
     )
     .await?;
 
-    let report = super::notifications::report_entity(&state, report_id)
+    let report = crate::entities::notifications::report_entity(&state, report_id)
         .await?
         .ok_or(AppError::NotFound)?;
     Ok(Json(report))

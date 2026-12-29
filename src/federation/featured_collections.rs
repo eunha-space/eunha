@@ -395,9 +395,10 @@ async fn process_collection_locked(
     }
     // `notify_about_update!`.
     if significantly_changed {
-        Box::pin(
-            crate::api::mastodon::collections::notify_of_collection_update(state, collection_id),
-        )
+        Box::pin(crate::collections::notify_of_collection_update(
+            state,
+            collection_id,
+        ))
         .await;
     }
     Ok(Some(collection_id))
@@ -621,8 +622,7 @@ pub async fn process_featured_item(
                 );
                 return Ok(None);
             };
-            crate::api::mastodon::collections::update_item_count(&mut *tx, collection_id, 1)
-                .await?;
+            crate::collections::update_item_count(&mut *tx, collection_id, 1).await?;
             tx.commit().await?;
             item_id
         }

@@ -18,11 +18,11 @@ use futures::StreamExt as _;
 use serde::Deserialize;
 
 use crate::{
-    api::mastodon::admin::{spawn_block, stricter_than, unallow_domain},
     db::models::domain_severity,
     federation::tag_manager::normalize_domain,
     moderation::{
         action_log::{log_for_subscription, Target},
+        domain_block::{spawn_block, stricter_than, unallow_domain},
         fires,
     },
     state::AppState,

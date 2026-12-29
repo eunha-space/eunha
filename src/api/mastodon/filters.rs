@@ -9,6 +9,9 @@
 //! Mastodon: app/serializers/rest/filter_status_serializer.rb
 //! Mastodon: app/serializers/rest/v1/filter_serializer.rb
 
+use crate::accounts::filters::publish_filters_changed;
+use crate::accounts::filters::FILTER_TITLE_MAX;
+use crate::accounts::filters::VALID_FILTER_CONTEXTS;
 use axum::{
     extract::{Extension, Path},
     http::StatusCode,
@@ -16,17 +19,13 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::extractors::{rails, Params};
 use crate::entities::types::{Filter, FilterKeyword, FilterStatus, FilterV1};
+use crate::extractors::{rails, Params};
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     state::AppState,
 };
-
-pub(crate) async fn publish_filters_changed(state: &AppState, account_id: i64) {
-    state.streaming.filters_changed(account_id).await;
-}
 
 // ── Shared helpers ─────────────────────────────────────────────────────────
 
@@ -176,11 +175,6 @@ pub struct CreateFilterForm {
     pub keywords_attributes: Option<Vec<KeywordAttr>>,
 }
 
-/// Maximum filter title length (Mastodon `CustomFilter::TITLE_LENGTH_LIMIT`).
-pub(crate) const FILTER_TITLE_MAX: usize = 256;
-/// Valid filter contexts (Mastodon `CustomFilter::VALID_CONTEXTS`).
-pub(crate) const VALID_FILTER_CONTEXTS: &[&str] =
-    &["home", "notifications", "public", "thread", "account"];
 /// Valid filter actions (Mastodon `CustomFilter` action enum).
 const VALID_FILTER_ACTIONS: &[&str] = &["warn", "hide", "blur"];
 

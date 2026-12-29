@@ -11,7 +11,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::super::extractors::Params;
+use crate::extractors::Params;
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
@@ -31,12 +31,12 @@ pub struct WarningPreset {
 }
 
 struct Row {
-    id: i64,
-    title: String,
-    text: String,
-    action_category: String,
-    created_at: chrono::NaiveDateTime,
-    updated_at: chrono::NaiveDateTime,
+    pub(crate) id: i64,
+    pub(crate) title: String,
+    pub(crate) text: String,
+    pub(crate) action_category: String,
+    pub(crate) created_at: chrono::NaiveDateTime,
+    pub(crate) updated_at: chrono::NaiveDateTime,
 }
 
 impl From<Row> for WarningPreset {

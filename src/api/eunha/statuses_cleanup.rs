@@ -15,9 +15,10 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::{
-    api::{eunha::two_factor::signed_in, mastodon::extractors::Params},
+    api::eunha::two_factor::signed_in,
     email_subscriptions::ValidationErrors,
     error::AppResult,
+    extractors::Params,
     middleware::AuthenticatedUser,
     state::AppState,
     statuses_cleanup::{self, Policy},
@@ -111,42 +112,21 @@ fn sent<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::
 
 #[derive(Debug, Deserialize, Default)]
 pub struct Update {
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     enabled: Option<bool>,
     #[serde(default, deserialize_with = "sent")]
     min_status_age: Option<Value>,
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     keep_direct: Option<bool>,
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     keep_pinned: Option<bool>,
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     keep_polls: Option<bool>,
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     keep_media: Option<bool>,
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     keep_self_fav: Option<bool>,
-    #[serde(
-        default,
-        deserialize_with = "crate::api::mastodon::extractors::rails::opt_bool"
-    )]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     keep_self_bookmark: Option<bool>,
     #[serde(default, deserialize_with = "sent")]
     min_favs: Option<Value>,

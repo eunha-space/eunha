@@ -82,7 +82,7 @@ impl RemoteMedia {
             .and_then(|meta| meta.get("focus"))
             .map(|focus| serde_json::json!({ "focus": focus }));
         Self {
-            kind: crate::api::mastodon::media::TYPE_UNKNOWN,
+            kind: crate::media::attachments::TYPE_UNKNOWN,
             file_content_type: None,
             file_meta,
             ..self
@@ -283,9 +283,7 @@ pub(crate) fn parse_ap_duration(v: &serde_json::Value) -> Option<f64> {
 /// Map an attachment's `type`/`mediaType` to `MediaAttachment`'s type enum
 /// (image 0, gifv 1, video 2, unknown 3, audio 4).
 pub(crate) fn classify_attachment_type(att_type_str: &str, media_type_str: &str) -> i32 {
-    use crate::api::mastodon::media::{
-        TYPE_AUDIO, TYPE_GIFV, TYPE_IMAGE, TYPE_UNKNOWN, TYPE_VIDEO,
-    };
+    use crate::media::attachments::{TYPE_AUDIO, TYPE_GIFV, TYPE_IMAGE, TYPE_UNKNOWN, TYPE_VIDEO};
     if media_type_str == "image/gif" {
         TYPE_GIFV
     } else if media_type_str.starts_with("image/") {

@@ -148,7 +148,7 @@ pub(crate) async fn handle_feature_request(state: &AppState, activity: &Value) -
         let Some(item_id) = item_id else {
             return Ok(());
         };
-        crate::api::mastodon::collections::update_item_count(&mut *tx, collection_id, 1).await?;
+        crate::collections::update_item_count(&mut *tx, collection_id, 1).await?;
         tx.commit().await?;
 
         // `notify_local_user!`.
@@ -287,12 +287,7 @@ pub(crate) async fn answer_feature_request(
     )
     .await?
     {
-        crate::api::mastodon::collections::distribute_collection_raw(
-            state,
-            item.collection_id,
-            add,
-        )
-        .await?;
+        crate::collections::distribute_collection_raw(state, item.collection_id, add).await?;
     }
     Ok(true)
 }

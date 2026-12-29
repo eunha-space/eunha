@@ -179,7 +179,7 @@ async fn render_unapproved(
     status: &DbStatus,
     viewer: Option<i64>,
 ) -> Option<Value> {
-    let rendered = crate::api::mastodon::timelines::build_status_list_with_filters(
+    let rendered = crate::entities::status_lists::build_status_list_with_filters(
         state,
         vec![status.clone()],
         viewer,
@@ -355,12 +355,9 @@ pub async fn message_reacted(state: &AppState, status_id: i64) {
     for account_id in bus.subscribed_ids("timeline:", people).await {
         // Not to a member who may no longer see it, such as one who has since
         // blocked its author.
-        let Ok(found) = crate::api::mastodon::statuses::permitted_statuses(
-            state,
-            &[status_id],
-            Some(account_id),
-        )
-        .await
+        let Ok(found) =
+            crate::statuses::visibility::permitted_statuses(state, &[status_id], Some(account_id))
+                .await
         else {
             continue;
         };
@@ -1123,7 +1120,7 @@ pub async fn notification(state: &AppState, recipient_id: i64, notification_id: 
         return;
     }
     let Some(rendered) =
-        crate::api::mastodon::notifications::render_notification(state, notification_id).await
+        crate::entities::notifications::render_notification(state, notification_id).await
     else {
         return;
     };

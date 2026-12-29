@@ -11,8 +11,9 @@
 //!
 //! Mastodon: app/services/resolve_url_service.rb
 
+use crate::statuses::visibility::authorized_status;
+use crate::statuses::visibility::Resolved;
 use crate::{
-    db::{lookup, models::vis},
     error::AppResult,
     federation::{
         fetch_resource::{
@@ -22,13 +23,6 @@ use crate::{
     },
     state::AppState,
 };
-
-/// What a URL turned out to name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Resolved {
-    Account(i64),
-    Status(i64),
-}
 
 /// Resolve `url` on behalf of `viewer`, which decides what is visible.
 pub async fn resolve_url(
@@ -236,63 +230,6 @@ fn guess_status_uri(url: &str) -> Option<String> {
     }
     parsed.set_path(&format!("/users/{username}/statuses/{id}"));
     Some(parsed.to_string())
-}
-
-/// `StatusPolicy#show?` for a status we hold: the author has to be available,
-/// the audience has to include the viewer, and the author must not have blocked
-/// them.
-pub(crate) async fn authorized_status(
-    state: &AppState,
-    id: i64,
-    viewer: Option<i64>,
-) -> AppResult<Option<Resolved>> {
-    let Some(status) = lookup::status(&state.db, id).await? else {
-        return Ok(None);
-    };
-
-    // `show?` opens with `return false if author.unavailable?`.
-    let author_available = sqlx::query_scalar!(
-        "SELECT 1 AS e FROM accounts
-         WHERE id = $1 AND suspended_at IS NULL AND requested_deletion_at IS NULL",
-        status.account_id
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .is_some();
-    if !author_available {
-        return Ok(None);
-    }
-
-    match viewer {
-        Some(viewer) => {
-            match super::statuses::check_status_visible(state, &status, viewer).await {
-                Ok(()) => {}
-                // Not for this viewer. Anything else went wrong for another
-                // reason, and saying "no such status" would bury it.
-                Err(crate::error::AppError::NotFound) => return Ok(None),
-                Err(e) => return Err(e),
-            }
-            let blocked = sqlx::query_scalar!(
-                "SELECT 1 AS e FROM blocks WHERE account_id = $1 AND target_account_id = $2",
-                status.account_id,
-                viewer
-            )
-            .fetch_optional(&state.db)
-            .await?
-            .is_some();
-            if blocked {
-                return Ok(None);
-            }
-        }
-        // `current_account.nil?` passes the block checks, but a status that
-        // `requires_mention?` or is `private?` has no mention to find.
-        None => {
-            if !matches!(status.visibility, vis::PUBLIC | vis::UNLISTED) {
-                return Ok(None);
-            }
-        }
-    }
-    Ok(Some(Resolved::Status(status.id)))
 }
 
 #[cfg(test)]

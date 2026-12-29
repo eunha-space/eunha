@@ -434,10 +434,7 @@ async fn likes(
         let actor = actor_of(state, row);
         let mut like = json!({ "type": "Like", "actor": actor, "object": status_uri });
         if row.get::<Option<String>, _>("domain").is_none() {
-            like["id"] = json!(crate::api::mastodon::statuses::like_id(
-                &actor,
-                row.get("id")
-            ));
+            like["id"] = json!(crate::statuses::favourites::like_id(&actor, row.get("id")));
         }
         if let Some(name) = row.get::<Option<String>, _>("name") {
             let reaction = crate::reactions::Reaction {

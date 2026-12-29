@@ -659,7 +659,7 @@ pub(crate) async fn sync_remote_poll(
     // `queue_poll_notifications!`, which follows `update_poll!` unless it
     // raised.
     if saved {
-        crate::api::mastodon::polls::queue_poll_notifications(
+        crate::statuses::polls::queue_poll_notifications(
             state,
             status_id,
             previous_expires_at,

@@ -5,6 +5,11 @@
 //! Mastodon: app/controllers/admin/announcements/
 //! Mastodon: app/policies/announcement_policy.rb
 
+use crate::announcements::mail::find;
+use crate::announcements::mail::mail;
+use crate::announcements::mail::AdminAnnouncement;
+use crate::announcements::mail::DistributeAnnouncementNotificationWorker;
+use crate::announcements::mail::Row;
 use axum::{
     extract::{Extension, Path, Query},
     Json,
@@ -12,7 +17,7 @@ use axum::{
 use chrono::NaiveDateTime;
 use serde::{Deserialize, Serialize};
 
-use super::super::extractors::{FlexBool, Params};
+use crate::extractors::{FlexBool, Params};
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
@@ -22,73 +27,6 @@ use crate::{
     },
     state::AppState,
 };
-
-/// An announcement as the admin pages show it.
-#[derive(Debug, Serialize)]
-pub struct AdminAnnouncement {
-    pub id: String,
-    pub text: String,
-    /// The text as the public API renders it.
-    pub content: String,
-    pub published: bool,
-    pub published_at: Option<String>,
-    pub scheduled_at: Option<String>,
-    pub starts_at: Option<String>,
-    pub ends_at: Option<String>,
-    pub all_day: bool,
-    pub notification_sent_at: Option<String>,
-    pub created_at: String,
-    pub updated_at: String,
-}
-
-struct Row {
-    id: i64,
-    text: String,
-    published: bool,
-    published_at: Option<NaiveDateTime>,
-    scheduled_at: Option<NaiveDateTime>,
-    starts_at: Option<NaiveDateTime>,
-    ends_at: Option<NaiveDateTime>,
-    all_day: bool,
-    notification_sent_at: Option<NaiveDateTime>,
-    created_at: NaiveDateTime,
-    updated_at: NaiveDateTime,
-}
-
-impl Row {
-    fn into_api(self, urls: &crate::entities::convert::InstanceUrls) -> AdminAnnouncement {
-        let r = self;
-        let date = crate::entities::convert::mastodon_date;
-        AdminAnnouncement {
-            id: r.id.to_string(),
-            // `linkify`, without the database to look mentions up in.
-            content: crate::formatter::text::format(&r.text, &urls.formatter_options()),
-            text: r.text,
-            published: r.published,
-            published_at: r.published_at.map(date),
-            scheduled_at: r.scheduled_at.map(date),
-            starts_at: r.starts_at.map(date),
-            ends_at: r.ends_at.map(date),
-            all_day: r.all_day,
-            notification_sent_at: r.notification_sent_at.map(date),
-            created_at: date(r.created_at),
-            updated_at: date(r.updated_at),
-        }
-    }
-}
-
-async fn find(state: &AppState, id: i64) -> AppResult<Row> {
-    sqlx::query_as!(
-        Row,
-        r#"SELECT id, text, published, published_at, scheduled_at, starts_at, ends_at, all_day,
-                  notification_sent_at, created_at, updated_at
-           FROM announcements WHERE id = $1"#,
-        id
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(AppError::NotFound)
-}
 
 /// `AnnouncementPolicy#index?`, `create?`, `update?` and `destroy?`.
 async fn authorize(state: &AppState, auth: &AuthenticatedUser, write: bool) -> AppResult<()> {
@@ -402,18 +340,6 @@ pub async fn delete_admin_announcement(
     Ok(Json(serde_json::json!({})))
 }
 
-/// `Announcement#scope_for_notification`: confirmed users whose account is
-/// not suspended.
-async fn recipients(state: &AppState) -> AppResult<Vec<String>> {
-    Ok(sqlx::query_scalar!(
-        r#"SELECT u.email FROM users u JOIN accounts a ON a.id = u.account_id
-           WHERE u.confirmed_at IS NOT NULL AND a.suspended_at IS NULL
-           ORDER BY u.id"#
-    )
-    .fetch_all(&state.db)
-    .await?)
-}
-
 #[derive(Debug, Serialize)]
 pub struct AnnouncementPreview {
     pub announcement: AdminAnnouncement,
@@ -438,17 +364,6 @@ pub async fn preview_admin_announcement(
         announcement: row.into_api(&state.urls),
         user_count,
     }))
-}
-
-async fn mail(state: &AppState, to: &str, text: &str) {
-    let text = crate::entities::formatting::linkify(state, text).await;
-    if let Err(error) = state
-        .mailer()
-        .send_announcement_published(to, &state.instance, &text)
-        .await
-    {
-        tracing::warn!(%error, "could not mail an announcement");
-    }
 }
 
 /// `POST /api/v1/admin/announcements/:id/test`: `Tests#create`, the mail to
@@ -494,31 +409,4 @@ pub async fn distribute_admin_announcement(
     .await
     .map_err(AppError::Internal)?;
     Ok(Json(row.into_api(&state.urls)))
-}
-
-/// `Admin::DistributeAnnouncementNotificationWorker`: mail the announcement to
-/// every user `scope_for_notification` selects.
-#[derive(serde::Serialize, serde::Deserialize)]
-pub struct DistributeAnnouncementNotificationWorker {
-    pub announcement_id: i64,
-}
-
-impl crate::jobs::Job for DistributeAnnouncementNotificationWorker {
-    const KIND: &'static str = "Admin::DistributeAnnouncementNotificationWorker";
-    const OPTIONS: crate::jobs::Options = crate::jobs::Options::DEFAULT;
-
-    async fn perform(self, state: &AppState) -> anyhow::Result<()> {
-        let row = match find(state, self.announcement_id).await {
-            Ok(row) => row,
-            Err(AppError::NotFound) => return Ok(()),
-            Err(error) => return Err(anyhow::anyhow!("{error:?}")),
-        };
-        for email in recipients(state)
-            .await
-            .map_err(|e| anyhow::anyhow!("{e:?}"))?
-        {
-            mail(state, &email, &row.text).await;
-        }
-        Ok(())
-    }
 }

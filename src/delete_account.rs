@@ -175,9 +175,8 @@ pub async fn suspend(
         .fetch_optional(&mut *tx)
         .await?;
         if let Some(email) = email {
-            let hash = crate::api::mastodon::admin::sha256_hex(
-                &crate::moderation::signup::canonicalize_email(&email),
-            );
+            let hash =
+                crate::crypto::sha256_hex(&crate::moderation::signup::canonicalize_email(&email));
             sqlx::query(
                 "INSERT INTO canonical_email_blocks
                      (canonical_email_hash, reference_account_id, created_at, updated_at)
@@ -1346,7 +1345,7 @@ async fn purge_associations(state: &AppState, account_id: i64, options: &Options
     .fetch_all(&state.db)
     .await?;
     for collection in collections {
-        crate::api::mastodon::collections::destroy_notifications(&state.db, collection).await?;
+        crate::collections::destroy_notifications(&state.db, collection).await?;
         sqlx::query!("DELETE FROM collections WHERE id = $1", collection)
             .execute(&state.db)
             .await?;

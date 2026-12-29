@@ -11,7 +11,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::super::extractors::Params;
+use crate::extractors::Params;
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
@@ -67,14 +67,14 @@ pub struct AdminWebhook {
 }
 
 struct Row {
-    id: i64,
-    url: String,
-    events: Vec<String>,
-    template: Option<String>,
-    enabled: bool,
-    secret: String,
-    created_at: chrono::NaiveDateTime,
-    updated_at: chrono::NaiveDateTime,
+    pub(crate) id: i64,
+    pub(crate) url: String,
+    pub(crate) events: Vec<String>,
+    pub(crate) template: Option<String>,
+    pub(crate) enabled: bool,
+    pub(crate) secret: String,
+    pub(crate) created_at: chrono::NaiveDateTime,
+    pub(crate) updated_at: chrono::NaiveDateTime,
 }
 
 impl Row {

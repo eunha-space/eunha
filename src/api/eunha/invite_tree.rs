@@ -72,15 +72,15 @@ pub struct TreeQuery {
 }
 
 struct Row {
-    id: i64,
-    username: String,
-    display_name: String,
-    avatar_file_name: Option<String>,
-    avatar_remote_url: Option<String>,
-    avatar_content_type: Option<String>,
-    created_at: chrono::NaiveDateTime,
-    hidden: bool,
-    invited_by: Option<i64>,
+    pub(crate) id: i64,
+    pub(crate) username: String,
+    pub(crate) display_name: String,
+    pub(crate) avatar_file_name: Option<String>,
+    pub(crate) avatar_remote_url: Option<String>,
+    pub(crate) avatar_content_type: Option<String>,
+    pub(crate) created_at: chrono::NaiveDateTime,
+    pub(crate) hidden: bool,
+    pub(crate) invited_by: Option<i64>,
 }
 
 /// GET /api/eunha/v1/invite_tree

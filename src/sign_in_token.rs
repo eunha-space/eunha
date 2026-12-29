@@ -104,8 +104,7 @@ pub async fn valid(state: &AppState, user_id: i64, attempt: &str) -> anyhow::Res
     let Some(token) = row.sign_in_token else {
         return Ok(false);
     };
-    Ok(!expired(row.sign_in_token_sent_at)
-        && crate::api::mastodon::oauth_client::secure_compare(&token, attempt))
+    Ok(!expired(row.sign_in_token_sent_at) && crate::crypto::secure_compare(&token, attempt))
 }
 
 /// `clear_sign_in_token!`.

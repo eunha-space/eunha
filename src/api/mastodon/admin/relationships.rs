@@ -12,7 +12,7 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::super::extractors::{FlexId, Params};
+use crate::extractors::{FlexId, Params};
 use crate::{
     db::models,
     error::{AppError, AppResult},
@@ -153,7 +153,7 @@ pub async fn list_admin_relationships(
 
     let mut result = Vec::with_capacity(accounts.len());
     for account in &accounts {
-        result.push(super::build_admin_account(&state, account).await?);
+        result.push(crate::entities::admin_accounts::build_admin_account(&state, account).await?);
     }
     let mut headers = HeaderMap::new();
     if accounts.len() as i64 == PER_PAGE {

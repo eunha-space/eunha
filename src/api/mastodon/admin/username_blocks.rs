@@ -12,7 +12,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::super::extractors::{FlexBool, Params};
+use crate::extractors::{FlexBool, Params};
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
@@ -37,12 +37,12 @@ pub struct UsernameBlock {
 }
 
 struct Row {
-    id: i64,
-    username: String,
-    exact: bool,
-    allow_with_approval: bool,
-    created_at: chrono::NaiveDateTime,
-    updated_at: chrono::NaiveDateTime,
+    pub(crate) id: i64,
+    pub(crate) username: String,
+    pub(crate) exact: bool,
+    pub(crate) allow_with_approval: bool,
+    pub(crate) created_at: chrono::NaiveDateTime,
+    pub(crate) updated_at: chrono::NaiveDateTime,
 }
 
 impl From<Row> for UsernameBlock {

@@ -81,18 +81,18 @@ pub(crate) async fn handle_block(state: &AppState, activity: &Value) -> AppResul
         .await
     };
     if follows(blocker_id, target_id).await? {
-        crate::api::mastodon::accounts::unfollow(state, blocker_id, target_id, false).await?;
+        crate::accounts::relationships::unfollow(state, blocker_id, target_id, false).await?;
     }
     if follows(target_id, blocker_id).await? {
-        crate::api::mastodon::accounts::unfollow(state, target_id, blocker_id, false).await?;
+        crate::accounts::relationships::unfollow(state, target_id, blocker_id, false).await?;
     }
     // `RejectFollowService.new.call(target_account, @account) if
     // target_account.requested?(@account)`.
-    crate::api::mastodon::accounts::reject_follow(state, target_id, blocker_id).await?;
+    crate::accounts::relationships::reject_follow(state, target_id, blocker_id).await?;
 
     // Skip a Block whose Undo already arrived out of order.
     if !delete_arrived_first(state, actor_uri, activity_uri.unwrap_or("")).await {
-        crate::api::mastodon::accounts::queue_block_worker(state, blocker_id, target_id).await;
+        crate::accounts::mutes_blocks::queue_block_worker(state, blocker_id, target_id).await;
         // `@account.block!(target_account, uri: @json['id'])`, whose
         // `set_uri` names a block that came without an id.
         let uri = activity_uri.map(str::to_owned).unwrap_or_else(|| {

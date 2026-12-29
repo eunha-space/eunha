@@ -17,9 +17,9 @@ use serde::{Deserialize, Serialize};
 
 use super::{perm, require_permission};
 use crate::{
-    api::mastodon::extractors::Params,
     entities::convert::mastodon_date,
     error::{AppError, AppResult},
+    extractors::Params,
     middleware::AuthenticatedUser,
     moderation::action_log,
     state::AppState,

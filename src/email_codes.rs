@@ -172,10 +172,7 @@ pub async fn check(
     let stored: Vec<u8> = row.get("digest");
     let right = normalize(attempt).is_some_and(|code| {
         let given = digest(state, purpose, &code);
-        crate::api::mastodon::oauth_client::secure_compare(
-            &hex::encode(given),
-            &hex::encode(&stored),
-        )
+        crate::crypto::secure_compare(&hex::encode(given), &hex::encode(&stored))
     });
     if right && fresh && failures < MAX_FAILURES {
         sqlx::query("DELETE FROM eunha.email_codes WHERE purpose = $1 AND subject_id = $2")

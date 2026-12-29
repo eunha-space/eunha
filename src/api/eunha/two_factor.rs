@@ -25,8 +25,8 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    api::mastodon::extractors::Params,
     error::{AppError, AppResult},
+    extractors::Params,
     middleware::AuthenticatedUser,
     state::AppState,
     two_factor::{self, NoticeKind, OwnedNotice, UserTwoFactor},

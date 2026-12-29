@@ -8,9 +8,10 @@ use axum::{routing::post, Extension, Json, Router};
 use serde::Deserialize;
 
 use crate::{
-    api::{eunha::two_factor::signed_in, mastodon::extractors::Params},
+    api::eunha::two_factor::signed_in,
     entities::types::PreviewCard,
     error::AppResult,
+    extractors::Params,
     middleware::AuthenticatedUser,
     rate_limit::{self, LINK_CARDS},
     state::AppState,
@@ -43,6 +44,6 @@ pub async fn create(
         return Ok(Json(None));
     };
     let mut cards =
-        crate::api::mastodon::preview_cards::by_ids(&state, &[card_id], Some(account_id)).await?;
+        crate::entities::preview_cards::by_ids(&state, &[card_id], Some(account_id)).await?;
     Ok(Json(cards.remove(&card_id)))
 }

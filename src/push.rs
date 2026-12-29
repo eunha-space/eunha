@@ -8,6 +8,8 @@
 //! Mastodon: app/models/web/push_subscription.rb
 //! Mastodon: app/serializers/web/notification_serializer.rb
 
+pub mod requests;
+
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use p256::{
     ecdsa::SigningKey,
@@ -722,8 +724,6 @@ async fn notification_group_key(
     status_id: Option<i64>,
     activity_created_at: chrono::DateTime<chrono::Utc>,
 ) -> Option<String> {
-    use crate::api::mastodon::notifications::{group_type_prefix, MAXIMUM_GROUP_SPAN_HOURS};
-
     let prefix = group_type_prefix(notification_type, status_id)?;
     let redis_key = redis_keys.key(format!("notif-group/{recipient_id}/{prefix}"));
     let hour = 3600;
@@ -1399,7 +1399,7 @@ async fn notify(
         .flatten()
         .unwrap_or(false);
         if direct {
-            crate::api::mastodon::conversations::add_status(state, recipient_id, sid).await;
+            crate::statuses::conversations::add_status(state, recipient_id, sid).await;
         }
     }
 
@@ -1618,6 +1618,23 @@ pub(crate) async fn update_notification_request(
     )
     .execute(db)
     .await;
+}
+
+/// Mastodon's `MAXIMUM_GROUP_SPAN_HOURS`: how far a single group may reach.
+pub const MAXIMUM_GROUP_SPAN_HOURS: i64 = 12;
+
+/// The part of a group key that identifies *what* is being grouped, before the
+/// time bucket. `None` for a type Mastodon does not group.
+///
+/// Mastodon groups four types and no others — `GROUPABLE_NOTIFICATION_TYPES` —
+/// and keys a favourite or boost by the status it concerns, so two people
+/// favouriting different posts never share a group.
+pub fn group_type_prefix(notif_type: &str, target_status_id: Option<i64>) -> Option<String> {
+    match notif_type {
+        "favourite" | "reblog" => target_status_id.map(|sid| format!("{notif_type}-{sid}")),
+        "follow" | "admin.sign_up" => Some(notif_type.to_string()),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

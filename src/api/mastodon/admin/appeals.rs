@@ -12,8 +12,8 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::super::disputes::{appeal_entity, strike_entity, AppealEntity, AppealRow, Strike};
-use super::super::extractors::{FlexId, Params};
 use crate::entities::types::Account as ApiAccount;
+use crate::extractors::{FlexId, Params};
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,

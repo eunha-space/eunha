@@ -11,6 +11,13 @@
 //! Mastodon: app/services/bootstrap_timeline_service.rb
 //! Mastodon: app/workers/scheduler/user_cleanup_scheduler.rb
 
+pub mod domain_blocks;
+pub mod filters;
+pub mod find;
+pub mod mutes_blocks;
+pub mod preferences;
+pub mod relationships;
+
 use anyhow::{anyhow, bail, Context, Result};
 use sqlx::PgPool;
 
@@ -1637,7 +1644,7 @@ pub async fn bootstrap_timeline(
 ) {
     // `autofollow_inviter!`
     if let Some(invite_id) = invite_id {
-        crate::api::mastodon::signup::autofollow_inviter(state, account_id, invite_id).await;
+        crate::accounts::relationships::autofollow_inviter(state, account_id, invite_id).await;
     }
     // `notify_staff!`
     match crate::push::accounts_who_can(state, &[crate::moderation::role::flag::MANAGE_USERS]).await

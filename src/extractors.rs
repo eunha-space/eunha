@@ -603,14 +603,14 @@ mod tests {
     fn nested(pairs: &[(&str, &str)]) -> Result<serde_json::Value, ()> {
         let mut params = serde_json::Map::new();
         for (name, value) in pairs {
-            super::normalize_params(&mut params, name, json!(value))?;
+            crate::extractors::normalize_params(&mut params, name, json!(value))?;
         }
         Ok(serde_json::Value::Object(params))
     }
 
     #[test]
     fn booleans_cast_as_active_model_casts_them() {
-        use super::rails::cast_bool;
+        use crate::extractors::rails::cast_bool;
         for falsy in [json!(false), json!(0), json!("0"), json!("f"), json!("F")] {
             assert_eq!(cast_bool(&falsy), Some(false), "{falsy}");
         }
@@ -623,9 +623,12 @@ mod tests {
         }
         assert_eq!(cast_bool(&json!("")), None);
         assert_eq!(cast_bool(&serde_json::Value::Null), None);
-        assert_eq!(super::rails::cast_int(&json!("300")), Some(300));
-        assert_eq!(super::rails::cast_int(&json!("12abc")), Some(12));
-        assert_eq!(super::rails::cast_int(&json!("")), None);
+        assert_eq!(crate::extractors::rails::cast_int(&json!("300")), Some(300));
+        assert_eq!(
+            crate::extractors::rails::cast_int(&json!("12abc")),
+            Some(12)
+        );
+        assert_eq!(crate::extractors::rails::cast_int(&json!("")), None);
     }
 
     #[test]

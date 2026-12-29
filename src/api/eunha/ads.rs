@@ -22,11 +22,9 @@ use serde_yaml::Value as Yaml;
 use crate::{
     ad_reports::{self, Reopened},
     ads::{self, Ad, Event, Fields, Place, Reader, Totals},
-    api::mastodon::{
-        admin,
-        extractors::{rails, Params},
-    },
+    api::mastodon::admin,
     error::{AppError, AppResult},
+    extractors::{rails, Params},
     middleware::AuthenticatedUser,
     state::AppState,
 };

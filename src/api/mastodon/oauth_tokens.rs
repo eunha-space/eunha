@@ -14,7 +14,7 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::extractors::Params;
+use crate::extractors::Params;
 use crate::{error::AppResult, state::AppState};
 
 /// A row of `oauth_access_tokens`, with its application's uid.

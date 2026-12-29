@@ -6,6 +6,7 @@
 //!
 //! Mastodon: config/initializers/doorkeeper.rb
 
+use crate::crypto::secure_compare;
 use axum::{
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
@@ -96,15 +97,6 @@ pub fn from_request(
         return Err(MultipleClientAuthMethods);
     }
     Ok(extracted.into_iter().next())
-}
-
-/// `ActiveSupport::SecurityUtils.secure_compare`.
-pub fn secure_compare(a: &str, b: &str) -> bool {
-    a.len() == b.len()
-        && a.bytes()
-            .zip(b.bytes())
-            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
-            == 0
 }
 
 /// `Client.authenticate`, `Application.by_uid_and_secret`: the application

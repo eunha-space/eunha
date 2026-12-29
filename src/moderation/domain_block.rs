@@ -319,3 +319,76 @@ pub async fn apply_to_new_account(state: &AppState, account_id: i64, domain: &st
     }
     Ok(())
 }
+
+/// `DomainBlock#stricter_than?`.
+pub fn stricter_than(
+    severity: i32,
+    reject_media: bool,
+    reject_reports: bool,
+    other: &crate::federation::moderation::DomainBlock,
+) -> bool {
+    if severity == domain_severity::SUSPEND {
+        return true;
+    }
+    if other.severity == domain_severity::SUSPEND
+        && (severity == domain_severity::SILENCE || severity == domain_severity::NOOP)
+    {
+        return false;
+    }
+    if other.severity == domain_severity::SILENCE && severity == domain_severity::NOOP {
+        return false;
+    }
+    (reject_media || !other.reject_media) && (reject_reports || !other.reject_reports)
+}
+
+/// `DomainBlockWorker.perform_async`; run in place under the tests'
+/// synchronous switch, so they see the block take effect.
+pub async fn spawn_block(state: &AppState, id: i64, update: bool) {
+    if crate::feed::sync_fanout() {
+        if let Err(error) = crate::moderation::domain_block::block(state, id, update).await {
+            tracing::warn!(domain_block = id, %error, "BlockDomainService failed");
+        }
+    } else {
+        crate::jobs::push(
+            state,
+            crate::moderation::domain_block::DomainBlockWorker {
+                domain_block_id: id,
+                update,
+            },
+        )
+        .await;
+    }
+}
+
+/// `AfterUnallowDomainWorker.perform_async`, run in place under the tests'
+/// synchronous switch as [`spawn_block`] is.
+pub(crate) async fn spawn_after_unallow(state: &AppState, domain: String) {
+    if crate::feed::sync_fanout() {
+        if let Err(error) = crate::moderation::domain_block::after_unallow(state, &domain).await {
+            tracing::warn!(domain, %error, "AfterUnallowDomainService failed");
+        }
+    } else {
+        crate::jobs::push(
+            state,
+            crate::moderation::domain_block::AfterUnallowDomainWorker { domain },
+        )
+        .await;
+    }
+}
+
+/// `UnallowDomainService`: in limited federation mode the domain's accounts
+/// are suspended, and deleted afterwards (`AfterUnallowDomainWorker`);
+/// otherwise the allow just goes.
+pub async fn unallow_domain(state: &AppState, id: i64, domain: &str) -> anyhow::Result<()> {
+    let limited = state.instance.limited_federation_mode;
+    if limited {
+        crate::moderation::domain_block::suspend_unallowed(state, domain).await?;
+    }
+    sqlx::query!("DELETE FROM domain_allows WHERE id = $1", id)
+        .execute(&state.db)
+        .await?;
+    if limited {
+        spawn_after_unallow(state, domain.to_owned()).await;
+    }
+    Ok(())
+}

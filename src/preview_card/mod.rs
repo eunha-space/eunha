@@ -707,7 +707,7 @@ async fn resolve_account(state: &AppState, handle: &str) -> Option<LinkedAccount
     if username.is_empty() {
         return None;
     }
-    let resolved = crate::api::mastodon::statuses::resolve_mention_accounts(
+    let resolved = crate::statuses::mentions::resolve_mention_accounts(
         state,
         &[(username.to_lowercase(), domain)],
         state.instance.web_domain(),

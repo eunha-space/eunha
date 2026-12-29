@@ -221,7 +221,7 @@ pub async fn run(db: &PgPool, database_url: &str, import: &Import) -> Result<Rep
 
     // The `DeleteMuteWorker`s of its timed mutes stayed in the source's
     // Sidekiq.
-    crate::api::mastodon::accounts::queue_mute_expiries(db).await?;
+    crate::accounts::mutes_blocks::queue_expiries(db).await?;
 
     Ok(Report {
         domain: import.domain.clone(),

@@ -387,93 +387,10 @@ pub(crate) async fn invite_bypasses_approval(state: &AppState, invite_id: i64) -
     let Some(account_id) = account_id else {
         return false;
     };
-    match super::admin::computed_permissions(state, account_id).await {
+    match crate::moderation::role::computed_permissions(state, account_id).await {
         Ok((_, perms)) => perms & super::admin::perm::INVITE_BYPASS_APPROVAL != 0,
         Err(_) => false,
     }
-}
-
-/// Mastodon BootstrapTimelineService#autofollow_inviter!: a new account that
-/// signed up through an invite flagged `autofollow` follows the inviter's
-/// account. A locked inviter receives a follow request instead, matching
-/// FollowService's handling of locked targets.
-pub(crate) async fn autofollow_inviter(state: &AppState, follower_account_id: i64, invite_id: i64) {
-    let inviter = sqlx::query!(
-        r#"SELECT i.autofollow, a.id AS "target_id!", a.locked
-           FROM invites i
-           JOIN users u ON u.id = i.user_id
-           JOIN accounts a ON a.id = u.account_id
-           WHERE i.id = $1"#,
-        invite_id,
-    )
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten();
-
-    let Some(inviter) = inviter else { return };
-    if !inviter.autofollow || inviter.target_id == follower_account_id {
-        return;
-    }
-    let target_id = inviter.target_id;
-
-    if crate::api::mastodon::accounts::fetch_account(state, follower_account_id)
-        .await
-        .is_err()
-    {
-        return;
-    }
-
-    if inviter.locked {
-        let inserted = sqlx::query!(
-            r#"INSERT INTO follow_requests (account_id, target_account_id, uri, created_at, updated_at)
-               VALUES ($1, $2, $3, now(), now())
-               ON CONFLICT (account_id, target_account_id) DO NOTHING"#,
-            follower_account_id,
-            target_id,
-            crate::federation::relationships::generate_uri(&state.instance.web_domain()),
-        )
-        .execute(&state.db)
-        .await;
-        if !matches!(inserted, Ok(r) if r.rows_affected() > 0) {
-            return;
-        }
-        // `FollowService`: `ActivityTracker.increment('activity:interactions')`.
-        crate::activity_tracker::increment(state, crate::activity_tracker::INTERACTIONS).await;
-        crate::push::create_and_push(
-            state,
-            target_id,
-            follower_account_id,
-            "follow_request",
-            None,
-        )
-        .await;
-        return;
-    }
-
-    let inserted = sqlx::query!(
-        r#"INSERT INTO follows (account_id, target_account_id, uri, created_at, updated_at)
-           VALUES ($1, $2, $3, now(), now())
-           ON CONFLICT (account_id, target_account_id) DO NOTHING"#,
-        follower_account_id,
-        target_id,
-        crate::federation::relationships::generate_uri(&state.instance.web_domain()),
-    )
-    .execute(&state.db)
-    .await;
-    if !matches!(inserted, Ok(r) if r.rows_affected() > 0) {
-        return;
-    }
-    // `FollowService`: `ActivityTracker.increment('activity:interactions')`.
-    crate::activity_tracker::increment(state, crate::activity_tracker::INTERACTIONS).await;
-    // `AccountStat`'s `update_index('accounts', :account)`.
-    crate::search::elasticsearch::indexing::accounts(state, &[follower_account_id, target_id])
-        .await;
-
-    let _ = crate::counters::on_follow_created(state, follower_account_id, target_id).await;
-    crate::push::create_and_push(state, target_id, follower_account_id, "follow", None).await;
-    // `FollowService#direct_follow!`'s `MergeWorker`s.
-    crate::home_feed::merge_into_home_and_lists(state, target_id, follower_account_id).await;
 }
 
 // ── POST /api/v1/accounts ──────────────────────────────────────────────────
@@ -1025,7 +942,7 @@ pub async fn api_create_account(
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
     client_ip: Option<Extension<crate::remote_ip::ClientIp>>,
     bearer: Option<Extension<crate::middleware::BearerToken>>,
-    super::extractors::Params(form): super::extractors::Params<ApiCreateAccountForm>,
+    crate::extractors::Params(form): crate::extractors::Params<ApiCreateAccountForm>,
 ) -> Result<
     (
         [(axum::http::HeaderName, &'static str); 1],
@@ -1201,7 +1118,7 @@ pub struct ResendConfirmationForm {
 pub async fn resend_email_confirmation(
     state: AppState,
     auth: Option<Extension<crate::middleware::AuthenticatedUser>>,
-    super::extractors::Params(form): super::extractors::Params<ResendConfirmationForm>,
+    crate::extractors::Params(form): crate::extractors::Params<ResendConfirmationForm>,
 ) -> AppResult<Json<serde_json::Value>> {
     // `doorkeeper_authorize! :write, :'write:accounts'`.
     let Some(Extension(auth)) = auth else {

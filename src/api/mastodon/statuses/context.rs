@@ -6,8 +6,9 @@
 //! Mastodon: app/models/concerns/status/threading_concern.rb
 
 use super::*;
-use crate::api::mastodon::timelines::build_status_list_with_filters;
 use crate::db::lookup;
+use crate::entities::status_lists::build_status_list_with_filters;
+use crate::statuses::visibility::permitted_statuses;
 
 // ── GET /api/v1/statuses/:id/context ──────────────────────────────────────
 
@@ -116,61 +117,6 @@ pub async fn get_status_context(
             .insert(crate::async_refresh::HEADER, value);
     }
     Ok(response)
-}
-
-/// `Status.permitted_statuses_from_ids(ids, account, stable: true)`: the
-/// posts of `ids` still there that `StatusFilter` lets the viewer (none for
-/// one signed out) see, in the order of `ids`. A post of the viewer's own is
-/// never filtered; any other is when `StatusPolicy#show?` refuses it (its
-/// author unavailable; a direct or limited post not mentioning the viewer; a
-/// private one of an author they do not follow; any other whose author blocks them), when the viewer blocks or
-/// mutes its author or blocks its author's domain, or when its author is
-/// silenced and not followed by the viewer.
-pub(crate) async fn permitted_statuses(
-    state: &AppState,
-    ids: &[i64],
-    viewer: Option<i64>,
-) -> AppResult<Vec<DbStatus>> {
-    if ids.is_empty() {
-        return Ok(vec![]);
-    }
-    let rows = sqlx::query_as!(
-        DbStatus,
-        r#"SELECT
-             s.id, s.uri, s.text, s.created_at, s.updated_at, s.in_reply_to_id, s.reblog_of_id,
-             s.url, s.sensitive, s.visibility, s.spoiler_text, s.reply, s.language,
-             s.conversation_id, s.local, s.account_id, s.application_id,
-             s.in_reply_to_account_id, s.poll_id, s.deleted_at, s.edited_at, s.trendable,
-             s.ordered_media_attachment_ids, s.fetched_replies_at, s.quote_approval_policy
-          FROM statuses s JOIN accounts a ON a.id = s.account_id
-           WHERE s.id = ANY($1) AND s.deleted_at IS NULL
-             AND (s.account_id = $2 OR (
-               a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
-               AND (CASE
-                 WHEN s.visibility IN (3, 4) THEN
-                   EXISTS (SELECT 1 FROM mentions m WHERE m.status_id = s.id AND m.account_id = $2)
-                 WHEN s.visibility = 2 THEN
-                   EXISTS (SELECT 1 FROM follows f
-                           WHERE f.account_id = $2 AND f.target_account_id = s.account_id)
-                 ELSE NOT EXISTS (SELECT 1 FROM blocks b
-                                  WHERE b.account_id = s.account_id AND b.target_account_id = $2)
-               END)
-               AND NOT EXISTS (SELECT 1 FROM blocks b
-                               WHERE b.account_id = $2 AND b.target_account_id = s.account_id)
-               AND NOT (a.domain IS NOT NULL AND EXISTS (
-                 SELECT 1 FROM account_domain_blocks d WHERE d.account_id = $2 AND d.domain = a.domain))
-               AND NOT EXISTS (SELECT 1 FROM mutes mu
-                               WHERE mu.account_id = $2 AND mu.target_account_id = s.account_id)
-               AND NOT (a.silenced_at IS NOT NULL AND NOT EXISTS (
-                 SELECT 1 FROM follows f WHERE f.account_id = $2 AND f.target_account_id = s.account_id))
-             ))"#,
-        ids,
-        viewer,
-    )
-    .fetch_all(&state.db)
-    .await?;
-    let mut by_id: HashMap<i64, DbStatus> = rows.into_iter().map(|s| (s.id, s)).collect();
-    Ok(ids.iter().filter_map(|id| by_id.remove(id)).collect())
 }
 
 /// The context controller's async refresh: report the reply fetch already

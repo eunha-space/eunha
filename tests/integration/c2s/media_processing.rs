@@ -425,7 +425,7 @@ async fn test_a_video_waits_for_the_queue_on_v2() {
         .await;
     assert_eq!(resp.status(), StatusCode::PARTIAL_CONTENT);
 
-    eunha::api::mastodon::media::run_media_queue_batch(&ctx.state, "test")
+    eunha::media::attachments::run_media_queue_batch(&ctx.state, "test")
         .await
         .unwrap();
     let resp = ctx

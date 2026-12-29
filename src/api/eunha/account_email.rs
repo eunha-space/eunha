@@ -23,9 +23,10 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    api::{eunha::two_factor::signed_in, mastodon::extractors::Params},
+    api::eunha::two_factor::signed_in,
     email_subscriptions::ValidationErrors,
     error::{AppError, AppResult},
+    extractors::Params,
     middleware::AuthenticatedUser,
     state::AppState,
 };

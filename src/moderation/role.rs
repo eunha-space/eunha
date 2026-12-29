@@ -2,6 +2,7 @@
 //!
 //! Mastodon: app/models/user_role.rb
 
+use crate::state::AppState;
 use sqlx::PgPool;
 
 use crate::error::{AppError, AppResult};
@@ -270,6 +271,15 @@ pub fn authorize(allowed: bool) -> AppResult<()> {
     } else {
         Err(AppError::Forbidden)
     }
+}
+
+/// Mastodon's `UserRole#computed_permissions` of an account's role, as
+/// `(position, permissions)`; see [`crate::moderation::role`].
+pub async fn computed_permissions(state: &AppState, account_id: i64) -> AppResult<(i32, i64)> {
+    let role = crate::moderation::role::of_account(&state.db, account_id)
+        .await?
+        .ok_or(AppError::Unauthorized)?;
+    Ok((role.position, role.computed))
 }
 
 #[cfg(test)]

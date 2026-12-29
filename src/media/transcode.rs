@@ -254,7 +254,7 @@ const BITS_PER_PIXEL: f64 = 0.11;
 fn rate_options(metadata: &VideoMetadata) -> Vec<String> {
     let mut options = vec![];
     if let (Some(width), Some(height)) = (metadata.width, metadata.height) {
-        let size_limit_in_bits = (crate::api::mastodon::media::VIDEO_LIMIT * 8) as f64;
+        let size_limit_in_bits = (crate::media::attachments::VIDEO_LIMIT * 8) as f64;
         let desired = (width as f64 * height as f64 * 30.0 * BITS_PER_PIXEL).floor() as i64;
         let duration = metadata.duration.unwrap_or(0.0).max(1.0);
         let maximum = (size_limit_in_bits / duration).floor() as i64 - 192_000;

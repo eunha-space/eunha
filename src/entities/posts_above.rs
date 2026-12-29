@@ -11,14 +11,14 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use super::statuses::permitted_statuses;
 use crate::entities::types::Status;
+use crate::statuses::visibility::permitted_statuses;
 use crate::{error::AppResult, state::AppState};
 
 /// The parameter that asks for it. Without it a response is Mastodon's.
 #[derive(Debug, Default, Deserialize)]
 pub struct WithAbove {
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
     with_above: Option<bool>,
 }
 
@@ -111,7 +111,7 @@ pub async fn attach(
         .filter_map(|id| permitted.remove(id))
         .collect::<Vec<_>>();
     let rendered: HashMap<String, Status> =
-        super::timelines::build_status_list_with_filters(state, shown, viewer_id)
+        crate::entities::status_lists::build_status_list_with_filters(state, shown, viewer_id)
             .await?
             .into_iter()
             .map(|s| (s.id.clone(), s))
@@ -156,7 +156,7 @@ fn chain(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::entities::posts_above::*;
 
     #[test]
     fn a_chain_goes_from_the_first_post_to_the_one_answered() {

@@ -19,6 +19,8 @@
 //!
 //! Mastodon: app/lib/feed_manager.rb, app/lib/vacuum/feeds_vacuum.rb
 
+pub mod reach;
+
 use crate::redis_keys::RedisKeyspace;
 use redis::{aio::ConnectionManager, AsyncCommands};
 use sqlx::PgPool;
@@ -1262,7 +1264,7 @@ pub async fn distribute(state: &crate::state::AppState, status_id: i64, update: 
         .ok()
         .flatten();
         if let Some(author) = author {
-            crate::api::mastodon::conversations::add_status(state, author, status_id).await;
+            crate::statuses::conversations::add_status(state, author, status_id).await;
         }
     }
 }
@@ -1335,7 +1337,7 @@ async fn notify_followers(state: &crate::state::AppState, status_id: i64, follow
     else {
         return;
     };
-    let Ok(account) = crate::api::mastodon::accounts::fetch_account(state, author).await else {
+    let Ok(account) = crate::accounts::find::fetch_account(state, author).await else {
         return;
     };
     for &follower in followers {

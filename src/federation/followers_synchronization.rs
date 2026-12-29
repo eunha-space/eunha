@@ -606,7 +606,7 @@ pub async fn synchronize(
     .fetch_all(&state.db)
     .await?;
     for follower in unexpected {
-        crate::api::mastodon::accounts::unfollow(state, follower, account.id, false)
+        crate::accounts::relationships::unfollow(state, follower, account.id, false)
             .await
             .map_err(|error| anyhow::anyhow!("{error:?}"))?;
     }

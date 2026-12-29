@@ -10,27 +10,27 @@ use crate::error::AppResult;
 use crate::state::AppState;
 
 struct Row {
-    id: i64,
-    url: String,
-    title: String,
-    description: String,
-    language: Option<String>,
-    card_type: String,
-    author_name: String,
-    author_url: String,
-    provider_name: String,
-    provider_url: String,
-    html: String,
-    width: i32,
-    height: i32,
-    image_file_name: Option<String>,
-    image_storage_schema_version: Option<i32>,
-    image_description: String,
-    embed_url: String,
-    blurhash: Option<String>,
-    published_at: Option<chrono::NaiveDateTime>,
-    author_account_id: Option<i64>,
-    unverified_author_account_id: Option<i64>,
+    pub(crate) id: i64,
+    pub(crate) url: String,
+    pub(crate) title: String,
+    pub(crate) description: String,
+    pub(crate) language: Option<String>,
+    pub(crate) card_type: String,
+    pub(crate) author_name: String,
+    pub(crate) author_url: String,
+    pub(crate) provider_name: String,
+    pub(crate) provider_url: String,
+    pub(crate) html: String,
+    pub(crate) width: i32,
+    pub(crate) height: i32,
+    pub(crate) image_file_name: Option<String>,
+    pub(crate) image_storage_schema_version: Option<i32>,
+    pub(crate) image_description: String,
+    pub(crate) embed_url: String,
+    pub(crate) blurhash: Option<String>,
+    pub(crate) published_at: Option<chrono::NaiveDateTime>,
+    pub(crate) author_account_id: Option<i64>,
+    pub(crate) unverified_author_account_id: Option<i64>,
 }
 
 /// The cards with these ids, as the API shows them to `viewer_id`.
@@ -60,7 +60,7 @@ pub async fn by_ids(
         HashMap::new()
     } else {
         let accounts = lookup::accounts(&state.db, &author_ids).await?;
-        let api = super::accounts::batch_accounts_to_api(state, &accounts).await;
+        let api = crate::entities::accounts::batch_accounts_to_api(state, &accounts).await;
         accounts.iter().map(|a| a.id).zip(api).collect()
     };
 

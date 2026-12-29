@@ -16,7 +16,7 @@ use axum::{
 use serde_json::{json, Map, Value};
 use serde_yaml::Value as Yaml;
 
-use super::super::extractors::{Part, Parts};
+use crate::extractors::{Part, Parts};
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,

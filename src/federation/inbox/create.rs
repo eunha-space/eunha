@@ -1173,7 +1173,7 @@ pub(crate) async fn handle_poll_vote_note(
 
     // `PollVote#increment_counter_cache`, and `increment_voters_count!`
     // unless the voter had voted already.
-    crate::api::mastodon::polls::count_vote(&state.db, poll.id, choice, !already_voted).await?;
+    crate::statuses::polls::count_vote(&state.db, poll.id, choice, !already_voted).await?;
 
     // `ActivityPub::DistributePollUpdateWorker.perform_in(3.minutes, …)
     // unless replied_to_status.preloadable_poll.hide_totals?`.
@@ -1207,7 +1207,7 @@ impl crate::jobs::Job for DistributePollUpdateWorker {
         ));
 
     async fn perform(self, state: &AppState) -> anyhow::Result<()> {
-        crate::api::mastodon::polls::federate_poll_update(state, self.status_id).await
+        crate::statuses::polls::federate_poll_update(state, self.status_id).await
     }
 }
 

@@ -29,17 +29,16 @@ use axum::{
 use serde::Deserialize;
 
 use crate::{
-    api::mastodon::{
-        conversations::{push_to_streaming, render_conversations, ConvRow},
-        extractors::{FlexId, FlexIds, Params, RubyInt},
-        link_headers, link_headers_continuing,
-        statuses::permitted_statuses,
-        timelines::build_status_list_with_filters,
-    },
-    entities::feature_approval::hydrate_statuses,
+    api::mastodon::{link_headers, link_headers_continuing},
+    entities::{feature_approval::hydrate_statuses, status_lists::build_status_list_with_filters},
     error::{AppError, AppResult},
+    extractors::{FlexId, FlexIds, Params, RubyInt},
     middleware::AuthenticatedUser,
     state::AppState,
+    statuses::{
+        conversations::{push_to_streaming, render_conversations, ConvRow},
+        visibility::permitted_statuses,
+    },
 };
 
 pub fn routes() -> Router {

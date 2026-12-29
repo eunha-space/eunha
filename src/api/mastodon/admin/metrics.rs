@@ -20,8 +20,8 @@ use chrono::{NaiveDate, NaiveDateTime};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::super::extractors::{Params, RubyInt};
 use super::{instances, perm, require_permission};
+use crate::extractors::{Params, RubyInt};
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
@@ -246,7 +246,7 @@ fn round_significant(number: f64, precision: i32) -> String {
 
 #[derive(Debug, Deserialize)]
 pub struct MeasuresRequest {
-    #[serde(default, deserialize_with = "super::super::extractors::rails::strings")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::strings")]
     pub keys: Vec<String>,
     pub start_at: Option<String>,
     pub end_at: Option<String>,
@@ -518,7 +518,7 @@ async fn tag_servers_measure(
 
 #[derive(Debug, Deserialize)]
 pub struct DimensionsRequest {
-    #[serde(default, deserialize_with = "super::super::extractors::rails::strings")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::strings")]
     pub keys: Vec<String>,
     pub start_at: Option<String>,
     pub end_at: Option<String>,

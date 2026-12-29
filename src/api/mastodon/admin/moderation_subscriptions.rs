@@ -18,9 +18,9 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::super::extractors::{FlexBool, Params};
 use super::perm;
 use crate::entities::convert::mastodon_date;
+use crate::extractors::{FlexBool, Params};
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,

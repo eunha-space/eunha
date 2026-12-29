@@ -15,6 +15,27 @@
 //! Mastodon: app/services/reblog_service.rb
 //! Mastodon: app/services/remove_status_service.rb
 
+use crate::entities::statuses::apply_filters;
+use crate::entities::statuses::build_viewer_context;
+use crate::entities::statuses::serialize_status_for_viewer;
+use crate::statuses::favourites::favourite;
+use crate::statuses::favourites::unfavourite;
+use crate::statuses::mentions::extract_hashtags;
+use crate::statuses::mentions::extract_mention_handles;
+use crate::statuses::mentions::keep_mentions;
+use crate::statuses::mentions::resolve_mention_accounts;
+use crate::statuses::mentions::store_status_mentions;
+use crate::statuses::mentions::store_statuses_tags;
+use crate::statuses::post::blank;
+use crate::statuses::post::prepare_poll_options;
+use crate::statuses::post::status_errors;
+use crate::statuses::post::validate_poll_form;
+use crate::statuses::post::PollForm;
+use crate::statuses::post::PostStatusForm;
+use crate::statuses::updates::federate_status_update;
+use crate::statuses::visibility::check_status_public;
+use crate::statuses::visibility::check_status_visible;
+use crate::statuses::visibility::fetch_status_with_account;
 use axum::{
     extract::{Extension, FromRequest, Path, Query, RawQuery},
     http::{HeaderMap, Uri},
@@ -23,10 +44,10 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::extractors::rails;
-use std::collections::HashMap;
+use crate::accounts::find::fetch_account;
+use crate::extractors::rails;
 
-use super::accounts::{batch_account_emojis, batch_account_roles, batch_accounts_to_api};
+use crate::entities::accounts::{batch_account_emojis, batch_account_roles, batch_accounts_to_api};
 use crate::entities::{
     convert::account_from_db,
     statuses::{build_status, fetch_reblog_data, fetch_status_media},
@@ -43,36 +64,23 @@ use crate::{
     state::AppState,
 };
 
-mod post;
+pub(crate) mod post;
+use crate::statuses::post::validate_media;
 pub use post::post_status;
-pub(crate) use post::{process_status, validate_media, PostError, Posting};
-mod context;
+pub(crate) mod context;
 pub use context::get_status_context;
-pub(crate) use context::permitted_statuses;
-mod edit;
+pub(crate) mod edit;
 pub(crate) use edit::status_edits;
 pub use edit::{edit_status, get_status_history, get_status_source};
-mod quotes;
+pub(crate) mod quotes;
 pub use quotes::{get_status_quotes, revoke_quote};
-
-#[derive(Debug, Deserialize, Default)]
-pub struct PollForm {
-    #[serde(default, deserialize_with = "rails::strings")]
-    pub options: Vec<String>,
-    #[serde(default, deserialize_with = "rails::opt_int")]
-    pub expires_in: Option<i64>,
-    #[serde(default, deserialize_with = "rails::opt_bool")]
-    pub multiple: Option<bool>,
-    #[serde(default, deserialize_with = "rails::opt_bool")]
-    pub hide_totals: Option<bool>,
-}
 
 /// Embed the (context-less) quote `note` as a QuoteRequest's `instrument`,
 /// folding the Note's JSON-LD term definitions into the request's compound
 /// `@context` so the embedded terms (`quote`, `Hashtag`, `sensitive`, …) still
 /// resolve. Mirrors how [`crate::federation::note::NoteBundle::into_create`] hoists
 /// the note context to the activity's top level.
-fn inline_quote_instrument(request: &mut serde_json::Value, note: serde_json::Value) {
+pub(crate) fn inline_quote_instrument(request: &mut serde_json::Value, note: serde_json::Value) {
     let note_ctx = crate::federation::note::note_context();
     if let (Some(req_terms), Some(note_terms)) = (
         request
@@ -94,186 +102,6 @@ fn inline_quote_instrument(request: &mut serde_json::Value, note: serde_json::Va
     request["instrument"] = note;
 }
 
-/// Maximum media attachments per status (Mastodon `Status::MEDIA_ATTACHMENTS_LIMIT`).
-const MEDIA_ATTACHMENTS_LIMIT: usize = 4;
-
-/// Poll limits, matching Mastodon's `PollOptionsValidator` /
-/// `PollExpirationValidator`.
-const POLL_MAX_OPTIONS: usize = 4;
-const POLL_MAX_OPTION_CHARS: usize = 50;
-const POLL_MIN_EXPIRATION: i64 = 5 * 60; // 5 minutes
-const POLL_MAX_EXPIRATION: i64 = 2_629_746; // ActiveSupport `1.month`
-
-/// Ruby's `String#blank?`: empty, or nothing but whitespace.
-pub(crate) fn blank(s: &str) -> bool {
-    s.chars().all(char::is_whitespace)
-}
-
-/// `Poll#prepare_options`: `options.map(&:strip).compact_blank`, run before
-/// a local poll is validated and saved. (`strip` takes off ASCII whitespace
-/// and NUL; `compact_blank` drops any option then blank.)
-pub(crate) fn prepare_poll_options(options: &[String]) -> Vec<String> {
-    options
-        .iter()
-        .map(|o| {
-            o.trim_matches(|c: char| {
-                matches!(c, '\0' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ')
-            })
-            .to_owned()
-        })
-        .filter(|o| !blank(o))
-        .collect()
-}
-
-/// The errors a local `Poll` with these options and `expires_in` fails
-/// validation with, in the order Rails adds them: `options` and `expires_at`
-/// present, `PollOptionsValidator`, `PollExpirationValidator`. `nested` names
-/// the attributes as a status's `poll_attributes` do (`Poll options`), for a
-/// poll saved with its status; otherwise as the poll's own (`Options`).
-fn poll_errors(options: &[String], expires_in: Option<i64>, nested: bool) -> Vec<String> {
-    use unicode_segmentation::UnicodeSegmentation;
-
-    let (opts, expires) = if nested {
-        ("Poll options", "Poll expires at")
-    } else {
-        ("Options", "Expires at")
-    };
-    let mut errors = Vec::new();
-    if options.is_empty() {
-        errors.push(format!("{opts} can't be blank"));
-    }
-    if expires_in.is_none() {
-        errors.push(format!("{expires} can't be blank"));
-    }
-    if options.len() <= 1 {
-        errors.push(format!("{opts} must have more than one item"));
-    }
-    if options.len() > POLL_MAX_OPTIONS {
-        errors.push(format!(
-            "{opts} can't contain more than {POLL_MAX_OPTIONS} items"
-        ));
-    }
-    if options
-        .iter()
-        .any(|o| o.graphemes(true).count() > POLL_MAX_OPTION_CHARS)
-    {
-        errors.push(format!(
-            "{opts} cannot be longer than {POLL_MAX_OPTION_CHARS} characters each"
-        ));
-    }
-    let mut seen = std::collections::HashSet::new();
-    if !options.iter().all(|o| seen.insert(o)) {
-        errors.push(format!("{opts} contain duplicate items"));
-    }
-    match expires_in {
-        Some(secs) if secs > POLL_MAX_EXPIRATION => {
-            errors.push(format!("{expires} is too far into the future"));
-        }
-        Some(secs) if secs < POLL_MIN_EXPIRATION => {
-            errors.push(format!("{expires} is too soon"));
-        }
-        _ => {}
-    }
-    errors
-}
-
-/// `poll.save!` for a poll an edit gives: its options prepared, then
-/// validated as the poll's own, `Validation failed: …` when it is not valid.
-fn validate_poll_form(poll: &PollForm) -> AppResult<Vec<String>> {
-    let options = prepare_poll_options(&poll.options);
-    let errors = poll_errors(&options, poll.expires_in, false);
-    if errors.is_empty() {
-        Ok(options)
-    } else {
-        Err(AppError::Unprocessable(format!(
-            "Validation failed: {}",
-            errors.join(", ")
-        )))
-    }
-}
-
-/// The errors a local post fails `Status`'s validations with, in the order
-/// Rails adds them: `text` present unless the post has media, is a boost or
-/// quotes (`blank?`, so whitespace is no text, and a poll does not count),
-/// `StatusLengthValidator`, `DisallowedHashtagsValidator`, then, for a post
-/// saved with its poll, the poll's own (`poll_attributes`).
-pub(crate) async fn status_errors(
-    state: &AppState,
-    text: &str,
-    spoiler_text: &str,
-    exempt_from_text: bool,
-    poll: Option<(&[String], Option<i64>)>,
-) -> AppResult<Vec<String>> {
-    let mut errors = Vec::new();
-    if !exempt_from_text && blank(text) {
-        errors.push("Text can't be blank".to_owned());
-    }
-    if crate::entities::formatting::countable_length(text, spoiler_text) > 500 {
-        errors.push("Text character limit of 500 exceeded".to_owned());
-    }
-    // `Tag.matching_name(Extractor.extract_hashtags(text)).reject(&:usable?)`.
-    let names: Vec<String> = extract_hashtags(text)
-        .iter()
-        .map(|tag| crate::search::tags::normalize(tag))
-        .filter(|name| !name.is_empty())
-        .collect();
-    if !names.is_empty() {
-        let disallowed: Vec<String> = sqlx::query_scalar!(
-            "SELECT name FROM tags WHERE lower(name) = ANY($1) AND usable = false ORDER BY id",
-            &names,
-        )
-        .fetch_all(&state.db)
-        .await?;
-        match disallowed.len() {
-            0 => {}
-            1 => errors.push(format!(
-                "Text contained a disallowed hashtag: {}",
-                disallowed[0]
-            )),
-            _ => errors.push(format!(
-                "Text contained the disallowed hashtags: {}",
-                disallowed.join(", ")
-            )),
-        }
-    }
-    if let Some((options, expires_in)) = poll {
-        errors.extend(poll_errors(options, expires_in, true));
-    }
-    Ok(errors)
-}
-
-#[derive(Debug, Deserialize, Default)]
-pub struct PostStatusForm {
-    #[serde(default, deserialize_with = "rails::opt_string")]
-    pub status: Option<String>,
-    #[serde(default, deserialize_with = "rails::opt_present")]
-    pub in_reply_to_id: Option<String>,
-    #[serde(alias = "quote_id", default, deserialize_with = "rails::opt_present")]
-    pub quoted_status_id: Option<String>,
-    #[serde(default, deserialize_with = "rails::opt_present")]
-    pub quote_approval_policy: Option<String>,
-    #[serde(default, deserialize_with = "rails::opt_present")]
-    pub spoiler_text: Option<String>,
-    #[serde(default, deserialize_with = "rails::opt_bool")]
-    pub sensitive: Option<bool>,
-    #[serde(default, deserialize_with = "rails::opt_present")]
-    pub language: Option<String>,
-    #[serde(default, deserialize_with = "rails::opt_string")]
-    pub visibility: Option<String>,
-    #[serde(default, deserialize_with = "rails::opt_present_strings")]
-    pub media_ids: Option<Vec<String>>,
-    #[serde(default, deserialize_with = "poll_form")]
-    pub poll: Option<PollForm>,
-    #[serde(default, deserialize_with = "rails::opt_present")]
-    pub scheduled_at: Option<String>,
-    #[serde(default, deserialize_with = "rails::opt_strings")]
-    pub allowed_mentions: Option<Vec<String>>,
-    /// Eunha's own: the ids of the accounts the post may mention. A handle of
-    /// anyone else in the text is only text (see [`keep_mentions`]).
-    #[serde(default, deserialize_with = "rails::opt_strings")]
-    pub only_mention: Option<Vec<String>>,
-}
-
 /// `poll`: a hash of its parameters; anything else (a form's lone `poll=`)
 /// is none.
 pub(crate) fn poll_form<'de, D: serde::Deserializer<'de>>(
@@ -292,7 +120,7 @@ pub(crate) fn poll_form<'de, D: serde::Deserializer<'de>>(
 pub async fn get_statuses_batch(
     state: AppState,
     RawQuery(qs): RawQuery,
-    Query(with_above): Query<super::posts_above::WithAbove>,
+    Query(with_above): Query<crate::entities::posts_above::WithAbove>,
     auth: Option<Extension<AuthenticatedUser>>,
 ) -> AppResult<Json<Vec<Status>>> {
     let viewer_id = auth.as_ref().map(|Extension(a)| a.account_id);
@@ -312,12 +140,13 @@ pub async fn get_statuses_batch(
 
     // `Status.permitted_statuses_from_ids(ids, current_account, stable:
     // true)`: what `StatusFilter` lets the viewer see, in the order asked.
-    let visible = context::permitted_statuses(&state, &ids, viewer_id).await?;
+    let visible = crate::statuses::visibility::permitted_statuses(&state, &ids, viewer_id).await?;
 
     let mut out =
-        super::timelines::build_status_list_with_filters(&state, visible, viewer_id).await?;
+        crate::entities::status_lists::build_status_list_with_filters(&state, visible, viewer_id)
+            .await?;
     if with_above.asked() {
-        super::posts_above::attach(&state, &mut out, viewer_id).await?;
+        crate::entities::posts_above::attach(&state, &mut out, viewer_id).await?;
     }
     Ok(Json(out))
 }
@@ -429,32 +258,6 @@ pub async fn get_status(
     Ok(Json(s))
 }
 
-/// `filtered`: `current_user.account.status_matches_filters(object)`, every
-/// filter the viewer has that matches, whatever its context, on a status
-/// rendered alone and on the post it boosts.
-pub(crate) async fn apply_filters(
-    state: &AppState,
-    viewer_id: i64,
-    status: &DbStatus,
-    s: &mut crate::entities::types::Status,
-) {
-    let matches = super::timelines::compute_filter_results(
-        &state.db,
-        viewer_id,
-        std::slice::from_ref(status),
-    )
-    .await;
-    if let Some(serde_json::Value::Array(found)) = matches.get(&status.id) {
-        s.filtered = Some(found.clone());
-    }
-    if let Some(reblog) = s.reblog.as_mut() {
-        let reblog_id = reblog.id.parse().unwrap_or(0);
-        if let Some(serde_json::Value::Array(found)) = matches.get(&reblog_id) {
-            reblog.filtered = Some(found.clone());
-        }
-    }
-}
-
 // ── DELETE /api/v1/statuses/:id ────────────────────────────────────────────
 
 /// `status`, rendered as `s` for `viewer_id`, as `REST::StatusSerializer`
@@ -533,7 +336,7 @@ async fn source_requested(
 #[derive(Debug, Default, Deserialize)]
 pub struct DeleteStatusParams {
     #[serde(default)]
-    pub delete_media: Option<super::extractors::FlexBool>,
+    pub delete_media: Option<crate::extractors::FlexBool>,
 }
 
 /// `Api::V1::StatusesController#destroy`: the status rendered as it was, then
@@ -544,7 +347,7 @@ pub async fn delete_status(
     state: AppState,
     Path(id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-    super::extractors::Params(params): super::extractors::Params<DeleteStatusParams>,
+    crate::extractors::Params(params): crate::extractors::Params<DeleteStatusParams>,
 ) -> AppResult<Json<serde_json::Value>> {
     auth.require_scope("write:statuses")?;
     let (status, _account) = fetch_status_with_account(&state, id).await?;
@@ -580,15 +383,6 @@ pub async fn delete_status(
     Ok(Json(s))
 }
 
-// ── POST /api/v1/statuses/:id/favourite ───────────────────────────────────
-
-/// The id of a favourite's `Like`, `ActivityPub::LikeSerializer#id`: the
-/// actor's URI, `#likes/` and the `favourites` row's id. The `Undo` of it is
-/// this with `/undo`.
-pub(crate) fn like_id(actor_url: &str, favourite_id: i64) -> String {
-    format!("{actor_url}#likes/{favourite_id}")
-}
-
 pub async fn favourite_status(
     state: AppState,
     Path(id): Path<i64>,
@@ -602,103 +396,6 @@ pub async fn favourite_status(
     Ok(Json(
         serialize_status_for_viewer(&state, &status, auth.account_id).await?,
     ))
-}
-
-/// `FavouriteService#call`: `account_id`'s favourite of the post `id`, which
-/// the caller has checked they may see, with an emoji when it is a reaction
-/// (`crate::reactions`). A favourite already there is left, reaction and all.
-pub(crate) async fn favourite(
-    state: &AppState,
-    account_id: i64,
-    id: i64,
-    reaction: Option<&crate::reactions::Reaction>,
-) -> AppResult<()> {
-    let state = state.clone();
-    let favourite_id = sqlx::query_scalar!(
-        "INSERT INTO favourites (account_id, status_id, created_at, updated_at) VALUES ($1,$2, now(), now()) ON CONFLICT DO NOTHING RETURNING id",
-        account_id, id
-    )
-    .fetch_optional(&state.db)
-    .await?;
-    let favourited = favourite_id.is_some();
-    if let (Some(favourite_id), Some(reaction)) = (favourite_id, reaction) {
-        crate::reactions::attach(&state, favourite_id, reaction, None, false).await?;
-    }
-    if favourited {
-        crate::fasp::events::favourite_created(&state, id).await;
-        // `FavouriteService#increment_statistics`, for a new favourite.
-        crate::activity_tracker::increment(&state, crate::activity_tracker::INTERACTIONS).await;
-    }
-    // `Favourite`'s `update_index('statuses', :status)`.
-    crate::search::elasticsearch::indexing::status_interaction(&state, id).await;
-
-    sqlx::query!(
-        r#"INSERT INTO status_stats (status_id, favourites_count, created_at, updated_at)
-           VALUES ($1, 1, now(), now())
-           ON CONFLICT (status_id) DO UPDATE
-             SET favourites_count = (SELECT COUNT(*) FROM favourites WHERE status_id = $1),
-                 untrusted_favourites_count = CASE WHEN status_stats.untrusted_favourites_count IS NULL THEN NULL ELSE LEAST(GREATEST(status_stats.untrusted_favourites_count + (SELECT COUNT(*) FROM favourites WHERE status_id = $1) - status_stats.favourites_count, 0), 100000000) END,
-                 updated_at = now()"#,
-        id
-    )
-    .execute(&state.db)
-    .await?;
-    // `FavouriteService`: `Trends.statuses.register`, for a new favourite.
-    if favourited {
-        crate::trends::register_status(&state, id).await;
-        crate::streaming::fan_out::message_reacted(&state, id).await;
-    }
-
-    let (status, account) = fetch_status_with_account(&state, id).await?;
-
-    // Notify status author
-    let from_account = fetch_account(&state, account_id).await?;
-    push::create_and_push(&state, status.account_id, account_id, "favourite", Some(id)).await;
-
-    // `FavouriteService#create_notification`: a new favourite of a remote
-    // account's post is a `Like` to that account's own inbox, if it speaks
-    // ActivityPub (`status.account.activitypub?`). One of a direct message
-    // goes to everyone it is between (`crate::reactions::inboxes`).
-    let inboxes = match favourite_id {
-        Some(_) => crate::reactions::inboxes(&state, &status, &account, account_id, false).await?,
-        None => Vec::new(),
-    };
-    if let Some(favourite_id) = favourite_id.filter(|_| !inboxes.is_empty()) {
-        if crate::federation::keypair::has_signing_key(&state, from_account.id)
-            .await
-            .unwrap_or(false)
-        {
-            let domain = state.instance.web_domain().to_owned();
-            let actor_url = crate::federation::tag::account_uri_of(&domain, &from_account);
-            // `ActivityPub::LikeSerializer#id`.
-            let like_id = like_id(&actor_url, favourite_id);
-            let status_uri = crate::quotes::status_uri(&state, id)
-                .await?
-                .unwrap_or_default();
-            let like = match reaction {
-                Some(reaction) => {
-                    let (content, tag) =
-                        crate::reactions::activity_fields(&state, reaction).await?;
-                    crate::federation::activity::reaction_like(
-                        &like_id,
-                        &actor_url,
-                        &status_uri,
-                        &content,
-                        tag,
-                    )?
-                }
-                None => crate::federation::activity::like(&like_id, &actor_url, &status_uri)?,
-            };
-            let key_id = format!("{}#main-key", actor_url);
-            if let Err(e) =
-                crate::federation::delivery::deliver_to_inboxes(&state, like, inboxes, key_id).await
-            {
-                tracing::warn!(error = %e, "failed to enqueue Like delivery");
-            }
-        }
-    }
-
-    Ok(())
 }
 
 // ── POST /api/v1/statuses/:id/unfavourite ─────────────────────────────────
@@ -718,98 +415,6 @@ pub async fn unfavourite_status(
     ))
 }
 
-/// `UnfavouriteService#call`: `account_id`'s favourite of the post `id`
-/// undone, and its reaction with it.
-pub(crate) async fn unfavourite(state: &AppState, account_id: i64, id: i64) -> AppResult<()> {
-    let state = state.clone();
-    let (s, account) = fetch_status_with_account(&state, id).await?;
-
-    let unfavourited = sqlx::query_scalar!(
-        "DELETE FROM favourites WHERE account_id = $1 AND status_id = $2 RETURNING id",
-        account_id,
-        id
-    )
-    .fetch_optional(&state.db)
-    .await?;
-    if let Some(favourite_id) = unfavourited {
-        // `Favourite`'s `has_one :notification, dependent: :destroy`.
-        crate::remove_status::destroy_notification_of(&state.db, "Favourite", favourite_id).await?;
-        crate::statuses_cleanup::invalidate_cleanup_info(
-            &state,
-            account_id,
-            id,
-            crate::statuses_cleanup::Undone::Unfav,
-        )
-        .await;
-    }
-    crate::search::elasticsearch::indexing::status_interaction(&state, id).await;
-
-    sqlx::query!(
-        r#"UPDATE status_stats SET favourites_count = (SELECT COUNT(*) FROM favourites WHERE status_id = $1),
-               untrusted_favourites_count = CASE WHEN untrusted_favourites_count IS NULL THEN NULL ELSE LEAST(GREATEST(untrusted_favourites_count + (SELECT COUNT(*) FROM favourites WHERE status_id = $1) - favourites_count, 0), 100000000) END,
-               updated_at = now()
-           WHERE status_id = $1"#,
-        id
-    )
-    .execute(&state.db)
-    .await?;
-    if unfavourited.is_some() {
-        crate::streaming::fan_out::message_reacted(&state, id).await;
-    }
-
-    // `UnfavouriteService`: the favourite undone, of a remote account's
-    // post, is an `Undo(Like)` to that account's own inbox, if it speaks
-    // ActivityPub, or to everyone a direct message is between, as its `Like`
-    // was.
-    let inboxes = match unfavourited {
-        Some(_) => crate::reactions::inboxes(&state, &s, &account, account_id, true).await?,
-        None => Vec::new(),
-    };
-    if let Some(favourite_id) = unfavourited.filter(|_| !inboxes.is_empty()) {
-        if let Some(actor_row) = sqlx::query!(
-            "SELECT username, id_scheme FROM accounts WHERE id = $1 AND domain IS NULL",
-            account_id,
-        )
-        .fetch_optional(&state.db)
-        .await?
-        {
-            if crate::federation::keypair::has_signing_key(&state, account_id)
-                .await
-                .unwrap_or(false)
-            {
-                let domain = state.instance.web_domain().to_owned();
-                let actor_url = crate::federation::tag::account_uri(
-                    &domain,
-                    account_id,
-                    actor_row.id_scheme,
-                    &actor_row.username,
-                );
-                // `ActivityPub::UndoLikeSerializer#id`, and its `Like`'s.
-                let like_id = like_id(&actor_url, favourite_id);
-                let status_uri = crate::quotes::status_uri(&state, id)
-                    .await?
-                    .unwrap_or_default();
-                let undo_id = format!("{like_id}/undo");
-                let undo = crate::federation::activity::undo_like(
-                    &undo_id,
-                    &actor_url,
-                    &like_id,
-                    &status_uri,
-                )?;
-                let key_id = format!("{}#main-key", actor_url);
-                if let Err(e) =
-                    crate::federation::delivery::deliver_to_inboxes(&state, undo, inboxes, key_id)
-                        .await
-                {
-                    tracing::warn!(error = %e, "failed to enqueue Undo(Like) delivery");
-                }
-            }
-        }
-    }
-
-    Ok(())
-}
-
 // ── POST /api/v1/statuses/:id/reblog ──────────────────────────────────────
 
 #[derive(Debug, Deserialize, Default)]
@@ -822,7 +427,7 @@ pub async fn reblog_status(
     state: AppState,
     Path(id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-    super::extractors::Params(form): super::extractors::Params<ReblogForm>,
+    crate::extractors::Params(form): crate::extractors::Params<ReblogForm>,
 ) -> AppResult<Json<Status>> {
     auth.require_scope("write:statuses")?;
     let (fetched, _) = fetch_status_with_account(&state, id).await?;
@@ -874,7 +479,8 @@ pub async fn reblog_status(
             Some(v) => crate::db::models::vis::from_str(v),
             // Mastodon falls back to the booster's default posting privacy.
             None => {
-                let defaults = super::accounts::user_defaults(&state, auth.account_id).await;
+                let defaults =
+                    crate::accounts::preferences::user_defaults(&state, auth.account_id).await;
                 crate::db::models::vis::from_str(&defaults.privacy)
             }
         }
@@ -1566,7 +1172,7 @@ pub async fn update_interaction_policy(
     state: AppState,
     Path(id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-    super::extractors::Params(form): super::extractors::Params<InteractionPolicyForm>,
+    crate::extractors::Params(form): crate::extractors::Params<InteractionPolicyForm>,
 ) -> AppResult<Json<Status>> {
     auth.require_scope("write:statuses")?;
     let (status, account) = fetch_status_with_account(&state, id).await?;
@@ -1580,7 +1186,7 @@ pub async fn update_interaction_policy(
     let requested = match form.quote_approval_policy.filter(|p| !p.is_empty()) {
         Some(p) => p,
         None => {
-            crate::api::mastodon::accounts::user_defaults(&state, auth.account_id)
+            crate::accounts::preferences::user_defaults(&state, auth.account_id)
                 .await
                 .quote_policy
         }
@@ -1627,626 +1233,6 @@ pub async fn update_interaction_policy(
     Ok(Json(
         serialize_status_for_viewer(&state, &status, auth.account_id).await?,
     ))
-}
-
-// ── Helpers ────────────────────────────────────────────────────────────────
-
-/// `StatusPolicy#show?` for a local viewer, as a 404 when it fails: the
-/// author available; a direct or limited status only for its author and
-/// those it mentions; a private one for them and the author's followers; any
-/// other unless its author blocks the viewer. (A local viewer has no domain
-/// for `author_blocking_domain?` to block.)
-pub(crate) async fn check_status_visible(
-    state: &AppState,
-    status: &DbStatus,
-    viewer_id: i64,
-) -> AppResult<()> {
-    use crate::db::models::vis;
-
-    // `return false if author.unavailable?`.
-    let author_available = sqlx::query_scalar!(
-        r#"SELECT EXISTS (
-             SELECT 1 FROM accounts
-             WHERE id = $1 AND suspended_at IS NULL AND requested_deletion_at IS NULL
-           ) AS "e!""#,
-        status.account_id,
-    )
-    .fetch_one(&state.db)
-    .await?;
-    if !author_available {
-        return Err(AppError::NotFound);
-    }
-    let owned = status.account_id == viewer_id;
-    let mention_exists = || async {
-        sqlx::query_scalar!(
-            r#"SELECT EXISTS (
-                 SELECT 1 FROM mentions WHERE status_id = $1 AND account_id = $2
-               ) AS "e!""#,
-            status.id,
-            viewer_id,
-        )
-        .fetch_one(&state.db)
-        .await
-    };
-    let shown = match status.visibility {
-        // `requires_mention?`.
-        vis::DIRECT | vis::LIMITED => owned || mention_exists().await?,
-        // Followers alone, whoever it mentions (the
-        // `followers-only-posts-followers-alone` divergence).
-        vis::PRIVATE => {
-            owned
-                || sqlx::query_scalar!(
-                    r#"SELECT EXISTS (
-                         SELECT 1 FROM follows WHERE account_id = $1 AND target_account_id = $2
-                       ) AS "e!""#,
-                    viewer_id,
-                    status.account_id,
-                )
-                .fetch_one(&state.db)
-                .await?
-        }
-        // `!author_blocking?`.
-        _ => {
-            !sqlx::query_scalar!(
-                r#"SELECT EXISTS (
-                 SELECT 1 FROM blocks WHERE account_id = $1 AND target_account_id = $2
-               ) AS "e!""#,
-                status.account_id,
-                viewer_id,
-            )
-            .fetch_one(&state.db)
-            .await?
-        }
-    };
-    if shown {
-        Ok(())
-    } else {
-        Err(AppError::NotFound)
-    }
-}
-
-/// `StatusPolicy#show?` with no one signed in: the author available and the
-/// status public or unlisted.
-pub(crate) async fn check_status_public(state: &AppState, status: &DbStatus) -> AppResult<()> {
-    use crate::db::models::vis;
-    if !matches!(status.visibility, vis::PUBLIC | vis::UNLISTED) {
-        return Err(AppError::NotFound);
-    }
-    let author_available = sqlx::query_scalar!(
-        r#"SELECT EXISTS (
-             SELECT 1 FROM accounts
-             WHERE id = $1 AND suspended_at IS NULL AND requested_deletion_at IS NULL
-           ) AS "e!""#,
-        status.account_id,
-    )
-    .fetch_one(&state.db)
-    .await?;
-    if author_available {
-        Ok(())
-    } else {
-        Err(AppError::NotFound)
-    }
-}
-
-pub(crate) async fn fetch_status_with_account(
-    state: &AppState,
-    id: i64,
-) -> AppResult<(DbStatus, Account)> {
-    let status = lookup::status(&state.db, id)
-        .await?
-        .ok_or(AppError::NotFound)?;
-
-    // `StatusPolicy#show?` starts with `return false if author.unavailable?`:
-    // a suspended author's statuses are invisible (404) for as long as the
-    // suspension lasts, rather than being deleted when it is applied.
-    let account = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = $1 AND suspended_at IS NULL AND requested_deletion_at IS NULL",
-        status.account_id
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(AppError::NotFound)?;
-
-    Ok((status, account))
-}
-
-async fn fetch_account(state: &AppState, id: i64) -> AppResult<Account> {
-    lookup::account(&state.db, id)
-        .await?
-        .ok_or(AppError::NotFound)
-}
-
-pub(crate) async fn federate_status_update(
-    state: &AppState,
-    status_id: i64,
-    account: &Account,
-    status: &DbStatus,
-) -> anyhow::Result<()> {
-    if account.domain.is_some() || status.reblog_of_id.is_some() {
-        return Ok(());
-    }
-    if !matches!(
-        status.visibility,
-        crate::db::models::vis::PUBLIC
-            | crate::db::models::vis::UNLISTED
-            | crate::db::models::vis::PRIVATE
-            | crate::db::models::vis::DIRECT
-    ) {
-        return Ok(());
-    }
-
-    if !crate::federation::keypair::has_signing_key(state, account.id)
-        .await
-        .unwrap_or(false)
-    {
-        return Ok(());
-    }
-
-    let bundle =
-        match crate::federation::note::build_note(state, state.instance.web_domain(), status_id)
-            .await?
-        {
-            Some(bundle) => bundle,
-            None => return Ok(()),
-        };
-
-    let updated_at = status
-        .edited_at
-        .unwrap_or_else(|| chrono::Utc::now().naive_utc())
-        .and_utc();
-    let update_id = format!("{}#updates/{}", bundle.note_uri, updated_at.timestamp());
-    let activity = serde_json::json!({
-        "@context": crate::federation::note::note_context(),
-        "id": update_id,
-        "type": "Update",
-        "actor": bundle.actor_url,
-        // `edited_at.iso8601`: whole seconds, with a `Z`.
-        "published": crate::federation::note::iso8601(updated_at),
-        "to": bundle.to,
-        "cc": bundle.cc,
-        "object": bundle.note,
-    });
-    let key_id = crate::federation::tag::key_id_of(state.instance.web_domain(), account);
-
-    // Reach the same audience that received the original (StatusReachFinder).
-    use crate::db::models::vis;
-    let inboxes = crate::federation::delivery::status_reach_inboxes(
-        state,
-        status_id,
-        account.id,
-        status.in_reply_to_account_id,
-        matches!(status.visibility, vis::PUBLIC | vis::UNLISTED),
-        false,
-        status.visibility == vis::PUBLIC,
-        matches!(
-            status.visibility,
-            vis::PUBLIC | vis::UNLISTED | vis::PRIVATE
-        ),
-        None,
-        &[],
-    )
-    .await?;
-    if !inboxes.is_empty() {
-        let signed = crate::federation::delivery::LinkedData::for_status(
-            matches!(status.visibility, vis::PUBLIC | vis::UNLISTED),
-            crate::federation::delivery::LinkedData::UnlessAuthorizedFetch,
-        );
-        // `ActivityPub::StatusUpdateDistributionWorker`, a
-        // `DistributionWorker`.
-        let synchronize = crate::federation::followers_synchronization::synchronizes(
-            state,
-            account.id,
-            status.visibility,
-        )
-        .await;
-        crate::federation::delivery::deliver_status_to_inboxes(
-            state,
-            activity,
-            inboxes,
-            key_id,
-            signed,
-            synchronize,
-        )
-        .await?;
-    }
-
-    Ok(())
-}
-
-/// Batch-fetch viewer context for a list of status IDs, in one query.
-/// Returns a map from status_id → StatusViewerContext, with an entry for
-/// every requested id.
-pub(super) async fn batch_viewer_contexts(
-    state: &AppState,
-    viewer_id: i64,
-    status_ids: &[i64],
-) -> AppResult<std::collections::HashMap<i64, crate::entities::convert::StatusViewerContext>> {
-    use crate::entities::convert::StatusViewerContext;
-    use std::collections::HashMap;
-
-    if status_ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-
-    // A boost answers for the post it boosts: `Account#favourited?`,
-    // `#reblogged?` and `#bookmarked?` ask of `status.proper`, and so does
-    // `quote_policy_for_account`, which the follow flags feed. `s` is that
-    // post. A status that is gone has no flags.
-    let rows = sqlx::query!(
-        r#"SELECT ids.id AS "id!",
-                  EXISTS (SELECT 1 FROM favourites f
-                          WHERE f.account_id = $1 AND f.status_id = s.id) AS "favourited!",
-                  EXISTS (SELECT 1 FROM statuses r
-                          WHERE r.account_id = $1 AND r.reblog_of_id = s.id
-                            AND r.deleted_at IS NULL) AS "reblogged!",
-                  EXISTS (SELECT 1 FROM bookmarks b
-                          WHERE b.account_id = $1 AND b.status_id = s.id) AS "bookmarked!",
-                  EXISTS (SELECT 1 FROM conversation_mutes cm
-                          WHERE cm.account_id = $1
-                            AND cm.conversation_id = s.conversation_id) AS "muted!",
-                  EXISTS (SELECT 1 FROM status_pins p
-                          WHERE p.account_id = $1 AND p.status_id = s.id) AS "pinned!",
-                  EXISTS (SELECT 1 FROM follows f
-                          WHERE f.account_id = $1
-                            AND f.target_account_id = s.account_id) AS "follows_author!",
-                  EXISTS (SELECT 1 FROM follows f
-                          WHERE f.account_id = s.account_id
-                            AND f.target_account_id = $1) AS "author_follows!"
-           FROM unnest($2::bigint[]) AS ids(id)
-           LEFT JOIN statuses asked ON asked.id = ids.id
-           LEFT JOIN statuses s ON s.id = COALESCE(asked.reblog_of_id, asked.id)"#,
-        viewer_id,
-        status_ids,
-    )
-    .fetch_all(&state.db)
-    .await?;
-
-    Ok(rows
-        .into_iter()
-        .map(|r| {
-            (
-                r.id,
-                StatusViewerContext {
-                    account_id: viewer_id,
-                    follows_author: r.follows_author,
-                    author_follows: r.author_follows,
-                    favourited: r.favourited,
-                    reblogged: r.reblogged,
-                    bookmarked: r.bookmarked,
-                    muted: r.muted,
-                    pinned: r.pinned,
-                },
-            )
-        })
-        .collect())
-}
-
-/// Fully serialize a single status for an optional viewer.
-///
-/// Performs the account / media / reblog / viewer-context fetches that every
-/// single-status endpoint needs, then delegates to [`build_status`]. Pass
-/// `viewer_id` as `None` for unauthenticated serialization (omits per-viewer
-/// flags such as `favourited`). This is the single entry point single-status
-/// endpoints should use instead of re-inlining the fetch quintet.
-pub async fn serialize_status(
-    state: &AppState,
-    status: &DbStatus,
-    viewer_id: Option<i64>,
-) -> AppResult<crate::entities::types::Status> {
-    let account = fetch_account(state, status.account_id).await?;
-    let media = fetch_status_media(state, status.id).await?;
-    let reblog = fetch_reblog_data(state, status).await?;
-    let viewer_ctx = match viewer_id {
-        Some(vid) => Some(build_viewer_context(state, vid, status.id).await?),
-        None => None,
-    };
-    build_status(state, status, &account, media, reblog, viewer_ctx).await
-}
-
-/// [`serialize_status`] for a signed-in viewer, with the viewer's matching
-/// filters in `filtered`: what `REST::StatusSerializer` renders with a
-/// `current_user` and no `StatusRelationshipsPresenter`.
-pub async fn serialize_status_for_viewer(
-    state: &AppState,
-    status: &DbStatus,
-    viewer_id: i64,
-) -> AppResult<crate::entities::types::Status> {
-    let mut s = serialize_status(state, status, Some(viewer_id)).await?;
-    apply_filters(state, viewer_id, status, &mut s).await;
-    Ok(s)
-}
-
-pub async fn build_viewer_context(
-    state: &AppState,
-    viewer_id: i64,
-    status_id: i64,
-) -> AppResult<crate::entities::convert::StatusViewerContext> {
-    // Delegate to the batched implementation so the per-viewer flag logic
-    // (favourited / reblogged / bookmarked / muted / pinned + follow
-    // relationships) lives in exactly one place. `batch_viewer_contexts`
-    // inserts an entry for every requested id, so the fallback is a safety
-    // net that only fires if the id list is somehow dropped.
-    Ok(batch_viewer_contexts(state, viewer_id, &[status_id])
-        .await?
-        .remove(&status_id)
-        .unwrap_or(crate::entities::convert::StatusViewerContext {
-            account_id: viewer_id,
-            follows_author: false,
-            author_follows: false,
-            favourited: false,
-            reblogged: false,
-            muted: false,
-            bookmarked: false,
-            pinned: false,
-        }))
-}
-
-/// `Extractor.extract_hashtags`, each name once, lowercased.
-pub fn extract_hashtags(text: &str) -> Vec<String> {
-    let mut seen = std::collections::HashSet::new();
-    crate::formatter::extractor::extract_hashtags(text)
-        .into_iter()
-        .filter_map(|e| match e.kind {
-            // As written, one per normalized name (`find_or_create_by_names`'s
-            // `uniq(&:first)`), so the first spelling becomes the tag's
-            // `display_name` when it is new.
-            crate::formatter::extractor::Kind::Hashtag(tag) => seen
-                .insert(crate::search::tags::normalize(&tag))
-                .then_some(tag),
-            _ => None,
-        })
-        .collect()
-}
-
-/// `text.scan(Account::MENTION_RE)`, as `ProcessMentionsService` reads it:
-/// each username and domain once, lowercased.
-pub fn extract_mention_handles(text: &str) -> Vec<(String, Option<String>)> {
-    let mut seen = std::collections::HashSet::new();
-    crate::formatter::extractor::mention_handles(text)
-        .into_iter()
-        .filter_map(|(username, domain)| {
-            let username = username.to_lowercase();
-            let domain = domain.map(|d| d.to_lowercase());
-            seen.insert((username.clone(), domain.clone()))
-                .then_some((username, domain))
-        })
-        .collect()
-}
-
-pub async fn resolve_mention_accounts(
-    state: &AppState,
-    handles: &[(String, Option<String>)],
-    local_domain: &str,
-) -> Vec<(String, Account)> {
-    let mut result = Vec::new();
-    for (username, domain) in handles {
-        // A mention that names this instance's own domain refers to a local
-        // account, which is stored with domain IS NULL (mirrors Mastodon's
-        // TagManager#local_domain? normalization).
-        let domain = domain
-            .as_deref()
-            .filter(|d| local_domain.is_empty() || !d.eq_ignore_ascii_case(local_domain));
-
-        let account = if let Some(d) = domain {
-            sqlx::query_as!(
-                Account,
-                "SELECT
-                 id, username, domain, public_key, created_at, updated_at, note, display_name,
-                 uri, url, avatar_file_name, avatar_content_type, avatar_file_size,
-                 avatar_updated_at, header_file_name, header_content_type, header_file_size,
-                 header_updated_at, avatar_remote_url, locked, header_remote_url,
-                 last_webfingered_at, inbox_url, outbox_url, shared_inbox_url, followers_url,
-                 protocol, memorial, moved_to_account_id, featured_collection_url, fields,
-                 actor_type, discoverable, also_known_as, silenced_at, suspended_at,
-                 hide_collections, avatar_storage_schema_version, header_storage_schema_version,
-                 suspension_origin, sensitized_at, trendable, reviewed_at, requested_review_at,
-                 indexable, attribution_domains, following_url, id_scheme,
-                 feature_approval_policy, avatar_description, header_description, show_media,
-                 show_media_replies, show_featured, collections_url, requested_deletion_at
-                 FROM accounts WHERE LOWER(username) = $1 AND domain = $2 LIMIT 1",
-                username,
-                d,
-            )
-            .fetch_optional(&state.db)
-            .await
-            .ok()
-            .flatten()
-        } else {
-            sqlx::query_as!(
-                Account,
-                "SELECT
-                 id, username, domain, public_key, created_at, updated_at, note, display_name,
-                 uri, url, avatar_file_name, avatar_content_type, avatar_file_size,
-                 avatar_updated_at, header_file_name, header_content_type, header_file_size,
-                 header_updated_at, avatar_remote_url, locked, header_remote_url,
-                 last_webfingered_at, inbox_url, outbox_url, shared_inbox_url, followers_url,
-                 protocol, memorial, moved_to_account_id, featured_collection_url, fields,
-                 actor_type, discoverable, also_known_as, silenced_at, suspended_at,
-                 hide_collections, avatar_storage_schema_version, header_storage_schema_version,
-                 suspension_origin, sensitized_at, trendable, reviewed_at, requested_review_at,
-                 indexable, attribution_domains, following_url, id_scheme,
-                 feature_approval_policy, avatar_description, header_description, show_media,
-                 show_media_replies, show_featured, collections_url, requested_deletion_at
-                 FROM accounts WHERE LOWER(username) = $1 AND domain IS NULL LIMIT 1",
-                username,
-            )
-            .fetch_optional(&state.db)
-            .await
-            .ok()
-            .flatten()
-        };
-
-        // Unknown remote account, or one not speaking ActivityPub
-        // (`mention_undeliverable?`): resolve it via WebFinger and fetch the
-        // actor, mirroring Mastodon's ProcessMentionsService, so that
-        // mentioning a user this instance has never seen still creates the
-        // mention and federates. One still undeliverable is no mention.
-        let undeliverable = |a: &Account| a.domain.is_some() && !a.is_activitypub();
-        let account = match account {
-            Some(acct) if !undeliverable(&acct) => Some(acct),
-            _ => match domain {
-                Some(d) => {
-                    match crate::federation::webfinger::resolve_allowed(state, username, d).await {
-                        Ok(actor_url) => {
-                            match crate::federation::inbox::resolve_or_fetch_remote_account(
-                                state, &actor_url,
-                            )
-                            .await
-                            {
-                                Ok(id) => lookup::account(&state.db, id).await.ok().flatten(),
-                                Err(e) => {
-                                    tracing::debug!(handle = %format!("{username}@{d}"), error = %e, "mention actor fetch failed");
-                                    None
-                                }
-                            }
-                        }
-                        Err(e) => {
-                            tracing::debug!(handle = %format!("{username}@{d}"), error = %e, "mention webfinger failed");
-                            None
-                        }
-                    }
-                }
-                None => None,
-            },
-        };
-
-        if let Some(acct) = account.filter(|a| !undeliverable(a)) {
-            result.push((username.clone(), acct));
-        }
-    }
-    result
-}
-
-pub async fn store_statuses_tags(
-    state: &AppState,
-    status_id: i64,
-    account_id: i64,
-    hashtags: &[String],
-) -> AppResult<()> {
-    let previous: Vec<i64> = sqlx::query_scalar!(
-        "DELETE FROM statuses_tags WHERE status_id = $1 RETURNING tag_id",
-        status_id
-    )
-    .fetch_all(&state.db)
-    .await?;
-    let mut current: Vec<i64> = vec![];
-    for tag_name in hashtags {
-        let Some(tag_id) = crate::tags::find_or_create(&state.db, tag_name).await? else {
-            continue;
-        };
-        if !current.contains(&tag_id) {
-            current.push(tag_id);
-        }
-        sqlx::query!(
-            "INSERT INTO statuses_tags (status_id, tag_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
-            status_id,
-            tag_id,
-        )
-        .execute(&state.db)
-        .await?;
-        // `Tag`'s `update_index('tags', :self)`.
-        crate::search::elasticsearch::indexing::tags(state, &[tag_id]).await;
-    }
-    // `ProcessHashtagsService#update_featured_tags!`.
-    if let Some(row) = sqlx::query!(
-        "SELECT visibility, created_at FROM statuses WHERE id = $1",
-        status_id
-    )
-    .fetch_optional(&state.db)
-    .await?
-    {
-        crate::featured_tags::update_for_status(
-            &state.db,
-            account_id,
-            status_id,
-            row.visibility,
-            row.created_at,
-            &previous,
-            &current,
-        )
-        .await?;
-    }
-    Ok(())
-}
-
-/// `only_mention` (`only-mention-parameter` in the divergences): of the
-/// accounts the text names, those the client meant to mention. Whoever a
-/// direct post mentions is sent it, so a chat names whom it is with here, and
-/// writing about somebody else does not bring them in.
-pub(crate) fn keep_mentions(resolved: &mut Vec<(String, Account)>, only: Option<&[String]>) {
-    if let Some(only) = only {
-        resolved.retain(|(_, account)| only.contains(&account.id.to_string()));
-    }
-}
-
-pub async fn store_status_mentions(
-    state: &AppState,
-    status_id: i64,
-    resolved: &[(String, Account)],
-) -> AppResult<()> {
-    // `assign_mentions!`: never mention an account the author blocks, or one
-    // on a domain the author blocks; such a mention, even one made before,
-    // is destroyed.
-    let ids: Vec<i64> = resolved.iter().map(|(_, account)| account.id).collect();
-    let blocked: Vec<i64> = sqlx::query_scalar!(
-        r#"SELECT a.id FROM accounts a, statuses s
-           WHERE s.id = $1 AND a.id = ANY($2)
-             AND (EXISTS (SELECT 1 FROM blocks b
-                          WHERE b.account_id = s.account_id AND b.target_account_id = a.id)
-                  OR EXISTS (SELECT 1 FROM account_domain_blocks d
-                             WHERE d.account_id = s.account_id AND d.domain = a.domain))"#,
-        status_id,
-        &ids,
-    )
-    .fetch_all(&state.db)
-    .await?;
-    if !blocked.is_empty() {
-        sqlx::query!(
-            "DELETE FROM mentions WHERE status_id = $1 AND account_id = ANY($2)",
-            status_id,
-            &blocked,
-        )
-        .execute(&state.db)
-        .await?;
-    }
-    let current: Vec<i64> = ids.into_iter().filter(|id| !blocked.contains(id)).collect();
-    for account_id in &current {
-        sqlx::query!(
-            r#"INSERT INTO mentions (status_id, account_id, created_at, updated_at) VALUES ($1, $2, now(), now())
-               ON CONFLICT (account_id, status_id) DO UPDATE SET silent = false, updated_at = now()
-               WHERE mentions.silent"#,
-            status_id, account_id,
-        )
-        .execute(&state.db)
-        .await?;
-    }
-    // A mention the text no longer makes is kept, silently: withdrawing
-    // access from someone who was already notified would confuse more than
-    // it helps, so whoever an edit stops mentioning can still see a direct
-    // post. (One already silent, which `Quote#ensure_quoted_access`
-    // made, stays as it is.)
-    sqlx::query!(
-        r#"UPDATE mentions SET silent = true
-           WHERE status_id = $1 AND NOT silent AND NOT (account_id = ANY($2))"#,
-        status_id,
-        &current,
-    )
-    .execute(&state.db)
-    .await?;
-    Ok(())
 }
 
 #[cfg(test)]

@@ -18,8 +18,8 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::super::extractors::{FlexBool, Params};
 use super::{perm, require_permission, PageParams};
+use crate::extractors::{FlexBool, Params};
 use crate::{
     db::models::Account,
     email_subscriptions as subs,
@@ -91,7 +91,7 @@ async fn account_entry(state: &AppState, account: &Account) -> AppResult<Account
     .await?
     .flatten();
     Ok(AccountEntry {
-        account: crate::api::mastodon::accounts::account_to_api(state, account).await,
+        account: crate::entities::accounts::account_to_api(state, account).await,
         status: subs::admin_status(state, account.id).await,
         subscribers,
         last_status_at: last_status_at.map(|t| t.and_utc().to_rfc3339()),

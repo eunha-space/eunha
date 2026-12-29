@@ -132,3 +132,19 @@ fn message_signer(secret: &str, purpose: &[u8]) -> HmacSha256 {
     let key = derive.finalize().into_bytes();
     HmacSha256::new_from_slice(&key).expect("HMAC takes a key of any length")
 }
+
+pub fn sha256_hex(s: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    h.update(s.as_bytes());
+    hex::encode(h.finalize())
+}
+
+/// `ActiveSupport::SecurityUtils.secure_compare`.
+pub fn secure_compare(a: &str, b: &str) -> bool {
+    a.len() == b.len()
+        && a.bytes()
+            .zip(b.bytes())
+            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+            == 0
+}

@@ -157,18 +157,17 @@ async fn call(state: &AppState, event: &str, object: Object) -> anyhow::Result<(
 }
 
 async fn serialize(state: &AppState, object: Object) -> anyhow::Result<Option<Value>> {
-    use crate::api::mastodon::admin;
     Ok(match object {
         Object::Account(id) => {
             let Some(account) = lookup::account(&state.db, id).await? else {
                 return Ok(None);
             };
-            let entity = admin::build_admin_account(state, &account)
+            let entity = crate::entities::admin_accounts::build_admin_account(state, &account)
                 .await
                 .map_err(|e| anyhow::anyhow!("{e:?}"))?;
             Some(serde_json::to_value(entity)?)
         }
-        Object::Report(id) => admin::admin_report_entity(state, id)
+        Object::Report(id) => crate::entities::admin_reports::admin_report_entity(state, id)
             .await
             .map_err(|e| anyhow::anyhow!("{e:?}"))?
             .map(serde_json::to_value)
@@ -179,7 +178,7 @@ async fn serialize(state: &AppState, object: Object) -> anyhow::Result<Option<Va
             let Some(status) = lookup::status(&state.db, id).await? else {
                 return Ok(None);
             };
-            let entity = crate::api::mastodon::statuses::serialize_status(state, &status, None)
+            let entity = crate::entities::statuses::serialize_status(state, &status, None)
                 .await
                 .map_err(|e| anyhow::anyhow!("{e:?}"))?;
             Some(serde_json::to_value(entity)?)

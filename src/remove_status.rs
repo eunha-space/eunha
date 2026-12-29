@@ -944,7 +944,7 @@ async fn unlink_from_conversations(
             )
             .execute(&state.db)
             .await?;
-            crate::api::mastodon::conversations::push_to_streaming(state, conversation.id).await;
+            crate::statuses::conversations::push_to_streaming(state, conversation.id).await;
         }
     }
     Ok(())

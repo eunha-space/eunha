@@ -1636,7 +1636,7 @@ impl crate::jobs::Job for RefollowWorker {
 }
 
 async fn refollow(state: &AppState, account_id: i64) -> Result<()> {
-    use crate::api::mastodon::accounts::{follow, FollowOptions};
+    use crate::accounts::relationships::{follow, FollowOptions};
 
     let Some(target) = find_by_id(state, account_id).await? else {
         return Ok(());

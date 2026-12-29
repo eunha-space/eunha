@@ -379,8 +379,7 @@ async fn public_answer(
             let Some(status) = pages::readable_status(state, account.id, id).await? else {
                 return Ok(refused(state, StatusCode::NOT_FOUND, true).await);
             };
-            let entity =
-                crate::api::mastodon::statuses::serialize_status(state, &status, None).await?;
+            let entity = crate::entities::statuses::serialize_status(state, &status, None).await?;
             // `redirect_to_original`.
             if let Some(original) = &entity.reblog {
                 let target = original.url.clone().unwrap_or_else(|| original.uri.clone());
@@ -412,8 +411,7 @@ async fn public_answer(
             let Some(status) = status else {
                 return Ok(StatusCode::NOT_FOUND.into_response());
             };
-            let entity =
-                crate::api::mastodon::statuses::serialize_status(state, &status, None).await?;
+            let entity = crate::entities::statuses::serialize_status(state, &status, None).await?;
             Ok(with_cache(
                 Html(pages::embed_page(state, &entity)).into_response(),
                 "max-age=180, public",

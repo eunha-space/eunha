@@ -11,9 +11,10 @@
 //!
 //! Mastodon: app/helpers/theme_helper.rb
 
-use crate::api::eunha::instance::BackgroundOptions;
+use crate::settings::focal_point;
 use crate::settings::{hex_colour, Snapshot};
 use crate::state::AppState;
+use serde::Serialize;
 
 /// The fonts `font_family` names, each with its stack. All but `mono` are the
 /// reader's own. `mono` is JetBrains Mono, which eunha serves itself
@@ -469,5 +470,79 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n");
         assert!(parse_links(&many).is_err());
+    }
+}
+
+/// The `background_*` settings, read for the web client.
+#[derive(Debug, Serialize)]
+pub struct BackgroundOptions {
+    /// `cover`, `contain`, `tile`, `stretch` or `original`.
+    pub fit: String,
+    /// The point of the picture kept in view, in percent from its left and
+    /// top edges.
+    pub focal_point: [u8; 2],
+    /// A tile's width in CSS pixels; its own width when absent.
+    pub tile_width: Option<i64>,
+    /// `#rrggbb` behind the picture; the page's own colour when absent.
+    pub fill: Option<String>,
+    /// How far the picture is faded into the page's colour, in percent.
+    pub fade: i64,
+    /// The same in the dark theme.
+    pub dark_fade: i64,
+    /// Its blur, in CSS pixels.
+    pub blur: i64,
+    /// The picture for the dark theme, if one was uploaded.
+    pub dark: Option<String>,
+    /// The picture for a window taller than it is wide, if one was uploaded.
+    pub portrait: Option<String>,
+    /// `none`, or `drawer`: behind the navigation drawer on a phone, where
+    /// the reading column hides the page's own background.
+    pub phones: String,
+}
+
+impl BackgroundOptions {
+    pub(crate) fn read(
+        snapshot: &Snapshot,
+        dark: Option<String>,
+        portrait: Option<String>,
+    ) -> Self {
+        let pick = |key: &str, allowed: &[&str], fallback: &str| {
+            let value = snapshot.string(key);
+            if allowed.contains(&value.as_str()) {
+                value
+            } else {
+                fallback.to_owned()
+            }
+        };
+        let fade = snapshot
+            .integer("background_fade")
+            .unwrap_or(0)
+            .clamp(0, 90);
+        Self {
+            fit: pick(
+                "background_fit",
+                &["cover", "contain", "tile", "stretch", "original"],
+                "cover",
+            ),
+            focal_point: focal_point(&snapshot.string("background_focal_point"))
+                .map_or([50, 50], |(x, y)| [x, y]),
+            tile_width: snapshot
+                .integer("background_tile_width")
+                .map(|w| w.clamp(16, 4000)),
+            fill: Some(snapshot.string("background_fill"))
+                .map(|f| f.trim().to_owned())
+                .filter(|f| hex_colour(f)),
+            fade,
+            dark_fade: snapshot
+                .integer("background_dark_fade")
+                .map_or(fade, |f| f.clamp(0, 90)),
+            blur: snapshot
+                .integer("background_blur")
+                .unwrap_or(0)
+                .clamp(0, 20),
+            dark,
+            portrait,
+            phones: pick("background_phones", &["none", "drawer"], "drawer"),
+        }
     }
 }

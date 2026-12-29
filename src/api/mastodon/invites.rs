@@ -81,7 +81,7 @@ pub async fn list_invites(
 
     let functional = inviter_functional(&state, auth.account_id).await?;
     let now = chrono::Utc::now().naive_utc();
-    let role_bypass = super::admin::computed_permissions(&state, auth.account_id)
+    let role_bypass = crate::moderation::role::computed_permissions(&state, auth.account_id)
         .await?
         .1
         & super::admin::perm::INVITE_BYPASS_APPROVAL
@@ -145,15 +145,15 @@ const COMMENT_SIZE_LIMIT: usize = 420;
 /// A form, a JSON body or the query string, as Mastodon's params would be.
 #[derive(Debug, Deserialize, Default)]
 pub struct CreateInviteRequest {
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_i32")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_i32")]
     pub max_uses: Option<i32>,
     /// Seconds from now until expiry; None = never expires.
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_int")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
     pub expires_in: Option<i64>,
     /// Auto-follow the inviter when the new account is created.
-    #[serde(default, deserialize_with = "super::extractors::rails::bool")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::bool")]
     pub autofollow: bool,
-    #[serde(default, deserialize_with = "super::extractors::rails::opt_string")]
+    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
     pub comment: Option<String>,
 }
 
@@ -161,7 +161,7 @@ pub async fn create_invite(
     state: AppState,
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
     Extension(auth): Extension<AuthenticatedUser>,
-    super::extractors::Params(req): super::extractors::Params<CreateInviteRequest>,
+    crate::extractors::Params(req): crate::extractors::Params<CreateInviteRequest>,
 ) -> AppResult<Json<InviteResponse>> {
     auth.require_scope("write:accounts")?;
     require_invite_users(&state, auth.account_id).await?;

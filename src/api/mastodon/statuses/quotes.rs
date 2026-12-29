@@ -89,10 +89,11 @@ pub async fn get_status_quotes(
             .filter_map(|id| by_id.remove(id))
             .collect()
     } else {
-        super::context::permitted_statuses(&state, &status_ids, Some(viewer_id)).await?
+        crate::statuses::visibility::permitted_statuses(&state, &status_ids, Some(viewer_id))
+            .await?
     };
 
-    use crate::api::mastodon::timelines::build_status_list_with_filters;
+    use crate::entities::status_lists::build_status_list_with_filters;
     let result = build_status_list_with_filters(&state, quotes, Some(viewer_id)).await?;
 
     // `next_path` when the page came back full, `prev_path` unless nothing
