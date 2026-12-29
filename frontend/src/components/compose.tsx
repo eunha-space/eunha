@@ -181,7 +181,6 @@ export function Compose({
   onTypeChange,
   onDraftChange,
   onDraftInfo,
-  onMove,
   framed = true,
 }: {
   token: string
@@ -213,9 +212,6 @@ export function Compose({
   // What the draft holds that a quote cannot join, as Mastodon's
   // `quoteComposeByStatus` asks before adding one.
   onDraftInfo?: (info: DraftInfo) => void
-  // Asks for another account to go on with what is written, from the picture
-  // of the one it is by.
-  onMove?: (text: string) => void
   framed?: boolean
 }) {
   const [opened] = useState(() => (saved ? fromSaved(saved) : null))
@@ -396,11 +392,6 @@ export function Compose({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quoteOf?.id])
 
-  // Whether another account can go on with it, for its text is all there is to
-  // it: files are the account's that sent them up, and a draft written for
-  // fewer people is not to go to more.
-  const textOnly = !isMessage && !replyTo && !quoteOf && !saved && !warningOpen && !poll && !scheduledAt && !busy &&
-    !uploading && attachments.length === 0 && visibility === (defaultVisibility ?? 'public')
   useEffect(() => {
     onDraftInfo?.({ direct: visibility === 'direct', poll: !!poll })
   }, [onDraftInfo, visibility, poll])
@@ -792,7 +783,7 @@ export function Compose({
           />
         )}
         <div className="flex items-start gap-2">
-          <PostingAs onChange={onMove && textOnly ? () => onMove(text) : undefined} />
+          <PostingAs />
           <div className="relative flex min-w-0 flex-1 flex-col">
             <Textarea
               ref={textareaRef}

@@ -61,7 +61,7 @@ window.eunhaHost = {
   ],
   onSwitchAccount: (id) => {},
   onAddAccount: () => {},
-  onChooseAccount: (post) => {},
+  onChooseAccount: () => {},
 };
 ~~~~
 
@@ -80,15 +80,8 @@ the drawer is on its way out, and `onAddAccount` for **Add account**, which is
 there only with it. The picture that opens the drawer has a dot while any of
 them has something unread.
 
-`onChooseAccount` asks the app for its own list of accounts. It is called with
-nothing when that picture is held. In the composer, pressing the picture of the
-account the post is by calls it with `{ text }`, what is written so far. If
-another account is chosen for it, the app dispatches `eunha:compose-moved` on
-this page, which drops the draft and closes the composer, and `eunha:compose`
-with that text and `written: true` on the other's
-([*Starting a post*](#starting-a-post)). A post with more to it than text, such
-as a picture, a poll or a content warning, and a reply or a quote, stay with
-their account: the picture there only says whose it is.
+`onChooseAccount` asks the app for its own list of accounts, when that picture
+is held.
 
 
 Navigation
@@ -187,14 +180,9 @@ an iPhone raises its keyboard for it: the web view should have the app's focus
 first (`becomeFirstResponder`), and the page know it (`document.hasFocus()`). On
 Android the app shows the keyboard itself.
 
-With `written: true` beside `text`, the text is what the member wrote as another
-account ([*Accounts*](#accounts)): closing the composer asks before throwing it
-away. A post this account was writing makes way for it, and is there again the
-next time one is started.
-
-A drawer or a picture open over the page closes first. Otherwise, a post already
-being written is kept, and the event changes nothing in it. Signed out, the
-event is left alone.
+A drawer or a picture open over the page closes first. A post already being
+written is kept, and the event changes nothing in it. Signed out, the event is
+left alone.
 
 
 What the page tells the app

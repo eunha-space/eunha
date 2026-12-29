@@ -1055,7 +1055,6 @@
   "eunha.compose.add_media": "Add media",
   "eunha.compose.blur_media": "Blur media",
   "eunha.compose.cancel": "cancel",
-  "eunha.compose.change_account": "Posting as {handle}. Choose another account",
   "eunha.compose.could_not_post": "Could not post.",
   "eunha.compose.could_not_schedule": "Could not schedule the post.",
   "eunha.compose.could_not_send": "Could not send the message.",

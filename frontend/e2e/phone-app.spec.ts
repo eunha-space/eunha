@@ -433,7 +433,7 @@ test.describe('an app with several accounts', () => {
         ],
         onSwitchAccount: (id) => asked.push(['switch', id]),
         onAddAccount: () => asked.push(['add']),
-        onChooseAccount: (post) => asked.push(['choose', post?.text ?? null]),
+        onChooseAccount: () => asked.push(['choose']),
       }
     })
     await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [post('10', 'at home')] }))
@@ -481,44 +481,8 @@ test.describe('an app with several accounts', () => {
     const touch = await page.context().newCDPSession(page)
     const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
-    await expect.poll(() => asked(page)).toEqual([['choose', null]])
+    await expect.poll(() => asked(page)).toEqual([['choose']])
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await expect(page.getByRole('dialog')).toHaveCount(0)
-  })
-
-  test('a post being written goes to another account, and none of it stays', async ({ page }) => {
-    await tell(page, 'eunha:compose')
-    const box = page.locator('.compose-panel textarea').first()
-    await box.fill('my own words')
-    await page.getByRole('button', { name: /^Posting as @alice.*Choose another account$/ }).click()
-    expect(await asked(page)).toEqual([['choose', 'my own words']])
-    await tell(page, 'eunha:compose-moved')
-    await expect(page.locator('.compose-panel')).toHaveCount(0)
-    await tell(page, 'eunha:compose')
-    await expect(box).toHaveValue('')
-  })
-
-  test('a post with more than text stays with its account', async ({ page }) => {
-    await tell(page, 'eunha:compose')
-    const picture = page.getByTestId('posting-as')
-    const choose = page.getByRole('button', { name: /Choose another account$/ })
-    await expect(choose).toBeVisible()
-    await page.locator('.compose-panel').getByRole('button', { name: /poll/i }).click()
-    await expect(choose).toHaveCount(0)
-    await expect(picture).toBeVisible()
-  })
-
-  test('a post written as another account is asked about before it is lost, and leaves this one’s draft', async ({ page }) => {
-    await tell(page, 'eunha:compose')
-    const box = page.locator('.compose-panel textarea').first()
-    await box.fill('a draft of alice’s')
-    await tell(page, 'eunha:compose', { text: 'from the garden', written: true })
-    await expect(box).toHaveValue('from the garden')
-    await page.locator('.compose-panel').getByRole('button', { name: 'Close' }).click()
-    const confirm = page.getByRole('alertdialog')
-    await confirm.getByRole('button', { name: 'Discard' }).click()
-    await expect(page.locator('.compose-panel')).toHaveCount(0)
-    await tell(page, 'eunha:compose')
-    await expect(box).toHaveValue('a draft of alice’s')
   })
 })

@@ -8,9 +8,7 @@
 //  -  the window event `eunha:compose`, to start a post (compose-modal.tsx);
 //  -  the window event `eunha:sidebar`, as the app's sidebar opens or closes;
 //  -  the window event `eunha:accounts`, as its other accounts change
-//     (host-accounts.ts);
-//  -  the window event `eunha:compose-moved`, once the post being written is
-//     another account's (compose-modal.tsx).
+//     (host-accounts.ts).
 //
 // And `eunhaHost.onState` is what the web client tells the app
 // (host-state.tsx), and `eunhaHost.onHaptic` asks it for a tap under the
@@ -50,9 +48,8 @@ declare global {
       /** One of them was chosen, by its `id`. */
       onSwitchAccount?: (id: string) => void
       onAddAccount?: () => void
-      /** The app is to show its own list of accounts: to switch to one, or,
-          with `text`, for one to write the post that says that. */
-      onChooseAccount?: (post?: { text: string }) => void
+      /** The app is to show its own list of accounts. */
+      onChooseAccount?: () => void
       drawsNavigation?: boolean
       drawsSidebar?: boolean
       sidebarOpen?: boolean

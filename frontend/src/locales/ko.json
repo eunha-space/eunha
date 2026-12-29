@@ -1811,6 +1811,5 @@
   "eunha.profile.handle_domain": "{domain} 부분은 이 계정의 프로필과 게시물이 있는 사이트입니다.",
   "collections.content_warning": "내용 경고",
   "eunha.account_menu.switch_to": "{name} 계정으로 전환",
-  "eunha.account_menu.switch_to_unread": "{name} 계정으로 전환, 읽지 않은 알림 {count}개",
-  "eunha.compose.change_account": "{handle} 계정으로 씁니다. 다른 계정 고르기"
+  "eunha.account_menu.switch_to_unread": "{name} 계정으로 전환, 읽지 않은 알림 {count}개"
 }
