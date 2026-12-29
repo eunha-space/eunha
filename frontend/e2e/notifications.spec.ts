@@ -322,7 +322,11 @@ test('a post’s media in notifications is one thumbnail that opens the viewer',
     await expect(card.getByText('Three pictures')).toBeVisible()
     await expect(card.getByRole('button', { name: /View image/ })).toHaveCount(1)
     await expect(card.getByText('+2')).toBeVisible()
+    // The post is only named: its buttons are on its own page.
+    await expect(card.getByRole('button', { name: /^(Reply|Like|Bookmark|More|Repost.*)$/ })).toHaveCount(0)
   }
+  // One that says something can be answered where it is.
+  await expect(cards.nth(2).getByRole('button', { name: 'Reply' })).toBeVisible()
   await expect(cards.nth(3).getByTestId('quoted-post').getByTestId('media-thumbnail')).toBeVisible()
 
   // Sensitive media is not loaded until it is asked for.
@@ -339,4 +343,14 @@ test('a post’s media in notifications is one thumbnail that opens the viewer',
   await expect(viewer.getByRole('img', { name: 'Picture a' })).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await expect(viewer.getByRole('img', { name: 'Picture b' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+
+  // The row of one person opens the post; in a group's, its text does.
+  // `force`, as the link over the row is what takes the press.
+  await cards.nth(1).getByText('Three pictures').click({ force: true })
+  await expect(page).toHaveURL(/\/@bob\/9$/)
+  await page.goBack()
+  await cards.nth(0).getByRole('link', { name: 'Three pictures' }).click()
+  await expect(page).toHaveURL(/\/@bob\/9$/)
 })

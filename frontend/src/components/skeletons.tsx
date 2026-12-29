@@ -107,17 +107,18 @@ export function AccountListSkeleton({ count = 4 }: { count?: number }) {
   )
 }
 
-/** A notification: a line naming what happened, then what it was about. */
+/** A notification: a face, what they did, then what it was done to. */
 export function NotificationSkeleton() {
   return (
-    <div className="space-y-2 px-3 py-3 sm:px-4">
-      <div className="flex items-center gap-2">
-        <Skeleton className="size-4 shrink-0 rounded-full" />
-        <Skeleton className="size-8 shrink-0 rounded-full" />
-        <Skeleton className="h-4 w-40" />
+    <div className="flex items-start gap-3 px-3 py-3 sm:px-4">
+      <div className="flex h-8 w-10 shrink-0 items-center justify-end">
+        <Skeleton className="size-6 rounded-full" />
       </div>
-      <Skeleton className="h-4 w-full" />
-      <Skeleton className="h-4 w-2/3" />
+      <div className="min-w-0 flex-1 space-y-2">
+        <Skeleton className="size-8 rounded-full" />
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-4 w-2/3" />
+      </div>
     </div>
   )
 }

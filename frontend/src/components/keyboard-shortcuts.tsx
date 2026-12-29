@@ -145,7 +145,7 @@ export function KeyboardShortcuts() {
             // that button's or link's.
             const post = selected()
             if (!post || document.activeElement !== post) return false
-            shortcutsOf(post)?.open()
+            shortcutsOf(post)?.open?.()
             return true
           }
         }
@@ -166,7 +166,7 @@ export function KeyboardShortcuts() {
         const action = POST_KEYS[key]
         const post = selected()
         if (!action || !post) return false
-        shortcutsOf(post)?.[action]()
+        shortcutsOf(post)?.[action]?.()
         return true
       })()
       if (handled) event.preventDefault()

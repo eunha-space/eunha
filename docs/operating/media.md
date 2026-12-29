@@ -113,10 +113,13 @@ original rather than the small style stretched. Mastodon gives the box's
 width; Eunha gives the width the image is drawn at once cropped to fill
 the box, which is wider for a wide image in a square or tall box.
 
-In notifications a post's media is one small square at the right edge of its
-text, and so is that of a post it quotes: the first picture, with how many more
-there are. Pressing it opens the viewer, which also plays a video. Audio keeps
-its player, and a file of an unknown kind its link.
+A notification of something done to a post, as a like or a repost is, shows who
+did it, the start of the post's text and its media, without the post's buttons;
+a mention, a quote or a new post is drawn whole. In both, the media is one small
+square at the right edge, and so is that of a post it quotes: the first picture,
+with how many more there are. Pressing it opens the viewer, which also plays a
+video. In a post drawn whole, audio keeps its player, and a file of an unknown
+kind its link.
 
 A post that streams into the top of a timeline is put there once its avatar,
 custom emoji and media have loaded, or after three seconds without them, so

@@ -5,7 +5,6 @@ import { AccountLink } from '@/components/account-hover-card.tsx'
 import {
   AtSign,
   Bell,
-  ChevronRight,
   Flag,
   Gavel,
   Heart,
@@ -33,6 +32,14 @@ import { isIos } from '@/lib/install.ts'
 import { PeekContext } from '@/lib/resume.ts'
 import { PushPrompt } from '@/components/push-prompt.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
+import { hasThumbnail, MediaAttachments } from '@/components/media-attachments.tsx'
+import { RelativeTime } from '@/components/relative-time.tsx'
+import { useOpenPage } from '@/hooks/use-open-page.ts'
+import { plainText, stripQuoteFallback, truncateHtml } from '@/lib/content.ts'
+import { useIsDeleted } from '@/lib/deleted-posts.ts'
+import { koreanBreaks } from '@/lib/korean.ts'
+import { useOpenedWarning } from '@/lib/opened-warnings.ts'
+import { usePostShortcuts } from '@/lib/post-shortcuts.ts'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { FollowRequestActions } from '@/components/follow-request-actions.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
@@ -41,10 +48,10 @@ import { Button } from '@/components/ui/button.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { groupNotifications, type NotificationGroup } from '@/lib/notification-groups.ts'
-import { openedNotifications } from '@/lib/known.ts'
+import { knowPost, openedNotifications } from '@/lib/known.ts'
 import { cn } from '@/lib/utils.ts'
 import { useTurnedOn } from '@/lib/motion.ts'
-import { DisplayName } from '@/components/emoji.tsx'
+import { DisplayName, EmojiText } from '@/components/emoji.tsx'
 import { Handle } from '@/components/handle.tsx'
 import { NotificationsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -163,7 +170,7 @@ function Sentence({ type, kind, accounts }: { type: string; kind?: PostKind; acc
   }
 }
 
-// The faces of a group, newest first, as many as fit a line.
+// The faces of a notification, newest first, as many as fit a line.
 const FACES = 8
 
 function Faces({ accounts }: { accounts: mastodon.v1.Account[] }) {
@@ -171,7 +178,7 @@ function Faces({ accounts }: { accounts: mastodon.v1.Account[] }) {
     <div className="flex flex-wrap gap-1">
       {accounts.slice(0, FACES).map((account) => (
         <AccountLink key={account.id} account={account} className="relative z-1 rounded-full">
-          <Avatar size="sm">
+          <Avatar>
             <AvatarImage src={account.avatarStatic} alt="" />
             <AvatarFallback>
               {(account.displayName || account.username).slice(0, 1).toUpperCase()}
@@ -184,45 +191,170 @@ function Faces({ accounts }: { accounts: mastodon.v1.Account[] }) {
 }
 
 /**
- * The line over a notification: its icon, and who did what. A group shows
- * its people's faces over the words, as X does. `indented` puts the icon
- * over the avatar of the post below and the words over its text.
- *
- * All of a group's line but the people in it opens the page that lists them
- * all (`NotificationGroup`).
+ * The line over a post that is itself the news, as a mention is: its icon over
+ * the avatar of the post below, and who did what over its text.
  */
-function Header({ group, indented }: { group: NotificationGroup; indented?: boolean }) {
-  const { notification, accounts } = group
-  const { type } = notification
+function Header({ notification }: { notification: mastodon.v1.Notification }) {
+  const { type, account } = notification
   const kind = postKind(notification)
-  const grouped = accounts.length > 1
   return (
-    <div
+    <div className="text-muted-foreground flex items-start gap-3 px-3 pt-3 text-sm pointer-coarse:select-none sm:px-4">
+      <span className="flex h-5 w-10 shrink-0 items-center justify-end">{iconFor(type, kind)}</span>
+      <p className="min-w-0 flex-1">
+        <Sentence type={type} kind={kind} accounts={[account]} />
+      </p>
+    </div>
+  )
+}
+
+// The icon of a row, larger than a header's and in the colour of what was done.
+function RowIcon({ type }: { type: string }) {
+  return (
+    <span
       className={cn(
-        'text-muted-foreground flex items-start text-sm pointer-coarse:select-none',
-        indented ? 'relative gap-3 px-3 pt-3 sm:px-4' : 'gap-1.5',
+        'text-muted-foreground flex h-8 w-10 shrink-0 items-center justify-end [&_svg]:size-6',
+        type === 'favourite' && 'text-red-500 [&_svg]:fill-current',
+        type === 'reblog' && 'text-primary',
       )}
     >
-      <span className={cn('flex shrink-0 items-center justify-end', grouped ? 'h-6' : 'h-5', indented && 'w-10')}>
-        {iconFor(type, kind)}
-      </span>
+      {iconFor(type)}
+    </span>
+  )
+}
+
+/**
+ * A notification in a few lines, as X draws one: the faces of whoever did it,
+ * what they did and when, and `children` under that, with `aside` at the right
+ * edge.
+ *
+ * All of a group's row but the people and links in it opens the page that
+ * lists everyone (`NotificationGroup`); that of one person opens `to`.
+ */
+function Row({ group, to, aside, children }: {
+  group: NotificationGroup
+  to?: string
+  aside?: ReactNode
+  children?: ReactNode
+}) {
+  const { notification, accounts } = group
+  const grouped = accounts.length > 1
+  const time = <RelativeTime value={notification.createdAt} />
+  return (
+    <div className="relative flex items-start gap-3 px-3 py-3 sm:px-4">
+      <RowIcon type={notification.type} />
       <div className="min-w-0 flex-1 space-y-1.5">
-        {grouped && <Faces accounts={accounts} />}
-        <p>
-          <Sentence type={type} kind={kind} accounts={accounts} />
-        </p>
+        <Faces accounts={accounts} />
+        <div className="space-y-0.5">
+          <p className="post-text wrap-anywhere pointer-coarse:select-none">
+            <Sentence type={notification.type} accounts={accounts} />
+            <span className="text-muted-foreground whitespace-nowrap">
+              {' · '}
+              {to ? (
+                <Link
+                  to={to}
+                  className={cn(
+                    'text-muted-foreground no-underline outline-none hover:underline focus-visible:underline',
+                    grouped ? 'relative z-1' : STRETCHED,
+                  )}
+                >
+                  {time}
+                </Link>
+              ) : time}
+            </span>
+          </p>
+          {children}
+        </div>
       </div>
+      {aside && <div className="relative z-1 shrink-0">{aside}</div>}
       {grouped && (
         <Link
           to={`/notifications/groups/${notification.id}`}
           // The page starts from it.
           onClick={() => openedNotifications.set(notification.id, notification)}
           aria-label={t({ id: 'eunha.notifications.see_everyone', defaultMessage: 'See everyone' })}
-          className="hover:text-foreground after:ring-ring flex h-6 shrink-0 items-center outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset"
-        >
-          <ChevronRight className="size-4" />
-        </Link>
+          className="focus-visible:ring-ring absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        />
       )}
+    </div>
+  )
+}
+
+// A link pressed anywhere in the row that holds it.
+const STRETCHED =
+  'after:ring-ring after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset'
+
+// Past this much of a post, a row has no room for more.
+const ROW_TEXT = 500
+
+/**
+ * What was done to a post, which is the news rather than the post: only the
+ * start of its text and a thumbnail of its media, and none of its buttons.
+ */
+function PostRow({ group, status }: { group: NotificationGroup; status: mastodon.v1.Status }) {
+  const openPage = useOpenPage()
+  const { openCompose } = useComposeModal()
+  const deleted = useIsDeleted(status.id)
+  const [expanded] = useOpenedWarning(status)
+  const root = useRef<HTMLDivElement | null>(null)
+  const path = `/@${status.account.acct}/${status.id}`
+  const shortcuts = usePostShortcuts({
+    open: () => openPage(path),
+    reply: () => openCompose({ replyTo: status }),
+    media: () => root.current?.querySelector<HTMLElement>('[data-media-open]')?.click(),
+  })
+  const setRoot = useCallback((el: HTMLDivElement | null) => {
+    root.current = el
+    return shortcuts(el)
+  }, [shortcuts])
+  // Its page starts from it.
+  useEffect(() => knowPost(status), [status])
+  const words = useMemo(() => {
+    const html = truncateHtml(status.content, ROW_TEXT).html
+    return plainText(status.quote ? stripQuoteFallback(html) : html)
+  }, [status])
+
+  const filters = (status.filtered ?? [])
+    .map((r) => r.filter)
+    .filter((f) => f.context.includes('notifications'))
+  if (deleted || filters.some((f) => f.filterAction === 'hide')) return null
+  const warnedBy = filters.filter((f) => f.filterAction === 'warn').map((f) => f.title)
+  const blurredBy = filters.filter((f) => f.filterAction === 'blur').map((f) => f.title)
+
+  // A content warning stands for the post it folds.
+  const text = warnedBy.length > 0
+    ? t({ id: 'eunha.status_card.filtered', defaultMessage: 'Filtered: {filters}' }, { filters: warnedBy.join(', ') })
+    : expanded ? words : status.spoilerText
+  const pictured = !warnedBy.length && expanded && hasThumbnail(status.mediaAttachments)
+  const body = <EmojiText text={text} emojis={status.emojis} />
+  const textClass = cn('text-muted-foreground post-text line-clamp-3', koreanBreaks(text))
+
+  return (
+    <div
+      ref={setRoot}
+      data-post=""
+      tabIndex={-1}
+      className="focus-visible:ring-ring scroll-mt-16 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+    >
+      <Row
+        group={group}
+        to={path}
+        aside={pictured && (
+          <MediaAttachments
+            thumbnail
+            attachments={status.mediaAttachments}
+            sensitive={status.sensitive}
+            filteredBy={blurredBy}
+            post={{ status, expanded: true }}
+          />
+        )}
+      >
+        {text && (group.accounts.length > 1 ? (
+          // The rest of a group's row goes to the people in it.
+          <Link to={path} className={cn(textClass, 'relative z-1 no-underline')}>{body}</Link>
+        ) : (
+          <p className={textClass}>{body}</p>
+        ))}
+      </Row>
     </div>
   )
 }
@@ -282,6 +414,11 @@ const CATEGORY_LABELS: Record<string, string> = {
   get other() { return t({ id: 'report.categories.other', defaultMessage: 'Other' }) },
 }
 
+// Notifications of something said, to the reader or by someone they follow:
+// the post is drawn whole, to be read and answered here. Any other is about
+// something done to a post the reader knows (`PostRow`).
+const POST_IS_NEWS = new Set<string>(['mention', 'quote', 'status'])
+
 function NotificationItem({
   group,
   token,
@@ -319,11 +456,14 @@ function NotificationItem({
   }
 
   if (n.status) {
+    if (!POST_IS_NEWS.has(n.type)) {
+      return <PostRow group={group} status={n.status.reblog ?? n.status} />
+    }
     return (
       <div>
         {/* The icon sits over the post's avatar and the words over its
             text, as the post below is indented past its avatar. */}
-        <Header group={group} indented />
+        <Header notification={n} />
         <StatusCard
           status={n.status.reblog ?? n.status}
           token={token}
@@ -336,13 +476,11 @@ function NotificationItem({
     )
   }
   return (
-    <Card className="relative rounded-none border-0 py-3 shadow-none ring-0">
-      <CardContent className="space-y-2 px-3 sm:px-4">
-        <Header group={group} />
+    <Row group={group}>
         {n.type === 'admin.report' && (
           <Link
             to={`/admin/reports/${n.report.id}`}
-            className="hover:bg-muted/40 block space-y-0.5 rounded-lg border p-2 text-sm no-underline"
+            className="hover:bg-muted/40 relative z-1 mt-1.5 block space-y-0.5 rounded-lg border p-2 text-sm no-underline"
           >
             <span className="block">
               <FormattedMessage
@@ -362,14 +500,15 @@ function NotificationItem({
           </Link>
         )}
         {n.type === 'follow_request' && (
-          <FollowRequestActions
-            account={n.account}
-            token={token}
-            onResolved={() => onResolve(n.id)}
-          />
+          <div className="pt-1.5">
+            <FollowRequestActions
+              account={n.account}
+              token={token}
+              onResolved={() => onResolve(n.id)}
+            />
+          </div>
         )}
-      </CardContent>
-    </Card>
+    </Row>
   )
 }
 
