@@ -17,7 +17,7 @@ use crate::state::AppState;
 /// followers it is passed on to can tell who wrote it, and the status is
 /// public or unlisted.
 pub async fn forwardable(state: &AppState, activity: &Value, status_id: i64) -> bool {
-    if crate::api::ap::inbox::signed_as_sent(activity).is_none() {
+    if crate::federation::inbox::signed_as_sent(activity).is_none() {
         return false;
     }
     sqlx::query_scalar!("SELECT visibility FROM statuses WHERE id = $1", status_id)
@@ -47,7 +47,7 @@ async fn try_forward(
     activity: &Value,
     status_id: i64,
 ) -> anyhow::Result<()> {
-    let Some(activity) = crate::api::ap::inbox::signed_as_sent(activity) else {
+    let Some(activity) = crate::federation::inbox::signed_as_sent(activity) else {
         return Ok(());
     };
     // `shared_by_account_ids`: local boosters, then local quoters.

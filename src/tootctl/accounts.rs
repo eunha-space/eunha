@@ -385,7 +385,7 @@ async fn rotate_keys_for_account(
         .context("the account is gone")?;
     let domain = &state.instance.web_domain();
     let actor_url = crate::federation::tag::account_uri_of(domain, &account);
-    let actor = crate::api::ap::objects::actor_json(state, domain, &account)
+    let actor = crate::federation::objects::actor_json(state, domain, &account)
         .await
         .map_err(|e| anyhow::anyhow!("building the actor: {e:?}"))?;
     let update_id = format!(

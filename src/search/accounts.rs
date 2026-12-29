@@ -142,7 +142,8 @@ async fn resolve(
     else {
         return Ok(None);
     };
-    let Ok(id) = crate::api::ap::inbox::resolve_or_fetch_remote_account(state, &uri).await else {
+    let Ok(id) = crate::federation::inbox::resolve_or_fetch_remote_account(state, &uri).await
+    else {
         return Ok(None);
     };
     Ok(

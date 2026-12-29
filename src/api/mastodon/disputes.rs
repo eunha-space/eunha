@@ -19,7 +19,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::extractors::Params;
-use super::types::{Account as ApiAccount, Status};
+use crate::entities::types::{Account as ApiAccount, Status};
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
@@ -66,7 +66,7 @@ pub(crate) async fn appeal_entity(
     a: AppealRow,
     staff: bool,
 ) -> AppResult<AppealEntity> {
-    use super::convert::mastodon_date;
+    use crate::entities::convert::mastodon_date;
     let handler = if a.approved_at.is_some() {
         a.approved_by_account_id
     } else if a.rejected_at.is_some() {
@@ -160,7 +160,7 @@ pub(crate) async fn strike_entity(
 }
 
 async fn build(state: &AppState, row: StrikeRow, viewer: i64, role: &Role) -> AppResult<Strike> {
-    use super::convert::mastodon_date;
+    use crate::entities::convert::mastodon_date;
     let staff = role.can(&[flag::MANAGE_APPEALS]);
     let appeal = match sqlx::query_as!(
         AppealRow,

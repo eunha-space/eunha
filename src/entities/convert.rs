@@ -6,8 +6,8 @@
 //! Mastodon: app/serializers/rest/media_attachment_serializer.rb
 //! Mastodon: app/serializers/rest/custom_emoji_serializer.rb
 
-use super::types;
 use crate::db::models;
+use crate::entities::types;
 /// Conversions from DB models → Mastodon API types.
 /// What an instance's URLs are built from: its domain, and where its media is
 /// served. Every [`AppState`](crate::state::AppState) carries its own.
@@ -249,7 +249,7 @@ fn legacy_small(m: &models::MediaAttachment) -> Option<&str> {
 /// image libvips converts, the original's own format for any other image,
 /// and none for audio.
 pub fn small_style_name(file_name: &str, content_type: Option<&str>) -> Option<String> {
-    use super::media::{IMAGE_MIME_TYPES, VIDEO_MIME_TYPES};
+    use crate::api::mastodon::media::{IMAGE_MIME_TYPES, VIDEO_MIME_TYPES};
     let stem = file_name
         .rsplit_once('.')
         .map_or(file_name, |(stem, _)| stem);
@@ -374,7 +374,7 @@ pub fn custom_emoji_entity(
 }
 
 /// Whether `text` has a shortcode [`emojis_from_texts`] would look up.
-pub(super) fn has_shortcode(text: &str) -> bool {
+pub(crate) fn has_shortcode(text: &str) -> bool {
     !scan_emoji_shortcodes(text).is_empty()
 }
 
@@ -467,7 +467,7 @@ fn status_url_from_uri(uri: &str) -> Option<String> {
 /// bio is stored as plain text and goes through `TextFormatter`, a remote one
 /// arrived as HTML and is sanitized with `MASTODON_STRICT`. Mentions in a
 /// local bio are left unlinked here, where there is no database to look them
-/// up in; [`super::formatting::link_profile_mentions`] links them.
+/// up in; [`crate::entities::formatting::link_profile_mentions`] links them.
 fn render_account_note(urls: &InstanceUrls, a: &models::Account) -> String {
     crate::formatter::html_aware(&a.note, a.domain.is_none(), &urls.formatter_options())
 }
@@ -688,7 +688,7 @@ pub fn account_from_db_for_viewer(
             vec![]
         } else {
             // `account_field_value_format`.
-            super::formatting::field_values(
+            crate::entities::formatting::field_values(
                 urls,
                 fields_from_db(
                     a.fields.as_ref().unwrap_or(&serde_json::json!([])),
@@ -769,12 +769,14 @@ fn served_media_type(m: &models::MediaAttachment) -> &'static str {
         .remote_url
         .as_deref()
         .filter(|_| m.file_file_name.as_deref().is_none_or(str::is_empty));
-    if m.r#type == Some(super::media::TYPE_GIFV)
+    if m.r#type == Some(crate::api::mastodon::media::TYPE_GIFV)
         && remote_url.is_some_and(|url| is_gif(m.file_content_type.as_deref(), url))
     {
-        return super::media::media_type_str(Some(super::media::TYPE_IMAGE));
+        return crate::api::mastodon::media::media_type_str(Some(
+            crate::api::mastodon::media::TYPE_IMAGE,
+        ));
     }
-    super::media::media_type_str(m.r#type)
+    crate::api::mastodon::media::media_type_str(m.r#type)
 }
 
 /// Whether a remote file is a GIF: by the content type its server gave, or by
@@ -887,7 +889,7 @@ pub fn media_from_db(urls: &InstanceUrls, m: &models::MediaAttachment) -> types:
     // gives `meta` as it is stored. eunha shows other remote attachments from
     // their own servers, keeping no copies (a recorded divergence); one of
     // these it must not, and the proxy has nothing to give for it.
-    let unfetched = m.r#type == Some(super::media::TYPE_UNKNOWN)
+    let unfetched = m.r#type == Some(crate::api::mastodon::media::TYPE_UNKNOWN)
         && m.file_file_name.as_deref().is_none_or(str::is_empty)
         && m.remote_url.as_deref().is_some_and(|u| !u.is_empty());
     let proxy = |style: &str| format!("https://{}/media_proxy/{}/{style}", urls.web_domain, m.id);
@@ -1014,7 +1016,7 @@ pub fn status_from_db_with_app(
     mentions: &[types::StatusMention],
     reblog_mentions: &[types::StatusMention],
 ) -> types::Status {
-    let content = super::formatting::status_content(urls, &s.text, account, mentions);
+    let content = crate::entities::formatting::status_content(urls, &s.text, account, mentions);
     let reblog_status = reblog.map(|(rs, ra, rm)| {
         Box::new(status_from_db(
             urls,
@@ -1172,7 +1174,7 @@ pub struct StatusViewerContext {
 
 #[cfg(test)]
 mod tests {
-    use super::{ensure_media_dims, is_gif, scan_emoji_shortcodes};
+    use crate::entities::convert::{ensure_media_dims, is_gif, scan_emoji_shortcodes};
     use serde_json::json;
 
     #[test]

@@ -11,13 +11,13 @@ use serde_json::Value;
 use crate::federation::json_ld_helper::value_or_id;
 use crate::{db::lookup, error::AppResult, state::AppState};
 
-use super::{delete_arrived_first, resolve_or_fetch_remote_account};
+use crate::federation::inbox::{delete_arrived_first, resolve_or_fetch_remote_account};
 
 /// `ActivityPub::Activity::Block#perform`: the sender blocks a local
 /// account, which ends the follows between them as `UnfollowService` ends
 /// them, telling the sender, and withdraws the local account's request to
 /// follow it.
-pub(super) async fn handle_block(state: &AppState, activity: &Value) -> AppResult<()> {
+pub(crate) async fn handle_block(state: &AppState, activity: &Value) -> AppResult<()> {
     let actor_uri = activity.get("actor").and_then(|a| a.as_str()).unwrap_or("");
     let activity_uri = activity
         .get("id")
@@ -117,7 +117,7 @@ const FLAG_COMMENT_SIZE_LIMIT: usize = 5000;
 
 /// `ActivityPub::Activity::Flag#perform`: a remote server reporting accounts
 /// here, or remote accounts that replied to accounts here.
-pub(super) async fn handle_flag(state: &AppState, activity: &Value) -> AppResult<()> {
+pub(crate) async fn handle_flag(state: &AppState, activity: &Value) -> AppResult<()> {
     let actor_uri = activity.get("actor").and_then(|a| a.as_str()).unwrap_or("");
     let reporter_id = match resolve_or_fetch_remote_account(state, actor_uri).await {
         Ok(id) => id,
@@ -248,7 +248,7 @@ fn move_in_progress_key(state: &AppState, account_id: i64) -> String {
 /// fresh, is available and names the sender in `alsoKnownAs`; then the
 /// sender redirects there and its local followers, notes, blocks and mutes
 /// follow it (`MoveWorker`). One Move per account per week is processed.
-pub(super) async fn handle_move(state: &AppState, activity: &Value) -> AppResult<()> {
+pub(crate) async fn handle_move(state: &AppState, activity: &Value) -> AppResult<()> {
     let actor_uri = activity.get("actor").and_then(|a| a.as_str()).unwrap_or("");
     if actor_uri.is_empty() {
         return Ok(());
@@ -298,7 +298,8 @@ async fn process_move(
     };
     // `ActivityPub::FetchRemoteAccountService`, which returns nil when the
     // target cannot be fetched.
-    let Ok(target_id) = super::fetch_remote_account(state, target_uri).await else {
+    let Ok(target_id) = crate::federation::inbox::fetch_remote_account(state, target_uri).await
+    else {
         return Ok(false);
     };
     let Some(target) = lookup::account(&state.db, target_id).await? else {

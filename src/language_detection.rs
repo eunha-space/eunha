@@ -92,7 +92,7 @@ fn tell(html: &str, tag: Option<&str>) -> Option<&'static str> {
 
 /// The language a profile is in: its bio, or its fields when the bio has no
 /// words. None when that is hard to tell.
-pub fn of_profile(account: &crate::api::mastodon::types::Account) -> Option<&'static str> {
+pub fn of_profile(account: &crate::entities::types::Account) -> Option<&'static str> {
     if has_prose(&account.note) {
         return differing_from_tag(&account.note, None);
     }

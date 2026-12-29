@@ -32,11 +32,11 @@ use crate::{
     api::mastodon::{
         conversations::{push_to_streaming, render_conversations, ConvRow},
         extractors::{FlexId, FlexIds, Params, RubyInt},
-        feature_approval::hydrate_statuses,
         link_headers, link_headers_continuing,
         statuses::permitted_statuses,
         timelines::build_status_list_with_filters,
     },
+    entities::feature_approval::hydrate_statuses,
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     state::AppState,

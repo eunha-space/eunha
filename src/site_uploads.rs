@@ -133,7 +133,7 @@ impl SiteUpload {
             file_size: self.file_file_size,
             blurhash: self.blurhash.clone(),
             meta: self.meta.clone(),
-            updated_at: crate::api::mastodon::convert::mastodon_date(self.updated_at),
+            updated_at: crate::entities::convert::mastodon_date(self.updated_at),
         }
     }
 }

@@ -3,7 +3,7 @@
 //!
 //! Mastodon: app/models/rule.rb, app/serializers/rest/rule_serializer.rb
 
-use crate::api::mastodon::types::Rule;
+use crate::entities::types::Rule;
 use crate::error::AppResult;
 use crate::state::AppState;
 

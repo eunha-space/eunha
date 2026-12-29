@@ -29,11 +29,9 @@ use serde_json::{json, Value};
 
 use super::{escape_html_attribute, escape_html_text, json_escape};
 use crate::{
-    api::mastodon::{
-        accounts::{account_to_api, batch_noindex},
-        types::{self, MediaAttachment},
-    },
+    api::mastodon::accounts::{account_to_api, batch_noindex},
     db::models::{Account, Status as DbStatus},
+    entities::types::{self, MediaAttachment},
     error::AppResult,
     state::AppState,
 };

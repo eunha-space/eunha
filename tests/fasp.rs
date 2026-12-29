@@ -1395,7 +1395,7 @@ async fn test_fasp_post_responses() {
         state.reposts = named;
     }
 
-    let id = eunha::api::ap::inbox::fetch_remote_status(&ctx.state, &post)
+    let id = eunha::federation::inbox::fetch_remote_status(&ctx.state, &post)
         .await
         .unwrap()
         .unwrap();

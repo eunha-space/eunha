@@ -47,11 +47,11 @@ async fn test_queued_activity_is_processed_and_job_removed() {
         "object": format!("https://{}/users/alice", ctx.domain),
     });
 
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &follow)
+    eunha::federation::inbox::queue_activity(&ctx.db, &follow)
         .await
         .unwrap();
 
-    let processed = eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    let processed = eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .expect("draining the ingress queue must not error");
     assert_eq!(processed, 1, "the queued Follow must be claimed");
@@ -87,7 +87,7 @@ async fn test_queue_respects_run_at() {
     let actor_uri = seed_remote_actor(&ctx, "mallory", "ingress-later.invalid").await;
 
     assert_eq!(
-        eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+        eunha::federation::inbox::drain_inbox_queue(&ctx.state)
             .await
             .unwrap(),
         0,
@@ -101,7 +101,7 @@ async fn test_queue_respects_run_at() {
         "actor": actor_uri,
         "object": format!("https://{}/users/alice", ctx.domain),
     });
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &follow)
+    eunha::federation::inbox::queue_activity(&ctx.db, &follow)
         .await
         .unwrap();
     // As a retry backed off for an hour is.
@@ -111,7 +111,7 @@ async fn test_queue_respects_run_at() {
         .unwrap();
 
     assert_eq!(
-        eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+        eunha::federation::inbox::drain_inbox_queue(&ctx.state)
             .await
             .unwrap(),
         0,
@@ -173,10 +173,10 @@ async fn test_a_delete_that_arrives_first_suppresses_a_late_create() {
         "actor": actor_uri,
         "object": {"id": note_uri, "type": "Tombstone"},
     });
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &delete)
+    eunha::federation::inbox::queue_activity(&ctx.db, &delete)
         .await
         .unwrap();
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 
@@ -196,10 +196,10 @@ async fn test_a_delete_that_arrives_first_suppresses_a_late_create() {
             "published": "2026-01-01T00:00:00Z",
         },
     });
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &create)
+    eunha::federation::inbox::queue_activity(&ctx.db, &create)
         .await
         .unwrap();
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 
@@ -233,10 +233,10 @@ async fn test_a_delete_that_arrives_first_suppresses_a_late_create() {
             "published": "2026-01-01T00:00:00Z",
         },
     });
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &control)
+    eunha::federation::inbox::queue_activity(&ctx.db, &control)
         .await
         .unwrap();
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 
@@ -296,10 +296,10 @@ async fn test_a_remembered_delete_suppresses_a_create_without_a_tombstone() {
         "actor": actor_uri,
         "object": {"id": note_uri, "type": "Tombstone"},
     });
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &delete)
+    eunha::federation::inbox::queue_activity(&ctx.db, &delete)
         .await
         .unwrap();
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 
@@ -329,10 +329,10 @@ async fn test_a_remembered_delete_suppresses_a_create_without_a_tombstone() {
             "published": "2026-01-01T00:00:00Z",
         },
     });
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &create)
+    eunha::federation::inbox::queue_activity(&ctx.db, &create)
         .await
         .unwrap();
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 

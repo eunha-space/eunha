@@ -45,7 +45,7 @@ pub struct AdminFaspProvider {
 
 impl AdminFaspProvider {
     async fn load(state: &AppState, p: &Provider) -> AppResult<Self> {
-        use super::super::convert::mastodon_date;
+        use crate::entities::convert::mastodon_date;
         Ok(Self {
             id: p.id.to_string(),
             name: p.name.clone(),
@@ -279,7 +279,7 @@ pub async fn list_admin_fasp_debug_callbacks(
                 },
                 ip: r.ip,
                 request_body: r.request_body,
-                created_at: super::super::convert::mastodon_date(r.created_at),
+                created_at: crate::entities::convert::mastodon_date(r.created_at),
             })
             .collect(),
     ))

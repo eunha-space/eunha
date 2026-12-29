@@ -177,12 +177,11 @@ pub async fn edit_status(
     // when that order is not the one the status had, or when a
     // `media_attributes` entry changes one of them (`significantly_changed?`:
     // its description, thumbnail or focus).
-    let previous_media: Vec<i64> =
-        crate::api::mastodon::status_serialize::fetch_status_media(&state, id)
-            .await?
-            .iter()
-            .map(|m| m.id)
-            .collect();
+    let previous_media: Vec<i64> = crate::entities::statuses::fetch_status_media(&state, id)
+        .await?
+        .iter()
+        .map(|m| m.id)
+        .collect();
     let next_media: Vec<i64> =
         validate_media(&state, auth.account_id, form.media_ids.as_deref(), Some(id)).await?;
     let current_attributes = sqlx::query!(
@@ -580,17 +579,17 @@ pub(crate) async fn status_edits(
     // `status_content_format` gives a local version that does the same quote
     // fallback ("RE: …") as the post.
     let urls = state.urls.clone();
-    let quote_url = crate::api::mastodon::formatting::quote_fallback_urls(state, &[id])
+    let quote_url = crate::entities::formatting::quote_fallback_urls(state, &[id])
         .await
         .remove(&id);
     // `StatusEditSerializer#quote`: `object.status.quote` for a version that
     // names it, rendered by `REST::QuoteSerializer` for the viewer, whatever
     // its state; a pending one for a version naming a quote since replaced.
-    let mut current_quote = crate::api::mastodon::status_serialize::render_quotes(
+    let mut current_quote = crate::entities::statuses::render_quotes(
         state,
         &[id],
         viewer_id,
-        crate::api::mastodon::status_serialize::QuoteRendering {
+        crate::entities::statuses::QuoteRendering {
             acceptable_only: false,
             source_requested: false,
         },
@@ -601,16 +600,11 @@ pub(crate) async fn status_edits(
         .as_mut()
         .and_then(|(_, q)| q.quoted_status.as_deref_mut())
     {
-        crate::api::mastodon::status_serialize::hydrate_without_quotes(
-            state,
-            vec![quoted],
-            viewer_id,
-        )
-        .await;
+        crate::entities::statuses::hydrate_without_quotes(state, vec![quoted], viewer_id).await;
     }
     let current_quote_id = current_quote.as_ref().map(|(qid, _)| *qid);
     let render = |text: &str, quote_id: Option<i64>| -> String {
-        let content = crate::api::mastodon::formatting::status_content(&urls, text, &author, &[]);
+        let content = crate::entities::formatting::status_content(&urls, text, &author, &[]);
         if quote_id.is_some() && quote_id == current_quote_id {
             crate::formatter::text::add_quote_fallback(content, quote_url.as_deref())
         } else {
@@ -664,13 +658,13 @@ pub(crate) async fn status_edits(
     // without them keeps each attachment's description as it is now.
     let ordered_media = |ids: Option<&Vec<Option<i64>>>,
                          descriptions: Option<&Vec<Option<String>>>|
-     -> Vec<crate::api::mastodon::types::MediaAttachment> {
+     -> Vec<crate::entities::types::MediaAttachment> {
         ids.map(|list| {
             list.iter()
                 .enumerate()
                 .filter_map(|(position, id)| Some((position, media_map.get(id.as_ref()?)?)))
                 .map(|(position, m)| {
-                    let mut media = crate::api::mastodon::convert::media_from_db(&state.urls, m);
+                    let mut media = crate::entities::convert::media_from_db(&state.urls, m);
                     if let Some(descriptions) = descriptions {
                         media.description = descriptions.get(position).cloned().flatten();
                     }
@@ -696,7 +690,7 @@ pub(crate) async fn status_edits(
             (position, author.domain.clone(), fields.join(" "))
         })
         .collect();
-    let mut emojis = crate::api::mastodon::convert::emojis_from_texts(state, &emoji_texts).await;
+    let mut emojis = crate::entities::convert::emojis_from_texts(state, &emoji_texts).await;
 
     Ok(edits
         .iter()
@@ -711,7 +705,7 @@ pub(crate) async fn status_edits(
                 content: render(&e.text, e.quote_id),
                 spoiler_text: e.spoiler_text.clone(),
                 sensitive: e.sensitive.unwrap_or(false),
-                created_at: crate::api::mastodon::convert::mastodon_date(e.created_at),
+                created_at: crate::entities::convert::mastodon_date(e.created_at),
                 account: e.account_id.and_then(|a| api_editors.get(&a).cloned()),
                 media_attachments: ordered_media(
                     e.ordered_media_attachment_ids.as_ref(),
@@ -722,7 +716,7 @@ pub(crate) async fn status_edits(
                 quote: e.quote_id.map(|quote_id| match &current_quote {
                     Some((current, quote)) if *current == quote_id => quote.clone(),
                     // `Quote.new(state: :pending)`.
-                    _ => crate::api::mastodon::types::QuoteInfo {
+                    _ => crate::entities::types::QuoteInfo {
                         state: "pending".to_owned(),
                         quoted_status: None,
                         quoted_status_id: None,

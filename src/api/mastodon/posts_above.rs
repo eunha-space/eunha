@@ -11,7 +11,8 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use super::{statuses::permitted_statuses, types::Status};
+use super::statuses::permitted_statuses;
+use crate::entities::types::Status;
 use crate::{error::AppResult, state::AppState};
 
 /// The parameter that asks for it. Without it a response is Mastodon's.

@@ -13,7 +13,8 @@ use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::{
-    api::mastodon::{admin, convert},
+    api::mastodon::admin,
+    entities::convert,
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     state::AppState,

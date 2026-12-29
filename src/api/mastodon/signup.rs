@@ -702,7 +702,7 @@ async fn reason_required(
 pub struct Registered {
     pub user_id: i64,
     pub account_id: i64,
-    pub token: Option<super::types::Token>,
+    pub token: Option<crate::entities::types::Token>,
 }
 
 /// The app a sign-up came through: `doorkeeper_token.application`, and the
@@ -946,7 +946,7 @@ async fn register_once(
             )
             .execute(&mut *tx)
             .await?;
-            Some(super::types::Token {
+            Some(crate::entities::types::Token {
                 access_token,
                 token_type: "Bearer".to_string(),
                 scope: app.scopes.clone(),
@@ -1029,7 +1029,7 @@ pub async fn api_create_account(
 ) -> Result<
     (
         [(axum::http::HeaderName, &'static str); 1],
-        Json<super::types::Token>,
+        Json<crate::entities::types::Token>,
     ),
     SignupError,
 > {

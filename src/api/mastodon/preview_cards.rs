@@ -4,8 +4,8 @@
 
 use std::collections::HashMap;
 
-use super::types::{PreviewCard, PreviewCardAuthor};
 use crate::db::lookup;
+use crate::entities::types::{PreviewCard, PreviewCardAuthor};
 use crate::error::AppResult;
 use crate::state::AppState;
 
@@ -56,7 +56,7 @@ pub async fn by_ids(
     .await?;
 
     let author_ids: Vec<i64> = rows.iter().filter_map(|r| r.author_account_id).collect();
-    let authors: HashMap<i64, super::types::Account> = if author_ids.is_empty() {
+    let authors: HashMap<i64, crate::entities::types::Account> = if author_ids.is_empty() {
         HashMap::new()
     } else {
         let accounts = lookup::accounts(&state.db, &author_ids).await?;
@@ -108,7 +108,7 @@ pub async fn by_ids(
                 image_description: r.image_description,
                 embed_url: r.embed_url,
                 blurhash: r.blurhash,
-                published_at: r.published_at.map(super::convert::mastodon_date),
+                published_at: r.published_at.map(crate::entities::convert::mastodon_date),
                 authors,
                 // Only for a signed-in viewer.
                 missing_attribution: viewer_id.map(|viewer| {
@@ -147,7 +147,7 @@ pub async fn for_statuses(
 
 /// [`for_statuses`], given the `preview_cards_statuses` as `(status_id,
 /// preview_card_id, url)`, a status's first card first.
-pub(super) async fn from_links(
+pub(crate) async fn from_links(
     state: &AppState,
     links: Vec<(i64, i64, Option<String>)>,
     viewer_id: Option<i64>,

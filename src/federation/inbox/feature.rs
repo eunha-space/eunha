@@ -51,7 +51,7 @@ async fn sender(state: &AppState, actor_uri: &str) -> AppResult<Option<Sender>> 
 /// (`AccountPolicy#feature?`), an accepted item is recorded, the account
 /// told, and an `Accept` whose `result` is the account's
 /// `FeatureAuthorization` sent to the sender's inbox; otherwise a `Reject`.
-pub(super) async fn handle_feature_request(state: &AppState, activity: &Value) -> AppResult<()> {
+pub(crate) async fn handle_feature_request(state: &AppState, activity: &Value) -> AppResult<()> {
     let actor_uri = activity.get("actor").and_then(value_or_id).unwrap_or("");
     let Some(sender) = sender(state, actor_uri).await? else {
         return Ok(());
@@ -166,7 +166,7 @@ pub(super) async fn handle_feature_request(state: &AppState, activity: &Value) -
             &actor,
             &sender.uri,
             request_uri,
-            &crate::api::ap::collections::feature_authorization_uri(
+            &crate::federation::collections::feature_authorization_uri(
                 domain,
                 featured_account.id,
                 item_id,
@@ -214,7 +214,7 @@ pub(super) async fn handle_feature_request(state: &AppState, activity: &Value) -
 /// sender's own host, the item is accepted under that authorization and its
 /// `Add` sent to the collection's reach; rejected, it is rejected. Says
 /// whether the activity answered such a request.
-pub(super) async fn answer_feature_request(
+pub(crate) async fn answer_feature_request(
     state: &AppState,
     activity: &Value,
     request_uri: &str,
@@ -280,7 +280,7 @@ pub(super) async fn answer_feature_request(
         Err(error) => return Err(error.into()),
     }
     // `CollectionRawDistributionWorker` with `AddFeaturedItemSerializer`.
-    if let Some(add) = crate::api::ap::collections::add_featured_item_activity(
+    if let Some(add) = crate::federation::collections::add_featured_item_activity(
         state,
         state.instance.web_domain(),
         item.id,

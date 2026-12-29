@@ -250,10 +250,7 @@ pub async fn deliver(state: &AppState, notification_id: i64) -> anyhow::Result<(
             account = Some(crate::email::MailedAccount {
                 name: crate::email_subscriptions::display_name(&from),
                 acct: from.acct(),
-                avatar_url: crate::api::mastodon::convert::account_avatar_url_for(
-                    &state.urls,
-                    &from,
-                ),
+                avatar_url: crate::entities::convert::account_avatar_url_for(&state.urls, &from),
             });
             let url = if kind == "follow" {
                 format!("https://{domain}/@{}", from.acct())

@@ -839,10 +839,10 @@ async fn test_health() {
 
 /// Feed an activity from a remote actor through the inbox queue.
 async fn receive(ctx: &TestContext, activity: Value) {
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &activity)
+    eunha::federation::inbox::queue_activity(&ctx.db, &activity)
         .await
         .unwrap();
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 }

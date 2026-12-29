@@ -5,7 +5,7 @@
 //! Mastodon: app/serializers/rest/tag_serializer.rb
 //! Mastodon: app/workers/tag_unmerge_worker.rb
 
-use super::types::{Tag, TagHistory};
+use crate::entities::types::{Tag, TagHistory};
 use crate::{
     error::{AppError, AppResult},
     middleware::{AuthenticatedUser, ResolvedInstance},

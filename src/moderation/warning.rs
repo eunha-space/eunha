@@ -87,7 +87,7 @@ pub async fn serialize(state: &AppState, warning_id: i64) -> Option<Value> {
         "action": action::to_str(row.action),
         "text": row.text,
         "status_ids": row.status_ids,
-        "created_at": crate::api::mastodon::convert::mastodon_date(row.created_at),
+        "created_at": crate::entities::convert::mastodon_date(row.created_at),
         "target_account": target,
         "appeal": appeal,
     }))

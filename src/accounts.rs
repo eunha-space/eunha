@@ -1254,7 +1254,7 @@ pub async fn distribute_profile(
         return Ok(0);
     }
     let actor_url = crate::federation::tag::account_uri_of(domain, account);
-    let actor = crate::api::ap::objects::actor_json(state, domain, account)
+    let actor = crate::federation::objects::actor_json(state, domain, account)
         .await
         .map_err(|e| anyhow::anyhow!("building the actor: {e:?}"))?;
     // A new id each time: a server that has seen an activity's id drops it

@@ -65,7 +65,7 @@ Some of the cost is Mastodon's architecture rather than ActivityPub's design,
 and Eunha already avoids parts of it. These exist today.
 
  -  **Remote media is not re-hosted.** Ingest stores `remote_url` and serves the
-    origin's URL to clients (`src/api/ap/inbox/create.rs`). Mastodon downloads
+    origin's URL to clients (`src/federation/inbox/create.rs`). Mastodon downloads
     every attachment it federates. This is the single largest difference in
     running cost, and it trades many server-side downloads for client-side ones
     — usually a large win, but not unconditionally, and it is currently
@@ -79,7 +79,7 @@ and Eunha already avoids parts of it. These exist today.
  -  **FEP-8b32 object integrity proofs are signed and verified.** Outgoing
     activities carry an `eddsa-jcs-2022` proof when `sign_integrity_proofs` is
     on; inbound verification falls back to the proof when the HTTP Signature
-    does not check out (`src/api/ap/inbox.rs`). Mastodon 4.7 verifies these and
+    does not check out (`src/federation/inbox.rs`). Mastodon 4.7 verifies these and
     produces none.
  -  **Post-quantum proofs are verified, not signed.** Inbound verification
     takes `mldsa44-jcs-2024` as well as `eddsa-jcs-2022`, through
@@ -113,7 +113,7 @@ they were going to fetch anyway, so this is safe to emit unilaterally.
 Three separate things get called JSON-LD and only one of them is dangerous.
 
 The `@context` key is a namespacing convention. Eunha emits it, inlines its term
-definitions (`src/api/ap/note.rs`), and never resolves it. This stays.
+definitions (`src/federation/note.rs`), and never resolves it. This stays.
 
 Eunha uses `read_inbox_as_written` for ordinary inbox traffic. That matches
 how Mastodon reads activities and avoids the normalization cost measured in
@@ -159,7 +159,7 @@ Three consequences, all of which bite the embedded-object design specifically:
     signed. There is no raw-document store today. Forwarding a proof-carrying
     object needs one, and that is the real storage cost of this design.
  -  **Floats are the likeliest interop break.** `focalPoint` and `duration` are
-    `f64` (`src/api/ap/note.rs`). JCS's number rule is ECMAScript's
+    `f64` (`src/federation/note.rs`). JCS's number rule is ECMAScript's
     double-to-string, the fiddliest part of RFC 8785. This wants a round-trip
     test against Fedify, since GoToSocial and hackers.pub are the peers already
     exchanging proofs with us.
@@ -344,7 +344,7 @@ specification, whatever the document is called.
 Ojak needs no extension points for this. Its signature and proof primitives,
 `ojak::sig`, are standalone and do no I/O, and composition
 already happens in Eunha, which tries the HTTP Signature and falls back to the
-integrity proof itself (`src/api/ap/inbox.rs`). An extension supplies a third
+integrity proof itself (`src/federation/inbox.rs`). An extension supplies a third
 primitive and Eunha composes three instead of two. No hooks, no inversion of
 control.
 
@@ -406,7 +406,7 @@ Sequence
 --------
 
 1.  **Sign the `Move`.** Account migration is currently two hostnames agreeing
-    with each other: `src/api/ap/inbox/moderation.rs` verifies a move by
+    with each other: `src/federation/inbox/moderation.rs` verifies a move by
     fetching the new account and checking `alsoKnownAs` contains the old URI.
     If the old host is gone or hostile, the move is unprovable or forgeable.
     Signing it with the account's key makes it an attestation the *account*

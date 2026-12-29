@@ -1551,7 +1551,7 @@ async fn import_row(
                 return Ok(false);
             }
             if status_id.is_none() {
-                status_id = crate::api::ap::inbox::fetch_remote_status(state, uri)
+                status_id = crate::federation::inbox::fetch_remote_status(state, uri)
                     .await
                     .unwrap_or(None);
             }

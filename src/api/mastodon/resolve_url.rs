@@ -12,11 +12,13 @@
 //! Mastodon: app/services/resolve_url_service.rb
 
 use crate::{
-    api::ap::inbox::{fetch_remote_status_prefetched, resolve_or_fetch_remote_account_prefetched},
     db::{lookup, models::vis},
     error::AppResult,
-    federation::fetch_resource::{
-        fetch_resource, type_matches, FetchedResource, ACTOR_TYPES, OBJECT_TYPES,
+    federation::{
+        fetch_resource::{
+            fetch_resource, type_matches, FetchedResource, ACTOR_TYPES, OBJECT_TYPES,
+        },
+        inbox::{fetch_remote_status_prefetched, resolve_or_fetch_remote_account_prefetched},
     },
     state::AppState,
 };

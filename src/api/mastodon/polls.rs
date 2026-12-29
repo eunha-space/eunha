@@ -9,7 +9,7 @@
 use axum::extract::{Extension, Json, Path};
 use serde::Deserialize;
 
-use super::types::{Poll, PollOption};
+use crate::entities::types::{Poll, PollOption};
 use crate::{
     db::lookup,
     db::models,
@@ -35,10 +35,10 @@ pub async fn get_poll(
     if signed_in && possibly_stale(&state, &poll).await? {
         let viewer = auth.as_ref().map(|Extension(a)| a.account_id);
         if let Err(error) =
-            crate::api::ap::inbox::fetch_remote_poll(&state, poll.status_id, viewer).await
+            crate::federation::inbox::fetch_remote_poll(&state, poll.status_id, viewer).await
         {
             // `rescue_from(*Mastodon::HTTP_CONNECTION_ERRORS)`.
-            if crate::api::ap::inbox::unanswered(&error) {
+            if crate::federation::inbox::unanswered(&error) {
                 return Err(AppError::ServiceUnavailable(
                     "Remote data could not be fetched".into(),
                 ));
@@ -168,7 +168,7 @@ pub async fn vote_poll(
             crate::jobs::push_in(
                 &state,
                 std::time::Duration::from_secs(3 * 60),
-                crate::api::ap::inbox::create::DistributePollUpdateWorker {
+                crate::federation::inbox::create::DistributePollUpdateWorker {
                     status_id: poll.status_id,
                 },
             )
@@ -431,7 +431,7 @@ pub(crate) async fn federate_poll_update(state: &AppState, status_id: i64) -> an
     }
 
     let Some(bundle) =
-        crate::api::ap::note::build_note(state, state.instance.web_domain(), status_id).await?
+        crate::federation::note::build_note(state, state.instance.web_domain(), status_id).await?
     else {
         return Ok(());
     };
@@ -443,7 +443,7 @@ pub(crate) async fn federate_poll_update(state: &AppState, status_id: i64) -> an
     // `ActivityPub::UpdatePollSerializer`, whose attributes are `id`,
     // `type`, `actor` and `to`: it defines `cc` but does not serialize it.
     let activity = serde_json::json!({
-        "@context": crate::api::ap::note::note_context(),
+        "@context": crate::federation::note::note_context(),
         "id": update_id,
         "type": "Update",
         "actor": bundle.actor_url,
@@ -580,7 +580,7 @@ pub(crate) async fn serialize_many(
             )
         })
         .collect();
-    let mut emojis = super::convert::emojis_from_texts(state, &texts).await;
+    let mut emojis = crate::entities::convert::emojis_from_texts(state, &texts).await;
 
     let now = chrono::Utc::now().naive_utc();
     Ok(polls
@@ -614,7 +614,7 @@ pub(crate) async fn serialize_many(
                 poll.id,
                 Poll {
                     id: poll.id.to_string(),
-                    expires_at: poll.expires_at.map(super::convert::mastodon_date),
+                    expires_at: poll.expires_at.map(crate::entities::convert::mastodon_date),
                     expired,
                     multiple: poll.multiple,
                     votes_count: poll.votes_count,
@@ -734,7 +734,7 @@ impl crate::jobs::Job for PollExpirationNotifyWorker {
         if poll.local {
             crate::jobs::push(
                 state,
-                crate::api::ap::inbox::create::DistributePollUpdateWorker { status_id },
+                crate::federation::inbox::create::DistributePollUpdateWorker { status_id },
             )
             .await;
             recipients.push(author);

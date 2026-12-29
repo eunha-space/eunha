@@ -9,7 +9,8 @@ use axum::{
     Json,
 };
 
-use super::{timelines::build_status_list_with_filters, types::PaginationParams};
+use super::timelines::build_status_list_with_filters;
+use crate::entities::types::PaginationParams;
 use crate::{db::lookup, error::AppResult, middleware::AuthenticatedUser, state::AppState};
 
 // ── GET /api/v1/favourites ────────────────────────────────────────────────

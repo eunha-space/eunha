@@ -139,7 +139,7 @@ async fn call(state: &AppState, event: &str, object: Object) -> anyhow::Result<(
     };
     let body = json!({
         "event": event,
-        "created_at": crate::api::mastodon::convert::mastodon_date(chrono::Utc::now().naive_utc()),
+        "created_at": crate::entities::convert::mastodon_date(chrono::Utc::now().naive_utc()),
         "object": serialized,
     });
     let body_text = body.to_string();

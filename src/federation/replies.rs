@@ -396,7 +396,7 @@ async fn fetch_ancestors(state: &AppState, status_id: i64) -> anyhow::Result<()>
         let Some(parent) = json.get("inReplyTo").and_then(value_or_id) else {
             return Ok(());
         };
-        crate::api::ap::inbox::create::resolve_parent(state, id, parent, None).await?;
+        crate::federation::inbox::create::resolve_parent(state, id, parent, None).await?;
     }
     Ok(())
 }
@@ -485,7 +485,7 @@ impl crate::jobs::Job for FetchReplyWorker {
             self.batch_id.as_deref(),
             self.jid.as_deref(),
         );
-        let result = crate::api::ap::inbox::fetch_remote_status_by_url(
+        let result = crate::federation::inbox::fetch_remote_status_by_url(
             state,
             &self.url,
             self.prefetched_body,

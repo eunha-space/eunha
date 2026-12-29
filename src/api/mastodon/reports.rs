@@ -8,7 +8,7 @@ use axum::{extract::Extension, Json};
 use serde::Deserialize;
 
 use super::extractors::{FlexBool, FlexId, FlexIds, Params};
-use super::types::Report;
+use crate::entities::types::Report;
 use crate::{
     db::lookup,
     error::{AppError, AppResult},

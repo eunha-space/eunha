@@ -12,10 +12,10 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::{
-    accounts::{batch_account_emojis, batch_account_roles},
+use super::accounts::{batch_account_emojis, batch_account_roles};
+use crate::entities::{
     convert::status_from_db,
-    status_serialize::{
+    statuses::{
         batch_reblog_data, batch_status_emojis, batch_status_media, batch_status_parts,
         hydrate_status_stats, StatusParts,
     },
@@ -801,7 +801,7 @@ pub(crate) async fn compute_filter_results(
         let plain = if r.local {
             r.text.clone()
         } else {
-            crate::api::mastodon::formatting::html_to_plain_text(&r.text)
+            crate::entities::formatting::html_to_plain_text(&r.text)
         };
         let text = [r.spoiler_text, plain, r.poll, r.media]
             .into_iter()
@@ -965,7 +965,7 @@ pub(crate) async fn build_status_list_unhydrated(
         cards: cards_map,
     } = batch_status_parts(state, &enrich_ids, viewer_id).await?;
     let applications_map =
-        super::status_serialize::fetch_status_applications(state, &enrich_ids, viewer_id).await;
+        crate::entities::statuses::fetch_status_applications(state, &enrich_ids, viewer_id).await;
     let all_statuses_for_emoji: Vec<DbStatus> = statuses
         .iter()
         .cloned()
@@ -1072,7 +1072,7 @@ async fn timeline_response(
 ) -> Response {
     let hydrated = match viewer_id {
         Some(viewer) => {
-            super::feature_approval::hydrate_statuses(state, viewer, &mut result).await;
+            crate::entities::feature_approval::hydrate_statuses(state, viewer, &mut result).await;
             true
         }
         None => false,
@@ -1080,7 +1080,7 @@ async fn timeline_response(
     let mut resp = with_pagination_link(req_headers, uri, result).into_response();
     if hydrated {
         resp.extensions_mut()
-            .insert(super::feature_approval::Hydrated);
+            .insert(crate::entities::feature_approval::Hydrated);
     }
     resp
 }

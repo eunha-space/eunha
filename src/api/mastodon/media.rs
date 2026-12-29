@@ -10,11 +10,9 @@
 //! Mastodon: app/workers/post_process_media_worker.rb
 //! Mastodon: app/controllers/media_proxy_controller.rb
 
-use super::{
-    convert::media_from_db,
-    extractors::{Part, Parts},
-};
+use super::extractors::{Part, Parts};
 use crate::email_subscriptions::ValidationErrors;
+use crate::entities::convert::media_from_db;
 use crate::media::picture::{Fit, Picture};
 use crate::media::transcode::{self, VideoMetadata};
 use crate::{
@@ -1665,9 +1663,9 @@ async fn proxy(
         // `media_attachment_file`: the thumbnail for `/small` when there is
         // one, else the file in the style asked for.
         if small {
-            super::convert::media_preview_url(&state.urls, &media)
+            crate::entities::convert::media_preview_url(&state.urls, &media)
         } else {
-            super::convert::media_url(&state.urls, &media)
+            crate::entities::convert::media_url(&state.urls, &media)
         }
     } else {
         let remote_url = media.remote_url.as_deref().filter(|u| !u.is_empty());

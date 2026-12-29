@@ -14,8 +14,8 @@ use super::{
     accounts::batch_accounts_to_api,
     extractors::FlexBool,
     timelines::{feed_reach, FeedKind},
-    types::{SearchResults, Tag},
 };
+use crate::entities::types::{SearchResults, Tag};
 use crate::{
     api::mastodon::resolve_url::Resolved,
     db::lookup,
@@ -278,7 +278,7 @@ async fn render_statuses(
     state: &AppState,
     ids: &[i64],
     viewer_id: Option<i64>,
-) -> AppResult<Vec<super::types::Status>> {
+) -> AppResult<Vec<crate::entities::types::Status>> {
     if ids.is_empty() {
         return Ok(vec![]);
     }

@@ -73,7 +73,7 @@ async fn exists(ctx: &TestContext, table: &str, from: i64, to: i64) -> bool {
 }
 
 async fn receive(ctx: &TestContext, activity: Value) {
-    eunha::api::ap::inbox::received(&ctx.state, activity)
+    eunha::federation::inbox::received(&ctx.state, activity)
         .await
         .unwrap();
 }

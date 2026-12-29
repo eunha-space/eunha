@@ -21,23 +21,25 @@ pub(crate) mod poll_parser;
 pub(crate) mod quote;
 mod status;
 pub(crate) mod status_parser;
-use collection::{handle_add, handle_remove};
-use create::handle_create;
-use feature::handle_feature_request;
-pub use fetch::{
+use crate::federation::inbox::collection::{handle_add, handle_remove};
+use crate::federation::inbox::create::handle_create;
+use crate::federation::inbox::feature::handle_feature_request;
+pub use crate::federation::inbox::fetch::{
     fetch_remote_account, fetch_remote_poll, fetch_remote_status, fetch_remote_status_by_url,
     fetch_remote_status_prefetched, fetch_remote_status_with, fetch_status, resolve_known_account,
     resolve_or_fetch_remote_account, resolve_or_fetch_remote_account_prefetched,
     store_key_fetched_actor, unanswered, FetchOptions,
 };
-use follow::{handle_accept_reject, handle_follow, handle_undo};
-use moderation::{handle_block, handle_flag, handle_move};
-use quote::handle_quote_request;
-use status::{handle_announce, handle_delete, handle_like, handle_update};
+use crate::federation::inbox::follow::{handle_accept_reject, handle_follow, handle_undo};
+use crate::federation::inbox::moderation::{handle_block, handle_flag, handle_move};
+use crate::federation::inbox::quote::handle_quote_request;
+use crate::federation::inbox::status::{
+    handle_announce, handle_delete, handle_like, handle_update,
+};
 
 /// `StatusParser#quote_policy` for a remote post by `account_id`, read
 /// against the author's collections.
-pub(super) async fn remote_quote_policy(state: &AppState, account_id: i64, object: &Value) -> i32 {
+pub(crate) async fn remote_quote_policy(state: &AppState, account_id: i64, object: &Value) -> i32 {
     let row = sqlx::query!(
         "SELECT followers_url, following_url, uri FROM accounts WHERE id = $1",
         account_id
@@ -59,7 +61,7 @@ pub(super) async fn remote_quote_policy(state: &AppState, account_id: i64, objec
 
 /// Whether two ids share a host, as Mastodon compares them, or for portable
 /// ids a DID.
-pub(super) use ojak::origin::same_authority as same_host;
+pub(crate) use ojak::origin::same_authority as same_host;
 
 /// TTL of a "delete arrived first" tombstone, matching Mastodon's 6 hours.
 const DELETE_UPON_ARRIVAL_TTL: i64 = 6 * 60 * 60;
@@ -71,7 +73,7 @@ fn delete_upon_arrival_key(actor: &str, uri: &str) -> String {
 /// Remember that an Undo/Delete for `uri` from `actor` arrived, so a later,
 /// out-of-order activity carrying that id is skipped rather than resurrecting
 /// the deleted object (Mastodon's `delete_later!`).
-pub(super) async fn delete_later(state: &AppState, actor: &str, uri: &str) {
+pub(crate) async fn delete_later(state: &AppState, actor: &str, uri: &str) {
     if actor.is_empty() || uri.is_empty() {
         return;
     }
@@ -87,7 +89,7 @@ pub(super) async fn delete_later(state: &AppState, actor: &str, uri: &str) {
 
 /// Whether an Undo/Delete for `uri` from `actor` already arrived (Mastodon's
 /// `delete_arrived_first?`).
-pub(super) async fn delete_arrived_first(state: &AppState, actor: &str, uri: &str) -> bool {
+pub(crate) async fn delete_arrived_first(state: &AppState, actor: &str, uri: &str) -> bool {
     if actor.is_empty() || uri.is_empty() {
         return false;
     }
@@ -106,7 +108,7 @@ pub(super) async fn delete_arrived_first(state: &AppState, actor: &str, uri: &st
 /// Create's `delete_arrived_first?` check and its insert (Mastodon's
 /// `with_redis_lock("create:#{object_uri}")`). Best-effort: retries briefly,
 /// then proceeds without the lock rather than blocking an inbox request.
-pub(super) async fn acquire_create_lock(
+pub(crate) async fn acquire_create_lock(
     state: &AppState,
     uri: &str,
 ) -> Option<crate::redis_lock::RedisLock> {
@@ -131,7 +133,7 @@ pub(super) async fn acquire_create_lock(
 /// `with_redis_lock(lock_name)` for an inbound activity: waited for a
 /// moment, then, still held by another, `Mastodon::RaceConditionError`, for
 /// the activity to be tried again later.
-pub(super) async fn acquire_lockable_or_retry(
+pub(crate) async fn acquire_lockable_or_retry(
     state: &AppState,
     lock_name: &str,
 ) -> AppResult<crate::redis_lock::RedisLock> {
@@ -157,7 +159,7 @@ pub(super) async fn acquire_lockable_or_retry(
 /// An activity ojak has received and authenticated: queued for the ingress
 /// worker, or, in tests, handled at once.
 ///
-/// Ojak's inbox (`super::serving`) has already done what this handler used
+/// Ojak's inbox (`crate::api::ap::serving`) has already done what this handler used
 /// to: refused a suspended domain's activities before fetching a key for
 /// them, verified the HTTP Signature or, failing it, an FEP-8b32 proof,
 /// accepted and dropped a Delete it could not verify, and held the actor to
@@ -264,7 +266,7 @@ pub(crate) fn signed_as_sent(activity: &Value) -> Option<Value> {
 /// `followed_by_local_accounts?`: someone here follows `account_id`, or the
 /// actor that passed the activity on (`relayed_through_actor.
 /// passive_relationships.exists?`).
-pub(super) async fn followed_by_local_accounts(
+pub(crate) async fn followed_by_local_accounts(
     state: &AppState,
     activity: &Value,
     account_id: i64,
@@ -332,7 +334,7 @@ pub async fn received_at(
 
 /// The local account whose inbox `activity` was delivered to
 /// (`@options[:delivered_to_account_id]`), if it still exists.
-pub(super) async fn delivered_to(state: &AppState, activity: &Value) -> Option<i64> {
+pub(crate) async fn delivered_to(state: &AppState, activity: &Value) -> Option<i64> {
     let id = activity.get(DELIVERED_TO)?.as_i64()?;
     sqlx::query_scalar!(
         "SELECT id FROM accounts WHERE id = $1 AND domain IS NULL",
@@ -346,7 +348,7 @@ pub(super) async fn delivered_to(state: &AppState, activity: &Value) -> Option<i
 
 /// `status_from_uri`: the status a URI names, local or already known, and
 /// not discarded (`Status`'s default scope).
-pub(super) async fn kept_status(state: &AppState, uri: &str) -> AppResult<Option<i64>> {
+pub(crate) async fn kept_status(state: &AppState, uri: &str) -> AppResult<Option<i64>> {
     let Some(id) = crate::federation::local_uri::status(state, uri).await else {
         return Ok(None);
     };
@@ -450,7 +452,7 @@ async fn suspended_actor(state: &AppState, activity: &Value) -> AppResult<bool> 
 
 /// Dispatch a verified activity to its handler. Runs on the ingress queue in
 /// production, inline under [`enable_sync_ingress`].
-pub(super) async fn process_activity(
+pub(crate) async fn process_activity(
     state: &AppState,
     instance: &crate::config::InstanceConfig,
     activity_type: &str,
@@ -632,7 +634,7 @@ pub async fn drain_inbox_queue(state: &AppState) -> anyhow::Result<usize> {
 /// options or multiplicity changed is left as it was; with it, its votes are
 /// reset (`reset_votes!`). Returns `false` when the poll would not save,
 /// having no options, which raises `RecordInvalid` upstream.
-pub(super) async fn sync_remote_poll(
+pub(crate) async fn sync_remote_poll(
     state: &AppState,
     status_id: i64,
     account_id: i64,
@@ -676,7 +678,7 @@ async fn update_remote_poll(
     object: &Value,
     allow_significant_changes: bool,
 ) -> AppResult<bool> {
-    let Some(poll) = poll_parser::PollParser::parse(object) else {
+    let Some(poll) = crate::federation::inbox::poll_parser::PollParser::parse(object) else {
         // `elsif previous_poll.present?`: an edit that is no longer a poll
         // destroys the one it was (`return unless allow_significant_changes`).
         if allow_significant_changes {
@@ -723,7 +725,7 @@ async fn update_remote_poll(
         }
     }
     let votes_count = poll.votes_count();
-    let poll_parser::PollParser {
+    let crate::federation::inbox::poll_parser::PollParser {
         multiple,
         options,
         cached_tallies,

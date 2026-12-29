@@ -569,11 +569,12 @@ async fn archived_note(
     state: &AppState,
     domain: &str,
     status_id: i64,
-) -> AppResult<Option<crate::api::ap::note::NoteBundle>> {
-    let Some(mut bundle) = crate::api::ap::note::build_note(state, domain, status_id).await? else {
+) -> AppResult<Option<crate::federation::note::NoteBundle>> {
+    let Some(mut bundle) = crate::federation::note::build_note(state, domain, status_id).await?
+    else {
         return Ok(None);
     };
-    let extras = crate::api::ap::note::serializer_extras(state, domain, status_id).await?;
+    let extras = crate::federation::note::serializer_extras(state, domain, status_id).await?;
     if let Some(note) = bundle.note.as_object_mut() {
         note.extend(extras);
         // eunha's, for other servers to ask at.
@@ -634,7 +635,7 @@ async fn dump_outbox(state: &AppState, archive: &mut Archive, account: &Account)
         }
     }
     let outbox = json!({
-        "@context": crate::api::ap::context_helper::full_context(),
+        "@context": crate::federation::context_helper::full_context(),
         "id": "outbox.json",
         "type": "OrderedCollection",
         "totalItems": statuses.len(),
@@ -756,7 +757,7 @@ pub(crate) async fn announce_note(
         "id": id,
         "type": "Announce",
         "actor": actor_url,
-        "published": crate::api::ap::note::iso8601(created_at.and_utc()),
+        "published": crate::federation::note::iso8601(created_at.and_utc()),
         "to": to,
         "cc": cc,
         "object": object,
@@ -768,7 +769,7 @@ pub(crate) async fn announce_note(
 /// inline, the plain ActivityStreams one otherwise.
 pub(crate) fn announce_document(mut announce: Value) -> Value {
     let context = if announce["object"].is_object() {
-        crate::api::ap::note::note_context()
+        crate::federation::note::note_context()
     } else {
         json!("https://www.w3.org/ns/activitystreams")
     };
@@ -838,9 +839,9 @@ fn extname(path: &str) -> &str {
 /// members and the `@context` upstream's serializer gives a local account.
 /// What the two share is taken from the actor eunha federates.
 async fn mastodon_actor(state: &AppState, account: &Account) -> AppResult<Value> {
-    use crate::api::ap::context_helper::serialized_context;
+    use crate::federation::context_helper::serialized_context;
     let domain = state.instance.web_domain();
-    let base = crate::api::ap::objects::actor_json(state, domain, account).await?;
+    let base = crate::federation::objects::actor_json(state, domain, account).await?;
     let unavailable = account.is_unavailable();
     let actor_url = base["id"].as_str().unwrap_or_default().to_owned();
 

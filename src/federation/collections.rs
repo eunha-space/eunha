@@ -25,7 +25,7 @@
 use ojak::federation::CollectionDocument;
 use serde_json::{json, Value};
 
-use super::objects::AccountRef;
+use crate::federation::objects::AccountRef;
 use crate::{
     error::{AppError, AppResult},
     state::AppState,
@@ -38,7 +38,7 @@ const COLLECTIONS_PER_PAGE: i64 = 5;
 /// `ActivityPub::FeaturedCollectionSerializer` and the `FeaturedItem` and
 /// topic serializers nested in it declare.
 fn collection_context() -> Value {
-    super::context_helper::serialized_context(
+    crate::federation::context_helper::serialized_context(
         &["activitystreams"],
         &[
             "discoverable",
@@ -78,7 +78,7 @@ pub(crate) fn featured_collections_uri(domain: &str, account_id: i64) -> String 
 /// Resolve a member account's actor URI. Local accounts use their id_scheme-aware
 /// canonical URI (the stored `uri` is empty for Mastodon-imported locals); remote
 /// accounts use their stored `uri`.
-pub(super) fn resolve_actor_uri(
+pub(crate) fn resolve_actor_uri(
     domain: &str,
     stored: Option<String>,
     is_local: bool,
@@ -395,7 +395,10 @@ pub async fn collection_item_document(
     let mut body = featured_item(domain, owner, r.id, account, r.approval_uri, r.created_at);
     with_context(
         &mut body,
-        super::context_helper::serialized_context(&["activitystreams"], &["featured_collections"]),
+        crate::federation::context_helper::serialized_context(
+            &["activitystreams"],
+            &["featured_collections"],
+        ),
     );
     Ok(body)
 }
@@ -444,7 +447,7 @@ pub async fn add_featured_item_activity(
         r.created_at,
     );
     Ok(Some(json!({
-        "@context": super::context_helper::serialized_context(
+        "@context": crate::federation::context_helper::serialized_context(
             &["activitystreams"],
             &["featured_collections"],
         ),
@@ -470,7 +473,8 @@ pub async fn featured_collections(
     page: Option<&str>,
     signer: Option<&str>,
 ) -> AppResult<Value> {
-    let account = super::objects::load_local_account(state, AccountRef::Id(owner)).await?;
+    let account =
+        crate::federation::objects::load_local_account(state, AccountRef::Id(owner)).await?;
     if blocks(state, account.id, signer).await? {
         return Err(AppError::NotFound);
     }
@@ -561,7 +565,7 @@ pub async fn account_collections(
     domain: &str,
     who: AccountRef<'_>,
 ) -> AppResult<Value> {
-    let account = super::objects::load_local_account(state, who).await?;
+    let account = crate::federation::objects::load_local_account(state, who).await?;
 
     let ids = sqlx::query_scalar!(
         "SELECT id FROM collections WHERE account_id = $1 AND discoverable = true ORDER BY created_at DESC",
@@ -601,7 +605,7 @@ pub async fn feature_authorization_document(
     id: i64,
     signer: Option<&str>,
 ) -> AppResult<Value> {
-    let account = super::objects::load_local_account(state, who).await?;
+    let account = crate::federation::objects::load_local_account(state, who).await?;
     let row = sqlx::query!(
         r#"SELECT c.local AS collection_local, c.id AS collection_id, c.account_id AS owner_id,
                   c.uri AS "collection_uri?"
@@ -645,9 +649,9 @@ pub async fn quote_authorization_document(
     state: &AppState,
     who: AccountRef<'_>,
     id: i64,
-    reader: Option<&super::objects::Reader>,
+    reader: Option<&crate::federation::objects::Reader>,
 ) -> AppResult<(Value, bool)> {
-    let account = super::objects::load_local_account(state, who).await?;
+    let account = crate::federation::objects::load_local_account(state, who).await?;
     let quote = crate::quotes::find(&state.db, id)
         .await?
         .filter(|q| q.quoted_account_id == Some(account.id))
@@ -680,7 +684,7 @@ pub async fn quote_authorization_document(
     .fetch_one(&state.db)
     .await?;
     if author_unavailable
-        || !super::objects::may_show(
+        || !crate::federation::objects::may_show(
             state,
             quoted.account_id,
             quoted.id,
@@ -728,7 +732,7 @@ pub fn update_collection_activity(domain: &str, c: &ApCollection, collection_obj
         "id": format!("{}#updates/{}", c.uri(domain), c.updated_at.and_utc().timestamp()),
         "type": "Update",
         "actor": c.actor_uri(domain),
-        "to": [super::objects::PUBLIC_COLLECTION],
+        "to": [crate::federation::objects::PUBLIC_COLLECTION],
         "object": collection_obj,
     })
 }

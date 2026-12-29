@@ -14,7 +14,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::super::extractors::{FlexBool, FlexId, Params};
-use super::super::types::Account as ApiAccount;
+use crate::entities::types::Account as ApiAccount;
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
@@ -77,7 +77,7 @@ async fn build(
     Ok(Note {
         id: row.id.to_string(),
         content: row.content,
-        created_at: super::super::convert::mastodon_date(row.created_at),
+        created_at: crate::entities::convert::mastodon_date(row.created_at),
         account: super::api_account(state, row.account_id).await?,
         report_id: report_id.map(|id| id.to_string()),
         target_account_id: target_account_id.map(|id| id.to_string()),

@@ -583,7 +583,7 @@ pub async fn send_confirmation(state: &AppState, id: i64) -> anyhow::Result<()> 
     )
     .await?;
     let envelope = envelope(state, &sub, &account).await;
-    let avatar = crate::api::mastodon::convert::account_avatar_url_for(&state.urls, &account);
+    let avatar = crate::entities::convert::account_avatar_url_for(&state.urls, &account);
     state
         .mailer()
         .send_subscription_confirmation(
@@ -905,7 +905,7 @@ pub(crate) async fn mailed_status(
     time_zone: Option<&str>,
     locale: &str,
 ) -> crate::email::MailedStatus {
-    use crate::api::mastodon::status_serialize::{build_status, fetch_status_media};
+    use crate::entities::statuses::{build_status, fetch_status_media};
     let content = match fetch_status_media(state, status.id).await {
         Ok(media) => build_status(state, status, account, media, None, None)
             .await
@@ -916,7 +916,7 @@ pub(crate) async fn mailed_status(
     crate::email::MailedStatus {
         name: display_name(account),
         acct: account.acct(),
-        avatar_url: crate::api::mastodon::convert::account_avatar_url_for(&state.urls, account),
+        avatar_url: crate::entities::convert::account_avatar_url_for(&state.urls, account),
         spoiler_text: status.spoiler_text.clone(),
         content,
         url: format!(
@@ -976,13 +976,12 @@ pub async fn perform_user_cleanup(state: &AppState) {
 /// set while the feature is enabled, left out otherwise.
 pub async fn fill<'a>(
     state: &AppState,
-    accounts: impl IntoIterator<Item = &'a mut crate::api::mastodon::types::Account>,
+    accounts: impl IntoIterator<Item = &'a mut crate::entities::types::Account>,
 ) {
     if !enabled(state).await {
         return;
     }
-    let mut accounts: Vec<&mut crate::api::mastodon::types::Account> =
-        accounts.into_iter().collect();
+    let mut accounts: Vec<&mut crate::entities::types::Account> = accounts.into_iter().collect();
     let ids: Vec<i64> = accounts.iter().filter_map(|a| a.id.parse().ok()).collect();
     let offering = offering(state, &ids).await;
     for account in &mut accounts {

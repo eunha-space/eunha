@@ -341,7 +341,7 @@ async fn review_link(
         crate::moderation::history::days(state, "links", id)
             .await
             .into_iter()
-            .map(|d| super::super::types::TagHistory {
+            .map(|d| crate::entities::types::TagHistory {
                 day: d.day.to_string(),
                 uses: d.uses.to_string(),
                 accounts: d.accounts.to_string(),
@@ -387,8 +387,8 @@ fn provider_entity(r: ProviderRow) -> Value {
         "id": r.id,
         "domain": r.domain,
         "trendable": r.trendable,
-        "reviewed_at": r.reviewed_at.map(super::super::convert::mastodon_date),
-        "requested_review_at": r.requested_review_at.map(super::super::convert::mastodon_date),
+        "reviewed_at": r.reviewed_at.map(crate::entities::convert::mastodon_date),
+        "requested_review_at": r.requested_review_at.map(crate::entities::convert::mastodon_date),
         "requires_review": r.reviewed_at.is_none(),
     })
 }

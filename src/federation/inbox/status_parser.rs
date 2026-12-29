@@ -255,7 +255,7 @@ pub async fn store_untrusted_counts(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::federation::inbox::status_parser::*;
     use serde_json::json;
 
     #[test]

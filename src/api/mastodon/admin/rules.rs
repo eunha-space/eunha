@@ -84,8 +84,8 @@ async fn entities(state: &AppState, rows: Vec<RuleRow>) -> AppResult<Vec<AdminRu
             text: r.text,
             hint: r.hint,
             priority: r.priority,
-            created_at: super::super::convert::mastodon_date(r.created_at),
-            updated_at: super::super::convert::mastodon_date(r.updated_at),
+            created_at: crate::entities::convert::mastodon_date(r.created_at),
+            updated_at: crate::entities::convert::mastodon_date(r.updated_at),
         })
         .collect())
 }

@@ -19,9 +19,9 @@ use crate::state::AppState;
 #[must_use]
 pub fn context(has_hashtags: bool) -> Value {
     if has_hashtags {
-        super::context_helper::serialized_context(&["activitystreams"], &["hashtag"])
+        crate::federation::context_helper::serialized_context(&["activitystreams"], &["hashtag"])
     } else {
-        super::context_helper::serialized_context(&["activitystreams"], &[])
+        crate::federation::context_helper::serialized_context(&["activitystreams"], &[])
     }
 }
 

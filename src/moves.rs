@@ -151,7 +151,7 @@ pub async fn resolve_account(
     else {
         return Ok(None);
     };
-    let Ok(id) = crate::api::ap::inbox::fetch_remote_account(state, &actor_uri).await else {
+    let Ok(id) = crate::federation::inbox::fetch_remote_account(state, &actor_uri).await else {
         return Ok(None);
     };
     load_account(state, id).await
@@ -326,7 +326,7 @@ pub async fn create_migration(
         acct,
         followers_count,
         target_account_id: Some(target.id.to_string()),
-        created_at: crate::api::mastodon::convert::mastodon_date(row.created_at),
+        created_at: crate::entities::convert::mastodon_date(row.created_at),
     })
 }
 
@@ -515,7 +515,7 @@ pub async fn list_aliases(state: &AppState, account_id: i64) -> AppResult<Vec<Al
             account_id: r.account_id.to_string(),
             acct: r.acct,
             uri: r.uri,
-            created_at: crate::api::mastodon::convert::mastodon_date(r.created_at),
+            created_at: crate::entities::convert::mastodon_date(r.created_at),
         })
         .collect())
 }
@@ -588,7 +588,7 @@ pub async fn create_alias(state: &AppState, account_id: i64, acct: &str) -> AppR
         account_id: account_id.to_string(),
         acct,
         uri,
-        created_at: crate::api::mastodon::convert::mastodon_date(row.created_at),
+        created_at: crate::entities::convert::mastodon_date(row.created_at),
     })
 }
 

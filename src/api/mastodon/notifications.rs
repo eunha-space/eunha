@@ -25,11 +25,11 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::{
-    accounts::{
-        apply_account_stats, batch_account_emojis, batch_account_roles, batch_account_stats,
-        batch_accounts_to_api, fetch_account_emojis,
-    },
+use super::accounts::{
+    apply_account_stats, batch_account_emojis, batch_account_roles, batch_account_stats,
+    batch_accounts_to_api, fetch_account_emojis,
+};
+use crate::entities::{
     convert::account_from_db,
     types::{
         Notification, NotificationGroup, NotificationGroupsResponse, NotificationPagination,
@@ -50,7 +50,7 @@ use crate::{
 async fn fetch_reports_map(
     state: &AppState,
     report_ids: &[i64],
-) -> AppResult<std::collections::HashMap<i64, super::types::Report>> {
+) -> AppResult<std::collections::HashMap<i64, crate::entities::types::Report>> {
     let mut map = std::collections::HashMap::new();
     if report_ids.is_empty() {
         return Ok(map);
@@ -100,14 +100,16 @@ async fn fetch_reports_map(
         }
         map.insert(
             r.id,
-            super::types::Report {
+            crate::entities::types::Report {
                 id: r.id.to_string(),
                 action_taken: r.action_taken_at.is_some(),
-                action_taken_at: r.action_taken_at.map(super::convert::mastodon_date),
+                action_taken_at: r
+                    .action_taken_at
+                    .map(crate::entities::convert::mastodon_date),
                 category: r.category,
                 comment: r.comment,
                 forwarded: r.forwarded,
-                created_at: super::convert::mastodon_date(r.created_at),
+                created_at: crate::entities::convert::mastodon_date(r.created_at),
                 status_ids: r.status_ids.iter().map(|i| i.to_string()).collect(),
                 rule_ids: r
                     .rule_ids
@@ -127,7 +129,7 @@ async fn fetch_reports_map(
 pub async fn report_entity(
     state: &AppState,
     report_id: i64,
-) -> AppResult<Option<super::types::Report>> {
+) -> AppResult<Option<crate::entities::types::Report>> {
     Ok(fetch_reports_map(state, &[report_id])
         .await?
         .remove(&report_id))
@@ -510,7 +512,7 @@ pub async fn get_notifications(
         result.push(Notification {
             id: n.id.to_string(),
             notification_type,
-            created_at: super::convert::mastodon_date(n.created_at),
+            created_at: crate::entities::convert::mastodon_date(n.created_at),
             // Mastodon serializes the notification's own group key here too, so
             // a client can tell which group a single notification belongs to.
             group_key: n
@@ -923,8 +925,8 @@ fn notification_fallback(
     state: &AppState,
     notification_type: &str,
     supported_types: Option<&[String]>,
-    accounts: &[&super::types::Account],
-    report: Option<&super::types::Report>,
+    accounts: &[&crate::entities::types::Account],
+    report: Option<&crate::entities::types::Report>,
     event: Option<&serde_json::Value>,
     moderation_warning: Option<&serde_json::Value>,
     collection: Option<&serde_json::Value>,
@@ -941,7 +943,7 @@ fn notification_fallback(
         return None;
     }
     let h = crate::translation::html_escape;
-    let mention = |account: &super::types::Account| {
+    let mention = |account: &crate::entities::types::Account| {
         let domain = account.acct.split_once('@').map(|(_, d)| d.to_owned());
         link_to_mention(
             &MentionTarget {
@@ -1042,7 +1044,7 @@ async fn rendered_by_id(
     state: &AppState,
     statuses: Vec<crate::db::models::Status>,
     viewer: i64,
-) -> AppResult<std::collections::HashMap<i64, super::types::Status>> {
+) -> AppResult<std::collections::HashMap<i64, crate::entities::types::Status>> {
     let rendered =
         super::timelines::build_status_list_with_filters(state, statuses, Some(viewer)).await?;
     Ok(rendered
@@ -1059,7 +1061,7 @@ async fn notification_statuses(
     notifications: &[DbNotification],
 ) -> AppResult<(
     std::collections::HashMap<i64, i64>,
-    std::collections::HashMap<i64, super::types::Status>,
+    std::collections::HashMap<i64, crate::entities::types::Status>,
 )> {
     let notif_ids: Vec<i64> = notifications.iter().map(|n| n.id).collect();
     let notif_status_map = batch_notification_status_ids(state, &notif_ids).await;
@@ -1069,7 +1071,7 @@ async fn notification_statuses(
         .collect::<std::collections::HashSet<_>>()
         .into_iter()
         .collect();
-    let status_api_map: std::collections::HashMap<i64, super::types::Status> =
+    let status_api_map: std::collections::HashMap<i64, crate::entities::types::Status> =
         if !notif_status_ids.is_empty() {
             let statuses: Vec<crate::db::models::Status> =
                 lookup::statuses(&state.db, &notif_status_ids).await?;
@@ -1125,7 +1127,7 @@ async fn render_groups(
     account_ids.sort_unstable();
     account_ids.dedup();
     let db_accounts: Vec<Account> = lookup::accounts(&state.db, &account_ids).await?;
-    let api_accounts: std::collections::HashMap<i64, super::types::Account> =
+    let api_accounts: std::collections::HashMap<i64, crate::entities::types::Account> =
         batch_accounts_to_api(state, &db_accounts)
             .await
             .into_iter()
@@ -1183,7 +1185,7 @@ async fn render_groups(
             .into_iter()
             .filter(|id| api_accounts.contains_key(id))
             .collect();
-        let samples: Vec<&super::types::Account> = sample_ids
+        let samples: Vec<&crate::entities::types::Account> = sample_ids
             .iter()
             .filter_map(|id| api_accounts.get(id))
             .collect();
@@ -1215,7 +1217,7 @@ async fn render_groups(
                 .map(|(min_id, _)| min_id.map(|id| id.to_string()).unwrap_or_default()),
             page_max_id: pagination.map(|_| most_recent_id.to_string()),
             latest_page_notification_at: pagination
-                .map(|(_, at)| at.map(super::convert::mastodon_date)),
+                .map(|(_, at)| at.map(crate::entities::convert::mastodon_date)),
             sample_account_ids: sample_ids.iter().map(i64::to_string).collect(),
             status_id: target_sid.map(|sid| sid.to_string()),
             report,
@@ -1254,7 +1256,7 @@ async fn render_groups(
     } else {
         Vec::new()
     };
-    let accounts: Vec<super::types::Account> = full_ids
+    let accounts: Vec<crate::entities::types::Account> = full_ids
         .iter()
         .filter_map(|id| api_accounts.get(id).cloned())
         .collect();
@@ -1502,14 +1504,14 @@ pub async fn get_notification_group_accounts(
     ids.sort_unstable();
     ids.dedup();
     let accounts: Vec<Account> = lookup::accounts(&state.db, &ids).await?;
-    let rendered: std::collections::HashMap<String, super::types::Account> =
+    let rendered: std::collections::HashMap<String, crate::entities::types::Account> =
         batch_accounts_to_api(&state, &accounts)
             .await
             .into_iter()
             .map(|a| (a.id.clone(), a))
             .collect();
     // `@paginated_notifications.map(&:from_account)`: one for each.
-    let result: Vec<super::types::Account> = rows
+    let result: Vec<crate::entities::types::Account> = rows
         .iter()
         .filter_map(|(_, from)| rendered.get(&from.to_string()).cloned())
         .collect();
@@ -1875,7 +1877,7 @@ pub async fn get_notification_requests(
         .into_iter()
         .collect();
 
-    let mut last_status_map: std::collections::HashMap<i64, super::types::Status> =
+    let mut last_status_map: std::collections::HashMap<i64, crate::entities::types::Status> =
         std::collections::HashMap::new();
 
     if !last_status_ids.is_empty() {
@@ -1924,7 +1926,7 @@ pub async fn get_notification_requests(
             continue;
         };
         let last_status = r.last_status_id.and_then(|id| last_status_map.remove(&id));
-        let mut api_account = super::convert::account_from_db(&state.urls, acc);
+        let mut api_account = crate::entities::convert::account_from_db(&state.urls, acc);
         api_account.emojis = req_acc_emojis_map.get(&acc.id).cloned().unwrap_or_default();
         api_account.set_roles(req_acc_roles_map.get(&acc.id).cloned().unwrap_or_default());
         if let Some(stats) = req_acc_stats_map.get(&acc.id) {
@@ -1932,8 +1934,8 @@ pub async fn get_notification_requests(
         }
         result.push(NotificationRequest {
             id: r.id.to_string(),
-            created_at: super::convert::mastodon_date(r.created_at),
-            updated_at: super::convert::mastodon_date(r.updated_at),
+            created_at: crate::entities::convert::mastodon_date(r.created_at),
+            updated_at: crate::entities::convert::mastodon_date(r.updated_at),
             notifications_count: r.notifications_count.to_string(),
             last_status,
             account: api_account,
@@ -2269,7 +2271,7 @@ pub async fn get_notification_request(
     let acc = lookup::existing_account(&state.db, r.from_account_id).await?;
 
     let last_status = fetch_last_status(&state, r.last_status_id, auth.account_id).await;
-    let mut api_account = super::convert::account_from_db(&state.urls, &acc);
+    let mut api_account = crate::entities::convert::account_from_db(&state.urls, &acc);
     api_account.emojis = fetch_account_emojis(&state, &acc).await;
     api_account.set_roles({
         let m = batch_account_roles(&state, std::slice::from_ref(&acc)).await;
@@ -2279,8 +2281,8 @@ pub async fn get_notification_request(
     crate::email_subscriptions::fill(&state, std::iter::once(&mut api_account)).await;
     Ok(Json(NotificationRequest {
         id: r.id.to_string(),
-        created_at: super::convert::mastodon_date(r.created_at),
-        updated_at: super::convert::mastodon_date(r.updated_at),
+        created_at: crate::entities::convert::mastodon_date(r.created_at),
+        updated_at: crate::entities::convert::mastodon_date(r.updated_at),
         notifications_count: r.notifications_count.to_string(),
         last_status,
         account: api_account,
@@ -2295,7 +2297,7 @@ async fn fetch_last_status(
     state: &AppState,
     last_status_id: Option<i64>,
     viewer_id: i64,
-) -> Option<super::types::Status> {
+) -> Option<crate::entities::types::Status> {
     let status_id = last_status_id?;
     let s = sqlx::query_as!(
         crate::db::models::Status,
@@ -2416,7 +2418,7 @@ async fn build_notification(
     Ok(Notification {
         id: n.id.to_string(),
         notification_type,
-        created_at: super::convert::mastodon_date(n.created_at),
+        created_at: crate::entities::convert::mastodon_date(n.created_at),
         group_key: n
             .group_key
             .clone()

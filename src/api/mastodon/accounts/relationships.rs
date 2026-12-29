@@ -383,7 +383,7 @@ pub async fn follow(
             };
             let inbox = if inbox.is_empty() {
                 tracing::warn!(target_uri, "inbox URL missing; re-fetching actor profile");
-                match crate::api::ap::inbox::resolve_or_fetch_remote_account(state, &target_uri).await {
+                match crate::federation::inbox::resolve_or_fetch_remote_account(state, &target_uri).await {
                     Err(e) => {
                         tracing::warn!(target_uri, error = %e, "failed to re-fetch actor; dropping Follow");
                         None

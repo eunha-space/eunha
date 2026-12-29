@@ -18,8 +18,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{perm, require_permission};
 use crate::{
-    api::mastodon::convert::EmojiRow,
     custom_emoji,
+    entities::convert::EmojiRow,
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     moderation::action_log::{self, Target},

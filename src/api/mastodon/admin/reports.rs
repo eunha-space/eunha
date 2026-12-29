@@ -64,8 +64,8 @@ pub struct AdminReport {
     pub target_account: Option<AdminAccount>,
     pub assigned_account: Option<AdminAccount>,
     pub action_taken_by_account: Option<AdminAccount>,
-    pub statuses: Vec<super::super::types::Status>,
-    pub rules: Vec<super::super::types::Rule>,
+    pub statuses: Vec<crate::entities::types::Status>,
+    pub rules: Vec<crate::entities::types::Rule>,
 }
 
 async fn admin_account(state: &AppState, id: Option<i64>) -> AppResult<Option<AdminAccount>> {
@@ -86,8 +86,8 @@ pub(crate) async fn report_statuses(
     state: &AppState,
     ids: &[i64],
     viewer: Option<i64>,
-) -> AppResult<Vec<super::super::types::Status>> {
-    use super::super::status_serialize::{build_status, fetch_reblog_data, fetch_status_media};
+) -> AppResult<Vec<crate::entities::types::Status>> {
+    use crate::entities::statuses::{build_status, fetch_reblog_data, fetch_status_media};
     let statuses = sqlx::query_as!(
         models::Status,
         "SELECT
@@ -126,12 +126,14 @@ async fn build(state: &AppState, r: ReportRow, viewer: Option<i64>) -> AppResult
     Ok(AdminReport {
         id: r.id.to_string(),
         action_taken: r.action_taken_at.is_some(),
-        action_taken_at: r.action_taken_at.map(super::super::convert::mastodon_date),
+        action_taken_at: r
+            .action_taken_at
+            .map(crate::entities::convert::mastodon_date),
         category: report_category::to_str(r.category),
         comment: r.comment,
         forwarded: r.forwarded,
-        created_at: super::super::convert::mastodon_date(r.created_at),
-        updated_at: super::super::convert::mastodon_date(r.updated_at),
+        created_at: crate::entities::convert::mastodon_date(r.created_at),
+        updated_at: crate::entities::convert::mastodon_date(r.updated_at),
         account: admin_account(state, Some(r.account_id)).await?,
         target_account: admin_account(state, Some(r.target_account_id)).await?,
         assigned_account: admin_account(state, r.assigned_account_id).await?,

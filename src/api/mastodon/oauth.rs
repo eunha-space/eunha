@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use super::extractors::Params;
 
-use super::types::{AppCredentials, CredentialApplication};
+use crate::entities::types::{AppCredentials, CredentialApplication};
 use crate::{
     db::models::OauthApplication,
     error::{AppError, AppResult},

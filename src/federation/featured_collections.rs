@@ -720,7 +720,8 @@ pub async fn verify_featured_item(
     let account_id = match known {
         Some(id) => id,
         None => {
-            match crate::api::ap::inbox::resolve_or_fetch_remote_account(state, actor_uri).await {
+            match crate::federation::inbox::resolve_or_fetch_remote_account(state, actor_uri).await
+            {
                 Ok(id) => id,
                 Err(_) => return Ok(()),
             }

@@ -54,7 +54,7 @@ pub async fn fetch_remote_status_prefetched(
 /// `VerifyQuoteService::MAX_SYNCHRONOUS_DEPTH`: a quoted post is fetched
 /// for a status at no greater depth than this, so the chain fetched goes one
 /// deeper (a status taken in at depth 0 fetches posts at depths 1 to 3).
-pub(super) const MAX_FETCH_DEPTH: u8 = 2;
+pub(crate) const MAX_FETCH_DEPTH: u8 = 2;
 
 /// `::FetchRemoteStatusService#call` (not the `ActivityPub::` one): the
 /// document at `url`, found as `FetchResourceService` finds it — which
@@ -128,7 +128,7 @@ pub async fn fetch_remote_poll(
     let Some(json) = json.filter(json_ld::supported_context) else {
         return Ok(());
     };
-    if !super::status_parser::is_status_type(&json) {
+    if !crate::federation::inbox::status_parser::is_status_type(&json) {
         return Ok(());
     }
     let activity = serde_json::json!({
@@ -136,7 +136,7 @@ pub async fn fetch_remote_poll(
         "actor": account_uri,
         "object": json,
     });
-    Box::pin(super::status::handle_update(
+    Box::pin(crate::federation::inbox::status::handle_update(
         state,
         &state.instance,
         &activity,
@@ -221,28 +221,29 @@ pub async fn fetch_remote_status_with(
         };
         json_ld::value_or_id(value).map(str::to_owned)
     };
-    let (mut activity, actor_uri, object_uri) = if super::status_parser::is_status_type(&json) {
-        let actor_uri = first_id(json.get("attributedTo"));
-        let object_uri = super::status_parser::uri(&json);
-        let mut activity = serde_json::json!({
-            "type": "Create",
-            "actor": actor_uri,
-            "object": json,
-        });
-        if let Some(context) = activity["object"].get("@context").cloned() {
-            activity["@context"] = context;
-        }
-        (activity, actor_uri, object_uri)
-    } else if type_matches(&json, &["Create", "Announce"]) {
-        let actor_uri = first_id(json.get("actor"));
-        let object_uri = json
-            .get("object")
-            .and_then(json_ld::value_or_id)
-            .map(str::to_owned);
-        (json, actor_uri, object_uri)
-    } else {
-        return Ok(None);
-    };
+    let (mut activity, actor_uri, object_uri) =
+        if crate::federation::inbox::status_parser::is_status_type(&json) {
+            let actor_uri = first_id(json.get("attributedTo"));
+            let object_uri = crate::federation::inbox::status_parser::uri(&json);
+            let mut activity = serde_json::json!({
+                "type": "Create",
+                "actor": actor_uri,
+                "object": json,
+            });
+            if let Some(context) = activity["object"].get("@context").cloned() {
+                activity["@context"] = context;
+            }
+            (activity, actor_uri, object_uri)
+        } else if type_matches(&json, &["Create", "Announce"]) {
+            let actor_uri = first_id(json.get("actor"));
+            let object_uri = json
+                .get("object")
+                .and_then(json_ld::value_or_id)
+                .map(str::to_owned);
+            (json, actor_uri, object_uri)
+        } else {
+            return Ok(None);
+        };
     let (Some(actor_uri), Some(object_uri)) = (actor_uri, object_uri) else {
         return Ok(None);
     };
@@ -315,7 +316,7 @@ pub async fn fetch_remote_status_with(
     }
 
     if announce {
-        Box::pin(super::status::handle_announce(
+        Box::pin(crate::federation::inbox::status::handle_announce(
             state,
             &state.instance,
             &activity,
@@ -323,17 +324,17 @@ pub async fn fetch_remote_status_with(
         ))
         .await?;
     } else if update {
-        Box::pin(super::status::handle_update(
+        Box::pin(crate::federation::inbox::status::handle_update(
             state,
             &state.instance,
             &activity,
         ))
         .await?;
     } else {
-        Box::pin(super::create::create(
+        Box::pin(crate::federation::inbox::create::create(
             state,
             &activity,
-            &super::create::CreateOptions {
+            &crate::federation::inbox::create::CreateOptions {
                 fetched: true,
                 request_id: Some(request_id),
                 depth: options.depth,
@@ -387,7 +388,8 @@ pub async fn fetch_status(
                 .await?;
                 if let Some(status_id) = orphan {
                     tracing::debug!(uri, "got 404 for an orphaned status, deleting it");
-                    super::status::remove_remote_status(state, status_id).await?;
+                    crate::federation::inbox::status::remove_remote_status(state, status_id)
+                        .await?;
                 }
             } else {
                 tracing::debug!(uri, %error, "could not fetch status");

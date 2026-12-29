@@ -55,7 +55,7 @@ pub struct RoleEntry {
 /// An account with subscribers, as the index lists it.
 #[derive(Debug, Serialize)]
 pub struct AccountEntry {
-    pub account: crate::api::mastodon::types::Account,
+    pub account: crate::entities::types::Account,
     /// See [`subs::admin_status`].
     pub status: &'static str,
     /// Every subscription, confirmed or not, as Mastodon counts them.

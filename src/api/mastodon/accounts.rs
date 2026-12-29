@@ -25,7 +25,7 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::{
+use crate::entities::{
     convert::account_from_db,
     types::{Account as ApiAccount, PaginationParams, Preferences, Relationship, SuggestionV2},
 };
@@ -73,10 +73,10 @@ pub use credentials::{
 
 /// Fetch highlighted roles for a local account.  Returns an empty vec for
 /// remote accounts (they have no row in `users`).
-pub(super) async fn fetch_account_roles(
+pub(crate) async fn fetch_account_roles(
     state: &AppState,
     account_id: i64,
-) -> Vec<crate::api::mastodon::types::AccountRole> {
+) -> Vec<crate::entities::types::AccountRole> {
     let row = sqlx::query!(
         // Only highlighted roles are exposed publicly, matching Mastodon's
         // AccountSerializer#roles (`filter(&:highlighted?)`).
@@ -92,7 +92,7 @@ pub(super) async fn fetch_account_roles(
     .flatten();
 
     match row {
-        Some(r) => vec![crate::api::mastodon::types::AccountRole {
+        Some(r) => vec![crate::entities::types::AccountRole {
             id: r.id.to_string(),
             name: r.name,
             color: r.color,
@@ -115,7 +115,10 @@ pub(super) const EVERYONE_ROLE_ID: i64 = -99;
 /// `RoleSerializer` emits `computed_permissions`, which unions in the everyone
 /// role. Without that an admin reads as unable to invite anyone: `invite_users`
 /// lives on the everyone role, and upstream's Admin role does not repeat it.
-pub async fn fetch_account_role(state: &AppState, account_id: i64) -> Option<super::types::Role> {
+pub async fn fetch_account_role(
+    state: &AppState,
+    account_id: i64,
+) -> Option<crate::entities::types::Role> {
     let row = sqlx::query!(
         r#"SELECT ur.id, ur.name, ur.color, ur.highlighted, ur.collection_limit
            FROM users u
@@ -133,7 +136,7 @@ pub async fn fetch_account_role(state: &AppState, account_id: i64) -> Option<sup
         .await
         .ok()?;
 
-    Some(super::types::Role {
+    Some(crate::entities::types::Role {
         id: row.id.to_string(),
         name: row.name,
         color: row.color,
@@ -362,7 +365,10 @@ pub async fn get_account_statuses(
 ) -> AppResult<impl IntoResponse> {
     let account = find_account(&state, id).await?;
     if account.is_unavailable() {
-        return Ok((HeaderMap::new(), Json(Vec::<super::types::Status>::new())));
+        return Ok((
+            HeaderMap::new(),
+            Json(Vec::<crate::entities::types::Status>::new()),
+        ));
     }
     let viewer_id = auth.as_ref().map(|Extension(a)| a.account_id);
 
@@ -378,7 +384,10 @@ pub async fn get_account_statuses(
         .await?
         .is_some();
         if blocked {
-            return Ok((HeaderMap::new(), Json(Vec::<super::types::Status>::new())));
+            return Ok((
+                HeaderMap::new(),
+                Json(Vec::<crate::entities::types::Status>::new()),
+            ));
         }
     }
 
@@ -759,7 +768,7 @@ async fn batch_build_relationships(
             muting_notifications: follow.is_none() && mute.is_some_and(|m| m.hide_notifications),
             muting_expires_at: mute
                 .and_then(|m| m.expires_at)
-                .map(super::convert::mastodon_date),
+                .map(crate::entities::convert::mastodon_date),
             requested: follow_requests_out.contains(&target_id),
             requested_by: requested_by_set.contains(&target_id),
             domain_blocking,
@@ -872,7 +881,7 @@ pub(super) async fn build_relationship(
     let muting_expires_at = muting
         .as_ref()
         .and_then(|m| m.expires_at)
-        .map(super::convert::mastodon_date);
+        .map(crate::entities::convert::mastodon_date);
 
     Ok(Relationship {
         id: target_id.to_string(),
@@ -1006,7 +1015,7 @@ pub async fn get_account_featured_tags(
         crate::middleware::ResolvedInstance,
     >,
     Path(id): Path<i64>,
-) -> AppResult<Json<Vec<super::types::FeaturedTag>>> {
+) -> AppResult<Json<Vec<crate::entities::types::FeaturedTag>>> {
     // `@account.unavailable? ? [] : @account.featured_tags`.
     if find_account(&state, id).await?.is_unavailable() {
         return Ok(Json(vec![]));
@@ -1032,7 +1041,7 @@ pub async fn get_account_featured_tags(
             // `username_with_domain` is the account's `to_param`: its
             // username alone, a remote account's too.
             let url = crate::formatter::text::short_account_tag_url(domain, &r.username, &r.name);
-            super::types::FeaturedTag {
+            crate::entities::types::FeaturedTag {
                 id: r.id.to_string(),
                 name: r.display_name,
                 url,
@@ -1057,7 +1066,7 @@ pub async fn get_familiar_followers(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
     RawQuery(qs): RawQuery,
-) -> AppResult<Json<Vec<super::types::FamiliarFollowers>>> {
+) -> AppResult<Json<Vec<crate::entities::types::FamiliarFollowers>>> {
     auth.require_scope("read:follows")?;
     // `Array(params[:id]).map(&:to_i)`.
     let mut seen = std::collections::HashSet::new();
@@ -1113,7 +1122,7 @@ pub async fn get_familiar_followers(
             .await?
         };
 
-        result.push(super::types::FamiliarFollowers {
+        result.push(crate::entities::types::FamiliarFollowers {
             id: target_id.to_string(),
             accounts: batch_accounts_to_api(&state, &accounts).await,
         });
@@ -1361,7 +1370,7 @@ pub async fn get_account_lists(
     state: AppState,
     Path(target_id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-) -> AppResult<Json<Vec<super::types::List>>> {
+) -> AppResult<Json<Vec<crate::entities::types::List>>> {
     auth.require_scope("read:lists")?;
     // `@account.suspended? ? [] : …`.
     if find_account(&state, target_id)
@@ -1386,7 +1395,7 @@ pub async fn get_account_lists(
 
     let lists = rows
         .into_iter()
-        .map(|r| super::types::List {
+        .map(|r| crate::entities::types::List {
             id: r.id.to_string(),
             title: r.title,
             replies_policy: r.replies_policy,
@@ -1419,7 +1428,10 @@ fn emojifiable_text(a: &Account) -> String {
 }
 
 /// `Account#emojis`: `CustomEmoji.from_text(emojifiable_text, domain)`.
-pub async fn fetch_account_emojis(state: &AppState, a: &Account) -> Vec<super::types::CustomEmoji> {
+pub async fn fetch_account_emojis(
+    state: &AppState,
+    a: &Account,
+) -> Vec<crate::entities::types::CustomEmoji> {
     batch_account_emojis(state, std::slice::from_ref(a))
         .await
         .remove(&a.id)
@@ -1430,12 +1442,12 @@ pub async fn fetch_account_emojis(state: &AppState, a: &Account) -> Vec<super::t
 pub async fn batch_account_emojis(
     state: &AppState,
     accounts: &[Account],
-) -> std::collections::HashMap<i64, Vec<super::types::CustomEmoji>> {
+) -> std::collections::HashMap<i64, Vec<crate::entities::types::CustomEmoji>> {
     let texts: Vec<(i64, Option<String>, String)> = accounts
         .iter()
         .map(|a| (a.id, a.domain.clone(), emojifiable_text(a)))
         .collect();
-    super::convert::emojis_from_texts(state, &texts).await
+    crate::entities::convert::emojis_from_texts(state, &texts).await
 }
 
 /// Batch-fetch role badges for a set of accounts. Only local accounts (domain IS NULL)
@@ -1443,7 +1455,7 @@ pub async fn batch_account_emojis(
 pub async fn batch_account_roles(
     state: &AppState,
     accounts: &[Account],
-) -> std::collections::HashMap<i64, Vec<super::types::AccountRole>> {
+) -> std::collections::HashMap<i64, Vec<crate::entities::types::AccountRole>> {
     let local_ids: Vec<i64> = accounts
         .iter()
         .filter(|a| a.domain.is_none())
@@ -1466,7 +1478,7 @@ pub async fn batch_account_roles(
     .unwrap_or_default()
     .into_iter()
     .map(|r| {
-        let roles = vec![super::types::AccountRole {
+        let roles = vec![crate::entities::types::AccountRole {
             id: r.role_id.to_string(),
             name: r.role_name,
             color: r.role_color,
@@ -1489,7 +1501,7 @@ pub struct AccountStats {
 impl AccountStats {
     /// Put these on an account entity. `last_status_at` is a date alone, as
     /// `AccountSerializer#last_status_at` writes it.
-    pub fn apply(&self, api: &mut super::types::Account) {
+    pub fn apply(&self, api: &mut crate::entities::types::Account) {
         api.statuses_count = self.statuses_count;
         api.following_count = self.following_count;
         api.followers_count = self.followers_count;
@@ -1626,17 +1638,20 @@ pub async fn batch_noindex(
 
 /// Convert a slice of DB accounts to API accounts with profile emojis and roles populated.
 /// [`batch_accounts_to_api`] for one account.
-pub async fn account_to_api(state: &AppState, account: &Account) -> super::types::Account {
+pub async fn account_to_api(
+    state: &AppState,
+    account: &Account,
+) -> crate::entities::types::Account {
     batch_accounts_to_api(state, std::slice::from_ref(account))
         .await
         .pop()
-        .unwrap_or_else(|| super::convert::account_from_db(&state.urls, account))
+        .unwrap_or_else(|| crate::entities::convert::account_from_db(&state.urls, account))
 }
 
 pub async fn batch_accounts_to_api(
     state: &AppState,
     accounts: &[Account],
-) -> Vec<super::types::Account> {
+) -> Vec<crate::entities::types::Account> {
     let emojis_map = batch_account_emojis(state, accounts).await;
     let roles_map = batch_account_roles(state, accounts).await;
     let ids: Vec<i64> = accounts.iter().map(|a| a.id).collect();
@@ -1652,10 +1667,10 @@ pub async fn batch_accounts_to_api(
     } else {
         None
     };
-    let mut api_accounts: Vec<super::types::Account> = accounts
+    let mut api_accounts: Vec<crate::entities::types::Account> = accounts
         .iter()
         .map(|a| {
-            let mut api = super::convert::account_from_db(&state.urls, a);
+            let mut api = crate::entities::convert::account_from_db(&state.urls, a);
             api.emojis = emojis_map.get(&a.id).cloned().unwrap_or_default();
             api.set_roles(roles_map.get(&a.id).cloned().unwrap_or_default());
             api.email_subscriptions = email_subscriptions
@@ -1670,7 +1685,7 @@ pub async fn batch_accounts_to_api(
             api
         })
         .collect();
-    super::formatting::link_profile_mentions(state, api_accounts.iter_mut()).await;
+    crate::entities::formatting::link_profile_mentions(state, api_accounts.iter_mut()).await;
     api_accounts
 }
 
@@ -1752,7 +1767,7 @@ pub async fn user_defaults(state: &AppState, account_id: i64) -> UserDefaults {
 /// `account_stats` table.
 pub async fn apply_account_stats(
     state: &AppState,
-    api: &mut super::types::Account,
+    api: &mut crate::entities::types::Account,
     account_id: i64,
 ) {
     if let Some(stats) = batch_account_stats(state, &[account_id])
@@ -1764,7 +1779,7 @@ pub async fn apply_account_stats(
     if let Some(&noindex) = batch_noindex(state, &[account_id]).await.get(&account_id) {
         api.noindex = Some(noindex);
     }
-    super::formatting::link_profile_mentions(state, std::iter::once(api)).await;
+    crate::entities::formatting::link_profile_mentions(state, std::iter::once(api)).await;
 }
 
 // ── DELETE /api/v1/accounts ────────────────────────────────────────────────

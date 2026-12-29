@@ -9,10 +9,8 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::{
-    extractors::RubyInt,
-    types::{Status, Tag},
-};
+use super::extractors::RubyInt;
+use crate::entities::types::{Status, Tag};
 use crate::{
     error::AppResult,
     middleware::{AuthenticatedUser, ResolvedInstance},
@@ -345,7 +343,10 @@ pub async fn trending_links(
     auth: Option<Extension<AuthenticatedUser>>,
     req_headers: axum::http::HeaderMap,
     uri: axum::http::Uri,
-) -> AppResult<(axum::http::HeaderMap, Json<Vec<super::types::PreviewCard>>)> {
+) -> AppResult<(
+    axum::http::HeaderMap,
+    Json<Vec<crate::entities::types::PreviewCard>>,
+)> {
     let limit = params.limit(DEFAULT_LINKS_LIMIT);
     let offset = params.offset();
     if !crate::settings::boolean(&state, "trends").await {
@@ -353,7 +354,7 @@ pub async fn trending_links(
     }
     let viewer_id = auth.map(|Extension(a)| a.account_id);
     let languages = crate::trends::preferred_languages(&state, viewer_id, &req_headers).await;
-    let cards: Vec<super::types::PreviewCard> =
+    let cards: Vec<crate::entities::types::PreviewCard> =
         links_query(&state, limit, offset, false, &languages, viewer_id)
             .await?
             .into_iter()
@@ -380,7 +381,7 @@ pub(crate) async fn links_query(
     staff: bool,
     languages: &[String],
     viewer_id: Option<i64>,
-) -> AppResult<Vec<(super::types::PreviewCard, i64, bool)>> {
+) -> AppResult<Vec<(crate::entities::types::PreviewCard, i64, bool)>> {
     let rows = sqlx::query!(
         r#"SELECT pc.id,
                   -- `PreviewCard#requires_review?`
@@ -416,7 +417,7 @@ pub(crate) async fn links_query(
             crate::moderation::history::days(state, "links", r.id)
                 .await
                 .into_iter()
-                .map(|d| super::types::TagHistory {
+                .map(|d| crate::entities::types::TagHistory {
                     day: d.day.to_string(),
                     uses: d.uses.to_string(),
                     accounts: d.accounts.to_string(),

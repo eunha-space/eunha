@@ -154,7 +154,7 @@ async fn context_ctx(label: &str) -> (TestContext, Remote, String, String) {
 
 /// Stores `/notes/{name}` the way a search or a boost would.
 async fn store(ctx: &TestContext, base: &str, name: &str) -> i64 {
-    eunha::api::ap::inbox::fetch_remote_status(&ctx.state, &format!("{base}/notes/{name}"))
+    eunha::federation::inbox::fetch_remote_status(&ctx.state, &format!("{base}/notes/{name}"))
         .await
         .unwrap()
         .expect("the remote note should be stored")
@@ -384,11 +384,11 @@ async fn test_context_fetches_the_posts_above() {
     remote.put("/notes/reply", note(&base, "reply", Some("middle"), None));
     let alone = async || {
         let uri = format!("{base}/notes/reply");
-        let options = eunha::api::ap::inbox::FetchOptions {
+        let options = eunha::federation::inbox::FetchOptions {
             backfill: true,
             ..Default::default()
         };
-        eunha::api::ap::inbox::fetch_remote_status_with(&ctx.state, &uri, options)
+        eunha::federation::inbox::fetch_remote_status_with(&ctx.state, &uri, options)
             .await
             .unwrap()
             .unwrap()
@@ -753,7 +753,7 @@ async fn test_create_fetches_first_page_of_replies() {
     );
     let actor = format!("{base}/users/eve");
     // A status is taken only when it concerns someone here: alice follows eve.
-    let eve = eunha::api::ap::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
+    let eve = eunha::federation::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
         .await
         .unwrap();
     sqlx::query(
@@ -933,7 +933,7 @@ async fn test_feature_request_notifies_the_featured_account() {
         })
     };
     remote.put("/collections/1", collection("Neighbours"));
-    eunha::api::ap::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
+    eunha::federation::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
         .await
         .unwrap();
     let alice_uri: String = sqlx::query_scalar("SELECT uri FROM accounts WHERE id = $1")

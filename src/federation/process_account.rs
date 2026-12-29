@@ -1309,7 +1309,7 @@ impl crate::jobs::Job for RemoteAccountRefreshWorker {
         let Some(uri) = account.stored_uri() else {
             return Ok(());
         };
-        match crate::api::ap::inbox::fetch_remote_account(state, uri).await {
+        match crate::federation::inbox::fetch_remote_account(state, uri).await {
             Err(crate::error::AppError::Internal(error))
                 if error
                     .downcast_ref::<ojak::fetch::FetchError>()

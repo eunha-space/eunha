@@ -201,7 +201,7 @@ async fn context(label: &str) -> (TestContext, Remote, String) {
 
 /// Fetches `/notes/{name}` as a search would, and returns its id.
 async fn store(ctx: &TestContext, base: &str, name: &str) -> i64 {
-    eunha::api::ap::inbox::fetch_remote_status(&ctx.state, &format!("{base}/notes/{name}"))
+    eunha::federation::inbox::fetch_remote_status(&ctx.state, &format!("{base}/notes/{name}"))
         .await
         .unwrap()
         .expect("the remote note should be stored")

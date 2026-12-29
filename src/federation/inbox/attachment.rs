@@ -10,7 +10,7 @@ use serde_json::Value;
 /// may be a bare string, a `Link` object, or an array of either. When given an
 /// array, prefers the first image/video/audio link, falling back to the first
 /// link of any type.
-pub(super) fn attachment_url(value: &Value) -> Option<(String, Option<String>)> {
+pub(crate) fn attachment_url(value: &Value) -> Option<(String, Option<String>)> {
     match value {
         Value::String(s) if !s.is_empty() => Some((s.clone(), None)),
         Value::Object(o) => {
@@ -49,7 +49,7 @@ pub(super) fn attachment_url(value: &Value) -> Option<(String, Option<String>)> 
 
 /// An attachment of a remote status, as `MediaAttachmentParser` reads it
 /// for `Create` and `Update` alike.
-pub(super) struct RemoteMedia {
+pub(crate) struct RemoteMedia {
     pub remote_url: String,
     /// `MediaAttachment`'s type, from [`classify_attachment_type`].
     pub kind: i32,
@@ -62,7 +62,7 @@ pub(super) struct RemoteMedia {
 
 /// `as_array(json['attachment'])`: an object's attachments, one that is not
 /// in an array included.
-pub(super) fn attachments_of(object: &Value) -> Vec<Value> {
+pub(crate) fn attachments_of(object: &Value) -> Vec<Value> {
     match object.get("attachment") {
         Some(Value::Array(items)) => items.clone(),
         Some(Value::Null) | None => Vec::new(),
@@ -117,7 +117,7 @@ const BASE83: &str =
 /// characters it is written in (`/^[\w#$%*+,-.:;=?@\[\]^{|}~]+$/`) whose
 /// components (`Blurhash.components`, read from its first character's size
 /// flag) are at most five across and five down. Any other is dropped.
-pub(super) fn supported_blurhash(blurhash: &str) -> bool {
+pub(crate) fn supported_blurhash(blurhash: &str) -> bool {
     let allowed = |c: char| {
         c.is_ascii_alphanumeric()
             || matches!(
@@ -158,7 +158,7 @@ pub(super) fn supported_blurhash(blurhash: &str) -> bool {
 
 /// The media `att` names, or `None` when it has no `url`
 /// (`remote_url.blank?`).
-pub(super) fn remote_media(att: &Value) -> Option<RemoteMedia> {
+pub(crate) fn remote_media(att: &Value) -> Option<RemoteMedia> {
     let att_type_str = att.get("type").and_then(|v| v.as_str()).unwrap_or("");
     // `url` may be a string, a Link object (`{href, mediaType}`), or an
     // array of links — Mastodon resolves all of these.
@@ -211,7 +211,7 @@ pub(super) fn remote_media(att: &Value) -> Option<RemoteMedia> {
 ///
 /// Mastodon 4.7.0 uses the first `Link` it finds and ignores the rest, and
 /// falls back to scanning the content when there is none.
-pub(super) fn preview_card_link(attachments: &[Value]) -> Option<&str> {
+pub(crate) fn preview_card_link(attachments: &[Value]) -> Option<&str> {
     attachments
         .iter()
         .find(|att| att.get("type").and_then(|t| t.as_str()) == Some("Link"))
@@ -219,7 +219,7 @@ pub(super) fn preview_card_link(attachments: &[Value]) -> Option<&str> {
         .filter(|href| !href.is_empty())
 }
 
-pub(super) fn ap_attachment_file_meta(att: &serde_json::Value) -> Option<serde_json::Value> {
+pub(crate) fn ap_attachment_file_meta(att: &serde_json::Value) -> Option<serde_json::Value> {
     let width = att.get("width").and_then(|v| v.as_i64());
     let height = att.get("height").and_then(|v| v.as_i64());
     // Mastodon serializes a video's `duration` as an ISO8601 duration string
@@ -256,7 +256,7 @@ pub(super) fn ap_attachment_file_meta(att: &serde_json::Value) -> Option<serde_j
 
 /// Parse an ActivityPub attachment `duration` into seconds. Accepts a plain
 /// number or an ISO8601 duration's time part (`PT[nH][nM][nS]`, e.g. "PT25.4S").
-pub(super) fn parse_ap_duration(v: &serde_json::Value) -> Option<f64> {
+pub(crate) fn parse_ap_duration(v: &serde_json::Value) -> Option<f64> {
     if let Some(n) = v.as_f64() {
         return Some(n);
     }
@@ -282,7 +282,7 @@ pub(super) fn parse_ap_duration(v: &serde_json::Value) -> Option<f64> {
 
 /// Map an attachment's `type`/`mediaType` to `MediaAttachment`'s type enum
 /// (image 0, gifv 1, video 2, unknown 3, audio 4).
-pub(super) fn classify_attachment_type(att_type_str: &str, media_type_str: &str) -> i32 {
+pub(crate) fn classify_attachment_type(att_type_str: &str, media_type_str: &str) -> i32 {
     use crate::api::mastodon::media::{
         TYPE_AUDIO, TYPE_GIFV, TYPE_IMAGE, TYPE_UNKNOWN, TYPE_VIDEO,
     };
@@ -312,7 +312,7 @@ pub(super) fn classify_attachment_type(att_type_str: &str, media_type_str: &str)
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::federation::inbox::attachment::*;
 
     #[test]
     fn parse_ap_duration_handles_iso8601_and_numbers() {
@@ -375,7 +375,7 @@ mod tests {
 mod media_parser_tests {
     use serde_json::json;
 
-    use super::*;
+    use crate::federation::inbox::attachment::*;
 
     /// `summary` before `name`, a blank one passed over, stripped.
     #[test]

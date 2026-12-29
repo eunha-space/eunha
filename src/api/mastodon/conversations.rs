@@ -13,11 +13,8 @@ use axum::{
     Json,
 };
 
-use super::{
-    accounts::batch_accounts_to_api,
-    timelines::build_status_list_with_filters,
-    types::{Conversation, PaginationParams},
-};
+use super::{accounts::batch_accounts_to_api, timelines::build_status_list_with_filters};
+use crate::entities::types::{Conversation, PaginationParams};
 use crate::{
     db::lookup,
     error::{AppError, AppResult},
@@ -123,7 +120,7 @@ pub async fn get_conversations(
     );
     let mut resp = (resp_headers, Json(result)).into_response();
     resp.extensions_mut()
-        .insert(super::feature_approval::Hydrated);
+        .insert(crate::entities::feature_approval::Hydrated);
     Ok(resp)
 }
 
@@ -370,7 +367,8 @@ pub(crate) async fn render_conversations(
         .collect::<HashSet<_>>()
         .into_iter()
         .collect();
-    let participants: HashMap<i64, super::types::Account> = if participant_ids.is_empty() {
+    let participants: HashMap<i64, crate::entities::types::Account> = if participant_ids.is_empty()
+    {
         HashMap::new()
     } else {
         let accounts = lookup::accounts(&state.db, &participant_ids).await?;
@@ -381,7 +379,8 @@ pub(crate) async fn render_conversations(
     };
 
     let last_status_ids: Vec<i64> = rows.iter().filter_map(|r| r.last_status_id).collect();
-    let last_statuses: HashMap<i64, super::types::Status> = if last_status_ids.is_empty() {
+    let last_statuses: HashMap<i64, crate::entities::types::Status> = if last_status_ids.is_empty()
+    {
         HashMap::new()
     } else {
         let statuses = lookup::statuses(&state.db, &last_status_ids).await?;
@@ -417,6 +416,6 @@ pub(crate) async fn render_conversations(
         accounts.extend(conversation.accounts.iter_mut());
         statuses.extend(conversation.last_status.as_mut());
     }
-    super::feature_approval::hydrate_entities(state, viewer, accounts, statuses).await;
+    crate::entities::feature_approval::hydrate_entities(state, viewer, accounts, statuses).await;
     Ok(result)
 }

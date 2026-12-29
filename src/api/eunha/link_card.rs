@@ -8,10 +8,8 @@ use axum::{routing::post, Extension, Json, Router};
 use serde::Deserialize;
 
 use crate::{
-    api::{
-        eunha::two_factor::signed_in,
-        mastodon::{extractors::Params, types::PreviewCard},
-    },
+    api::{eunha::two_factor::signed_in, mastodon::extractors::Params},
+    entities::types::PreviewCard,
     error::AppResult,
     middleware::AuthenticatedUser,
     rate_limit::{self, LINK_CARDS},

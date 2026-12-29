@@ -9,7 +9,7 @@
 //! Mastodon: app/serializers/rest/v1/instance_serializer.rb
 //! Mastodon: app/presenters/instance_presenter.rb
 
-use super::types::*;
+use crate::entities::types::*;
 use crate::{
     error::{AppError, AppResult},
     middleware::{AuthenticatedUser, ResolvedInstance},
@@ -172,7 +172,7 @@ pub async fn get_extended_description(state: AppState) -> AppResult<Json<Extende
         }
     } else {
         ExtendedDescription {
-            updated_at: row.updated_at.map(super::convert::mastodon_date),
+            updated_at: row.updated_at.map(crate::entities::convert::mastodon_date),
             content: crate::markdown::render_html(&text),
         }
     }))
@@ -689,7 +689,7 @@ async fn count_stats(state: &AppState) -> (i64, i64, i64) {
 async fn fetch_contact_account(
     state: &AppState,
     settings: &crate::settings::Snapshot,
-) -> Option<super::types::Account> {
+) -> Option<crate::entities::types::Account> {
     let configured = settings.string("site_contact_username");
     let handle = configured.trim();
     let handle = handle.strip_prefix('@').unwrap_or(handle);
@@ -726,7 +726,7 @@ async fn fetch_contact_account(
     .await
     .ok()
     .flatten()?;
-    let mut api = super::convert::account_from_db(&state.urls, &account);
+    let mut api = crate::entities::convert::account_from_db(&state.urls, &account);
     api.emojis = super::accounts::fetch_account_emojis(state, &account).await;
     api.set_roles({
         let m = super::accounts::batch_account_roles(state, std::slice::from_ref(&account)).await;

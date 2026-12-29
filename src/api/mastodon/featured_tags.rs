@@ -14,7 +14,7 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::types::{FeaturedTag, Tag};
+use crate::entities::types::{FeaturedTag, Tag};
 use crate::{
     db::lookup,
     error::{AppError, AppResult},
@@ -410,7 +410,7 @@ pub async fn featured_tag_suggestions(
     state: AppState,
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
     Extension(auth): Extension<AuthenticatedUser>,
-) -> AppResult<Json<Vec<super::types::Tag>>> {
+) -> AppResult<Json<Vec<crate::entities::types::Tag>>> {
     auth.require_scope("read:accounts")?;
     let domain = &instance.web_domain();
 
@@ -442,7 +442,7 @@ pub async fn featured_tag_suggestions(
 
     let tags = rows
         .into_iter()
-        .map(|r| super::types::Tag {
+        .map(|r| crate::entities::types::Tag {
             id: r.id.to_string(),
             url: super::tags::tag_url(domain, &r.name),
             name: r.display_name,

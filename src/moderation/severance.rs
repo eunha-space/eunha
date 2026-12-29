@@ -158,6 +158,6 @@ pub async fn serialize(state: &AppState, id: i64) -> Option<Value> {
         "target_name": row.target_name,
         "followers_count": row.followers_count,
         "following_count": row.following_count,
-        "created_at": crate::api::mastodon::convert::mastodon_date(row.created_at),
+        "created_at": crate::entities::convert::mastodon_date(row.created_at),
     }))
 }

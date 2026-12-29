@@ -6,7 +6,7 @@
 use axum::{extract::Extension, http::Uri, Json};
 use std::collections::HashMap;
 
-use super::types::MarkerInfo;
+use crate::entities::types::MarkerInfo;
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
@@ -51,7 +51,7 @@ pub async fn get_markers(
                 MarkerInfo {
                     last_read_id: r.last_read_id.to_string(),
                     version: r.lock_version,
-                    updated_at: super::convert::mastodon_date(r.updated_at),
+                    updated_at: crate::entities::convert::mastodon_date(r.updated_at),
                 },
             );
         }
@@ -128,7 +128,7 @@ pub async fn set_markers(
             MarkerInfo {
                 last_read_id: row.last_read_id.to_string(),
                 version: row.lock_version,
-                updated_at: super::convert::mastodon_date(row.updated_at),
+                updated_at: crate::entities::convert::mastodon_date(row.updated_at),
             },
         );
     }

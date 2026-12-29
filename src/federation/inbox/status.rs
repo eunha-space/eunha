@@ -12,8 +12,8 @@ use serde_json::Value;
 
 use crate::{error::AppResult, state::AppState};
 
-use super::attachment::preview_card_link;
-use super::{
+use crate::federation::inbox::attachment::preview_card_link;
+use crate::federation::inbox::{
     acquire_create_lock, delete_arrived_first, delete_later, fetch_remote_status,
     resolve_or_fetch_remote_account, same_host, sync_remote_poll,
 };
@@ -23,7 +23,7 @@ use crate::federation::json_ld_helper::{ids, type_is};
 /// (`delete_person`), an authorization to feature it that it gave
 /// (`delete_feature_authorization!`), or else one of its statuses or a quote
 /// stamp it gave (`delete_object`).
-pub(super) async fn handle_delete(
+pub(crate) async fn handle_delete(
     state: &AppState,
     _instance: &crate::config::InstanceConfig,
     activity: &Value,
@@ -151,14 +151,16 @@ async fn delete_object(
         .and_then(|t| t.as_str());
     match object_type {
         Some("QuoteAuthorization") => {
-            super::quote::revoke_by_stamp(state, activity, actor_uri, uri).await?;
+            crate::federation::inbox::quote::revoke_by_stamp(state, activity, actor_uri, uri)
+                .await?;
         }
         Some("Note" | "Question") => {
             delete_status(state, activity, account_id, uri).await?;
         }
         _ => {
             if !delete_status(state, activity, account_id, uri).await? {
-                super::quote::revoke_by_stamp(state, activity, actor_uri, uri).await?;
+                crate::federation::inbox::quote::revoke_by_stamp(state, activity, actor_uri, uri)
+                    .await?;
             }
         }
     }
@@ -217,7 +219,7 @@ async fn delete_status(
 
 /// `RemoveStatusService` with `redraft: false` for a remote status whose
 /// server says it is gone (`FetchRemoteStatusService#fetch_status`).
-pub(super) async fn remove_remote_status(state: &AppState, status_id: i64) -> AppResult<()> {
+pub(crate) async fn remove_remote_status(state: &AppState, status_id: i64) -> AppResult<()> {
     crate::remove_status::call(state, status_id, crate::remove_status::Options::default()).await?;
     Ok(())
 }
@@ -229,7 +231,7 @@ pub(super) async fn remove_remote_status(state: &AppState, status_id: i64) -> Ap
 /// was fetched as another `Announce`'s object: fetching what it boosts counts
 /// against the same chain, as `fetch_remote_original_status` passes
 /// `@options[:request_id]` on, so that a chain of boosts of boosts ends.
-pub(super) async fn handle_announce(
+pub(crate) async fn handle_announce(
     state: &AppState,
     _instance: &crate::config::InstanceConfig,
     activity: &Value,
@@ -275,7 +277,7 @@ pub(super) async fn handle_announce(
     // `Announce#requested_through_relay?`: relayed to us by an enabled
     // bidirectional relay, or sent by one.
     let requested_through_relay = activity
-        .get(super::THROUGH_RELAY)
+        .get(crate::federation::inbox::THROUGH_RELAY)
         .is_some_and(|flag| flag == &Value::Bool(true))
         || crate::relays::forwards_to_us(state, booster_id).await;
 
@@ -290,7 +292,7 @@ pub(super) async fn handle_announce(
     // `Announce#related_to_local_activity?`: the booster has followers here,
     // came through a relay, or boosted a local post.
     let followed_by_local_accounts =
-        super::followed_by_local_accounts(state, activity, booster_id).await?;
+        crate::federation::inbox::followed_by_local_accounts(state, activity, booster_id).await?;
     let reblog_of_local_status = match original_id {
         Some(id) => sqlx::query_scalar!(
             r#"SELECT (a.domain IS NULL) AS "local!" FROM statuses s
@@ -313,7 +315,11 @@ pub(super) async fn handle_announce(
     let Some(object_id) = object.and_then(crate::federation::json_ld::value_or_id) else {
         return Ok(());
     };
-    let lock = super::acquire_lockable_or_retry(state, &format!("announce:{object_id}")).await?;
+    let lock = crate::federation::inbox::acquire_lockable_or_retry(
+        state,
+        &format!("announce:{object_id}"),
+    )
+    .await?;
     let result = Box::pin(store_boost(
         state,
         activity,
@@ -366,7 +372,7 @@ async fn store_boost(state: &AppState, activity: &Value, announce: Announce<'_>)
     // booster (`fetch_remote_original_status`).
     if original_id.is_none() {
         let embedded_self_boost = object
-            .filter(|o| o.is_object() && super::status_parser::is_status_type(o))
+            .filter(|o| o.is_object() && crate::federation::inbox::status_parser::is_status_type(o))
             .filter(|o| {
                 let attributed = match o.get("attributedTo") {
                     Some(Value::Array(items)) => items.first(),
@@ -382,10 +388,10 @@ async fn store_boost(state: &AppState, activity: &Value, announce: Announce<'_>)
                 "actor": actor_uri,
                 "object": embedded,
             });
-            Box::pin(super::create::create(
+            Box::pin(crate::federation::inbox::create::create(
                 state,
                 &virtual_create,
-                &super::create::CreateOptions {
+                &crate::federation::inbox::create::CreateOptions {
                     fetched: true,
                     request_id: request_id.map(str::to_owned),
                     ..Default::default()
@@ -402,10 +408,10 @@ async fn store_boost(state: &AppState, activity: &Value, announce: Announce<'_>)
             if crate::federation::local_uri::is_local(state, boosted_uri) {
                 return Ok(());
             }
-            original_id = super::fetch_remote_status_with(
+            original_id = crate::federation::inbox::fetch_remote_status_with(
                 state,
                 boosted_uri,
-                super::FetchOptions {
+                crate::federation::inbox::FetchOptions {
                     on_behalf_of: crate::federation::json_ld::local_follower(state, booster_id)
                         .await,
                     request_id: request_id.map(str::to_owned),
@@ -564,7 +570,7 @@ async fn store_boost(state: &AppState, activity: &Value, announce: Announce<'_>)
     Ok(())
 }
 
-pub(super) async fn handle_like(
+pub(crate) async fn handle_like(
     state: &AppState,
     _instance: &crate::config::InstanceConfig,
     activity: &Value,
@@ -585,7 +591,7 @@ pub(super) async fn handle_like(
     // local post is recorded (`return if original_status.nil? ||
     // !original_status.account.local?`), or one of a direct message by
     // somebody it is between.
-    let Some(status_id) = super::kept_status(state, object_uri).await? else {
+    let Some(status_id) = crate::federation::inbox::kept_status(state, object_uri).await? else {
         return Ok(());
     };
     if !crate::reactions::accepts(state, status_id, actor_uri).await? {
@@ -707,7 +713,7 @@ async fn notify_status_author(
     .await;
 }
 
-pub(super) async fn handle_update(
+pub(crate) async fn handle_update(
     state: &AppState,
     _instance: &crate::config::InstanceConfig,
     activity: &Value,
@@ -747,7 +753,7 @@ pub(super) async fn handle_update(
         &crate::federation::fetch_resource::ACTOR_TYPES,
     ) {
         "Person"
-    } else if super::status_parser::is_status_type(object) {
+    } else if crate::federation::inbox::status_parser::is_status_type(object) {
         // `supported_object_type? || converted_object_type?`.
         "Note"
     } else {
@@ -798,8 +804,9 @@ pub(super) async fn handle_update(
                 return Ok(());
             }
 
-            let text = super::status_parser::processed_text(state, object);
-            let spoiler_text = super::status_parser::processed_spoiler_text(object);
+            let text = crate::federation::inbox::status_parser::processed_text(state, object);
+            let spoiler_text =
+                crate::federation::inbox::status_parser::processed_spoiler_text(object);
             // `@account.sensitized? || @status_parser.sensitive`.
             let sensitive = object
                 .get("sensitive")
@@ -817,7 +824,7 @@ pub(super) async fn handle_update(
                 .await?
                 .unwrap_or(false);
             // `StatusParser#language`.
-            let language = super::status_parser::language(object);
+            let language = crate::federation::inbox::status_parser::language(object);
             let edited_at = object
                 .get("updated")
                 .and_then(|p| p.as_str())
@@ -834,7 +841,9 @@ pub(super) async fn handle_update(
             .fetch_optional(&state.db)
             .await?;
             let quote_policy = match actor_account {
-                Some(id) => Some(super::remote_quote_policy(state, id, object).await),
+                Some(id) => {
+                    Some(crate::federation::inbox::remote_quote_policy(state, id, object).await)
+                }
                 None => None,
             };
             let previous = sqlx::query!(
@@ -865,16 +874,17 @@ pub(super) async fn handle_update(
             // transaction the whole edit is made in: nothing of it is kept,
             // and the activity is tried again.
             if previous.is_some() {
-                if let Some(error) =
-                    super::quote::QuoteFields::unreadable(object, state.instance.web_domain())
-                {
+                if let Some(error) = crate::federation::inbox::quote::QuoteFields::unreadable(
+                    object,
+                    state.instance.web_domain(),
+                ) {
                     return Err(error);
                 }
             }
             // `update_poll!` saving a `Question` with no option raises
             // `RecordInvalid` inside the edit's transaction, and none of the
             // edit is kept.
-            if super::poll_parser::PollParser::parse(object)
+            if crate::federation::inbox::poll_parser::PollParser::parse(object)
                 .is_some_and(|poll| poll.options.is_empty())
             {
                 tracing::debug!(note_uri, "refused an edit whose poll has no options");
@@ -907,7 +917,10 @@ pub(super) async fn handle_update(
                     )
                     .fetch_optional(&state.db)
                     .await?;
-                    match (super::poll_parser::PollParser::parse(object), before) {
+                    match (
+                        crate::federation::inbox::poll_parser::PollParser::parse(object),
+                        before,
+                    ) {
                         (Some(poll), Some(before)) => {
                             poll.options != before.options || poll.multiple != before.multiple
                         }
@@ -958,7 +971,7 @@ pub(super) async fn handle_update(
             // new one created; at most `MEDIA_ATTACHMENTS_LIMIT`. Those no
             // longer listed stay attached, for the history, and the order is
             // recorded.
-            let attachments = super::attachment::attachments_of(object);
+            let attachments = crate::federation::inbox::attachment::attachments_of(object);
             let previous_media = sqlx::query!(
                 r#"SELECT id, remote_url, thumbnail_remote_url, description
                    FROM media_attachments WHERE status_id = $1 ORDER BY id"#,
@@ -982,7 +995,7 @@ pub(super) async fn handle_update(
                 if media_ids.len() >= 4 {
                     break;
                 }
-                let Some(media) = super::attachment::remote_media(att) else {
+                let Some(media) = crate::federation::inbox::attachment::remote_media(att) else {
                     continue;
                 };
                 // `skip_download`: a new attachment from a domain blocked
@@ -1104,7 +1117,9 @@ pub(super) async fn handle_update(
                             mentioned.push(id);
                         }
                     }
-                    Err(error) if super::create::fetch_failed_for_now(&error) => {
+                    Err(error)
+                        if crate::federation::inbox::create::fetch_failed_for_now(&error) =>
+                    {
                         if !unresolved.iter().any(|u| u == href) {
                             unresolved.push(href.to_owned());
                         }
@@ -1131,7 +1146,8 @@ pub(super) async fn handle_update(
             .execute(&state.db)
             .await?;
             for uri in unresolved {
-                super::create::resolve_mention_later(state, row.id, uri, None).await;
+                crate::federation::inbox::create::resolve_mention_later(state, row.id, uri, None)
+                    .await;
             }
 
             // `update_tags!`: the featured tags the edit added or took away.
@@ -1163,7 +1179,8 @@ pub(super) async fn handle_update(
 
             sync_remote_poll(state, row.id, row.account_id, object, true).await?;
             // `update_counts!`.
-            super::status_parser::store_untrusted_counts(state, row.id, object).await?;
+            crate::federation::inbox::status_parser::store_untrusted_counts(state, row.id, object)
+                .await?;
 
             // `update_quote!` or `update_quote_approval!`, then
             // `broadcast_updates!`: for an edit that changed something, and
@@ -1173,7 +1190,7 @@ pub(super) async fn handle_update(
             // `update_immediate_attributes!`, before `update_metadata!` runs
             // `update_quote!`, so there it never is: see the
             // `remote-edit-quote-change-significant` divergence.
-            let quote_moved = super::quote::update_quote(
+            let quote_moved = crate::federation::inbox::quote::update_quote(
                 state,
                 row.id,
                 row.account_id,
@@ -1259,10 +1276,10 @@ async fn create_from_update(state: &AppState, activity: &Value, object: &Value) 
     }
     let mut create = activity.clone();
     create["type"] = Value::String("Create".into());
-    Box::pin(super::create::create(
+    Box::pin(crate::federation::inbox::create::create(
         state,
         &create,
-        &super::create::CreateOptions::default(),
+        &crate::federation::inbox::create::CreateOptions::default(),
     ))
     .await
 }
@@ -1310,10 +1327,10 @@ async fn implicit_status_update(
         return Ok(());
     }
     // `update_counts!`.
-    super::status_parser::store_untrusted_counts(state, row.id, object).await?;
+    crate::federation::inbox::status_parser::store_untrusted_counts(state, row.id, object).await?;
     // `update_quote_approval!`, then `broadcast_updates!` if the quote
     // changed state.
-    if super::quote::update_quote(
+    if crate::federation::inbox::quote::update_quote(
         state,
         row.id,
         row.account_id,

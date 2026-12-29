@@ -72,8 +72,8 @@ impl From<Row> for AdminRelay {
             state: relays::state::to_str(r.state),
             enabled: r.state == relays::state::ACCEPTED,
             follow_activity_id: r.follow_activity_id,
-            created_at: super::super::convert::mastodon_date(r.created_at),
-            updated_at: super::super::convert::mastodon_date(r.updated_at),
+            created_at: crate::entities::convert::mastodon_date(r.created_at),
+            updated_at: crate::entities::convert::mastodon_date(r.updated_at),
         }
     }
 }

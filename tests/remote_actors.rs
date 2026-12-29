@@ -234,7 +234,7 @@ async fn test_a_new_actor_is_stored_as_mastodon_stores_it() {
                "to": ["https://www.w3.org/ns/activitystreams#Public"]}),
     );
 
-    let id = eunha::api::ap::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
+    let id = eunha::federation::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
         .await
         .expect("the actor is stored");
 
@@ -431,7 +431,7 @@ async fn test_an_update_replaces_the_profile() {
     let (ctx, server) = spawn_server("actors-update").await;
     let actor = server.actor();
     server.remote.put("/users/eve", server.full_actor());
-    let id = eunha::api::ap::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
+    let id = eunha::federation::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
         .await
         .unwrap();
 
@@ -564,7 +564,7 @@ async fn test_a_multikey_keeps_its_expiry_and_revocation() {
     document["assertionMethod"][0]["expires"] = json!("2030-01-02T03:04:05Z");
     document["assertionMethod"][0]["revoked"] = json!("2026-12-01T00:00:00Z");
     server.remote.put("/users/eve", document);
-    let id = eunha::api::ap::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
+    let id = eunha::federation::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
         .await
         .unwrap();
 
@@ -625,7 +625,8 @@ async fn test_an_actor_webfinger_disowns_is_not_stored() {
     server.remote.put("/users/eve", server.full_actor());
     server.webfinger(&format!("{}/users/someone-else", server.base));
 
-    let result = eunha::api::ap::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor).await;
+    let result =
+        eunha::federation::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor).await;
     assert!(result.is_err());
     let stored: i64 = sqlx::query_scalar("SELECT count(*) FROM accounts WHERE uri = $1")
         .bind(&actor)
@@ -657,7 +658,7 @@ async fn test_an_actor_whose_webfinger_subject_is_malformed_is_not_stored() {
             }),
         );
         let result =
-            eunha::api::ap::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor).await;
+            eunha::federation::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor).await;
         assert!(result.is_err(), "{subject}");
         let stored: i64 = sqlx::query_scalar("SELECT count(*) FROM accounts WHERE uri = $1")
             .bind(&actor)
@@ -680,7 +681,7 @@ async fn test_new_account_from_blocked_domain_starts_limited() {
     .await
     .unwrap();
     let actor = server.actor();
-    let id = eunha::api::ap::inbox::resolve_or_fetch_remote_account_prefetched(
+    let id = eunha::federation::inbox::resolve_or_fetch_remote_account_prefetched(
         &ctx.state,
         &actor,
         server.full_actor(),
@@ -714,7 +715,7 @@ async fn test_a_confirmed_rename_takes_the_handle() {
             "links": [{"rel": "self", "type": "application/activity+json", "href": actor}],
         }),
     );
-    let id = eunha::api::ap::inbox::resolve_or_fetch_remote_account_prefetched(
+    let id = eunha::federation::inbox::resolve_or_fetch_remote_account_prefetched(
         &ctx.state,
         &actor,
         document.clone(),
@@ -742,7 +743,7 @@ async fn test_a_confirmed_rename_takes_the_handle() {
 
     server.webfinger(&actor);
     server.remote.put("/users/eve", server.full_actor());
-    eunha::api::ap::inbox::fetch_remote_account(&ctx.state, &actor)
+    eunha::federation::inbox::fetch_remote_account(&ctx.state, &actor)
         .await
         .unwrap();
     let username: String = sqlx::query_scalar("SELECT username FROM accounts WHERE id = $1")
@@ -788,7 +789,7 @@ async fn test_a_refresh_asks_webfinger_for_the_actor() {
     let (ctx, server) = spawn_server("actors-refresh").await;
     let actor = server.actor();
     server.remote.put("/users/eve", server.full_actor());
-    let id = eunha::api::ap::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
+    let id = eunha::federation::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
         .await
         .unwrap();
 
@@ -831,7 +832,7 @@ async fn test_a_refresh_webfinger_says_is_gone_suspends_the_account() {
     let (ctx, server) = spawn_server("actors-refresh-gone").await;
     let actor = server.actor();
     server.remote.put("/users/eve", server.full_actor());
-    let id = eunha::api::ap::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
+    let id = eunha::federation::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
         .await
         .unwrap();
 
@@ -861,7 +862,7 @@ async fn test_a_refresh_webfinger_cannot_answer_changes_nothing() {
     let (ctx, server) = spawn_server("actors-refresh-404").await;
     let actor = server.actor();
     server.remote.put("/users/eve", server.full_actor());
-    let id = eunha::api::ap::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
+    let id = eunha::federation::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
         .await
         .unwrap();
     let mut changed = server.full_actor();
@@ -888,7 +889,7 @@ async fn test_an_actor_moved_to_itself_is_marked_as_moved() {
     let actor = server.actor();
     let mut document = server.full_actor();
     document["movedTo"] = json!(actor);
-    let id = eunha::api::ap::inbox::resolve_or_fetch_remote_account_prefetched(
+    let id = eunha::federation::inbox::resolve_or_fetch_remote_account_prefetched(
         &ctx.state, &actor, document,
     )
     .await
@@ -913,7 +914,7 @@ async fn test_an_account_without_a_feature_policy_is_refreshed_when_its_server_h
     let (ctx, server) = spawn_server("actors-feature-policy").await;
     let actor = server.actor();
     server.remote.put("/users/eve", server.full_actor());
-    let id = eunha::api::ap::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
+    let id = eunha::federation::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
         .await
         .unwrap();
     let mut changed = server.full_actor();
@@ -983,7 +984,7 @@ async fn test_accounts_refresh_fetches_the_actor_again() {
     let (ctx, server) = spawn_server("actors-cli-refresh").await;
     let actor = server.actor();
     server.remote.put("/users/eve", server.full_actor());
-    let id = eunha::api::ap::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
+    let id = eunha::federation::inbox::resolve_or_fetch_remote_account(&ctx.state, &actor)
         .await
         .expect("the actor is stored");
     let rename = async |name: &str| {

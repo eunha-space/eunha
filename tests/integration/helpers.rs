@@ -836,7 +836,7 @@ impl TestContext {
         // Likewise for inbound activities: handle them in the request rather
         // than on the ingress queue, so a POST to /inbox has taken effect by
         // the time it returns.
-        eunha::api::ap::inbox::enable_sync_ingress();
+        eunha::federation::inbox::enable_sync_ingress();
 
         // Use a unique subdomain per test so instances are isolated.
         let uid = &Uuid::new_v4().to_string()[..8];

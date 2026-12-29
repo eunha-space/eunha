@@ -10,9 +10,9 @@ use std::collections::HashMap;
 use sqlx::Row;
 use unicode_segmentation::UnicodeSegmentation;
 
-use super::convert::InstanceUrls;
-use super::types;
 use crate::db::models;
+use crate::entities::convert::InstanceUrls;
+use crate::entities::types;
 use crate::formatter::{self, extractor, MentionTarget, Options};
 use crate::state::AppState;
 
@@ -285,7 +285,7 @@ pub async fn link_profile_mentions<'a>(
             account.note = formatter::local_bio(note, &options, &lookup);
         }
         if !account.fields.is_empty() {
-            let raw = super::convert::fields_from_db(
+            let raw = crate::entities::convert::fields_from_db(
                 fields.as_ref().unwrap_or(&serde_json::json!([])),
                 true,
             );
@@ -386,7 +386,7 @@ pub async fn apply_quote_fallbacks(state: &AppState, statuses: &mut [&mut types:
 
 #[cfg(test)]
 mod tests {
-    use super::countable_length;
+    use crate::entities::formatting::countable_length;
 
     #[test]
     fn plain_text_counts_graphemes() {
@@ -424,7 +424,7 @@ mod tests {
     #[test]
     fn html_to_plain_text_keeps_breaks() {
         assert_eq!(
-            super::html_to_plain_text("<p>a &amp; b<br>c</p><p>d</p>"),
+            crate::entities::formatting::html_to_plain_text("<p>a &amp; b<br>c</p><p>d</p>"),
             "a & b\nc\nd"
         );
     }

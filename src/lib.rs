@@ -30,6 +30,7 @@ pub mod email;
 pub mod email_codes;
 pub mod email_subscriptions;
 pub mod encryption_keys;
+pub mod entities;
 pub mod error;
 pub mod error_reporting;
 pub mod fasp;

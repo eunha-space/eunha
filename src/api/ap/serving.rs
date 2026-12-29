@@ -18,7 +18,7 @@
 //!
 //! The inboxes are ojak's too. What arrives in them is authenticated by
 //! ojak, with the keys eunha already holds in `accounts` tried first, and
-//! handed to eunha's own dispatcher (`super::inbox::received`) reduced to
+//! handed to eunha's own dispatcher (`crate::federation::inbox::received`) reduced to
 //! what its sender can vouch for.
 //!
 //! Mastodon: app/controllers/accounts_controller.rb
@@ -44,9 +44,9 @@ use ojak::federation::{
 use serde_json::{json, Value};
 use url::Url;
 
-use super::objects::{load_local_account, AccountRef};
 use crate::db::models::Account;
 use crate::error::{AppError, AppResult};
+use crate::federation::objects::{load_local_account, AccountRef};
 use crate::state::AppState;
 
 type Ctx = Context<AppState>;
@@ -91,7 +91,7 @@ pub fn federation() -> Federation<AppState> {
         // `acct:alice@{LOCAL_DOMAIN}`, wherever WebFinger is served.
         .handle_host(|ctx: &Ctx| Some(ctx.data().instance.local_domain.clone()))
         .actor(INSTANCE, "/actor", |ctx: Ctx, _: String| async move {
-            let actor = super::objects::instance_actor_json(ctx.data()).await?;
+            let actor = crate::federation::objects::instance_actor_json(ctx.data()).await?;
             expires_in(&ctx, Vary::Nothing, 600, true).await;
             Ok(Found::Found(actor))
         })
@@ -128,7 +128,7 @@ pub fn federation() -> Federation<AppState> {
                 let signer = signer(&ctx).await;
                 let page = ctx.query_value("page");
                 let document = found(
-                    super::collections::featured_collections(
+                    crate::federation::collections::featured_collections(
                         ctx.data(),
                         domain(&ctx),
                         id,
@@ -168,7 +168,7 @@ pub fn federation() -> Federation<AppState> {
                 };
                 let signer = signer(&ctx).await;
                 let document = found(
-                    super::collections::collection_item_document(
+                    crate::federation::collections::collection_item_document(
                         ctx.data(),
                         domain(&ctx),
                         owner,
@@ -222,7 +222,7 @@ pub fn federation() -> Federation<AppState> {
             let Some(id) = number(&values["id"]) else {
                 return Ok(Found::NotFound);
             };
-            let document = found(super::note::emoji_object(ctx.data(), id).await)?;
+            let document = found(crate::federation::note::emoji_object(ctx.data(), id).await)?;
             if matches!(document, Found::Found(_)) {
                 expires_in(&ctx, Vary::Signature, 180, true).await;
             }
@@ -321,7 +321,7 @@ pub fn federation() -> Federation<AppState> {
         // until the first has stored it.
         .key_fetched(|ctx: Ctx, actor: Value| async move {
             let id = actor.get("id").and_then(Value::as_str).unwrap_or_default().to_owned();
-            if let Err(error) = super::inbox::store_key_fetched_actor(ctx.data(), actor).await {
+            if let Err(error) = crate::federation::inbox::store_key_fetched_actor(ctx.data(), actor).await {
                 tracing::debug!(actor = %id, %error, "account not stored from its key fetch");
             }
         }))
@@ -400,7 +400,7 @@ pub fn federation() -> Federation<AppState> {
                 None => None,
             };
             let forwardable = forwardable(ctx.data(), &received);
-            super::inbox::received_at(
+            crate::federation::inbox::received_at(
                 ctx.data(),
                 received.vouched,
                 received.forwarder.as_ref().map(url::Url::as_str),
@@ -431,8 +431,12 @@ pub fn federation() -> Federation<AppState> {
                         if !account_accepts_federation(&ctx, &account).await? {
                             return Ok(Found::Gone(None));
                         }
-                        let actor =
-                            super::objects::actor_json(ctx.data(), domain(&ctx), &account).await?;
+                        let actor = crate::federation::objects::actor_json(
+                            ctx.data(),
+                            domain(&ctx),
+                            &account,
+                        )
+                        .await?;
                         // `expires_in 3.minutes, public: !(actors_require_signature? &&
                         // signed_request_account.present?)`.
                         let signer = signer(&ctx).await;
@@ -480,7 +484,7 @@ pub fn federation() -> Federation<AppState> {
                             return Ok(Found::NotFound);
                         };
                         let reader = reader(&ctx).await?;
-                        match super::collections::quote_authorization_document(
+                        match crate::federation::collections::quote_authorization_document(
                             ctx.data(),
                             who,
                             id,
@@ -508,9 +512,12 @@ pub fn federation() -> Federation<AppState> {
                         let Some(who) = who else {
                             return Ok(Found::NotFound);
                         };
-                        let document =
-                            super::collections::account_collections(ctx.data(), domain(&ctx), who)
-                                .await;
+                        let document = crate::federation::collections::account_collections(
+                            ctx.data(),
+                            domain(&ctx),
+                            who,
+                        )
+                        .await;
                         cached_for_public(&ctx, Vary::Page, 180, found(document)).await
                     },
                 )
@@ -733,11 +740,11 @@ pub fn federation() -> Federation<AppState> {
 fn forwardable(
     state: &AppState,
     received: &ojak::federation::Received<ojak_vocab::generated::AnyObject>,
-) -> super::inbox::Forwardable {
-    use super::inbox::Forwardable;
+) -> crate::federation::inbox::Forwardable {
+    use crate::federation::inbox::Forwardable;
     use ojak::federation::VouchedBy;
     let document = &received.document;
-    if !super::inbox::signed_in_itself(document) {
+    if !crate::federation::inbox::signed_in_itself(document) {
         return Forwardable::No;
     }
     match received.vouched_by {
@@ -960,9 +967,9 @@ async fn of_status(ctx: &Ctx, document: AppResult<(Value, bool)>) -> Answer<Foun
 
 /// Who signed the request, as an account eunha knows
 /// (`signed_request_account`).
-async fn reader(ctx: &Ctx) -> Answer<Option<super::objects::Reader>> {
+async fn reader(ctx: &Ctx) -> Answer<Option<crate::federation::objects::Reader>> {
     let signer = signer(ctx).await;
-    Ok(super::objects::reader(ctx.data(), signer.as_deref()).await?)
+    Ok(crate::federation::objects::reader(ctx.data(), signer.as_deref()).await?)
 }
 
 /// `CollectionsController#show` on a collection: cached for thirty
@@ -970,7 +977,7 @@ async fn reader(ctx: &Ctx) -> Answer<Option<super::objects::Reader>> {
 /// otherwise, publicly, in public fetch mode alone.
 async fn collection(ctx: &Ctx, owner: Option<i64>, id: i64) -> Answer<Found<Value>> {
     let signer = signer(ctx).await;
-    match super::collections::collection_document(
+    match crate::federation::collections::collection_document(
         ctx.data(),
         domain(ctx),
         owner,
@@ -995,7 +1002,7 @@ async fn collection(ctx: &Ctx, owner: Option<i64>, id: i64) -> Answer<Found<Valu
 /// 30.seconds, public: true if public_fetch_mode?`.
 async fn feature_authorization(ctx: &Ctx, who: AccountRef<'_>, id: i64) -> Answer<Found<Value>> {
     let signer = signer(ctx).await;
-    let document = super::collections::feature_authorization_document(
+    let document = crate::federation::collections::feature_authorization_document(
         ctx.data(),
         domain(ctx),
         who,
@@ -1355,11 +1362,17 @@ async fn status(
         return Ok(Found::NotFound);
     };
     let reader = reader(ctx).await?;
-    let servable =
-        match super::objects::servable_status(ctx.data(), who, status_id, reader.as_ref()).await {
-            Ok(servable) => servable,
-            Err(error) => return found(Err(error)),
-        };
+    let servable = match crate::federation::objects::servable_status(
+        ctx.data(),
+        who,
+        status_id,
+        reader.as_ref(),
+    )
+    .await
+    {
+        Ok(servable) => servable,
+        Err(error) => return found(Err(error)),
+    };
     let public = servable.distributable() && public_fetch_mode(ctx).await;
     let document = match servable.reblog_of_id {
         // `redirect_to_original`: a boost sends whoever asks for it to the
@@ -1412,7 +1425,8 @@ async fn status(
             crate::portability::backup::announce_document(announce)
         }
         None => {
-            let Some(bundle) = super::note::build_note(ctx.data(), domain(ctx), status_id).await?
+            let Some(bundle) =
+                crate::federation::note::build_note(ctx.data(), domain(ctx), status_id).await?
             else {
                 return Ok(Found::NotFound);
             };
@@ -1576,9 +1590,9 @@ async fn outbox_page(ctx: &Ctx, account_id: i64, cursor: Option<&str>) -> Answer
                 )
                 .await?
             }
-            None => super::note::build_note(state, domain(ctx), row.id)
+            None => crate::federation::note::build_note(state, domain(ctx), row.id)
                 .await?
-                .map(super::note::NoteBundle::into_create),
+                .map(crate::federation::note::NoteBundle::into_create),
         };
         if let Some(mut item) = item {
             // An item embedded in the collection, without its own context.
@@ -1621,7 +1635,7 @@ fn outbox_documents(collection: Collection<AppState>) -> Collection<AppState> {
             if items.is_empty() {
                 json!("https://www.w3.org/ns/activitystreams")
             } else {
-                super::note::note_context()
+                crate::federation::note::note_context()
             }
         })
 }
@@ -1762,7 +1776,7 @@ fn relation(scheme: Scheme, relation: Relation) -> Collection<AppState> {
                 .fetch_all(&state.db)
                 .await?
                 .into_iter()
-                .map(|r| super::collections::resolve_actor_uri(domain, r.account_uri, r.is_local, r.account_id, r.id_scheme, &r.username))
+                .map(|r| crate::federation::collections::resolve_actor_uri(domain, r.account_uri, r.is_local, r.account_id, r.id_scheme, &r.username))
                 .collect(),
                 Relation::Following => sqlx::query!(
                     r#"SELECT a.id AS account_id, a.id_scheme, a.uri AS account_uri, a.username, (a.domain IS NULL) AS "is_local!"
@@ -1776,7 +1790,7 @@ fn relation(scheme: Scheme, relation: Relation) -> Collection<AppState> {
                 .fetch_all(&state.db)
                 .await?
                 .into_iter()
-                .map(|r| super::collections::resolve_actor_uri(domain, r.account_uri, r.is_local, r.account_id, r.id_scheme, &r.username))
+                .map(|r| crate::federation::collections::resolve_actor_uri(domain, r.account_uri, r.is_local, r.account_id, r.id_scheme, &r.username))
                 .collect(),
             };
             // `next_page` and `prev_page`, as Kaminari counts the follows.
@@ -1882,7 +1896,8 @@ fn featured(scheme: Scheme) -> Collection<AppState> {
                     crate::db::models::vis::PUBLIC | crate::db::models::vis::UNLISTED
                 ) {
                     if let Some(bundle) =
-                        super::note::build_note(ctx.data(), domain(&ctx), row.id).await?
+                        crate::federation::note::build_note(ctx.data(), domain(&ctx), row.id)
+                            .await?
                     {
                         items.push(bundle.note);
                         continue;
@@ -1899,7 +1914,7 @@ fn featured(scheme: Scheme) -> Collection<AppState> {
     .context(|items| {
         // `ActivityPub::Adapter`: an embedded Note brings its context.
         if items.iter().any(Value::is_object) {
-            super::note::note_context()
+            crate::federation::note::note_context()
         } else {
             json!("https://www.w3.org/ns/activitystreams")
         }

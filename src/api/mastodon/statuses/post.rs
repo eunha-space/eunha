@@ -265,7 +265,7 @@ pub async fn post_status(
         .await
         .ok()
         .flatten()
-        .map(|r| crate::api::mastodon::types::Application {
+        .map(|r| crate::entities::types::Application {
             name: r.name,
             website: r.website,
         })
@@ -277,7 +277,7 @@ pub async fn post_status(
     let viewer_ctx = build_viewer_context(&state, auth.account_id, status.id)
         .await
         .ok();
-    let mut api_status = crate::api::mastodon::status_serialize::build_status_with_app(
+    let mut api_status = crate::entities::statuses::build_status_with_app(
         &state,
         &status,
         &account,
@@ -766,7 +766,7 @@ pub(crate) async fn process_status(
         // Build the Create(Note) from the persisted status so the wire shape
         // matches what we serve at the note's own URI (content, media
         // attachments, and the mention/hashtag/emoji tag array).
-        let Some(bundle) = crate::api::ap::note::build_note(&state, domain, status.id).await?
+        let Some(bundle) = crate::federation::note::build_note(&state, domain, status.id).await?
         else {
             return Err(AppError::Internal(anyhow::anyhow!(
                 "failed to build Note for status {}",
@@ -1168,7 +1168,7 @@ async fn replay_idempotent(
     let viewer_ctx = build_viewer_context(state, auth.account_id, status.id)
         .await
         .ok();
-    let mut api_status = crate::api::mastodon::status_serialize::build_status_with_app(
+    let mut api_status = crate::entities::statuses::build_status_with_app(
         state, &status, account, media, None, viewer_ctx, None,
     )
     .await?;

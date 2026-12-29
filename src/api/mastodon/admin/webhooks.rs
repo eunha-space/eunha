@@ -88,8 +88,8 @@ impl Row {
             template: self.template,
             enabled: self.enabled,
             secret: self.secret,
-            created_at: super::super::convert::mastodon_date(self.created_at),
-            updated_at: super::super::convert::mastodon_date(self.updated_at),
+            created_at: crate::entities::convert::mastodon_date(self.created_at),
+            updated_at: crate::entities::convert::mastodon_date(self.updated_at),
         }
     }
 }

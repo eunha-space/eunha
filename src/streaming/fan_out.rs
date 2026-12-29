@@ -22,11 +22,11 @@ use std::collections::HashMap;
 
 use serde_json::{json, Value};
 
-use crate::api::mastodon::feature_approval::Approvals;
 use crate::db::{
     lookup,
     models::{vis, Status as DbStatus},
 };
+use crate::entities::feature_approval::Approvals;
 use crate::state::AppState;
 
 /// `Status::REAL_TIME_WINDOW`: a remote post older than this is stored but not
@@ -168,7 +168,7 @@ async fn subject(state: &AppState, status_id: i64) -> anyhow::Result<Option<Subj
 async fn render(state: &AppState, status: &DbStatus, viewer: Option<i64>) -> Option<Value> {
     let mut payload = render_unapproved(state, status, viewer).await?;
     if let Some(viewer) = viewer {
-        crate::api::mastodon::feature_approval::hydrate(state, viewer, &mut payload).await;
+        crate::entities::feature_approval::hydrate(state, viewer, &mut payload).await;
     }
     Some(payload)
 }
@@ -1128,7 +1128,7 @@ pub async fn notification(state: &AppState, recipient_id: i64, notification_id: 
         return;
     };
     if let Ok(mut payload) = serde_json::from_str::<Value>(&rendered) {
-        crate::api::mastodon::feature_approval::hydrate(state, recipient_id, &mut payload).await;
+        crate::entities::feature_approval::hydrate(state, recipient_id, &mut payload).await;
         state.streaming.notification(recipient_id, payload).await;
     }
 }

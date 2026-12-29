@@ -15,7 +15,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::super::extractors::{FlexBool, FlexId, FlexIds, Params};
-use super::super::types::{Status, StatusEdit};
+use crate::entities::types::{Status, StatusEdit};
 use crate::{
     db::{
         lookup,

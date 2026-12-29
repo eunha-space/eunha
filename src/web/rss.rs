@@ -20,9 +20,9 @@ use crate::{
     api::mastodon::{
         accounts::account_to_api,
         timelines::{build_status_list_with_filters, feed_reach, FeedKind},
-        types,
     },
     db::models::{Account, Status as DbStatus},
+    entities::types,
     error::AppResult,
     search::tags::FoundTag,
     state::AppState,

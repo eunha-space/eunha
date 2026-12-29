@@ -38,7 +38,7 @@ use crate::{
     state::AppState,
 };
 
-use crate::api::ap::collections as ap_coll;
+use crate::federation::collections as ap_coll;
 
 const DEFAULT_LIMIT: i64 = 40;
 const MAX_LIMIT: i64 = 100;

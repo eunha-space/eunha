@@ -26,7 +26,7 @@ type RecommendationRow = (i64, Vec<String>, Option<f64>, Option<String>, bool);
 
 #[derive(Debug, Serialize)]
 pub struct AdminFollowRecommendation {
-    pub account: super::super::types::Account,
+    pub account: crate::entities::types::Account,
     /// Why it is recommended: `most_followed`, `most_interactions`, or both;
     /// empty for a suppressed account.
     pub reason: Vec<String>,

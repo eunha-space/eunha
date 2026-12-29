@@ -38,7 +38,7 @@ pub struct AdminInvite {
     pub comment: Option<String>,
     pub created_at: String,
     /// Who made it.
-    pub account: Option<super::super::types::Account>,
+    pub account: Option<crate::entities::types::Account>,
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -90,12 +90,12 @@ pub async fn list_admin_invites(
             code: r.code,
             uses: r.uses,
             max_uses: r.max_uses,
-            expires_at: r.expires_at.map(super::super::convert::mastodon_date),
+            expires_at: r.expires_at.map(crate::entities::convert::mastodon_date),
             valid_for_use: r.max_uses.is_none_or(|max| r.uses < max) && !r.expired && r.functional,
             expired: r.expired,
             autofollow: r.autofollow,
             comment: r.comment,
-            created_at: super::super::convert::mastodon_date(r.created_at),
+            created_at: crate::entities::convert::mastodon_date(r.created_at),
             account: super::api_account(&state, r.account_id).await?,
         });
     }

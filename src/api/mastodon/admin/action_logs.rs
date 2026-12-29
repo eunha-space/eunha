@@ -15,7 +15,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::super::extractors::{FlexId, Params};
-use super::super::types::Account as ApiAccount;
+use crate::entities::types::Account as ApiAccount;
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
@@ -654,7 +654,7 @@ pub fn render(row: LogRow, account: Option<ApiAccount>) -> ActionLog {
         route_param: row.route_param,
         permalink: row.permalink,
         recorded_changes: row.recorded_changes,
-        created_at: super::super::convert::mastodon_date(row.created_at),
+        created_at: crate::entities::convert::mastodon_date(row.created_at),
         account,
         template,
         target,

@@ -191,7 +191,7 @@ pub fn full_context() -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::federation::context_helper::*;
 
     #[test]
     fn the_full_context_names_everything() {

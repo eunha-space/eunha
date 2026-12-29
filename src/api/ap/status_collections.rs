@@ -16,9 +16,9 @@ use ojak::federation::CollectionDocument;
 use serde_json::{json, Value};
 use url::Url;
 
-use super::objects::{AccountRef, Reader};
 use crate::db::models::Account;
 use crate::error::{AppError, AppResult};
+use crate::federation::objects::{AccountRef, Reader};
 use crate::state::AppState;
 
 /// `ActivityPub::RepliesController::DESCENDANTS_LIMIT`, and
@@ -98,7 +98,7 @@ async fn servable(
     id: i64,
     reader: Option<&Reader>,
 ) -> AppResult<(Account, String, bool)> {
-    let servable = super::objects::servable_status(state, who, id, reader).await?;
+    let servable = crate::federation::objects::servable_status(state, who, id, reader).await?;
     let distributable = servable.distributable();
     let account = servable.account;
     let uri = crate::federation::tag::status_uri(
@@ -145,7 +145,9 @@ async fn embedded_or_uri(
     for (id, local, uri) in rows {
         if *local {
             if embed {
-                if let Some(bundle) = super::note::build_note(state, domain, *id).await? {
+                if let Some(bundle) =
+                    crate::federation::note::build_note(state, domain, *id).await?
+                {
                     items.push(bundle.note);
                     embedded = true;
                     continue;
@@ -262,7 +264,7 @@ pub async fn replies(
         .to_value()
     };
     document["@context"] = if embedded {
-        super::note::note_context()
+        crate::federation::note::note_context()
     } else {
         json!(ACTIVITY_STREAMS)
     };
@@ -484,7 +486,7 @@ async fn shares(
             let mut announce = json!({
                 "type": "Announce",
                 "actor": actor_of(state, row),
-                "published": super::note::iso8601(created_at.and_utc()),
+                "published": crate::federation::note::iso8601(created_at.and_utc()),
                 "object": status_uri,
             });
             let id = if row.get::<Option<String>, _>("domain").is_none() {
@@ -592,7 +594,7 @@ pub async fn context(state: &AppState, id: &str, query: &Query) -> AppResult<Val
     .fetch_optional(&state.db)
     .await?
     .map(|a| {
-        super::collections::resolve_actor_uri(
+        crate::federation::collections::resolve_actor_uri(
             domain,
             a.uri,
             a.domain.is_none(),

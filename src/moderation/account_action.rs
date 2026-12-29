@@ -393,7 +393,7 @@ pub(super) async fn notify(
     let text = if text.is_empty() {
         String::new()
     } else {
-        crate::api::mastodon::formatting::linkify(state, text).await
+        crate::entities::formatting::linkify(state, text).await
     };
     let email = state.mailer();
     let to = user.email.clone();

@@ -24,12 +24,9 @@ use serde::{Deserialize, Serialize};
 use crate::{
     api::{
         eunha::two_factor::signed_in,
-        mastodon::{
-            convert::media_from_db,
-            extractors::{rails, Params},
-            types::MediaAttachment,
-        },
+        mastodon::extractors::{rails, Params},
     },
+    entities::{convert::media_from_db, types::MediaAttachment},
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     state::AppState,

@@ -16,10 +16,8 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::{
-    extractors::{rails, Params},
-    types::{Filter, FilterKeyword, FilterStatus, FilterV1},
-};
+use super::extractors::{rails, Params};
+use crate::entities::types::{Filter, FilterKeyword, FilterStatus, FilterV1};
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
@@ -61,7 +59,7 @@ async fn fetch_filter(state: &AppState, filter_id: i64, account_id: i64) -> AppR
         id: f.id.to_string(),
         title: f.phrase.clone(),
         context: f.context.clone(),
-        expires_at: f.expires_at.map(super::convert::mastodon_date),
+        expires_at: f.expires_at.map(crate::entities::convert::mastodon_date),
         filter_action: f.action.clone(),
         keywords: keywords
             .into_iter()
@@ -141,7 +139,7 @@ pub async fn get_filters_v2(
             id: f.id.to_string(),
             title: f.phrase,
             context: f.context,
-            expires_at: f.expires_at.map(super::convert::mastodon_date),
+            expires_at: f.expires_at.map(crate::entities::convert::mastodon_date),
             filter_action: f.action,
             keywords: keywords_map.remove(&f.id).unwrap_or_default(),
             statuses: statuses_map.remove(&f.id).unwrap_or_default(),
@@ -733,7 +731,7 @@ pub async fn get_filters_v1(
             phrase: r.keyword,
             context: r.context,
             whole_word: r.whole_word,
-            expires_at: r.expires_at.map(super::convert::mastodon_date),
+            expires_at: r.expires_at.map(crate::entities::convert::mastodon_date),
             irreversible: r.action == "hide",
         })
         .collect();
@@ -767,7 +765,7 @@ pub async fn get_filter_v1(
         phrase: r.keyword,
         context: r.context,
         whole_word: r.whole_word,
-        expires_at: r.expires_at.map(super::convert::mastodon_date),
+        expires_at: r.expires_at.map(crate::entities::convert::mastodon_date),
         irreversible: r.action == "hide",
     }))
 }
@@ -844,7 +842,7 @@ pub async fn create_filter_v1(
             phrase: form.phrase,
             context: f.context,
             whole_word,
-            expires_at: f.expires_at.map(super::convert::mastodon_date),
+            expires_at: f.expires_at.map(crate::entities::convert::mastodon_date),
             irreversible: f.action == "hide",
         }),
     ))
@@ -922,7 +920,7 @@ pub async fn update_filter_v1(
         phrase: form.phrase,
         context: f.context,
         whole_word,
-        expires_at: f.expires_at.map(super::convert::mastodon_date),
+        expires_at: f.expires_at.map(crate::entities::convert::mastodon_date),
         irreversible: f.action == "hide",
     }))
 }

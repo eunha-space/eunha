@@ -1447,7 +1447,7 @@ why = """
 Every server that federates polls writes `xsd:dateTime`, which these cover; \
 reimplementing Ruby's heuristic date parser to read text no server sends \
 would add a large surface for nothing."""
-evidence = "src/api/ap/inbox/poll_parser.rs"
+evidence = "src/federation/inbox/poll_parser.rs"
 since = "4.7.2"
 reviewed_for = "5.0.4"
 
@@ -2446,7 +2446,7 @@ why = """
 Eunha does not make a held file private on object storage, so the proxy has \
 nothing an expiring address would add, and the serializer would need each \
 attachment's account loaded with it."""
-evidence = "src/api/mastodon/convert.rs"
+evidence = "src/entities/convert.rs"
 since = "5.0.0-beta.1"
 reviewed_for = "5.0.4"
 
@@ -3278,7 +3278,7 @@ why = """
 Misskey and its forks find emoji written back to back, and their members \
 write them that way in names and posts, which on Eunha showed as raw \
 shortcodes in profiles, posts and notifications."""
-evidence = "src/api/mastodon/convert.rs"
+evidence = "src/entities/convert.rs"
 since = "5.0.0"
 reviewed_for = "5.0.4"
 
@@ -3393,7 +3393,7 @@ why = """
 A relay or forwarder that re-compacts an activity sends `content` as a list \
 of the plain value and a language-tagged one. Read as a string that was no \
 text, so a forwarded edit emptied its post (seen from famichiki.jp)."""
-evidence = "src/api/ap/inbox/status_parser.rs"
+evidence = "src/federation/inbox/status_parser.rs"
 since = "5.0.0"
 reviewed_for = "5.0.4"
 

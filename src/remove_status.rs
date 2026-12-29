@@ -490,8 +490,10 @@ async fn try_remove_from_remote_reach(
         // `atomUri` is a blank node under ActivityStreams' `@vocab`, and a
         // Linked Data signature over a blank-node predicate is refused, as
         // Mastodon 5.0 refuses it.
-        activity["@context"] =
-            crate::api::ap::context_helper::serialized_context(&["activitystreams"], &["atom_uri"]);
+        activity["@context"] = crate::federation::context_helper::serialized_context(
+            &["activitystreams"],
+            &["atom_uri"],
+        );
         (activity, None)
     } else {
         return Ok(());

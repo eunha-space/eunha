@@ -11,7 +11,7 @@ use axum::{
     Json,
 };
 
-use super::types::{Announcement, AnnouncementReaction};
+use crate::entities::types::{Announcement, AnnouncementReaction};
 use crate::{error::AppResult, middleware::AuthenticatedUser, state::AppState};
 
 /// `REST::AnnouncementSerializer` of the announcements with these ids, in
@@ -139,15 +139,15 @@ pub async fn render(
         }
         result.push(Announcement {
             id: r.id.to_string(),
-            content: super::formatting::linkify(state, &r.text).await,
+            content: crate::entities::formatting::linkify(state, &r.text).await,
             all_day: r.all_day,
-            starts_at: r.starts_at.map(super::convert::mastodon_date),
-            ends_at: r.ends_at.map(super::convert::mastodon_date),
+            starts_at: r.starts_at.map(crate::entities::convert::mastodon_date),
+            ends_at: r.ends_at.map(crate::entities::convert::mastodon_date),
             published_at: r
                 .published_at
-                .map(super::convert::mastodon_date)
+                .map(crate::entities::convert::mastodon_date)
                 .unwrap_or_default(),
-            updated_at: super::convert::mastodon_date(r.updated_at),
+            updated_at: crate::entities::convert::mastodon_date(r.updated_at),
             reactions_allowed: state.instance.announcement_reactions_allowed(),
             read: if viewer_id.is_some() {
                 Some(dismissed_set.contains(&r.id))

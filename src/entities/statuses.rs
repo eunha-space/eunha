@@ -11,7 +11,7 @@
 //! Mastodon: app/serializers/rest/shallow_status_serializer.rb
 //! Mastodon: app/presenters/status_relationships_presenter.rb
 
-use super::accounts::{
+use crate::api::mastodon::accounts::{
     batch_account_extras, fetch_account, fetch_account_emojis, fetch_account_roles,
 };
 use crate::db::{lookup, models::Account};
@@ -157,7 +157,7 @@ pub async fn batch_reblog_data(
 /// statuses carries their quotes.
 async fn attach_quotes(
     state: &AppState,
-    statuses: &mut [&mut super::types::Status],
+    statuses: &mut [&mut crate::entities::types::Status],
     viewer_id: Option<i64>,
 ) {
     let mut ids: Vec<i64> = Vec::new();
@@ -173,7 +173,7 @@ async fn attach_quotes(
     let Ok(quotes) = batch_quote_data(state, &ids, viewer_id).await else {
         return;
     };
-    let quote_of = |s: &super::types::Status| {
+    let quote_of = |s: &crate::entities::types::Status| {
         s.id.parse::<i64>()
             .ok()
             .and_then(|id| quotes.get(&id).cloned())
@@ -227,8 +227,8 @@ impl ResolvedQuote {
 
     /// `REST::ShallowQuoteSerializer`: the quote of a quoted post, naming
     /// what it quotes by id.
-    fn shallow(&self, source_requested: bool) -> super::types::QuoteInfo {
-        super::types::QuoteInfo {
+    fn shallow(&self, source_requested: bool) -> crate::entities::types::QuoteInfo {
+        crate::entities::types::QuoteInfo {
             state: self.state(),
             quoted_status: None,
             quoted_status_id: self.shown(source_requested).map(|q| q.id.to_string()),
@@ -414,7 +414,7 @@ pub async fn batch_quote_data(
     state: &AppState,
     status_ids: &[i64],
     viewer_id: Option<i64>,
-) -> AppResult<std::collections::HashMap<i64, super::types::QuoteInfo>> {
+) -> AppResult<std::collections::HashMap<i64, crate::entities::types::QuoteInfo>> {
     Ok(
         render_quotes(state, status_ids, viewer_id, QuoteRendering::STATUS)
             .await?
@@ -433,7 +433,7 @@ pub(crate) async fn render_quotes(
     status_ids: &[i64],
     viewer_id: Option<i64>,
     how: QuoteRendering,
-) -> AppResult<std::collections::HashMap<i64, (i64, super::types::QuoteInfo)>> {
+) -> AppResult<std::collections::HashMap<i64, (i64, crate::entities::types::QuoteInfo)>> {
     use std::collections::{HashMap, HashSet};
 
     let resolved = resolve_quotes(state, status_ids, viewer_id, how.acceptable_only).await?;
@@ -453,11 +453,20 @@ pub(crate) async fn render_quotes(
     // quoted posts are rendered whole, for the viewer, with what
     // `StatusRelationshipsPresenter` gives them (their flags and `filtered`);
     // `hydrate_status_stats` adds their counts as it does the quoting posts'.
-    let built =
-        super::timelines::build_status_list_unhydrated(state, &quoted_statuses, viewer_id).await?;
+    let built = crate::api::mastodon::timelines::build_status_list_unhydrated(
+        state,
+        &quoted_statuses,
+        viewer_id,
+    )
+    .await?;
     let filters = match viewer_id {
         Some(vid) => {
-            super::timelines::compute_filter_results(&state.db, vid, &quoted_statuses).await
+            crate::api::mastodon::timelines::compute_filter_results(
+                &state.db,
+                vid,
+                &quoted_statuses,
+            )
+            .await
         }
         None => HashMap::new(),
     };
@@ -467,7 +476,7 @@ pub(crate) async fn render_quotes(
     let qs_ids: Vec<i64> = quoted_statuses.iter().map(|s| s.id).collect();
     let nested = resolve_quotes(state, &qs_ids, viewer_id, true).await?;
 
-    let mut qs_map: HashMap<i64, super::types::Status> = HashMap::new();
+    let mut qs_map: HashMap<i64, crate::entities::types::Status> = HashMap::new();
     for mut api in built {
         let id: i64 = api.id.parse().unwrap_or(0);
         if let Some(serde_json::Value::Array(found)) = filters.get(&id) {
@@ -489,7 +498,7 @@ pub(crate) async fn render_quotes(
                 status_id,
                 (
                     r.id,
-                    super::types::QuoteInfo {
+                    crate::entities::types::QuoteInfo {
                         state: r.state(),
                         quoted_status,
                         quoted_status_id: None,
@@ -505,7 +514,7 @@ pub async fn fetch_status_poll(
     state: &AppState,
     status_id: i64,
     viewer_id: Option<i64>,
-) -> AppResult<Option<super::types::Poll>> {
+) -> AppResult<Option<crate::entities::types::Poll>> {
     Ok(batch_status_polls(state, &[status_id], viewer_id)
         .await?
         .remove(&status_id))
@@ -553,7 +562,7 @@ pub async fn fetch_reblog_data(
 pub async fn fetch_statuses_tags(
     state: &AppState,
     status_id: i64,
-) -> AppResult<Vec<super::types::StatusTag>> {
+) -> AppResult<Vec<crate::entities::types::StatusTag>> {
     let domain = &state.instance.web_domain();
     let rows = sqlx::query!(
         r#"SELECT t.name
@@ -570,7 +579,7 @@ pub async fn fetch_statuses_tags(
         .map(|r| {
             // `REST::ShallowTagSerializer#url`: `tag_url(object)`, by the
             // tag's name as it is stored.
-            super::types::StatusTag {
+            crate::entities::types::StatusTag {
                 url: crate::formatter::text::tag_url(domain, &r.name),
                 name: r.name,
             }
@@ -581,7 +590,7 @@ pub async fn fetch_statuses_tags(
 pub async fn fetch_status_mentions(
     state: &AppState,
     status_id: i64,
-) -> AppResult<Vec<super::types::StatusMention>> {
+) -> AppResult<Vec<crate::entities::types::StatusMention>> {
     let rows = sqlx::query!(
         r#"SELECT a.id as account_id, a.username, a.domain, a.url
            FROM accounts a
@@ -594,7 +603,7 @@ pub async fn fetch_status_mentions(
     .await?;
     Ok(rows
         .into_iter()
-        .map(|r| super::types::StatusMention {
+        .map(|r| crate::entities::types::StatusMention {
             id: r.account_id.to_string(),
             acct: match &r.domain {
                 Some(d) => format!("{}@{}", r.username, d),
@@ -613,10 +622,10 @@ pub async fn fetch_status_mentions(
 
 /// What [`batch_status_parts`] reads of some statuses, each by status id.
 pub struct StatusParts {
-    pub tags: std::collections::HashMap<i64, Vec<super::types::StatusTag>>,
-    pub mentions: std::collections::HashMap<i64, Vec<super::types::StatusMention>>,
-    pub polls: std::collections::HashMap<i64, super::types::Poll>,
-    pub cards: std::collections::HashMap<i64, super::types::PreviewCard>,
+    pub tags: std::collections::HashMap<i64, Vec<crate::entities::types::StatusTag>>,
+    pub mentions: std::collections::HashMap<i64, Vec<crate::entities::types::StatusMention>>,
+    pub polls: std::collections::HashMap<i64, crate::entities::types::Poll>,
+    pub cards: std::collections::HashMap<i64, crate::entities::types::PreviewCard>,
 }
 
 /// The hashtags, mentions, polls and preview cards of `status_ids`, as
@@ -692,14 +701,14 @@ pub async fn batch_status_parts(
         }
     }
     parts.polls = batch_status_polls(state, &polled, viewer_id).await?;
-    parts.cards = super::preview_cards::from_links(state, links, viewer_id).await?;
+    parts.cards = crate::api::mastodon::preview_cards::from_links(state, links, viewer_id).await?;
     Ok(parts)
 }
 
 /// `REST::ShallowTagSerializer`: `tag_url(object)`, by the tag's name as it is
 /// stored.
-fn status_tag(state: &AppState, name: String) -> super::types::StatusTag {
-    super::types::StatusTag {
+fn status_tag(state: &AppState, name: String) -> crate::entities::types::StatusTag {
+    crate::entities::types::StatusTag {
         url: crate::formatter::text::tag_url(state.instance.web_domain(), &name),
         name,
     }
@@ -712,8 +721,8 @@ fn status_mention(
     username: String,
     domain: Option<String>,
     url: Option<String>,
-) -> super::types::StatusMention {
-    super::types::StatusMention {
+) -> crate::entities::types::StatusMention {
+    crate::entities::types::StatusMention {
         id: id.to_string(),
         acct: match &domain {
             Some(d) => format!("{username}@{d}"),
@@ -732,7 +741,7 @@ fn status_mention(
 pub async fn batch_status_emojis(
     state: &AppState,
     statuses: &[crate::db::models::Status],
-) -> AppResult<std::collections::HashMap<i64, Vec<super::types::CustomEmoji>>> {
+) -> AppResult<std::collections::HashMap<i64, Vec<crate::entities::types::CustomEmoji>>> {
     if statuses.is_empty() {
         return Ok(std::collections::HashMap::new());
     }
@@ -742,7 +751,7 @@ pub async fn batch_status_emojis(
         .filter(|s| {
             [&s.spoiler_text, &s.text]
                 .iter()
-                .any(|t| super::convert::has_shortcode(t))
+                .any(|t| crate::entities::convert::has_shortcode(t))
         })
         .map(|s| s.account_id)
         .collect();
@@ -768,7 +777,7 @@ pub async fn batch_status_emojis(
             )
         })
         .collect();
-    Ok(super::convert::emojis_from_texts(state, &texts).await)
+    Ok(crate::entities::convert::emojis_from_texts(state, &texts).await)
 }
 
 /// Batch-fetch polls for a list of status IDs. Returns map from status_id → Poll.
@@ -776,7 +785,7 @@ pub async fn batch_status_polls(
     state: &AppState,
     status_ids: &[i64],
     viewer_id: Option<i64>,
-) -> AppResult<std::collections::HashMap<i64, super::types::Poll>> {
+) -> AppResult<std::collections::HashMap<i64, crate::entities::types::Poll>> {
     if status_ids.is_empty() {
         return Ok(std::collections::HashMap::new());
     }
@@ -790,7 +799,8 @@ pub async fn batch_status_polls(
     )
     .fetch_all(&state.db)
     .await?;
-    let mut serialized = super::polls::serialize_many(state, &polls, viewer_id).await?;
+    let mut serialized =
+        crate::api::mastodon::polls::serialize_many(state, &polls, viewer_id).await?;
     Ok(polls
         .iter()
         .filter_map(|poll| Some((poll.status_id, serialized.remove(&poll.id)?)))
@@ -808,8 +818,8 @@ pub async fn build_status(
         Account,
         Vec<crate::db::models::MediaAttachment>,
     )>,
-    viewer_ctx: Option<super::convert::StatusViewerContext>,
-) -> AppResult<super::types::Status> {
+    viewer_ctx: Option<crate::entities::convert::StatusViewerContext>,
+) -> AppResult<crate::entities::types::Status> {
     build_status_with_app(state, s, account, media, reblog, viewer_ctx, None).await
 }
 
@@ -823,9 +833,9 @@ pub async fn build_status_with_app(
         Account,
         Vec<crate::db::models::MediaAttachment>,
     )>,
-    viewer_ctx: Option<super::convert::StatusViewerContext>,
-    application: Option<super::types::Application>,
-) -> AppResult<super::types::Status> {
+    viewer_ctx: Option<crate::entities::convert::StatusViewerContext>,
+    application: Option<crate::entities::types::Application>,
+) -> AppResult<crate::entities::types::Status> {
     let viewer_account_id = viewer_ctx.as_ref().map(|c| c.account_id);
 
     // Mastodon shows which app posted a status — `show_application?` — to
@@ -852,7 +862,7 @@ pub async fn build_status_with_app(
         (vec![], vec![])
     };
 
-    let mut api = super::convert::status_from_db_with_app(
+    let mut api = crate::entities::convert::status_from_db_with_app(
         &state.urls,
         s,
         account,
@@ -909,7 +919,7 @@ pub async fn build_status_with_app(
 async fn fetch_status_emojis(
     state: &AppState,
     s: &crate::db::models::Status,
-) -> Vec<super::types::CustomEmoji> {
+) -> Vec<crate::entities::types::CustomEmoji> {
     batch_status_emojis(state, std::slice::from_ref(s))
         .await
         .unwrap_or_default()
@@ -974,11 +984,11 @@ pub async fn batch_status_stats(
 /// anything yielding `&mut Status` (a `Vec`'s `iter_mut`, a map's `values_mut`).
 pub async fn hydrate_status_stats<'a>(
     state: &AppState,
-    statuses: impl IntoIterator<Item = &'a mut super::types::Status>,
+    statuses: impl IntoIterator<Item = &'a mut crate::entities::types::Status>,
     viewer: impl Into<Option<i64>>,
 ) {
     let viewer = viewer.into();
-    let mut refs: Vec<&mut super::types::Status> = statuses.into_iter().collect();
+    let mut refs: Vec<&mut crate::entities::types::Status> = statuses.into_iter().collect();
     attach_quotes(state, &mut refs, viewer).await;
     hydrate_without_quotes(state, refs, viewer).await;
 }
@@ -987,13 +997,13 @@ pub async fn hydrate_status_stats<'a>(
 /// or that are to carry none: everything but looking the quotes up.
 pub(crate) async fn hydrate_without_quotes(
     state: &AppState,
-    mut refs: Vec<&mut super::types::Status>,
+    mut refs: Vec<&mut crate::entities::types::Status>,
     viewer: Option<i64>,
 ) {
     let mut account_ids: Vec<i64> = Vec::new();
     let mut status_ids: Vec<i64> = Vec::new();
     let mut message_ids: Vec<i64> = Vec::new();
-    let mut collect = |s: &super::types::Status| {
+    let mut collect = |s: &crate::entities::types::Status| {
         if let Ok(id) = s.id.parse() {
             status_ids.push(id);
             if s.visibility == "direct" {
@@ -1012,9 +1022,10 @@ pub(crate) async fn hydrate_without_quotes(
     }
     let (account_stats, noindex) = batch_account_extras(state, &account_ids).await;
     let status_stats = batch_status_stats(state, &status_ids).await;
-    let tagged_collections = super::collections::tagged_collections(state, &status_ids, viewer)
-        .await
-        .unwrap_or_default();
+    let tagged_collections =
+        crate::api::mastodon::collections::tagged_collections(state, &status_ids, viewer)
+            .await
+            .unwrap_or_default();
     // `pleroma.emoji_reactions` (`crate::reactions`).
     let reactions = crate::reactions::for_statuses(state, &status_ids, viewer).await;
     let reacted_by = crate::api::eunha::reactions::reacted_by(state, &message_ids, viewer).await;
@@ -1027,7 +1038,7 @@ pub(crate) async fn hydrate_without_quotes(
 
     let translates = state.instance.translation.configured();
 
-    let mut apply = |s: &mut super::types::Status| {
+    let mut apply = |s: &mut crate::entities::types::Status| {
         if let Ok(aid) = s.account.id.parse::<i64>() {
             s.account.email_subscriptions = offering.as_ref().map(|o| o.contains(&aid));
             if let Some(&value) = noindex.get(&aid) {
@@ -1080,16 +1091,16 @@ pub(crate) async fn hydrate_without_quotes(
 
     // What `status_content_format` and `account_bio_format` need the
     // database for: the quote fallback, and the accounts a local bio mentions.
-    super::formatting::apply_quote_fallbacks(state, &mut refs).await;
-    let mut accounts: Vec<&mut super::types::Account> = Vec::new();
+    crate::entities::formatting::apply_quote_fallbacks(state, &mut refs).await;
+    let mut accounts: Vec<&mut crate::entities::types::Account> = Vec::new();
     for s in refs.iter_mut() {
         accounts_of(s, &mut accounts);
     }
-    super::formatting::link_profile_mentions(state, accounts).await;
+    crate::entities::formatting::link_profile_mentions(state, accounts).await;
 }
 
 /// `s`, the post it boosts, and the posts their quotes embed.
-fn visit(s: &super::types::Status, f: &mut impl FnMut(&super::types::Status)) {
+fn visit(s: &crate::entities::types::Status, f: &mut impl FnMut(&crate::entities::types::Status)) {
     f(s);
     if let Some(rb) = s.reblog.as_deref() {
         visit(rb, f);
@@ -1100,7 +1111,10 @@ fn visit(s: &super::types::Status, f: &mut impl FnMut(&super::types::Status)) {
 }
 
 /// [`visit`], mutably.
-fn visit_mut(s: &mut super::types::Status, f: &mut impl FnMut(&mut super::types::Status)) {
+fn visit_mut(
+    s: &mut crate::entities::types::Status,
+    f: &mut impl FnMut(&mut crate::entities::types::Status),
+) {
     f(s);
     if let Some(rb) = s.reblog.as_deref_mut() {
         visit_mut(rb, f);
@@ -1115,8 +1129,11 @@ fn visit_mut(s: &mut super::types::Status, f: &mut impl FnMut(&mut super::types:
 }
 
 /// The accounts of `s` and of every post [`visit`] reaches from it.
-fn accounts_of<'a>(s: &'a mut super::types::Status, out: &mut Vec<&'a mut super::types::Account>) {
-    let super::types::Status {
+fn accounts_of<'a>(
+    s: &'a mut crate::entities::types::Status,
+    out: &mut Vec<&'a mut crate::entities::types::Account>,
+) {
+    let crate::entities::types::Status {
         account,
         reblog,
         quote,
@@ -1132,12 +1149,12 @@ fn accounts_of<'a>(s: &'a mut super::types::Status, out: &mut Vec<&'a mut super:
 }
 
 /// Look up an already-cached preview card for a status. Never does network I/O.
-pub(super) async fn fetch_status_card(
+pub(crate) async fn fetch_status_card(
     state: &AppState,
     status_id: i64,
     viewer_id: Option<i64>,
-) -> Option<super::types::PreviewCard> {
-    super::preview_cards::for_statuses(state, &[status_id], viewer_id)
+) -> Option<crate::entities::types::PreviewCard> {
+    crate::api::mastodon::preview_cards::for_statuses(state, &[status_id], viewer_id)
         .await
         .ok()?
         .remove(&status_id)
@@ -1154,7 +1171,7 @@ pub async fn fetch_status_applications(
     state: &AppState,
     status_ids: &[i64],
     viewer_account_id: Option<i64>,
-) -> std::collections::HashMap<i64, super::types::Application> {
+) -> std::collections::HashMap<i64, crate::entities::types::Application> {
     if status_ids.is_empty() {
         return std::collections::HashMap::new();
     }
@@ -1177,7 +1194,7 @@ pub async fn fetch_status_applications(
     .map(|r| {
         (
             r.status_id,
-            super::types::Application {
+            crate::entities::types::Application {
                 name: r.name,
                 website: r.website,
             },

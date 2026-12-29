@@ -740,7 +740,7 @@ async fn fetch_new_post(state: &AppState, uri: &str) -> bool {
     if !matches!(known, Ok(false)) {
         return false;
     }
-    match crate::api::ap::inbox::fetch_remote_status(state, uri).await {
+    match crate::federation::inbox::fetch_remote_status(state, uri).await {
         Ok(found) => found.is_some(),
         Err(error) => {
             tracing::debug!(uri, ?error, "could not fetch a post a FASP named");
@@ -965,7 +965,7 @@ async fn known_account(state: &AppState, uri: &str) -> Result<bool, request::Err
 /// `ActivityPub::FetchRemoteActorService#call(uri)`: the account, if it
 /// could be fetched.
 async fn fetch_account(state: &AppState, uri: &str) -> Option<i64> {
-    match crate::api::ap::inbox::resolve_or_fetch_remote_account(state, uri).await {
+    match crate::federation::inbox::resolve_or_fetch_remote_account(state, uri).await {
         Ok(id) => Some(id),
         Err(error) => {
             tracing::debug!(uri, ?error, "could not fetch an account a FASP named");

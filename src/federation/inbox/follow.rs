@@ -11,9 +11,11 @@ use serde_json::Value;
 
 use crate::{db::lookup, error::AppResult, state::AppState};
 
-use super::{delete_arrived_first, delete_later, resolve_or_fetch_remote_account};
+use crate::federation::inbox::{
+    delete_arrived_first, delete_later, resolve_or_fetch_remote_account,
+};
 
-pub(super) async fn handle_follow(
+pub(crate) async fn handle_follow(
     state: &AppState,
     instance: &crate::config::InstanceConfig,
     activity: &Value,
@@ -225,7 +227,7 @@ pub(super) async fn handle_follow(
 /// `ActivityPub::Activity::Undo#perform`: what the sender takes back is
 /// looked up as the sender's own, never by its id alone, so that no one can
 /// undo what someone else did.
-pub(super) async fn handle_undo(
+pub(crate) async fn handle_undo(
     state: &AppState,
     _instance: &crate::config::InstanceConfig,
     activity: &Value,
@@ -317,7 +319,7 @@ pub(super) async fn handle_undo(
             // `undo_like`: the sender's favourite of a local post, or of a
             // direct message (`crate::reactions::accepts`).
             let Some(status_id) = (match target_uri {
-                Some(uri) => super::kept_status(state, uri).await?,
+                Some(uri) => crate::federation::inbox::kept_status(state, uri).await?,
                 None => None,
             }) else {
                 return Ok(());
@@ -571,7 +573,7 @@ async fn revoke_follow_request(state: &AppState, target_id: i64, uri: &str) -> A
 /// #perform`: the sender answers something of ours, found by the object's id
 /// among what was asked of the sender alone, so that no one can answer for
 /// someone else. The first thing found is answered, and nothing after it.
-pub(super) async fn handle_accept_reject(
+pub(crate) async fn handle_accept_reject(
     state: &AppState,
     _instance: &crate::config::InstanceConfig,
     activity: &Value,
@@ -641,11 +643,13 @@ pub(super) async fn handle_accept_reject(
             }
         }
         // `quote_request_from_object`.
-        if super::quote::handle_quote_answer(state, activity, accept).await? {
+        if crate::federation::inbox::quote::handle_quote_answer(state, activity, accept).await? {
             return Ok(());
         }
         // `feature_request_from_object`.
-        if super::feature::answer_feature_request(state, activity, uri, accept).await? {
+        if crate::federation::inbox::feature::answer_feature_request(state, activity, uri, accept)
+            .await?
+        {
             return Ok(());
         }
     }

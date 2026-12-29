@@ -57,12 +57,12 @@ pub async fn verify_credentials(
     .await?
     .unwrap_or(0);
 
-    api_account.source = Some(crate::api::mastodon::types::AccountSource {
+    api_account.source = Some(crate::entities::types::AccountSource {
         privacy: default_privacy,
         sensitive: default_sensitive,
         language: default_language,
         note: account.note.clone(),
-        fields: crate::api::mastodon::convert::fields_from_db(
+        fields: crate::entities::convert::fields_from_db(
             account.fields.as_ref().unwrap_or(&serde_json::json!([])),
             true,
         ),
@@ -81,7 +81,7 @@ pub async fn verify_credentials(
         crate::email_subscriptions::serialized(&state, &account).await;
     api_account.state = crate::user_standing::UserStanding::of_account(&state.db, account.id)
         .await?
-        .map(|standing| crate::api::mastodon::types::CredentialAccountState::of(&standing));
+        .map(|standing| crate::entities::types::CredentialAccountState::of(&standing));
 
     Ok(Json(api_account))
 }
@@ -412,7 +412,7 @@ async fn do_update_credentials(
     }
     if note
         .as_ref()
-        .is_some_and(|n| crate::api::mastodon::formatting::countable_length(n, "") > 500)
+        .is_some_and(|n| crate::entities::formatting::countable_length(n, "") > 500)
     {
         errors.add(
             "note",
@@ -429,8 +429,8 @@ async fn do_update_credentials(
             );
         }
         if fields.iter().any(|(n, v)| {
-            crate::api::mastodon::convert::sanitize_field(n, true).is_empty()
-                && !crate::api::mastodon::convert::sanitize_field(v, true).is_empty()
+            crate::entities::convert::sanitize_field(n, true).is_empty()
+                && !crate::entities::convert::sanitize_field(v, true).is_empty()
         }) {
             errors.add(
                 "fields",
@@ -850,7 +850,7 @@ pub async fn patch_profile(
         crate::middleware::ResolvedInstance,
     >,
     super::super::extractors::Parts(parts): super::super::extractors::Parts,
-) -> AppResult<Json<crate::api::mastodon::types::Profile>> {
+) -> AppResult<Json<crate::entities::types::Profile>> {
     auth.require_scope("write:accounts")?;
     let account = do_update_credentials(&state, &auth, parts, UpdateEndpoint::Profile).await?;
     distribute_account_update(&state, instance.web_domain(), &account).await;
@@ -866,7 +866,7 @@ async fn build_credential_account_response(
     auth: &AuthenticatedUser,
     account: Account,
 ) -> AppResult<Json<ApiAccount>> {
-    let fields = crate::api::mastodon::convert::fields_from_db(
+    let fields = crate::entities::convert::fields_from_db(
         account.fields.as_ref().unwrap_or(&serde_json::json!([])),
         true,
     );
@@ -892,7 +892,7 @@ async fn build_credential_account_response(
     // hardcoded values.
     let defaults = user_defaults(state, auth.account_id).await;
 
-    api_account.source = Some(crate::api::mastodon::types::AccountSource {
+    api_account.source = Some(crate::entities::types::AccountSource {
         privacy: defaults.privacy,
         sensitive: defaults.sensitive,
         language: defaults.language,
@@ -908,7 +908,7 @@ async fn build_credential_account_response(
     });
     api_account.state = crate::user_standing::UserStanding::of_account(&state.db, auth.account_id)
         .await?
-        .map(|standing| crate::api::mastodon::types::CredentialAccountState::of(&standing));
+        .map(|standing| crate::entities::types::CredentialAccountState::of(&standing));
     api_account.set_roles(fetch_account_roles(state, auth.account_id).await);
     api_account.role = fetch_account_role(state, auth.account_id).await;
     api_account.email_subscriptions = crate::email_subscriptions::serialized(state, &account).await;
@@ -990,7 +990,7 @@ pub async fn get_profile(
     Extension(crate::middleware::ResolvedInstance(instance)): Extension<
         crate::middleware::ResolvedInstance,
     >,
-) -> AppResult<Json<crate::api::mastodon::types::Profile>> {
+) -> AppResult<Json<crate::entities::types::Profile>> {
     auth.require_scope("read:accounts")?;
     Ok(Json(
         build_profile(&state, instance.web_domain(), auth.account_id).await?,
@@ -1001,7 +1001,7 @@ async fn build_profile(
     state: &AppState,
     domain: &str,
     account_id: i64,
-) -> AppResult<crate::api::mastodon::types::Profile> {
+) -> AppResult<crate::entities::types::Profile> {
     let account = lookup::existing_account(&state.db, account_id).await?;
 
     let domain = &domain.to_string();
@@ -1020,7 +1020,7 @@ async fn build_profile(
 
     let featured_tags = featured_tag_rows
         .into_iter()
-        .map(|r| crate::api::mastodon::types::FeaturedTag {
+        .map(|r| crate::entities::types::FeaturedTag {
             id: r.id.to_string(),
             name: r.display_name,
             url: crate::formatter::text::short_account_tag_url(domain, &account.username, &r.name),
@@ -1030,21 +1030,21 @@ async fn build_profile(
         .collect();
 
     let a = &account;
-    let fields = crate::api::mastodon::convert::fields_from_db(
+    let fields = crate::entities::convert::fields_from_db(
         a.fields.as_ref().unwrap_or(&serde_json::json!([])),
         true,
     );
     // `ProfileSerializer`: `account_bio_format` and `account_field_value_format`.
     let mut texts: Vec<&str> = vec![&a.note];
     texts.extend(fields.iter().map(|f| f.value.as_str()));
-    let lookup = crate::api::mastodon::formatting::mention_lookup(state, &texts).await;
+    let lookup = crate::entities::formatting::mention_lookup(state, &texts).await;
     let formatted_fields =
-        crate::api::mastodon::formatting::field_values(&state.urls, fields.clone(), true, &lookup);
+        crate::entities::formatting::field_values(&state.urls, fields.clone(), true, &lookup);
     // `avatar_file_name.present? ? full_asset_url(…) : nil`: no picture is
     // `null` here, not the placeholder the account entity shows.
     let avatar = a.avatar_file_name.as_deref().is_some_and(|f| !f.is_empty());
     let header = a.header_file_name.as_deref().is_some_and(|f| !f.is_empty());
-    let profile = crate::api::mastodon::types::Profile {
+    let profile = crate::entities::types::Profile {
         id: a.id.to_string(),
         display_name: a.display_name.clone(),
         note: a.note.clone(),
@@ -1055,15 +1055,13 @@ async fn build_profile(
             &lookup,
         ),
         formatted_fields,
-        avatar: avatar
-            .then(|| crate::api::mastodon::convert::account_avatar_url_for(&state.urls, a)),
+        avatar: avatar.then(|| crate::entities::convert::account_avatar_url_for(&state.urls, a)),
         avatar_static: avatar
-            .then(|| crate::api::mastodon::convert::account_avatar_static_url(&state.urls, a)),
+            .then(|| crate::entities::convert::account_avatar_static_url(&state.urls, a)),
         avatar_description: a.avatar_description.clone(),
-        header: header
-            .then(|| crate::api::mastodon::convert::account_header_url_for(&state.urls, a)),
+        header: header.then(|| crate::entities::convert::account_header_url_for(&state.urls, a)),
         header_static: header
-            .then(|| crate::api::mastodon::convert::account_header_static_url(&state.urls, a)),
+            .then(|| crate::entities::convert::account_header_static_url(&state.urls, a)),
         header_description: a.header_description.clone(),
         locked: a.locked,
         bot: a.actor_type.as_deref() == Some("Service"),
@@ -1085,7 +1083,7 @@ pub async fn delete_profile_avatar(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
-) -> AppResult<Json<crate::api::mastodon::types::Account>> {
+) -> AppResult<Json<crate::entities::types::Account>> {
     auth.require_scope("write:accounts")?;
     sqlx::query!(
         "UPDATE accounts SET avatar_file_name = NULL, avatar_content_type = NULL, avatar_file_size = NULL, avatar_updated_at = NULL, updated_at = now() WHERE id = $1",
@@ -1109,7 +1107,7 @@ pub async fn delete_profile_header(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
-) -> AppResult<Json<crate::api::mastodon::types::Account>> {
+) -> AppResult<Json<crate::entities::types::Account>> {
     auth.require_scope("write:accounts")?;
     sqlx::query!(
         "UPDATE accounts SET header_file_name = NULL, header_content_type = NULL, header_file_size = NULL, header_updated_at = NULL, updated_at = now() WHERE id = $1",

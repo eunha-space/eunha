@@ -11,7 +11,6 @@ pub mod async_refreshes;
 pub mod bookmarks;
 pub mod collections;
 pub mod conversations;
-pub mod convert;
 pub mod disputes;
 pub mod domain_blocks;
 pub mod donation_campaigns;
@@ -19,10 +18,8 @@ pub mod email_subscriptions;
 pub mod emojis;
 pub mod extractors;
 pub mod favourites;
-pub mod feature_approval;
 pub mod featured_tags;
 pub mod filters;
-pub mod formatting;
 pub mod instance;
 pub mod invites;
 pub mod lists;
@@ -43,14 +40,12 @@ pub mod resolve_url;
 pub mod scheduled_statuses;
 pub mod search;
 pub mod signup;
-pub mod status_serialize;
 pub mod statuses;
 pub mod streaming;
 pub mod tags;
 pub mod timelines;
 pub mod translations;
 pub mod trends;
-pub mod types;
 
 use crate::middleware as mw;
 use axum::{
@@ -1558,7 +1553,9 @@ pub fn router() -> Router {
         .merge(auth_required)
         .merge(uploads)
         .merge(public)
-        .route_layer(middleware::from_fn(feature_approval::for_viewer))
+        .route_layer(middleware::from_fn(
+            crate::entities::feature_approval::for_viewer,
+        ))
         .route_layer(middleware::from_fn(mw::api_gates))
         .route_layer(middleware::from_fn(mw::api_cache_control))
 }

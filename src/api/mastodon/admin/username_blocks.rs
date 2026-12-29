@@ -52,8 +52,8 @@ impl From<Row> for UsernameBlock {
             username: r.username,
             comparison: if r.exact { "equals" } else { "contains" },
             allow_with_approval: r.allow_with_approval,
-            created_at: super::super::convert::mastodon_date(r.created_at),
-            updated_at: super::super::convert::mastodon_date(r.updated_at),
+            created_at: crate::entities::convert::mastodon_date(r.created_at),
+            updated_at: crate::entities::convert::mastodon_date(r.updated_at),
         }
     }
 }

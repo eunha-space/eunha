@@ -17,7 +17,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::super::extractors::{FlexBool, FlexId, Params};
-use super::super::types::Account as ApiAccount;
+use crate::entities::types::Account as ApiAccount;
 use crate::{
     db::lookup,
     db::models,
@@ -141,7 +141,7 @@ pub async fn build_admin_account(
             .into_iter()
             .map(|r| AdminIp {
                 ip: r.ip,
-                used_at: r.used_at.map(super::super::convert::mastodon_date),
+                used_at: r.used_at.map(crate::entities::convert::mastodon_date),
             })
             .collect::<Vec<_>>(),
         ),
@@ -155,7 +155,7 @@ pub async fn build_admin_account(
         id: account.id.to_string(),
         username: account.username.clone(),
         domain: account.domain.clone(),
-        created_at: super::super::convert::mastodon_date(account.created_at),
+        created_at: crate::entities::convert::mastodon_date(account.created_at),
         email: user.as_ref().map(|u| u.email.clone()),
         ip,
         confirmed: user.as_ref().map(|u| u.confirmed),

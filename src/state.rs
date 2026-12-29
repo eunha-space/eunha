@@ -63,7 +63,7 @@ pub struct AppState {
     /// This instance's domain and media locations, which every URL it serves is
     /// built from. Held here rather than process-wide, so that one process can
     /// serve several instances.
-    pub urls: Arc<crate::api::mastodon::convert::InstanceUrls>,
+    pub urls: Arc<crate::entities::convert::InstanceUrls>,
     /// The URIs of what ojak serves for this instance — actors, their inboxes
     /// and collections, statuses — built from the templates they are served
     /// at, for code that has no request to build them from.
@@ -132,7 +132,7 @@ impl AppState {
             );
         }
         let storage = Arc::new(Storage::from_config(&config.media_storage).await);
-        let urls = Arc::new(crate::api::mastodon::convert::InstanceUrls::new(
+        let urls = Arc::new(crate::entities::convert::InstanceUrls::new(
             config.instance.local_domain.clone(),
             config.instance.web_domain().to_owned(),
             storage.missing_avatar_url(),

@@ -56,9 +56,9 @@ struct Row {
 }
 
 impl Row {
-    fn into_api(self, urls: &crate::api::mastodon::convert::InstanceUrls) -> AdminAnnouncement {
+    fn into_api(self, urls: &crate::entities::convert::InstanceUrls) -> AdminAnnouncement {
         let r = self;
-        let date = super::super::convert::mastodon_date;
+        let date = crate::entities::convert::mastodon_date;
         AdminAnnouncement {
             id: r.id.to_string(),
             // `linkify`, without the database to look mentions up in.
@@ -441,7 +441,7 @@ pub async fn preview_admin_announcement(
 }
 
 async fn mail(state: &AppState, to: &str, text: &str) {
-    let text = super::super::formatting::linkify(state, text).await;
+    let text = crate::entities::formatting::linkify(state, text).await;
     if let Err(error) = state
         .mailer()
         .send_announcement_published(to, &state.instance, &text)

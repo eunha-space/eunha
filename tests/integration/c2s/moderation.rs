@@ -548,7 +548,7 @@ async fn test_inbound_flag() {
         })
     };
 
-    eunha::api::ap::inbox::received(&ctx.state, flag("1"))
+    eunha::federation::inbox::received(&ctx.state, flag("1"))
         .await
         .unwrap();
     let report: (i64, Vec<i64>, String, Option<String>) = sqlx::query_as(
@@ -570,7 +570,7 @@ async fn test_inbound_flag() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    eunha::api::ap::inbox::received(&ctx.state, flag("2"))
+    eunha::federation::inbox::received(&ctx.state, flag("2"))
         .await
         .unwrap();
     let count: i64 = sqlx::query_scalar("SELECT count(*) FROM reports WHERE account_id = $1")
@@ -680,7 +680,7 @@ async fn test_remote_suspension_follows_the_actor() {
                        "inbox": format!("{uri}/inbox"), "suspended": suspended},
         })
     };
-    eunha::api::ap::inbox::received(&ctx.state, update(true))
+    eunha::federation::inbox::received(&ctx.state, update(true))
         .await
         .unwrap();
     let state: (bool, Option<i32>) = sqlx::query_as(
@@ -692,7 +692,7 @@ async fn test_remote_suspension_follows_the_actor() {
     .unwrap();
     assert_eq!(state, (true, Some(1)));
 
-    eunha::api::ap::inbox::received(&ctx.state, update(false))
+    eunha::federation::inbox::received(&ctx.state, update(false))
         .await
         .unwrap();
     let suspended: bool =
@@ -1593,7 +1593,7 @@ async fn test_sensitized_account_federates_sensitive() {
         .execute(&ctx.db)
         .await
         .unwrap();
-    let bundle = eunha::api::ap::note::build_note(
+    let bundle = eunha::federation::note::build_note(
         &ctx.state,
         &ctx.domain,
         id(status["id"].as_str().unwrap()),

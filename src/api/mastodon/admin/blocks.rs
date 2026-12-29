@@ -83,8 +83,8 @@ impl From<IpRow> for AdminIpBlock {
             ip: r.cidr,
             severity: ip_severity::to_str(r.severity),
             comment: r.comment,
-            created_at: super::super::convert::mastodon_date(r.created_at),
-            expires_at: r.expires_at.map(super::super::convert::mastodon_date),
+            created_at: crate::entities::convert::mastodon_date(r.created_at),
+            expires_at: r.expires_at.map(crate::entities::convert::mastodon_date),
         }
     }
 }
@@ -320,7 +320,7 @@ async fn email_entity(state: &AppState, r: EmailRow) -> AdminEmailDomainBlock {
         id: r.id.to_string(),
         history: crate::moderation::history::as_json(state, "email_domain_blocks", r.id).await,
         domain: r.domain,
-        created_at: super::super::convert::mastodon_date(r.created_at),
+        created_at: crate::entities::convert::mastodon_date(r.created_at),
         allow_with_approval: r.allow_with_approval,
     }
 }

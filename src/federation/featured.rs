@@ -226,10 +226,10 @@ pub async fn fetch_featured_collection(
         {
             continue;
         }
-        let fetched = crate::api::ap::inbox::fetch_remote_status_with(
+        let fetched = crate::federation::inbox::fetch_remote_status_with(
             state,
             item_uri,
-            crate::api::ap::inbox::FetchOptions {
+            crate::federation::inbox::FetchOptions {
                 on_behalf_of: local_follower,
                 expected_actor_uri: Some(uri.to_owned()),
                 request_id: request_id.map(str::to_owned),

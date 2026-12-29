@@ -574,7 +574,7 @@ async fn find(
         }
         return Found::Document(uri.to_owned(), document);
     }
-    match crate::api::ap::inbox::fetch_status(state, uri, on_behalf_of).await {
+    match crate::federation::inbox::fetch_status(state, uri, on_behalf_of).await {
         Ok(Some(document)) => Found::Document(uri.to_owned(), document),
         Ok(None) => Found::Nothing,
         Err(error) => {
@@ -595,10 +595,10 @@ async fn store(
     on_behalf_of: Option<i64>,
     request_id: &str,
 ) -> (Option<i64>, bool) {
-    let fetched = crate::api::ap::inbox::fetch_remote_status_with(
+    let fetched = crate::federation::inbox::fetch_remote_status_with(
         state,
         uri,
-        crate::api::ap::inbox::FetchOptions {
+        crate::federation::inbox::FetchOptions {
             prefetched_body: Some(document),
             on_behalf_of,
             expected_actor_uri: Some(actor_uri.to_owned()),

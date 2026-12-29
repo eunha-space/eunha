@@ -1,5 +1,5 @@
 //! The documents local actors and their statuses are served as; ojak serves
-//! them (`super::serving`).
+//! them (`crate::api::ap::serving`).
 //!
 //! Mastodon: app/serializers/activitypub/actor_serializer.rb
 //! Mastodon: app/serializers/activitypub/image_serializer.rb
@@ -8,7 +8,7 @@
 
 use serde_json::{json, Value};
 
-use super::serving::Own;
+use crate::api::ap::serving::Own;
 use crate::{
     db::lookup,
     error::{AppError, AppResult},
@@ -57,7 +57,7 @@ fn actor_context(emoji: bool, hashtag: bool, image: bool, multikey: bool) -> Val
     if image || emoji {
         extensions.push("focal_point");
     }
-    let mut context = super::context_helper::serialized_context(
+    let mut context = crate::federation::context_helper::serialized_context(
         &["activitystreams", "security", "webfinger"],
         &extensions,
     );
@@ -81,7 +81,7 @@ pub async fn instance_actor_json(state: &AppState) -> AppResult<Value> {
         .map_err(AppError::Internal)?;
     let actor_url = crate::federation::instance_actor::actor_url(instance.web_domain());
     let uris = &state.uris;
-    let own = super::serving::AccountUris::new(
+    let own = crate::api::ap::serving::AccountUris::new(
         uris,
         crate::federation::instance_actor::INSTANCE_ACTOR_ID,
         None,
@@ -334,7 +334,7 @@ pub async fn actor_json(
     account: &crate::db::models::Account,
 ) -> AppResult<Value> {
     let actor_url = crate::federation::tag::account_uri_of(domain, account);
-    let own = super::serving::AccountUris::of(&state.uris, account);
+    let own = crate::api::ap::serving::AccountUris::of(&state.uris, account);
     let available = !account.is_unavailable();
 
     // Account migration metadata: aliases (alsoKnownAs) + movedTo target URI.
@@ -430,14 +430,8 @@ pub async fn actor_json(
             arr.iter()
                 .filter_map(|f| {
                     Some((
-                        crate::api::mastodon::convert::sanitize_field(
-                            f.get("name")?.as_str()?,
-                            true,
-                        ),
-                        crate::api::mastodon::convert::sanitize_field(
-                            f.get("value")?.as_str()?,
-                            true,
-                        ),
+                        crate::entities::convert::sanitize_field(f.get("name")?.as_str()?, true),
+                        crate::entities::convert::sanitize_field(f.get("value")?.as_str()?, true),
                     ))
                 })
                 .collect()
@@ -445,7 +439,7 @@ pub async fn actor_json(
         .unwrap_or_default();
     let mut texts: Vec<&str> = vec![&account.note];
     texts.extend(raw_fields.iter().map(|(_, value)| value.as_str()));
-    let lookup = crate::api::mastodon::formatting::mention_lookup(state, &texts).await;
+    let lookup = crate::entities::formatting::mention_lookup(state, &texts).await;
     let attachment: Vec<Value> = if available {
         raw_fields
             .iter()
@@ -469,7 +463,7 @@ pub async fn actor_json(
         emojifiable.extend(raw_fields.iter().map(|(name, _)| name.as_str()));
         emojifiable.extend(raw_fields.iter().map(|(_, value)| value.as_str()));
         (
-            crate::api::ap::note::emoji_tags_for(state, &emojifiable).await?,
+            crate::federation::note::emoji_tags_for(state, &emojifiable).await?,
             hashtag_tags(state, domain, account.id).await?,
         )
     } else {
@@ -582,7 +576,7 @@ pub async fn actor_json(
         members.insert(
             "icon".into(),
             image(
-                crate::api::mastodon::convert::account_avatar_url_for(&state.urls, account),
+                crate::entities::convert::account_avatar_url_for(&state.urls, account),
                 account.avatar_content_type.as_deref(),
                 &account.avatar_description,
             ),
@@ -592,7 +586,7 @@ pub async fn actor_json(
         members.insert(
             "image".into(),
             image(
-                crate::api::mastodon::convert::account_header_url_for(&state.urls, account),
+                crate::entities::convert::account_header_url_for(&state.urls, account),
                 account.header_content_type.as_deref(),
                 &account.header_description,
             ),

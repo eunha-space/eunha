@@ -108,7 +108,7 @@ async fn test_relays() {
     );
 
     // The relay accepts: `Accept` of the `Follow`, by its id.
-    eunha::api::ap::inbox::received(
+    eunha::federation::inbox::received(
         &ctx.state,
         json!({
             "@context": "https://www.w3.org/ns/activitystreams",

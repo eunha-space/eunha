@@ -15,7 +15,7 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::types::PaginationParams;
+use crate::entities::types::PaginationParams;
 use crate::{
     db::lookup,
     error::{AppError, AppResult},

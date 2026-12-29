@@ -398,7 +398,7 @@ async fn accounts(
         .collect();
     let fetched: Vec<Option<(String, i64)>> = futures::stream::iter(unknown)
         .map(|actor| async move {
-            let account = crate::api::ap::inbox::resolve_or_fetch_remote_account(state, &actor);
+            let account = crate::federation::inbox::resolve_or_fetch_remote_account(state, &actor);
             let id = tokio::time::timeout(FETCH_TIMEOUT, account)
                 .await
                 .ok()?

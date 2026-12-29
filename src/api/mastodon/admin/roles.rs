@@ -132,8 +132,8 @@ async fn entities(state: &AppState, acting: &Role, rows: Vec<Row>) -> AppResult<
                     .map_or(0, |c| c.n),
                 can_update: can_update(acting, &role),
                 can_destroy: can_destroy(acting, &role),
-                created_at: super::super::convert::mastodon_date(row.created_at),
-                updated_at: super::super::convert::mastodon_date(row.updated_at),
+                created_at: crate::entities::convert::mastodon_date(row.created_at),
+                updated_at: crate::entities::convert::mastodon_date(row.updated_at),
             }
         })
         .collect())

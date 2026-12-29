@@ -139,7 +139,7 @@ pub async fn userinfo(
     }
     crate::middleware::require_user(Some(&auth))?;
     let account = super::accounts::fetch_account(&state, auth.account_id).await?;
-    let api = super::convert::account_from_db(&state.urls, &account);
+    let api = crate::entities::convert::account_from_db(&state.urls, &account);
     Ok(Json(Userinfo {
         iss: format!("https://{}/", instance.web_domain()),
         sub: api.uri,

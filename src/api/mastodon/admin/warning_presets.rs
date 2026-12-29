@@ -46,8 +46,8 @@ impl From<Row> for WarningPreset {
             title: r.title,
             text: r.text,
             action_category: r.action_category,
-            created_at: super::super::convert::mastodon_date(r.created_at),
-            updated_at: super::super::convert::mastodon_date(r.updated_at),
+            created_at: crate::entities::convert::mastodon_date(r.created_at),
+            updated_at: crate::entities::convert::mastodon_date(r.updated_at),
         }
     }
 }

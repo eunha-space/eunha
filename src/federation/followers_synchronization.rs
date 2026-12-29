@@ -641,7 +641,7 @@ async fn handle_unexpected_outgoing_follows(
         .await?;
         if let Some(request) = request {
             // The follow request went through, and its `Accept` was missed.
-            crate::api::ap::inbox::follow::authorize_follow_request(state, request)
+            crate::federation::inbox::follow::authorize_follow_request(state, request)
                 .await
                 .map_err(|error| anyhow::anyhow!("{error:?}"))?;
             continue;

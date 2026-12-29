@@ -26,7 +26,8 @@ async fn sender(state: &AppState, actor_uri: &str) -> AppResult<Option<Sender>> 
     if actor_uri.is_empty() {
         return Ok(None);
     }
-    let Ok(id) = super::resolve_or_fetch_remote_account(state, actor_uri).await else {
+    let Ok(id) = crate::federation::inbox::resolve_or_fetch_remote_account(state, actor_uri).await
+    else {
         return Ok(None);
     };
     Ok(sqlx::query!(
@@ -61,7 +62,7 @@ fn hashtag_name(object: Option<&Value>) -> Option<String> {
         .filter(|name| !name.is_empty())
 }
 
-pub(super) async fn handle_add(state: &AppState, activity: &Value) -> AppResult<()> {
+pub(crate) async fn handle_add(state: &AppState, activity: &Value) -> AppResult<()> {
     let Some(target) = activity
         .get("target")
         .and_then(value_or_id)
@@ -158,11 +159,11 @@ async fn status_from_object(
     let Some(object_uri) = object.and_then(value_or_id) else {
         return Ok(None);
     };
-    if let Some(id) = super::kept_status(state, object_uri).await? {
+    if let Some(id) = crate::federation::inbox::kept_status(state, object_uri).await? {
         return Ok(Some(id));
     }
     if let Some(embedded) = object.filter(|o| o.is_object()) {
-        if super::status_parser::is_status_type(embedded)
+        if crate::federation::inbox::status_parser::is_status_type(embedded)
             && embedded
                 .get("attributedTo")
                 .and_then(first_of_value)
@@ -174,16 +175,16 @@ async fn status_from_object(
                 "actor": sender.uri,
                 "object": embedded,
             });
-            Box::pin(super::create::create(
+            Box::pin(crate::federation::inbox::create::create(
                 state,
                 &virtual_create,
-                &super::create::CreateOptions {
+                &crate::federation::inbox::create::CreateOptions {
                     fetched: true,
                     ..Default::default()
                 },
             ))
             .await?;
-            return super::kept_status(state, object_uri).await;
+            return crate::federation::inbox::kept_status(state, object_uri).await;
         }
     }
     // `fetch_remote_original_status`.
@@ -191,10 +192,10 @@ async fn status_from_object(
         if crate::federation::local_uri::is_local(state, object_uri) {
             return Ok(None);
         }
-        return Ok(Box::pin(super::fetch_remote_status_with(
+        return Ok(Box::pin(crate::federation::inbox::fetch_remote_status_with(
             state,
             object_uri,
-            super::FetchOptions {
+            crate::federation::inbox::FetchOptions {
                 on_behalf_of: crate::federation::json_ld::local_follower(state, sender.id).await,
                 ..Default::default()
             },
@@ -207,7 +208,7 @@ async fn status_from_object(
         .and_then(Value::as_str)
         .filter(|url| !url.trim().is_empty())
     {
-        return Box::pin(super::fetch_remote_status(state, url)).await;
+        return Box::pin(crate::federation::inbox::fetch_remote_status(state, url)).await;
     }
     Ok(None)
 }
@@ -241,7 +242,7 @@ async fn add_featured_tag(
     Ok(())
 }
 
-pub(super) async fn handle_remove(state: &AppState, activity: &Value) -> AppResult<()> {
+pub(crate) async fn handle_remove(state: &AppState, activity: &Value) -> AppResult<()> {
     let Some(target) = activity
         .get("target")
         .and_then(value_or_id)
@@ -279,7 +280,7 @@ pub(super) async fn handle_remove(state: &AppState, activity: &Value) -> AppResu
         let Some(object_uri) = object_uri else {
             return Ok(());
         };
-        if let Some(status_id) = super::kept_status(state, object_uri).await? {
+        if let Some(status_id) = crate::federation::inbox::kept_status(state, object_uri).await? {
             sqlx::query!(
                 r#"DELETE FROM status_pins WHERE account_id = $1 AND status_id = $2
                      AND EXISTS (SELECT 1 FROM statuses WHERE id = $2 AND account_id = $1)"#,

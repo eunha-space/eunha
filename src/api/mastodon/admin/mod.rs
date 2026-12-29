@@ -90,7 +90,7 @@ pub use webhooks::*;
 pub(super) async fn api_account(
     state: &AppState,
     id: i64,
-) -> AppResult<Option<super::types::Account>> {
+) -> AppResult<Option<crate::entities::types::Account>> {
     match lookup::account(&state.db, id).await? {
         Some(account) => Ok(Some(super::accounts::account_to_api(state, &account).await)),
         None => Ok(None),
@@ -347,7 +347,7 @@ pub struct AdminTag {
     pub name: String,
     pub url: String,
     /// `REST::TagSerializer#history`, which the admin serializer extends.
-    pub history: Vec<super::types::TagHistory>,
+    pub history: Vec<crate::entities::types::TagHistory>,
     /// `REST::TagSerializer`'s, for the user asking.
     pub following: bool,
     pub featuring: bool,
@@ -374,7 +374,7 @@ pub struct UpdateAdminTagForm {
 #[derive(serde::Deserialize)]
 pub struct AdminTagsParams {
     #[serde(flatten)]
-    pub pagination: super::types::PaginationParams,
+    pub pagination: crate::entities::types::PaginationParams,
     pub name: Option<String>,
 }
 

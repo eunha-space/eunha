@@ -69,7 +69,7 @@ pub struct ReactedBy {
     pub url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub static_url: Option<String>,
-    pub account: crate::api::mastodon::types::Account,
+    pub account: crate::entities::types::Account,
 }
 
 /// The `pleroma` object on a status: its reactions.

@@ -24,7 +24,7 @@ pub struct ScheduledStatus {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scheduled_at: Option<String>,
     pub params: serde_json::Value,
-    pub media_attachments: Vec<super::types::MediaAttachment>,
+    pub media_attachments: Vec<crate::entities::types::MediaAttachment>,
 }
 
 /// `REST::ScheduledStatusSerializer#params`: the stored params, the quoted
@@ -62,7 +62,7 @@ fn serialize_params(params: Option<serde_json::Value>) -> serde_json::Value {
 async fn fetch_scheduled_media(
     state: &AppState,
     scheduled_status_id: i64,
-) -> Vec<super::types::MediaAttachment> {
+) -> Vec<crate::entities::types::MediaAttachment> {
     let rows = sqlx::query_as!(
         crate::db::models::MediaAttachment,
         r#"SELECT
@@ -78,14 +78,14 @@ async fn fetch_scheduled_media(
     .await
     .unwrap_or_default();
     rows.iter()
-        .map(|m| super::convert::media_from_db(&state.urls, m))
+        .map(|m| crate::entities::convert::media_from_db(&state.urls, m))
         .collect()
 }
 
 pub async fn list_scheduled_statuses(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    Query(pagination): Query<super::types::PaginationParams>,
+    Query(pagination): Query<crate::entities::types::PaginationParams>,
     uri: Uri,
     req_headers: HeaderMap,
 ) -> AppResult<impl IntoResponse> {
@@ -131,7 +131,7 @@ pub async fn list_scheduled_statuses(
         let media_attachments = fetch_scheduled_media(&state, r.id).await;
         statuses.push(ScheduledStatus {
             id: r.id.to_string(),
-            scheduled_at: r.scheduled_at.map(super::convert::mastodon_date),
+            scheduled_at: r.scheduled_at.map(crate::entities::convert::mastodon_date),
             params: serialize_params(r.params),
             media_attachments,
         });
@@ -182,7 +182,9 @@ pub(crate) async fn load(
     let media_attachments = fetch_scheduled_media(state, row.id).await;
     Ok(Some(ScheduledStatus {
         id: row.id.to_string(),
-        scheduled_at: row.scheduled_at.map(super::convert::mastodon_date),
+        scheduled_at: row
+            .scheduled_at
+            .map(crate::entities::convert::mastodon_date),
         params: serialize_params(row.params),
         media_attachments,
     }))
@@ -241,7 +243,9 @@ pub async fn update_scheduled_status(
     let media_attachments = fetch_scheduled_media(&state, row.id).await;
     Ok(Json(ScheduledStatus {
         id: row.id.to_string(),
-        scheduled_at: row.scheduled_at.map(super::convert::mastodon_date),
+        scheduled_at: row
+            .scheduled_at
+            .map(crate::entities::convert::mastodon_date),
         params: serialize_params(row.params),
         media_attachments,
     }))

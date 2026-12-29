@@ -7,7 +7,7 @@ states Mastodon does: `pending`, `accepted`, `rejected`, `revoked` and
 `Quote#reject!`, the counter they move, `TagManager#approval_uri_for`,
 `RevokeQuoteService`, and the `DistributionWorker` update a changed status
 gets); what arrives over ActivityPub is handled in
-*src/api/ap/inbox/quote.rs*.
+*src/federation/inbox/quote.rs*.
 
 
 Quoting

@@ -16,8 +16,8 @@ use serde::Deserialize;
 use super::{
     accounts::batch_accounts_to_api,
     extractors::{rails, Params},
-    types::{Account, List},
 };
+use crate::entities::types::{Account, List};
 use crate::{
     db::models,
     error::{AppError, AppResult},
@@ -207,7 +207,7 @@ pub async fn get_list_accounts(
     state: AppState,
     Path(id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-    Query(pagination): Query<super::types::PaginationParams>,
+    Query(pagination): Query<crate::entities::types::PaginationParams>,
     uri: Uri,
     req_headers: HeaderMap,
 ) -> AppResult<impl IntoResponse> {

@@ -10,8 +10,8 @@
 
 use serde_json::{json, Value};
 
-use crate::api::mastodon::convert;
 use crate::db::models::{self, vis};
+use crate::entities::convert;
 use crate::formatter::{self, MentionTarget};
 use crate::{error::AppResult, state::AppState};
 
@@ -108,7 +108,9 @@ impl NoteBundle {
         if self.has_collections {
             if let Some(Value::Object(terms)) = context.get_mut(1) {
                 for name in ["discoverable", "featured_collections"] {
-                    if let Some(Value::Object(extra)) = super::context_helper::extension(name) {
+                    if let Some(Value::Object(extra)) =
+                        crate::federation::context_helper::extension(name)
+                    {
                         terms.extend(extra);
                     }
                 }
@@ -380,9 +382,10 @@ pub async fn build_note(
     .await?;
     let mut collection_tags = Vec::with_capacity(tagged_collections.len());
     for id in tagged_collections {
-        if let Some(c) = super::collections::load_ap_collection(state, id).await? {
-            collection_tags
-                .push(super::collections::featured_collection_body(state, domain, &c).await?);
+        if let Some(c) = crate::federation::collections::load_ap_collection(state, id).await? {
+            collection_tags.push(
+                crate::federation::collections::featured_collection_body(state, domain, &c).await?,
+            );
         }
     }
     let has_collections = !collection_tags.is_empty();
@@ -394,7 +397,7 @@ pub async fn build_note(
 
     // ── Media attachments ───────────────────────────────────────────────────
     // `object.ordered_media_attachments`.
-    let media = crate::api::mastodon::status_serialize::fetch_status_media(state, s.id).await?;
+    let media = crate::entities::statuses::fetch_status_media(state, s.id).await?;
     let mut attachment: Vec<Value> = media
         .iter()
         .filter_map(|m| media_attachment_ap(&state.urls, m))
@@ -421,7 +424,7 @@ pub async fn build_note(
 
     // ── Content + addressing ────────────────────────────────────────────────
     // `status_content_format`, with the quote fallback for the quoted post.
-    let quote_url = crate::api::mastodon::formatting::quote_fallback_urls(state, &[s.id])
+    let quote_url = crate::entities::formatting::quote_fallback_urls(state, &[s.id])
         .await
         .remove(&s.id);
     let content = formatter::html_aware(
@@ -570,7 +573,7 @@ pub async fn build_note(
         note[key] = value;
     }
     // Who they are, where anyone may ask (`listed-interactions`).
-    if super::status_collections::names_interactions(state, s.visibility) {
+    if crate::api::ap::status_collections::names_interactions(state, s.visibility) {
         for kind in ["likes", "shares"] {
             note[kind]["first"] = json!(format!("{note_uri}/{kind}?page=true"));
         }
@@ -891,7 +894,10 @@ pub(crate) async fn emoji_object(state: &AppState, id: i64) -> AppResult<Value> 
     let mut with_context = serde_json::Map::new();
     with_context.insert(
         "@context".into(),
-        super::context_helper::serialized_context(&["activitystreams"], &["emoji", "focal_point"]),
+        crate::federation::context_helper::serialized_context(
+            &["activitystreams"],
+            &["emoji", "focal_point"],
+        ),
     );
     if let Value::Object(fields) = document.take() {
         with_context.extend(fields);
@@ -926,7 +932,7 @@ pub(crate) fn emoji_document(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::federation::note::*;
 
     #[test]
     fn lengths_are_written_as_active_support_writes_them() {

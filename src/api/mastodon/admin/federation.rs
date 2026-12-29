@@ -75,7 +75,7 @@ impl From<BlockRow> for AdminDomainBlock {
             id: r.id.to_string(),
             digest: sha256_hex(&r.domain),
             domain: r.domain,
-            created_at: super::super::convert::mastodon_date(r.created_at),
+            created_at: crate::entities::convert::mastodon_date(r.created_at),
             severity: domain_severity::to_str(r.severity),
             reject_media: r.reject_media,
             reject_reports: r.reject_reports,
@@ -510,7 +510,7 @@ impl From<AllowRow> for AdminDomainAllow {
         Self {
             id: r.id.to_string(),
             domain: r.domain,
-            created_at: super::super::convert::mastodon_date(r.created_at),
+            created_at: crate::entities::convert::mastodon_date(r.created_at),
         }
     }
 }

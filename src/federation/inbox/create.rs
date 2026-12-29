@@ -8,8 +8,8 @@ use serde_json::Value;
 
 use crate::{error::AppResult, state::AppState};
 
-use super::attachment::preview_card_link;
-use super::{
+use crate::federation::inbox::attachment::preview_card_link;
+use crate::federation::inbox::{
     acquire_create_lock, delete_arrived_first, fetch_remote_status, resolve_or_fetch_remote_account,
 };
 use crate::federation::json_ld_helper::{ids, type_is};
@@ -33,7 +33,7 @@ pub(crate) struct CreateOptions {
     pub backfill: bool,
 }
 
-pub(super) async fn handle_create(
+pub(crate) async fn handle_create(
     state: &AppState,
     _instance: &crate::config::InstanceConfig,
     activity: &Value,
@@ -42,7 +42,7 @@ pub(super) async fn handle_create(
 }
 
 /// `ActivityPub::Activity::Create#perform`, delivered or fetched.
-pub(super) async fn create(
+pub(crate) async fn create(
     state: &AppState,
     activity: &Value,
     create_options: &CreateOptions,
@@ -81,7 +81,7 @@ pub(super) async fn create(
     };
     // `unsupported_object_type?`: a `Note` or `Question`, or one of the
     // kinds that are converted into a status (`Article`, `Video`, …).
-    if !super::status_parser::is_status_type(object) {
+    if !crate::federation::inbox::status_parser::is_status_type(object) {
         return Ok(());
     }
 
@@ -216,7 +216,7 @@ async fn create_locked(
     };
     // `@options[:delivered_to_account_id]`: the local account whose inbox it
     // was delivered to.
-    let delivered_to = super::delivered_to(state, activity).await;
+    let delivered_to = crate::federation::inbox::delivered_to(state, activity).await;
 
     // `replied_to_status`: by `inReplyTo`, or its `inReplyToAtomUri`.
     let in_reply_to_uri = object
@@ -224,7 +224,7 @@ async fn create_locked(
         .and_then(crate::federation::json_ld::value_or_id)
         .filter(|uri| !uri.trim().is_empty());
     let mut replied_to_id = match in_reply_to_uri {
-        Some(uri) => super::kept_status(state, uri).await?,
+        Some(uri) => crate::federation::inbox::kept_status(state, uri).await?,
         None => None,
     };
     if let (Some(_), None) = (in_reply_to_uri, replied_to_id) {
@@ -233,7 +233,7 @@ async fn create_locked(
             .and_then(Value::as_str)
             .filter(|uri| !uri.trim().is_empty())
         {
-            replied_to_id = super::kept_status(state, atom_uri).await?;
+            replied_to_id = crate::federation::inbox::kept_status(state, atom_uri).await?;
         }
     }
     // `responds_to_followed_account?` reads the replied-to author: local, or
@@ -289,7 +289,8 @@ async fn create_locked(
     if !create_options.fetched {
         // `followed_by_local_accounts?`.
         let followed_by_local_accounts =
-            super::followed_by_local_accounts(state, activity, account_id).await?;
+            crate::federation::inbox::followed_by_local_accounts(state, activity, account_id)
+                .await?;
         // `addresses_local_accounts?`: delivered to a local inbox, or
         // addressed to a local account.
         let mut addresses_local_accounts = delivered_to.is_some();
@@ -304,7 +305,7 @@ async fn create_locked(
         }
         // `requested_through_relay?`.
         let requested_through_relay = activity
-            .get(super::THROUGH_RELAY)
+            .get(crate::federation::inbox::THROUGH_RELAY)
             .is_some_and(|flag| flag == &Value::Bool(true));
         // `responds_to_followed_account?`.
         let responds_to_followed_account = replied_to
@@ -335,14 +336,14 @@ async fn create_locked(
     // under another author stays theirs ("authorship change is not
     // supported"); one of the sender's own, delivered again to a local
     // inbox, is given to that inbox's owner (`postprocess_audience_and_deliver`).
-    let mut existing = super::kept_status(state, note_uri).await?;
+    let mut existing = crate::federation::inbox::kept_status(state, note_uri).await?;
     if existing.is_none() {
         if let Some(atom_uri) = object
             .get("atomUri")
             .and_then(Value::as_str)
             .filter(|uri| !uri.trim().is_empty())
         {
-            existing = super::kept_status(state, atom_uri).await?;
+            existing = crate::federation::inbox::kept_status(state, atom_uri).await?;
         }
     }
     if let Some(existing_id) = existing {
@@ -365,7 +366,7 @@ async fn create_locked(
     let mut unresolved_mentions: Vec<String> = Vec::new();
     for href in &mention_hrefs {
         let resolved = if create_options.backfill {
-            super::resolve_known_account(state, href).await
+            crate::federation::inbox::resolve_known_account(state, href).await
         } else {
             resolve_or_fetch_remote_account(state, href).await
         };
@@ -435,8 +436,8 @@ async fn create_locked(
 
     // Field extraction: `processed_text` and `processed_spoiler_text`, which
     // for a converted object are its title, summary and a link to it.
-    let text = super::status_parser::processed_text(state, object);
-    let spoiler_text = super::status_parser::processed_spoiler_text(object);
+    let text = crate::federation::inbox::status_parser::processed_text(state, object);
+    let spoiler_text = crate::federation::inbox::status_parser::processed_spoiler_text(object);
     // `@account.sensitized? || @status_parser.sensitive`.
     let sensitive = object
         .get("sensitive")
@@ -450,7 +451,8 @@ async fn create_locked(
         .await?
         .unwrap_or(false);
     // `@status_parser.url || @status_parser.uri`.
-    let url = super::status_parser::url(object).or_else(|| Some(note_uri.to_owned()));
+    let url =
+        crate::federation::inbox::status_parser::url(object).or_else(|| Some(note_uri.to_owned()));
     let published = object
         .get("published")
         .and_then(|p| p.as_str())
@@ -469,19 +471,23 @@ async fn create_locked(
     };
 
     // `StatusParser#language`.
-    let language = super::status_parser::language(object);
+    let language = crate::federation::inbox::status_parser::language(object);
 
     // `process_quote`: a stamp Mastodon cannot read fails the activity
     // before the status is created, to be tried again.
-    if let Some(error) = super::quote::QuoteFields::unreadable(object, state.instance.web_domain())
-    {
+    if let Some(error) = crate::federation::inbox::quote::QuoteFields::unreadable(
+        object,
+        state.instance.web_domain(),
+    ) {
         return Err(error);
     }
 
     // `process_poll`: a `Question` with no option is a poll that is not valid
     // (`validates :options, presence: true`), which the status saves with it,
     // so `Status.create!` raises `RecordInvalid` and the status is not taken.
-    if super::poll_parser::PollParser::parse(object).is_some_and(|poll| poll.options.is_empty()) {
+    if crate::federation::inbox::poll_parser::PollParser::parse(object)
+        .is_some_and(|poll| poll.options.is_empty())
+    {
         tracing::debug!(note_uri, "refused a status whose poll has no options");
         return Ok(());
     }
@@ -521,7 +527,7 @@ async fn create_locked(
             language,
             created_at,
             edited_at,
-            super::remote_quote_policy(state, account_id, object).await,
+            crate::federation::inbox::remote_quote_policy(state, account_id, object).await,
             conversation_id,
         )
         .fetch_optional(&state.db)
@@ -564,7 +570,7 @@ async fn create_locked(
     // `process_quote` and `fetch_and_verify_quote`: the quote is recorded
     // pending and verified against its stamp, after the status is inserted so
     // that a quoted post that quotes back cannot recurse forever.
-    super::quote::process_quote(
+    crate::federation::inbox::quote::process_quote(
         state,
         inserted_id,
         account_id,
@@ -575,12 +581,13 @@ async fn create_locked(
     .await?;
 
     // `attach_counts`: the counts the status's server reports.
-    super::status_parser::store_untrusted_counts(state, inserted_id, object).await?;
+    crate::federation::inbox::status_parser::store_untrusted_counts(state, inserted_id, object)
+        .await?;
 
     // `process_attachments`. From a domain blocked with `reject_media`
     // (`skip_download?`) each attachment is still recorded, as an attachment
     // whose file is never fetched.
-    let attachments = super::attachment::attachments_of(object);
+    let attachments = crate::federation::inbox::attachment::attachments_of(object);
     let skip_download =
         crate::federation::moderation::account_media_rejected(state, account_id).await;
     let mut media_ids: Vec<i64> = Vec::new();
@@ -589,7 +596,7 @@ async fn create_locked(
         if media_ids.len() >= 4 {
             break;
         }
-        let Some(media) = super::attachment::remote_media(att) else {
+        let Some(media) = crate::federation::inbox::attachment::remote_media(att) else {
             continue;
         };
         let media = if skip_download {
@@ -803,9 +810,9 @@ async fn create_locked(
     crate::federation::tagged_collections::attach(state, inserted_id, object).await;
 
     // `process_poll`.
-    if let Some(poll) = super::poll_parser::PollParser::parse(object) {
+    if let Some(poll) = crate::federation::inbox::poll_parser::PollParser::parse(object) {
         let votes_count = poll.votes_count();
-        let super::poll_parser::PollParser {
+        let crate::federation::inbox::poll_parser::PollParser {
             multiple,
             options,
             cached_tallies,
@@ -902,7 +909,7 @@ async fn create_locked(
 /// proved it, to the followers of the local author `author_id` it replies
 /// to, signed by them, but for the sender's own inbox.
 async fn forward_for_reply(state: &AppState, activity: &Value, author_id: i64, sender_id: i64) {
-    let Some(activity) = super::signed_as_sent(activity) else {
+    let Some(activity) = crate::federation::inbox::signed_as_sent(activity) else {
         return;
     };
     let result = async {
@@ -953,7 +960,7 @@ const PROCESSING_DELAY: std::ops::RangeInclusive<u64> = 30..=600;
 /// Whether resolving an account failed for now rather than for good: the
 /// server did not answer (`*Mastodon::HTTP_CONNECTION_ERRORS`). An answer,
 /// whatever it said, leaves the account out.
-pub(super) fn fetch_failed_for_now(error: &crate::error::AppError) -> bool {
+pub(crate) fn fetch_failed_for_now(error: &crate::error::AppError) -> bool {
     match error {
         crate::error::AppError::Internal(error) => error
             .downcast_ref::<ojak::fetch::FetchError>()
@@ -964,7 +971,7 @@ pub(super) fn fetch_failed_for_now(error: &crate::error::AppError) -> bool {
 
 /// `MentionResolveWorker.perform_in(rand(PROCESSING_DELAY), status_id, uri,
 /// { 'request_id' => … })`.
-pub(super) async fn resolve_mention_later(
+pub(crate) async fn resolve_mention_later(
     state: &AppState,
     status_id: i64,
     uri: String,
@@ -1086,7 +1093,7 @@ impl crate::jobs::Job for MentionResolveWorker {
 /// status. Says whether it was one. A vote `PollVote`'s validations refuse
 /// (`VoteValidator`: the voter's own poll, or a vote already cast) is taken
 /// and dropped.
-pub(super) async fn handle_poll_vote_note(
+pub(crate) async fn handle_poll_vote_note(
     state: &AppState,
     voter_id: i64,
     status_id: i64,
@@ -1127,8 +1134,11 @@ pub(super) async fn handle_poll_vote_note(
 
     // Under `with_redis_lock("vote:<poll>:<account>")`, as `VoteService`
     // takes it; held by another, the activity is tried again later.
-    let lock =
-        super::acquire_lockable_or_retry(state, &format!("vote:{}:{voter_id}", poll.id)).await?;
+    let lock = crate::federation::inbox::acquire_lockable_or_retry(
+        state,
+        &format!("vote:{}:{voter_id}", poll.id),
+    )
+    .await?;
     let voted = async {
         let previous: Vec<i32> = sqlx::query_scalar!(
             "SELECT choice FROM poll_votes WHERE poll_id = $1 AND account_id = $2",
@@ -1238,7 +1248,7 @@ pub(crate) async fn resolve_parent(
     tracing::debug!(uri, "fetching unknown parent status for thread resolution");
     // `FetchRemoteStatusService.new.call(parent_url, request_id:)`, which
     // gives nothing for a parent it cannot reach.
-    super::fetch_remote_status_by_url(state, uri, None, request_id)
+    crate::federation::inbox::fetch_remote_status_by_url(state, uri, None, request_id)
         .await
         .map_err(|e| anyhow::anyhow!("could not fetch parent {uri}: {e:?}"))?;
     let Some(parent) = sqlx::query!("SELECT id, account_id FROM statuses WHERE uri = $1", uri)

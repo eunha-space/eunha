@@ -19,8 +19,8 @@ use axum::middleware::Next;
 use axum::response::Response;
 use serde_json::Value;
 
-use super::convert::{feature_policy_for_viewer, AccountViewerContext};
-use super::types::{Account, Status};
+use crate::entities::convert::{feature_policy_for_viewer, AccountViewerContext};
+use crate::entities::types::{Account, Status};
 use crate::middleware::AuthenticatedUser;
 use crate::state::AppState;
 
@@ -327,7 +327,7 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::entities::feature_approval::*;
     use serde_json::json;
 
     #[test]

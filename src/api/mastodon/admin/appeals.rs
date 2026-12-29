@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::super::disputes::{appeal_entity, strike_entity, AppealEntity, AppealRow, Strike};
 use super::super::extractors::{FlexId, Params};
-use super::super::types::Account as ApiAccount;
+use crate::entities::types::Account as ApiAccount;
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,

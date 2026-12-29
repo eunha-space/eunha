@@ -115,7 +115,7 @@ struct InstanceRow {
 
 impl InstanceRow {
     fn entity(self, failure_days: Option<usize>) -> AdminInstance {
-        let date = super::super::convert::mastodon_date;
+        let date = crate::entities::convert::mastodon_date;
         AdminInstance {
             domain_block: self.block_id.map(|id| InstanceBlock {
                 id: id.to_string(),
@@ -253,7 +253,7 @@ pub async fn list_admin_instances(
 pub struct InstanceNote {
     pub id: String,
     pub content: String,
-    pub account: Option<super::super::types::Account>,
+    pub account: Option<crate::entities::types::Account>,
     pub created_at: String,
 }
 
@@ -330,7 +330,7 @@ async fn detail(state: &AppState, domain: &str) -> AppResult<AdminInstanceDetail
             id: note.id.to_string(),
             content: note.content.unwrap_or_default(),
             account: super::api_account(state, note.account_id).await?,
-            created_at: super::super::convert::mastodon_date(note.created_at),
+            created_at: crate::entities::convert::mastodon_date(note.created_at),
         });
     }
     let (moderation, moderation_subscription) = if state

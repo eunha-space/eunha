@@ -83,10 +83,10 @@ async fn test_a_domain_block_stops_notifications() {
             "published": chrono::Utc::now().to_rfc3339(),
         },
     });
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &create)
+    eunha::federation::inbox::queue_activity(&ctx.db, &create)
         .await
         .unwrap();
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 
@@ -152,10 +152,10 @@ async fn test_following_through_a_domain_block_still_notifies() {
             "published": chrono::Utc::now().to_rfc3339(),
         },
     });
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &create)
+    eunha::federation::inbox::queue_activity(&ctx.db, &create)
         .await
         .unwrap();
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 
@@ -216,10 +216,10 @@ async fn test_a_mention_alongside_a_blocked_account_is_not_delivered() {
             "published": chrono::Utc::now().to_rfc3339(),
         },
     });
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &create)
+    eunha::federation::inbox::queue_activity(&ctx.db, &create)
         .await
         .unwrap();
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 
@@ -265,10 +265,10 @@ async fn test_an_ordinary_co_mention_still_notifies() {
             "published": chrono::Utc::now().to_rfc3339(),
         },
     });
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &create)
+    eunha::federation::inbox::queue_activity(&ctx.db, &create)
         .await
         .unwrap();
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 

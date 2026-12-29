@@ -26,10 +26,10 @@ use serde::Deserialize;
 use super::extractors::rails;
 use std::collections::HashMap;
 
-use super::{
-    accounts::{batch_account_emojis, batch_account_roles, batch_accounts_to_api},
+use super::accounts::{batch_account_emojis, batch_account_roles, batch_accounts_to_api};
+use crate::entities::{
     convert::account_from_db,
-    status_serialize::{build_status, fetch_reblog_data, fetch_status_media},
+    statuses::{build_status, fetch_reblog_data, fetch_status_media},
     types::{PaginationParams, Status, StatusContext, StatusEdit, StatusSource},
 };
 use crate::{
@@ -70,10 +70,10 @@ pub struct PollForm {
 /// Embed the (context-less) quote `note` as a QuoteRequest's `instrument`,
 /// folding the Note's JSON-LD term definitions into the request's compound
 /// `@context` so the embedded terms (`quote`, `Hashtag`, `sensitive`, …) still
-/// resolve. Mirrors how [`crate::api::ap::note::NoteBundle::into_create`] hoists
+/// resolve. Mirrors how [`crate::federation::note::NoteBundle::into_create`] hoists
 /// the note context to the activity's top level.
 fn inline_quote_instrument(request: &mut serde_json::Value, note: serde_json::Value) {
-    let note_ctx = crate::api::ap::note::note_context();
+    let note_ctx = crate::federation::note::note_context();
     if let (Some(req_terms), Some(note_terms)) = (
         request
             .get_mut("@context")
@@ -208,7 +208,7 @@ pub(crate) async fn status_errors(
     if !exempt_from_text && blank(text) {
         errors.push("Text can't be blank".to_owned());
     }
-    if crate::api::mastodon::formatting::countable_length(text, spoiler_text) > 500 {
+    if crate::entities::formatting::countable_length(text, spoiler_text) > 500 {
         errors.push("Text character limit of 500 exceeded".to_owned());
     }
     // `Tag.matching_name(Extractor.extract_hashtags(text)).reject(&:usable?)`.
@@ -404,7 +404,7 @@ pub async fn get_status(
         None
     };
     // `show_application?`: the author's setting, or the author asking.
-    let application = super::status_serialize::fetch_status_applications(
+    let application = crate::entities::statuses::fetch_status_applications(
         &state,
         &[status.id],
         viewer_ctx.as_ref().map(|c| c.account_id),
@@ -413,7 +413,7 @@ pub async fn get_status(
     .remove(&status.id);
 
     let viewer_id = viewer_ctx.as_ref().map(|c| c.account_id);
-    let mut s = super::status_serialize::build_status_with_app(
+    let mut s = crate::entities::statuses::build_status_with_app(
         &state,
         &status,
         &account,
@@ -436,7 +436,7 @@ pub(crate) async fn apply_filters(
     state: &AppState,
     viewer_id: i64,
     status: &DbStatus,
-    s: &mut super::types::Status,
+    s: &mut crate::entities::types::Status,
 ) {
     let matches = super::timelines::compute_filter_results(
         &state.db,
@@ -467,10 +467,10 @@ pub(crate) async fn apply_filters(
 async fn source_requested(
     state: &AppState,
     status: &DbStatus,
-    mut s: super::types::Status,
+    mut s: crate::entities::types::Status,
     viewer_id: i64,
 ) -> AppResult<serde_json::Value> {
-    use super::status_serialize::{hydrate_without_quotes, render_quotes, QuoteRendering};
+    use crate::entities::statuses::{hydrate_without_quotes, render_quotes, QuoteRendering};
     let rendering = QuoteRendering {
         source_requested: true,
         ..QuoteRendering::STATUS
@@ -1796,7 +1796,7 @@ pub(crate) async fn federate_status_update(
     }
 
     let bundle =
-        match crate::api::ap::note::build_note(state, state.instance.web_domain(), status_id)
+        match crate::federation::note::build_note(state, state.instance.web_domain(), status_id)
             .await?
         {
             Some(bundle) => bundle,
@@ -1809,12 +1809,12 @@ pub(crate) async fn federate_status_update(
         .and_utc();
     let update_id = format!("{}#updates/{}", bundle.note_uri, updated_at.timestamp());
     let activity = serde_json::json!({
-        "@context": crate::api::ap::note::note_context(),
+        "@context": crate::federation::note::note_context(),
         "id": update_id,
         "type": "Update",
         "actor": bundle.actor_url,
         // `edited_at.iso8601`: whole seconds, with a `Z`.
-        "published": crate::api::ap::note::iso8601(updated_at),
+        "published": crate::federation::note::iso8601(updated_at),
         "to": bundle.to,
         "cc": bundle.cc,
         "object": bundle.note,
@@ -1873,8 +1873,8 @@ pub(super) async fn batch_viewer_contexts(
     state: &AppState,
     viewer_id: i64,
     status_ids: &[i64],
-) -> AppResult<std::collections::HashMap<i64, super::convert::StatusViewerContext>> {
-    use super::convert::StatusViewerContext;
+) -> AppResult<std::collections::HashMap<i64, crate::entities::convert::StatusViewerContext>> {
+    use crate::entities::convert::StatusViewerContext;
     use std::collections::HashMap;
 
     if status_ids.is_empty() {
@@ -1945,7 +1945,7 @@ pub async fn serialize_status(
     state: &AppState,
     status: &DbStatus,
     viewer_id: Option<i64>,
-) -> AppResult<super::types::Status> {
+) -> AppResult<crate::entities::types::Status> {
     let account = fetch_account(state, status.account_id).await?;
     let media = fetch_status_media(state, status.id).await?;
     let reblog = fetch_reblog_data(state, status).await?;
@@ -1963,7 +1963,7 @@ pub async fn serialize_status_for_viewer(
     state: &AppState,
     status: &DbStatus,
     viewer_id: i64,
-) -> AppResult<super::types::Status> {
+) -> AppResult<crate::entities::types::Status> {
     let mut s = serialize_status(state, status, Some(viewer_id)).await?;
     apply_filters(state, viewer_id, status, &mut s).await;
     Ok(s)
@@ -1973,7 +1973,7 @@ pub async fn build_viewer_context(
     state: &AppState,
     viewer_id: i64,
     status_id: i64,
-) -> AppResult<super::convert::StatusViewerContext> {
+) -> AppResult<crate::entities::convert::StatusViewerContext> {
     // Delegate to the batched implementation so the per-viewer flag logic
     // (favourited / reblogged / bookmarked / muted / pinned + follow
     // relationships) lives in exactly one place. `batch_viewer_contexts`
@@ -1982,7 +1982,7 @@ pub async fn build_viewer_context(
     Ok(batch_viewer_contexts(state, viewer_id, &[status_id])
         .await?
         .remove(&status_id)
-        .unwrap_or(super::convert::StatusViewerContext {
+        .unwrap_or(crate::entities::convert::StatusViewerContext {
             account_id: viewer_id,
             follows_author: false,
             author_follows: false,
@@ -2098,25 +2098,27 @@ pub async fn resolve_mention_accounts(
         let account = match account {
             Some(acct) if !undeliverable(&acct) => Some(acct),
             _ => match domain {
-                Some(d) => match crate::federation::webfinger::resolve_allowed(state, username, d)
-                    .await
-                {
-                    Ok(actor_url) => match crate::api::ap::inbox::resolve_or_fetch_remote_account(
-                        state, &actor_url,
-                    )
-                    .await
-                    {
-                        Ok(id) => lookup::account(&state.db, id).await.ok().flatten(),
+                Some(d) => {
+                    match crate::federation::webfinger::resolve_allowed(state, username, d).await {
+                        Ok(actor_url) => {
+                            match crate::federation::inbox::resolve_or_fetch_remote_account(
+                                state, &actor_url,
+                            )
+                            .await
+                            {
+                                Ok(id) => lookup::account(&state.db, id).await.ok().flatten(),
+                                Err(e) => {
+                                    tracing::debug!(handle = %format!("{username}@{d}"), error = %e, "mention actor fetch failed");
+                                    None
+                                }
+                            }
+                        }
                         Err(e) => {
-                            tracing::debug!(handle = %format!("{username}@{d}"), error = %e, "mention actor fetch failed");
+                            tracing::debug!(handle = %format!("{username}@{d}"), error = %e, "mention webfinger failed");
                             None
                         }
-                    },
-                    Err(e) => {
-                        tracing::debug!(handle = %format!("{username}@{d}"), error = %e, "mention webfinger failed");
-                        None
                     }
-                },
+                }
                 None => None,
             },
         };

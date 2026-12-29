@@ -266,7 +266,7 @@ async fn verify_account_links(state: &AppState, account_id: i64) -> anyhow::Resu
             continue;
         }
         if links_back(&state.fetch, &value, &link_back).await {
-            let now = crate::api::mastodon::convert::mastodon_date(chrono::Utc::now().naive_utc());
+            let now = crate::entities::convert::mastodon_date(chrono::Utc::now().naive_utc());
             if let Some(obj) = field.as_object_mut() {
                 obj.insert("verified_at".into(), Value::String(now));
                 changed = true;

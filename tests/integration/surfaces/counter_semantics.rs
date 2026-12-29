@@ -204,11 +204,11 @@ async fn test_a_federated_reply_is_counted() {
         },
     });
 
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &create)
+    eunha::federation::inbox::queue_activity(&ctx.db, &create)
         .await
         .unwrap();
 
-    let processed = eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    let processed = eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .expect("draining must not error");
     assert_eq!(processed, 1, "the queued Create must be claimed");
@@ -271,7 +271,7 @@ async fn test_a_deleted_federated_reply_is_uncounted() {
     let enqueue = |activity: serde_json::Value, _kind: &'static str| {
         let db = ctx.db.clone();
         async move {
-            eunha::api::ap::inbox::queue_activity(&db, &activity)
+            eunha::federation::inbox::queue_activity(&db, &activity)
                 .await
                 .unwrap();
         }
@@ -297,7 +297,7 @@ async fn test_a_deleted_federated_reply_is_uncounted() {
         "Create",
     )
     .await;
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
     assert_eq!(replies_count(&ctx, &parent_id, &ctx.alice_token).await, 1);
@@ -313,7 +313,7 @@ async fn test_a_deleted_federated_reply_is_uncounted() {
         "Delete",
     )
     .await;
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 
@@ -475,10 +475,10 @@ async fn test_a_federated_status_counts_for_its_author() {
                 "published": "2026-01-01T00:00:00Z",
             },
         });
-        eunha::api::ap::inbox::queue_activity(&ctx.db, &create)
+        eunha::federation::inbox::queue_activity(&ctx.db, &create)
             .await
             .unwrap();
-        eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+        eunha::federation::inbox::drain_inbox_queue(&ctx.state)
             .await
             .unwrap();
     }
@@ -544,10 +544,10 @@ async fn test_a_federated_follow_counts() {
         "actor": actor_uri,
         "object": format!("https://{}/users/alice", ctx.domain),
     });
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &follow)
+    eunha::federation::inbox::queue_activity(&ctx.db, &follow)
         .await
         .unwrap();
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 
@@ -568,10 +568,10 @@ async fn test_a_federated_follow_counts() {
     );
 
     // Redelivery must not inflate it: federation repeats.
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &follow)
+    eunha::federation::inbox::queue_activity(&ctx.db, &follow)
         .await
         .unwrap();
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
     let account: serde_json::Value = ctx
@@ -603,10 +603,10 @@ async fn test_a_federated_follow_counts() {
             "object": format!("https://{}/users/alice", ctx.domain),
         },
     });
-    eunha::api::ap::inbox::queue_activity(&ctx.db, &undo)
+    eunha::federation::inbox::queue_activity(&ctx.db, &undo)
         .await
         .unwrap();
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 
@@ -678,14 +678,14 @@ async fn test_a_federated_boost_counts_for_the_booster() {
     let enqueue = |activity: serde_json::Value, _kind: &'static str| {
         let db = ctx.db.clone();
         async move {
-            eunha::api::ap::inbox::queue_activity(&db, &activity)
+            eunha::federation::inbox::queue_activity(&db, &activity)
                 .await
                 .unwrap();
         }
     };
 
     enqueue(announce.clone(), "Announce").await;
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 
@@ -697,7 +697,7 @@ async fn test_a_federated_boost_counts_for_the_booster() {
 
     // Redelivery must not count twice.
     enqueue(announce, "Announce").await;
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
     assert_eq!(
@@ -717,7 +717,7 @@ async fn test_a_federated_boost_counts_for_the_booster() {
         "Undo",
     )
     .await;
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
 
@@ -847,7 +847,7 @@ async fn test_a_federated_boost_takes_the_announce_lock() {
     .await
     .unwrap();
     // Failed inline, it is queued to be tried again.
-    eunha::api::ap::inbox::received(&ctx.state, announce)
+    eunha::federation::inbox::received(&ctx.state, announce)
         .await
         .unwrap();
     assert_eq!(
@@ -856,7 +856,7 @@ async fn test_a_federated_boost_takes_the_announce_lock() {
         "stored while another held the lock"
     );
     held.release().await;
-    eunha::api::ap::inbox::drain_inbox_queue(&ctx.state)
+    eunha::federation::inbox::drain_inbox_queue(&ctx.state)
         .await
         .unwrap();
     assert_eq!(statuses_count(&ctx, &booster_id.to_string()).await, 1);
@@ -901,7 +901,7 @@ async fn test_an_unrelated_boost_does_not_wait_for_the_announce_lock() {
             .await
             .unwrap();
     let started = std::time::Instant::now();
-    eunha::api::ap::inbox::received(&ctx.state, announce)
+    eunha::federation::inbox::received(&ctx.state, announce)
         .await
         .unwrap();
     assert!(

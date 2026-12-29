@@ -2,7 +2,7 @@
 //! (`ActivityPub::VerifyQuoteService`); the consent handshake by which a
 //! remote actor asks to quote a local status (`QuoteRequest`), our answer,
 //! and theirs to ours; and a quote's stamp taken back (`Delete` of a
-//! `QuoteAuthorization`). Feature requests are in `super::feature`.
+//! `QuoteAuthorization`). Feature requests are in `crate::federation::inbox::feature`.
 //!
 //! Mastodon: app/services/activitypub/verify_quote_service.rb
 //! Mastodon: app/lib/activitypub/activity/quote_request.rb
@@ -17,7 +17,9 @@ use crate::db::{
 use crate::quotes::Quote;
 use crate::{error::AppResult, state::AppState};
 
-use super::{fetch_remote_status_prefetched, resolve_or_fetch_remote_account, same_host};
+use crate::federation::inbox::{
+    fetch_remote_status_prefetched, resolve_or_fetch_remote_account, same_host,
+};
 use crate::federation::json_ld_helper::{first_of_value, unsupported_uri_scheme, value_or_id};
 
 /// `TagManager#local_url?`: whether `url`'s host, and its port unless it is
@@ -60,7 +62,7 @@ fn present(v: Option<&Value>) -> bool {
 }
 
 /// What `ActivityPub::Parser::StatusParser` reads of a post's quote.
-pub(super) struct QuoteFields<'a> {
+pub(crate) struct QuoteFields<'a> {
     /// `quote_uri`: the first of `quote`, `_misskey_quote`, `quoteUrl` and
     /// `quoteUri` that names something.
     pub uri: Option<&'a str>,
@@ -137,7 +139,7 @@ impl<'a> QuoteFields<'a> {
 /// for the remote status `status_id` by `account_id` just stored from
 /// `object`: its quote is recorded pending (deleted, for a `Tombstone`) and
 /// verified.
-pub(super) async fn process_quote(
+pub(crate) async fn process_quote(
     state: &AppState,
     status_id: i64,
     account_id: i64,
@@ -201,7 +203,7 @@ pub(super) async fn process_quote(
 /// whether the quote was added, dropped or replaced (`@quote_changed`), which
 /// makes the edit significant; see the `remote-edit-quote-change-significant`
 /// divergence.
-pub(super) async fn update_quote(
+pub(crate) async fn update_quote(
     state: &AppState,
     status_id: i64,
     account_id: i64,
@@ -392,7 +394,7 @@ async fn reset_if_stamp_changed(
 /// moved its state. A save that changes nothing else, or the state to what
 /// it was, clears it; no save leaves it as it was.
 #[derive(Default)]
-pub(super) struct Saved {
+pub(crate) struct Saved {
     state_changed: bool,
 }
 
@@ -440,7 +442,7 @@ async fn verify(
             let found =
                 match find_or_fetch_status(state, uri, embedded_quote, depth, on_behalf_of).await {
                     Ok(found) => found,
-                    Err(error) if super::fetch::unanswered(&error) => {
+                    Err(error) if crate::federation::inbox::fetch::unanswered(&error) => {
                         tracing::debug!(uri, %error, "quoted post not fetched");
                         None
                     }
@@ -524,10 +526,10 @@ async fn verify(
                 // `FetchRemoteStatusService.new.call(object['id'], prefetched_body:
                 // object, on_behalf_of: …, depth: @depth)`: at the quoting
                 // post's own depth, not one deeper, and not from depth 0.
-                let found = Box::pin(super::fetch_remote_status_with(
+                let found = Box::pin(crate::federation::inbox::fetch_remote_status_with(
                     state,
                     uri,
-                    super::FetchOptions {
+                    crate::federation::inbox::FetchOptions {
                         prefetched_body: Some(target),
                         on_behalf_of,
                         depth,
@@ -687,13 +689,13 @@ async fn find_or_fetch_status(
     }
     // `raise Mastodon::RecursionLimitExceededError if @depth >
     // MAX_SYNCHRONOUS_DEPTH && status.nil?`
-    if depth > super::fetch::MAX_FETCH_DEPTH {
+    if depth > crate::federation::inbox::fetch::MAX_FETCH_DEPTH {
         return Ok(None);
     }
-    Ok(Box::pin(super::fetch_remote_status_with(
+    Ok(Box::pin(crate::federation::inbox::fetch_remote_status_with(
         state,
         uri,
-        super::FetchOptions {
+        crate::federation::inbox::FetchOptions {
             prefetched_body: prefetched,
             on_behalf_of,
             depth: depth + 1,
@@ -780,7 +782,7 @@ fn quote_request_context() -> Value {
 /// `ActivityPub::Activity::QuoteRequest#perform`: a remote account asks to
 /// quote a local post. It is accepted when `StatusPolicy#quote?` lets it
 /// quote, and rejected otherwise.
-pub(super) async fn handle_quote_request(
+pub(crate) async fn handle_quote_request(
     state: &AppState,
     _instance: &crate::config::InstanceConfig,
     activity: &Value,
@@ -923,10 +925,10 @@ pub(super) async fn handle_quote_request(
     // quoted_status.account)`, whose unanswered request fails the activity,
     // to be retried.
     if quoting_id.is_none() && !instrument_uri.is_empty() {
-        quoting_id = super::fetch_remote_status_with(
+        quoting_id = crate::federation::inbox::fetch_remote_status_with(
             state,
             instrument_uri,
-            super::FetchOptions {
+            crate::federation::inbox::FetchOptions {
                 on_behalf_of: Some(quoted.account_id),
                 ..Default::default()
             },
@@ -1015,7 +1017,7 @@ pub(super) async fn handle_quote_request(
 /// `ActivityPub::Activity::Reject#reject_quote!`: the quoted author answers
 /// a `QuoteRequest` of ours, found by its id (`quote_request_from_object`).
 /// Says whether the object was one.
-pub(super) async fn handle_quote_answer(
+pub(crate) async fn handle_quote_answer(
     state: &AppState,
     activity: &Value,
     accept: bool,
@@ -1092,7 +1094,7 @@ pub(super) async fn handle_quote_answer(
 /// `ActivityPub::Activity::Delete#revoke_quote`: the remote author of a
 /// quoted post takes back the stamp `approval_uri` they gave. Says whether
 /// there was such a quote.
-pub(super) async fn revoke_by_stamp(
+pub(crate) async fn revoke_by_stamp(
     state: &AppState,
     activity: &Value,
     actor_uri: &str,

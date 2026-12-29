@@ -97,7 +97,7 @@ fn expires_at(json: &Value, now: NaiveDateTime) -> Option<NaiveDateTime> {
 mod tests {
     use serde_json::json;
 
-    use super::*;
+    use crate::federation::inbox::poll_parser::*;
 
     #[test]
     fn reads_a_question_as_poll_parser_does() {

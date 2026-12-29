@@ -336,7 +336,7 @@ async fn render(
         preferred_locale: locale.clone(),
         notification_id: notification.id,
         notification_type: notification.notification_type.clone(),
-        icon: crate::api::mastodon::convert::account_avatar_static_url(&state.urls, &from),
+        icon: crate::entities::convert::account_avatar_static_url(&state.urls, &from),
         title: match about_mentioned_post(state, notification).await? {
             Some(about) => mentioned_post_push_title(&locale, about, &name),
             None => push_title(&locale, &notification.notification_type, &name),
