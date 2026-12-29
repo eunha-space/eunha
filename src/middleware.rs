@@ -138,7 +138,7 @@ pub async fn authenticate(state: AppState, req: Request, next: Next) -> Response
     let (mut req, token) = extract_bearer(req).await;
     if let Some(token) = token {
         req.extensions_mut().insert(BearerToken(token.clone()));
-        if let Some(tok) = sqlx::query!(
+        let found = sqlx::query!(
             r#"SELECT t.id, t.resource_owner_id, u.account_id AS "account_id?", t.application_id, t.scopes,
                       t.expires_in, t.created_at, t.revoked_at, t.last_used_at, u.id as "user_id?",
                       u.current_sign_in_at AS "current_sign_in_at?",
@@ -157,18 +157,22 @@ pub async fn authenticate(state: AppState, req: Request, next: Next) -> Response
             token
         )
         .fetch_optional(&state.db)
-        .await
-        .unwrap_or_else(|error| {
-            // The request goes on without a user, so every route that needs
-            // one answers 401: say why, or it reads as a signed-out browser.
-            tracing::error!(%error, "could not look up a bearer token");
-            None
-        })
-        {
-            req.extensions_mut().insert(crate::rate_limit::RequestToken {
-                id: tok.id,
-                user_id: tok.resource_owner_id,
-            });
+        .await;
+        let found = match found {
+            Ok(found) => found,
+            // Going on without a user would answer 401, on which a client
+            // forgets a token that is still good.
+            Err(error) => {
+                tracing::error!(%error, "could not look up a bearer token");
+                return token_unknowable();
+            }
+        };
+        if let Some(tok) = found {
+            req.extensions_mut()
+                .insert(crate::rate_limit::RequestToken {
+                    id: tok.id,
+                    user_id: tok.resource_owner_id,
+                });
             let valid =
                 tok.revoked_at.is_none() && token_not_expired(tok.created_at, tok.expires_in);
             // Mastodon's `Api::BaseController#require_not_suspended!`: an
@@ -193,9 +197,9 @@ pub async fn authenticate(state: AppState, req: Request, next: Next) -> Response
             // `Api::AccessTokenTrackingConcern`: when the token was last used,
             // and from where, at most once a day.
             if valid
-                && tok
-                    .last_used_at
-                    .is_none_or(|at| at < chrono::Utc::now().naive_utc() - chrono::Duration::hours(24))
+                && tok.last_used_at.is_none_or(|at| {
+                    at < chrono::Utc::now().naive_utc() - chrono::Duration::hours(24)
+                })
             {
                 let ip = req
                     .extensions()
@@ -214,9 +218,10 @@ pub async fn authenticate(state: AppState, req: Request, next: Next) -> Response
             // every controller, the API's included: a user whose sign-in time
             // is a day old, or unset, is signed in again now.
             if let (true, Some(user_id)) = (valid, tok.user_id) {
-                if tok.current_sign_in_at.is_none_or(|at| {
-                    at < chrono::Utc::now().naive_utc() - SIGN_IN_UPDATE_FREQUENCY
-                }) {
+                if tok
+                    .current_sign_in_at
+                    .is_none_or(|at| at < chrono::Utc::now().naive_utc() - SIGN_IN_UPDATE_FREQUENCY)
+                {
                     update_sign_in(&state, user_id, false).await;
                 }
             }
@@ -246,6 +251,16 @@ pub async fn authenticate(state: AppState, req: Request, next: Next) -> Response
         }
     }
     next.run(req).await
+}
+
+/// A request whose token could not be looked up, so that whether it is signed
+/// in is not known.
+fn token_unknowable() -> Response {
+    (
+        [(axum::http::header::RETRY_AFTER, "5")],
+        AppError::ServiceUnavailable("Could not check your sign-in; try again shortly".into()),
+    )
+        .into_response()
 }
 
 /// `UserTrackingConcern::SIGN_IN_UPDATE_FREQUENCY`.

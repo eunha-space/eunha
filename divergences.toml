@@ -5113,3 +5113,20 @@ type of Eunha's own would be neither."""
 evidence = "tests/integration/c2s/notifications.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "unknowable-token-is-503"
+kind = "behaviour"
+summary = "Answers 503 when the database cannot say whether a token is good"
+mastodon = """
+Looking up a request's token raises when the database cannot be reached, and \
+the request is answered 500."""
+eunha = """
+Answers 503 with `Retry-After`, on every route a token is sent to, public ones \
+included."""
+why = """
+It passes in a moment, and `Retry-After` tells a client to ask again. Neither \
+answer is a 401, on which clients forget a token that is still good."""
+evidence = "tests/integration/c2s/apps.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

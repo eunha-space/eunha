@@ -257,6 +257,11 @@ in a multipart one, which Eunha does not read for it). As of Doorkeeper 5.9.7
 the query and the body counting apart, carries none, even when the tokens
 are the same (RFC 6750 §2).
 
+When the database cannot be asked whether a token is good, the request is
+answered 503 with `Retry-After`, never 401: the web client and other apps forget
+a token that is refused with 401, so a moment without the database would sign
+people out.
+
 `POST /oauth/revoke` is RFC 7009 revocation as Doorkeeper answers it. The
 request names its client, by HTTP Basic or in the request, with the client's
 secret unless the application is a public one (`confidential` false); without

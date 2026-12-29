@@ -981,8 +981,13 @@ async fn register_once(
 
 /// The bearer token's app, when the token is one the client-credentials grant
 /// gave it, with its scopes.
-async fn app_token(state: &AppState, token: Option<&str>) -> Option<(Option<i64>, String, i64)> {
-    let token = token?;
+async fn app_token(
+    state: &AppState,
+    token: Option<&str>,
+) -> AppResult<Option<(Option<i64>, String, i64)>> {
+    let Some(token) = token else {
+        return Ok(None);
+    };
     let row = sqlx::query!(
         r#"SELECT t.application_id, t.resource_owner_id, t.scopes,
                   t.revoked_at IS NOT NULL AS "revoked!",
@@ -992,16 +997,16 @@ async fn app_token(state: &AppState, token: Option<&str>) -> Option<(Option<i64>
         token
     )
     .fetch_optional(&state.db)
-    .await
-    .ok()??;
-    if row.revoked || row.expired {
-        return None;
-    }
-    Some((
-        row.resource_owner_id,
-        row.scopes.unwrap_or_default(),
-        row.application_id?,
-    ))
+    .await?;
+    Ok(row
+        .filter(|row| !row.revoked && !row.expired)
+        .and_then(|row| {
+            Some((
+                row.resource_owner_id,
+                row.scopes.unwrap_or_default(),
+                row.application_id?,
+            ))
+        }))
 }
 
 /// Whether `scopes` grant `write:accounts`, as `doorkeeper_authorize!(:write,
@@ -1030,7 +1035,7 @@ pub async fn api_create_account(
 > {
     // `doorkeeper_authorize!` and `require_client_credentials!`.
     let token = bearer.as_ref().map(|Extension(t)| t.0.as_str());
-    let Some((owner, scopes, app_id)) = app_token(&state, token).await else {
+    let Some((owner, scopes, app_id)) = app_token(&state, token).await? else {
         return Err(AppError::UnauthorizedMsg("The access token is invalid".into()).into());
     };
     if !grants_write_accounts(&scopes) {

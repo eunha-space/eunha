@@ -1043,3 +1043,47 @@ async fn test_token_requests_doorkeeper_refuses() {
         .unwrap();
     assert_eq!(plain.status(), StatusCode::OK);
 }
+
+/// A token that cannot be looked up is not refused: a client forgets one that
+/// is answered 401.
+#[tokio::test]
+async fn a_token_is_not_refused_while_the_database_cannot_say() {
+    let ctx = TestContext::new("apps-token-lookup").await;
+    let verify = || {
+        ctx.api.get(
+            "/api/v1/accounts/verify_credentials",
+            Some(&ctx.alice_token),
+        )
+    };
+    let rename = |from: &str, to: &str| {
+        let sql = format!("ALTER TABLE {from} RENAME TO {to}");
+        sqlx::query(sqlx::AssertSqlSafe(sql)).execute(&ctx.db)
+    };
+    assert_eq!(verify().await.status(), StatusCode::OK);
+    let (client_id, client_secret) = client_of(&ctx, &ctx.alice_token).await;
+
+    rename("oauth_access_tokens", "tokens_away").await.unwrap();
+    let away = verify().await;
+    assert_eq!(away.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(away.headers().contains_key("retry-after"));
+    let introspected = ctx
+        .api
+        .post_json(
+            "/oauth/introspect",
+            None,
+            &json!({
+                "token": ctx.alice_token,
+                "client_id": client_id,
+                "client_secret": client_secret,
+            }),
+        )
+        .await;
+    assert_eq!(
+        introspected.status(),
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "not `active: false`"
+    );
+
+    rename("tokens_away", "oauth_access_tokens").await.unwrap();
+    assert_eq!(verify().await.status(), StatusCode::OK);
+}

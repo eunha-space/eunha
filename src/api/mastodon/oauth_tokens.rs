@@ -15,7 +15,7 @@ use axum::{
 use serde::Deserialize;
 
 use super::extractors::Params;
-use crate::state::AppState;
+use crate::{error::AppResult, state::AppState};
 
 /// A row of `oauth_access_tokens`, with its application's uid.
 struct AccessToken {
@@ -59,11 +59,11 @@ impl AccessToken {
 }
 
 /// `AccessToken.by_token` (or `by_refresh_token`).
-async fn find_token(state: &AppState, token: &str) -> Option<AccessToken> {
+async fn find_token(state: &AppState, token: &str) -> AppResult<Option<AccessToken>> {
     if token.is_empty() {
-        return None;
+        return Ok(None);
     }
-    sqlx::query_as!(
+    let token = sqlx::query_as!(
         AccessToken,
         r#"SELECT t.application_id, t.resource_owner_id, t.scopes, t.created_at,
                   t.expires_in, t.revoked_at, a.uid AS "uid?"
@@ -75,9 +75,8 @@ async fn find_token(state: &AppState, token: &str) -> Option<AccessToken> {
         token,
     )
     .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten()
+    .await?;
+    Ok(token)
 }
 
 fn now() -> chrono::NaiveDateTime {
@@ -151,13 +150,13 @@ pub async fn token_info(
     state: AppState,
     headers: HeaderMap,
     Query(params): Query<TokenParams>,
-) -> Response {
+) -> AppResult<Response> {
     let token = match bearer(&headers, &params) {
-        Some(bearer) => find_token(&state, &bearer).await,
+        Some(bearer) => find_token(&state, &bearer).await?,
         None => None,
     };
     let now = now();
-    match token {
+    Ok(match token {
         Some(t) if t.accessible(now) => {
             // `expires_in_seconds`: what is left, never below zero.
             let expires_in = t
@@ -174,7 +173,7 @@ pub async fn token_info(
             .into_response()
         }
         other => invalid_token(other.as_ref()),
-    }
+    })
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -195,8 +194,8 @@ pub async fn introspect(
     state: AppState,
     headers: HeaderMap,
     Params(params): Params<IntrospectParams>,
-) -> Response {
-    let token = find_token(&state, params.token.as_deref().unwrap_or_default()).await;
+) -> AppResult<Response> {
+    let token = find_token(&state, params.token.as_deref().unwrap_or_default()).await?;
     let now = now();
 
     // `server.credentials`, as `/oauth/token` reads them.
@@ -206,19 +205,17 @@ pub async fn introspect(
         params.client_secret.as_deref(),
     ) {
         Ok(credentials) => credentials,
-        Err(_) => return crate::api::mastodon::oauth_client::multiple_methods_response(),
+        Err(_) => return Ok(crate::api::mastodon::oauth_client::multiple_methods_response()),
     };
 
     let active = if let Some(credentials) = credentials {
         // `authorize_using_basic_auth!`: `server.client`, a public client
         // by its id alone.
         let client = crate::api::mastodon::oauth_client::authenticate(&state, &credentials)
-            .await
-            .ok()
-            .flatten()
+            .await?
             .map(|app| app.id);
         let Some(client) = client else {
-            return crate::api::mastodon::oauth_client::invalid_client_response();
+            return Ok(crate::api::mastodon::oauth_client::invalid_client_response());
         };
         token
             .as_ref()
@@ -229,27 +226,27 @@ pub async fn introspect(
             bearer_token: params.bearer_token.clone(),
         };
         let Some(bearer) = bearer(&headers, &token_params) else {
-            return error_response(
+            return Ok(error_response(
                 StatusCode::BAD_REQUEST,
                 "invalid_request",
                 "Request need to be authorized. Required parameter for authorizing request is missing or invalid.",
-            );
+            ));
         };
         // `authorize_using_bearer_token!`.
-        let authorized = find_token(&state, &bearer).await;
+        let authorized = find_token(&state, &bearer).await?;
         let valid = authorized.as_ref().is_some_and(|a| {
             Some(bearer.as_str()) != params.token.as_deref()
                 && a.accessible(now)
                 && a.application_id == token.as_ref().and_then(|t| t.application_id)
         });
         if !valid {
-            return invalid_token(authorized.as_ref());
+            return Ok(invalid_token(authorized.as_ref()));
         }
         token.as_ref().is_some_and(|t| t.accessible(now))
     };
 
     let Some(t) = token.filter(|_| active) else {
-        return Json(serde_json::json!({ "active": false })).into_response();
+        return Ok(Json(serde_json::json!({ "active": false })).into_response());
     };
     let mut body = serde_json::json!({
         "active": true,
@@ -261,7 +258,7 @@ pub async fn introspect(
     if let Some(exp) = t.expires_at() {
         body["exp"] = exp.and_utc().timestamp().into();
     }
-    Json(body).into_response()
+    Ok(Json(body).into_response())
 }
 
 /// The applications pages, `Doorkeeper::ApplicationsController`, whose
