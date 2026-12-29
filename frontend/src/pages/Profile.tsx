@@ -42,7 +42,7 @@ import {
 } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { getMeId, loadMe } from '../me.ts'
-import { withoutMessages } from '../lib/statuses.ts'
+import { gatherThreads, withoutMessages } from '../lib/statuses.ts'
 import { kept } from '../lib/kept.ts'
 import { useKeptState } from '../lib/kept-state.ts'
 import { knowAccount, knownAccount, relationships } from '../lib/known.ts'
@@ -79,6 +79,7 @@ import {
 } from '@/components/profile-tabs.tsx'
 import { useProfileTranslation } from '@/components/translation.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
+import { ThreadPosts } from '@/components/thread-posts.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { setRecommended, useRecommendationChanges } from '@/lib/recommendations.ts'
 import { useComposeModal } from '@/components/compose-modal.tsx'
@@ -516,6 +517,19 @@ function PostsPane({
   const timeline = statuses?.slice(
     firstUnpinned === -1 ? statuses.length : firstUnpinned,
   )
+  // A thread of the account's own is one row, as on the home timeline.
+  const rows = timeline && gatherThreads(timeline)
+  const card = (s: mastodon.v1.Status, threadLine: boolean | 'gap' = false) => (
+    <StatusCard
+      key={s.id}
+      status={s.reblog ?? s}
+      token={token ?? ''}
+      boostedBy={s.reblog ? s.account : undefined}
+      filterContext="account"
+      onPinChange={onPinChange}
+      threadLine={threadLine}
+    />
+  )
 
   return (
     <div className="space-y-2 pt-3">
@@ -563,16 +577,15 @@ function PostsPane({
           {!!pinned?.length && !!timeline?.length && <Separator className="frame-bleed h-px" />}
           {!!timeline?.length && (
             <TimelineStack>
-              {timeline.map((s) => (
-                <StatusCard
-                  key={s.id}
-                  status={s.reblog ?? s}
-                  token={token ?? ''}
-                  boostedBy={s.reblog ? s.account : undefined}
-                  filterContext="account"
-                  onPinChange={onPinChange}
-                />
-              ))}
+              {rows?.map((row) =>
+                row.kind === 'thread' ? (
+                  <div key={`thread-${row.posts[0].id}`}>
+                    <ThreadPosts posts={row.posts} card={card} />
+                  </div>
+                ) : (
+                  card(row.status)
+                ),
+              )}
             </TimelineStack>
           )}
         </div>

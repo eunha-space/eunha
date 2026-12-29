@@ -224,3 +224,23 @@ test('a boost of a post a conversation above shows is left out, unless boosts ar
   await page.reload()
   await expect(page.locator('[data-post]')).toHaveText([/post 8/, /post 10/, /post 8/])
 })
+
+for (const [tab, path] of [['Posts', '/@alice'], ['Replies', '/@alice/with_replies']]) {
+  test(`a profile's ${tab} tab gathers a thread of its own into one row`, async ({ page }) => {
+    await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: account }))
+    await page.route('**/api/v1/accounts/1/featured_tags', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/v1/accounts/1/statuses**', (r) =>
+      r.fulfill({
+        json: new URL(r.request().url()).searchParams.has('pinned') || new URL(r.request().url()).searchParams.has('max_id')
+          ? []
+          : [post('16', null, 0), post('15', '14', 0), post('14', null, 1), post('13', '12', 0), post('12', '11', 1), post('11', '10', 1), post('10', null, 1)],
+      }),
+    )
+    await page.goto(path)
+    // Oldest first within a thread, and the middle of a long one behind a link.
+    await expect(page.locator('[data-post]')).toHaveText([/post 16/, /post 14/, /post 15/, /post 10/, /post 12/, /post 13/])
+    await expect(page.locator('[data-post]').filter({ hasText: 'post 14' }).locator('[data-thread-line]')).toHaveCount(1)
+    await expect(page.locator('[data-post]').filter({ hasText: 'post 15' }).locator('[data-thread-line]')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Show 1 more post in this thread' })).toHaveAttribute('href', /\/@alice\/10$/)
+  })
+}

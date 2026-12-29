@@ -1,16 +1,16 @@
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
 import { getHomeTimeline, getPublicTimeline } from '../api.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
-import { gatherThreads, THREAD_PREVIEW, threadHasMore, withoutMessages, type TimelineRow } from '../lib/statuses.ts'
+import { gatherThreads, withoutMessages, type TimelineRow } from '../lib/statuses.ts'
 import { useOwnPosts, withOwnPosts } from '../lib/own-posts.ts'
 import { fetchAbove, postsAbove, rowLead, withoutRepeats } from '../lib/posts-above.ts'
 import { EmptyNote, FeedError } from '@/components/page-notes.tsx'
 import { lastHome } from '@/lib/last-home.ts'
 import { StatusCard } from '@/components/status-card.tsx'
+import { ThreadPosts } from '@/components/thread-posts.tsx'
 import { NewPostsButton } from '@/components/new-posts-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
@@ -206,7 +206,6 @@ export function StatusFeed({
     const before = lead && above.get(lead.id)
     const chain = before ? [...before.posts.map((p) => held.get(p.id) ?? p), ...posts] : posts
     const skipped = before?.skipped.length ?? 0
-    const own = chain.every((p) => p.account.id === chain[0].account.id)
     const key = row.kind === 'thread' ? `thread-${posts[0].id}` : posts[0].id
     const className = posts.some((p) => arrived.has(p.id)) ? 'motion-arrive' : undefined
     if (chain.length === 1) {
@@ -216,41 +215,9 @@ export function StatusFeed({
         </div>
       )
     }
-    const root = chain[0]
-    const rootPath = `/@${root.account.acct}/${root.id}`
-    // A long one, X's way: its first post, the way to the rest, the
-    // post the newest answers, and the newest, which brought it here.
-    if (skipped > 0 || chain.length > THREAD_PREVIEW) {
-      const hidden = skipped + chain.length - THREAD_PREVIEW
-      const newest = chain.at(-1)!
-      // A conversation's first post may have many other replies, so
-      // the newest post's page is where the ones left out here are.
-      const rest = own ? rootPath : `/@${newest.account.acct}/${newest.id}`
-      return (
-        <div key={key} className={className}>
-          {card(root, 'gap')}
-          <ThreadGap to={rest} count={hidden} />
-          {card(chain.at(-2)!, true)}
-          {card(newest)}
-        </div>
-      )
-    }
-    // A short one whole, joined by a line between their avatars; then
-    // the way to the thread's replies by others, where it has some.
     return (
       <div key={key} className={className}>
-        {chain.map((p, i) => card(p, i < chain.length - 1))}
-        {own && threadHasMore(chain) && (
-          <Link
-            to={rootPath}
-            // Indented past the avatars, under the posts' text, and
-            // pulled up into the last post's bottom padding so it
-            // reads as part of the thread above, not a row of its own.
-            className="text-primary -mt-1.5 block pr-3 pb-3 pl-16 text-sm hover:underline sm:pl-[68px]"
-          >
-            {t({ id: 'eunha.status_feed.show_this_thread', defaultMessage: 'Show this thread' })}
-          </Link>
-        )}
+        <ThreadPosts posts={chain} skipped={skipped} card={card} />
       </div>
     )
   }
@@ -301,33 +268,5 @@ export function StatusFeed({
       />
       {continued && token && <LocalAfterHome token={token} shown={shown} />}
     </>
-  )
-}
-
-// Where a thread's middle is left out: dots carry the line between the
-// avatars on either side, and the count beside them leads to the thread.
-function ThreadGap({ to, count }: { to: string; count: number }) {
-  return (
-    // Pulled up into the post above's bottom padding, so the row starts
-    // right under its buttons. That post's line ends 4px into this row, so
-    // the dots start 4px under it, as the next avatar starts 4px under a
-    // line, and the link's text is centred on the dots.
-    <div className="-mt-2 flex gap-3 px-3 sm:px-4">
-      <div aria-hidden className="relative flex w-10 shrink-0 flex-col items-center gap-1 pt-2 pb-1">
-        <span className="bg-border size-1 rounded-full" />
-        <span className="bg-border size-1 rounded-full" />
-        <span className="bg-border size-1 rounded-full" />
-        <span data-thread-line="" className="bg-border absolute -bottom-2 left-1/2 h-2 w-0.5 -translate-x-1/2" />
-      </div>
-      <Link to={to} className="text-primary self-center pt-1 text-sm hover:underline">
-        {t(
-          {
-            id: 'eunha.status_feed.show_more_of_thread',
-            defaultMessage: 'Show {count, plural, one {# more post} other {# more posts}} in this thread',
-          },
-          { count },
-        )}
-      </Link>
-    </div>
   )
 }

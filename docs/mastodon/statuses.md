@@ -280,6 +280,10 @@ because nothing else on the timeline would show it. A boost of a post that a
 conversation further up has above its newest reply is left out too, unless the
 reader turned off *Group boosts in timelines*.
 
+A profile's *Posts* and *Replies* tabs gather the posts of a thread that they
+have loaded into one row the same way, but add nothing above a reply: a post
+the tab has not loaded is not shown.
+
 The posts above come with the timeline, as X's do, so a row is drawn whole and
 nothing is put in above a post already on screen. The web client asks for them
 with `with_above=true` on `GET /api/v1/timelines/home`, and each reply then has

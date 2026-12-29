@@ -3075,7 +3075,8 @@ posts of a thread of one's own into one row, joined by a line between their \
 avatars as X joins them: the whole thread when it is three posts or fewer, \
 and otherwise its first post, a link to the posts between, and its newest \
 two. A row whose first post continues a thread starts from the thread's first \
-post (`posts-above-sent-with-home`)."""
+post (`posts-above-sent-with-home`). A profile's Posts and Replies tabs \
+gather the posts they have loaded in the same way."""
 why = "An author answering their own reply in someone else's conversation, or in a group's, put the middle of a conversation the follower is not part of into their home feed. X's Following timeline shows a reply only when it is addressed to the reader or continues a thread that is wholly its author's, and people expect that."
 evidence = "tests/integration/c2s/timelines.rs"
 since = "5.0.0"
