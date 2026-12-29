@@ -68,21 +68,6 @@ pub async fn find_or_create(db: &PgPool, written: &str) -> sqlx::Result<Option<i
     Ok(id)
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn keeps_the_spelling_without_invalid_characters() {
-        assert_eq!(super::display_name("Café-Rust!"), "CaféRust");
-        assert_eq!(super::display_name("日本_語"), "日本_語");
-    }
-
-    #[test]
-    fn counts_the_length_limit_in_characters() {
-        assert!(super::indexable(&"가".repeat(512)));
-        assert!(!super::indexable(&"a".repeat(513)));
-    }
-}
-
 /// `TagUnmergeWorker`, in the `pull` queue: the posts of a hashtag just
 /// unfollowed out of the home feed (`FeedManager#unmerge_tag_from_home`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -124,5 +109,20 @@ impl crate::jobs::Job for TagUnmergeWorker {
 
     async fn perform(self, state: &AppState) -> anyhow::Result<()> {
         self.unmerge(state).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn keeps_the_spelling_without_invalid_characters() {
+        assert_eq!(super::display_name("Café-Rust!"), "CaféRust");
+        assert_eq!(super::display_name("日本_語"), "日本_語");
+    }
+
+    #[test]
+    fn counts_the_length_limit_in_characters() {
+        assert!(super::indexable(&"가".repeat(512)));
+        assert!(!super::indexable(&"a".repeat(513)));
     }
 }
