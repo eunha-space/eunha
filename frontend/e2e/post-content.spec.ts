@@ -109,6 +109,34 @@ test('a mention of someone on this server reads without its domain', async ({ pa
   await expect(page.locator('.status-content a.mention')).toHaveText(['@alice', 'my page'])
 })
 
+test('a mention shows who it is of, and its whole handle on hover', async ({ page }) => {
+  await signIn(page)
+  const pixel = 'https://other.example/picture.svg'
+  await page.route(pixel, (r) => r.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="teal"/></svg>',
+  }))
+  const carol = {
+    id: '3', username: 'carol', acct: 'carol@other.example', url: 'https://other.example/@carol',
+    display_name: 'Carol <b>:cat:</b>', avatar_static: pixel,
+    emojis: [{ shortcode: 'cat', url: pixel, static_url: pixel, visible_in_picker: true }],
+  }
+  const link = (text: string) => `<a href="${carol.url}" class="u-url mention">${text}</a>`
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [
+    status('16', `<p>${link('@<span>carol</span>')} and ${link('her page')}</p>`, { mentions: [carol] }),
+  ] }))
+  await page.goto('/')
+
+  const mentions = page.locator('.status-content a.mention')
+  // A name is text, whatever is in it, but for its server's emoji.
+  await expect(mentions).toHaveText(['@carol Carol <b></b>', 'her page'])
+  await expect(mentions.first()).toHaveAttribute('title', 'Carol <b>:cat:</b>\n@carol@other.example')
+  await expect(mentions.first()).toHaveAttribute('href', '/@carol@other.example')
+  await expect(mentions.first().locator('.mention-avatar')).toBeVisible()
+  await expect(mentions.first().getByAltText(':cat:')).toBeVisible()
+  await expect(mentions.last().locator('img')).toHaveCount(0)
+})
+
 // A remote handle is never cut short: it takes more lines instead, and the
 // time and the menu keep their places in the card.
 for (const width of [320, 390, 1280]) {

@@ -816,6 +816,53 @@ html[data-held] * {
   margin: -3px 0 0;
 }
 
+/* A mention in a post (`mentionChip`). Its colours are mixed from the text's
+   own, so that it shows on a card and in either colour of chat bubble.
+   Unlayered, so it wins over what the text around it gives its links. */
+a.mention-chip {
+  padding: 1px 0.3em;
+  border: 1px solid color-mix(in oklab, currentColor 15%, transparent);
+  border-radius: 0.3em;
+  background-color: color-mix(in oklab, currentColor 8%, transparent);
+  color: inherit;
+  text-decoration: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+a.mention-chip:hover {
+  background-color: color-mix(in oklab, currentColor 16%, transparent);
+}
+
+.mention-chip .mention-avatar {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin: -0.2em 0.3em 0 0;
+  border-radius: 0.2em;
+  object-fit: cover;
+  vertical-align: middle;
+}
+
+/* A box of its own, so that a line never ends between picture and handle. */
+.mention-chip .mention-handle {
+  display: inline-block;
+  max-width: 100%;
+  font-weight: 700;
+}
+
+/* A name can be as long as its server allows. */
+.mention-chip .mention-name {
+  display: inline-block;
+  max-width: min(14em, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
 /* The account menu. Over the instance's background it is the account's own
    panel grown upward: it takes the surface of the rail's lower card, opaque
    while the menu is open so that the two parts are one colour, and has no

@@ -4308,7 +4308,7 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "remote-handles"
 kind = "behaviour"
-summary = "The web client never cuts short or leaves out the server in a remote handle"
+summary = "The web client never cuts short a remote handle, and leaves out its server only in a post's mentions"
 mastodon = """
 The web client ends a handle too long for its line in an ellipsis, which \
 takes the end of a remote one's domain first, and shows a mention in a post \
@@ -4316,15 +4316,33 @@ as its author's server wrote it, usually `@user` alone."""
 eunha = """
 The web client shows a remote account as `@user@domain` everywhere, on as \
 many lines as that takes, and a local one as `@user`. The name beside the \
-handle is what gives way. A post's mentions read the same way, whatever \
-their server wrote, where the post lists who they are of. A mention in a \
-bio is left as written, since only its link is known. A profile's copy \
-button still copies a local handle with its domain."""
+handle is what gives way. A mention in a post's text is the exception: it \
+is `@user` between the person's picture and name, whatever their server \
+wrote, and its tooltip has the whole handle (`mentions-carry-profiles`). A \
+mention in a bio is left as written, since only its link is known. A \
+profile's copy button still copies a local handle with its domain."""
 why = """
 The domain is what tells a remote account from a local one, and one of two \
 accounts of the same name from the other. On its own server a local \
-account's domain says nothing."""
+account's domain says nothing. In a sentence a whole handle is long to read \
+past, and the picture and name say who is meant."""
 evidence = "frontend/e2e/post-content.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "mentions-carry-profiles"
+kind = "addition"
+summary = "A post's mentions carry the name and picture of who they are of"
+mastodon = "`REST::StatusSerializer::MentionSerializer` gives `id`, `username`, `url` and `acct`."
+eunha = """
+Each also has `display_name`, `avatar_static` and `emojis`, those of the \
+name, as the account's own entity has them. The web client draws a mention \
+in a post as a chip of the picture, the short handle and the name."""
+why = """
+A handle alone often does not say who someone is. Asking for each account \
+apart would take more requests, and the names would come in after the post."""
+evidence = "tests/integration/c2s/statuses.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
 

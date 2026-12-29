@@ -1,3 +1,6 @@
+import { emojifyHtml, type EmojiList } from '@/components/emoji.tsx'
+import { pictureLoaded } from '@/lib/loaded-pictures.ts'
+
 // A local post that quotes another carries a `<p class="quote-inline">RE: …`
 // link for clients that cannot show the quote. Mastodon's web client takes it
 // out of a post whose quote it shows (`stripQuoteFallback` in its status
@@ -76,6 +79,11 @@ export interface LinkedMention {
   acct: string
   username: string
   url: string
+  /** Who they are, which this server adds to a post's mentions; an
+   *  announcement's come without. */
+  displayName?: string
+  avatarStatic?: string
+  emojis?: EmojiList
 }
 
 /** The part of a status's hashtag a post's links are matched against. */
@@ -98,6 +106,9 @@ export interface LinkedTag {
  * `@name` of someone whichever server they are on. One that reads otherwise,
  * or that is not listed, whose handle is not known, is left as written.
  *
+ * With `chips`, as a post's text is drawn, such a mention is a chip instead
+ * (`mentionChip`) where who they are is known.
+ *
  * A listed mention is the link whose address is the person's profile URL, or,
  * failing that, a `mention` link whose text is their handle. A hashtag is a
  * link reading `#name` that is one of the listed tags or is marked as a tag.
@@ -106,6 +117,7 @@ export function localizeLinks(
   html: string,
   mentions?: readonly LinkedMention[],
   tags?: readonly LinkedTag[],
+  chips = false,
 ): string {
   if (!html.includes('<a')) return html
   const template = document.createElement('template')
@@ -115,7 +127,10 @@ export function localizeLinks(
     const mention = mentionOf(link, mentions ?? [], tags ?? [])
     const path = mention ? `/@${mention.acct}` : localPath(link, tags ?? [])
     if (!path) continue
-    if (mention && readsAsHandle(link, mention)) link.textContent = `@${mention.acct}`
+    if (mention && readsAsHandle(link, mention)) {
+      if (chips && mention.avatarStatic) mentionChip(link, mention)
+      else link.textContent = `@${mention.acct}`
+    }
     link.setAttribute('href', path)
     link.removeAttribute('target')
     if (path.startsWith('/resolve?')) link.setAttribute('rel', 'nofollow')
@@ -123,6 +138,38 @@ export function localizeLinks(
     changed = true
   }
   return changed ? template.innerHTML : html
+}
+
+/**
+ * Makes `link` the person's picture, short handle and name, as Hackers' Pub
+ * shows a mention. The whole handle, which says what server they are on, is
+ * its tooltip.
+ */
+function mentionChip(link: HTMLAnchorElement, mention: LinkedMention) {
+  const doc = link.ownerDocument
+  const name = mention.displayName?.trim()
+  const avatar = doc.createElement('img')
+  avatar.className = 'mention-avatar'
+  avatar.setAttribute('alt', '')
+  avatar.setAttribute('loading', pictureLoaded(mention.avatarStatic) ? 'eager' : 'lazy')
+  avatar.setAttribute('draggable', 'false')
+  avatar.setAttribute('src', mention.avatarStatic!)
+  const handle = doc.createElement('span')
+  handle.className = 'mention-handle'
+  handle.append(avatar, `@${mention.username}`)
+  link.replaceChildren(handle)
+  if (name) {
+    const label = doc.createElement('span')
+    label.className = 'mention-name'
+    label.textContent = name
+    // By their server's emoji, not those of the post's author. The still
+    // files: `EmojiHtml` animates these along with the post's own.
+    label.innerHTML = emojifyHtml(label.innerHTML, mention.emojis, false)
+    link.append(' ', label)
+  }
+  link.classList.add('mention-chip')
+  link.setAttribute('translate', 'no')
+  link.title = name ? `${name}\n@${mention.acct}` : `@${mention.acct}`
 }
 
 /** The name of the hashtag a link reads as, if it is one. */

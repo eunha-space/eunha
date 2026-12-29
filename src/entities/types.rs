@@ -264,6 +264,13 @@ pub struct StatusMention {
     pub username: String,
     pub acct: String,
     pub url: String,
+    /// Eunha's own, for the web client to show who is mentioned by name and
+    /// picture (`crate::entities::statuses::add_mentioned_profiles`), each as
+    /// the account's own entity has it.
+    pub display_name: String,
+    pub avatar_static: String,
+    /// The emojis of `display_name`.
+    pub emojis: Vec<CustomEmoji>,
 }
 
 #[derive(Debug, Clone, Serialize)]

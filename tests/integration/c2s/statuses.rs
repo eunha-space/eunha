@@ -5072,6 +5072,52 @@ async fn test_status_mentions_field() {
     );
 }
 
+/// A mention carries the name and picture of who it is of, alone and in a
+/// list, and neither once they are suspended.
+#[tokio::test]
+async fn test_status_mentions_carry_profiles() {
+    let ctx = TestContext::new("status-mention-profiles").await;
+    let bob_id: i64 = ctx.bob_id.parse().unwrap();
+    sqlx::query(
+        "UPDATE accounts SET display_name = 'Bob B.', avatar_remote_url = 'https://a.example/b.png'
+         WHERE id = $1",
+    )
+    .bind(bob_id)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let status = ctx
+        .api
+        .post_status(&ctx.alice_token, "@bob hello", "public")
+        .await;
+    let one = format!("/api/v1/statuses/{}", status["id"].as_str().unwrap());
+    let list = format!("/api/v1/accounts/{}/statuses", ctx.alice_id);
+
+    for suspended in [false, true] {
+        if suspended {
+            sqlx::query("UPDATE accounts SET suspended_at = now() WHERE id = $1")
+                .bind(bob_id)
+                .execute(&ctx.db)
+                .await
+                .unwrap();
+        }
+        let alone: Value = ctx.api.get(&one, None).await.json().await.unwrap();
+        let listed: Value = ctx.api.get(&list, None).await.json().await.unwrap();
+        for mention in [&alone["mentions"][0], &listed[0]["mentions"][0]] {
+            assert_eq!(mention["username"], "bob");
+            assert_eq!(mention["emojis"], json!([]));
+            let avatar = mention["avatar_static"].as_str().unwrap();
+            if suspended {
+                assert_eq!(mention["display_name"], "");
+                assert!(avatar.ends_with("missing.png"), "{avatar}");
+            } else {
+                assert_eq!(mention["display_name"], "Bob B.");
+                assert_eq!(avatar, "https://a.example/b.png");
+            }
+        }
+    }
+}
+
 /// A status with #hashtag includes the tag in the tags array.
 #[tokio::test]
 async fn test_status_tags_field() {

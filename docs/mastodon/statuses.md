@@ -143,6 +143,12 @@ addressed to them, and does not tag them. Naming them again makes the mention
 active again. An account the author blocks, or one on a domain the author
 blocks, is never mentioned, and a mention of it made before is removed.
 
+Each of a post's `mentions` also has the person's `display_name`,
+`avatar_static` and `emojis`, which Mastodon's do not. The web client draws a
+mention in a post's text with them, as a chip of the picture, `@user` and the
+name, with the whole handle as its tooltip. The picture loads from wherever the
+person's avatar does, which for someone on another server can be that server.
+
 A direct message goes to whoever it mentions, so on Mastodon naming someone in a
 chat sends them the message. `only_mention[]`, a parameter of Eunha's on
 `POST /api/v1/statuses` and `PUT /api/v1/statuses/:id`, lists the ids of the

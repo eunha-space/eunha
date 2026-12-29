@@ -17,7 +17,8 @@
 //
 // A post's mentions and hashtags open the person's profile and the hashtag's
 // timeline here rather than on the server the post came from
-// (`localizeLinks`), in this tab or, with a modifier key, in another.
+// (`localizeLinks`), in this tab or, with a modifier key, in another. A mention
+// is drawn as a chip: the person's picture, short handle and name.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { EmojiHtml, type EmojiList } from '@/components/emoji.tsx'
@@ -68,7 +69,7 @@ export function PostContent({
   const [open, setOpen] = useKeptState(id ? `read-more:${id}` : null, false)
   const full = whole || open
   const onLinkClick = useContentLinks()
-  const linked = useMemo(() => localizeLinks(html, mentions, tags), [html, mentions, tags])
+  const linked = useMemo(() => localizeLinks(html, mentions, tags, true), [html, mentions, tags])
   const breaks = useMemo(() => koreanBreaks(html), [html])
   const short = useMemo(() => (full ? null : truncateHtml(linked, TEXT_LIMIT)), [full, linked])
   // The height the text is cut to, or `null` while it fits.

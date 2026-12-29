@@ -598,33 +598,22 @@ pub async fn fetch_status_mentions(
     state: &AppState,
     status_id: i64,
 ) -> AppResult<Vec<crate::entities::types::StatusMention>> {
-    let rows = sqlx::query!(
-        r#"SELECT a.id as account_id, a.username, a.domain, a.url
+    let rows: Vec<(i64, String, Option<String>, Option<String>)> = sqlx::query_as(
+        r#"SELECT a.id, a.username, a.domain, a.url
            FROM accounts a
            JOIN mentions m ON m.account_id = a.id
            WHERE m.status_id = $1 AND NOT m.silent
            ORDER BY m.id ASC"#,
-        status_id,
     )
+    .bind(status_id)
     .fetch_all(&state.db)
     .await?;
-    Ok(rows
+    let mut mentions: Vec<_> = rows
         .into_iter()
-        .map(|r| crate::entities::types::StatusMention {
-            id: r.account_id.to_string(),
-            acct: match &r.domain {
-                Some(d) => format!("{}@{}", r.username, d),
-                None => r.username.clone(),
-            },
-            // `ActivityPub::TagManager#url_for`.
-            url: if r.domain.is_none() {
-                format!("https://{}/@{}", state.urls.web_domain, r.username)
-            } else {
-                r.url.unwrap_or_default()
-            },
-            username: r.username,
-        })
-        .collect())
+        .map(|(id, username, domain, url)| status_mention(state, id, username, domain, url))
+        .collect();
+    add_mentioned_profiles(state, mentions.iter_mut().collect()).await?;
+    Ok(mentions)
 }
 
 /// What [`batch_status_parts`] reads of some statuses, each by status id.
@@ -707,6 +696,7 @@ pub async fn batch_status_parts(
             _ => {}
         }
     }
+    add_mentioned_profiles(state, parts.mentions.values_mut().flatten().collect()).await?;
     parts.polls = batch_status_polls(state, &polled, viewer_id).await?;
     parts.cards = crate::entities::preview_cards::from_links(state, links, viewer_id).await?;
     Ok(parts)
@@ -742,7 +732,72 @@ fn status_mention(
             url.unwrap_or_default()
         },
         username,
+        display_name: String::new(),
+        avatar_static: String::new(),
+        emojis: Vec::new(),
     }
+}
+
+/// Fills in the names and pictures of the accounts `mentions` are of, blank
+/// for an unavailable one as `REST::AccountSerializer` has them.
+async fn add_mentioned_profiles(
+    state: &AppState,
+    mentions: Vec<&mut crate::entities::types::StatusMention>,
+) -> AppResult<()> {
+    #[derive(sqlx::FromRow)]
+    struct Profile {
+        id: i64,
+        domain: Option<String>,
+        display_name: String,
+        avatar_file_name: Option<String>,
+        avatar_remote_url: Option<String>,
+        avatar_content_type: Option<String>,
+        unavailable: bool,
+    }
+
+    let ids: std::collections::HashSet<i64> =
+        mentions.iter().filter_map(|m| m.id.parse().ok()).collect();
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let mut profiles: Vec<Profile> = sqlx::query_as(
+        r#"SELECT id, domain, display_name, avatar_file_name, avatar_remote_url,
+                  avatar_content_type,
+                  suspended_at IS NOT NULL OR requested_deletion_at IS NOT NULL AS unavailable
+           FROM accounts WHERE id = ANY($1)"#,
+    )
+    .bind(ids.into_iter().collect::<Vec<i64>>())
+    .fetch_all(&state.db)
+    .await?;
+    for profile in profiles.iter_mut().filter(|p| p.unavailable) {
+        profile.display_name.clear();
+        profile.avatar_file_name = None;
+        profile.avatar_remote_url = None;
+    }
+    let names: Vec<(i64, Option<String>, String)> = profiles
+        .iter()
+        .map(|p| (p.id, p.domain.clone(), p.display_name.clone()))
+        .collect();
+    let emojis = crate::entities::convert::emojis_from_texts(state, &names).await;
+    let profiles: std::collections::HashMap<String, Profile> = profiles
+        .into_iter()
+        .map(|p| (p.id.to_string(), p))
+        .collect();
+    for mention in mentions {
+        let Some(profile) = profiles.get(&mention.id) else {
+            continue;
+        };
+        mention.display_name = profile.display_name.clone();
+        mention.avatar_static = crate::entities::convert::account_avatar_static_url_parts(
+            &state.urls,
+            profile.id,
+            profile.avatar_file_name.as_deref(),
+            profile.avatar_remote_url.as_deref(),
+            profile.avatar_content_type.as_deref(),
+        );
+        mention.emojis = emojis.get(&profile.id).cloned().unwrap_or_default();
+    }
+    Ok(())
 }
 
 pub async fn batch_status_emojis(

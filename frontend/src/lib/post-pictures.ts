@@ -2,6 +2,7 @@ import type { mastodon } from '../masto.ts'
 import { reactionsOf } from '../eunha-api.ts'
 import { getReadingPreferences, mediaShownByDefault, type ReadingPreferences } from '../reading-preferences.ts'
 import { emojiPictures, type EmojiList } from '@/components/emoji.tsx'
+import type { LinkedMention } from '@/lib/content.ts'
 import { mediaBox } from '@/lib/media-shape.ts'
 import { notePictureLoaded, pictureLoaded } from '@/lib/loaded-pictures.ts'
 import { responsiveSource } from '@/lib/responsive-source.ts'
@@ -33,6 +34,15 @@ function author(account: mastodon.v1.Account, prefs: ReadingPreferences): Pictur
   ]
 }
 
+// The pictures in the chips a post's mentions are drawn as. A post can mention
+// hundreds, so only the first few are waited for.
+const MENTION_AVATARS = 5
+function mentioned(status: mastodon.v1.Status): Picture[] {
+  return (status.mentions as LinkedMention[])
+    .slice(0, MENTION_AVATARS)
+    .flatMap((mention) => plain(mention.avatarStatic))
+}
+
 function media(status: mastodon.v1.Status, width: number, prefs: ReadingPreferences): Picture[] {
   // Nothing is fetched behind a cover.
   if (!mediaShownByDefault(prefs, status.sensitive, !!status.filtered?.length)) return []
@@ -54,7 +64,7 @@ function quoted(quote: mastodon.v1.Status['quote'], width: number, prefs: Readin
   return [
     ...author(status.account, prefs),
     ...emoji(status.emojis, prefs),
-    ...(status.spoilerText ? [] : media(status, width - AROUND_QUOTE, prefs)),
+    ...(status.spoilerText ? [] : [...mentioned(status), ...media(status, width - AROUND_QUOTE, prefs)]),
   ]
 }
 
@@ -72,6 +82,7 @@ function picturesOf(outer: mastodon.v1.Status, width: number, prefs: ReadingPref
   // The rest is folded under a content warning.
   if (status.spoilerText && !prefs.expandSpoilers) return pictures
   pictures.push(
+    ...mentioned(status),
     ...emoji((status.poll as { emojis?: EmojiList } | null | undefined)?.emojis, prefs),
     ...media(status, width, prefs),
     ...quoted(status.quote, width, prefs),
