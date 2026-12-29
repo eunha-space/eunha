@@ -12,11 +12,10 @@
 //! Mastodon: app/serializers/rest/muted_account_serializer.rb
 
 use super::*;
-use crate::accounts::mutes_blocks::block;
-use crate::accounts::mutes_blocks::mute;
-use crate::accounts::mutes_blocks::unblock;
-use crate::accounts::mutes_blocks::unmute;
-use crate::db::lookup;
+use crate::{
+    accounts::mutes_blocks::{block, mute, unblock, unmute},
+    db::lookup,
+};
 
 // ── POST /api/v1/accounts/:id/mute ────────────────────────────────────────
 

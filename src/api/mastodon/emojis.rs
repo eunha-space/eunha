@@ -3,9 +3,14 @@
 //! Mastodon: app/controllers/api/v1/custom_emojis_controller.rb
 //! Mastodon: app/serializers/rest/custom_emoji_serializer.rb
 
-use crate::entities::convert::{custom_emoji_entity, EmojiRow};
-use crate::entities::types::CustomEmoji;
-use crate::{error::AppResult, state::AppState};
+use crate::{
+    entities::{
+        convert::{custom_emoji_entity, EmojiRow},
+        types::CustomEmoji,
+    },
+    error::AppResult,
+    state::AppState,
+};
 use axum::response::Json;
 
 /// `GET /api/v1/custom_emojis`: `CustomEmoji.listed.includes(:category)`,

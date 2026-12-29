@@ -6,9 +6,10 @@
 //! Mastodon: app/models/concerns/status/threading_concern.rb
 
 use super::*;
-use crate::db::lookup;
-use crate::entities::status_lists::build_status_list_with_filters;
-use crate::statuses::visibility::permitted_statuses;
+use crate::{
+    db::lookup, entities::status_lists::build_status_list_with_filters,
+    statuses::visibility::permitted_statuses,
+};
 
 // ── GET /api/v1/statuses/:id/context ──────────────────────────────────────
 

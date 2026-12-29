@@ -10,8 +10,18 @@
 //! Mastodon: app/services/purge_domain_service.rb
 //! Mastodon: app/workers/admin/domain_purge_worker.rb
 
-use crate::moderation::domain_purge::purge_domain;
-use crate::moderation::domain_purge::DomainPurgeWorker;
+use crate::{
+    db::models::domain_severity,
+    error::{AppError, AppResult},
+    extractors::{Part, Parts},
+    middleware::AuthenticatedUser,
+    moderation::{
+        action_log::{self, Target},
+        domain_purge::{purge_domain, DomainPurgeWorker},
+        role::{self, flag},
+    },
+    state::AppState,
+};
 use std::collections::HashMap;
 
 use axum::{
@@ -24,17 +34,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::federation::normalize_domain;
-use crate::extractors::{Part, Parts};
-use crate::{
-    db::models::domain_severity,
-    error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
-    moderation::{
-        action_log::{self, Target},
-        role::{self, flag},
-    },
-    state::AppState,
-};
 
 /// Kaminari's `default_per_page`.
 const PER_PAGE: i64 = 40;

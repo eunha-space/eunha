@@ -9,11 +9,15 @@
 
 use serde_json::Value;
 
-use crate::{error::AppResult, state::AppState};
-
-use crate::federation::featured_collections as featured;
-use crate::federation::json_ld::non_matching_uri_hosts;
-use crate::federation::json_ld_helper::{first_of_value, unsupported_uri_scheme, value_or_id};
+use crate::{
+    error::AppResult,
+    federation::{
+        featured_collections as featured,
+        json_ld::non_matching_uri_hosts,
+        json_ld_helper::{first_of_value, unsupported_uri_scheme, value_or_id},
+    },
+    state::AppState,
+};
 
 /// `CollectionItem` states.
 const ACCEPTED: i32 = 1;

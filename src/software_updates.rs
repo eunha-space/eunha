@@ -25,14 +25,12 @@
 //! Mastodon: app/models/software_update.rb, app/models/software_deprecation.rb
 //! Mastodon: app/workers/scheduler/software_update_check_scheduler.rb
 
-use crate::error::AppResult;
+use crate::{error::AppResult, state::AppState};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde::Serialize;
 use std::cmp::Ordering;
 use std::sync::Arc;
-
-use crate::state::AppState;
 
 /// How often to ask: `Scheduler::SoftwareUpdateCheckScheduler`'s
 /// `interval: 30 minutes`.

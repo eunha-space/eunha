@@ -103,3 +103,30 @@ pub async fn federate_status_update(
 
     Ok(())
 }
+
+/// Embed the (context-less) quote `note` as a QuoteRequest's `instrument`,
+/// folding the Note's JSON-LD term definitions into the request's compound
+/// `@context` so the embedded terms (`quote`, `Hashtag`, `sensitive`, …) still
+/// resolve. Mirrors how [`crate::federation::note::NoteBundle::into_create`] hoists
+/// the note context to the activity's top level.
+pub fn inline_quote_instrument(request: &mut serde_json::Value, note: serde_json::Value) {
+    let note_ctx = crate::federation::note::note_context();
+    if let (Some(req_terms), Some(note_terms)) = (
+        request
+            .get_mut("@context")
+            .and_then(serde_json::Value::as_array_mut)
+            .and_then(|ctx| ctx.get_mut(1))
+            .and_then(serde_json::Value::as_object_mut),
+        note_ctx
+            .as_array()
+            .and_then(|ctx| ctx.get(1))
+            .and_then(serde_json::Value::as_object),
+    ) {
+        for (key, value) in note_terms {
+            req_terms
+                .entry(key.clone())
+                .or_insert_with(|| value.clone());
+        }
+    }
+    request["instrument"] = note;
+}

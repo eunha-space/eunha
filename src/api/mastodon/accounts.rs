@@ -17,19 +17,26 @@
 //! Mastodon: app/controllers/settings/deletes_controller.rb
 //! Mastodon: app/services/delete_account_service.rb
 
-use crate::accounts::find::fetch_account;
-use crate::accounts::find::find_account;
-use crate::accounts::find::find_visible_account;
-use crate::accounts::preferences::user_defaults;
-use crate::accounts::preferences::user_settings_json;
-use crate::entities::accounts::apply_account_stats;
-use crate::entities::accounts::batch_account_emojis;
-use crate::entities::accounts::batch_account_roles;
-use crate::entities::accounts::batch_accounts_to_api;
-use crate::entities::accounts::fetch_account_emojis;
-use crate::entities::accounts::fetch_account_role;
-use crate::entities::accounts::fetch_account_roles;
-use crate::entities::accounts::render_account;
+use crate::{
+    accounts::{
+        find::{fetch_account, find_account, find_visible_account},
+        preferences::{user_defaults, user_settings_json},
+        relationships::send_reject_follow,
+    },
+    db::models::Account,
+    entities::{
+        accounts::{
+            apply_account_stats, batch_account_emojis, batch_account_roles, batch_accounts_to_api,
+            fetch_account_emojis, fetch_account_role, fetch_account_roles, render_account,
+        },
+        convert::account_from_db,
+        types::{Account as ApiAccount, PaginationParams, Preferences, Relationship, SuggestionV2},
+    },
+    error::{AppError, AppResult},
+    middleware::{AuthenticatedUser, ResolvedInstance},
+    push,
+    state::AppState,
+};
 use axum::{
     extract::{Extension, Path, Query, RawQuery},
     http::{HeaderMap, Uri},
@@ -37,18 +44,6 @@ use axum::{
     Json,
 };
 use serde::Deserialize;
-
-use crate::entities::{
-    convert::account_from_db,
-    types::{Account as ApiAccount, PaginationParams, Preferences, Relationship, SuggestionV2},
-};
-use crate::{
-    db::models::Account,
-    error::{AppError, AppResult},
-    middleware::{AuthenticatedUser, ResolvedInstance},
-    push,
-    state::AppState,
-};
 
 pub(crate) mod endorsements;
 pub use endorsements::{endorse_account, get_endorsements, get_my_endorsements, unendorse_account};
@@ -67,7 +62,6 @@ pub use aliases::{
     cancel_redirect, create_alias, create_redirect, delete_alias, list_aliases, move_account,
 };
 pub(crate) mod relationships;
-use crate::accounts::relationships::send_reject_follow;
 pub use relationships::{
     follow_account, get_account_followers, get_account_following, get_relationships,
     unfollow_account,

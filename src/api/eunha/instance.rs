@@ -4,11 +4,11 @@
 //!
 //! Mastodon: none
 
-use crate::site_look::BackgroundOptions;
+use crate::{
+    config::HostingProvider, settings::Snapshot, site_look::BackgroundOptions, state::AppState,
+};
 use axum::Json;
 use serde::Serialize;
-
-use crate::{config::HostingProvider, settings::Snapshot, state::AppState};
 
 #[derive(Debug, Serialize)]
 pub struct InstanceExtras {

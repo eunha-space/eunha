@@ -5,12 +5,12 @@
 //! Mastodon: app/serializers/rest/tag_serializer.rb
 //! Mastodon: app/workers/tag_unmerge_worker.rb
 
-use crate::entities::types::{Tag, TagHistory};
-use crate::tags::TagUnmergeWorker;
 use crate::{
+    entities::types::{Tag, TagHistory},
     error::{AppError, AppResult},
     middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,
+    tags::TagUnmergeWorker,
 };
 use axum::{
     extract::{Path, Query},

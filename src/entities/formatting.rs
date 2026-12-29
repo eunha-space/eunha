@@ -10,11 +10,12 @@ use std::collections::HashMap;
 use sqlx::Row;
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::db::models;
-use crate::entities::convert::InstanceUrls;
-use crate::entities::types;
-use crate::formatter::{self, extractor, MentionTarget, Options};
-use crate::state::AppState;
+use crate::{
+    db::models,
+    entities::{convert::InstanceUrls, types},
+    formatter::{self, extractor, MentionTarget, Options},
+    state::AppState,
+};
 
 /// Number of characters a URL counts as, regardless of its real length
 /// (Mastodon `StatusLengthValidator::URL_PLACEHOLDER_CHARS`).

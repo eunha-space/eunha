@@ -13,17 +13,17 @@ use axum::{
 };
 use serde::Deserialize;
 
-use crate::entities::types::{Account, List};
 use crate::{
     db::models,
+    entities::{
+        accounts::batch_accounts_to_api,
+        types::{Account, List},
+    },
     error::{AppError, AppResult},
+    extractors::{rails, Params},
     feed,
     middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,
-};
-use crate::{
-    entities::accounts::batch_accounts_to_api,
-    extractors::{rails, Params},
 };
 
 // ── GET /api/v1/lists ──────────────────────────────────────────────────────

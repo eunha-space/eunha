@@ -3,15 +3,17 @@
 //! Mastodon: app/services/post_status_service.rb
 
 use crate::{
-    api::mastodon::statuses::{inline_quote_instrument, poll_form},
     db::models::{quote_policy::ForAccount, Account, Status as DbStatus},
     error::{AppError, AppResult},
     extractors::rails,
     push,
     state::AppState,
-    statuses::mentions::{
-        extract_hashtags, extract_mention_handles, keep_mentions, resolve_mention_accounts,
-        store_status_mentions, store_statuses_tags,
+    statuses::{
+        mentions::{
+            extract_hashtags, extract_mention_handles, keep_mentions, resolve_mention_accounts,
+            store_status_mentions, store_statuses_tags,
+        },
+        updates::inline_quote_instrument,
     },
 };
 use serde::Deserialize;
@@ -934,4 +936,15 @@ pub async fn validate_media(
         }
     }
     Ok(found)
+}
+
+/// `poll`: a hash of its parameters; anything else (a form's lone `poll=`)
+/// is none.
+pub fn poll_form<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<PollForm>, D::Error> {
+    match serde_json::Value::deserialize(d)? {
+        serde_json::Value::Object(map) => serde_json::from_value(serde_json::Value::Object(map))
+            .map(Some)
+            .map_err(serde::de::Error::custom),
+        _ => Ok(None),
+    }
 }

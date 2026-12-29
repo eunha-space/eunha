@@ -14,14 +14,14 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::entities::types::{Status, StatusEdit};
-use crate::extractors::{FlexBool, FlexId, FlexIds, Params};
 use crate::{
     db::{
         lookup,
         models::{self, vis},
     },
+    entities::types::{Status, StatusEdit},
     error::{AppError, AppResult},
+    extractors::{FlexBool, FlexId, FlexIds, Params},
     middleware::AuthenticatedUser,
     moderation::role::{self, authorize, flag},
     state::AppState,

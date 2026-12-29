@@ -12,10 +12,10 @@ use axum::{
 };
 use serde::Deserialize;
 
-use crate::extractors::{FlexId, Params};
 use crate::{
     db::models,
     error::{AppError, AppResult},
+    extractors::{FlexId, Params},
     middleware::AuthenticatedUser,
     moderation::role::flag,
     state::AppState,

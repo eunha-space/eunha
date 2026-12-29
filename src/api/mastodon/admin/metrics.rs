@@ -21,9 +21,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::{instances, perm, require_permission};
-use crate::extractors::{Params, RubyInt};
 use crate::{
     error::{AppError, AppResult},
+    extractors::{Params, RubyInt},
     middleware::AuthenticatedUser,
     state::AppState,
 };

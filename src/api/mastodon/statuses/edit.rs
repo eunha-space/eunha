@@ -108,7 +108,7 @@ fn double_option<'de, D>(de: D) -> Result<Option<Option<PollForm>>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    super::poll_form(de).map(Some)
+    crate::statuses::post::poll_form(de).map(Some)
 }
 
 pub async fn edit_status(

@@ -10,10 +10,13 @@
 
 use serde_json::{json, Value};
 
-use crate::db::models::{self, vis};
-use crate::entities::convert;
-use crate::formatter::{self, MentionTarget};
-use crate::{error::AppResult, state::AppState};
+use crate::{
+    db::models::{self, vis},
+    entities::convert,
+    error::AppResult,
+    formatter::{self, MentionTarget},
+    state::AppState,
+};
 
 /// JSON-LD `@context` for a `Create(Note)` / `Note` we serve. Declares the Toot,
 /// hashtag/emoji, and FEP-044f quote terms used below.

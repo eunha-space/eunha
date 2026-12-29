@@ -8,8 +8,6 @@ use crate::{
     statuses::visibility::fetch_status_with_account,
 };
 
-// ── POST /api/v1/statuses/:id/favourite ───────────────────────────────────
-
 /// The id of a favourite's `Like`, `ActivityPub::LikeSerializer#id`: the
 /// actor's URI, `#likes/` and the `favourites` row's id. The `Undo` of it is
 /// this with `/undo`.

@@ -9,23 +9,20 @@
 //! Mastodon: app/serializers/rest/filter_status_serializer.rb
 //! Mastodon: app/serializers/rest/v1/filter_serializer.rb
 
-use crate::accounts::filters::publish_filters_changed;
-use crate::accounts::filters::FILTER_TITLE_MAX;
-use crate::accounts::filters::VALID_FILTER_CONTEXTS;
+use crate::{
+    accounts::filters::{publish_filters_changed, FILTER_TITLE_MAX, VALID_FILTER_CONTEXTS},
+    entities::types::{Filter, FilterKeyword, FilterStatus, FilterV1},
+    error::{AppError, AppResult},
+    extractors::{rails, Params},
+    middleware::AuthenticatedUser,
+    state::AppState,
+};
 use axum::{
     extract::{Extension, Path},
     http::StatusCode,
     Json,
 };
 use serde::Deserialize;
-
-use crate::entities::types::{Filter, FilterKeyword, FilterStatus, FilterV1};
-use crate::extractors::{rails, Params};
-use crate::{
-    error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
-    state::AppState,
-};
 
 // ── Shared helpers ─────────────────────────────────────────────────────────
 

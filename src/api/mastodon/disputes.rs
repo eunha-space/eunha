@@ -18,10 +18,10 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::entities::types::{Account as ApiAccount, Status};
-use crate::extractors::Params;
 use crate::{
+    entities::types::{Account as ApiAccount, Status},
     error::{AppError, AppResult},
+    extractors::Params,
     middleware::AuthenticatedUser,
     moderation::{
         appeal,

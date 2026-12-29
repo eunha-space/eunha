@@ -23,19 +23,19 @@
 //! Mastodon: app/services/delete_collection_item_service.rb
 //! Mastodon: app/services/revoke_collection_item_service.rb
 
-use crate::collections::collection_uri;
-use crate::collections::delete_item;
-use crate::collections::destroy_notifications;
-use crate::collections::distribute_collection;
-use crate::collections::distribute_collection_raw;
-use crate::collections::distribute_collection_removal;
-use crate::collections::notify_of_collection_update;
-use crate::collections::revoke_item;
-use crate::collections::update_item_count;
-use crate::entities::collections::collection_entity;
-use crate::entities::collections::item_entity;
-use crate::entities::collections::load_collection;
-use crate::entities::collections::visible_items;
+use crate::{
+    collections::{
+        collection_uri, delete_item, destroy_notifications, distribute_collection,
+        distribute_collection_raw, distribute_collection_removal, notify_of_collection_update,
+        revoke_item, update_item_count,
+    },
+    db::{lookup, models::Account},
+    entities::collections::{collection_entity, item_entity, load_collection, visible_items},
+    error::{AppError, AppResult},
+    federation::collections as ap_coll,
+    middleware::{AuthenticatedUser, ResolvedInstance},
+    state::AppState,
+};
 use axum::{
     extract::{Path, Query},
     response::IntoResponse,
@@ -43,15 +43,6 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-
-use crate::{
-    db::{lookup, models::Account},
-    error::{AppError, AppResult},
-    middleware::{AuthenticatedUser, ResolvedInstance},
-    state::AppState,
-};
-
-use crate::federation::collections as ap_coll;
 
 const DEFAULT_LIMIT: i64 = 40;
 const MAX_LIMIT: i64 = 100;

@@ -47,8 +47,6 @@ pub async fn find_visible_account(state: &AppState, id: i64) -> AppResult<Accoun
     Ok(account)
 }
 
-// ── Helpers ────────────────────────────────────────────────────────────────
-
 pub async fn fetch_account(state: &AppState, id: i64) -> AppResult<Account> {
     lookup::account(&state.db, id)
         .await?

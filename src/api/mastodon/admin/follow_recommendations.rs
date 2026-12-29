@@ -13,9 +13,12 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::extractors::{FlexIds, Params};
 use crate::{
-    error::AppResult, middleware::AuthenticatedUser, moderation::role::flag, state::AppState,
+    error::AppResult,
+    extractors::{FlexIds, Params},
+    middleware::AuthenticatedUser,
+    moderation::role::flag,
+    state::AppState,
 };
 
 /// Kaminari's `default_per_page`.

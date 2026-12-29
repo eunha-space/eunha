@@ -17,12 +17,11 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::extractors::Params;
-
-use crate::entities::types::{AppCredentials, CredentialApplication};
 use crate::{
     db::models::OauthApplication,
+    entities::types::{AppCredentials, CredentialApplication},
     error::{AppError, AppResult},
+    extractors::Params,
     middleware::ResolvedInstance,
     state::AppState,
 };

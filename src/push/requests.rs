@@ -2,10 +2,9 @@
 //!
 //! Mastodon: app/services/accept_notification_request_service.rb
 //! Mastodon: app/workers/unfilter_notifications_worker.rb
+//! Mastodon: app/services/dismiss_notification_request_service.rb
 
 use crate::{error::AppResult, state::AppState};
-
-// ── POST /api/v1/notifications/requests/:id/accept ───────────────────────
 
 /// `notification_unfilter_jobs:<account id>`: how many of the account's
 /// `UnfilterNotificationsWorker`s are yet to finish.

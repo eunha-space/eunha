@@ -4,10 +4,12 @@
 
 use std::collections::HashMap;
 
-use crate::db::lookup;
-use crate::entities::types::{PreviewCard, PreviewCardAuthor};
-use crate::error::AppResult;
-use crate::state::AppState;
+use crate::{
+    db::lookup,
+    entities::types::{PreviewCard, PreviewCardAuthor},
+    error::AppResult,
+    state::AppState,
+};
 
 struct Row {
     pub(crate) id: i64,

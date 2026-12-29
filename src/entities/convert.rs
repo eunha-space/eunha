@@ -6,8 +6,7 @@
 //! Mastodon: app/serializers/rest/media_attachment_serializer.rb
 //! Mastodon: app/serializers/rest/custom_emoji_serializer.rb
 
-use crate::db::models;
-use crate::entities::types;
+use crate::{db::models, entities::types};
 /// Conversions from DB models → Mastodon API types.
 /// What an instance's URLs are built from: its domain, and where its media is
 /// served. Every [`AppState`](crate::state::AppState) carries its own.

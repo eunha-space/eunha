@@ -9,8 +9,8 @@
 //! Mastodon: app/serializers/rest/v1/instance_serializer.rb
 //! Mastodon: app/presenters/instance_presenter.rb
 
-use crate::entities::types::*;
 use crate::{
+    entities::types::*,
     error::{AppError, AppResult},
     middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,

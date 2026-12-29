@@ -10,39 +10,23 @@
 //! Mastodon: app/workers/post_process_media_worker.rb
 //! Mastodon: app/controllers/media_proxy_controller.rb
 
-use crate::email_subscriptions::ValidationErrors;
-use crate::entities::convert::media_from_db;
-use crate::extractors::{Part, Parts};
-use crate::media::attachments::extension;
-use crate::media::attachments::file_key;
-use crate::media::attachments::image_geometry;
-use crate::media::attachments::process_thumbnail;
-use crate::media::attachments::random_stem;
-use crate::media::attachments::replace_thumbnail;
-use crate::media::attachments::store_transcoded;
-use crate::media::attachments::thumbnail;
-use crate::media::attachments::Files;
-use crate::media::attachments::MediaError;
-use crate::media::attachments::StoredThumbnail;
-use crate::media::attachments::Thumbnail;
-use crate::media::attachments::AUDIO_MIME_TYPES;
-use crate::media::attachments::COMPLETE;
-use crate::media::attachments::FAILED;
-use crate::media::attachments::IMAGE_MIME_TYPES;
-use crate::media::attachments::PROCESSING_ERROR;
-use crate::media::attachments::SMALL_PIXELS;
-use crate::media::attachments::TYPE_AUDIO;
-use crate::media::attachments::TYPE_GIFV;
-use crate::media::attachments::TYPE_IMAGE;
-use crate::media::attachments::TYPE_UNKNOWN;
-use crate::media::attachments::TYPE_VIDEO;
-use crate::media::attachments::VIDEO_LIMIT;
-use crate::media::attachments::VIDEO_MIME_TYPES;
-use crate::media::picture::{Fit, Picture};
-use crate::media::transcode::{self, VideoMetadata};
 use crate::{
     db::lookup,
+    email_subscriptions::ValidationErrors,
+    entities::convert::media_from_db,
     error::{AppError, AppResult},
+    extractors::{Part, Parts},
+    media::{
+        attachments::{
+            extension, file_key, image_geometry, process_thumbnail, random_stem, replace_thumbnail,
+            store_transcoded, thumbnail, Files, MediaError, StoredThumbnail, Thumbnail,
+            AUDIO_MIME_TYPES, COMPLETE, FAILED, IMAGE_MIME_TYPES, PROCESSING_ERROR, SMALL_PIXELS,
+            TYPE_AUDIO, TYPE_GIFV, TYPE_IMAGE, TYPE_UNKNOWN, TYPE_VIDEO, VIDEO_LIMIT,
+            VIDEO_MIME_TYPES,
+        },
+        picture::{Fit, Picture},
+        transcode::{self, VideoMetadata},
+    },
     middleware::AuthenticatedUser,
     state::AppState,
 };

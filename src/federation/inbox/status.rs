@@ -10,14 +10,17 @@
 
 use serde_json::Value;
 
-use crate::{error::AppResult, state::AppState};
-
-use crate::federation::inbox::attachment::preview_card_link;
-use crate::federation::inbox::{
-    acquire_create_lock, delete_arrived_first, delete_later, fetch_remote_status,
-    resolve_or_fetch_remote_account, same_host, sync_remote_poll,
+use crate::{
+    error::AppResult,
+    federation::{
+        inbox::{
+            acquire_create_lock, attachment::preview_card_link, delete_arrived_first, delete_later,
+            fetch_remote_status, resolve_or_fetch_remote_account, same_host, sync_remote_poll,
+        },
+        json_ld_helper::{ids, type_is},
+    },
+    state::AppState,
 };
-use crate::federation::json_ld_helper::{ids, type_is};
 
 /// `ActivityPub::Activity::Delete#perform`: the sender itself
 /// (`delete_person`), an authorization to feature it that it gave

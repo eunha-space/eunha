@@ -6,22 +6,20 @@
 //! Mastodon: app/models/account_conversation.rb
 //! Mastodon: app/workers/push_conversation_worker.rb
 
-use crate::statuses::conversations::build_conversation_response;
-use crate::statuses::conversations::push_to_streaming;
-use crate::statuses::conversations::render_conversations;
-use crate::statuses::conversations::ConvRow;
+use crate::{
+    entities::types::{Conversation, PaginationParams},
+    error::{AppError, AppResult},
+    middleware::AuthenticatedUser,
+    state::AppState,
+    statuses::conversations::{
+        build_conversation_response, push_to_streaming, render_conversations, ConvRow,
+    },
+};
 use axum::{
     extract::{Extension, Path, Query},
     http::{HeaderMap, Uri},
     response::IntoResponse,
     Json,
-};
-
-use crate::entities::types::{Conversation, PaginationParams};
-use crate::{
-    error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
-    state::AppState,
 };
 
 // ── GET /api/v1/conversations ─────────────────────────────────────────────

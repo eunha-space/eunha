@@ -6,14 +6,16 @@
 //! Mastodon: app/serializers/rest/reaction_serializer.rb
 //! Mastodon: app/workers/publish_announcement_reaction_worker.rb
 
-use crate::entities::announcements::render;
+use crate::{
+    entities::{announcements::render, types::Announcement},
+    error::AppResult,
+    middleware::AuthenticatedUser,
+    state::AppState,
+};
 use axum::{
     extract::{Extension, Path},
     Json,
 };
-
-use crate::entities::types::Announcement;
-use crate::{error::AppResult, middleware::AuthenticatedUser, state::AppState};
 
 // ── GET /api/v1/announcements ─────────────────────────────────────────────
 

@@ -309,34 +309,43 @@ pub fn router() -> Router {
         )
         .route(
             "/api/v1/statuses/{id}/favourite",
-            post(statuses::favourite_status),
+            post(statuses::interactions::favourite_status),
         )
         .route(
             "/api/v1/statuses/{id}/unfavourite",
-            post(statuses::unfavourite_status),
+            post(statuses::interactions::unfavourite_status),
         )
         .route(
             "/api/v1/statuses/{id}/reblog",
-            post(statuses::reblog_status),
+            post(statuses::interactions::reblog_status),
         )
         .route(
             "/api/v1/statuses/{id}/unreblog",
-            post(statuses::unreblog_status),
+            post(statuses::interactions::unreblog_status),
         )
         .route(
             "/api/v1/statuses/{id}/bookmark",
-            post(statuses::bookmark_status),
+            post(statuses::interactions::bookmark_status),
         )
         .route(
             "/api/v1/statuses/{id}/unbookmark",
-            post(statuses::unbookmark_status),
+            post(statuses::interactions::unbookmark_status),
         )
-        .route("/api/v1/statuses/{id}/pin", post(statuses::pin_status))
-        .route("/api/v1/statuses/{id}/unpin", post(statuses::unpin_status))
-        .route("/api/v1/statuses/{id}/mute", post(statuses::mute_status))
+        .route(
+            "/api/v1/statuses/{id}/pin",
+            post(statuses::interactions::pin_status),
+        )
+        .route(
+            "/api/v1/statuses/{id}/unpin",
+            post(statuses::interactions::unpin_status),
+        )
+        .route(
+            "/api/v1/statuses/{id}/mute",
+            post(statuses::interactions::mute_status),
+        )
         .route(
             "/api/v1/statuses/{id}/unmute",
-            post(statuses::unmute_status),
+            post(statuses::interactions::unmute_status),
         )
         .route(
             "/api/v1/statuses/{id}/translate",
@@ -394,31 +403,31 @@ pub fn router() -> Router {
         )
         .route(
             "/api/v1/notifications/requests",
-            get(notifications::get_notification_requests),
+            get(notifications::requests::get_notification_requests),
         )
         .route(
             "/api/v1/notifications/requests/{id}",
-            get(notifications::get_notification_request),
+            get(notifications::requests::get_notification_request),
         )
         .route(
             "/api/v1/notifications/requests/{id}/accept",
-            post(notifications::accept_notification_request),
+            post(notifications::requests::accept_notification_request),
         )
         .route(
             "/api/v1/notifications/requests/{id}/dismiss",
-            post(notifications::dismiss_notification_request),
+            post(notifications::requests::dismiss_notification_request),
         )
         .route(
             "/api/v1/notifications/requests/accept",
-            post(notifications::accept_all_notification_requests),
+            post(notifications::requests::accept_all_notification_requests),
         )
         .route(
             "/api/v1/notifications/requests/dismiss",
-            post(notifications::dismiss_all_notification_requests),
+            post(notifications::requests::dismiss_all_notification_requests),
         )
         .route(
             "/api/v1/notifications/requests/merged",
-            get(notifications::get_notification_requests_merged),
+            get(notifications::requests::get_notification_requests_merged),
         )
         .route(
             "/api/v1/notifications/{id}",
@@ -430,7 +439,7 @@ pub fn router() -> Router {
         )
         .route(
             "/api/v2/notifications",
-            get(notifications::get_notifications_v2),
+            get(notifications::grouped::get_notifications_v2),
         )
         .route(
             "/api/v2/notifications/clear",
@@ -438,31 +447,31 @@ pub fn router() -> Router {
         )
         .route(
             "/api/v2/notifications/unread_count",
-            get(notifications::get_notifications_unread_count_v2),
+            get(notifications::grouped::get_notifications_unread_count_v2),
         )
         .route(
             "/api/v2/notifications/{group_key}",
-            get(notifications::get_notification_group),
+            get(notifications::grouped::get_notification_group),
         )
         .route(
             "/api/v2/notifications/{group_key}/dismiss",
-            post(notifications::dismiss_notification_group),
+            post(notifications::grouped::dismiss_notification_group),
         )
         .route(
             "/api/v2/notifications/{group_key}/accounts",
-            get(notifications::get_notification_group_accounts),
+            get(notifications::grouped::get_notification_group_accounts),
         )
         .route(
             "/api/v1/notifications/policy",
-            get(notifications::get_notification_policy_v1)
-                .put(notifications::update_notification_policy_v1)
-                .patch(notifications::update_notification_policy_v1),
+            get(notifications::policy::get_notification_policy_v1)
+                .put(notifications::policy::update_notification_policy_v1)
+                .patch(notifications::policy::update_notification_policy_v1),
         )
         .route(
             "/api/v2/notifications/policy",
-            get(notifications::get_notification_policy)
-                .put(notifications::update_notification_policy)
-                .patch(notifications::update_notification_policy),
+            get(notifications::policy::get_notification_policy)
+                .put(notifications::policy::update_notification_policy)
+                .patch(notifications::policy::update_notification_policy),
         )
         // Media — get / update / delete
         .route(
@@ -1435,11 +1444,11 @@ pub fn router() -> Router {
         )
         .route(
             "/api/v1/statuses/{id}/favourited_by",
-            get(statuses::favourited_by),
+            get(statuses::interactions::favourited_by),
         )
         .route(
             "/api/v1/statuses/{id}/reblogged_by",
-            get(statuses::reblogged_by),
+            get(statuses::interactions::reblogged_by),
         )
         .route(
             "/api/v1/statuses/{id}/history",

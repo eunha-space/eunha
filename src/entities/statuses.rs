@@ -11,20 +11,21 @@
 //! Mastodon: app/serializers/rest/shallow_status_serializer.rb
 //! Mastodon: app/presenters/status_relationships_presenter.rb
 
-use crate::db::{lookup, models::Account};
-use crate::error::AppResult;
-use crate::state::AppState;
 use crate::{
     accounts::find::fetch_account,
-    entities::accounts::{batch_account_extras, fetch_account_emojis, fetch_account_roles},
-};
-use crate::{
-    db::models::Status as DbStatus,
+    db::{
+        lookup,
+        models::{Account, Status as DbStatus},
+    },
     entities::{
-        accounts::batch_accounts_to_api,
+        accounts::{
+            batch_account_extras, batch_accounts_to_api, fetch_account_emojis, fetch_account_roles,
+        },
         types::{self},
     },
+    error::AppResult,
     reactions::{EmojiReaction, ReactedBy},
+    state::AppState,
 };
 use std::collections::HashMap;
 

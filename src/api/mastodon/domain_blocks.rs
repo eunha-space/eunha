@@ -7,7 +7,13 @@
 //! Mastodon: app/services/after_block_domain_from_account_service.rb
 //! Mastodon: app/workers/after_account_domain_block_worker.rb
 
-use crate::accounts::domain_blocks::block_domain_for;
+use crate::{
+    accounts::domain_blocks::block_domain_for,
+    entities::types::PaginationParams,
+    error::{AppError, AppResult},
+    middleware::AuthenticatedUser,
+    state::AppState,
+};
 use axum::{
     extract::{Extension, Query},
     http::{HeaderMap, Uri},
@@ -15,13 +21,6 @@ use axum::{
     Json,
 };
 use serde::Deserialize;
-
-use crate::entities::types::PaginationParams;
-use crate::{
-    error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
-    state::AppState,
-};
 
 // ── GET /api/v1/domain_blocks ─────────────────────────────────────────────
 

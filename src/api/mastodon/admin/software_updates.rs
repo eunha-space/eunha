@@ -6,19 +6,16 @@
 //! Mastodon: app/models/software_update.rb
 //! Mastodon: app/policies/software_update_policy.rb
 
-use crate::software_updates::check_enabled;
-use crate::software_updates::pending;
-use crate::software_updates::SoftwareUpdate;
-
-use axum::{extract::Extension, Json};
-use serde::Serialize;
-
 use crate::{
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     moderation::role::flag,
+    software_updates::{check_enabled, pending, SoftwareUpdate},
     state::AppState,
 };
+
+use axum::{extract::Extension, Json};
+use serde::Serialize;
 
 #[derive(Debug, Serialize)]
 pub struct SoftwareUpdates {

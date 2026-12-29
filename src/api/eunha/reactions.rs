@@ -10,17 +10,12 @@
 //!
 //! Mastodon: none
 
-use crate::entities::statuses::reactions;
-
-use axum::{
-    extract::Path,
-    routing::{get, put},
-    Extension, Json, Router,
-};
-
 use crate::{
     db::models::vis,
-    entities::{statuses::serialize_status_for_viewer, types::Status},
+    entities::{
+        statuses::{reactions, serialize_status_for_viewer},
+        types::Status,
+    },
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     reactions::EmojiReaction,
@@ -29,6 +24,12 @@ use crate::{
         favourites::{favourite, unfavourite},
         visibility::{check_status_visible, fetch_status_with_account},
     },
+};
+
+use axum::{
+    extract::Path,
+    routing::{get, put},
+    Extension, Json, Router,
 };
 
 pub fn routes() -> Router {

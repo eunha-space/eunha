@@ -10,20 +10,20 @@ use axum::{
 };
 use serde::Deserialize;
 
-use crate::entities::types::{SearchResults, Tag};
 use crate::{
     db::lookup,
+    entities::{
+        accounts::batch_accounts_to_api,
+        types::{SearchResults, Tag},
+    },
     error::{AppError, AppResult},
+    extractors::FlexBool,
     fasp::QueryFasp,
+    feed::reach::{feed_reach, FeedKind},
     middleware::{AuthenticatedUser, ResolvedInstance},
     search::ruby_to_i,
     state::AppState,
     statuses::visibility::Resolved,
-};
-use crate::{
-    entities::accounts::batch_accounts_to_api,
-    extractors::FlexBool,
-    feed::reach::{feed_reach, FeedKind},
 };
 
 /// `RESULTS_LIMIT`.

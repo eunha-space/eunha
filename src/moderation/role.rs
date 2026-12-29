@@ -2,10 +2,11 @@
 //!
 //! Mastodon: app/models/user_role.rb
 
-use crate::state::AppState;
+use crate::{
+    error::{AppError, AppResult},
+    state::AppState,
+};
 use sqlx::PgPool;
-
-use crate::error::{AppError, AppResult};
 
 /// `UserRole::FLAGS`.
 pub mod flag {

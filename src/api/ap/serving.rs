@@ -44,10 +44,12 @@ use ojak::federation::{
 use serde_json::{json, Value};
 use url::Url;
 
-use crate::db::models::Account;
-use crate::error::{AppError, AppResult};
-use crate::federation::objects::{load_local_account, AccountRef};
-use crate::state::AppState;
+use crate::{
+    db::models::Account,
+    error::{AppError, AppResult},
+    federation::objects::{load_local_account, AccountRef},
+    state::AppState,
+};
 
 type Ctx = Context<AppState>;
 

@@ -11,8 +11,6 @@
 //!
 //! Mastodon: app/services/resolve_url_service.rb
 
-use crate::statuses::visibility::authorized_status;
-use crate::statuses::visibility::Resolved;
 use crate::{
     error::AppResult,
     federation::{
@@ -22,6 +20,7 @@ use crate::{
         inbox::{fetch_remote_status_prefetched, resolve_or_fetch_remote_account_prefetched},
     },
     state::AppState,
+    statuses::visibility::{authorized_status, Resolved},
 };
 
 /// Resolve `url` on behalf of `viewer`, which decides what is visible.

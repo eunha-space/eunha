@@ -15,11 +15,11 @@ use axum::{
 };
 use serde::Deserialize;
 
-use crate::entities::admin_accounts::AdminAccount;
-use crate::extractors::Params;
 use crate::{
     db::lookup,
+    entities::admin_accounts::AdminAccount,
     error::{AppError, AppResult},
+    extractors::Params,
     middleware::AuthenticatedUser,
     moderation::{
         action_log::{self, Target},

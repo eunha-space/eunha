@@ -7,8 +7,7 @@
 //! Mastodon: app/workers/authorize_follow_worker.rb
 
 use super::*;
-use crate::accounts::relationships::authorize_follow;
-use crate::db::lookup;
+use crate::{accounts::relationships::authorize_follow, db::lookup};
 
 // ── GET /api/v1/follow_requests ───────────────────────────────────────────
 

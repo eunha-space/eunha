@@ -8,23 +8,11 @@
 //! Mastodon: app/serializers/rest/admin/ip_serializer.rb
 //! Mastodon: app/models/account_filter.rb
 
-use crate::entities::admin_accounts::build_admin_account;
-use crate::entities::admin_accounts::user_facts;
-use crate::entities::admin_accounts::AdminAccount;
-use crate::entities::admin_accounts::UserFacts;
-use axum::{
-    extract::{Extension, Path},
-    http::{HeaderMap, Uri},
-    response::IntoResponse,
-    Json,
-};
-use serde::Deserialize;
-
-use crate::extractors::{FlexBool, FlexId, Params};
 use crate::{
-    db::lookup,
-    db::models,
+    db::{lookup, models},
+    entities::admin_accounts::{build_admin_account, user_facts, AdminAccount, UserFacts},
     error::{AppError, AppResult},
+    extractors::{FlexBool, FlexId, Params},
     middleware::AuthenticatedUser,
     moderation::{
         account_action::{self, AccountAction},
@@ -33,6 +21,13 @@ use crate::{
     },
     state::AppState,
 };
+use axum::{
+    extract::{Extension, Path},
+    http::{HeaderMap, Uri},
+    response::IntoResponse,
+    Json,
+};
+use serde::Deserialize;
 
 /// `Api::V1::Admin::AccountsController::LIMIT`.
 pub(crate) const LIMIT: i64 = 100;

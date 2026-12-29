@@ -6,14 +6,12 @@
 //!
 //! Mastodon: config/initializers/doorkeeper.rb
 
-use crate::crypto::secure_compare;
+use crate::{crypto::secure_compare, state::AppState};
 use axum::{
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     Json,
 };
-
-use crate::state::AppState;
 
 /// The client a request names: its uid, and its secret if it gave one.
 #[derive(Debug, Clone, PartialEq, Eq)]

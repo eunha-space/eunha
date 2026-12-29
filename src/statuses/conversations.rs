@@ -27,8 +27,6 @@ pub struct ConvRow {
     pub(crate) last_status_id: Option<i64>,
 }
 
-// ── Shared helper ─────────────────────────────────────────────────────────
-
 /// `AccountConversation.add_status(recipient, status)`: the status into the
 /// recipient's conversation with everyone else it involves (its author and
 /// those it mentions, not silently), unread unless the recipient wrote it,

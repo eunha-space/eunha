@@ -6,9 +6,19 @@
 //! Mastodon: app/serializers/rest/admin/domain_allow_serializer.rb
 //! Mastodon: app/serializers/rest/admin/existing_domain_block_error_serializer.rb
 
-use crate::moderation::domain_block::spawn_block;
-use crate::moderation::domain_block::stricter_than;
-use crate::moderation::domain_block::unallow_domain;
+use crate::{
+    crypto::sha256_hex,
+    db::models::domain_severity,
+    error::{AppError, AppResult},
+    extractors::{FlexBool, FlexId, Params},
+    middleware::AuthenticatedUser,
+    moderation::{
+        action_log::{self, Target},
+        domain_block::{spawn_block, stricter_than, unallow_domain},
+        lists::REPRESENTATIVE_ID,
+    },
+    state::AppState,
+};
 use std::collections::HashMap;
 
 use axum::{
@@ -21,18 +31,6 @@ use serde::{Deserialize, Serialize};
 
 use super::moderation_subscriptions::SubscriptionRef;
 use super::{perm, require_permission, PageParams};
-use crate::crypto::sha256_hex;
-use crate::extractors::{FlexBool, FlexId, Params};
-use crate::{
-    db::models::domain_severity,
-    error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
-    moderation::{
-        action_log::{self, Target},
-        lists::REPRESENTATIVE_ID,
-    },
-    state::AppState,
-};
 
 /// `LIMIT` and `MAX_LIMIT` of both controllers.
 const LIMIT: i64 = 100;

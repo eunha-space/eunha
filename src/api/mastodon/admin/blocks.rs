@@ -17,10 +17,10 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::{perm, require_permission, PageParams};
-use crate::extractors::{FlexBool, FlexId, Params};
 use crate::{
     db::models::ip_severity,
     error::{AppError, AppResult},
+    extractors::{FlexBool, FlexId, Params},
     middleware::AuthenticatedUser,
     moderation::action_log::{self, Target},
     state::AppState,

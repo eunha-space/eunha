@@ -5,21 +5,12 @@
 //! Mastodon: app/controllers/admin/announcements/
 //! Mastodon: app/policies/announcement_policy.rb
 
-use crate::announcements::mail::find;
-use crate::announcements::mail::mail;
-use crate::announcements::mail::AdminAnnouncement;
-use crate::announcements::mail::DistributeAnnouncementNotificationWorker;
-use crate::announcements::mail::Row;
-use axum::{
-    extract::{Extension, Path, Query},
-    Json,
-};
-use chrono::NaiveDateTime;
-use serde::{Deserialize, Serialize};
-
-use crate::extractors::{FlexBool, Params};
 use crate::{
+    announcements::mail::{
+        find, mail, AdminAnnouncement, DistributeAnnouncementNotificationWorker, Row,
+    },
     error::{AppError, AppResult},
+    extractors::{FlexBool, Params},
     middleware::AuthenticatedUser,
     moderation::{
         action_log::{self, Target},
@@ -27,6 +18,12 @@ use crate::{
     },
     state::AppState,
 };
+use axum::{
+    extract::{Extension, Path, Query},
+    Json,
+};
+use chrono::NaiveDateTime;
+use serde::{Deserialize, Serialize};
 
 /// `AnnouncementPolicy#index?`, `create?`, `update?` and `destroy?`.
 async fn authorize(state: &AppState, auth: &AuthenticatedUser, write: bool) -> AppResult<()> {

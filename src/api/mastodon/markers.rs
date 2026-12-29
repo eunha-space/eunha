@@ -6,8 +6,8 @@
 use axum::{extract::Extension, http::Uri, Json};
 use std::collections::HashMap;
 
-use crate::entities::types::MarkerInfo;
 use crate::{
+    entities::types::MarkerInfo,
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     state::AppState,

@@ -14,11 +14,11 @@ use axum::{
 };
 use serde::Deserialize;
 
-use crate::extractors::Params;
 use crate::{
     db::{lookup, models::Account},
     email_subscriptions as subs,
     error::{AppError, AppResult},
+    extractors::Params,
     locale::Locale,
     state::AppState,
 };

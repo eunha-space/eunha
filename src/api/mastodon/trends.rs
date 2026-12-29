@@ -9,10 +9,10 @@ use axum::{
 };
 use serde::Deserialize;
 
-use crate::entities::types::{Status, Tag};
-use crate::extractors::RubyInt;
 use crate::{
+    entities::types::{Status, Tag},
     error::AppResult,
+    extractors::RubyInt,
     middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,
 };

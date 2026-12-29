@@ -12,8 +12,6 @@ use crate::{
 };
 use std::collections::HashMap;
 
-// ── Helpers ────────────────────────────────────────────────────────────────
-
 /// `StatusPolicy#show?` for a local viewer, as a 404 when it fails: the
 /// author available; a direct or limited status only for its author and
 /// those it mentions; a private one for them and the author's followers; any

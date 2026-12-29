@@ -25,9 +25,9 @@
 use ojak::federation::CollectionDocument;
 use serde_json::{json, Value};
 
-use crate::federation::objects::AccountRef;
 use crate::{
     error::{AppError, AppResult},
+    federation::objects::AccountRef,
     state::AppState,
 };
 

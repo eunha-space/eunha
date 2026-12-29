@@ -10,17 +10,19 @@
 
 use serde_json::{json, Value};
 
-use crate::db::{
-    lookup,
-    models::{quote_state, vis},
+use crate::{
+    db::{
+        lookup,
+        models::{quote_state, vis},
+    },
+    error::AppResult,
+    federation::{
+        inbox::{fetch_remote_status_prefetched, resolve_or_fetch_remote_account, same_host},
+        json_ld_helper::{first_of_value, unsupported_uri_scheme, value_or_id},
+    },
+    quotes::Quote,
+    state::AppState,
 };
-use crate::quotes::Quote;
-use crate::{error::AppResult, state::AppState};
-
-use crate::federation::inbox::{
-    fetch_remote_status_prefetched, resolve_or_fetch_remote_account, same_host,
-};
-use crate::federation::json_ld_helper::{first_of_value, unsupported_uri_scheme, value_or_id};
 
 /// `TagManager#local_url?`: whether `url`'s host, and its port unless it is
 /// the scheme's own, is the web domain.

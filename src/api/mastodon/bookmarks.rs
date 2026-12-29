@@ -9,9 +9,13 @@ use axum::{
     Json,
 };
 
-use crate::entities::status_lists::build_status_list_with_filters;
-use crate::entities::types::PaginationParams;
-use crate::{db::lookup, error::AppResult, middleware::AuthenticatedUser, state::AppState};
+use crate::{
+    db::lookup,
+    entities::{status_lists::build_status_list_with_filters, types::PaginationParams},
+    error::AppResult,
+    middleware::AuthenticatedUser,
+    state::AppState,
+};
 
 // ── GET /api/v1/bookmarks ─────────────────────────────────────────────────
 

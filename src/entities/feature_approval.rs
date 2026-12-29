@@ -19,10 +19,14 @@ use axum::middleware::Next;
 use axum::response::Response;
 use serde_json::Value;
 
-use crate::entities::convert::{feature_policy_for_viewer, AccountViewerContext};
-use crate::entities::types::{Account, Status};
-use crate::middleware::AuthenticatedUser;
-use crate::state::AppState;
+use crate::{
+    entities::{
+        convert::{feature_policy_for_viewer, AccountViewerContext},
+        types::{Account, Status},
+    },
+    middleware::AuthenticatedUser,
+    state::AppState,
+};
 
 /// The largest response body this reads to hydrate. Anything larger is an
 /// export or an archive rather than a page of entities.

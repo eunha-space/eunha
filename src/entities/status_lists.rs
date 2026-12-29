@@ -21,8 +21,6 @@ use crate::{
     state::AppState,
 };
 
-// ── Helpers ────────────────────────────────────────────────────────────────
-
 /// Apply active custom filters for the viewer against a list of statuses.
 /// `CustomFilter.apply_cached_filters` over `StatusRelationshipsPresenter`'s
 /// statuses: for each post, the viewer's unexpired filters that match its

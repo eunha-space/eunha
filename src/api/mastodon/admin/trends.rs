@@ -14,10 +14,10 @@ use serde_json::{json, Value};
 
 use super::super::trends::TrendParams;
 use super::{perm, PageParams};
-use crate::extractors::Params;
 use crate::{
     db::lookup,
     error::{AppError, AppResult},
+    extractors::Params,
     middleware::{AuthenticatedUser, ResolvedInstance},
     moderation::role,
     state::AppState,

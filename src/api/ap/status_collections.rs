@@ -16,10 +16,12 @@ use ojak::federation::CollectionDocument;
 use serde_json::{json, Value};
 use url::Url;
 
-use crate::db::models::Account;
-use crate::error::{AppError, AppResult};
-use crate::federation::objects::{AccountRef, Reader};
-use crate::state::AppState;
+use crate::{
+    db::models::Account,
+    error::{AppError, AppResult},
+    federation::objects::{AccountRef, Reader},
+    state::AppState,
+};
 
 /// `ActivityPub::RepliesController::DESCENDANTS_LIMIT`, and
 /// `ActivityPub::ContextsController::DESCENDANTS_LIMIT`.

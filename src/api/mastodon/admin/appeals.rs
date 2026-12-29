@@ -12,10 +12,10 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::super::disputes::{appeal_entity, strike_entity, AppealEntity, AppealRow, Strike};
-use crate::entities::types::Account as ApiAccount;
-use crate::extractors::{FlexId, Params};
 use crate::{
+    entities::types::Account as ApiAccount,
     error::{AppError, AppResult},
+    extractors::{FlexId, Params},
     middleware::AuthenticatedUser,
     moderation::{
         appeal,

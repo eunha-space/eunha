@@ -9,10 +9,11 @@
 
 use serde_json::Value;
 
-use crate::{db::lookup, error::AppResult, state::AppState};
-
-use crate::federation::inbox::{
-    delete_arrived_first, delete_later, resolve_or_fetch_remote_account,
+use crate::{
+    db::lookup,
+    error::AppResult,
+    federation::inbox::{delete_arrived_first, delete_later, resolve_or_fetch_remote_account},
+    state::AppState,
 };
 
 pub(crate) async fn handle_follow(

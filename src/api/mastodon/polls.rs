@@ -6,20 +6,16 @@
 //! Mastodon: app/services/vote_service.rb
 //! Mastodon: app/workers/poll_expiration_notify_worker.rb
 
-use crate::entities::polls::serialize_many;
-use crate::statuses::polls::count_vote;
-use crate::statuses::polls::notify_expiration_at;
-use axum::extract::{Extension, Json, Path};
-use serde::Deserialize;
-
-use crate::entities::types::Poll;
 use crate::{
-    db::lookup,
-    db::models,
+    db::{lookup, models},
+    entities::{polls::serialize_many, types::Poll},
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     state::AppState,
+    statuses::polls::{count_vote, notify_expiration_at},
 };
+use axum::extract::{Extension, Json, Path};
+use serde::Deserialize;
 
 // ── GET /api/v1/polls/:id ─────────────────────────────────────────────────
 

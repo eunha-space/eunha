@@ -10,9 +10,9 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::extractors::{FlexBool, FlexId, Params};
 use crate::{
     error::{AppError, AppResult},
+    extractors::{FlexBool, FlexId, Params},
     middleware::AuthenticatedUser,
     moderation::role::flag,
     state::AppState,

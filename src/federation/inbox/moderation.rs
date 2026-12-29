@@ -8,10 +8,15 @@
 
 use serde_json::Value;
 
-use crate::federation::json_ld_helper::value_or_id;
-use crate::{db::lookup, error::AppResult, state::AppState};
-
-use crate::federation::inbox::{delete_arrived_first, resolve_or_fetch_remote_account};
+use crate::{
+    db::lookup,
+    error::AppResult,
+    federation::{
+        inbox::{delete_arrived_first, resolve_or_fetch_remote_account},
+        json_ld_helper::value_or_id,
+    },
+    state::AppState,
+};
 
 /// `ActivityPub::Activity::Block#perform`: the sender blocks a local
 /// account, which ends the follows between them as `UnfollowService` ends

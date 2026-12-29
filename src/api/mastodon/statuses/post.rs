@@ -7,13 +7,12 @@
 //! Mastodon: app/services/process_hashtags_service.rb
 
 use super::*;
-use crate::db::{lookup, models::quote_policy::ForAccount};
-use crate::statuses::post::process_status;
-use crate::statuses::post::promote_spoiler_text;
-use crate::statuses::post::quote_policy_for;
-use crate::statuses::post::validate_media;
-use crate::statuses::post::PostError;
-use crate::statuses::post::Posting;
+use crate::{
+    db::{lookup, models::quote_policy::ForAccount},
+    statuses::post::{
+        process_status, promote_spoiler_text, quote_policy_for, validate_media, PostError, Posting,
+    },
+};
 
 // ── POST /api/v1/statuses ──────────────────────────────────────────────────
 

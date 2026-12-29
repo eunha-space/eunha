@@ -10,10 +10,10 @@
 //! Mastodon: app/presenters/account_relationships_presenter.rb
 
 use super::*;
-use crate::accounts::relationships::follow;
-use crate::accounts::relationships::unfollow;
-use crate::accounts::relationships::FollowOptions;
-use crate::db::lookup;
+use crate::{
+    accounts::relationships::{follow, unfollow, FollowOptions},
+    db::lookup,
+};
 
 // ── GET /api/v1/accounts/relationships ────────────────────────────────────
 

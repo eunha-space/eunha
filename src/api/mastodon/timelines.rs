@@ -4,9 +4,20 @@
 //! Mastodon: app/models/list_feed.rb, app/models/public_feed.rb
 //! Mastodon: app/models/tag_feed.rb, app/models/link_feed.rb
 
-use crate::entities::status_lists::build_status_list_with_filters;
-use crate::feed::reach::feed_reach;
-use crate::feed::reach::FeedKind;
+use crate::{
+    db::models::Status as DbStatus,
+    entities::{
+        status_lists::build_status_list_with_filters,
+        types::{PaginationParams, Status},
+    },
+    error::{AppError, AppResult},
+    feed::{
+        self,
+        reach::{feed_reach, FeedKind},
+    },
+    middleware::AuthenticatedUser,
+    state::AppState,
+};
 use axum::{
     extract::{Extension, Path, Query},
     http::{header, HeaderMap, Uri},
@@ -14,15 +25,6 @@ use axum::{
     Json,
 };
 use serde::Deserialize;
-
-use crate::entities::types::{PaginationParams, Status};
-use crate::{
-    db::models::Status as DbStatus,
-    error::{AppError, AppResult},
-    feed,
-    middleware::AuthenticatedUser,
-    state::AppState,
-};
 
 #[derive(Debug, Deserialize)]
 pub struct PublicTimelineQuery {

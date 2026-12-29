@@ -14,9 +14,9 @@ use axum::{
 };
 use serde::Deserialize;
 
-use crate::entities::types::{FeaturedTag, Tag};
 use crate::{
     db::lookup,
+    entities::types::{FeaturedTag, Tag},
     error::{AppError, AppResult},
     middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,

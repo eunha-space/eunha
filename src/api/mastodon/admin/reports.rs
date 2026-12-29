@@ -6,22 +6,11 @@
 //! Mastodon: app/serializers/rest/admin/report_serializer.rb
 //! Mastodon: app/models/report_filter.rb, app/policies/report_policy.rb
 
-use crate::entities::admin_reports::build;
-use crate::entities::admin_reports::find;
-use crate::entities::admin_reports::AdminReport;
-use crate::entities::admin_reports::ReportRow;
-use axum::{
-    extract::{Extension, Path},
-    http::{HeaderMap, Uri},
-    response::IntoResponse,
-    Json,
-};
-use serde::Deserialize;
-
-use crate::extractors::{FlexBool, FlexId, FlexIds, Params};
 use crate::{
     db::{lookup, models::report_category},
+    entities::admin_reports::{build, find, AdminReport, ReportRow},
     error::{AppError, AppResult},
+    extractors::{FlexBool, FlexId, FlexIds, Params},
     middleware::AuthenticatedUser,
     moderation::{
         action_log::{self, Target},
@@ -29,6 +18,13 @@ use crate::{
     },
     state::AppState,
 };
+use axum::{
+    extract::{Extension, Path},
+    http::{HeaderMap, Uri},
+    response::IntoResponse,
+    Json,
+};
+use serde::Deserialize;
 
 /// `Api::V1::Admin::ReportsController::LIMIT`.
 const LIMIT: i64 = 100;

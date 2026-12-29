@@ -9,9 +9,9 @@ use axum::{extract::Extension, Json};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::extractors::NestedParams;
 use crate::{
     error::{AppError, AppResult},
+    extractors::NestedParams,
     middleware::AuthenticatedUser,
     state::AppState,
 };

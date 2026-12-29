@@ -7,11 +7,11 @@
 use axum::{extract::Extension, Json};
 use serde::Deserialize;
 
-use crate::entities::types::Report;
-use crate::extractors::{FlexBool, FlexId, FlexIds, Params};
 use crate::{
     db::lookup,
+    entities::types::Report,
     error::{AppError, AppResult},
+    extractors::{FlexBool, FlexId, FlexIds, Params},
     middleware::AuthenticatedUser,
     moderation::report_service,
     state::AppState,

@@ -8,7 +8,19 @@
 
 use serde_json::Value;
 
-use crate::{error::AppResult, state::AppState};
+use crate::{
+    error::AppResult,
+    federation::inbox::{
+        collection::{handle_add, handle_remove},
+        create::handle_create,
+        feature::handle_feature_request,
+        follow::{handle_accept_reject, handle_follow, handle_undo},
+        moderation::{handle_block, handle_flag, handle_move},
+        quote::handle_quote_request,
+        status::{handle_announce, handle_delete, handle_like, handle_update},
+    },
+    state::AppState,
+};
 
 mod attachment;
 mod collection;
@@ -21,20 +33,11 @@ pub(crate) mod poll_parser;
 pub(crate) mod quote;
 mod status;
 pub(crate) mod status_parser;
-use crate::federation::inbox::collection::{handle_add, handle_remove};
-use crate::federation::inbox::create::handle_create;
-use crate::federation::inbox::feature::handle_feature_request;
 pub use crate::federation::inbox::fetch::{
     fetch_remote_account, fetch_remote_poll, fetch_remote_status, fetch_remote_status_by_url,
     fetch_remote_status_prefetched, fetch_remote_status_with, fetch_status, resolve_known_account,
     resolve_or_fetch_remote_account, resolve_or_fetch_remote_account_prefetched,
     store_key_fetched_actor, unanswered, FetchOptions,
-};
-use crate::federation::inbox::follow::{handle_accept_reject, handle_follow, handle_undo};
-use crate::federation::inbox::moderation::{handle_block, handle_flag, handle_move};
-use crate::federation::inbox::quote::handle_quote_request;
-use crate::federation::inbox::status::{
-    handle_announce, handle_delete, handle_like, handle_update,
 };
 
 /// `StatusParser#quote_policy` for a remote post by `account_id`, read

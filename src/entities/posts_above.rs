@@ -11,9 +11,10 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::entities::types::Status;
-use crate::statuses::visibility::permitted_statuses;
-use crate::{error::AppResult, state::AppState};
+use crate::{
+    entities::types::Status, error::AppResult, state::AppState,
+    statuses::visibility::permitted_statuses,
+};
 
 /// The parameter that asks for it. Without it a response is Mastodon's.
 #[derive(Debug, Default, Deserialize)]

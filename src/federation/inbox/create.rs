@@ -6,13 +6,17 @@
 
 use serde_json::Value;
 
-use crate::{error::AppResult, state::AppState};
-
-use crate::federation::inbox::attachment::preview_card_link;
-use crate::federation::inbox::{
-    acquire_create_lock, delete_arrived_first, fetch_remote_status, resolve_or_fetch_remote_account,
+use crate::{
+    error::AppResult,
+    federation::{
+        inbox::{
+            acquire_create_lock, attachment::preview_card_link, delete_arrived_first,
+            fetch_remote_status, resolve_or_fetch_remote_account,
+        },
+        json_ld_helper::{ids, type_is},
+    },
+    state::AppState,
 };
-use crate::federation::json_ld_helper::{ids, type_is};
 
 /// How a `Create` reached us: the options `ActivityPub::Activity` is given.
 #[derive(Debug, Default, Clone)]
