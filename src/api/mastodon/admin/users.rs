@@ -18,6 +18,7 @@ use serde::Deserialize;
 use super::super::extractors::Params;
 use super::accounts::AdminAccount;
 use crate::{
+    db::lookup,
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     moderation::{
@@ -53,26 +54,9 @@ async fn subject(
     auth: &AuthenticatedUser,
     account_id: i64,
 ) -> AppResult<Subject> {
-    let account = sqlx::query_as!(
-        crate::db::models::Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = $1",
-        account_id
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(AppError::NotFound)?;
+    let account = lookup::account(&state.db, account_id)
+        .await?
+        .ok_or(AppError::NotFound)?;
     let user = sqlx::query_as!(
         UserRow,
         r#"SELECT id, email, (confirmed_at IS NOT NULL) AS "confirmed!", approved,
@@ -95,25 +79,7 @@ async fn subject(
 }
 
 async fn render(state: &AppState, account_id: i64) -> AppResult<Json<AdminAccount>> {
-    let account = sqlx::query_as!(
-        crate::db::models::Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = $1",
-        account_id
-    )
-    .fetch_one(&state.db)
-    .await?;
+    let account = lookup::existing_account(&state.db, account_id).await?;
     Ok(Json(super::build_admin_account(state, &account).await?))
 }
 

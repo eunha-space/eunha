@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::api::mastodon::timelines::build_status_list_with_filters;
+use crate::db::lookup;
 
 // ── GET /api/v1/statuses/:id/context ──────────────────────────────────────
 
@@ -15,19 +16,9 @@ pub async fn get_status_context(
     Path(id): Path<i64>,
     auth: Option<Extension<AuthenticatedUser>>,
 ) -> AppResult<axum::response::Response> {
-    let root = sqlx::query_as!(
-        DbStatus,
-        "SELECT
-         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
-         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
-         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
-         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-         FROM statuses WHERE id = $1 AND deleted_at IS NULL",
-        id,
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(AppError::NotFound)?;
+    let root = lookup::status(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
 
     let viewer_id = auth.map(|Extension(a)| a.account_id);
 

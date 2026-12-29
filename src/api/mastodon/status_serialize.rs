@@ -14,7 +14,7 @@
 use super::accounts::{
     batch_account_extras, fetch_account, fetch_account_emojis, fetch_account_roles,
 };
-use crate::db::models::Account;
+use crate::db::{lookup, models::Account};
 use crate::error::AppResult;
 use crate::state::AppState;
 
@@ -91,18 +91,7 @@ pub async fn batch_reblog_data(
         return Ok(HashMap::new());
     }
 
-    let reblog_statuses = sqlx::query_as!(
-        crate::db::models::Status,
-        "SELECT
-         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
-         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
-         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
-         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-         FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
-        &reblog_ids,
-    )
-    .fetch_all(&state.db)
-    .await?;
+    let reblog_statuses = lookup::statuses(&state.db, &reblog_ids).await?;
 
     let nested_reblog_ids: Vec<i64> = reblog_statuses
         .iter()
@@ -114,18 +103,7 @@ pub async fn batch_reblog_data(
     let nested_reblog_statuses = if nested_reblog_ids.is_empty() {
         vec![]
     } else {
-        sqlx::query_as!(
-            crate::db::models::Status,
-            "SELECT
-             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
-             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
-             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
-             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-             FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
-            &nested_reblog_ids,
-        )
-        .fetch_all(&state.db)
-        .await?
+        lookup::statuses(&state.db, &nested_reblog_ids).await?
     };
     let nested_reblog_status_map: HashMap<i64, crate::db::models::Status> = nested_reblog_statuses
         .into_iter()
@@ -150,25 +128,7 @@ pub async fn batch_reblog_data(
         .into_iter()
         .collect();
 
-    let reblog_accounts = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = ANY($1::bigint[])",
-        &reblog_account_ids,
-    )
-    .fetch_all(&state.db)
-    .await?;
+    let reblog_accounts = lookup::accounts(&state.db, &reblog_account_ids).await?;
 
     let reblog_account_map: HashMap<i64, Account> =
         reblog_accounts.into_iter().map(|a| (a.id, a)).collect();
@@ -344,21 +304,12 @@ async fn resolve_quotes(
         .collect::<HashSet<_>>()
         .into_iter()
         .collect();
-    let quoted_statuses: HashMap<i64, crate::db::models::Status> = sqlx::query_as!(
-        crate::db::models::Status,
-        "SELECT
-         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
-         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
-         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
-         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-         FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
-        &quote_ids,
-    )
-    .fetch_all(&state.db)
-    .await?
-    .into_iter()
-    .map(|s| (s.id, s))
-    .collect();
+    let quoted_statuses: HashMap<i64, crate::db::models::Status> =
+        lookup::statuses(&state.db, &quote_ids)
+            .await?
+            .into_iter()
+            .map(|s| (s.id, s))
+            .collect();
 
     // `StatusFilter#filter_state_for_quote` for each quoted status, as the
     // viewer sees it: nothing for their own post, `unauthorized` for one
@@ -583,57 +534,18 @@ pub async fn fetch_reblog_data(
     let Some(reblog_id) = status.reblog_of_id else {
         return Ok(None);
     };
-    let reblog = sqlx::query_as!(
-        crate::db::models::Status,
-        "SELECT
-         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
-         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
-         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
-         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-         FROM statuses WHERE id = $1 AND deleted_at IS NULL",
-        reblog_id,
-    )
-    .fetch_optional(&state.db)
-    .await?;
+    let reblog = lookup::status(&state.db, reblog_id).await?;
     let Some(reblog) = reblog else {
         return Ok(None);
     };
     let reblog = if let Some(original_id) = reblog.reblog_of_id {
-        sqlx::query_as!(
-            crate::db::models::Status,
-            "SELECT
-             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
-             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
-             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
-             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-             FROM statuses WHERE id = $1 AND deleted_at IS NULL",
-            original_id,
-        )
-        .fetch_optional(&state.db)
-        .await?
-        .unwrap_or(reblog)
+        lookup::status(&state.db, original_id)
+            .await?
+            .unwrap_or(reblog)
     } else {
         reblog
     };
-    let reblog_account = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = $1",
-        reblog.account_id,
-    )
-    .fetch_one(&state.db)
-    .await?;
+    let reblog_account = lookup::existing_account(&state.db, reblog.account_id).await?;
     let reblog_media = fetch_status_media(state, reblog.id).await?;
     Ok(Some((reblog, reblog_account, reblog_media)))
 }

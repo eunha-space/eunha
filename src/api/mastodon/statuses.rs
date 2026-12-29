@@ -33,7 +33,10 @@ use super::{
     types::{PaginationParams, Status, StatusContext, StatusEdit, StatusSource},
 };
 use crate::{
-    db::models::{Account, Status as DbStatus},
+    db::{
+        lookup,
+        models::{Account, Status as DbStatus},
+    },
     error::{AppError, AppResult},
     middleware::{AuthenticatedUser, ResolvedInstance},
     push,
@@ -1429,29 +1432,11 @@ pub async fn favourited_by(
     let account_map: std::collections::HashMap<i64, Account> = if account_ids.is_empty() {
         std::collections::HashMap::new()
     } else {
-        sqlx::query_as!(
-            Account,
-            "SELECT
-             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
-             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-             header_file_name, header_content_type, header_file_size, header_updated_at,
-             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
-             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
-             also_known_as, silenced_at, suspended_at, hide_collections,
-             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
-             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
-             attribution_domains, following_url, id_scheme, feature_approval_policy,
-             avatar_description, header_description, show_media, show_media_replies,
-             show_featured, collections_url, requested_deletion_at
-             FROM accounts WHERE id = ANY($1::bigint[])",
-            &account_ids
-        )
-        .fetch_all(&state.db)
-        .await?
-        .into_iter()
-        .map(|a| (a.id, a))
-        .collect()
+        lookup::accounts(&state.db, &account_ids)
+            .await?
+            .into_iter()
+            .map(|a| (a.id, a))
+            .collect()
     };
     let accounts: Vec<Account> = fav_rows
         .iter()
@@ -1548,29 +1533,11 @@ pub async fn reblogged_by(
     let account_map: std::collections::HashMap<i64, Account> = if account_ids.is_empty() {
         std::collections::HashMap::new()
     } else {
-        sqlx::query_as!(
-            Account,
-            "SELECT
-             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
-             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-             header_file_name, header_content_type, header_file_size, header_updated_at,
-             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
-             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
-             also_known_as, silenced_at, suspended_at, hide_collections,
-             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
-             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
-             attribution_domains, following_url, id_scheme, feature_approval_policy,
-             avatar_description, header_description, show_media, show_media_replies,
-             show_featured, collections_url, requested_deletion_at
-             FROM accounts WHERE id = ANY($1::bigint[])",
-            &account_ids
-        )
-        .fetch_all(&state.db)
-        .await?
-        .into_iter()
-        .map(|a| (a.id, a))
-        .collect()
+        lookup::accounts(&state.db, &account_ids)
+            .await?
+            .into_iter()
+            .map(|a| (a.id, a))
+            .collect()
     };
     let accounts: Vec<Account> = reblog_rows
         .iter()
@@ -1642,21 +1609,9 @@ pub async fn update_interaction_policy(
         crate::moderation::webhooks::status_updated(&state, id).await;
         crate::fasp::events::status_updated(&state, id).await;
     }
-    let status = sqlx::query_as!(
-        DbStatus,
-        "SELECT
-                                            id, uri, text, created_at, updated_at,
-                                            in_reply_to_id, reblog_of_id, url, sensitive,
-                                            visibility, spoiler_text, reply, language,
-                                            conversation_id, local, account_id, application_id,
-                                            in_reply_to_account_id, poll_id, deleted_at,
-                                            edited_at, trendable, ordered_media_attachment_ids,
-                                            fetched_replies_at, quote_approval_policy
-                                            FROM statuses WHERE id = $1",
-        id
-    )
-    .fetch_one(&state.db)
-    .await?;
+    let status = lookup::status_or_discarded(&state.db, id)
+        .await?
+        .ok_or(sqlx::Error::RowNotFound)?;
     if changed {
         // `broadcast_updates!`: local timelines, without notifying anyone, and
         // the servers that have it.
@@ -1777,19 +1732,9 @@ pub(crate) async fn fetch_status_with_account(
     state: &AppState,
     id: i64,
 ) -> AppResult<(DbStatus, Account)> {
-    let status = sqlx::query_as!(
-        DbStatus,
-        "SELECT
-         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
-         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
-         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
-         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-         FROM statuses WHERE id = $1 AND deleted_at IS NULL",
-        id
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(AppError::NotFound)?;
+    let status = lookup::status(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
 
     // `StatusPolicy#show?` starts with `return false if author.unavailable?`:
     // a suspended author's statuses are invisible (404) for as long as the
@@ -1819,30 +1764,9 @@ pub(crate) async fn fetch_status_with_account(
 }
 
 async fn fetch_account(state: &AppState, id: i64) -> AppResult<Account> {
-    sqlx::query_as!(
-        Account,
-        "SELECT
-                              id, username, domain, public_key, created_at, updated_at, note,
-                              display_name, uri, url, avatar_file_name, avatar_content_type,
-                              avatar_file_size, avatar_updated_at, header_file_name,
-                              header_content_type, header_file_size, header_updated_at,
-                              avatar_remote_url, locked, header_remote_url, last_webfingered_at,
-                              inbox_url, outbox_url, shared_inbox_url, followers_url, protocol,
-                              memorial, moved_to_account_id, featured_collection_url, fields,
-                              actor_type, discoverable, also_known_as, silenced_at,
-                              suspended_at, hide_collections, avatar_storage_schema_version,
-                              header_storage_schema_version, suspension_origin, sensitized_at,
-                              trendable, reviewed_at, requested_review_at, indexable,
-                              attribution_domains, following_url, id_scheme,
-                              feature_approval_policy, avatar_description, header_description,
-                              show_media, show_media_replies, show_featured, collections_url,
-                              requested_deletion_at
-                              FROM accounts WHERE id = $1",
-        id
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(AppError::NotFound)
+    lookup::account(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)
 }
 
 pub(crate) async fn federate_status_update(
@@ -2182,43 +2106,7 @@ pub async fn resolve_mention_accounts(
                     )
                     .await
                     {
-                        Ok(id) => sqlx::query_as!(
-                            Account,
-                            "SELECT
-                                                      id, username, domain, public_key,
-                                                      created_at, updated_at, note,
-                                                      display_name, uri, url, avatar_file_name,
-                                                      avatar_content_type, avatar_file_size,
-                                                      avatar_updated_at, header_file_name,
-                                                      header_content_type, header_file_size,
-                                                      header_updated_at, avatar_remote_url,
-                                                      locked, header_remote_url,
-                                                      last_webfingered_at, inbox_url,
-                                                      outbox_url, shared_inbox_url,
-                                                      followers_url, protocol, memorial,
-                                                      moved_to_account_id,
-                                                      featured_collection_url, fields,
-                                                      actor_type, discoverable, also_known_as,
-                                                      silenced_at, suspended_at,
-                                                      hide_collections,
-                                                      avatar_storage_schema_version,
-                                                      header_storage_schema_version,
-                                                      suspension_origin, sensitized_at,
-                                                      trendable, reviewed_at,
-                                                      requested_review_at, indexable,
-                                                      attribution_domains, following_url,
-                                                      id_scheme, feature_approval_policy,
-                                                      avatar_description, header_description,
-                                                      show_media, show_media_replies,
-                                                      show_featured, collections_url,
-                                                      requested_deletion_at
-                                                      FROM accounts WHERE id = $1",
-                            id
-                        )
-                        .fetch_optional(&state.db)
-                        .await
-                        .ok()
-                        .flatten(),
+                        Ok(id) => lookup::account(&state.db, id).await.ok().flatten(),
                         Err(e) => {
                             tracing::debug!(handle = %format!("{username}@{d}"), error = %e, "mention actor fetch failed");
                             None

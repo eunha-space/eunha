@@ -9,6 +9,7 @@
 //!
 //! Mastodon: none
 
+pub mod lookup;
 pub mod models;
 
 /// `statuses.ordered_media_attachment_ids` and

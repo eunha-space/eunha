@@ -11,6 +11,7 @@ use serde::Deserialize;
 
 use super::types::{Poll, PollOption};
 use crate::{
+    db::lookup,
     db::models,
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
@@ -283,19 +284,9 @@ async fn fetch_shown_poll(
     viewer: Option<i64>,
 ) -> AppResult<models::Poll> {
     let poll = fetch_poll(state, id).await?;
-    let status = sqlx::query_as!(
-        models::Status,
-        "SELECT
-         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
-         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
-         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
-         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-         FROM statuses WHERE id = $1 AND deleted_at IS NULL",
-        poll.status_id,
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(AppError::NotFound)?;
+    let status = lookup::status(&state.db, poll.status_id)
+        .await?
+        .ok_or(AppError::NotFound)?;
     match viewer {
         Some(viewer) => super::statuses::check_status_visible(state, &status, viewer).await?,
         None => super::statuses::check_status_public(state, &status).await?,

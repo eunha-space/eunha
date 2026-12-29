@@ -18,6 +18,7 @@ use crate::email_subscriptions::ValidationErrors;
 use crate::media::picture::{Fit, Picture};
 use crate::media::transcode::{self, VideoMetadata};
 use crate::{
+    db::lookup,
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     state::AppState,
@@ -1616,21 +1617,7 @@ async fn proxy(
     // `record.status`, under the default scope, which leaves a discarded
     // status out.
     let status = match media.status_id {
-        Some(status_id) => {
-            sqlx::query_as!(
-                crate::db::models::Status,
-                "SELECT
-                 id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
-                 sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
-                 account_id, application_id, in_reply_to_account_id, poll_id, deleted_at,
-                 edited_at, trendable, ordered_media_attachment_ids, fetched_replies_at,
-                 quote_approval_policy
-                 FROM statuses WHERE id = $1",
-                status_id,
-            )
-            .fetch_optional(&state.db)
-            .await?
-        }
+        Some(status_id) => lookup::status_or_discarded(&state.db, status_id).await?,
         None => None,
     };
     // `on_hold?`: its status discarded or gone, or its account suspended.

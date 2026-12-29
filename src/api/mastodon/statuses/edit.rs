@@ -9,6 +9,7 @@
 //! Mastodon: app/serializers/rest/status_source_serializer.rb
 
 use super::*;
+use crate::db::lookup;
 
 // ── PUT /api/v1/statuses/:id ──────────────────────────────────────────────
 
@@ -501,19 +502,9 @@ pub async fn get_status_history(
     Path(id): Path<i64>,
     auth: Option<Extension<AuthenticatedUser>>,
 ) -> AppResult<Json<Vec<StatusEdit>>> {
-    let status = sqlx::query_as!(
-        DbStatus,
-        "SELECT
-         id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url, sensitive,
-         visibility, spoiler_text, reply, language, conversation_id, local, account_id,
-         application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at, trendable,
-         ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-         FROM statuses WHERE id = $1 AND deleted_at IS NULL",
-        id,
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(AppError::NotFound)?;
+    let status = lookup::status(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
 
     let viewer_id = auth.as_ref().map(|Extension(a)| a.account_id);
     match viewer_id {
@@ -535,25 +526,7 @@ pub(crate) async fn status_edits(
     viewer_id: Option<i64>,
 ) -> AppResult<Vec<StatusEdit>> {
     let id = status.id;
-    let author = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = $1",
-        status.account_id,
-    )
-    .fetch_one(&state.db)
-    .await?;
+    let author = lookup::existing_account(&state.db, status.account_id).await?;
 
     // Named columns: `media_descriptions` holds NULL for an attachment that
     // had no description, which a `SELECT *` would read as `Vec<String>`
@@ -654,25 +627,7 @@ pub(crate) async fn status_edits(
         .collect::<std::collections::HashSet<_>>()
         .into_iter()
         .collect();
-    let editors = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = ANY($1)",
-        &account_ids,
-    )
-    .fetch_all(&state.db)
-    .await?;
+    let editors = lookup::accounts(&state.db, &account_ids).await?;
     let editor_emojis = batch_account_emojis(state, &editors).await;
     let editor_roles = batch_account_roles(state, &editors).await;
     let mut api_editors = std::collections::HashMap::new();

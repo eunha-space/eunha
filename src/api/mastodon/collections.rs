@@ -32,7 +32,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::{
-    db::models::Account,
+    db::{lookup, models::Account},
     error::{AppError, AppResult},
     middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,
@@ -419,25 +419,7 @@ pub async fn show_collection(
         }
     }
 
-    let db_accounts = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = ANY($1::bigint[])",
-        &account_ids,
-    )
-    .fetch_all(&state.db)
-    .await?;
+    let db_accounts = lookup::accounts(&state.db, &account_ids).await?;
     // Preserve order: owner first, then items in order.
     let by_id: std::collections::HashMap<i64, Account> =
         db_accounts.into_iter().map(|a| (a.id, a)).collect();
@@ -1083,26 +1065,7 @@ pub(crate) async fn revoke_item(state: &AppState, item_id: i64) -> AppResult<()>
     let Some(account_id) = item.account_id else {
         return Ok(());
     };
-    let Some(signer) = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = $1 AND domain IS NULL",
-        account_id,
-    )
-    .fetch_optional(&state.db)
-    .await?
-    else {
+    let Some(signer) = lookup::local_account(&state.db, account_id).await? else {
         return Ok(());
     };
     if item.local {
@@ -1214,26 +1177,7 @@ pub(crate) async fn delete_item(state: &AppState, item_id: i64, revoke: bool) ->
     if !item.local || owner_signing_username(state, item.owner_id).await.is_none() {
         return Ok(());
     }
-    let Some(owner) = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = $1",
-        item.owner_id
-    )
-    .fetch_optional(&state.db)
-    .await?
-    else {
+    let Some(owner) = lookup::account(&state.db, item.owner_id).await? else {
         return Ok(());
     };
     let domain = &state.instance.web_domain();
@@ -1271,26 +1215,7 @@ pub(crate) async fn distribute_collection_raw(
     if owner_signing_username(state, owner_id).await.is_none() {
         return Ok(());
     }
-    let Some(owner) = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = $1 AND domain IS NULL",
-        owner_id
-    )
-    .fetch_optional(&state.db)
-    .await?
-    else {
+    let Some(owner) = lookup::local_account(&state.db, owner_id).await? else {
         return Ok(());
     };
     let actor = crate::federation::tag::account_uri_of(state.instance.web_domain(), &owner);

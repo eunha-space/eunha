@@ -38,7 +38,10 @@ use super::{
     },
 };
 use crate::{
-    db::models::{Account, Notification as DbNotification},
+    db::{
+        lookup,
+        models::{Account, Notification as DbNotification},
+    },
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     state::AppState,
@@ -73,30 +76,12 @@ async fn fetch_reports_map(
         .into_iter()
         .collect();
     let target_accounts: std::collections::HashMap<i64, Account> = if !target_ids.is_empty() {
-        sqlx::query_as!(
-            Account,
-            "SELECT
-             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
-             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-             header_file_name, header_content_type, header_file_size, header_updated_at,
-             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
-             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
-             also_known_as, silenced_at, suspended_at, hide_collections,
-             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
-             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
-             attribution_domains, following_url, id_scheme, feature_approval_policy,
-             avatar_description, header_description, show_media, show_media_replies,
-             show_featured, collections_url, requested_deletion_at
-             FROM accounts WHERE id = ANY($1::bigint[])",
-            &target_ids
-        )
-        .fetch_all(&state.db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|a| (a.id, a))
-        .collect()
+        lookup::accounts(&state.db, &target_ids)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|a| (a.id, a))
+            .collect()
     } else {
         std::collections::HashMap::new()
     };
@@ -434,25 +419,7 @@ pub async fn get_notifications(
         .collect::<std::collections::HashSet<_>>()
         .into_iter()
         .collect();
-    let from_accounts_vec: Vec<Account> = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = ANY($1::bigint[])",
-        &from_account_ids,
-    )
-    .fetch_all(&state.db)
-    .await?;
+    let from_accounts_vec: Vec<Account> = lookup::accounts(&state.db, &from_account_ids).await?;
     let from_account_map: std::collections::HashMap<i64, Account> =
         from_accounts_vec.into_iter().map(|a| (a.id, a)).collect();
     let (from_account_emojis_map, from_account_roles_map) = {
@@ -1104,18 +1071,8 @@ async fn notification_statuses(
         .collect();
     let status_api_map: std::collections::HashMap<i64, super::types::Status> =
         if !notif_status_ids.is_empty() {
-            let statuses: Vec<crate::db::models::Status> = sqlx::query_as!(
-                crate::db::models::Status,
-                "SELECT
-             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
-             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
-             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
-             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-             FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
-                &notif_status_ids,
-            )
-            .fetch_all(&state.db)
-            .await?;
+            let statuses: Vec<crate::db::models::Status> =
+                lookup::statuses(&state.db, &notif_status_ids).await?;
 
             rendered_by_id(state, statuses, viewer).await?
         } else {
@@ -1167,25 +1124,7 @@ async fn render_groups(
     );
     account_ids.sort_unstable();
     account_ids.dedup();
-    let db_accounts: Vec<Account> = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = ANY($1::bigint[])",
-        &account_ids,
-    )
-    .fetch_all(&state.db)
-    .await?;
+    let db_accounts: Vec<Account> = lookup::accounts(&state.db, &account_ids).await?;
     let api_accounts: std::collections::HashMap<i64, super::types::Account> =
         batch_accounts_to_api(state, &db_accounts)
             .await
@@ -1562,25 +1501,7 @@ pub async fn get_notification_group_accounts(
     let mut ids: Vec<i64> = rows.iter().map(|(_, from)| *from).collect();
     ids.sort_unstable();
     ids.dedup();
-    let accounts: Vec<Account> = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = ANY($1::bigint[])",
-        &ids,
-    )
-    .fetch_all(&state.db)
-    .await?;
+    let accounts: Vec<Account> = lookup::accounts(&state.db, &ids).await?;
     let rendered: std::collections::HashMap<String, super::types::Account> =
         batch_accounts_to_api(&state, &accounts)
             .await
@@ -1981,27 +1902,9 @@ pub async fn get_notification_requests(
     // Batch-fetch account emojis/roles for notification request senders
     let req_account_ids: Vec<i64> = rows.iter().map(|r| r.from_account_id).collect();
     let req_db_accounts: Vec<Account> = if !req_account_ids.is_empty() {
-        sqlx::query_as!(
-            Account,
-            "SELECT
-             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
-             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-             header_file_name, header_content_type, header_file_size, header_updated_at,
-             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
-             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
-             also_known_as, silenced_at, suspended_at, hide_collections,
-             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
-             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
-             attribution_domains, following_url, id_scheme, feature_approval_policy,
-             avatar_description, header_description, show_media, show_media_replies,
-             show_featured, collections_url, requested_deletion_at
-             FROM accounts WHERE id = ANY($1::bigint[])",
-            &req_account_ids
-        )
-        .fetch_all(&state.db)
-        .await
-        .unwrap_or_default()
+        lookup::accounts(&state.db, &req_account_ids)
+            .await
+            .unwrap_or_default()
     } else {
         vec![]
     };
@@ -2363,25 +2266,7 @@ pub async fn get_notification_request(
     .await?
     .ok_or(AppError::NotFound)?;
 
-    let acc = sqlx::query_as!(
-        crate::db::models::Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = $1",
-        r.from_account_id,
-    )
-    .fetch_one(&state.db)
-    .await?;
+    let acc = lookup::existing_account(&state.db, r.from_account_id).await?;
 
     let last_status = fetch_last_status(&state, r.last_status_id, auth.account_id).await;
     let mut api_account = super::convert::account_from_db(&state.urls, &acc);
@@ -2477,40 +2362,11 @@ async fn build_notification(
     n: &DbNotification,
     supported_types: Option<&[String]>,
 ) -> AppResult<Notification> {
-    let from_account = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = $1",
-        n.from_account_id
-    )
-    .fetch_one(&state.db)
-    .await?;
+    let from_account = lookup::existing_account(&state.db, n.from_account_id).await?;
 
     let resolved_status_id = batch_notification_status_ids(state, &[n.id]).await;
     let status = if let Some(status_id) = resolved_status_id.get(&n.id).copied() {
-        let s = sqlx::query_as!(
-            crate::db::models::Status,
-            "SELECT
-             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
-             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
-             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
-             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-             FROM statuses WHERE id = $1 AND deleted_at IS NULL",
-            status_id
-        )
-        .fetch_optional(&state.db)
-        .await?;
+        let s = lookup::status(&state.db, status_id).await?;
 
         if let Some(s) = s {
             // For the recipient: the `current_user` of

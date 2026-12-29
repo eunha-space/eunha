@@ -10,7 +10,7 @@ use axum::{
 };
 
 use super::{timelines::build_status_list_with_filters, types::PaginationParams};
-use crate::{error::AppResult, middleware::AuthenticatedUser, state::AppState};
+use crate::{db::lookup, error::AppResult, middleware::AuthenticatedUser, state::AppState};
 
 // ── GET /api/v1/favourites ────────────────────────────────────────────────
 
@@ -83,22 +83,11 @@ pub async fn get_favourites(
         if status_id_order.is_empty() {
             std::collections::HashMap::new()
         } else {
-            sqlx::query_as!(
-                crate::db::models::Status,
-                "SELECT
-                 id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
-                 sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
-                 account_id, application_id, in_reply_to_account_id, poll_id, deleted_at,
-                 edited_at, trendable, ordered_media_attachment_ids, fetched_replies_at,
-                 quote_approval_policy
-                 FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
-                &status_id_order,
-            )
-            .fetch_all(&state.db)
-            .await?
-            .into_iter()
-            .map(|s| (s.id, s))
-            .collect()
+            lookup::statuses(&state.db, &status_id_order)
+                .await?
+                .into_iter()
+                .map(|s| (s.id, s))
+                .collect()
         }
     };
 

@@ -6,7 +6,7 @@
 //! Mastodon: app/models/admin/moderation_action.rb
 //! Mastodon: app/models/admin/base_action.rb
 
-use crate::db::models::{Account, Status};
+use crate::db::{lookup, models::Status};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
@@ -86,25 +86,7 @@ pub async fn save(
     .fetch_optional(&state.db)
     .await?
     .ok_or(AppError::NotFound)?;
-    let target = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = $1",
-        report.target_account_id
-    )
-    .fetch_one(&state.db)
-    .await?;
+    let target = lookup::existing_account(&state.db, report.target_account_id).await?;
     let acct = target.acct();
     // `Status.with_discarded.where(id: status_ids)` and `report.collections`.
     let statuses = sqlx::query_as!(
@@ -427,22 +409,7 @@ pub async fn save(
         crate::remove_status::call(state, status.id, options).await?;
     }
     for status in &to_update {
-        let Some(updated) = sqlx::query_as!(
-            Status,
-            "SELECT
-                                     id, uri, text, created_at, updated_at, in_reply_to_id,
-                                     reblog_of_id, url, sensitive, visibility, spoiler_text,
-                                     reply, language, conversation_id, local, account_id,
-                                     application_id, in_reply_to_account_id, poll_id,
-                                     deleted_at, edited_at, trendable,
-                                     ordered_media_attachment_ids, fetched_replies_at,
-                                     quote_approval_policy
-                                     FROM statuses WHERE id = $1",
-            status.id
-        )
-        .fetch_optional(&state.db)
-        .await?
-        else {
+        let Some(updated) = lookup::status_or_discarded(&state.db, status.id).await? else {
             continue;
         };
         if let Err(error) = crate::api::mastodon::statuses::federate_status_update(

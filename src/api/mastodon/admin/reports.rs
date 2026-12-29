@@ -17,7 +17,10 @@ use serde::{Deserialize, Serialize};
 use super::super::extractors::{FlexBool, FlexId, FlexIds, Params};
 use super::accounts::{build_admin_account, AdminAccount};
 use crate::{
-    db::models::{self, report_category},
+    db::{
+        lookup,
+        models::{self, report_category},
+    },
     error::{AppError, AppResult},
     middleware::AuthenticatedUser,
     moderation::{
@@ -69,35 +72,7 @@ async fn admin_account(state: &AppState, id: Option<i64>) -> AppResult<Option<Ad
     let Some(id) = id else {
         return Ok(None);
     };
-    match sqlx::query_as!(
-        models::Account,
-        "SELECT
-                                            id, username, domain, public_key, created_at,
-                                            updated_at, note, display_name, uri, url,
-                                            avatar_file_name, avatar_content_type,
-                                            avatar_file_size, avatar_updated_at,
-                                            header_file_name, header_content_type,
-                                            header_file_size, header_updated_at,
-                                            avatar_remote_url, locked, header_remote_url,
-                                            last_webfingered_at, inbox_url, outbox_url,
-                                            shared_inbox_url, followers_url, protocol, memorial,
-                                            moved_to_account_id, featured_collection_url,
-                                            fields, actor_type, discoverable, also_known_as,
-                                            silenced_at, suspended_at, hide_collections,
-                                            avatar_storage_schema_version,
-                                            header_storage_schema_version, suspension_origin,
-                                            sensitized_at, trendable, reviewed_at,
-                                            requested_review_at, indexable, attribution_domains,
-                                            following_url, id_scheme, feature_approval_policy,
-                                            avatar_description, header_description, show_media,
-                                            show_media_replies, show_featured, collections_url,
-                                            requested_deletion_at
-                                            FROM accounts WHERE id = $1",
-        id
-    )
-    .fetch_optional(&state.db)
-    .await?
-    {
+    match lookup::account(&state.db, id).await? {
         Some(account) => Ok(Some(build_admin_account(state, &account).await?)),
         None => Ok(None),
     }
@@ -127,27 +102,7 @@ pub(crate) async fn report_statuses(
     .await?;
     let mut out = Vec::with_capacity(statuses.len());
     for s in statuses {
-        let Some(author) = sqlx::query_as!(
-            models::Account,
-            "SELECT
-             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
-             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-             header_file_name, header_content_type, header_file_size, header_updated_at,
-             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
-             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
-             also_known_as, silenced_at, suspended_at, hide_collections,
-             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
-             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
-             attribution_domains, following_url, id_scheme, feature_approval_policy,
-             avatar_description, header_description, show_media, show_media_replies,
-             show_featured, collections_url, requested_deletion_at
-             FROM accounts WHERE id = $1",
-            s.account_id
-        )
-        .fetch_optional(&state.db)
-        .await?
-        else {
+        let Some(author) = lookup::account(&state.db, s.account_id).await? else {
             continue;
         };
         let media = fetch_status_media(state, s.id).await?;
@@ -527,26 +482,7 @@ pub async fn report_moderation_action(
             .await?;
         }
         "silence" | "suspend" => {
-            let target = sqlx::query_as!(
-                models::Account,
-                "SELECT
-                 id, username, domain, public_key, created_at, updated_at, note, display_name,
-                 uri, url, avatar_file_name, avatar_content_type, avatar_file_size,
-                 avatar_updated_at, header_file_name, header_content_type, header_file_size,
-                 header_updated_at, avatar_remote_url, locked, header_remote_url,
-                 last_webfingered_at, inbox_url, outbox_url, shared_inbox_url, followers_url,
-                 protocol, memorial, moved_to_account_id, featured_collection_url, fields,
-                 actor_type, discoverable, also_known_as, silenced_at, suspended_at,
-                 hide_collections, avatar_storage_schema_version, header_storage_schema_version,
-                 suspension_origin, sensitized_at, trendable, reviewed_at, requested_review_at,
-                 indexable, attribution_domains, following_url, id_scheme,
-                 feature_approval_policy, avatar_description, header_description, show_media,
-                 show_media_replies, show_featured, collections_url, requested_deletion_at
-                 FROM accounts WHERE id = $1",
-                report.target_account_id
-            )
-            .fetch_one(&state.db)
-            .await?;
+            let target = lookup::existing_account(&state.db, report.target_account_id).await?;
             crate::moderation::account_action::save(
                 &state,
                 auth.account_id,
