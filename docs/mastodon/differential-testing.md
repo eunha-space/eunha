@@ -76,6 +76,10 @@ A limit Eunha sets apart from Mastodon's on purpose is listed in
 side is still reported. There is one: a profile's ten fields to Mastodon's four
 (`more-profile-fields`).
 
+A field Eunha sends and Mastodon does not is reported too, unless it is listed
+in `DELIBERATE_FIELDS` with its divergence. Those are the name, picture and
+emojis of who a post mentions (`mentions-carry-profiles`).
+
 Everything else stays shape-only on purpose. `followers_count`, ids and
 timestamps depend on each instance's data, and comparing them would bury real
 findings under differences that mean nothing.

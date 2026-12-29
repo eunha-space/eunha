@@ -124,6 +124,22 @@ DELIBERATE_VALUES = {
 }
 
 
+# The fields Eunha means to send where Mastodon has none, by the end of the path
+# each sits at, and with its entry in divergences.toml. Only as an extra of
+# Eunha's: one that Mastodon came to send is compared like any other.
+DELIBERATE_FIELDS = (
+    # `mentions-carry-profiles`
+    "mentions[].avatar_static",
+    "mentions[].display_name",
+    "mentions[].emojis",
+)
+
+
+def deliberate_field(path):
+    """Whether Eunha alone sending the field at `path` is recorded."""
+    return any(path == f or path.endswith("." + f) for f in DELIBERATE_FIELDS)
+
+
 # Field names whose values two servers cannot agree on, however identical the
 # request: identifiers, the hostnames they are built from, and times. Matched on
 # the last segment of the path, so `poll.id` and `account.id` are both covered.
@@ -237,7 +253,8 @@ def compare(path, left, right, findings, where=""):
         for key in sorted(set(left) | set(right)):
             at = f"{where}.{key}" if where else key
             if key not in right:
-                findings.append(f"{path}: eunha sends `{at}`, Mastodon does not")
+                if not deliberate_field(at):
+                    findings.append(f"{path}: eunha sends `{at}`, Mastodon does not")
             elif key not in left:
                 findings.append(f"{path}: Mastodon sends `{at}`, eunha does not")
             else:
