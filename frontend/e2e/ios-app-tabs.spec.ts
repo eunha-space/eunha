@@ -227,9 +227,11 @@ test('Explore asked for again is into its search box, from anywhere down the pag
   await page.keyboard.type('cats')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL('/search?q=cats')
+  // The address changes before the page is drawn. Until this one is, the box
+  // looked for below would be the one typed in, soon to go.
+  await expect(page.getByPlaceholder('Search posts, people, and hashtags')).toBeVisible()
   await open(page, '/explore')
   await expect(page).toHaveURL('/explore/posts')
-  // The address changes before the page is drawn.
   await expect(page.getByPlaceholder('Search or paste link…').and(box)).toBeVisible()
   await settled(page)
   await open(page, '/explore')
