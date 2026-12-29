@@ -43,6 +43,7 @@ mod notifications;
 mod oauth_server;
 mod polls;
 mod profile_images;
+mod protected_interactions;
 mod push;
 mod rate_limits;
 mod reports;

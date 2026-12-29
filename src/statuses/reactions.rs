@@ -495,6 +495,13 @@ async fn read(
                FROM eunha.favourite_reactions r
                JOIN favourites f ON f.id = r.favourite_id
                WHERE f.status_id = ANY($1::bigint[])
+                 -- `crate::statuses::protected_interactions`
+                 AND NOT EXISTS (
+                     SELECT 1 FROM eunha.protected_favourites p
+                     WHERE p.favourite_id = f.id AND f.account_id IS DISTINCT FROM $2
+                       AND NOT EXISTS (SELECT 1 FROM follows
+                                       WHERE account_id = $2 AND target_account_id = f.account_id)
+                 )
                UNION ALL
                -- Those a remote post's server lists, after those known here.
                SELECT l.status_id, l.account_id, l.id, true, l.name, l.custom_emoji_id

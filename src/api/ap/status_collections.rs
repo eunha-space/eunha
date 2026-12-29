@@ -352,7 +352,9 @@ pub async fn interactions(
             sqlx::query_scalar(
                 "SELECT COUNT(*) FROM favourites f
                  JOIN eunha.favourite_reactions r ON r.favourite_id = f.id
-                 WHERE f.status_id = $1",
+                 WHERE f.status_id = $1
+                   AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p
+                                   WHERE p.favourite_id = f.id)",
             )
             .bind(status_id)
             .fetch_one(&state.db)
@@ -405,7 +407,8 @@ fn last_of(rows: &[sqlx::postgres::PgRow]) -> Option<i64> {
 }
 
 /// A page of the `Like`s of a post, newest first, or only of those that are
-/// `reactions`. One from another server has no `id`, which was not kept.
+/// `reactions`. One from another server has no `id`, which was not kept. A
+/// protected account's are left out (`crate::statuses::protected_interactions`).
 async fn likes(
     state: &AppState,
     status_id: i64,
@@ -421,6 +424,7 @@ async fn likes(
          JOIN accounts a ON a.id = f.account_id
          LEFT JOIN eunha.favourite_reactions r ON r.favourite_id = f.id
          WHERE f.status_id = $1 AND (NOT $2 OR r.name IS NOT NULL)
+           AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p WHERE p.favourite_id = f.id)
            AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
            AND ($3::bigint IS NULL OR f.id < $3)
          ORDER BY f.id DESC LIMIT $4",

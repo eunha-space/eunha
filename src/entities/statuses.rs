@@ -936,14 +936,17 @@ async fn fetch_status_emojis(
 /// Batch-fetch `status_stats` for the given status ids.
 /// Returns a map of `status_id` → `(replies_count, reblogs_count, favourites_count, quotes_count)`.
 /// Statuses with no stats row are absent from the map (callers default to 0).
+/// The boosts and favourites a protected account made are counted for the
+/// viewers who may see them ([`crate::statuses::protected_interactions`]).
 pub async fn batch_status_stats(
     state: &AppState,
     status_ids: &[i64],
+    viewer: Option<i64>,
 ) -> std::collections::HashMap<i64, (i64, i64, i64, i64)> {
     if status_ids.is_empty() {
         return std::collections::HashMap::new();
     }
-    sqlx::query!(
+    let mut stats: std::collections::HashMap<i64, (i64, i64, i64, i64)> = sqlx::query!(
         // `REST::StatusSerializer#reblogs_count` and `#favourites_count`: the
         // count a remote status's server reports, when it reported one
         // (`Status#untrusted_*_count`, never for a local status), else ours.
@@ -976,7 +979,23 @@ pub async fn batch_status_stats(
             ),
         )
     })
-    .collect()
+    .collect();
+    if let Some(viewer) = viewer {
+        match crate::statuses::protected_interactions::seen_by(&state.db, status_ids, viewer).await
+        {
+            Ok(seen) => {
+                for (status_id, (reblogs, favourites)) in seen {
+                    let counts = stats.entry(status_id).or_default();
+                    counts.1 += reblogs;
+                    counts.2 += favourites;
+                }
+            }
+            Err(error) => {
+                tracing::warn!(%error, "could not count protected accounts' likes and boosts");
+            }
+        }
+    }
+    stats
 }
 
 /// Populate the follower/following/statuses counts on every embedded account and
@@ -1027,7 +1046,7 @@ pub(crate) async fn hydrate_without_quotes(
         return;
     }
     let (account_stats, noindex) = batch_account_extras(state, &account_ids).await;
-    let status_stats = batch_status_stats(state, &status_ids).await;
+    let status_stats = batch_status_stats(state, &status_ids, viewer).await;
     let tagged_collections =
         crate::entities::collections::tagged_collections(state, &status_ids, viewer)
             .await

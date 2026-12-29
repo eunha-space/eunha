@@ -541,10 +541,12 @@ async fn store_boost(state: &AppState, activity: &Value, announce: Announce<'_>)
         r#"INSERT INTO status_stats (status_id, reblogs_count, created_at, updated_at)
            VALUES ($1, 1, now(), now())
            ON CONFLICT (status_id) DO UPDATE
-             SET reblogs_count = (SELECT COUNT(*) FROM statuses
-                                  WHERE reblog_of_id = $1 AND deleted_at IS NULL),
-                 untrusted_reblogs_count = CASE WHEN status_stats.untrusted_reblogs_count IS NULL THEN NULL ELSE LEAST(GREATEST(status_stats.untrusted_reblogs_count + (SELECT COUNT(*) FROM statuses
-                                  WHERE reblog_of_id = $1 AND deleted_at IS NULL) - status_stats.reblogs_count, 0), 100000000) END,
+             SET reblogs_count = (SELECT COUNT(*) FROM statuses s
+                                  WHERE s.reblog_of_id = $1 AND s.deleted_at IS NULL
+                                    AND NOT EXISTS (SELECT 1 FROM eunha.protected_reblogs p WHERE p.reblog_id = s.id)),
+                 untrusted_reblogs_count = CASE WHEN status_stats.untrusted_reblogs_count IS NULL THEN NULL ELSE LEAST(GREATEST(status_stats.untrusted_reblogs_count + (SELECT COUNT(*) FROM statuses s
+                                  WHERE s.reblog_of_id = $1 AND s.deleted_at IS NULL
+                                    AND NOT EXISTS (SELECT 1 FROM eunha.protected_reblogs p WHERE p.reblog_id = s.id)) - status_stats.reblogs_count, 0), 100000000) END,
                  updated_at = now()"#,
         original_id,
     )
@@ -670,10 +672,10 @@ pub(crate) async fn handle_like(
 
     sqlx::query!(
         r#"INSERT INTO status_stats (status_id, favourites_count, created_at, updated_at)
-           VALUES ($1, (SELECT COUNT(*) FROM favourites WHERE status_id = $1), now(), now())
+           VALUES ($1, (SELECT COUNT(*) FROM favourites f WHERE f.status_id = $1 AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p WHERE p.favourite_id = f.id)), now(), now())
            ON CONFLICT (status_id) DO UPDATE
-             SET favourites_count = (SELECT COUNT(*) FROM favourites WHERE status_id = $1),
-                 untrusted_favourites_count = CASE WHEN status_stats.untrusted_favourites_count IS NULL THEN NULL ELSE LEAST(GREATEST(status_stats.untrusted_favourites_count + (SELECT COUNT(*) FROM favourites WHERE status_id = $1) - status_stats.favourites_count, 0), 100000000) END,
+             SET favourites_count = (SELECT COUNT(*) FROM favourites f WHERE f.status_id = $1 AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p WHERE p.favourite_id = f.id)),
+                 untrusted_favourites_count = CASE WHEN status_stats.untrusted_favourites_count IS NULL THEN NULL ELSE LEAST(GREATEST(status_stats.untrusted_favourites_count + (SELECT COUNT(*) FROM favourites f WHERE f.status_id = $1 AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p WHERE p.favourite_id = f.id)) - status_stats.favourites_count, 0), 100000000) END,
                  updated_at = now()"#,
         status_id
     )

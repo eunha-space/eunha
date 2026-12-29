@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE status_stats ss\n           SET favourites_count = GREATEST(0, ss.favourites_count - c.n),\n               untrusted_favourites_count = GREATEST(0, ss.untrusted_favourites_count - c.n),\n               updated_at = now()\n           FROM (SELECT status_id, count(*) AS n FROM favourites\n                 WHERE account_id = $1\n                   AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p\n                                   WHERE p.favourite_id = favourites.id)\n                 GROUP BY status_id) c\n           WHERE ss.status_id = c.status_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9392188ed9e952c7a61e997da35caea49d27bfb6de15212f08f3e3e7ddf93d16"
+}

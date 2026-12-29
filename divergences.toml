@@ -4472,6 +4472,32 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "protected-interactions-hidden"
+kind = "behaviour"
+summary = "Only its followers see what a protected account likes, reacts to and boosts"
+mastodon = """
+A favourite is shown to whoever sees the post, and a boost for followers still \
+notifies the post's author. Both count for everyone and are sent to the \
+author's server."""
+eunha = """
+While an account is protected, its favourites, reactions and boosts of others' \
+posts are recorded in `eunha.protected_favourites` and \
+`eunha.protected_reblogs`. An author who does not follow it is not notified, \
+and their server is sent no `Like`, `Announce` or `Undo`, even for the \
+account's followers there. They are left out of `status_stats`, \
+`favourited_by`, the post's reactions, its ActivityPub collections and \
+trends; the counts and lists of the account itself and its followers include \
+them. Direct messages are not affected. They stay so after protection is \
+turned off, and earlier ones stay as they were."""
+why = """
+On X a protected account's likes and reposts are for its followers. Nothing is \
+asked of other servers that they could ignore: a server that must not show \
+its member something is not sent it."""
+evidence = "tests/integration/c2s/protected_interactions.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "words-from-x"
 kind = "behaviour"
 summary = "Boosts are reposts and favourites are likes, in what people read"

@@ -78,6 +78,10 @@ A member can react only with a Unicode emoji or one of this instance's
 enabled custom emoji; another server's custom emoji are shown and counted but
 cannot be chosen, as on Misskey.
 
+What a [protected account](./accounts.md#protected-accounts) likes or reacts
+to is shown only to its followers, and sent to the author's server only if the
+author is one.
+
 [FEP-c0e0]: https://w3id.org/fep/c0e0
 
 

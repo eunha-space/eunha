@@ -37,6 +37,7 @@ use crate::{
         models::{vis, Account, Status},
     },
     state::AppState,
+    statuses::protected_interactions::{self, Audience},
 };
 
 /// `UserCleanupScheduler::DISCARDED_STATUSES_MAX_AGE_DAYS`.
@@ -506,6 +507,11 @@ async fn try_remove_from_remote_reach(
         return Ok(());
     };
 
+    // An author who was not told of a protected account's boost is not told
+    // that it is gone.
+    let audience = protected_interactions::of_reblog(&state.db, id).await?;
+    let untold = reblog_of_account_id.filter(|_| !audience.tells_author());
+
     // `reblogs_account_ids` with `unsafe`: the boosts discarded with it count.
     let reblogger_ids: Vec<i64> = sqlx::query_scalar!(
         r#"SELECT account_id FROM statuses
@@ -524,11 +530,18 @@ async fn try_remove_from_remote_reach(
         true,
         is_public,
         followers_allowed,
-        reblog_of_account_id,
+        reblog_of_account_id.filter(|_| untold.is_none()),
         &reblogger_ids,
     )
     .await
     .unwrap_or_default();
+    let inboxes = match untold {
+        Some(author_id) => {
+            protected_interactions::without_server_of(&state.db, author_id, account.id, inboxes)
+                .await?
+        }
+        None => inboxes,
+    };
     if inboxes.is_empty() {
         return Ok(());
     }
@@ -687,6 +700,12 @@ async fn destroy(state: &AppState, status: &Status, account: &Account) -> Result
         .execute(&mut *tx)
         .await?;
 
+    // A protected account's boost was in no count to be taken out of.
+    let counted_reblog_of_id = match protected_interactions::of_reblog(&mut *tx, id).await? {
+        Audience::Open => status.reblog_of_id,
+        Audience::Followers { .. } => None,
+    };
+
     let deleted = sqlx::query!("DELETE FROM statuses WHERE id = $1", id)
         .execute(&mut *tx)
         .await?
@@ -707,7 +726,7 @@ async fn destroy(state: &AppState, status: &Status, account: &Account) -> Result
         &state.db,
         status.account_id,
         status.visibility,
-        status.reblog_of_id,
+        counted_reblog_of_id,
         status.in_reply_to_id,
     )
     .await

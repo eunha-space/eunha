@@ -50,7 +50,7 @@ function SavedFeed({ likes }: { likes: boolean }) {
     <>
       {likes && (
         <p className="text-muted-foreground px-4 py-2 text-xs">
-          {t({ id: 'eunha.likes.who_sees', defaultMessage: 'Only you can see this list, but anyone who can see a post can see that you liked it.' })}
+          {t({ id: 'eunha.likes.who_sees', defaultMessage: 'Only you can see this list, but anyone who can see a post can see that you liked it. What you like while your posts are protected is seen only by your followers.' })}
         </p>
       )}
       {feed.error && <FeedError onRetry={feed.reload}>{feed.error}</FeedError>}

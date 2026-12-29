@@ -4,8 +4,14 @@
 //! Mastodon: app/services/unfavourite_service.rb
 
 use crate::{
-    accounts::find::fetch_account, error::AppResult, push, state::AppState,
-    statuses::visibility::fetch_status_with_account,
+    accounts::find::fetch_account,
+    error::AppResult,
+    push,
+    state::AppState,
+    statuses::{
+        protected_interactions::{self, Audience},
+        visibility::fetch_status_with_account,
+    },
 };
 
 /// The id of a favourite's `Like`, `ActivityPub::LikeSerializer#id`: the
@@ -25,18 +31,33 @@ pub async fn favourite(
     reaction: Option<&crate::statuses::reactions::Reaction>,
 ) -> AppResult<()> {
     let state = state.clone();
+    let (status, account) = fetch_status_with_account(&state, id).await?;
+    let audience = protected_interactions::audience(&state.db, account_id, &status).await?;
+    let mut tx = state.db.begin().await?;
     let favourite_id = sqlx::query_scalar!(
         "INSERT INTO favourites (account_id, status_id, created_at, updated_at) VALUES ($1,$2, now(), now()) ON CONFLICT DO NOTHING RETURNING id",
         account_id, id
     )
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *tx)
     .await?;
+    if let Some(favourite_id) = favourite_id {
+        protected_interactions::record_favourite(&mut tx, favourite_id, audience).await?;
+    }
+    tx.commit().await?;
     let favourited = favourite_id.is_some();
+    // One made before keeps the audience it was made with.
+    let audience = if favourited {
+        audience
+    } else {
+        protected_interactions::of_favourite(&state.db, account_id, id).await?
+    };
     if let (Some(favourite_id), Some(reaction)) = (favourite_id, reaction) {
         crate::statuses::reactions::attach(&state, favourite_id, reaction, None, false).await?;
     }
     if favourited {
-        crate::fasp::events::favourite_created(&state, id).await;
+        if audience == Audience::Open {
+            crate::fasp::events::favourite_created(&state, id).await;
+        }
         // `FavouriteService#increment_statistics`, for a new favourite.
         crate::monitoring::activity_tracker::increment(
             &state,
@@ -49,10 +70,10 @@ pub async fn favourite(
 
     sqlx::query!(
         r#"INSERT INTO status_stats (status_id, favourites_count, created_at, updated_at)
-           VALUES ($1, 1, now(), now())
+           VALUES ($1, (SELECT COUNT(*) FROM favourites f WHERE f.status_id = $1 AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p WHERE p.favourite_id = f.id)), now(), now())
            ON CONFLICT (status_id) DO UPDATE
-             SET favourites_count = (SELECT COUNT(*) FROM favourites WHERE status_id = $1),
-                 untrusted_favourites_count = CASE WHEN status_stats.untrusted_favourites_count IS NULL THEN NULL ELSE LEAST(GREATEST(status_stats.untrusted_favourites_count + (SELECT COUNT(*) FROM favourites WHERE status_id = $1) - status_stats.favourites_count, 0), 100000000) END,
+             SET favourites_count = (SELECT COUNT(*) FROM favourites f WHERE f.status_id = $1 AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p WHERE p.favourite_id = f.id)),
+                 untrusted_favourites_count = CASE WHEN status_stats.untrusted_favourites_count IS NULL THEN NULL ELSE LEAST(GREATEST(status_stats.untrusted_favourites_count + (SELECT COUNT(*) FROM favourites f WHERE f.status_id = $1 AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p WHERE p.favourite_id = f.id)) - status_stats.favourites_count, 0), 100000000) END,
                  updated_at = now()"#,
         id
     )
@@ -60,26 +81,28 @@ pub async fn favourite(
     .await?;
     // `FavouriteService`: `Trends.statuses.register`, for a new favourite.
     if favourited {
-        crate::trends::register_status(&state, id).await;
+        if audience == Audience::Open {
+            crate::trends::register_status(&state, id).await;
+        }
         crate::streaming::fan_out::message_reacted(&state, id).await;
     }
 
-    let (status, account) = fetch_status_with_account(&state, id).await?;
-
     // Notify status author
     let from_account = fetch_account(&state, account_id).await?;
-    push::create_and_push(&state, status.account_id, account_id, "favourite", Some(id)).await;
+    if audience.tells_author() {
+        push::create_and_push(&state, status.account_id, account_id, "favourite", Some(id)).await;
+    }
 
     // `FavouriteService#create_notification`: a new favourite of a remote
     // account's post is a `Like` to that account's own inbox, if it speaks
     // ActivityPub (`status.account.activitypub?`). One of a direct message
     // goes to everyone it is between (`crate::statuses::reactions::inboxes`).
     let inboxes = match favourite_id {
-        Some(_) => {
+        Some(_) if audience.tells_author() => {
             crate::statuses::reactions::inboxes(&state, &status, &account, account_id, false)
                 .await?
         }
-        None => Vec::new(),
+        _ => Vec::new(),
     };
     if let Some(favourite_id) = favourite_id.filter(|_| !inboxes.is_empty()) {
         if crate::federation::keypair::has_signing_key(&state, from_account.id)
@@ -125,6 +148,7 @@ pub async fn unfavourite(state: &AppState, account_id: i64, id: i64) -> AppResul
     let state = state.clone();
     let (s, account) = fetch_status_with_account(&state, id).await?;
 
+    let audience = protected_interactions::of_favourite(&state.db, account_id, id).await?;
     let unfavourited = sqlx::query_scalar!(
         "DELETE FROM favourites WHERE account_id = $1 AND status_id = $2 RETURNING id",
         account_id,
@@ -147,8 +171,8 @@ pub async fn unfavourite(state: &AppState, account_id: i64, id: i64) -> AppResul
     crate::search::elasticsearch::indexing::status_interaction(&state, id).await;
 
     sqlx::query!(
-        r#"UPDATE status_stats SET favourites_count = (SELECT COUNT(*) FROM favourites WHERE status_id = $1),
-               untrusted_favourites_count = CASE WHEN untrusted_favourites_count IS NULL THEN NULL ELSE LEAST(GREATEST(untrusted_favourites_count + (SELECT COUNT(*) FROM favourites WHERE status_id = $1) - favourites_count, 0), 100000000) END,
+        r#"UPDATE status_stats SET favourites_count = (SELECT COUNT(*) FROM favourites f WHERE f.status_id = $1 AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p WHERE p.favourite_id = f.id)),
+               untrusted_favourites_count = CASE WHEN untrusted_favourites_count IS NULL THEN NULL ELSE LEAST(GREATEST(untrusted_favourites_count + (SELECT COUNT(*) FROM favourites f WHERE f.status_id = $1 AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p WHERE p.favourite_id = f.id)) - favourites_count, 0), 100000000) END,
                updated_at = now()
            WHERE status_id = $1"#,
         id
@@ -162,12 +186,12 @@ pub async fn unfavourite(state: &AppState, account_id: i64, id: i64) -> AppResul
     // `UnfavouriteService`: the favourite undone, of a remote account's
     // post, is an `Undo(Like)` to that account's own inbox, if it speaks
     // ActivityPub, or to everyone a direct message is between, as its `Like`
-    // was.
+    // was. An author who was not told of it is not told that it is gone.
     let inboxes = match unfavourited {
-        Some(_) => {
+        Some(_) if audience.tells_author() => {
             crate::statuses::reactions::inboxes(&state, &s, &account, account_id, true).await?
         }
-        None => Vec::new(),
+        _ => Vec::new(),
     };
     if let Some(favourite_id) = unfavourited.filter(|_| !inboxes.is_empty()) {
         if let Some(actor_row) = sqlx::query!(

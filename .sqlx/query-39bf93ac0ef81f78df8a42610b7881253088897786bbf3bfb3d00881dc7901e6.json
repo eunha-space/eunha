@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE status_stats ss\n           SET reblogs_count = GREATEST(0, ss.reblogs_count - c.n),\n               untrusted_reblogs_count = CASE\n                 WHEN ss.untrusted_reblogs_count IS NULL\n                   OR EXISTS (SELECT 1 FROM statuses WHERE id = ss.status_id AND (COALESCE(local, false) OR uri IS NULL))\n                 THEN ss.untrusted_reblogs_count\n                 ELSE GREATEST(0, ss.untrusted_reblogs_count - c.n) END,\n               updated_at = now()\n           FROM (SELECT reblog_of_id AS status_id, count(*) AS n FROM statuses\n                 WHERE id = ANY($1::bigint[]) AND reblog_of_id IS NOT NULL\n                   AND NOT EXISTS (SELECT 1 FROM eunha.protected_reblogs p\n                                   WHERE p.reblog_id = statuses.id)\n                 GROUP BY reblog_of_id) c\n           WHERE ss.status_id = c.status_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "39bf93ac0ef81f78df8a42610b7881253088897786bbf3bfb3d00881dc7901e6"
+}

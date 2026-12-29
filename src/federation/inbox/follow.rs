@@ -503,7 +503,7 @@ async fn unfavourite(state: &AppState, account_id: i64, status_id: i64) -> AppRe
     crate::statuses::remove::destroy_notification_of(&state.db, "Favourite", favourite_id).await?;
     crate::search::elasticsearch::indexing::status_interaction(state, status_id).await;
     sqlx::query!(
-        r#"UPDATE status_stats SET favourites_count = (SELECT COUNT(*) FROM favourites WHERE status_id = $1), untrusted_favourites_count = CASE WHEN untrusted_favourites_count IS NULL THEN NULL ELSE LEAST(GREATEST(untrusted_favourites_count + (SELECT COUNT(*) FROM favourites WHERE status_id = $1) - favourites_count, 0), 100000000) END, updated_at = now() WHERE status_id = $1"#,
+        r#"UPDATE status_stats SET favourites_count = (SELECT COUNT(*) FROM favourites f WHERE f.status_id = $1 AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p WHERE p.favourite_id = f.id)), untrusted_favourites_count = CASE WHEN untrusted_favourites_count IS NULL THEN NULL ELSE LEAST(GREATEST(untrusted_favourites_count + (SELECT COUNT(*) FROM favourites f WHERE f.status_id = $1 AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p WHERE p.favourite_id = f.id)) - favourites_count, 0), 100000000) END, updated_at = now() WHERE status_id = $1"#,
         status_id
     )
     .execute(&state.db)

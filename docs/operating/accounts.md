@@ -943,8 +943,15 @@ protected. It is `source[protected]` in `update_credentials`, kept as
     lists are hidden, as ActivityPub cannot say to whom they may be shown, and
     may still show the follows of their own members. A member who hid the lists
     from everyone before keeps them hidden from followers too.
- -  Their likes are not hidden: anyone who can see a post can see that they
-    liked it. The switch says so, and so does the Likes tab of Saved.
+ -  What they like, react to and repost while protected is seen by them and
+    their followers alone (`protected-interactions-hidden`). The post's author
+    is told nothing unless they follow the member: no notification, no name in
+    a list, and nothing in the counts, which include it only for those who may
+    see it. Neither is their server, which is sent no `Like`; as it would
+    notify them of a repost sent to anyone on it, the member's followers there
+    do not get the repost either. Likes and reposts made before stay visible,
+    and those made while protected stay hidden after. Reactions to a direct
+    message are still shown to everyone in it.
  -  A post already scheduled as public is published to followers.
  -  Posts made before stay as they were, as other servers may have copies, and
     current followers stay. The switch says both before it is turned on, and

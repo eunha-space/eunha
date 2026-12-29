@@ -718,7 +718,14 @@ pub(crate) async fn announce_note(
         vis::UNLISTED | vis::PRIVATE => vec![followers_url.clone()],
         _ => Vec::new(),
     };
-    let mut cc: Vec<Value> = vec![json!(original_author)];
+    // A protected account's boost does not name an author who is not told of it.
+    let tells_author = crate::statuses::protected_interactions::of_reblog(&state.db, status_id)
+        .await?
+        .tells_author();
+    let mut cc: Vec<Value> = Vec::new();
+    if tells_author {
+        cc.push(json!(original_author));
+    }
     match visibility {
         vis::PUBLIC => cc.push(json!(followers_url)),
         vis::UNLISTED => cc.push(json!(PUBLIC)),

@@ -12,6 +12,7 @@ pub mod mentioned_posts;
 pub mod mentions;
 pub mod polls;
 pub mod post;
+pub mod protected_interactions;
 pub mod quotes;
 pub mod reactions;
 pub mod remove;

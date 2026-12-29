@@ -31,6 +31,7 @@ use crate::{
     state::AppState,
     statuses::{
         favourites::{favourite, unfavourite},
+        protected_interactions::{self, Audience},
         visibility::{check_status_visible, fetch_status_with_account},
     },
 };
@@ -187,6 +188,8 @@ pub async fn reblog_status(
         return Ok(Json(api_boost));
     }
 
+    let audience =
+        protected_interactions::audience(&state.db, auth.account_id, &original).await?;
     let boost_id = crate::snowflake::next_id();
     // `Status#store_uri`: a local boost's `uri` is `uri_for` it, the id of
     // its `Announce`.
@@ -197,6 +200,7 @@ pub async fn reblog_status(
         &boost_account.username,
         boost_id,
     );
+    let mut tx = state.db.begin().await?;
     let boost = sqlx::query_as!(
         DbStatus,
         r#"INSERT INTO statuses (id, account_id, text, visibility, reblog_of_id, local, uri, created_at, updated_at)
@@ -213,11 +217,14 @@ pub async fn reblog_status(
         original_id,
         boost_uri,
     )
-    .fetch_one(&state.db)
+    .fetch_one(&mut *tx)
     .await?;
+    protected_interactions::record_reblog(&mut tx, boost.id, audience).await?;
+    tx.commit().await?;
     // `set_conversation`: a boost starts a conversation of its own.
     crate::statuses::conversation::assign(&state.db, boost.id).await?;
 
+    if audience == Audience::Open {
     sqlx::query!(
         r#"INSERT INTO status_stats (status_id, reblogs_count, created_at, updated_at)
            VALUES ($1, 1, now(), now())
@@ -233,6 +240,7 @@ pub async fn reblog_status(
     )
     .execute(&state.db)
     .await?;
+    }
 
     // A boost is a status of the booster's, counted like any other.
     if let Err(e) = crate::accounts::counters::on_status_created(
@@ -252,21 +260,25 @@ pub async fn reblog_status(
     crate::search::elasticsearch::indexing::account(&state, auth.account_id).await;
 
     // `ReblogService`: `Trends.register!`.
-    crate::trends::register(&state, boost.id).await;
+    if audience == Audience::Open {
+        crate::trends::register(&state, boost.id).await;
+    }
     // `Status#update_statistics` for the boost, and `ReblogService#increment_statistics`.
     crate::monitoring::activity_tracker::local_status_created(&state, boost.visibility).await;
     crate::monitoring::activity_tracker::increment(&state, crate::monitoring::activity_tracker::INTERACTIONS).await;
     crate::fasp::events::status_created(&state, boost.id).await;
 
     // Notify original author
-    push::create_and_push(
-        &state,
-        original.account_id,
-        auth.account_id,
-        "reblog",
-        Some(original_id),
-    )
-    .await;
+    if audience.tells_author() {
+        push::create_and_push(
+            &state,
+            original.account_id,
+            auth.account_id,
+            "reblog",
+            Some(original_id),
+        )
+        .await;
+    }
 
     // Build viewer context against the ORIGINAL so the nested reblog object
     // carries correct favourited/bookmarked/reblogged flags for the iOS client.
@@ -319,11 +331,22 @@ pub async fn reblog_status(
             false,
             boost_visibility == vis::PUBLIC,
             matches!(boost_visibility, vis::PUBLIC | vis::UNLISTED | vis::PRIVATE),
-            Some(original.account_id),
+            Some(original.account_id).filter(|_| audience.tells_author()),
             &[],
         )
         .await
         .unwrap_or_default();
+        let inboxes = if audience.tells_author() {
+            inboxes
+        } else {
+            protected_interactions::without_server_of(
+                &state.db,
+                original.account_id,
+                boost_account.id,
+                inboxes,
+            )
+            .await?
+        };
         if let Some(announce) = announce.filter(|_| !inboxes.is_empty()) {
             let signed = crate::federation::delivery::LinkedData::for_status(
                 matches!(boost_visibility, vis::PUBLIC | vis::UNLISTED),
@@ -689,6 +712,13 @@ pub async fn favourited_by(
              AND ($2::bigint IS NULL OR NOT EXISTS (
                  SELECT 1 FROM mutes WHERE account_id = $2 AND target_account_id = a.id
              ))
+             -- `crate::statuses::protected_interactions`
+             AND NOT EXISTS (
+                 SELECT 1 FROM eunha.protected_favourites p
+                 WHERE p.favourite_id = f.id AND f.account_id IS DISTINCT FROM $2
+                   AND NOT EXISTS (SELECT 1 FROM follows
+                                   WHERE account_id = $2 AND target_account_id = f.account_id)
+             )
              AND ($3::bigint IS NULL OR f.id < $3)
              AND ($4::bigint IS NULL OR f.id > $4)
              AND ($5::bigint IS NULL OR f.id > $5)

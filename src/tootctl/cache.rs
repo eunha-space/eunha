@@ -158,7 +158,8 @@ pub async fn recount_account(db: &sqlx::PgPool, account_id: i64) -> sqlx::Result
 
 /// `recount_status_stats` for each status not discarded: its replies that
 /// are not direct, boosts, favourites and accepted quotes, counted afresh,
-/// written only where a count changed.
+/// written only where a count changed. Those a protected account made are in
+/// no count (`crate::statuses::protected_interactions`).
 pub async fn recount_statuses(
     state: &AppState,
     concurrency: usize,
@@ -194,9 +195,14 @@ pub async fn recount_status(db: &sqlx::PgPool, status_id: i64) -> sqlx::Result<(
              SELECT (SELECT count(*) FROM statuses
                      WHERE in_reply_to_id = $1 AND deleted_at IS NULL AND visibility <> 3)
                       AS replies,
-                    (SELECT count(*) FROM statuses
-                     WHERE reblog_of_id = $1 AND deleted_at IS NULL) AS reblogs,
-                    (SELECT count(*) FROM favourites WHERE status_id = $1) AS favourites,
+                    (SELECT count(*) FROM statuses r
+                     WHERE r.reblog_of_id = $1 AND r.deleted_at IS NULL
+                       AND NOT EXISTS (SELECT 1 FROM eunha.protected_reblogs p
+                                       WHERE p.reblog_id = r.id)) AS reblogs,
+                    (SELECT count(*) FROM favourites f
+                     WHERE f.status_id = $1
+                       AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p
+                                       WHERE p.favourite_id = f.id)) AS favourites,
                     (SELECT count(*) FROM quotes WHERE quoted_status_id = $1 AND state = 1)
                       AS quotes
            ), updated AS (

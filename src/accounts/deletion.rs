@@ -1103,6 +1103,8 @@ async fn decrement_interaction_counters(state: &AppState, ids: &[i64]) -> Result
                updated_at = now()
            FROM (SELECT reblog_of_id AS status_id, count(*) AS n FROM statuses
                  WHERE id = ANY($1::bigint[]) AND reblog_of_id IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM eunha.protected_reblogs p
+                                   WHERE p.reblog_id = statuses.id)
                  GROUP BY reblog_of_id) c
            WHERE ss.status_id = c.status_id"#,
         ids,
@@ -1224,7 +1226,10 @@ async fn purge_favourites(state: &AppState, account_id: i64) -> Result<()> {
                untrusted_favourites_count = GREATEST(0, ss.untrusted_favourites_count - c.n),
                updated_at = now()
            FROM (SELECT status_id, count(*) AS n FROM favourites
-                 WHERE account_id = $1 GROUP BY status_id) c
+                 WHERE account_id = $1
+                   AND NOT EXISTS (SELECT 1 FROM eunha.protected_favourites p
+                                   WHERE p.favourite_id = favourites.id)
+                 GROUP BY status_id) c
            WHERE ss.status_id = c.status_id"#,
         account_id,
     )

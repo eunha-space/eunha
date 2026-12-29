@@ -77,7 +77,7 @@ export function ProtectedSettings({ token, onKnown }: {
   const offLines = [
     t({ id: 'eunha.protected.off_public', defaultMessage: 'New posts are public, and anyone can follow you.' }),
     t({ id: 'eunha.protected.off_requests', defaultMessage: 'Everyone waiting for your approval is accepted.' }),
-    t({ id: 'eunha.protected.off_posts', defaultMessage: 'What you posted for followers stays for followers only. New followers can see it too.' }),
+    t({ id: 'eunha.protected.off_posts', defaultMessage: 'What you posted, liked and reposted for followers stays for followers only. New followers can see it too.' }),
     t({ id: 'eunha.protected.off_found', defaultMessage: 'Your profile and posts can be suggested and found in search, search engines included.' }),
     t({ id: 'eunha.protected.off_lists', defaultMessage: 'Anyone can see who you follow, who follows you and which app you post from.' }),
   ]
@@ -85,7 +85,7 @@ export function ProtectedSettings({ token, onKnown }: {
     t({ id: 'eunha.protected.on_followers', defaultMessage: 'Only followers you approve see your new posts, who you follow and who follows you.' }),
     t({ id: 'eunha.protected.on_found', defaultMessage: 'Your profile is not suggested to people or shown in search engines.' }),
     t({ id: 'eunha.protected.on_public', defaultMessage: 'Posts that are already public stay public, and other sites may have copies.' }),
-    t({ id: 'eunha.protected.on_likes', defaultMessage: 'Anyone who can see a post can still see that you liked it.' }),
+    t({ id: 'eunha.protected.on_likes', defaultMessage: 'What you like and repost from now on is seen only by followers you approve, not by whoever wrote the post. Earlier likes and reposts stay visible.' }),
     t({ id: 'eunha.protected.on_current', defaultMessage: 'Your current followers stay. Remove anyone who should not see your posts.' }),
   ]
 
