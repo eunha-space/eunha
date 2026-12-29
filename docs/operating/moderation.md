@@ -482,8 +482,14 @@ the result in `tag_trends`, `preview_card_trends` and `status_trends`:
  -  each trend's `allowed` is whether it may trend at that moment, so
     an approval or rejection shows at the next rescoring.
 
-The public sees the allowed trends, those in the viewer's chosen
-languages, or else the request's language, first; one post per account.
+The public sees the allowed trends, one post per account. What members here
+took part in comes first, unlike on Mastodon: a post one of them wrote,
+boosted or favourited, and a hashtag one of them posted publicly with in the
+last two days. Limited accounts do not count, promoted hashtags still come
+before the rest, and links are not ranked this way. Then come those in the
+viewer's chosen languages, or else the request's language, and then the
+highest scores. A local post or hashtag needs the same score to trend as any
+other (`local-trends-first`).
 A link trends only from a preview card with a language that Mastodon
 recognizes, an article with a title, a description, an image and a
 publisher name.

@@ -465,3 +465,143 @@ async fn test_generic_hashtags_trend_when_not_skipped() {
     assert_eq!(tags.len(), 1);
     assert_eq!(tags[0]["name"], "photo");
 }
+
+/// A post and a hashtag local members used come before federated ones that
+/// score higher; a limited member's use does not count.
+#[tokio::test]
+async fn test_local_trends_come_first() {
+    async fn order(ctx: &TestContext, kind: &str, key: &str) -> Vec<String> {
+        let trends: Vec<Value> = ctx
+            .api
+            .get(&format!("/api/v1/trends/{kind}"), None)
+            .await
+            .json()
+            .await
+            .unwrap();
+        trends
+            .iter()
+            .map(|trend| trend[key].as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    let ctx = TestContext::new("trends-local-first").await;
+
+    // Three posts by accounts elsewhere, each with a hashtag of its own, and
+    // a local one, which scores least.
+    let mut posts = vec![];
+    for (n, score) in [(1, 90.0), (2, 80.0), (3, 70.0)] {
+        let (account, post) = (eunha::snowflake::next_id(), eunha::snowflake::next_id());
+        let actor = format!("https://elsewhere.example/users/{account}");
+        sqlx::query(
+            "INSERT INTO accounts
+               (id, username, domain, display_name, note, url, uri, public_key,
+                inbox_url, outbox_url, protocol, created_at, updated_at)
+             VALUES ($1, $2, 'elsewhere.example', '', '', $3, $3, 'remote-key',
+                     '', '', 1, now(), now())",
+        )
+        .bind(account)
+        .bind(format!("stranger{n}"))
+        .bind(&actor)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO statuses
+               (id, account_id, text, visibility, uri, url, local, created_at, updated_at)
+             VALUES ($1, $2, 'from elsewhere', 0, $3, $3, false, now(), now())",
+        )
+        .bind(post)
+        .bind(account)
+        .bind(format!("{actor}/statuses/{post}"))
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+        let tag = eunha::tags::find_or_create(&ctx.db, &format!("federated{n}"))
+            .await
+            .unwrap()
+            .unwrap();
+        sqlx::query("INSERT INTO statuses_tags (status_id, tag_id) VALUES ($1, $2)")
+            .bind(post)
+            .bind(tag)
+            .execute(&ctx.db)
+            .await
+            .unwrap();
+        posts.push((post, account, tag, score));
+    }
+    let local = ctx
+        .api
+        .post_status(&ctx.bob_token, "from here #localtalk", "public")
+        .await;
+    let local_id = local["id"].as_str().unwrap().to_owned();
+    let tag = eunha::tags::find_or_create(&ctx.db, "localtalk")
+        .await
+        .unwrap()
+        .unwrap();
+    posts.push((
+        local_id.parse().unwrap(),
+        ctx.bob_id.parse().unwrap(),
+        tag,
+        10.0,
+    ));
+    for (post, account, tag, score) in &posts {
+        sqlx::query(
+            "INSERT INTO status_trends (status_id, account_id, score, language, allowed)
+             VALUES ($1, $2, $3, 'en', true)",
+        )
+        .bind(post)
+        .bind(account)
+        .bind(score)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO tag_trends (tag_id, score, language, allowed) VALUES ($1, $2, '', true)",
+        )
+        .bind(tag)
+        .bind(score)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    }
+    let ids: Vec<String> = posts.iter().map(|(post, ..)| post.to_string()).collect();
+
+    assert_eq!(
+        order(&ctx, "statuses", "id").await,
+        [3, 0, 1, 2].map(|n: usize| ids[n].clone())
+    );
+    assert_eq!(
+        order(&ctx, "tags", "name").await,
+        ["localtalk", "federated1", "federated2", "federated3"]
+    );
+
+    // A member's favourite and another's boost bring a federated post up.
+    for (post, action) in [(&ids[1], "favourite"), (&ids[2], "reblog")] {
+        let response = ctx
+            .api
+            .post_json(
+                &format!("/api/v1/statuses/{post}/{action}"),
+                Some(&ctx.alice_token),
+                &serde_json::json!({}),
+            )
+            .await;
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+    assert_eq!(
+        order(&ctx, "statuses", "id").await,
+        [1, 2, 3, 0].map(|n: usize| ids[n].clone())
+    );
+
+    // Limited, she no longer counts, and nor does he.
+    sqlx::query("UPDATE accounts SET silenced_at = now() WHERE domain IS NULL")
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(
+        order(&ctx, "tags", "name").await,
+        ["federated1", "federated2", "federated3", "localtalk"]
+    );
+    assert_eq!(
+        order(&ctx, "statuses", "id").await,
+        [0, 1, 2, 3].map(|n: usize| ids[n].clone())
+    );
+}

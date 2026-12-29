@@ -1226,6 +1226,27 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "local-trends-first"
+kind = "behaviour"
+summary = "Rank trending hashtags and posts local members used above federated ones"
+mastodon = """
+Orders trends by the viewer's languages and then by score, in which a use on \
+another server counts as much as a local one."""
+eunha = """
+Puts first the trending posts a local member wrote, boosted or favourited, and \
+the trending hashtags a local member posted publicly with in the last two \
+days, after any promoted ones; then the viewer's languages and the score, as \
+Mastodon does. Limited accounts do not count as local use. Scores, thresholds \
+and trending links are unchanged."""
+why = """
+On a small instance federated posts far outnumber local ones, so by score \
+alone they hide what matters most to its members, which is what other members \
+are talking about."""
+evidence = "tests/integration/c2s/trends.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "promoted-accounts"
 kind = "behaviour"
 summary = "Moderators name the accounts recommended to everyone, who come first"

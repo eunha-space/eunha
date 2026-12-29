@@ -38,6 +38,10 @@ pub(super) const DEFAULT_STATUSES_LIMIT: i64 = 20;
 /// `DEFAULT_LINKS_LIMIT`.
 pub(super) const DEFAULT_LINKS_LIMIT: i64 = 10;
 
+/// How long a local member's use keeps a trending hashtag above federated
+/// ones: as long as a hashtag's peak score is kept.
+const LOCAL_TAG_USE: chrono::Duration = chrono::Duration::days(2);
+
 impl TrendParams {
     /// `limit_param(default)`: `default` without a `limit`, else its
     /// `.to_i.abs`, at most twice `default`; zero finds nothing.
@@ -104,8 +108,9 @@ pub struct TagReview {
 }
 
 /// `Trends.tags.query`: the tags in `tag_trends`, `allowed` ones only unless
-/// `staff`, who see those still awaiting review too; those in `languages`
-/// first, then by score. Those a moderator promoted come before all of them
+/// `staff`, who see those still awaiting review too; those local members used in
+/// the last two days first (`local-trends-first`), then those in `languages`,
+/// then by score. Those a moderator promoted come before all of them
 /// (divergences.toml, `promoted-hashtags`).
 pub(crate) async fn tags_query(
     state: &AppState,
@@ -137,6 +142,14 @@ pub(crate) async fn tags_query(
          LEFT JOIN eunha.promoted_tags p ON p.tag_id = t.id
          WHERE $3 OR tt.allowed
          ORDER BY p.tag_id IS NOT NULL DESC,
+                  EXISTS (
+                    SELECT 1 FROM statuses_tags lt
+                    JOIN statuses ls ON ls.id = lt.status_id
+                    JOIN accounts la ON la.id = ls.account_id
+                    WHERE lt.tag_id = t.id AND lt.status_id >= $5
+                      AND ls.deleted_at IS NULL AND ls.reblog_of_id IS NULL
+                      AND ls.visibility = 0
+                      AND la.domain IS NULL AND la.silenced_at IS NULL) DESC,
                   CASE WHEN tt.language = ANY($4) THEN 1 ELSE 0 END DESC, tt.score DESC,
                   p.created_at DESC, t.id
          LIMIT $1 OFFSET $2",
@@ -145,6 +158,7 @@ pub(crate) async fn tags_query(
     .bind(offset)
     .bind(staff)
     .bind(languages)
+    .bind(crate::snowflake::id_at(chrono::Utc::now() - LOCAL_TAG_USE))
     .fetch_all(&state.db)
     .await?;
 
@@ -234,11 +248,12 @@ pub async fn trending_statuses(
     Ok((headers, Json(result)))
 }
 
-/// `Trends.statuses.query`: the posts in `status_trends`, those in
-/// `languages` first, then by score. Unless `staff`, only allowed ones, each
-/// account's best only, and none the viewer has blocked, muted, or blocked
-/// the domain of (`filtered_for`); with each, whether it still awaits review
-/// (`Status#requires_review?`).
+/// `Trends.statuses.query`: the posts in `status_trends`, those a local
+/// member wrote, boosted or favourited first (divergences.toml,
+/// `local-trends-first`), then those in `languages`, then by score. Unless
+/// `staff`, only allowed ones, each account's best only, and none the viewer
+/// has blocked, muted, or blocked the domain of (`filtered_for`); with each,
+/// whether it still awaits review (`Status#requires_review?`).
 pub(crate) async fn statuses_query(
     state: &AppState,
     limit: i64,
@@ -280,7 +295,17 @@ pub(crate) async fn statuses_query(
                  SELECT 1 FROM account_domain_blocks adb
                  WHERE adb.account_id = $3 AND adb.domain = a.domain
              ))
-           ORDER BY CASE WHEN st.language = ANY($5) THEN 1 ELSE 0 END DESC, st.score DESC
+           ORDER BY ((a.domain IS NULL AND a.silenced_at IS NULL)
+                     OR EXISTS (
+                       SELECT 1 FROM statuses b JOIN accounts ba ON ba.id = b.account_id
+                       WHERE b.reblog_of_id = s.id AND b.deleted_at IS NULL
+                         AND b.visibility IN (0, 1)
+                         AND ba.domain IS NULL AND ba.silenced_at IS NULL)
+                     OR EXISTS (
+                       SELECT 1 FROM favourites f JOIN accounts fa ON fa.id = f.account_id
+                       WHERE f.status_id = s.id
+                         AND fa.domain IS NULL AND fa.silenced_at IS NULL)) DESC,
+                    CASE WHEN st.language = ANY($5) THEN 1 ELSE 0 END DESC, st.score DESC
            LIMIT $1 OFFSET $2"#,
         limit,
         offset,
