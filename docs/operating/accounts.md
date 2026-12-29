@@ -954,14 +954,19 @@ protected. It is `source[protected]` in `update_credentials`, kept as
     message are still shown to everyone in it.
  -  A post already scheduled as public is published to followers.
  -  Posts made before stay as they were, as other servers may have copies, and
-    current followers stay. The switch says both before it is turned on, and
-    each thing it says has to be ticked first.
+    current followers stay. The switch says both before it is turned on.
  -  Turning it off accepts the waiting follow requests, as unlocking an account
     does on Mastodon, makes new posts public by default, and turns on
     discovery, search, search engines, the follow lists and the app name on
     posts, whatever they were before. The prompt says so. An account that never
     was protected keeps what it had. Posts made while it was on stay
     followers-only.
+ -  Either way, what X does otherwise has to be ticked first. Turning it on:
+    that earlier public posts, and earlier likes and reposts, stay visible, and
+    that a follower's server is sent the posts. Turning it off: that posts,
+    likes and reposts made while protected stay with followers, where X makes
+    the posts public, and that waiting requests are accepted, where X accepts
+    none. What works as on X is only summed up above the list.
  -  The member's own profile has a Follow requests button only while requests
     wait, filled in the primary color, and only if they approve followers
     (`locked`). An open account can still hold a request, from an account

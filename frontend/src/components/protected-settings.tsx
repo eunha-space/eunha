@@ -22,10 +22,10 @@ import { t } from '@/i18n.tsx'
 /**
  * X's "Protect your posts": followers are approved one by one, only they see
  * what is posted from then on, and the account is kept out of discovery and
- * search. Both ways ask first, as neither does what
- * someone coming from X might take it to: turning it on leaves earlier public
- * posts public, and turning it off accepts everyone waiting. Turning it on
- * has each consequence ticked first, as a list is easily clicked past.
+ * search. Both ways ask first, as neither does all that someone coming from X
+ * would take it to: turning it on leaves earlier public posts public, and
+ * turning it off leaves protected ones protected and accepts everyone waiting.
+ * Each difference is ticked before either, as a list is easily clicked past.
  */
 export function ProtectedSettings({ token, onKnown }: {
   token: string
@@ -36,7 +36,7 @@ export function ProtectedSettings({ token, onKnown }: {
   const [failed, setFailed] = useState(false)
   const [asking, setAsking] = useState(false)
   const [saving, setSaving] = useState(false)
-  // The consequences of protecting that have been ticked, by place in the list.
+  // The differences that have been ticked, by place in the list.
   const [ticked, setTicked] = useState<number[]>([])
 
   useEffect(() => {
@@ -74,20 +74,17 @@ export function ProtectedSettings({ token, onKnown }: {
     }
   }
 
+  // Only what differs from X is ticked; the summary has what is as it is there.
   const offLines = [
-    t({ id: 'eunha.protected.off_public', defaultMessage: 'New posts are public, and anyone can follow you.' }),
-    t({ id: 'eunha.protected.off_requests', defaultMessage: 'Everyone waiting for your approval is accepted.' }),
-    t({ id: 'eunha.protected.off_posts', defaultMessage: 'What you posted, liked and reposted for followers stays for followers only. New followers can see it too.' }),
-    t({ id: 'eunha.protected.off_found', defaultMessage: 'Your profile and posts can be suggested and found in search, search engines included.' }),
-    t({ id: 'eunha.protected.off_lists', defaultMessage: 'Anyone can see who you follow, who follows you and which app you post from.' }),
+    t({ id: 'eunha.protected.off_posts', defaultMessage: 'What you posted, liked and reposted while protected does not become public. Only your followers can see it, including new ones.' }),
+    t({ id: 'eunha.protected.off_requests', defaultMessage: 'Everyone waiting for your approval becomes your follower. To keep someone out, reject their request first.' }),
   ]
   const onLines = [
-    t({ id: 'eunha.protected.on_followers', defaultMessage: 'Only followers you approve see your new posts, who you follow and who follows you.' }),
-    t({ id: 'eunha.protected.on_found', defaultMessage: 'Your profile is not suggested to people or shown in search engines.' }),
     t({ id: 'eunha.protected.on_public', defaultMessage: 'Posts that are already public stay public, and other sites may have copies.' }),
-    t({ id: 'eunha.protected.on_likes', defaultMessage: 'What you like and repost from now on is seen only by followers you approve, not by whoever wrote the post. Earlier likes and reposts stay visible.' }),
-    t({ id: 'eunha.protected.on_current', defaultMessage: 'Your current followers stay. Remove anyone who should not see your posts.' }),
+    t({ id: 'eunha.protected.on_likes', defaultMessage: 'What you already liked and reposted stays visible. Only new likes and reposts are kept to your followers.' }),
+    t({ id: 'eunha.protected.on_sites', defaultMessage: 'If a follower is on another site, your posts are sent there. Whoever runs that site could read them, and it may show that they follow you.' }),
   ]
+  const lines = on ? offLines : onLines
 
   return (
     <section className="space-y-2 rounded-lg border p-4">
@@ -106,32 +103,28 @@ export function ProtectedSettings({ token, onKnown }: {
                 ? t({ id: 'eunha.protected.confirm_off_title', defaultMessage: 'Stop protecting your posts?' })
                 : t({ id: 'eunha.protected.confirm_on_title', defaultMessage: 'Protect your posts?' })}
             </AlertDialogTitle>
-            {on ? (
-              <AlertDialogDescription render={<ul />} className="list-disc space-y-1.5 pl-4 text-left text-pretty">
-                {offLines.map((line) => <li key={line}>{line}</li>)}
-              </AlertDialogDescription>
-            ) : (
-              <AlertDialogDescription>
-                {t({ id: 'eunha.protected.tick_each', defaultMessage: 'Tick each one to go on.' })}
-              </AlertDialogDescription>
-            )}
+            <AlertDialogDescription>
+              {on
+                ? t({ id: 'eunha.protected.off_summary', defaultMessage: 'New posts are public and show which app you used. Anyone can follow you, see your follows and followers, and find you in search.' })
+                : t({ id: 'eunha.protected.on_summary', defaultMessage: 'Only followers you approve see your new posts, who you follow and who follows you. Your current followers stay, and your profile is kept out of suggestions and search engines.' })}
+              {' '}
+              {t({ id: 'eunha.protected.tick_each', defaultMessage: 'Tick each one to go on.' })}
+            </AlertDialogDescription>
           </AlertDialogHeader>
-          {!on && (
-            <div className="space-y-3">
-              {onLines.map((line, i) => (
-                <Label key={line} className="items-start text-sm leading-snug font-normal">
-                  <Checkbox
-                    checked={ticked.includes(i)}
-                    onCheckedChange={(tick) => setTicked((now) => tick ? [...now, i] : now.filter((n) => n !== i))}
-                  />
-                  <span className="min-w-0 text-pretty">{line}</span>
-                </Label>
-              ))}
-            </div>
-          )}
+          <div className="space-y-3">
+            {lines.map((line, i) => (
+              <Label key={line} className="items-start text-sm leading-snug font-normal">
+                <Checkbox
+                  checked={ticked.includes(i)}
+                  onCheckedChange={(tick) => setTicked((now) => tick ? [...now, i] : now.filter((n) => n !== i))}
+                />
+                <span className="min-w-0 text-pretty">{line}</span>
+              </Label>
+            ))}
+          </div>
           <AlertDialogFooter>
             <AlertDialogCancel>{t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}</AlertDialogCancel>
-            <AlertDialogAction disabled={!on && ticked.length < onLines.length} onClick={() => void save()}>
+            <AlertDialogAction disabled={ticked.length < lines.length} onClick={() => void save()}>
               {on
                 ? t({ id: 'eunha.protected.turn_off', defaultMessage: 'Stop protecting' })
                 : t({ id: 'eunha.protected.turn_on', defaultMessage: 'Protect' })}

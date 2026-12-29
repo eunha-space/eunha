@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -43,22 +43,25 @@ test('protecting posts asks first, and is the only privacy setting', async ({ pa
   expect(sent).toEqual([])
 
   await protect.click()
-  // Each consequence is ticked before it can be turned on.
-  const go = page.getByRole('button', { name: 'Protect', exact: true })
+  // Each difference from X is ticked before it can be turned on, or off again.
   const ticks = page.getByRole('alertdialog').getByRole('checkbox')
-  await expect(ticks.first()).toBeVisible()
-  for (const tick of await ticks.all()) {
-    await expect(go).toBeDisabled()
-    await tick.click()
+  const tickEach = async (go: Locator) => {
+    await expect(ticks.first()).toBeVisible()
+    for (const tick of await ticks.all()) {
+      await expect(tick).not.toBeChecked()
+      await expect(go).toBeDisabled()
+      await tick.click()
+    }
+    await go.click()
   }
-  await go.click()
+  await tickEach(page.getByRole('button', { name: 'Protect', exact: true }))
   await expect(protect).toBeChecked()
   expect(sent[0]).toContain('protected')
 
   await protect.click()
-  await expect(page.getByText('Everyone waiting for your approval is accepted')).toBeVisible()
-  await expect(page.getByText('Your profile and posts can be suggested and found in search')).toBeVisible()
-  await page.getByRole('button', { name: 'Stop protecting' }).click()
+  await expect(page.getByText('Everyone waiting for your approval becomes your follower')).toBeVisible()
+  await expect(page.getByText('while protected does not become public')).toBeVisible()
+  await tickEach(page.getByRole('button', { name: 'Stop protecting' }))
   await expect(protect).not.toBeChecked()
   await expect(page.getByRole('switch')).toHaveCount(1)
 })

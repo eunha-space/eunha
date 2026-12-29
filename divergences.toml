@@ -4483,8 +4483,10 @@ why = """
 It is what X calls a protected account, which people coming from it look for, \
 and either of Mastodon's settings without the other lets anyone read the posts. \
 X also hides earlier posts. Here other servers have those already, so hiding \
-them would promise what cannot be kept. The switch says so, and has each \
-consequence ticked before it is turned on."""
+them would promise what cannot be kept. X makes protected posts public again \
+when protection is turned off, and accepts none of the waiting requests; here \
+the posts stay with followers and the requests are accepted. The switch has \
+each of these differences ticked before it is turned on or off."""
 evidence = "tests/integration/c2s/accounts.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
