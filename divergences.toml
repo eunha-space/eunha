@@ -4878,6 +4878,24 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "quoted-post-link-card"
+kind = "behaviour"
+summary = "A quoted post's link card is drawn in timelines"
+mastodon = """
+The web client draws a quoted post's link card only on the quoting post's own \
+page. In a timeline it shows the card's address."""
+eunha = """
+The web client draws the card, with its image, wherever the quote is shown. \
+In the composer, and on a quoted post with media or a quote of its own, it is \
+the address."""
+why = """
+The address says little that the post's own link does not, and the same quote \
+should not lose its picture between a post's page and a timeline."""
+evidence = "frontend/e2e/quotes.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "translation-by-claude"
 kind = "addition"
 summary = "Posts can be translated by Claude"

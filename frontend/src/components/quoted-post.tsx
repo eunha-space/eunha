@@ -312,8 +312,8 @@ function NestedQuoteLink({ quote, token, linked }: { quote: Quote; token?: strin
   )
 }
 
-// The compact quote's link card, which it names by its address rather than
-// drawing: an address on this server is followed in the app.
+// The compact quote's link card named by its address, where the card itself is
+// not drawn: an address on this server is followed in the app.
 function CardLink({ card, linked }: { card: mastodon.v1.PreviewCard; linked: boolean }) {
   let local = false
   try {
@@ -410,7 +410,17 @@ function CompactBody({
       )}
       {!beside && media}
       {status.card ? (
-        <CardLink card={status.card} linked={linked} />
+        // Drawn wherever the full quote draws it (`quoted-post-link-card`).
+        // The composer names it: a link to its author would lose the draft.
+        linked && status.mediaAttachments.length === 0 && !status.quote ? (
+          <PreviewCard
+            key={`${status.id}-${status.editedAt}`}
+            card={status.card}
+            sensitive={status.sensitive}
+          />
+        ) : (
+          <CardLink card={status.card} linked={linked} />
+        )
       ) : (
         status.quote && <NestedQuoteLink quote={status.quote} token={token} linked={linked} />
       )}
@@ -435,8 +445,10 @@ export const INTERACTIVE =
 //  -  `compact`, everywhere else and in the composer, is its redesigned
 //     `QuotedStatus`: a content warning stands in for everything under it
 //     ("Content: …", not to be opened here), a poll is only said to be one,
-//     and the link card and its own quote are each a link, the card's
-//     winning, and neither under a content warning.
+//     and its own quote is a link. Its link card is drawn, unlike
+//     Mastodon's, but in the composer or beside media or a quote of its own
+//     it is a link too, which wins over the quote's. A content warning hides
+//     them all.
 //
 // `linked` makes a click on it open the thread (off in the composer, where
 // navigating away would discard the draft).

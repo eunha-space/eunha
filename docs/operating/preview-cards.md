@@ -123,3 +123,5 @@ Differences from Mastodon
  -  The composer previews the card, as above.
  -  Opening a remote post fetches the card it lacks (`link-card-on-open` in
     *divergences.toml*).
+ -  A quoted post's card is drawn in timelines too, where Mastodon's web client
+    shows only its address (`quoted-post-link-card` in *divergences.toml*).

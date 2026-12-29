@@ -154,9 +154,12 @@ test('quoting a post opens the composer with the post in it', async ({ page }) =
     return !!(field.compareDocumentPosition(quote) & Node.DOCUMENT_POSITION_FOLLOWING)
   })
   expect(after).toBe(true)
+  // What was written stays, as a post of its own.
+  await panel.getByRole('textbox').first().fill('Worth a read')
   await panel.getByTestId('quoted-post').getByRole('button', { name: 'Remove quote' }).click()
   await expect(panel.getByTestId('quoted-post')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
+  await expect(panel.getByRole('textbox').first()).toHaveValue('Worth a read')
 })
 
 test('a quote can carry a photo', async ({ page }) => {
@@ -455,8 +458,17 @@ test('in a timeline, a quoted post’s poll is only named, and its own quote lin
   await expect(nested).toHaveAttribute('href', '/@alice/30')
 })
 
-test('in a timeline, a quoted post’s link card is its address', async ({ page }) => {
-  await homeWith(page, [status('10', bob, { quote: { state: 'accepted', quoted_status: status('20', carol, { card }) } })])
+test('in a timeline, a quoted post shows its link card with its image', async ({ page }) => {
+  await page.route('**/cards/story.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="teal"/></svg>' }))
+  await homeWith(page, [status('10', bob, { quote: { state: 'accepted', quoted_status:
+    status('20', carol, { card: { ...card, image: '/cards/story.svg' } }) } })])
+  const shown = page.getByTestId('quoted-post').getByTestId('preview-card')
+  await expect(shown.getByText('A quoted story')).toBeVisible()
+  await expect(shown.locator('img[src="/cards/story.svg"]')).toBeVisible()
+})
+
+test('in a timeline, the link card of a quoted post with media is its address', async ({ page }) => {
+  await homeWith(page, [status('10', bob, { quote: { state: 'accepted', quoted_status: status('20', carol, { card, media_attachments: [image] }) } })])
   const quote = page.getByTestId('quoted-post')
   await expect(quote.getByRole('link', { name: 'https://news.example/story' })).toBeVisible()
   await expect(quote.getByTestId('preview-card')).toHaveCount(0)
