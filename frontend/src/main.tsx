@@ -352,9 +352,20 @@ fetchLater(occasionalPages)
 // the web app signs itself in, leaving this page for a moment.
 const resuming = resumeSession()
 
+// The page of something on another server is for members: the server names the
+// page a visitor goes to instead, which links the original (src/web/redirect.rs).
+const visitorsGoTo = token
+  ? undefined
+  : document.querySelector<HTMLMetaElement>('meta[name="visitors-go-to"]')?.content
+
 // The interface language's messages load before the first render, so the
 // page never paints in English on its way to another language.
-void bootLocale().then(({ locale, messages }) => {
+void bootLocale().then(async ({ locale, messages }) => {
+  if (visitorsGoTo) {
+    // Nothing is drawn meanwhile, not even for one who is being signed in.
+    if (!(await resuming.catch(() => false))) window.location.replace(visitorsGoTo)
+    return
+  }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <LocaleProvider initial={locale} initialMessages={messages}>

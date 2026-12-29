@@ -710,6 +710,11 @@ impl Locale {
                 "계정이 %{acct}로 리다이렉트 중이기 때문에 비활성 상태입니다."
             }
             // ── the pages' shared layout (templates/_layout.html) ────────────
+            // ── redirects ────────────────────────────────────────────────────
+            (Self::En, "redirects.title") => "You are leaving %{instance}.",
+            (Self::Ko, "redirects.title") => "%{instance}을(를) 떠나려고 합니다.",
+            (Self::En, "redirects.prompt") => "If you trust this link, click it to continue.",
+            (Self::Ko, "redirects.prompt") => "이 링크를 믿을 수 있다면, 클릭해서 계속하세요.",
             (Self::En, "layout.language") => "Language",
             (Self::Ko, "layout.language") => "언어",
             (Self::En, "layout.or") => "or",

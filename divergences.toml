@@ -5195,3 +5195,26 @@ answer is a 401, on which clients forget a token that is still good."""
 evidence = "tests/integration/c2s/apps.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "remote-pages-redirect-in-the-web-app"
+kind = "behaviour"
+summary = "The web app, not the server, sends a visitor from a remote page to the one linking the original"
+mastodon = """
+`WebAppControllerConcern#redirect_unauthenticated_to_permalinks!` answers a \
+visitor's request for a remote account's, post's or collection's page with a \
+redirect to `/redirect/…`, and does the same for a member whose account has \
+moved."""
+eunha = """
+The request is answered with the web app, whose head names the `/redirect/…` \
+page, is `noindex` and has the original as its canonical link. The web app \
+goes there before drawing anything when nobody is signed in, and a browser \
+without scripts is sent by a `refresh`. A member whose account has moved \
+stays."""
+why = """
+The web app keeps its token in the browser, and a member can be signed in there \
+with no session on the server, so a redirect by the server would send members \
+away too."""
+evidence = "frontend/e2e/visitors-leave.spec.ts"
+since = "5.0.4"
+reviewed_for = "5.0.4"

@@ -1,0 +1,14 @@
+{% extends "_layout.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block head %}
+<meta name="robots" content="noindex, noarchive">
+<link rel="canonical" href="{{ url }}">
+{% endblock %}
+{% block main %}
+<div class="card">
+  <h1>{{ title }}</h1>
+  <p class="sub">{{ prompt }}</p>
+  <p style="margin:0;overflow-wrap:anywhere"><a href="{{ url }}" rel="noopener">{{ url }}</a></p>
+  <p class="footer"><a href="/">{{ domain }}</a></p>
+</div>
+{% endblock %}

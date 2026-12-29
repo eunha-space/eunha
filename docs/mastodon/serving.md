@@ -359,6 +359,18 @@ These are for people and crawlers rather than other servers. They live in
     `404`, `403` or `410` where a visitor would get that, with the app still
     loading for a member who may see more. A boost's page redirects to the
     original.
+ -  **A remote account's, post's or collection's page**, such as
+    `/@user@domain` or `/@user@domain/:id`, is for members. A visitor goes to
+    `/redirect/accounts/:id`, `/redirect/statuses/:id` or
+    `/redirect/collections/:id`, which says that they are leaving and links the
+    original. Mastodon redirects the request itself; here, where the server
+    cannot tell a visitor from a member, the page's head names that address in
+    `visitors-go-to`, and the web app goes there before it draws anything when
+    nobody is signed in. A browser that runs no script is sent by a `refresh`.
+    The head also has `noindex` and a `rel="canonical"` link to the original.
+    As in Mastodon, this is for an address that is opened: a visitor who
+    follows a link within the web app is shown the page, and the API answers
+    as before.
  -  **Every page's head** names the PNG icons Mastodon's layout does: a
     `rel="icon"` at 16, 32 and 48 pixels and a `rel="apple-touch-icon"` at
     each Apple size, the uploaded favicon and app icon or else the frontend's

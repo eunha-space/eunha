@@ -815,3 +815,108 @@ async fn landing_page_shows_no_posts_when_closed_to_visitors() {
         }
     }
 }
+
+/// Something remote is shown to visitors on its own server: its page here
+/// says where they go, and that page links the original.
+#[tokio::test]
+async fn remote_pages_send_visitors_to_the_original() {
+    let ctx = TestContext::new("web-redirect-remote").await;
+    let carol: i64 = sqlx::query_scalar(
+        "INSERT INTO accounts (username, domain, uri, url, created_at, updated_at)
+         VALUES ('carol', 'remote.example', 'https://remote.example/users/carol',
+                 'https://remote.example/@carol?a=1&b=2', now(), now())
+         RETURNING id",
+    )
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    let mut posts = Vec::new();
+    // Public, with no page of its own but its URI; and followers-only.
+    for (visibility, n) in [(0, 1), (2, 2)] {
+        let id: i64 = sqlx::query_scalar(
+            "INSERT INTO statuses (account_id, text, uri, visibility, local, created_at, updated_at)
+             VALUES ($1, 'hi', $2, $3, false, now(), now()) RETURNING id",
+        )
+        .bind(carol)
+        .bind(format!("https://remote.example/notes/{n}"))
+        .bind(visibility)
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+        posts.push(id);
+    }
+    let alice: i64 =
+        sqlx::query_scalar("SELECT id FROM accounts WHERE username = 'alice' AND domain IS NULL")
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap();
+
+    for (path, original) in [
+        (
+            format!("/redirect/accounts/{carol}"),
+            "https://remote.example/@carol?a=1&amp;b=2",
+        ),
+        (
+            format!("/redirect/statuses/{}", posts[0]),
+            "https://remote.example/notes/1",
+        ),
+    ] {
+        let resp = ctx.api.get(&path, None).await;
+        assert_eq!(resp.status(), StatusCode::OK, "{path}");
+        assert_eq!(resp.headers()["vary"], "Accept-Language, Cookie");
+        // minijinja writes `/` in an attribute as `&#x2f;`.
+        let body = resp.text().await.unwrap().replace("&#x2f;", "/");
+        assert!(
+            body.contains(&format!(r#"<a href="{original}" rel="noopener">"#)),
+            "{body}"
+        );
+        assert!(body.contains("noindex"), "{body}");
+        assert!(body.contains("You are leaving"), "{body}");
+    }
+    for path in [
+        format!("/redirect/accounts/{alice}"),
+        format!("/redirect/accounts/{carol}.json"),
+        format!("/redirect/statuses/{}", posts[1]),
+        "/redirect/statuses/1".to_owned(),
+        "/redirect/nothing/1".to_owned(),
+    ] {
+        let resp = ctx.api.get(&path, None).await;
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND, "{path}");
+    }
+
+    // The pages themselves, which are the web app: nothing to read unless it
+    // is built, but for their status.
+    for (path, to) in [
+        (
+            "/@Carol@remote.example".to_owned(),
+            Some(format!("/redirect/accounts/{carol}")),
+        ),
+        (
+            "/@carol@remote.example/followers".to_owned(),
+            Some(format!("/redirect/accounts/{carol}")),
+        ),
+        (
+            format!("/@carol@remote.example/{}", posts[0]),
+            Some(format!("/redirect/statuses/{}", posts[0])),
+        ),
+        (format!("/@carol@remote.example/{}", posts[1]), None),
+        ("/@nobody@remote.example".to_owned(), None),
+    ] {
+        let resp = ctx.api.get(&path, None).await;
+        if to.is_none() {
+            assert_eq!(resp.status(), StatusCode::NOT_FOUND, "{path}");
+        } else if resp.status() == StatusCode::SERVICE_UNAVAILABLE {
+            continue;
+        }
+        let body = resp.text().await.unwrap();
+        match to {
+            Some(to) => assert!(
+                body.contains(&format!(r#"<meta name="visitors-go-to" content="{to}" />"#)),
+                "{body}"
+            ),
+            None => assert!(!body.contains("visitors-go-to"), "{body}"),
+        }
+    }
+    let local = ctx.api.get("/@alice", None).await.text().await.unwrap();
+    assert!(!local.contains("visitors-go-to"), "{local}");
+}

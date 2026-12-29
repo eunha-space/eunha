@@ -43,6 +43,7 @@ const TEMPLATES: &[(&str, &str)] = templates![
     "two_factor.html",
     "password_reset.html",
     "self_destruct.html",
+    "redirect.html",
 ];
 
 /// The page's locale, from the `lang` it was rendered with.
