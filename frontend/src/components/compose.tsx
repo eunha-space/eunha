@@ -744,19 +744,6 @@ export function Compose({
             )}
           </div>
         )}
-        {quoteOf && (
-          <div className="space-y-1">
-            <div className="text-muted-foreground flex items-center justify-between text-xs">
-              <span>{t({ id: 'eunha.compose.quoting_this_post', defaultMessage: 'Quoting this post' })}</span>
-              {onCancelQuote && (
-                <button className="underline" onClick={cancelQuote}>
-                  {t({ id: 'eunha.compose.remove_quote', defaultMessage: 'Remove quote' })}
-                </button>
-              )}
-            </div>
-            <QuotedPost status={quoteOf} linked={false} />
-          </div>
-        )}
         {visibility === 'direct' && (
           <div className="flex items-center gap-2">
             <ComposeAudience
@@ -940,6 +927,11 @@ export function Compose({
             <Checkbox checked={sensitive ?? defaultSensitive} onCheckedChange={setSensitive} />
             {t({ id: 'eunha.compose.mark_media_as_sensitive', defaultMessage: 'Mark media as sensitive' })}
           </Label>
+        )}
+
+        {/* Under the text and the media, as the post will be drawn. */}
+        {quoteOf && (
+          <QuotedPost status={quoteOf} linked={false} onRemove={onCancelQuote && cancelQuote} />
         )}
 
         {linkCard && attachments.length === 0 && (

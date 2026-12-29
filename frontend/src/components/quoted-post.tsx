@@ -1,4 +1,5 @@
 import { useEffect, useState, type MouseEvent } from 'react'
+import { X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
@@ -447,6 +448,7 @@ export function QuotedPost({
   filteredBy = [],
   mediaFilteredBy = [],
   mediaThumbnail,
+  onRemove,
 }: {
   status: mastodon.v1.Status
   linked?: boolean
@@ -460,6 +462,8 @@ export function QuotedPost({
   mediaFilteredBy?: string[]
   // For `compact`: its media as a small square beside its text.
   mediaThumbnail?: boolean
+  // Takes the quote off the draft, in the composer: an X in its corner.
+  onRemove?: () => void
 }) {
   const openPage = useOpenPage()
   const name = status.account.displayName || status.account.username
@@ -508,6 +512,19 @@ export function QuotedPost({
           >
             <RelativeTime value={status.createdAt} />
           </Link>
+        )}
+        {onRemove && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className="text-muted-foreground -mt-1 -mr-1 shrink-0"
+            aria-label={t({ id: 'eunha.compose.remove_quote', defaultMessage: 'Remove quote' })}
+            title={t({ id: 'eunha.compose.remove_quote', defaultMessage: 'Remove quote' })}
+            onClick={onRemove}
+          >
+            <X />
+          </Button>
         )}
       </div>
       {filteredBy.length > 0 && (

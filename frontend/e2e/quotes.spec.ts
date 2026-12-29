@@ -146,7 +146,17 @@ test('quoting a post opens the composer with the post in it', async ({ page }) =
   await page.getByRole('button', { name: 'Repost or quote' }).first().click()
   await page.getByRole('menuitem', { name: 'Quote' }).click()
   await expect(page.getByRole('heading', { name: 'Quote post' })).toBeVisible()
-  await expect(page.getByText('Quoting this post')).toBeVisible()
+  const panel = page.locator('.compose-panel')
+  await expect(panel.getByTestId('quoted-post')).toBeVisible()
+  // The quoted post comes after what is being written about it.
+  const after = await panel.getByRole('textbox').first().evaluate((field) => {
+    const quote = field.closest('.compose-panel')!.querySelector('[data-testid="quoted-post"]')!
+    return !!(field.compareDocumentPosition(quote) & Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+  expect(after).toBe(true)
+  await panel.getByTestId('quoted-post').getByRole('button', { name: 'Remove quote' }).click()
+  await expect(panel.getByTestId('quoted-post')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
 })
 
 test('a quote can carry a photo', async ({ page }) => {
