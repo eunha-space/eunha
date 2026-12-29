@@ -1258,7 +1258,11 @@ html:has(.heading-tabs) {
 /* `PageHeader`'s line, when what follows starts with a timeline (or its
    placeholder): the first row meets the line, as the rows meet each other,
    since each carries its own padding. The margin stays for body text. */
-.page-rule:has(+ * > .timeline-stack:first-child, + * > [role='status']:first-child > .timeline-stack) {
+.page-rule:has(
+    + .timeline-stack,
+    + * > .timeline-stack:first-child,
+    + * > [role='status']:first-child > .timeline-stack
+  ) {
   margin-bottom: 0;
 }
 
