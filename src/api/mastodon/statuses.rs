@@ -28,11 +28,8 @@ use std::collections::HashMap;
 
 use super::{
     accounts::{batch_account_emojis, batch_account_roles, batch_accounts_to_api},
-    convert::{account_from_db, status_from_db},
-    status_serialize::{
-        batch_reblog_data, batch_status_emojis, batch_status_media, batch_status_parts,
-        build_status, fetch_reblog_data, fetch_status_media, hydrate_status_stats, StatusParts,
-    },
+    convert::account_from_db,
+    status_serialize::{build_status, fetch_reblog_data, fetch_status_media},
     types::{PaginationParams, Status, StatusContext, StatusEdit, StatusSource},
 };
 use crate::{
@@ -314,105 +311,8 @@ pub async fn get_statuses_batch(
     // true)`: what `StatusFilter` lets the viewer see, in the order asked.
     let visible = context::permitted_statuses(&state, &ids, viewer_id).await?;
 
-    if visible.is_empty() {
-        return Ok(Json(vec![]));
-    }
-
-    let account_ids: Vec<i64> = visible
-        .iter()
-        .map(|s| s.account_id)
-        .collect::<std::collections::HashSet<_>>()
-        .into_iter()
-        .collect();
-    let accounts_vec: Vec<Account> = sqlx::query_as!(
-        Account,
-        "SELECT
-         id, username, domain, public_key, created_at, updated_at, note, display_name, uri, url,
-         avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-         header_file_name, header_content_type, header_file_size, header_updated_at,
-         avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-         outbox_url, shared_inbox_url, followers_url, protocol, memorial, moved_to_account_id,
-         featured_collection_url, fields, actor_type, discoverable, also_known_as, silenced_at,
-         suspended_at, hide_collections, avatar_storage_schema_version,
-         header_storage_schema_version, suspension_origin, sensitized_at, trendable,
-         reviewed_at, requested_review_at, indexable, attribution_domains, following_url,
-         id_scheme, feature_approval_policy, avatar_description, header_description, show_media,
-         show_media_replies, show_featured, collections_url, requested_deletion_at
-         FROM accounts WHERE id = ANY($1::bigint[])",
-        &account_ids,
-    )
-    .fetch_all(&state.db)
-    .await?;
-    let account_map: HashMap<i64, Account> = accounts_vec.into_iter().map(|a| (a.id, a)).collect();
-
-    let all_ids: Vec<i64> = visible.iter().map(|s| s.id).collect();
-    let media_map = batch_status_media(&state, &all_ids).await?;
-    let reblog_map = batch_reblog_data(&state, &visible).await?;
-    let reblog_ids: Vec<i64> = reblog_map.values().map(|(rs, _, _)| rs.id).collect();
-    let mut enrich_ids = all_ids.clone();
-    enrich_ids.extend_from_slice(&reblog_ids);
-    let StatusParts {
-        tags: tags_map,
-        mentions: mentions_map,
-        polls: polls_map,
-        cards: cards_map,
-    } = batch_status_parts(&state, &enrich_ids, viewer_id).await?;
-    let all_for_emoji: Vec<DbStatus> = visible
-        .iter()
-        .cloned()
-        .chain(reblog_map.values().map(|(rs, _, _)| rs.clone()))
-        .collect();
-    let emojis_map = batch_status_emojis(&state, &all_for_emoji).await?;
-    let viewer_ctxs = if let Some(vid) = viewer_id {
-        batch_viewer_contexts(&state, vid, &all_ids).await?
-    } else {
-        HashMap::new()
-    };
-    // Preserve original request order
-    let id_order: HashMap<i64, usize> = ids.iter().enumerate().map(|(i, &id)| (id, i)).collect();
-    let mut indexed: Vec<(usize, Status)> = Vec::with_capacity(visible.len());
-    for s in &visible {
-        let Some(account) = account_map.get(&s.account_id) else {
-            continue;
-        };
-        let media = media_map.get(&s.id).cloned().unwrap_or_default();
-        let reblog = reblog_map.get(&s.id).cloned();
-        let mentions = mentions_map.get(&s.id).cloned().unwrap_or_default();
-        let rb_mentions = reblog
-            .as_ref()
-            .and_then(|(rs, _, _)| mentions_map.get(&rs.id))
-            .cloned()
-            .unwrap_or_default();
-        let ctx = viewer_ctxs.get(&s.id).cloned();
-        let mut api = status_from_db(
-            &state.urls,
-            s,
-            account,
-            media,
-            reblog,
-            ctx,
-            &mentions,
-            &rb_mentions,
-        );
-        api.tags = tags_map.get(&s.id).cloned().unwrap_or_default();
-        api.mentions = mentions;
-        api.emojis = emojis_map.get(&s.id).cloned().unwrap_or_default();
-        api.poll = polls_map.get(&s.id).cloned();
-        api.card = cards_map.get(&s.id).cloned();
-        if let Some(ref mut rb) = api.reblog {
-            let rid: i64 = rb.id.parse().unwrap_or(0);
-            rb.tags = tags_map.get(&rid).cloned().unwrap_or_default();
-            rb.mentions = rb_mentions;
-            rb.emojis = emojis_map.get(&rid).cloned().unwrap_or_default();
-            rb.poll = polls_map.get(&rid).cloned();
-            rb.card = cards_map.get(&rid).cloned();
-        }
-        let order = id_order.get(&s.id).copied().unwrap_or(usize::MAX);
-        indexed.push((order, api));
-    }
-    indexed.sort_by_key(|(i, _)| *i);
-    let mut out: Vec<Status> = indexed.into_iter().map(|(_, s)| s).collect();
-    hydrate_status_stats(&state, out.iter_mut(), viewer_id).await;
+    let mut out =
+        super::timelines::build_status_list_with_filters(&state, visible, viewer_id).await?;
     if with_above.asked() {
         super::posts_above::attach(&state, &mut out, viewer_id).await?;
     }

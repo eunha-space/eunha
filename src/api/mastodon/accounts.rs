@@ -25,9 +25,8 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::status_serialize::*;
 use super::{
-    convert::{account_from_db, status_from_db},
+    convert::account_from_db,
     types::{Account as ApiAccount, PaginationParams, Preferences, Relationship, SuggestionV2},
 };
 use crate::{
@@ -543,111 +542,9 @@ pub async fn get_account_statuses(
     // A `min_id` page reads newest first too.
     let statuses = crate::api::mastodon::timelines::newest_first(min_id, statuses);
 
-    let filter_map = if let Some(vid) = viewer_id {
-        super::timelines::compute_filter_results(&state.db, vid, &statuses).await
-    } else {
-        std::collections::HashMap::new()
-    };
-
-    let effective_ids: Vec<i64> = statuses
-        .iter()
-        .map(|s| s.reblog_of_id.unwrap_or(s.id))
-        .collect();
-    let ctxs = if let Some(vid) = viewer_id {
-        super::statuses::batch_viewer_contexts(&state, vid, &effective_ids).await?
-    } else {
-        std::collections::HashMap::new()
-    };
-
-    let all_status_ids: Vec<i64> = statuses.iter().map(|s| s.id).collect();
-    let media_map = batch_status_media(&state, &all_status_ids).await?;
-    let reblog_map = batch_reblog_data(&state, &statuses).await?;
-    let reblog_ids: Vec<i64> = reblog_map.values().map(|(rs, _, _)| rs.id).collect();
-    let mut enrich_ids = all_status_ids.clone();
-    enrich_ids.extend_from_slice(&reblog_ids);
-    let StatusParts {
-        tags: tags_map,
-        mentions: mentions_map,
-        polls: polls_map,
-        cards: cards_map,
-    } = batch_status_parts(&state, &enrich_ids, viewer_id).await?;
-    let all_statuses_for_emoji: Vec<crate::db::models::Status> = statuses
-        .iter()
-        .cloned()
-        .chain(reblog_map.values().map(|(rs, _, _)| rs.clone()))
-        .collect();
-    let emojis_map = batch_status_emojis(&state, &all_statuses_for_emoji).await?;
-
-    let all_accounts_for_emoji: Vec<crate::db::models::Account> = {
-        let mut seen = std::collections::HashSet::new();
-        std::iter::once(&account)
-            .chain(reblog_map.values().map(|(_, ra, _)| ra))
-            .filter(|a| seen.insert(a.id))
-            .cloned()
-            .collect()
-    };
-    let account_emojis_map = batch_account_emojis(&state, &all_accounts_for_emoji).await;
-    let statuses_roles_map = batch_account_roles(&state, &all_accounts_for_emoji).await;
-
-    let mut result = Vec::with_capacity(statuses.len());
-    for s in &statuses {
-        let media = media_map.get(&s.id).cloned().unwrap_or_default();
-        let reblog = reblog_map.get(&s.id).cloned();
-        let effective_id = s.reblog_of_id.unwrap_or(s.id);
-        let ctx = ctxs.get(&effective_id).cloned();
-        let mentions = mentions_map.get(&s.id).cloned().unwrap_or_default();
-        let rb_mentions = reblog
-            .as_ref()
-            .and_then(|(rs, _, _)| mentions_map.get(&rs.id))
-            .cloned()
-            .unwrap_or_default();
-        let mut api = status_from_db(
-            &state.urls,
-            s,
-            &account,
-            media,
-            reblog,
-            ctx,
-            &mentions,
-            &rb_mentions,
-        );
-        api.account.emojis = account_emojis_map
-            .get(&account.id)
-            .cloned()
-            .unwrap_or_default();
-        api.account.set_roles(
-            statuses_roles_map
-                .get(&account.id)
-                .cloned()
-                .unwrap_or_default(),
-        );
-        api.tags = tags_map.get(&s.id).cloned().unwrap_or_default();
-        api.mentions = mentions;
-        api.emojis = emojis_map.get(&s.id).cloned().unwrap_or_default();
-        api.poll = polls_map.get(&s.id).cloned();
-        api.card = cards_map.get(&s.id).cloned();
-        if let Some(ref mut rb) = api.reblog {
-            let rid: i64 = rb.id.parse().unwrap_or(0);
-            let rb_id: i64 = rb.account.id.parse().unwrap_or(0);
-            rb.account.emojis = account_emojis_map.get(&rb_id).cloned().unwrap_or_default();
-            rb.account
-                .set_roles(statuses_roles_map.get(&rb_id).cloned().unwrap_or_default());
-            rb.tags = tags_map.get(&rid).cloned().unwrap_or_default();
-            rb.mentions = rb_mentions;
-            rb.emojis = emojis_map.get(&rid).cloned().unwrap_or_default();
-            rb.poll = polls_map.get(&rid).cloned();
-            rb.card = cards_map.get(&rid).cloned();
-        }
-        if let Some(filter_json) = filter_map.get(&s.id) {
-            if let Some(arr) = filter_json.as_array() {
-                if !arr.is_empty() {
-                    api.filtered = Some(arr.clone());
-                }
-            }
-        }
-        result.push(api);
-    }
-    hydrate_status_stats(&state, result.iter_mut(), viewer_id).await;
+    let newest = statuses.first().map(|status| status.id);
+    let result =
+        super::timelines::build_status_list_with_filters(&state, statuses, viewer_id).await?;
 
     let bounds = result
         .first()
@@ -658,7 +555,6 @@ pub async fn get_account_statuses(
         super::link_headers_continuing(&req_headers, &uri, bounds, records_continue);
     if reads_outbox {
         use crate::federation::backfill;
-        let newest = statuses.first().map(|status| status.id);
         let reading = backfill::listed(&state, account.id, newest, backfill).await;
         if let Some(value) = reading.refresh.and_then(|value| value.parse().ok()) {
             resp_headers.insert(crate::async_refresh::HEADER, value);

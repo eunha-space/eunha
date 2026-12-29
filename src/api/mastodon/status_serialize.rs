@@ -502,7 +502,7 @@ pub(crate) async fn render_quotes(
     // quoted posts are rendered whole, for the viewer, with what
     // `StatusRelationshipsPresenter` gives them (their flags and `filtered`);
     // `hydrate_status_stats` adds their counts as it does the quoting posts'.
-    let mut built =
+    let built =
         super::timelines::build_status_list_unhydrated(state, &quoted_statuses, viewer_id).await?;
     let filters = match viewer_id {
         Some(vid) => {
@@ -517,12 +517,13 @@ pub(crate) async fn render_quotes(
     let nested = resolve_quotes(state, &qs_ids, viewer_id, true).await?;
 
     let mut qs_map: HashMap<i64, super::types::Status> = HashMap::new();
-    for (qs, mut api) in quoted_statuses.iter().zip(built.drain(..)) {
-        if let Some(serde_json::Value::Array(found)) = filters.get(&qs.id) {
+    for mut api in built {
+        let id: i64 = api.id.parse().unwrap_or(0);
+        if let Some(serde_json::Value::Array(found)) = filters.get(&id) {
             api.filtered = Some(found.clone());
         }
-        api.quote = nested.get(&qs.id).map(|r| r.shallow(how.source_requested));
-        qs_map.insert(qs.id, api);
+        api.quote = nested.get(&id).map(|r| r.shallow(how.source_requested));
+        qs_map.insert(id, api);
     }
 
     Ok(resolved

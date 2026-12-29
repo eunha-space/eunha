@@ -13,7 +13,6 @@ use serde::Deserialize;
 use super::{
     accounts::batch_accounts_to_api,
     extractors::FlexBool,
-    status_serialize::{build_status, fetch_reblog_data, fetch_status_media},
     timelines::{feed_reach, FeedKind},
     types::{SearchResults, Tag},
 };
@@ -210,7 +209,7 @@ pub async fn search(
                 Err(StatusSearchError::App(e)) => return Err(e),
             }
         };
-        render_statuses(&state, &ids, viewer).await
+        render_statuses(&state, &ids, Some(viewer)).await
     };
 
     let hashtags = async {
@@ -262,51 +261,7 @@ async fn resolve_url_into(
 ) -> AppResult<()> {
     match crate::api::mastodon::resolve_url::resolve_url(state, query, viewer_id).await? {
         Some(Resolved::Status(id)) if search_type.is_none_or(|t| t == "statuses") => {
-            let s = sqlx::query_as!(
-                crate::db::models::Status,
-                "SELECT
-                 id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
-                 sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
-                 account_id, application_id, in_reply_to_account_id, poll_id, deleted_at,
-                 edited_at, trendable, ordered_media_attachment_ids, fetched_replies_at,
-                 quote_approval_policy
-                 FROM statuses WHERE id = $1 AND deleted_at IS NULL",
-                id,
-            )
-            .fetch_one(&state.db)
-            .await?;
-            let account = sqlx::query_as!(
-                crate::db::models::Account,
-                "SELECT
-                 id, username, domain, public_key, created_at, updated_at, note, display_name,
-                 uri, url, avatar_file_name, avatar_content_type, avatar_file_size,
-                 avatar_updated_at, header_file_name, header_content_type, header_file_size,
-                 header_updated_at, avatar_remote_url, locked, header_remote_url,
-                 last_webfingered_at, inbox_url, outbox_url, shared_inbox_url, followers_url,
-                 protocol, memorial, moved_to_account_id, featured_collection_url, fields,
-                 actor_type, discoverable, also_known_as, silenced_at, suspended_at,
-                 hide_collections, avatar_storage_schema_version, header_storage_schema_version,
-                 suspension_origin, sensitized_at, trendable, reviewed_at, requested_review_at,
-                 indexable, attribution_domains, following_url, id_scheme,
-                 feature_approval_policy, avatar_description, header_description, show_media,
-                 show_media_replies, show_featured, collections_url, requested_deletion_at
-                 FROM accounts WHERE id = $1",
-                s.account_id
-            )
-            .fetch_one(&state.db)
-            .await?;
-            let media = fetch_status_media(state, s.id).await?;
-            let reblog = fetch_reblog_data(state, &s).await?;
-            // The viewer's context, so that quote_approval and the interaction
-            // flags describe the requester rather than defaulting to unknown.
-            let ctx = if let Some(vid) = viewer_id {
-                super::statuses::batch_viewer_contexts(state, vid, &[s.id])
-                    .await?
-                    .remove(&s.id)
-            } else {
-                None
-            };
-            results.statuses = vec![build_status(state, &s, &account, media, reblog, ctx).await?];
+            results.statuses = render_statuses(state, &[id], viewer_id).await?;
         }
         Some(Resolved::Account(id)) if search_type.is_none_or(|t| t == "accounts") => {
             let account = sqlx::query_as!(
@@ -340,7 +295,7 @@ async fn resolve_url_into(
 async fn render_statuses(
     state: &AppState,
     ids: &[i64],
-    viewer: i64,
+    viewer_id: Option<i64>,
 ) -> AppResult<Vec<super::types::Status>> {
     if ids.is_empty() {
         return Ok(vec![]);
@@ -355,7 +310,7 @@ async fn render_statuses(
         rows.into_iter().map(|s| (s.id, s)).collect();
     let ordered: Vec<crate::db::models::Status> =
         ids.iter().filter_map(|id| by_id.remove(id)).collect();
-    super::timelines::build_status_list_with_filters(state, ordered, Some(viewer)).await
+    super::timelines::build_status_list_with_filters(state, ordered, viewer_id).await
 }
 
 /// `REST::TagSerializer` for each hashtag found: its history, and for a

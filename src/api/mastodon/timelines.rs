@@ -1003,7 +1003,10 @@ pub(crate) async fn build_status_list_unhydrated(
 
     let mut result = Vec::with_capacity(statuses.len());
     for s in statuses {
-        let account = account_map.get(&s.account_id).ok_or(AppError::NotFound)?;
+        // Its account was deleted since the post was read.
+        let Some(account) = account_map.get(&s.account_id) else {
+            continue;
+        };
         let media = media_map.get(&s.id).cloned().unwrap_or_default();
         let reblog = reblog_map.get(&s.id).cloned();
         let effective_id = s.reblog_of_id.unwrap_or(s.id);
@@ -1052,6 +1055,7 @@ pub(crate) async fn build_status_list_unhydrated(
             rb.emojis = emojis_map.get(&rid).cloned().unwrap_or_default();
             rb.poll = polls_map.get(&rid).cloned();
             rb.card = cards_map.get(&rid).cloned();
+            rb.application = applications_map.get(&rid).cloned();
         }
         result.push(api);
     }

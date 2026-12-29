@@ -30,11 +30,7 @@ use super::{
         apply_account_stats, batch_account_emojis, batch_account_roles, batch_account_stats,
         batch_accounts_to_api, fetch_account_emojis,
     },
-    convert::{account_from_db, status_from_db},
-    status_serialize::{
-        batch_reblog_data, batch_status_emojis, batch_status_media, batch_status_parts,
-        hydrate_status_stats, StatusParts,
-    },
+    convert::account_from_db,
     types::{
         Notification, NotificationGroup, NotificationGroupsResponse, NotificationPagination,
         NotificationPolicy, NotificationPolicySummary, NotificationPolicyV1, NotificationRequest,
@@ -472,166 +468,8 @@ pub async fn get_notifications(
     )
     .await;
 
-    let notif_ids_v1: Vec<i64> = notifications.iter().map(|n| n.id).collect();
-    let notif_status_map_v1 = batch_notification_status_ids(&state, &notif_ids_v1).await;
-    let notif_status_ids: Vec<i64> = notif_status_map_v1
-        .values()
-        .copied()
-        .collect::<std::collections::HashSet<_>>()
-        .into_iter()
-        .collect();
-
-    let status_api_map: std::collections::HashMap<i64, super::types::Status> = if !notif_status_ids
-        .is_empty()
-    {
-        let statuses: Vec<crate::db::models::Status> = sqlx::query_as!(
-            crate::db::models::Status,
-            "SELECT
-             id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
-             sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
-             account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
-             trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
-             FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
-            &notif_status_ids,
-        )
-        .fetch_all(&state.db)
-        .await?;
-
-        let stat_account_ids: Vec<i64> = statuses
-            .iter()
-            .map(|s| s.account_id)
-            .collect::<std::collections::HashSet<_>>()
-            .into_iter()
-            .collect();
-        let stat_accounts: Vec<Account> = sqlx::query_as!(
-            Account,
-            "SELECT
-             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
-             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-             header_file_name, header_content_type, header_file_size, header_updated_at,
-             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
-             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
-             also_known_as, silenced_at, suspended_at, hide_collections,
-             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
-             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
-             attribution_domains, following_url, id_scheme, feature_approval_policy,
-             avatar_description, header_description, show_media, show_media_replies,
-             show_featured, collections_url, requested_deletion_at
-             FROM accounts WHERE id = ANY($1::bigint[])",
-            &stat_account_ids,
-        )
-        .fetch_all(&state.db)
-        .await?;
-        let stat_account_map: std::collections::HashMap<i64, Account> =
-            stat_accounts.into_iter().map(|a| (a.id, a)).collect();
-
-        let all_ids: Vec<i64> = statuses.iter().map(|s| s.id).collect();
-        let media_map = batch_status_media(&state, &all_ids).await?;
-        let reblog_map = batch_reblog_data(&state, &statuses).await?;
-        let reblog_ids: Vec<i64> = reblog_map.values().map(|(rs, _, _)| rs.id).collect();
-        let mut enrich_ids = all_ids.clone();
-        enrich_ids.extend_from_slice(&reblog_ids);
-        let StatusParts {
-            tags: tags_map,
-            mentions: mentions_map,
-            polls: polls_map,
-            cards: cards_map,
-        } = batch_status_parts(&state, &enrich_ids, Some(auth.account_id)).await?;
-        let all_statuses_for_emoji: Vec<crate::db::models::Status> = statuses
-            .iter()
-            .cloned()
-            .chain(reblog_map.values().map(|(rs, _, _)| rs.clone()))
-            .collect();
-        let emojis_map = batch_status_emojis(&state, &all_statuses_for_emoji).await?;
-        let viewer_ctxs =
-            super::statuses::batch_viewer_contexts(&state, auth.account_id, &all_ids).await?;
-        let notif_filter_map =
-            super::timelines::compute_filter_results(&state.db, auth.account_id, &statuses).await;
-        let all_accounts_for_emoji: Vec<Account> = {
-            let mut seen = std::collections::HashSet::new();
-            stat_account_map
-                .values()
-                .chain(reblog_map.values().map(|(_, ra, _)| ra))
-                .filter(|a| seen.insert(a.id))
-                .cloned()
-                .collect()
-        };
-        let stat_account_emojis_map = batch_account_emojis(&state, &all_accounts_for_emoji).await;
-        let stat_account_roles_map = batch_account_roles(&state, &all_accounts_for_emoji).await;
-
-        let mut map = std::collections::HashMap::new();
-        for s in &statuses {
-            let Some(account) = stat_account_map.get(&s.account_id) else {
-                continue;
-            };
-            let media = media_map.get(&s.id).cloned().unwrap_or_default();
-            let reblog = reblog_map.get(&s.id).cloned();
-            let mentions = mentions_map.get(&s.id).cloned().unwrap_or_default();
-            let rb_mentions = reblog
-                .as_ref()
-                .and_then(|(rs, _, _)| mentions_map.get(&rs.id))
-                .cloned()
-                .unwrap_or_default();
-            let ctx = viewer_ctxs.get(&s.id).cloned();
-            let mut api = status_from_db(
-                &state.urls,
-                s,
-                account,
-                media,
-                reblog,
-                ctx,
-                &mentions,
-                &rb_mentions,
-            );
-            api.account.emojis = stat_account_emojis_map
-                .get(&account.id)
-                .cloned()
-                .unwrap_or_default();
-            api.account.set_roles(
-                stat_account_roles_map
-                    .get(&account.id)
-                    .cloned()
-                    .unwrap_or_default(),
-            );
-            api.tags = tags_map.get(&s.id).cloned().unwrap_or_default();
-            api.mentions = mentions;
-            api.emojis = emojis_map.get(&s.id).cloned().unwrap_or_default();
-            api.poll = polls_map.get(&s.id).cloned();
-            api.card = cards_map.get(&s.id).cloned();
-            if let Some(ref mut rb) = api.reblog {
-                let rid: i64 = rb.id.parse().unwrap_or(0);
-                let rb_id: i64 = rb.account.id.parse().unwrap_or(0);
-                rb.account.emojis = stat_account_emojis_map
-                    .get(&rb_id)
-                    .cloned()
-                    .unwrap_or_default();
-                rb.account.set_roles(
-                    stat_account_roles_map
-                        .get(&rb_id)
-                        .cloned()
-                        .unwrap_or_default(),
-                );
-                rb.tags = tags_map.get(&rid).cloned().unwrap_or_default();
-                rb.mentions = rb_mentions;
-                rb.emojis = emojis_map.get(&rid).cloned().unwrap_or_default();
-                rb.poll = polls_map.get(&rid).cloned();
-                rb.card = cards_map.get(&rid).cloned();
-            }
-            if let Some(filter_json) = notif_filter_map.get(&s.id) {
-                if let Some(arr) = filter_json.as_array() {
-                    if !arr.is_empty() {
-                        api.filtered = Some(arr.clone());
-                    }
-                }
-            }
-            map.insert(s.id, api);
-        }
-        hydrate_status_stats(&state, map.values_mut(), auth.account_id).await;
-        map
-    } else {
-        std::collections::HashMap::new()
-    };
+    let (notif_status_map_v1, status_api_map) =
+        notification_statuses(&state, auth.account_id, &notifications).await?;
 
     // Batch-fetch reports for admin.report notifications (via activity_id/activity_type polymorphic association)
     let report_ids: Vec<i64> = notifications
@@ -1232,6 +1070,20 @@ fn notification_fallback(
     }))
 }
 
+/// `statuses` as the viewer sees them, by id.
+async fn rendered_by_id(
+    state: &AppState,
+    statuses: Vec<crate::db::models::Status>,
+    viewer: i64,
+) -> AppResult<std::collections::HashMap<i64, super::types::Status>> {
+    let rendered =
+        super::timelines::build_status_list_with_filters(state, statuses, Some(viewer)).await?;
+    Ok(rendered
+        .into_iter()
+        .filter_map(|status| Some((status.id.parse().ok()?, status)))
+        .collect())
+}
+
 /// The notifications' statuses as the viewer sees them, by id, and which
 /// status each notification is about.
 async fn notification_statuses(
@@ -1250,158 +1102,25 @@ async fn notification_statuses(
         .collect::<std::collections::HashSet<_>>()
         .into_iter()
         .collect();
-    let status_api_map: std::collections::HashMap<i64, super::types::Status> = if !notif_status_ids
-        .is_empty()
-    {
-        let statuses: Vec<crate::db::models::Status> = sqlx::query_as!(
-            crate::db::models::Status,
-            "SELECT
+    let status_api_map: std::collections::HashMap<i64, super::types::Status> =
+        if !notif_status_ids.is_empty() {
+            let statuses: Vec<crate::db::models::Status> = sqlx::query_as!(
+                crate::db::models::Status,
+                "SELECT
              id, uri, text, created_at, updated_at, in_reply_to_id, reblog_of_id, url,
              sensitive, visibility, spoiler_text, reply, language, conversation_id, local,
              account_id, application_id, in_reply_to_account_id, poll_id, deleted_at, edited_at,
              trendable, ordered_media_attachment_ids, fetched_replies_at, quote_approval_policy
              FROM statuses WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL",
-            &notif_status_ids,
-        )
-        .fetch_all(&state.db)
-        .await?;
+                &notif_status_ids,
+            )
+            .fetch_all(&state.db)
+            .await?;
 
-        let stat_account_ids: Vec<i64> = statuses
-            .iter()
-            .map(|s| s.account_id)
-            .collect::<std::collections::HashSet<_>>()
-            .into_iter()
-            .collect();
-        let stat_accounts: Vec<Account> = sqlx::query_as!(
-            Account,
-            "SELECT
-             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
-             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-             header_file_name, header_content_type, header_file_size, header_updated_at,
-             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
-             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
-             also_known_as, silenced_at, suspended_at, hide_collections,
-             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
-             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
-             attribution_domains, following_url, id_scheme, feature_approval_policy,
-             avatar_description, header_description, show_media, show_media_replies,
-             show_featured, collections_url, requested_deletion_at
-             FROM accounts WHERE id = ANY($1::bigint[])",
-            &stat_account_ids,
-        )
-        .fetch_all(&state.db)
-        .await?;
-        let stat_account_map: std::collections::HashMap<i64, Account> =
-            stat_accounts.into_iter().map(|a| (a.id, a)).collect();
-
-        let all_ids: Vec<i64> = statuses.iter().map(|s| s.id).collect();
-        let media_map = batch_status_media(state, &all_ids).await?;
-        let reblog_map = batch_reblog_data(state, &statuses).await?;
-        let reblog_ids: Vec<i64> = reblog_map.values().map(|(rs, _, _)| rs.id).collect();
-        let mut enrich_ids = all_ids.clone();
-        enrich_ids.extend_from_slice(&reblog_ids);
-        let StatusParts {
-            tags: tags_map,
-            mentions: mentions_map,
-            polls: polls_map,
-            cards: cards_map,
-        } = batch_status_parts(state, &enrich_ids, Some(viewer)).await?;
-        let all_statuses_for_emoji: Vec<crate::db::models::Status> = statuses
-            .iter()
-            .cloned()
-            .chain(reblog_map.values().map(|(rs, _, _)| rs.clone()))
-            .collect();
-        let emojis_map = batch_status_emojis(state, &all_statuses_for_emoji).await?;
-        let viewer_ctxs = super::statuses::batch_viewer_contexts(state, viewer, &all_ids).await?;
-        let notif_filter_map =
-            super::timelines::compute_filter_results(&state.db, viewer, &statuses).await;
-        let all_accounts_for_emoji_v2: Vec<Account> = {
-            let mut seen = std::collections::HashSet::new();
-            stat_account_map
-                .values()
-                .chain(reblog_map.values().map(|(_, ra, _)| ra))
-                .filter(|a| seen.insert(a.id))
-                .cloned()
-                .collect()
+            rendered_by_id(state, statuses, viewer).await?
+        } else {
+            std::collections::HashMap::new()
         };
-        let stat_account_emojis_map_v2 =
-            batch_account_emojis(state, &all_accounts_for_emoji_v2).await;
-        let stat_account_roles_map_v2 =
-            batch_account_roles(state, &all_accounts_for_emoji_v2).await;
-
-        let mut map = std::collections::HashMap::new();
-        for s in &statuses {
-            let Some(account) = stat_account_map.get(&s.account_id) else {
-                continue;
-            };
-            let media = media_map.get(&s.id).cloned().unwrap_or_default();
-            let reblog = reblog_map.get(&s.id).cloned();
-            let mentions = mentions_map.get(&s.id).cloned().unwrap_or_default();
-            let rb_mentions = reblog
-                .as_ref()
-                .and_then(|(rs, _, _)| mentions_map.get(&rs.id))
-                .cloned()
-                .unwrap_or_default();
-            let ctx = viewer_ctxs.get(&s.id).cloned();
-            let mut api = status_from_db(
-                &state.urls,
-                s,
-                account,
-                media,
-                reblog,
-                ctx,
-                &mentions,
-                &rb_mentions,
-            );
-            api.account.emojis = stat_account_emojis_map_v2
-                .get(&account.id)
-                .cloned()
-                .unwrap_or_default();
-            api.account.set_roles(
-                stat_account_roles_map_v2
-                    .get(&account.id)
-                    .cloned()
-                    .unwrap_or_default(),
-            );
-            api.tags = tags_map.get(&s.id).cloned().unwrap_or_default();
-            api.mentions = mentions;
-            api.emojis = emojis_map.get(&s.id).cloned().unwrap_or_default();
-            api.poll = polls_map.get(&s.id).cloned();
-            api.card = cards_map.get(&s.id).cloned();
-            if let Some(ref mut rb) = api.reblog {
-                let rid: i64 = rb.id.parse().unwrap_or(0);
-                let rb_id: i64 = rb.account.id.parse().unwrap_or(0);
-                rb.account.emojis = stat_account_emojis_map_v2
-                    .get(&rb_id)
-                    .cloned()
-                    .unwrap_or_default();
-                rb.account.set_roles(
-                    stat_account_roles_map_v2
-                        .get(&rb_id)
-                        .cloned()
-                        .unwrap_or_default(),
-                );
-                rb.tags = tags_map.get(&rid).cloned().unwrap_or_default();
-                rb.mentions = rb_mentions;
-                rb.emojis = emojis_map.get(&rid).cloned().unwrap_or_default();
-                rb.poll = polls_map.get(&rid).cloned();
-                rb.card = cards_map.get(&rid).cloned();
-            }
-            if let Some(filter_json) = notif_filter_map.get(&s.id) {
-                if let Some(arr) = filter_json.as_array() {
-                    if !arr.is_empty() {
-                        api.filtered = Some(arr.clone());
-                    }
-                }
-            }
-            map.insert(s.id, api);
-        }
-        hydrate_status_stats(state, map.values_mut(), viewer).await;
-        map
-    } else {
-        std::collections::HashMap::new()
-    };
     Ok((notif_status_map, status_api_map))
 }
 
@@ -2256,123 +1975,7 @@ pub async fn get_notification_requests(
         .fetch_all(&state.db)
         .await?;
 
-        let ls_media_map = batch_status_media(&state, &last_status_ids).await?;
-        let ls_reblog_map = batch_reblog_data(&state, &ls_statuses).await?;
-        let ls_reblog_ids: Vec<i64> = ls_reblog_map.values().map(|(rs, _, _)| rs.id).collect();
-        let mut ls_enrich_ids = last_status_ids.clone();
-        ls_enrich_ids.extend_from_slice(&ls_reblog_ids);
-        let StatusParts {
-            tags: ls_tags_map,
-            mentions: ls_mentions_map,
-            polls: ls_polls_map,
-            cards: ls_cards_map,
-        } = batch_status_parts(&state, &ls_enrich_ids, Some(auth.account_id)).await?;
-        let ls_all_for_emoji: Vec<crate::db::models::Status> = ls_statuses
-            .iter()
-            .cloned()
-            .chain(ls_reblog_map.values().map(|(rs, _, _)| rs.clone()))
-            .collect();
-        let ls_emojis_map = batch_status_emojis(&state, &ls_all_for_emoji).await?;
-
-        let ls_account_ids: Vec<i64> = ls_statuses
-            .iter()
-            .map(|s| s.account_id)
-            .collect::<std::collections::HashSet<_>>()
-            .into_iter()
-            .collect();
-        let ls_accounts: Vec<Account> = sqlx::query_as!(
-            Account,
-            "SELECT
-             id, username, domain, public_key, created_at, updated_at, note, display_name, uri,
-             url, avatar_file_name, avatar_content_type, avatar_file_size, avatar_updated_at,
-             header_file_name, header_content_type, header_file_size, header_updated_at,
-             avatar_remote_url, locked, header_remote_url, last_webfingered_at, inbox_url,
-             outbox_url, shared_inbox_url, followers_url, protocol, memorial,
-             moved_to_account_id, featured_collection_url, fields, actor_type, discoverable,
-             also_known_as, silenced_at, suspended_at, hide_collections,
-             avatar_storage_schema_version, header_storage_schema_version, suspension_origin,
-             sensitized_at, trendable, reviewed_at, requested_review_at, indexable,
-             attribution_domains, following_url, id_scheme, feature_approval_policy,
-             avatar_description, header_description, show_media, show_media_replies,
-             show_featured, collections_url, requested_deletion_at
-             FROM accounts WHERE id = ANY($1::bigint[])",
-            &ls_account_ids,
-        )
-        .fetch_all(&state.db)
-        .await?;
-        let ls_account_map: std::collections::HashMap<i64, Account> =
-            ls_accounts.into_iter().map(|a| (a.id, a)).collect();
-        let ls_all_accounts_for_emoji: Vec<Account> = {
-            let mut seen = std::collections::HashSet::new();
-            ls_account_map
-                .values()
-                .chain(ls_reblog_map.values().map(|(_, ra, _)| ra))
-                .filter(|a| seen.insert(a.id))
-                .cloned()
-                .collect()
-        };
-        let ls_account_emojis_map = batch_account_emojis(&state, &ls_all_accounts_for_emoji).await;
-        let ls_account_roles_map = batch_account_roles(&state, &ls_all_accounts_for_emoji).await;
-
-        for s in &ls_statuses {
-            let Some(account) = ls_account_map.get(&s.account_id) else {
-                continue;
-            };
-            let media = ls_media_map.get(&s.id).cloned().unwrap_or_default();
-            let reblog = ls_reblog_map.get(&s.id).cloned();
-            let mentions = ls_mentions_map.get(&s.id).cloned().unwrap_or_default();
-            let rb_mentions = reblog
-                .as_ref()
-                .and_then(|(rs, _, _)| ls_mentions_map.get(&rs.id))
-                .cloned()
-                .unwrap_or_default();
-            let mut api = status_from_db(
-                &state.urls,
-                s,
-                account,
-                media,
-                reblog,
-                None,
-                &mentions,
-                &rb_mentions,
-            );
-            api.account.emojis = ls_account_emojis_map
-                .get(&account.id)
-                .cloned()
-                .unwrap_or_default();
-            api.account.set_roles(
-                ls_account_roles_map
-                    .get(&account.id)
-                    .cloned()
-                    .unwrap_or_default(),
-            );
-            api.tags = ls_tags_map.get(&s.id).cloned().unwrap_or_default();
-            api.mentions = mentions;
-            api.emojis = ls_emojis_map.get(&s.id).cloned().unwrap_or_default();
-            api.poll = ls_polls_map.get(&s.id).cloned();
-            api.card = ls_cards_map.get(&s.id).cloned();
-            if let Some(ref mut rb) = api.reblog {
-                let rid: i64 = rb.id.parse().unwrap_or(0);
-                let rb_id: i64 = rb.account.id.parse().unwrap_or(0);
-                rb.account.emojis = ls_account_emojis_map
-                    .get(&rb_id)
-                    .cloned()
-                    .unwrap_or_default();
-                rb.account.set_roles(
-                    ls_account_roles_map
-                        .get(&rb_id)
-                        .cloned()
-                        .unwrap_or_default(),
-                );
-                rb.tags = ls_tags_map.get(&rid).cloned().unwrap_or_default();
-                rb.mentions = rb_mentions;
-                rb.emojis = ls_emojis_map.get(&rid).cloned().unwrap_or_default();
-                rb.poll = ls_polls_map.get(&rid).cloned();
-                rb.card = ls_cards_map.get(&rid).cloned();
-            }
-            last_status_map.insert(s.id, api);
-        }
-        hydrate_status_stats(&state, last_status_map.values_mut(), auth.account_id).await;
+        last_status_map = rendered_by_id(&state, ls_statuses, auth.account_id).await?;
     }
 
     // Batch-fetch account emojis/roles for notification request senders

@@ -53,6 +53,7 @@ mod search_elasticsearch;
 mod server_admin;
 mod server_checks;
 mod status_context;
+mod status_lists;
 mod status_removal;
 mod status_validation;
 mod statuses;
