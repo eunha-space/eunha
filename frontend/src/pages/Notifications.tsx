@@ -24,7 +24,7 @@ import { useMyPermissions } from '../hooks/use-my-permissions.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStreamingSubscription } from '../hooks/use-streaming-subscription.ts'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { HeadingTabs } from '@/components/heading-tabs.tsx'
 import { tabsFloor } from '@/components/profile-tabs.tsx'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
@@ -770,7 +770,9 @@ export default function Notifications() {
           </TimelinePager>
         </>
       ) : (
-        <NotificationsFeed />
+        <PageBody>
+          <NotificationsFeed />
+        </PageBody>
       )}
     </div>
   )

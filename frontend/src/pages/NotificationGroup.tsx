@@ -8,7 +8,7 @@ import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { useListRelationships } from '../hooks/use-list-relationships.ts'
 import { SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
@@ -65,48 +65,50 @@ export default function NotificationGroup() {
     <div className="page-frame">
       <TopBar />
       <PageHeader title={titleFor(newest?.type)} back="/notifications" />
-      {!token ? (
-        <SignInNote>
-          {t({ id: 'eunha.notifications.sign_in_to_see_your_notifications', defaultMessage: 'Sign in to see your notifications.' })}
-        </SignInNote>
-      ) : (
-        <>
-          {status && (
-            <div className="mb-2 overflow-hidden rounded-md border">
-              <StatusCard status={status.reblog ?? status} token={token} mediaThumbnail />
+      <PageBody>
+        {!token ? (
+          <SignInNote>
+            {t({ id: 'eunha.notifications.sign_in_to_see_your_notifications', defaultMessage: 'Sign in to see your notifications.' })}
+          </SignInNote>
+        ) : (
+          <>
+            {status && (
+              <div className="mb-2 overflow-hidden rounded-md border">
+                <StatusCard status={status.reblog ?? status} token={token} mediaThumbnail />
+              </div>
+            )}
+            {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
+            <div className="space-y-1">
+              {accounts === null && !feed.error && <AccountListSkeleton />}
+              {accounts?.map((a) => {
+                const relationship = relationshipOf(a.id)
+                return (
+                  <AccountRow
+                    key={a.id}
+                    account={a}
+                    action={
+                      relationship && (
+                        <FollowButton
+                          account={a}
+                          relationship={relationship}
+                          token={token}
+                          onChange={setRelationship}
+                        />
+                      )
+                    }
+                  />
+                )
+              })}
+              <InfiniteScroll
+                onLoadMore={feed.loadMore}
+                loading={feed.loadingMore}
+                done={feed.done}
+                hasItems={!!accounts?.length}
+              />
             </div>
-          )}
-          {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
-          <div className="space-y-1">
-            {accounts === null && !feed.error && <AccountListSkeleton />}
-            {accounts?.map((a) => {
-              const relationship = relationshipOf(a.id)
-              return (
-                <AccountRow
-                  key={a.id}
-                  account={a}
-                  action={
-                    relationship && (
-                      <FollowButton
-                        account={a}
-                        relationship={relationship}
-                        token={token}
-                        onChange={setRelationship}
-                      />
-                    )
-                  }
-                />
-              )
-            })}
-            <InfiniteScroll
-              onLoadMore={feed.loadMore}
-              loading={feed.loadingMore}
-              done={feed.done}
-              hasItems={!!accounts?.length}
-            />
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </PageBody>
     </div>
   )
 }

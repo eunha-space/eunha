@@ -21,7 +21,7 @@ import {
 import { useConfirm } from '@/components/confirm.tsx'
 import { SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Input } from '@/components/ui/input.tsx'
@@ -332,238 +332,240 @@ function InvitesPage() {
           {t({ id: 'eunha.invites.invite_tree', defaultMessage: 'Invite tree' })}
         </Button>
       </PageHeader>
-      <p className="text-muted-foreground mb-5 text-sm">
-        {t({ id: 'eunha.invites.bring_someone_you_would_like_to', defaultMessage: 'Bring someone you would like to see here.' })}
-      </p>
-      {!token ? (
-        <SignInNote>{t({ id: 'eunha.invites.sign_in_to_view_your_invites', defaultMessage: 'Sign in to view your invites.' })}</SignInNote>
-      ) : (
-        <>
-          {permissionError && (
-            <p role="alert" className="text-destructive mb-3 text-sm">
-              {permissionError}
-            </p>
-          )}
-          {perms.canGrant && (
-            <Button
-              className="mb-4"
-              variant="outline"
-              render={<Link to="/admin/invites" />}
-            >
-              {t({ id: 'eunha.invites.grant_invites', defaultMessage: 'Grant invites' })}
-            </Button>
-          )}
-          {error && (
-            <p role="alert" className="text-destructive mb-3 text-sm">
-              {error}{' '}
+      <PageBody>
+        <p className="text-muted-foreground mb-5 text-sm">
+          {t({ id: 'eunha.invites.bring_someone_you_would_like_to', defaultMessage: 'Bring someone you would like to see here.' })}
+        </p>
+        {!token ? (
+          <SignInNote>{t({ id: 'eunha.invites.sign_in_to_view_your_invites', defaultMessage: 'Sign in to view your invites.' })}</SignInNote>
+        ) : (
+          <>
+            {permissionError && (
+              <p role="alert" className="text-destructive mb-3 text-sm">
+                {permissionError}
+              </p>
+            )}
+            {perms.canGrant && (
               <Button
-                size="sm"
+                className="mb-4"
                 variant="outline"
-                onClick={() => setRetry((n) => n + 1)}
+                render={<Link to="/admin/invites" />}
               >
-                {t({ id: 'bundle_column_error.retry', defaultMessage: 'Try again' })}
+                {t({ id: 'eunha.invites.grant_invites', defaultMessage: 'Grant invites' })}
               </Button>
-            </p>
-          )}
-          {invites === null && !error && (
-            <SectionSkeleton rows={3} />
-          )}
-          {invites !== null && (
-            <section
-              className="mb-6 space-y-3 rounded-lg border p-4"
-              aria-label={t({ id: 'eunha.invites.share_an_invite', defaultMessage: 'Share an invite' })}
-            >
-              <h2 className="text-xl font-semibold">
-                {allowance
-                  ? t({ id: 'eunha.invites.invite_people', defaultMessage: 'Invite {count, plural, one {# person} other {# people}}' }, { count: allowance })
-                  : usable.length
-                    ? t({ id: 'eunha.invites.links_available', defaultMessage: '{count, plural, one {# invite link} other {# invite links}} available' }, { count: usable.length })
-                    : t({ id: 'eunha.invites.no_invites_available', defaultMessage: 'No invites available' })}
-              </h2>
-              {selected ? (
-                <>
-                  <p className="text-muted-foreground text-sm">
-                    {selected.max_uses === 1
-                      ? t({ id: 'eunha.invites.each_link_admits_one_person', defaultMessage: 'Each link admits one person.' })
-                      : selected.max_uses === null
-                        ? t({ id: 'eunha.invites.this_link_allows_unlimited_signups', defaultMessage: 'This link allows unlimited signups.' })
-                        : t({ id: 'eunha.invites.uses_remaining', defaultMessage: 'This link has {count} uses remaining.' }, { count: selected.max_uses - selected.uses })}
-                    {perms.canInvite ? t({ id: 'eunha.invites.you_can_also_create_more_links', defaultMessage: ' You can also create more links.' }) : ''}
-                  </p>
-                  <div className="text-muted-foreground flex flex-wrap justify-between gap-2 text-xs">
-                    <span>{inviteExpiry(selected)}</span>
-                  </div>
-                  <p className="text-muted-foreground text-xs">
-                    {approval(selected)} · {t({ id: 'eunha.invites.email_confirmation_required', defaultMessage: 'Email confirmation required' })}
-                  </p>
-                  <Input
-                    aria-label={t({ id: 'eunha.invites.selected_invite_link', defaultMessage: 'Selected invite link' })}
-                    readOnly
-                    value={selected.url}
-                    className="font-mono text-xs"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <Button disabled={!!error} onClick={() => copy(selected)}>
-                      <Copy />
-                      {copied.has(selected.id)
-                        ? t({ id: 'eunha.invites.copy_this_link_again', defaultMessage: 'Copy this link again' })
-                        : t({ id: 'eunha.invites.copy_invite_link', defaultMessage: 'Copy invite link' })}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={usable.length < 2 || !!error}
-                      onClick={next}
-                    >
-                      {t({ id: 'eunha.invites.choose_another_link', defaultMessage: 'Choose another link' })}
-                    </Button>
-                  </div>
-                  <p className="text-muted-foreground text-xs">
-                    {copied.has(selected.id) ? t({ id: 'eunha.invites.copied_this_visit', defaultMessage: 'Copied this visit. ' }) : ''}
-                    {selected.max_uses === 1
-                      ? t({ id: 'eunha.invites.send_this_link_to_one_person', defaultMessage: 'Send this link to one person. Choose another link for someone else.' })
-                      : t({ id: 'eunha.invites.share_this_link_within_its_remaining', defaultMessage: 'Share this link within its remaining uses.' })}{' '}
-                    {t({ id: 'eunha.invites.copying_does_not_consume', defaultMessage: 'Copying does not consume a use.' })}
-                  </p>
-                </>
-              ) : (
-                <p className="text-muted-foreground text-sm">
-                  {perms.canInvite
-                    ? t({ id: 'eunha.invites.create_an_invite_link_below', defaultMessage: 'Create an invite link below.' })
-                    : t({ id: 'eunha.invites.staff_distribute_invites', defaultMessage: 'Staff hand out the invites here. Check back when you receive more.' })}
-                </p>
-              )}
-            </section>
-          )}
-          {perms.canInvite && (
-            <details className="mb-6 rounded-lg border p-4">
-              <summary className="cursor-pointer font-medium">
-                {t({ id: 'eunha.invites.create_invite_link', defaultMessage: 'Create invite link' })}
-              </summary>
-              <div className="mt-4 space-y-3">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label>{t({ id: 'mastodon.invites.table.uses', defaultMessage: 'Uses' })}</Label>
-                    <Select
-                      items={MAX_USES}
-                      value={maxUses}
-                      onValueChange={(v) => setMaxUses(v ?? '0')}
-                    >
-                      <SelectTrigger
-                        className="w-full"
-                        aria-label={t({ id: 'eunha.invites.maximum_uses', defaultMessage: 'Maximum uses' })}
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {Object.entries(MAX_USES).map(([value, label]) => (
-                            <SelectItem key={value} value={value}>
-                              {label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label>{t({ id: 'eunha.invites.expiry', defaultMessage: 'Expiry' })}</Label>
-                    <Select
-                      items={EXPIRES_IN}
-                      value={expiresIn}
-                      onValueChange={(v) => setExpiresIn(v ?? '0')}
-                    >
-                      <SelectTrigger className="w-full" aria-label={t({ id: 'eunha.invites.expiry', defaultMessage: 'Expiry' })}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {Object.entries(EXPIRES_IN).map(([value, label]) => (
-                            <SelectItem key={value} value={value}>
-                              {label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <label className="flex items-center gap-2 text-sm">
-                  <Switch
-                    checked={autofollow}
-                    onCheckedChange={setAutofollow}
-                  />
-                  {t({ id: 'eunha.invites.new_members_auto_follow_me', defaultMessage: 'New members auto-follow me' })}
-                </label>
-                <Button onClick={create} disabled={creating}>
-                  {creating ? t({ id: 'eunha.common.creating', defaultMessage: 'Creating…' }) : t({ id: 'eunha.invites.create_invite_link', defaultMessage: 'Create invite link' })}
+            )}
+            {error && (
+              <p role="alert" className="text-destructive mb-3 text-sm">
+                {error}{' '}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setRetry((n) => n + 1)}
+                >
+                  {t({ id: 'bundle_column_error.retry', defaultMessage: 'Try again' })}
                 </Button>
-              </div>
-            </details>
-          )}
-
-          {invites && invites.length > 0 && (
-            <details className="mb-6">
-              <summary className="cursor-pointer py-2 text-sm font-medium">
-                {t({ id: 'eunha.invites.manage_links', defaultMessage: 'Manage links' })}{' '}
-                <span className="text-muted-foreground ml-2 font-normal">
-                  {t({ id: 'eunha.invites.count_available', defaultMessage: '{count} available' }, { count: usable.length })}
-                </span>
-              </summary>
-              <div
-                className="my-3 flex flex-wrap gap-2"
-                role="group"
-                aria-label={t({ id: 'eunha.invites.link_status', defaultMessage: 'Link status' })}
+              </p>
+            )}
+            {invites === null && !error && (
+              <SectionSkeleton rows={3} />
+            )}
+            {invites !== null && (
+              <section
+                className="mb-6 space-y-3 rounded-lg border p-4"
+                aria-label={t({ id: 'eunha.invites.share_an_invite', defaultMessage: 'Share an invite' })}
               >
-                {/* i18n-ignore: values; the buttons show their labels. */}
-                {(['Available', 'Fully used', 'Expired', 'Unavailable'] as const).map(
-                  (s) => (
-                    <Button
-                      key={s}
-                      size="sm"
-                      variant={status === s ? 'default' : 'outline'}
-                      aria-pressed={status === s}
-                      onClick={() => setStatus(s)}
-                    >
-                      {s === 'Fully used'
-                        ? t({ id: 'eunha.invites.fully_used', defaultMessage: 'Fully used' })
-                        : inviteStatusLabel(s)}
-                    </Button>
-                  ),
-                )}
-              </div>
-              <div className="space-y-4">
-                {[...historyGroups].map(([id, list]) => (
-                  <section key={id} className="space-y-2">
-                    <h3 className="text-muted-foreground text-xs">
-                      {list[0].grant
-                        ? grantLabel(list[0])
-                        : t({ id: 'eunha.invites.other_invite_links', defaultMessage: 'Other invite links' })}
-                    </h3>
-                    {list.map((invite) => (
-                      <InviteRow
-                        key={invite.id}
-                        invite={invite}
-                        copied={copied.has(invite.id)}
-                        onCopy={copy}
-                        onRevoke={revoke}
-                        pending={revoking.has(invite.id)}
-                      />
-                    ))}
-                  </section>
-                ))}
-                {historyGroups.size === 0 && (
+                <h2 className="text-xl font-semibold">
+                  {allowance
+                    ? t({ id: 'eunha.invites.invite_people', defaultMessage: 'Invite {count, plural, one {# person} other {# people}}' }, { count: allowance })
+                    : usable.length
+                      ? t({ id: 'eunha.invites.links_available', defaultMessage: '{count, plural, one {# invite link} other {# invite links}} available' }, { count: usable.length })
+                      : t({ id: 'eunha.invites.no_invites_available', defaultMessage: 'No invites available' })}
+                </h2>
+                {selected ? (
+                  <>
+                    <p className="text-muted-foreground text-sm">
+                      {selected.max_uses === 1
+                        ? t({ id: 'eunha.invites.each_link_admits_one_person', defaultMessage: 'Each link admits one person.' })
+                        : selected.max_uses === null
+                          ? t({ id: 'eunha.invites.this_link_allows_unlimited_signups', defaultMessage: 'This link allows unlimited signups.' })
+                          : t({ id: 'eunha.invites.uses_remaining', defaultMessage: 'This link has {count} uses remaining.' }, { count: selected.max_uses - selected.uses })}
+                      {perms.canInvite ? t({ id: 'eunha.invites.you_can_also_create_more_links', defaultMessage: ' You can also create more links.' }) : ''}
+                    </p>
+                    <div className="text-muted-foreground flex flex-wrap justify-between gap-2 text-xs">
+                      <span>{inviteExpiry(selected)}</span>
+                    </div>
+                    <p className="text-muted-foreground text-xs">
+                      {approval(selected)} · {t({ id: 'eunha.invites.email_confirmation_required', defaultMessage: 'Email confirmation required' })}
+                    </p>
+                    <Input
+                      aria-label={t({ id: 'eunha.invites.selected_invite_link', defaultMessage: 'Selected invite link' })}
+                      readOnly
+                      value={selected.url}
+                      className="font-mono text-xs"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button disabled={!!error} onClick={() => copy(selected)}>
+                        <Copy />
+                        {copied.has(selected.id)
+                          ? t({ id: 'eunha.invites.copy_this_link_again', defaultMessage: 'Copy this link again' })
+                          : t({ id: 'eunha.invites.copy_invite_link', defaultMessage: 'Copy invite link' })}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        disabled={usable.length < 2 || !!error}
+                        onClick={next}
+                      >
+                        {t({ id: 'eunha.invites.choose_another_link', defaultMessage: 'Choose another link' })}
+                      </Button>
+                    </div>
+                    <p className="text-muted-foreground text-xs">
+                      {copied.has(selected.id) ? t({ id: 'eunha.invites.copied_this_visit', defaultMessage: 'Copied this visit. ' }) : ''}
+                      {selected.max_uses === 1
+                        ? t({ id: 'eunha.invites.send_this_link_to_one_person', defaultMessage: 'Send this link to one person. Choose another link for someone else.' })
+                        : t({ id: 'eunha.invites.share_this_link_within_its_remaining', defaultMessage: 'Share this link within its remaining uses.' })}{' '}
+                      {t({ id: 'eunha.invites.copying_does_not_consume', defaultMessage: 'Copying does not consume a use.' })}
+                    </p>
+                  </>
+                ) : (
                   <p className="text-muted-foreground text-sm">
-                    {t(
-                      { id: 'eunha.invites.no_links', defaultMessage: '{status, select, Used {No used links.} Expired {No expired links.} Unavailable {No unavailable links.} other {No available links.}}' },
-                      { status },
-                    )}
+                    {perms.canInvite
+                      ? t({ id: 'eunha.invites.create_an_invite_link_below', defaultMessage: 'Create an invite link below.' })
+                      : t({ id: 'eunha.invites.staff_distribute_invites', defaultMessage: 'Staff hand out the invites here. Check back when you receive more.' })}
                   </p>
                 )}
-              </div>
-            </details>
-          )}
-        </>
-      )}
+              </section>
+            )}
+            {perms.canInvite && (
+              <details className="mb-6 rounded-lg border p-4">
+                <summary className="cursor-pointer font-medium">
+                  {t({ id: 'eunha.invites.create_invite_link', defaultMessage: 'Create invite link' })}
+                </summary>
+                <div className="mt-4 space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label>{t({ id: 'mastodon.invites.table.uses', defaultMessage: 'Uses' })}</Label>
+                      <Select
+                        items={MAX_USES}
+                        value={maxUses}
+                        onValueChange={(v) => setMaxUses(v ?? '0')}
+                      >
+                        <SelectTrigger
+                          className="w-full"
+                          aria-label={t({ id: 'eunha.invites.maximum_uses', defaultMessage: 'Maximum uses' })}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {Object.entries(MAX_USES).map(([value, label]) => (
+                              <SelectItem key={value} value={value}>
+                                {label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label>{t({ id: 'eunha.invites.expiry', defaultMessage: 'Expiry' })}</Label>
+                      <Select
+                        items={EXPIRES_IN}
+                        value={expiresIn}
+                        onValueChange={(v) => setExpiresIn(v ?? '0')}
+                      >
+                        <SelectTrigger className="w-full" aria-label={t({ id: 'eunha.invites.expiry', defaultMessage: 'Expiry' })}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {Object.entries(EXPIRES_IN).map(([value, label]) => (
+                              <SelectItem key={value} value={value}>
+                                {label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <label className="flex items-center gap-2 text-sm">
+                    <Switch
+                      checked={autofollow}
+                      onCheckedChange={setAutofollow}
+                    />
+                    {t({ id: 'eunha.invites.new_members_auto_follow_me', defaultMessage: 'New members auto-follow me' })}
+                  </label>
+                  <Button onClick={create} disabled={creating}>
+                    {creating ? t({ id: 'eunha.common.creating', defaultMessage: 'Creating…' }) : t({ id: 'eunha.invites.create_invite_link', defaultMessage: 'Create invite link' })}
+                  </Button>
+                </div>
+              </details>
+            )}
+
+            {invites && invites.length > 0 && (
+              <details className="mb-6">
+                <summary className="cursor-pointer py-2 text-sm font-medium">
+                  {t({ id: 'eunha.invites.manage_links', defaultMessage: 'Manage links' })}{' '}
+                  <span className="text-muted-foreground ml-2 font-normal">
+                    {t({ id: 'eunha.invites.count_available', defaultMessage: '{count} available' }, { count: usable.length })}
+                  </span>
+                </summary>
+                <div
+                  className="my-3 flex flex-wrap gap-2"
+                  role="group"
+                  aria-label={t({ id: 'eunha.invites.link_status', defaultMessage: 'Link status' })}
+                >
+                  {/* i18n-ignore: values; the buttons show their labels. */}
+                  {(['Available', 'Fully used', 'Expired', 'Unavailable'] as const).map(
+                    (s) => (
+                      <Button
+                        key={s}
+                        size="sm"
+                        variant={status === s ? 'default' : 'outline'}
+                        aria-pressed={status === s}
+                        onClick={() => setStatus(s)}
+                      >
+                        {s === 'Fully used'
+                          ? t({ id: 'eunha.invites.fully_used', defaultMessage: 'Fully used' })
+                          : inviteStatusLabel(s)}
+                      </Button>
+                    ),
+                  )}
+                </div>
+                <div className="space-y-4">
+                  {[...historyGroups].map(([id, list]) => (
+                    <section key={id} className="space-y-2">
+                      <h3 className="text-muted-foreground text-xs">
+                        {list[0].grant
+                          ? grantLabel(list[0])
+                          : t({ id: 'eunha.invites.other_invite_links', defaultMessage: 'Other invite links' })}
+                      </h3>
+                      {list.map((invite) => (
+                        <InviteRow
+                          key={invite.id}
+                          invite={invite}
+                          copied={copied.has(invite.id)}
+                          onCopy={copy}
+                          onRevoke={revoke}
+                          pending={revoking.has(invite.id)}
+                        />
+                      ))}
+                    </section>
+                  ))}
+                  {historyGroups.size === 0 && (
+                    <p className="text-muted-foreground text-sm">
+                      {t(
+                        { id: 'eunha.invites.no_links', defaultMessage: '{status, select, Used {No used links.} Expired {No expired links.} Unavailable {No unavailable links.} other {No available links.}}' },
+                        { status },
+                      )}
+                    </p>
+                  )}
+                </div>
+              </details>
+            )}
+          </>
+        )}
+      </PageBody>
     </div>
   )
 }

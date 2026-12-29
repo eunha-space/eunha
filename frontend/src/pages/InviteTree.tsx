@@ -8,7 +8,7 @@ import { getSavedAccounts, getToken } from '../auth.ts'
 import { SignInNote } from '@/components/page-notes.tsx'
 import { Handle } from '@/components/handle.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { Button } from '@/components/ui/button.tsx'
@@ -304,29 +304,31 @@ function InviteTreePage() {
       <PageHeader title={t({ id: 'eunha.invite_tree.invite_tree', defaultMessage: 'Invite tree' })}>
         <Button variant="outline" size="sm" render={<Link to="/invites" />}>{t({ id: 'eunha.invite_tree.your_invites', defaultMessage: 'Your invites' })}</Button>
       </PageHeader>
-      <p className="text-muted-foreground mb-4 text-sm">{t({ id: 'eunha.invite_tree.who_joined_through_whose_invite_a', defaultMessage: 'Who joined through whose invite. A former member stands in for an inviter no longer here, and members who hide their network appear without their name.' })}</p>
-      {!token ? <SignInNote>{t({ id: 'eunha.invite_tree.sign_in_to_view_the_invite', defaultMessage: 'Sign in to view the invite tree.' })}</SignInNote> : <>
-        {error && <div role="alert" className="text-destructive mb-3 text-sm">{error} <Button size="sm" variant="outline" onClick={() => setReload(n => n + 1)}>{t({ id: 'bundle_column_error.retry', defaultMessage: 'Try again' })}</Button></div>}
-        {!tree && !error && <AccountListSkeleton count={6} />}
-        {tree && <>
-          <p className="text-muted-foreground mb-3 text-sm">{t({ id: 'eunha.invite_tree.member_count', defaultMessage: '{count, plural, one {# member} other {# members}} in all' }, { count: tree.total })}</p>
-          <div className="mb-3 flex flex-wrap gap-2">
-            <Button size="sm" variant={effectiveView === 'mine' ? 'secondary' : 'outline'} aria-pressed={effectiveView === 'mine'} disabled={noBranch}
-              onClick={() => setView('mine')}>{t({ id: 'eunha.invite_tree.my_branch', defaultMessage: 'My branch' })}</Button>
-            <Button size="sm" variant={effectiveView === 'all' ? 'secondary' : 'outline'} aria-pressed={effectiveView === 'all'} onClick={() => setView('all')}>{t({ id: 'eunha.invite_tree.everyone', defaultMessage: 'Everyone' })}</Button>
-            <Button size="sm" variant="outline" disabled={!me || !parents.has(me)} onClick={findMe}>{t({ id: 'eunha.invite_tree.find_me', defaultMessage: 'Find me' })}</Button>
-            <Button size="sm" variant="ghost" disabled={searching} onClick={() => { setExpanded(new Set()); update({ member: null }) }}>{t({ id: 'eunha.invite_tree.collapse_all', defaultMessage: 'Collapse all' })}</Button>
-          </div>
-          <div className="mb-3 space-y-1">
-            <Label htmlFor="tree-search">{t({ id: 'eunha.invite_tree.search_members', defaultMessage: 'Search members' })}</Label>
-            <Input id="tree-search" value={query} onChange={e => update({ q: e.target.value || null, member: null }, true)} placeholder={effectiveView === 'mine' ? t({ id: 'eunha.invite_tree.search_your_branch', defaultMessage: 'Search your branch' }) : t({ id: 'eunha.invite_tree.search_everyone', defaultMessage: 'Search everyone' })} />
-          </div>
-          {tree.members.length === 0 ? <p className="text-muted-foreground text-sm">{t({ id: 'lists.no_members_yet', defaultMessage: 'No members yet.' })}</p>
-            : roots.length === 0 ? <p role="status" className="text-muted-foreground text-sm">{t({ id: 'eunha.invite_tree.no_matching_members_in_this_view', defaultMessage: 'No matching members in this view.' })}</p>
-            : <ul role="tree" aria-label={t({ id: 'eunha.invite_tree.invite_lineage', defaultMessage: 'Invite lineage' })} aria-busy={loading} className="space-y-1" onKeyDown={onKeyDown}>{roots.map(node => <TreeNode key={node.id} node={node} level={1}
-              {...{ isOpen, toggle, counts, searching, canGrant, me, focused }} active={current} setActive={setActive} />)}</ul>}
+      <PageBody>
+        <p className="text-muted-foreground mb-4 text-sm">{t({ id: 'eunha.invite_tree.who_joined_through_whose_invite_a', defaultMessage: 'Who joined through whose invite. A former member stands in for an inviter no longer here, and members who hide their network appear without their name.' })}</p>
+        {!token ? <SignInNote>{t({ id: 'eunha.invite_tree.sign_in_to_view_the_invite', defaultMessage: 'Sign in to view the invite tree.' })}</SignInNote> : <>
+          {error && <div role="alert" className="text-destructive mb-3 text-sm">{error} <Button size="sm" variant="outline" onClick={() => setReload(n => n + 1)}>{t({ id: 'bundle_column_error.retry', defaultMessage: 'Try again' })}</Button></div>}
+          {!tree && !error && <AccountListSkeleton count={6} />}
+          {tree && <>
+            <p className="text-muted-foreground mb-3 text-sm">{t({ id: 'eunha.invite_tree.member_count', defaultMessage: '{count, plural, one {# member} other {# members}} in all' }, { count: tree.total })}</p>
+            <div className="mb-3 flex flex-wrap gap-2">
+              <Button size="sm" variant={effectiveView === 'mine' ? 'secondary' : 'outline'} aria-pressed={effectiveView === 'mine'} disabled={noBranch}
+                onClick={() => setView('mine')}>{t({ id: 'eunha.invite_tree.my_branch', defaultMessage: 'My branch' })}</Button>
+              <Button size="sm" variant={effectiveView === 'all' ? 'secondary' : 'outline'} aria-pressed={effectiveView === 'all'} onClick={() => setView('all')}>{t({ id: 'eunha.invite_tree.everyone', defaultMessage: 'Everyone' })}</Button>
+              <Button size="sm" variant="outline" disabled={!me || !parents.has(me)} onClick={findMe}>{t({ id: 'eunha.invite_tree.find_me', defaultMessage: 'Find me' })}</Button>
+              <Button size="sm" variant="ghost" disabled={searching} onClick={() => { setExpanded(new Set()); update({ member: null }) }}>{t({ id: 'eunha.invite_tree.collapse_all', defaultMessage: 'Collapse all' })}</Button>
+            </div>
+            <div className="mb-3 space-y-1">
+              <Label htmlFor="tree-search">{t({ id: 'eunha.invite_tree.search_members', defaultMessage: 'Search members' })}</Label>
+              <Input id="tree-search" value={query} onChange={e => update({ q: e.target.value || null, member: null }, true)} placeholder={effectiveView === 'mine' ? t({ id: 'eunha.invite_tree.search_your_branch', defaultMessage: 'Search your branch' }) : t({ id: 'eunha.invite_tree.search_everyone', defaultMessage: 'Search everyone' })} />
+            </div>
+            {tree.members.length === 0 ? <p className="text-muted-foreground text-sm">{t({ id: 'lists.no_members_yet', defaultMessage: 'No members yet.' })}</p>
+              : roots.length === 0 ? <p role="status" className="text-muted-foreground text-sm">{t({ id: 'eunha.invite_tree.no_matching_members_in_this_view', defaultMessage: 'No matching members in this view.' })}</p>
+              : <ul role="tree" aria-label={t({ id: 'eunha.invite_tree.invite_lineage', defaultMessage: 'Invite lineage' })} aria-busy={loading} className="space-y-1" onKeyDown={onKeyDown}>{roots.map(node => <TreeNode key={node.id} node={node} level={1}
+                {...{ isOpen, toggle, counts, searching, canGrant, me, focused }} active={current} setActive={setActive} />)}</ul>}
+          </>}
         </>}
-      </>}
+      </PageBody>
     </div>
   )
 }

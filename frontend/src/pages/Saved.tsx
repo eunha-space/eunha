@@ -8,7 +8,7 @@ import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { EmptyNote, FeedError, SignInNote } from '@/components/page-notes.tsx'
 import { HeadingTabs } from '@/components/heading-tabs.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { tabsFloor } from '@/components/profile-tabs.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
@@ -119,7 +119,7 @@ export default function Saved() {
           </TimelinePager>
         </>
       ) : (
-        drawFeed(pathname)
+        <PageBody>{drawFeed(pathname)}</PageBody>
       )}
     </div>
   )

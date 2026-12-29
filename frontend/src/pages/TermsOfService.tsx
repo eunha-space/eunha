@@ -5,7 +5,7 @@ import { dismissTermsOfServiceInterstitial, getTermsOfService, type TermsOfServi
 import { getToken } from '../auth.ts'
 import { PolicyText } from '@/components/policy-text.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { formatPolicyDate } from '@/lib/policy-date.ts'
 import { TextSkeleton } from '@/components/skeletons.tsx'
 import { siteName } from '@/lib/server-meta.ts'
@@ -36,34 +36,36 @@ export default function TermsOfServicePage() {
     <div className="page-frame">
       <TopBar title={t({ id: 'footer.terms_of_service', defaultMessage: 'Terms of service' })} />
       <PageHeader title={t({ id: 'terms_of_service.title', defaultMessage: 'Terms of Service' })} />
-      {terms === undefined && <TextSkeleton />}
-      {terms === null && (
-        <p className="text-muted-foreground text-sm">
-          {date
-            ? t({ id: 'eunha.terms_of_service.there_are_no_terms_of_service', defaultMessage: 'There are no terms of service effective on that date.' })
-            : t({ id: 'eunha.terms_of_service.none', defaultMessage: '{name} has no terms of service.' }, { name: siteName() })}
-        </p>
-      )}
-      {terms && (
-        <div className="space-y-4">
-          <div>
-            <p className="text-muted-foreground text-sm">
-              {terms.effective
-                ? t({ id: 'privacy_policy.last_updated', defaultMessage: 'Last updated {date}' }, { date: formatPolicyDate(terms.effective_date) })
-                : t({ id: 'terms_of_service.effective_as_of', defaultMessage: 'Effective as of {date}' }, { date: formatPolicyDate(terms.effective_date) })}
-              {terms.succeeded_by && (
-                <>
-                  {' · '}
-                  <Link to={`/terms-of-service/${terms.succeeded_by}`} className="text-primary">
-                    {t({ id: 'terms_of_service.upcoming_changes_on', defaultMessage: 'Upcoming changes on {date}' }, { date: formatPolicyDate(terms.succeeded_by) })}
-                  </Link>
-                </>
-              )}
-            </p>
+      <PageBody>
+        {terms === undefined && <TextSkeleton />}
+        {terms === null && (
+          <p className="text-muted-foreground text-sm">
+            {date
+              ? t({ id: 'eunha.terms_of_service.there_are_no_terms_of_service', defaultMessage: 'There are no terms of service effective on that date.' })
+              : t({ id: 'eunha.terms_of_service.none', defaultMessage: '{name} has no terms of service.' }, { name: siteName() })}
+          </p>
+        )}
+        {terms && (
+          <div className="space-y-4">
+            <div>
+              <p className="text-muted-foreground text-sm">
+                {terms.effective
+                  ? t({ id: 'privacy_policy.last_updated', defaultMessage: 'Last updated {date}' }, { date: formatPolicyDate(terms.effective_date) })
+                  : t({ id: 'terms_of_service.effective_as_of', defaultMessage: 'Effective as of {date}' }, { date: formatPolicyDate(terms.effective_date) })}
+                {terms.succeeded_by && (
+                  <>
+                    {' · '}
+                    <Link to={`/terms-of-service/${terms.succeeded_by}`} className="text-primary">
+                      {t({ id: 'terms_of_service.upcoming_changes_on', defaultMessage: 'Upcoming changes on {date}' }, { date: formatPolicyDate(terms.succeeded_by) })}
+                    </Link>
+                  </>
+                )}
+              </p>
+            </div>
+            <PolicyText html={terms.content} />
           </div>
-          <PolicyText html={terms.content} />
-        </div>
-      )}
+        )}
+      </PageBody>
     </div>
   )
 }

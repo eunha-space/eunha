@@ -6,7 +6,7 @@ import { getStatusHistory } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { EmptyNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { MediaAttachments } from '@/components/media-attachments.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
@@ -111,51 +111,53 @@ export default function StatusHistory() {
     <div className="page-frame">
       <TopBar />
       <PageHeader title={t({ id: 'eunha.status_history.edit_history', defaultMessage: 'Edit history' })} back={`/@${handle}/${id}`} />
-      <div className="text-muted-foreground mb-3 flex items-center gap-2 text-sm">
-        {author && (
-          <Avatar className="size-5" {...avatar.hover}>
-            <AvatarImage src={avatar.src} alt="" />
-            <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
-          </Avatar>
-        )}
-        <Link
-          to={`/@${handle}/${id}`}
-          className="text-foreground no-underline hover:underline"
-        >
-          <FormattedMessage
-            id='eunha.status_history.post_by'
-            defaultMessage='{name}’s post'
-            values={{ name: author ? <DisplayName account={author} /> : handle }}
-          />
-        </Link>
-      </div>
-
-      {error && <p className="text-destructive text-sm">{error}</p>}
-      {edits === null && !error && (
-        <FeedSkeleton count={2} />
-      )}
-      {newestFirst && (
-        <ol className="space-y-2">
-          {newestFirst.map((edit, i) => (
-            <Version
-              key={`${edit.createdAt}-${i}`}
-              edit={edit}
-              label={
-                i === 0
-                  ? t({ id: 'eunha.status_history.current_version', defaultMessage: 'Current version' })
-                  : i === newestFirst.length - 1
-                    ? t({ id: 'eunha.status_history.original', defaultMessage: 'Original' })
-                    : t({ id: 'eunha.status_history.version', defaultMessage: 'Version {number}' }, { number: newestFirst.length - i })
-              }
+      <PageBody>
+        <div className="text-muted-foreground mb-3 flex items-center gap-2 text-sm">
+          {author && (
+            <Avatar className="size-5" {...avatar.hover}>
+              <AvatarImage src={avatar.src} alt="" />
+              <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
+            </Avatar>
+          )}
+          <Link
+            to={`/@${handle}/${id}`}
+            className="text-foreground no-underline hover:underline"
+          >
+            <FormattedMessage
+              id='eunha.status_history.post_by'
+              defaultMessage='{name}’s post'
+              values={{ name: author ? <DisplayName account={author} /> : handle }}
             />
-          ))}
-        </ol>
-      )}
-      {newestFirst?.length === 0 && (
-        <EmptyNote>
-          {t({ id: 'eunha.status_history.this_post_has_no_recorded_history', defaultMessage: 'This post has no recorded history.' })}
-        </EmptyNote>
-      )}
+          </Link>
+        </div>
+
+        {error && <p className="text-destructive text-sm">{error}</p>}
+        {edits === null && !error && (
+          <FeedSkeleton count={2} />
+        )}
+        {newestFirst && (
+          <ol className="space-y-2">
+            {newestFirst.map((edit, i) => (
+              <Version
+                key={`${edit.createdAt}-${i}`}
+                edit={edit}
+                label={
+                  i === 0
+                    ? t({ id: 'eunha.status_history.current_version', defaultMessage: 'Current version' })
+                    : i === newestFirst.length - 1
+                      ? t({ id: 'eunha.status_history.original', defaultMessage: 'Original' })
+                      : t({ id: 'eunha.status_history.version', defaultMessage: 'Version {number}' }, { number: newestFirst.length - i })
+                }
+              />
+            ))}
+          </ol>
+        )}
+        {newestFirst?.length === 0 && (
+          <EmptyNote>
+            {t({ id: 'eunha.status_history.this_post_has_no_recorded_history', defaultMessage: 'This post has no recorded history.' })}
+          </EmptyNote>
+        )}
+      </PageBody>
     </div>
   )
 }

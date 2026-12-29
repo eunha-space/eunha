@@ -6,7 +6,7 @@ import { findChatWith, lookupAccount, markChatRead } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
 import { Handle } from '@/components/handle.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
@@ -73,11 +73,15 @@ export default function MessageWith() {
       <TopBar compose={false} />
       <PageHeader title={account ? <DisplayName account={account} /> : <Handle acct={handle} />} back="/messages" />
       {!token ? (
-        <SignInNote>
-          {t({ id: 'eunha.messages.sign_in_to_read_your_messages', defaultMessage: 'Sign in to read your messages.' })}
-        </SignInNote>
+        <PageBody>
+          <SignInNote>
+            {t({ id: 'eunha.messages.sign_in_to_read_your_messages', defaultMessage: 'Sign in to read your messages.' })}
+          </SignInNote>
+        </PageBody>
       ) : error ? (
-        <p className="text-destructive text-sm">{error}</p>
+        <PageBody>
+          <p className="text-destructive text-sm">{error}</p>
+        </PageBody>
       ) : !fresh || !account ? (
         <ChatLoading />
       ) : (

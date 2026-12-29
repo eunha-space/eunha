@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ImagePlus, Pencil } from 'lucide-react'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 
 import { getCurrentAccount } from '../api.ts'
 import { beginLogin, getToken } from '../auth.ts'
@@ -138,60 +138,62 @@ export default function OnboardingProfile() {
   return (
     <div className="page-frame">
       <PageHeader title={title} />
-      {!draft ? (
-        error ? (
-          <p className="text-destructive text-sm">{error}</p>
+      <PageBody>
+        {!draft ? (
+          error ? (
+            <p className="text-destructive text-sm">{error}</p>
+          ) : (
+            <SectionSkeleton rows={4} />
+          )
         ) : (
-          <SectionSkeleton rows={4} />
-        )
-      ) : (
-        <div className="space-y-5">
-          <div>
-            <ImageInput kind="header" preview={headerPreview} disabled={saving} onChange={setHeader} />
-            <ImageInput kind="avatar" preview={avatarPreview} disabled={saving} onChange={setAvatar} />
-          </div>
+          <div className="space-y-5">
+            <div>
+              <ImageInput kind="header" preview={headerPreview} disabled={saving} onChange={setHeader} />
+              <ImageInput kind="avatar" preview={avatarPreview} disabled={saving} onChange={setAvatar} />
+            </div>
 
-          <div className="grid gap-1.5">
-            <Label htmlFor="display_name">
-              {t({ id: 'onboarding.profile.display_name', defaultMessage: 'Display name' })}
-            </Label>
-            <Input
-              id="display_name"
-              value={draft.displayName}
-              maxLength={DISPLAY_NAME_MAX}
-              disabled={saving}
-              onChange={(event) => setDraft({ ...draft, displayName: event.currentTarget.value })}
-            />
-            <p className="text-muted-foreground text-xs">
-              {t({ id: 'onboarding.profile.display_name_hint', defaultMessage: 'Your full name or your fun name…' })}
-            </p>
-          </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="display_name">
+                {t({ id: 'onboarding.profile.display_name', defaultMessage: 'Display name' })}
+              </Label>
+              <Input
+                id="display_name"
+                value={draft.displayName}
+                maxLength={DISPLAY_NAME_MAX}
+                disabled={saving}
+                onChange={(event) => setDraft({ ...draft, displayName: event.currentTarget.value })}
+              />
+              <p className="text-muted-foreground text-xs">
+                {t({ id: 'onboarding.profile.display_name_hint', defaultMessage: 'Your full name or your fun name…' })}
+              </p>
+            </div>
 
-          <div className="grid gap-1.5">
-            <Label htmlFor="note">{t({ id: 'onboarding.profile.note', defaultMessage: 'Bio' })}</Label>
-            <Textarea
-              id="note"
-              value={draft.note}
-              maxLength={NOTE_MAX}
-              rows={4}
-              disabled={saving}
-              onChange={(event) => setDraft({ ...draft, note: event.currentTarget.value })}
-            />
-            <p className="text-muted-foreground text-xs">
-              {t({ id: 'onboarding.profile.note_hint', defaultMessage: 'You can @mention other people or #hashtags…' })}
-            </p>
-          </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="note">{t({ id: 'onboarding.profile.note', defaultMessage: 'Bio' })}</Label>
+              <Textarea
+                id="note"
+                value={draft.note}
+                maxLength={NOTE_MAX}
+                rows={4}
+                disabled={saving}
+                onChange={(event) => setDraft({ ...draft, note: event.currentTarget.value })}
+              />
+              <p className="text-muted-foreground text-xs">
+                {t({ id: 'onboarding.profile.note_hint', defaultMessage: 'You can @mention other people or #hashtags…' })}
+              </p>
+            </div>
 
-          {error && <p className="text-destructive text-sm">{error}</p>}
+            {error && <p className="text-destructive text-sm">{error}</p>}
 
-          <div className="flex justify-end">
-            <Button onClick={() => void finish()} disabled={saving}>
-              {saving && <Spinner />}
-              {t({ id: 'onboarding.profile.finish', defaultMessage: 'Finish' })}
-            </Button>
+            <div className="flex justify-end">
+              <Button onClick={() => void finish()} disabled={saving}>
+                {saving && <Spinner />}
+                {t({ id: 'onboarding.profile.finish', defaultMessage: 'Finish' })}
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </PageBody>
     </div>
   )
 }

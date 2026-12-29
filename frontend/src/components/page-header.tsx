@@ -11,9 +11,11 @@ import { t } from '@/i18n.tsx'
  * A page's heading, as /explore has it: the title in bold, with whatever the
  * page can do on the right, ruled off from the content by a line that runs
  * to the column's edges. Every page with a title has one, so the refresh bar
- * always runs over that line and nothing moves. A timeline right under it
- * meets the line, as its rows meet each other (see `.page-rule` in
- * styles.css).
+ * always runs over that line and nothing moves.
+ *
+ * It leaves no room under the line. Rows (`TimelineStack`), and an empty note
+ * or an error in their place, have room of their own, and a profile's header
+ * image meets the line; anything else goes in a `PageBody`.
  *
  * `rule={false}` where a tab row right under it (`PageTabs`) draws the line
  * instead; the bar then runs on the tab row's line. `back`: a back button
@@ -44,7 +46,7 @@ export function PageHeader({
         // Wrapping, so an admin page's row of actions goes under a long title
         // rather than squeezing it to nothing on a phone.
         'relative flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1',
-        rule ? 'page-rule frame-bleed mb-3 border-b px-3 pb-2' : 'mb-2',
+        rule ? 'page-rule frame-bleed border-b px-3 pb-2' : 'mb-2',
         back && rule && 'pl-1',
         // A page one goes back from keeps the way back on screen.
         back && rule && 'page-header-sticky',
@@ -56,6 +58,15 @@ export function PageHeader({
       {rule && <RefreshBar at="edge" />}
     </div>
   )
+}
+
+/**
+ * What a page has under its `PageHeader` other than a timeline: text, forms,
+ * cards. It keeps them off the header's line, however they are nested and
+ * whatever else the page shows in their place.
+ */
+export function PageBody({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn('pt-3', className)}>{children}</div>
 }
 
 /**

@@ -9,7 +9,7 @@ import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select.tsx'
@@ -139,13 +139,15 @@ function RequestList({ token }: { token: string }) {
 export default function NotificationRequests() {
   const token = getToken()
   return (
-    <div className="page-frame space-y-3">
+    <div className="page-frame">
       <TopBar />
       <PageHeader title={t({ id: 'eunha.notification_requests.notification_requests', defaultMessage: 'Notification requests' })}>
         <Button variant="outline" size="sm" render={<Link to="/notifications" />}>{t({ id: 'column.notifications', defaultMessage: 'Notifications' })}</Button>
       </PageHeader>
-      {token ? <><RequestList token={token} /><NotificationPolicy token={token} /></>
-        : <SignInNote />}
+      <PageBody className="space-y-3">
+        {token ? <><RequestList token={token} /><NotificationPolicy token={token} /></>
+          : <SignInNote />}
+      </PageBody>
     </div>
   )
 }

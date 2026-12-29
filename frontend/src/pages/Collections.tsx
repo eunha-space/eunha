@@ -6,7 +6,7 @@ import { getActiveAccountId, getToken } from '../auth.ts'
 import { useConfirm } from '@/components/confirm.tsx'
 import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
@@ -98,15 +98,17 @@ function CollectionIndex({ token, accountId }: { token: string; accountId: strin
   return (
     <>
       <PageHeader title={t({ id: 'navigation_bar.collections', defaultMessage: 'Collections' })} />
-      <CollectionEditor token={token} onSaved={(id) => navigate(`/collections/${id}`)} />
-      {error && <p role="alert">{t({ id: 'eunha.collections.could_not_load_collections', defaultMessage: 'Could not load collections.' })}</p>}
-      {!items && !error && <RowsSkeleton count={3} />}
-      {items?.length === 0 && <EmptyNote>{t({ id: 'eunha.collections.none', defaultMessage: 'You haven’t made any collections.' })}</EmptyNote>}
-      {items?.map((collection) => (
-        <Link key={collection.id} to={`/collections/${collection.id}`} className="block rounded-md border p-3">
-          {collection.name}
-        </Link>
-      ))}
+      <PageBody className="space-y-3">
+        <CollectionEditor token={token} onSaved={(id) => navigate(`/collections/${id}`)} />
+        {error && <p role="alert">{t({ id: 'eunha.collections.could_not_load_collections', defaultMessage: 'Could not load collections.' })}</p>}
+        {!items && !error && <RowsSkeleton count={3} />}
+        {items?.length === 0 && <EmptyNote>{t({ id: 'eunha.collections.none', defaultMessage: 'You haven’t made any collections.' })}</EmptyNote>}
+        {items?.map((collection) => (
+          <Link key={collection.id} to={`/collections/${collection.id}`} className="block rounded-md border p-3">
+            {collection.name}
+          </Link>
+        ))}
+      </PageBody>
     </>
   )
 }
@@ -146,64 +148,68 @@ function CollectionDetail({ id, token, accountId }: { id: string; token: string 
   // known, so the refresh bar and what is under it have somewhere to sit.
   if (!detail) return <>
     <PageHeader title={t({ id: 'navigation_bar.collections', defaultMessage: 'Collections' })} back="/collections" />
-    {error ? <p role="alert">{t({ id: 'eunha.collections.could_not_load_this_collection', defaultMessage: 'Could not load this collection.' })}</p> : <AccountListSkeleton />}
+    <PageBody className="space-y-3">
+      {error ? <p role="alert">{t({ id: 'eunha.collections.could_not_load_this_collection', defaultMessage: 'Could not load this collection.' })}</p> : <AccountListSkeleton />}
+    </PageBody>
   </>
   const { collection, accounts } = detail
   const owner = token && collection.local && accountId === collection.account_id
   return (
     <>
       <PageHeader title={collection.name} back="/collections" />
-      {error && <p role="alert">{t({ id: 'eunha.collections.could_not_refresh_this_collection', defaultMessage: 'Could not refresh this collection.' })}</p>}
-      {accounts[0] && <Link to={`/@${accounts[0].acct}`} className="wrap-anywhere">{t({ id: 'collections.by_account', defaultMessage: 'by {account_handle}' }, { account_handle: `@${accounts[0].acct}` })}</Link>}
-      {collection.sensitive && !owner && !showSensitive ? (
-        <Button variant="outline" onClick={() => setShowSensitive(true)}>{t({ id: 'eunha.collections.show_sensitive_collection', defaultMessage: 'Show sensitive collection' })}</Button>
-      ) : (
-        <>
-          {collection.description && <p className="whitespace-pre-wrap">{collection.description}</p>}
-          {collection.items.map((item) => {
-            const account = accounts.find(({ id: candidate }) => candidate === item.account_id)
-            return (
-              <div key={item.id} className="flex items-center justify-between gap-2 rounded-md border p-3">
-                <div className="min-w-0 wrap-anywhere">
-                  {account ? <Link to={`/@${account.acct}`}>{account.display_name || handle(account.acct)}</Link>
-                    : <span>{t({ id: 'eunha.collections.unavailable_account', defaultMessage: 'Unavailable account' })}</span>}
-                  {item.state !== 'accepted' && <p className="text-muted-foreground text-xs">{item.state}</p>}
+      <PageBody className="space-y-3">
+        {error && <p role="alert">{t({ id: 'eunha.collections.could_not_refresh_this_collection', defaultMessage: 'Could not refresh this collection.' })}</p>}
+        {accounts[0] && <Link to={`/@${accounts[0].acct}`} className="wrap-anywhere">{t({ id: 'collections.by_account', defaultMessage: 'by {account_handle}' }, { account_handle: `@${accounts[0].acct}` })}</Link>}
+        {collection.sensitive && !owner && !showSensitive ? (
+          <Button variant="outline" onClick={() => setShowSensitive(true)}>{t({ id: 'eunha.collections.show_sensitive_collection', defaultMessage: 'Show sensitive collection' })}</Button>
+        ) : (
+          <>
+            {collection.description && <p className="whitespace-pre-wrap">{collection.description}</p>}
+            {collection.items.map((item) => {
+              const account = accounts.find(({ id: candidate }) => candidate === item.account_id)
+              return (
+                <div key={item.id} className="flex items-center justify-between gap-2 rounded-md border p-3">
+                  <div className="min-w-0 wrap-anywhere">
+                    {account ? <Link to={`/@${account.acct}`}>{account.display_name || handle(account.acct)}</Link>
+                      : <span>{t({ id: 'eunha.collections.unavailable_account', defaultMessage: 'Unavailable account' })}</span>}
+                    {item.state !== 'accepted' && <p className="text-muted-foreground text-xs">{item.state}</p>}
+                  </div>
+                  {owner && <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() =>
+                    request(`/collections/${id}/items/${item.id}`, token, 'DELETE'))}>{t({ id: 'tag.remove', defaultMessage: 'Remove' })}</Button>}
                 </div>
-                {owner && <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() =>
-                  request(`/collections/${id}/items/${item.id}`, token, 'DELETE'))}>{t({ id: 'tag.remove', defaultMessage: 'Remove' })}</Button>}
-              </div>
-            )
-          })}
-        </>
-      )}
-      {owner && token && (
-        <>
-          <CollectionEditor token={token} collection={collection} onSaved={() => setRevision((value) => value + 1)} />
-          <form className="flex gap-2" onSubmit={(event) => {
-            event.preventDefault()
-            void run(async () => {
-              const account = await lookupAccount(acct.trim().replace(/^@/, ''), token)
-              await request(`/collections/${id}/items`, token, 'POST', { account_id: account.id })
-              setAcct('')
-            })
-          }}>
-            <Input aria-label={t({ id: 'eunha.collections.account_handle', defaultMessage: 'Account handle' })} placeholder="@someone@example.social" value={acct}
-              onChange={(event) => setAcct(event.target.value)} />
-            <Button type="submit" disabled={busy || !acct.trim()}>{t({ id: 'eunha.collections.add_account', defaultMessage: 'Add account' })}</Button>
-          </form>
-          <Button variant="outline" disabled={busy} onClick={async () => {
-            const sure = await confirm({
-              title: t({ id: 'eunha.collections.delete_title', defaultMessage: 'Delete the collection {name}?' }, { name: collection.name }),
-              confirm: t({ id: 'collections.delete_collection', defaultMessage: 'Delete collection' }),
-              destructive: true,
-            })
-            if (sure) void run(async () => {
-              await request(`/collections/${id}`, token, 'DELETE')
-              navigate('/collections')
-            })
-          }}>{t({ id: 'collections.delete_collection', defaultMessage: 'Delete collection' })}</Button>
-        </>
-      )}
+              )
+            })}
+          </>
+        )}
+        {owner && token && (
+          <>
+            <CollectionEditor token={token} collection={collection} onSaved={() => setRevision((value) => value + 1)} />
+            <form className="flex gap-2" onSubmit={(event) => {
+              event.preventDefault()
+              void run(async () => {
+                const account = await lookupAccount(acct.trim().replace(/^@/, ''), token)
+                await request(`/collections/${id}/items`, token, 'POST', { account_id: account.id })
+                setAcct('')
+              })
+            }}>
+              <Input aria-label={t({ id: 'eunha.collections.account_handle', defaultMessage: 'Account handle' })} placeholder="@someone@example.social" value={acct}
+                onChange={(event) => setAcct(event.target.value)} />
+              <Button type="submit" disabled={busy || !acct.trim()}>{t({ id: 'eunha.collections.add_account', defaultMessage: 'Add account' })}</Button>
+            </form>
+            <Button variant="outline" disabled={busy} onClick={async () => {
+              const sure = await confirm({
+                title: t({ id: 'eunha.collections.delete_title', defaultMessage: 'Delete the collection {name}?' }, { name: collection.name }),
+                confirm: t({ id: 'collections.delete_collection', defaultMessage: 'Delete collection' }),
+                destructive: true,
+              })
+              if (sure) void run(async () => {
+                await request(`/collections/${id}`, token, 'DELETE')
+                navigate('/collections')
+              })
+            }}>{t({ id: 'collections.delete_collection', defaultMessage: 'Delete collection' })}</Button>
+          </>
+        )}
+      </PageBody>
     </>
   )
 }
@@ -213,7 +219,7 @@ export default function Collections() {
   const accountId = getActiveAccountId()
   const { id } = useParams()
   return (
-    <div className="page-frame space-y-3">
+    <div className="page-frame">
       <TopBar />
       {id ? /^\d+$/.test(id)
         ? <CollectionDetail key={id} id={id} token={token} accountId={accountId} />

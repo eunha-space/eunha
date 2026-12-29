@@ -15,7 +15,7 @@ import { getAccounts, getChatMessages, getStatus, getStatusContextWithRefresh, m
 import { reactionsOf } from '../eunha-api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { AnimateEmoji, EmojiText, type EmojiList } from '@/components/emoji.tsx'
 import { ReplyBox } from '@/components/reply-box.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
@@ -476,25 +476,27 @@ function Thread({ id }: { id: string }) {
         ) : (
           <>
             {posts.length > 0 && <TimelineStack>{posts.map((s) => render(s))}</TimelineStack>}
-            {chat?.next && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="self-center"
-                disabled={loadingEarlier}
-                onClick={() => void loadEarlier()}
-              >
-                {t({ id: 'eunha.messages.show_earlier', defaultMessage: 'Show earlier messages' })}
-              </Button>
-            )}
-            {messages.length > 0 && (
-              <MessageList
-                messages={messages}
-                token={token ?? ''}
-                focusedId={ringed ? status.id : undefined}
-                onReply={(replyTo) => setAnsweringId(replyTo.id === latest?.id ? null : replyTo.id)}
-              />
-            )}
+            <PageBody className="flex flex-col">
+              {chat?.next && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="self-center"
+                  disabled={loadingEarlier}
+                  onClick={() => void loadEarlier()}
+                >
+                  {t({ id: 'eunha.messages.show_earlier', defaultMessage: 'Show earlier messages' })}
+                </Button>
+              )}
+              {messages.length > 0 && (
+                <MessageList
+                  messages={messages}
+                  token={token ?? ''}
+                  focusedId={ringed ? status.id : undefined}
+                  onReply={(replyTo) => setAnsweringId(replyTo.id === latest?.id ? null : replyTo.id)}
+                />
+              )}
+            </PageBody>
           </>
         )}
 
@@ -540,7 +542,11 @@ function Thread({ id }: { id: string }) {
     <div className="page-frame">
       <TopBar />
       <PageHeader title={t({ id: 'eunha.status_thread.post', defaultMessage: 'Post' })} back="/" />
-      {error && <p className="text-destructive text-sm">{error}</p>}
+      {error && (
+        <PageBody>
+          <p className="text-destructive text-sm">{error}</p>
+        </PageBody>
+      )}
 
       {!drawn && !error && <FeedSkeleton count={2} />}
       {drawn && (

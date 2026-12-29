@@ -6,7 +6,7 @@ import { getToken } from '../auth.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowRequestActions } from '@/components/follow-request-actions.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
@@ -34,40 +34,42 @@ export default function FollowRequests() {
     <div className="page-frame">
       <TopBar />
       <PageHeader title={t({ id: 'column.follow_requests', defaultMessage: 'Follow requests' })} />
-      {!token ? (
-        <SignInNote>
-          {t({ id: 'eunha.follow_requests.sign_in_to_review_your_follow', defaultMessage: 'Sign in to review your follow requests.' })}
-        </SignInNote>
-      ) : (
-        <div className="space-y-1">
-          {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
-          {accounts === null && !feed.error && (
-            <AccountListSkeleton />
-          )}
-          {accounts?.map((a) => (
-            <AccountRow
-              key={a.id}
-              account={a}
-              action={
-                <FollowRequestActions
-                  account={a}
-                  token={token}
-                  onResolved={remove}
-                />
-              }
+      <PageBody>
+        {!token ? (
+          <SignInNote>
+            {t({ id: 'eunha.follow_requests.sign_in_to_review_your_follow', defaultMessage: 'Sign in to review your follow requests.' })}
+          </SignInNote>
+        ) : (
+          <div className="space-y-1">
+            {feed.error && <p className="text-destructive text-sm">{feed.error}</p>}
+            {accounts === null && !feed.error && (
+              <AccountListSkeleton />
+            )}
+            {accounts?.map((a) => (
+              <AccountRow
+                key={a.id}
+                account={a}
+                action={
+                  <FollowRequestActions
+                    account={a}
+                    token={token}
+                    onResolved={remove}
+                  />
+                }
+              />
+            ))}
+            {accounts?.length === 0 && (
+              <EmptyNote>{t({ id: 'eunha.follow_requests.no_pending_follow_requests', defaultMessage: 'No pending follow requests.' })}</EmptyNote>
+            )}
+            <InfiniteScroll
+              onLoadMore={feed.loadMore}
+              loading={feed.loadingMore}
+              done={feed.done}
+              hasItems={!!accounts?.length}
             />
-          ))}
-          {accounts?.length === 0 && (
-            <EmptyNote>{t({ id: 'eunha.follow_requests.no_pending_follow_requests', defaultMessage: 'No pending follow requests.' })}</EmptyNote>
-          )}
-          <InfiniteScroll
-            onLoadMore={feed.loadMore}
-            loading={feed.loadingMore}
-            done={feed.done}
-            hasItems={!!accounts?.length}
-          />
-        </div>
-      )}
+          </div>
+        )}
+      </PageBody>
     </div>
   )
 }

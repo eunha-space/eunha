@@ -1249,23 +1249,6 @@ html:has(.heading-tabs) {
   padding-inline: 0;
 }
 
-/* A profile's header image takes the gap above it too, so it meets the rule
-   of the page header over it, whose bottom margin this cancels. */
-.page-frame .frame-bleed-top {
-  margin-top: calc(var(--frame-gutter, 0px) * -1);
-}
-
-/* `PageHeader`'s line, when what follows starts with a timeline (or its
-   placeholder): the first row meets the line, as the rows meet each other,
-   since each carries its own padding. The margin stays for body text. */
-.page-rule:has(
-    + .timeline-stack,
-    + * > .timeline-stack:first-child,
-    + * > [role='status']:first-child > .timeline-stack
-  ) {
-  margin-bottom: 0;
-}
-
 /* A page under a finger going back, and the one before it, which that uncovers
    (`useBackSwipe`). */
 .page-over {

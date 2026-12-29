@@ -6,7 +6,7 @@ import { getCachedInstance, getHostingProvider, getInstance, type HostingProvide
 import { getToken } from '../auth.ts'
 import type { mastodon } from '../masto.ts'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
@@ -224,7 +224,9 @@ export default function About() {
       <div className="page-frame">
         <TopBar />
         <PageHeader title={t({ id: 'column.about', defaultMessage: 'About' })} />
-        <TextSkeleton />
+        <PageBody>
+          <TextSkeleton />
+        </PageBody>
       </div>
     )
   }
@@ -233,7 +235,9 @@ export default function About() {
     <div className="page-frame">
       <TopBar title={instance.title} />
       <PageHeader title={t({ id: 'column.about', defaultMessage: 'About' })} />
-      <ServerAbout instance={instance} />
+      <PageBody>
+        <ServerAbout instance={instance} />
+      </PageBody>
     </div>
   )
 }

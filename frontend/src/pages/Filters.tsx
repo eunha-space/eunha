@@ -7,7 +7,7 @@ import { useConfirm } from '@/components/confirm.tsx'
 import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { ListEnd } from '@/components/infinite-scroll.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
@@ -153,11 +153,13 @@ function ManageFilters({ token, heading }: { token: string; heading: string }) {
 
   if (editing) return <>
     <PageHeader title={heading} />
-    <FilterForm token={token} filter={editing === 'new' ? undefined : editing}
-      onCancel={() => setEditing(undefined)} onSaved={() => {
-        setEditing(undefined)
-        setRevision((value) => value + 1)
-      }} />
+    <PageBody className="space-y-3">
+      <FilterForm token={token} filter={editing === 'new' ? undefined : editing}
+        onCancel={() => setEditing(undefined)} onSaved={() => {
+          setEditing(undefined)
+          setRevision((value) => value + 1)
+        }} />
+    </PageBody>
   </>
 
   return (
@@ -165,21 +167,23 @@ function ManageFilters({ token, heading }: { token: string; heading: string }) {
       <PageHeader title={heading}>
         <Button variant="outline" size="sm" onClick={() => setEditing('new')}>{t({ id: 'eunha.filters.new_filter', defaultMessage: 'New filter' })}</Button>
       </PageHeader>
-      {feed.error && <p role="alert">{feed.error}</p>}
-      {!feed.items && !feed.error && <RowsSkeleton count={3} />}
-      {feed.items?.length === 0 && <EmptyNote>{t({ id: 'eunha.filters.no_filters_yet', defaultMessage: 'No filters yet.' })}</EmptyNote>}
-      {feed.items?.map((filter) => (
-        <div key={filter.id} className="space-y-2 rounded-md border p-3">
-          <h2 className="font-medium">{filter.title}</h2>
-          <p className="text-muted-foreground text-sm">{filter.keywords.map(({ keyword }) => keyword).join(', ')}</p>
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => setEditing(filter)}>{t({ id: 'status.edit', defaultMessage: 'Edit' })}</Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(filter)}>{t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}</Button>
+      <PageBody className="space-y-3">
+        {feed.error && <p role="alert">{feed.error}</p>}
+        {!feed.items && !feed.error && <RowsSkeleton count={3} />}
+        {feed.items?.length === 0 && <EmptyNote>{t({ id: 'eunha.filters.no_filters_yet', defaultMessage: 'No filters yet.' })}</EmptyNote>}
+        {feed.items?.map((filter) => (
+          <div key={filter.id} className="space-y-2 rounded-md border p-3">
+            <h2 className="font-medium">{filter.title}</h2>
+            <p className="text-muted-foreground text-sm">{filter.keywords.map(({ keyword }) => keyword).join(', ')}</p>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setEditing(filter)}>{t({ id: 'status.edit', defaultMessage: 'Edit' })}</Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(filter)}>{t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}</Button>
+            </div>
           </div>
-        </div>
-      ))}
-      {/* The server sends every filter at once. */}
-      {!!feed.items?.length && <ListEnd />}
+        ))}
+        {/* The server sends every filter at once. */}
+        {!!feed.items?.length && <ListEnd />}
+      </PageBody>
     </>
   )
 }
@@ -188,9 +192,9 @@ export default function Filters() {
   const token = getToken()
   const heading = t({ id: 'mastodon.filters.index.title', defaultMessage: 'Filters' })
   return (
-    <div className="page-frame space-y-3">
+    <div className="page-frame">
       <TopBar />
-      {token ? <ManageFilters token={token} heading={heading} /> : <><PageHeader title={heading} /><SignInNote /></>}
+      {token ? <ManageFilters token={token} heading={heading} /> : <><PageHeader title={heading} /><PageBody><SignInNote /></PageBody></>}
     </div>
   )
 }

@@ -6,7 +6,7 @@ import { ADMIN_SECTIONS, type AdminSection } from '../../lib/admin-sections.ts'
 import { beginLogin, getToken } from '../../auth.ts'
 import { getMeAccount, loadMe } from '../../me.ts'
 import { AdminShell } from '@/components/admin/admin-shell.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { RowsSkeleton } from '@/components/skeletons.tsx'
@@ -150,7 +150,7 @@ export function AdminLayout({
   return (
     <AdminShell title={title}>
       <PageHeader title={wrap ? <span className="whitespace-normal wrap-anywhere">{title}</span> : title}>{actions}</PageHeader>
-      {body}
+      <PageBody>{body}</PageBody>
     </AdminShell>
   )
 }

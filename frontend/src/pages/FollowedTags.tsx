@@ -8,7 +8,7 @@ import { getActiveAccountId, getToken } from '../auth.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TagsSkeleton } from '@/components/skeletons.tsx'
@@ -102,11 +102,13 @@ export default function FollowedTags() {
     <div className="page-frame">
       <TopBar />
       <PageHeader title={t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' })} />
-      {token ? (
-        <FollowedTagList key={getActiveAccountId()} token={token} />
-      ) : (
-        <SignInNote>{t({ id: 'eunha.followed_tags.sign_in_to_manage_the_hashtags', defaultMessage: 'Sign in to manage the hashtags you follow.' })}</SignInNote>
-      )}
+      <PageBody>
+        {token ? (
+          <FollowedTagList key={getActiveAccountId()} token={token} />
+        ) : (
+          <SignInNote>{t({ id: 'eunha.followed_tags.sign_in_to_manage_the_hashtags', defaultMessage: 'Sign in to manage the hashtags you follow.' })}</SignInNote>
+        )}
+      </PageBody>
     </div>
   )
 }

@@ -7,7 +7,7 @@ import {
 import { getToken } from '../auth.ts'
 import { SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import {
   Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle,
 } from '@/components/ui/item.tsx'
@@ -127,17 +127,19 @@ export function SettingsIndex() {
     <div className="page-frame">
       <TopBar />
       <PageHeader title={t({ id: 'tabs_bar.settings', defaultMessage: 'Settings' })} />
-      {!token ? (
-        <SignIn />
-      ) : (
-        <nav aria-label={t({ id: 'eunha.settings_layout.settings_pages', defaultMessage: 'Settings pages' })}>
-          <PageList pages={SETTINGS_PAGES} />
-          <h2 id="settings-feeds" className="text-muted-foreground mt-6 mb-2 text-sm font-semibold">
-            {t({ id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' })}
-          </h2>
-          <PageList pages={FEED_PAGES} labelledBy="settings-feeds" />
-        </nav>
-      )}
+      <PageBody>
+        {!token ? (
+          <SignIn />
+        ) : (
+          <nav aria-label={t({ id: 'eunha.settings_layout.settings_pages', defaultMessage: 'Settings pages' })}>
+            <PageList pages={SETTINGS_PAGES} />
+            <h2 id="settings-feeds" className="text-muted-foreground mt-6 mb-2 text-sm font-semibold">
+              {t({ id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' })}
+            </h2>
+            <PageList pages={FEED_PAGES} labelledBy="settings-feeds" />
+          </nav>
+        )}
+      </PageBody>
     </div>
   )
 }
@@ -159,7 +161,9 @@ export function SettingsLayout({ to, title, children }: { to: string; title?: st
         {title === undefined ? t({ id: 'tabs_bar.settings', defaultMessage: 'Settings' }) : page?.label()}
       </Link>
       <PageHeader title={title ?? page?.label() ?? ''} />
-      {!token ? <SignIn /> : <div className="space-y-4">{children(token)}</div>}
+      <PageBody className="space-y-4">
+        {!token ? <SignIn /> : children(token)}
+      </PageBody>
     </div>
   )
 }

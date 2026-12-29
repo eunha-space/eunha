@@ -62,7 +62,7 @@ import { AccountActionDialog } from '@/components/admin/account-action-dialog.ts
 import { useRolePermissions } from '@/components/admin/admin-layout.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { ImageViewer } from '@/components/image-viewer.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import {
   PostSwitches,
   FeaturedTagFilter,
@@ -1180,26 +1180,32 @@ function ProfilePage() {
           />
         </Suspense>
       )}
-      {error && <p className="text-destructive text-sm">{error}</p>}
+      {error && (
+        <PageBody>
+          <p className="text-destructive text-sm">{error}</p>
+        </PageBody>
+      )}
       {/* A suspended (or deleted) account is still served, with every profile
           field blanked and `suspended: true` — show that rather than the empty
           shell of a profile it would otherwise render. */}
       {!account && !error && <ProfileSkeleton />}
       {account?.suspended && (
-        <div className="rounded-lg border p-6 text-center">
-          <h2 className="font-semibold">{t({ id: 'empty_column.account_suspended', defaultMessage: 'Account suspended' })}</h2>
-          <p className="text-muted-foreground mt-1 text-sm wrap-anywhere">
-            {t({ id: 'eunha.profile.no_longer_available', defaultMessage: 'The profile of @{acct} is no longer available.' }, { acct: account.acct })}
-          </p>
-          {moderates && (
-            <Link
-              to={`/admin/accounts/${account.id}`}
-              className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'mt-4 h-auto min-h-7 max-w-full shrink py-1 whitespace-normal wrap-anywhere no-underline')}
-            >
-              <ShieldUser /> {t({ id: 'status.admin_account', defaultMessage: 'Open moderation interface for @{name}' }, { name: account.acct })}
-            </Link>
-          )}
-        </div>
+        <PageBody>
+          <div className="rounded-lg border p-6 text-center">
+            <h2 className="font-semibold">{t({ id: 'empty_column.account_suspended', defaultMessage: 'Account suspended' })}</h2>
+            <p className="text-muted-foreground mt-1 text-sm wrap-anywhere">
+              {t({ id: 'eunha.profile.no_longer_available', defaultMessage: 'The profile of @{acct} is no longer available.' }, { acct: account.acct })}
+            </p>
+            {moderates && (
+              <Link
+                to={`/admin/accounts/${account.id}`}
+                className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'mt-4 h-auto min-h-7 max-w-full shrink py-1 whitespace-normal wrap-anywhere no-underline')}
+              >
+                <ShieldUser /> {t({ id: 'status.admin_account', defaultMessage: 'Open moderation interface for @{name}' }, { name: account.acct })}
+              </Link>
+            )}
+          </div>
+        </PageBody>
       )}
       {account && !account.suspended && (
         <>
@@ -1207,7 +1213,7 @@ function ProfilePage() {
               name's, the bio's, the fields' — while the pointer is over it. */}
           <AnimateEmoji>
           {hasCustomHeader(account.header) && (
-            <div className="frame-bleed frame-bleed-top relative">
+            <div className="frame-bleed relative">
               <button
                 ref={headerButton}
                 type="button"

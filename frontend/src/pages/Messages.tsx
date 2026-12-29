@@ -11,7 +11,7 @@ import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { useAnimatedImage } from '../hooks/use-animated-image.ts'
 import { EmptyNote, FeedError, SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
@@ -281,9 +281,9 @@ export default function Messages() {
         <PageHeader title={t({ id: 'tabs_bar.messages', defaultMessage: 'Messages' })}>
           <NewMessageButton />
         </PageHeader>
-        <div>
+        <PageBody>
           <MessagesFeed />
-        </div>
+        </PageBody>
       </div>
     </>
   )
