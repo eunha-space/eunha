@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { openedAccounts } from './drawer.ts'
+
 // What makes the web client quick and steady on a phone, in a browser or in an
 // app's web view: the last home timeline at once, a list that could not load
 // asked for again, files that go up each by itself, and what an app that shows
@@ -149,14 +151,15 @@ test('an app opens a page in the web client already there', async ({ page }) => 
   expect(await open('https://example.invalid/@bob/10')).toBe(false)
 })
 
-test('an app that manages accounts has no Add account in the web client', async ({ page }) => {
+test('an app that manages accounts has no Add account or Sign out in the web client', async ({ page }) => {
   await signIn(page)
   await page.addInitScript(() => { window.eunhaHost = { managesAccounts: true } })
   await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
   await page.goto('/')
   await page.getByRole('button', { name: 'Account menu' }).click()
-  await expect(page.getByRole('menuitem', { name: /^Sign out/ })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Add account' })).toHaveCount(0)
+  await expect(page.getByRole('menuitem', { name: /^Sign out/ })).toHaveCount(0)
 })
 
 // An app with tabs and a New post button of its own, which keeps what it is
@@ -409,5 +412,113 @@ test.describe('on a tablet, in an app with a sidebar of its own', () => {
     await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({ json: [post('10', 'at home')] }))
     await page.goto('/')
     await expect(page.locator('.sidebar-frame')).toBeVisible()
+  })
+})
+
+test.describe('an app with several accounts', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  // Keeps what the app is asked for as `asked`.
+  test.beforeEach(async ({ page }) => {
+    await signIn(page)
+    await page.addInitScript(() => {
+      const asked: unknown[] = []
+      Object.assign(window, { asked })
+      window.eunhaHost = {
+        managesAccounts: true,
+        drawsNavigation: true,
+        accounts: [
+          { id: 'garden', name: 'garden', detail: '@garden@example.invalid', unread: 4 },
+          { id: 'boat', name: 'boat', detail: 'No account here' },
+        ],
+        onSwitchAccount: (id) => asked.push(['switch', id]),
+        onAddAccount: () => asked.push(['add']),
+        onChooseAccount: (post) => asked.push(['choose', post?.text ?? null]),
+      }
+    })
+    await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [post('10', 'at home')] }))
+    await page.route('**/api/v1/notifications?**', (r) => r.fulfill({ json: [] }))
+    await page.goto('/')
+    await expect(page.getByText('at home')).toBeVisible()
+  })
+  const asked = (page: Page) => page.evaluate(() => (window as unknown as { asked: unknown[] }).asked)
+  const tell = (page: Page, event: string, detail?: unknown) =>
+    page.evaluate(([event, detail]) => {
+      window.dispatchEvent(new CustomEvent(event as string, { cancelable: true, detail }))
+    }, [event, detail])
+
+  test('the drawer switches to one of them, and closes', async ({ page }) => {
+    await page.getByRole('button', { name: 'Open menu, unread notifications on another account' }).click()
+    const drawer = page.getByRole('dialog')
+    await drawer.getByRole('button', { name: 'Switch to garden, 4 unread' }).click()
+    await expect(drawer).toHaveCount(0)
+    expect(await asked(page)).toEqual([['switch', 'garden']])
+  })
+
+  test('the drawer lists them all under the name, with Add account and no Sign out', async ({ page }) => {
+    await page.getByRole('banner').getByRole('button').first().click()
+    const drawer = page.getByRole('dialog')
+    await drawer.getByRole('button', { name: /^Account menu/ }).click()
+    const accounts = await openedAccounts(drawer)
+    await expect(accounts.getByText('No account here')).toBeVisible()
+    await expect(accounts.getByRole('button', { name: 'Sign out' })).toHaveCount(0)
+    await accounts.getByRole('button', { name: 'Add account' }).click()
+    await expect(drawer).toHaveCount(0)
+    expect(await asked(page)).toEqual([['add']])
+  })
+
+  test('what the app says of them later is what is shown', async ({ page }) => {
+    await tell(page, 'eunha:accounts', [{ id: 'garden', name: 'garden', unread: 0 }])
+    await page.getByRole('button', { name: 'Open menu', exact: true }).click()
+    const drawer = page.getByRole('dialog')
+    await expect(drawer.getByRole('button', { name: 'Switch to garden', exact: true })).toBeVisible()
+    await expect(drawer.getByRole('button', { name: /^Switch to boat/ })).toHaveCount(0)
+  })
+
+  test('holding the picture asks for the app’s list, and opens no drawer', async ({ page }) => {
+    const picture = page.getByRole('banner').getByRole('button').first()
+    const box = (await picture.boundingBox())!
+    const touch = await page.context().newCDPSession(page)
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
+    await expect.poll(() => asked(page)).toEqual([['choose', null]])
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  test('a post being written goes to another account, and none of it stays', async ({ page }) => {
+    await tell(page, 'eunha:compose')
+    const box = page.locator('.compose-panel textarea').first()
+    await box.fill('my own words')
+    await page.getByRole('button', { name: /^Posting as @alice.*Choose another account$/ }).click()
+    expect(await asked(page)).toEqual([['choose', 'my own words']])
+    await tell(page, 'eunha:compose-moved')
+    await expect(page.locator('.compose-panel')).toHaveCount(0)
+    await tell(page, 'eunha:compose')
+    await expect(box).toHaveValue('')
+  })
+
+  test('a post with more than text stays with its account', async ({ page }) => {
+    await tell(page, 'eunha:compose')
+    const picture = page.getByTestId('posting-as')
+    const choose = page.getByRole('button', { name: /Choose another account$/ })
+    await expect(choose).toBeVisible()
+    await page.locator('.compose-panel').getByRole('button', { name: /poll/i }).click()
+    await expect(choose).toHaveCount(0)
+    await expect(picture).toBeVisible()
+  })
+
+  test('a post written as another account is asked about before it is lost, and leaves this one’s draft', async ({ page }) => {
+    await tell(page, 'eunha:compose')
+    const box = page.locator('.compose-panel textarea').first()
+    await box.fill('a draft of alice’s')
+    await tell(page, 'eunha:compose', { text: 'from the garden', written: true })
+    await expect(box).toHaveValue('from the garden')
+    await page.locator('.compose-panel').getByRole('button', { name: 'Close' }).click()
+    const confirm = page.getByRole('alertdialog')
+    await confirm.getByRole('button', { name: 'Discard' }).click()
+    await expect(page.locator('.compose-panel')).toHaveCount(0)
+    await tell(page, 'eunha:compose')
+    await expect(box).toHaveValue('a draft of alice’s')
   })
 })

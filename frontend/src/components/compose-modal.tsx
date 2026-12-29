@@ -33,7 +33,7 @@ import {
 } from '@/components/ui/alert-dialog.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { dismiss, isDismissed } from '@/lib/dismissed.ts'
-import { clearDraft } from '@/lib/drafts.ts'
+import { clearDraft, readDraft, saveDraft } from '@/lib/drafts.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { mayQuote } from '@/lib/statuses.ts'
 import { t } from '@/i18n.tsx'
@@ -49,6 +49,9 @@ type ComposeOptions = {
   mention?: mastodon.v1.Account
   // Open a post that starts with this, as from an app (`eunha:compose`).
   text?: string
+  // The text is the member's own, and kept as the draft already: it is no
+  // starting text that closing may lose.
+  written?: boolean
   onPosted?: (status: mastodon.v1.Status) => void
   // Go on with a draft kept with the account.
   saved?: SavedDraft
@@ -205,7 +208,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     setQuoteOf(options?.quoteOf ?? null)
     setMessageTo(options?.messageTo)
     setMention(options?.mention ?? null)
-    setText(options?.text ?? '')
+    setText((!options?.written && options?.text) || '')
     setSaved(options?.saved ?? null)
     setOnPosted(() => options?.onPosted ?? null)
     setOpen(true)
@@ -229,21 +232,47 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   // is open over the page closes first; a composer already open stays.
   const startNow = useRef(start)
   startNow.current = start
+  const beginNow = useRef(begin)
+  beginNow.current = begin
   useEffect(() => {
     const onCompose = (event: Event) => {
       if (!getToken()) return
       event.preventDefault()
-      const given = (event as CustomEvent<{ text?: unknown } | null>).detail?.text
+      const { text: given, written } =
+        (event as CustomEvent<{ text?: unknown; written?: unknown } | null>).detail ?? {}
       const options = typeof given === 'string' && given ? { text: given } : undefined
+      // Written already, as another account: a draft of this one's from now on,
+      // to ask about before it is thrown away. One this account had stays kept,
+      // for the next post.
+      const goOn = options && written === true
+        ? () => {
+            const kept = readDraft(draftKeyOf())
+            const taken = kept ? { ...options, written: true } : undefined
+            saveDraft(draftKeyOf(taken), { text: options.text })
+            beginNow.current(taken)
+          }
+        : null
       // At once, while the app's call is still being handled: an iPhone raises
       // its keyboard only for a focus given then (`focusAt` in compose.tsx).
-      const startAtOnce = () => flushSync(() => startNow.current(options))
+      const startAtOnce = () => flushSync(() => (goOn ? goOn() : startNow.current(options)))
       if (open && !closing) startAtOnce()
       else closeOverlays(startAtOnce)
     }
     window.addEventListener('eunha:compose', onCompose)
     return () => window.removeEventListener('eunha:compose', onCompose)
   }, [open, closing])
+
+  // The app has given what is written here to another account's page, to go on
+  // with there (`PostingAs`): none of it is to stay with this one.
+  useEffect(() => {
+    if (!open) return
+    const onMoved = () => {
+      clearDraft(draftKey)
+      finishClose()
+    }
+    window.addEventListener('eunha:compose-moved', onMoved)
+    return () => window.removeEventListener('eunha:compose-moved', onMoved)
+  }, [open, draftKey, finishClose])
 
   const openDrafts = useCallback(() => setDraftsOpen(true), [])
 
@@ -572,6 +601,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                   onTypeChange={setType}
                   onDraftChange={setDirty}
                   onDraftInfo={onDraftInfo}
+                  onMove={window.eunhaHost?.onChooseAccount ? (text) => window.eunhaHost?.onChooseAccount?.({ text }) : undefined}
                   draftKey={draftKey}
                   saved={saved}
                   handle={composer}

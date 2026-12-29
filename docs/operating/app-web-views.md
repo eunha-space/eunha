@@ -41,8 +41,54 @@ scripts run, with a script the web view adds at the start of the document:
 window.eunhaHost = { managesAccounts: true };
 ~~~~
 
-The account menu then has no **Add account**, which would sign the web view out
-of the account the app is using.
+The account menu then has no **Add account** and no **Sign out**, which would
+sign the web view out of the account the app is using.
+
+Each account has a web view of its own there, so the page knows of one. An app
+says which others it has, and takes over when one is chosen:
+
+~~~~ js
+window.eunhaHost = {
+  managesAccounts: true,
+  accounts: [
+    {
+      id: "bob",
+      name: "bob",
+      detail: "@bob@social.example",
+      avatar: "https://social.example/avatars/bob.png",
+      unread: 3,
+    },
+  ],
+  onSwitchAccount: (id) => {},
+  onAddAccount: () => {},
+  onChooseAccount: (post) => {},
+};
+~~~~
+
+`accounts` are the ones besides the page's own. `id` is whatever the app knows
+one by, and `detail` the line under its name; `detail`, `avatar` and `unread`
+may be left out. As they change, the app dispatches `eunha:accounts` with all of
+them again:
+
+~~~~ js
+window.dispatchEvent(new CustomEvent("eunha:accounts", { detail: accounts }));
+~~~~
+
+The drawer shows up to three of them beside the member's own picture, and lists
+them all under the name. `onSwitchAccount` is called with the one chosen, once
+the drawer is on its way out, and `onAddAccount` for **Add account**, which is
+there only with it. The picture that opens the drawer has a dot while any of
+them has something unread.
+
+`onChooseAccount` asks the app for its own list of accounts. It is called with
+nothing when that picture is held. In the composer, pressing the picture of the
+account the post is by calls it with `{ text }`, what is written so far. If
+another account is chosen for it, the app dispatches `eunha:compose-moved` on
+this page, which drops the draft and closes the composer, and `eunha:compose`
+with that text and `written: true` on the other's
+([*Starting a post*](#starting-a-post)). A post with more to it than text, such
+as a picture, a poll or a content warning, and a reply or a quote, stay with
+their account: the picture there only says whose it is.
 
 
 Navigation
@@ -141,9 +187,14 @@ an iPhone raises its keyboard for it: the web view should have the app's focus
 first (`becomeFirstResponder`), and the page know it (`document.hasFocus()`). On
 Android the app shows the keyboard itself.
 
-A drawer or a picture open over the page closes first. A post already being
-written is kept, and the event changes nothing in it. Signed out, the event is
-left alone.
+With `written: true` beside `text`, the text is what the member wrote as another
+account ([*Accounts*](#accounts)): closing the composer asks before throwing it
+away. A post this account was writing makes way for it, and is there again the
+next time one is started.
+
+A drawer or a picture open over the page closes first. Otherwise, a post already
+being written is kept, and the event changes nothing in it. Signed out, the
+event is left alone.
 
 
 What the page tells the app

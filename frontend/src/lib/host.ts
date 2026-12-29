@@ -6,7 +6,11 @@
 //  -  the window event `eunha:open`, to go to a page of the web client without
 //     loading it anew, as for a notification tapped in the app;
 //  -  the window event `eunha:compose`, to start a post (compose-modal.tsx);
-//  -  the window event `eunha:sidebar`, as the app's sidebar opens or closes.
+//  -  the window event `eunha:sidebar`, as the app's sidebar opens or closes;
+//  -  the window event `eunha:accounts`, as its other accounts change
+//     (host-accounts.ts);
+//  -  the window event `eunha:compose-moved`, once the post being written is
+//     another account's (compose-modal.tsx).
 //
 // And `eunhaHost.onState` is what the web client tells the app
 // (host-state.tsx), and `eunhaHost.onHaptic` asks it for a tap under the
@@ -14,6 +18,7 @@
 import { matchRoutes, type createBrowserRouter, type RouteObject } from 'react-router-dom'
 
 import { getToken } from '../auth.ts'
+import type { HostAccount } from '@/lib/host-accounts.ts'
 import { closeOverlays, isOverlayEntry, pageNumber } from '@/hooks/use-back-dismiss.ts'
 import { refreshPage } from '@/lib/refresh.ts'
 import { positionOf, savePositionOnScreen } from '@/lib/resume.ts'
@@ -40,6 +45,14 @@ declare global {
   interface Window {
     eunhaHost?: {
       managesAccounts?: boolean
+      /** Its other accounts, as the page starts. */
+      accounts?: HostAccount[]
+      /** One of them was chosen, by its `id`. */
+      onSwitchAccount?: (id: string) => void
+      onAddAccount?: () => void
+      /** The app is to show its own list of accounts: to switch to one, or,
+          with `text`, for one to write the post that says that. */
+      onChooseAccount?: (post?: { text: string }) => void
       drawsNavigation?: boolean
       drawsSidebar?: boolean
       sidebarOpen?: boolean
@@ -50,7 +63,7 @@ declare global {
   }
 }
 
-/** The app signs in and switches accounts, so the web client adds none. */
+/** The app signs in, switches accounts and signs out, so the web client does none of it. */
 export const hostManagesAccounts = () => window.eunhaHost?.managesAccounts === true
 
 /** The app has tabs and a New post button of its own, so a phone's page has

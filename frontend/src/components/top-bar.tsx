@@ -42,6 +42,7 @@ import { directoryHasPeople, sidebarLinks, siteName, trendsEnabled } from '@/lib
 import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, logoutAll, switchAccount } from '../auth.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
+import { tapFeedback } from '@/lib/haptics.ts'
 import { hostDrawsNavigation, hostDrawsSidebar, hostManagesAccounts } from '@/lib/host.ts'
 import { clearMe, getMeAccount, loadMe, ME_CHANGED, refreshOtherAccounts, type MeAccount } from '../me.ts'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
@@ -75,6 +76,8 @@ import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
 import { useUnreadNotifications } from '../hooks/use-unread-notifications.ts'
 import { refreshOtherUnread, useHasOtherUnread, useOtherUnread } from '../hooks/use-other-unread.ts'
 import { useSavedAccounts } from '../hooks/use-saved-accounts.ts'
+import { useHostAccounts } from '../hooks/use-host-accounts.ts'
+import { useLongPress } from '../hooks/use-long-press.ts'
 import { useFeedShortcuts, type FeedShortcuts } from '../hooks/use-feed-shortcuts.ts'
 import {
   Sidebar,
@@ -184,6 +187,8 @@ const messages = defineMessages({
   installAddToHome: { id: 'eunha.install.ios.add_to_home', defaultMessage: 'Add to Home Screen' },
   installAdd: { id: 'eunha.install.ios.add', defaultMessage: 'Add' },
   switchAccount: { id: 'eunha.account_menu.switch_account', defaultMessage: 'Switch account' },
+  switchTo: { id: 'eunha.account_menu.switch_to', defaultMessage: 'Switch to {name}' },
+  switchToUnread: { id: 'eunha.account_menu.switch_to_unread', defaultMessage: 'Switch to {name}, {count} unread' },
   signIn: { id: 'sign_in_banner.sign_in', defaultMessage: 'Sign in' },
   createAccount: { id: 'sign_in_banner.create_account', defaultMessage: 'Create account' },
 })
@@ -634,11 +639,54 @@ function SignOutConfirm({ account }: { account: MeAccount | null }) {
   )
 }
 
+type LabelledAccount = Pick<MeAccount, 'acct' | 'displayName' | 'avatar' | 'avatarStatic' | 'emojis'>
+
+/** An account to switch to. */
+type OtherAccount = { id: string; account: LabelledAccount; detail?: string; unread: number; choose: () => void }
+
+/**
+ * The accounts besides the one in use: an app's own, which it switches to
+ * itself, or those saved in this browser.
+ */
+function useOtherAccounts(current: string | undefined): OtherAccount[] {
+  const unread = useOtherUnread()
+  const saved = useSavedAccounts()
+  const host = useHostAccounts()
+  if (hostManagesAccounts()) {
+    return host.map(({ id, name, detail, avatar, unread }) => ({
+      id,
+      account: { acct: name, displayName: name, avatar: avatar ?? '' },
+      detail,
+      unread: unread ?? 0,
+      choose: () => window.eunhaHost?.onSwitchAccount?.(id),
+    }))
+  }
+  return saved
+    .filter(({ account }) => account.id !== current)
+    .map(({ account }) => ({
+      id: account.id, account, unread: unread.get(account.id) ?? 0, choose: () => switchAccount(account.id),
+    }))
+}
+
+/** Whether another account has something unread: this browser's, or an app's. */
+function useOthersUnread(): boolean {
+  const saved = useHasOtherUnread()
+  const host = useHostAccounts()
+  return hostManagesAccounts() ? host.some(({ unread }) => !!unread) : saved
+}
+
+/** Adding one is the browser's, or the app's where it says how. */
+const canAddAccount = () => !hostManagesAccounts() || !!window.eunhaHost?.onAddAccount
+function addAccount(failed: () => void) {
+  if (hostManagesAccounts()) window.eunhaHost?.onAddAccount?.()
+  else beginLogin(true).catch(failed)
+}
+
 // One account as the menus list them: avatar, name, and `@username` on a line
 // of its own, which wraps rather than being cut: it is what tells two accounts
 // of one name apart. Every account there is of this server, so the domain is
 // left off.
-function AccountLabel({ account, size }: { account: MeAccount; size: string }) {
+function AccountLabel({ account, size, detail }: { account: LabelledAccount; size: string; detail?: string }) {
   return (
     <>
       <Avatar className={size} aria-hidden>
@@ -650,7 +698,7 @@ function AccountLabel({ account, size }: { account: MeAccount; size: string }) {
           account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
           className="block truncate font-semibold"
         />{' '}
-        <span className="text-muted-foreground block text-[0.8125rem] whitespace-normal wrap-anywhere">@{account.acct}</span>
+        <span className="text-muted-foreground block text-[0.8125rem] whitespace-normal wrap-anywhere">{detail ?? `@${account.acct}`}</span>
       </span>
     </>
   )
@@ -678,16 +726,15 @@ function refreshSwitcher() {
 // use.
 function OtherAccounts({ current }: { current: string }) {
   const intl = useIntl()
-  const unread = useOtherUnread()
-  const others = useSavedAccounts().filter((saved) => saved.account.id !== current)
+  const others = useOtherAccounts(current)
   if (others.length === 0) return null
   return (
     <DropdownMenuGroup aria-label={intl.formatMessage(messages.switchAccount)}>
-      {others.map(({ account }) => (
-        <DropdownMenuItem key={account.id} onClick={() => switchAccount(account.id)}>
-          <AccountLabel account={account} size="size-7" />
+      {others.map(({ id, account, detail, unread, choose }) => (
+        <DropdownMenuItem key={id} onClick={choose}>
+          <AccountLabel account={account} detail={detail} size="size-7" />
           {/* Its colour held: a row under the pointer recolours all its text. */}
-          <Badge count={unread.get(account.id) ?? 0} className="text-primary-foreground! shrink-0" />
+          <Badge count={unread} className="text-primary-foreground! shrink-0" />
         </DropdownMenuItem>
       ))}
     </DropdownMenuGroup>
@@ -714,8 +761,8 @@ function AccountMenuItems({
     <>
       <CurrentAccount account={account} className="px-2 py-1.5 text-sm" />
       <OtherAccounts current={account.id} />
-      {!hostManagesAccounts() && (
-        <DropdownMenuItem onClick={() => beginLogin(true).catch(() => toast.error(intl.formatMessage(messages.signInFailed)))}>
+      {canAddAccount() && (
+        <DropdownMenuItem onClick={() => addAccount(() => toast.error(intl.formatMessage(messages.signInFailed)))}>
           <Plus /> <FormattedMessage {...messages.addAccount} />
         </DropdownMenuItem>
       )}
@@ -737,14 +784,18 @@ function AccountMenuItems({
           <InviteCount count={item.inviteCount} />
         </DropdownMenuItem>
       ))}
-      <DropdownMenuSeparator />
-      <DropdownMenuItem onClick={() => requestSignOut('one')}>
-        <LogOut />
-        <span className="truncate">
-          <FormattedMessage {...messages.signOutOf} values={{ acct: account.acct }} />
-        </span>
-      </DropdownMenuItem>
-      {getSavedAccounts().length > 1 && (
+      {!hostManagesAccounts() && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => requestSignOut('one')}>
+            <LogOut />
+            <span className="truncate">
+              <FormattedMessage {...messages.signOutOf} values={{ acct: account.acct }} />
+            </span>
+          </DropdownMenuItem>
+        </>
+      )}
+      {!hostManagesAccounts() && getSavedAccounts().length > 1 && (
         <DropdownMenuItem onClick={() => requestSignOut('all')}>
           <LogOut />
           <span className="truncate">
@@ -772,7 +823,7 @@ function AccountCard({
 }) {
   const intl = useIntl()
   const [menuOpen, setMenuOpen] = useState(false)
-  const otherUnread = useHasOtherUnread()
+  const otherUnread = useOthersUnread()
   // An account cached before the still avatar was stored has none to show
   // until `loadMe` fills it in, and the animated one is not shown in its place.
   const avatar = useAnimatedImage(
@@ -829,11 +880,13 @@ function DrawerProfile({
   account,
   accountsOpen,
   onToggleAccounts,
+  onSwitch,
   follow,
 }: {
   account: MeAccount
   accountsOpen: boolean
   onToggleAccounts: () => void
+  onSwitch: (then: () => void) => void
   follow: (to: string) => (event: MouseEvent) => void
 }) {
   const intl = useIntl()
@@ -841,12 +894,49 @@ function DrawerProfile({
     account.avatarStatic === undefined ? null : account.avatar,
     account.avatarStatic,
   )
-  const otherUnread = useHasOtherUnread()
+  const otherUnread = useOthersUnread()
+  const others = useOtherAccounts(account.id)
+  // In an app, the others are a tap away, over the name.
+  const shortcuts = hostManagesAccounts() ? others.slice(0, 3) : []
+  const picture = (
+    <Avatar className={shortcuts.length > 0 ? 'size-12' : 'size-10'} {...avatar.hover}>
+      <AvatarImage src={avatar.src} alt="" />
+      <AvatarFallback>{account.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
+      {otherUnread && shortcuts.length === 0 && <OtherUnreadDot className="ring-sidebar" />}
+    </Avatar>
+  )
   const username = account.acct.split('@')[0]
   const following = `/@${account.acct}/following`
   const followers = `/@${account.acct}/followers`
   return (
     <div className="px-1 pt-1">
+      {shortcuts.length > 0 && (
+        <div className="flex items-center pl-2">
+          {picture}
+          {/* Kept in place, and out of reach, while the list has them. */}
+          <div role="group" aria-label={intl.formatMessage(messages.switchAccount)} className={cn('ml-auto flex', accountsOpen && 'invisible')}>
+            {shortcuts.map(({ id, account: other, unread, choose }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onSwitch(choose)}
+                aria-label={intl.formatMessage(unread > 0 ? messages.switchToUnread : messages.switchTo, { name: other.displayName, count: unread })}
+                className="focus-visible:ring-ring relative flex size-11 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2"
+              >
+                <Avatar className="size-8">
+                  <AvatarImage src={other.avatar} alt="" />
+                  <AvatarFallback>{other.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
+                </Avatar>
+                {unread > 0 && (
+                  <span aria-hidden className="bg-primary text-primary-foreground ring-sidebar absolute top-0 right-0 min-w-4 rounded-full px-1 text-center text-[0.625rem] leading-4 font-semibold tabular-nums ring-2">
+                    {unread > 99 ? '99+' : unread}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <Button
         variant="ghost"
         className="drawer-profile aria-expanded:bg-sidebar-accent h-auto min-h-14 w-full justify-start gap-3 rounded-xl py-2 pr-3 pl-2 text-left font-normal whitespace-normal"
@@ -854,11 +944,7 @@ function DrawerProfile({
         aria-expanded={accountsOpen}
         aria-label={intl.formatMessage(otherUnread ? messages.accountMenuOtherUnread : messages.accountMenu)}
       >
-        <Avatar className="size-10" {...avatar.hover}>
-          <AvatarImage src={avatar.src} alt="" />
-          <AvatarFallback>{account.displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
-          {otherUnread && <OtherUnreadDot className="ring-sidebar" />}
-        </Avatar>
+        {shortcuts.length === 0 && picture}
         <span className="min-w-0 flex-1">
           <DisplayName
             account={{ displayName: account.displayName, username: account.acct, emojis: account.emojis }}
@@ -901,10 +987,12 @@ function DrawerProfile({
 function DrawerAccounts({
   account,
   places,
+  onSwitch,
   onSignOut,
 }: {
   account: MeAccount
   places?: ReactNode
+  onSwitch: (then: () => void) => void
   onSignOut: (kind: SignOutKind) => void
 }) {
   const intl = useIntl()
@@ -916,8 +1004,7 @@ function DrawerAccounts({
   useEffect(() => {
     ref.current?.scrollIntoView({ block: 'nearest' })
   }, [])
-  const unread = useOtherUnread()
-  const others = useSavedAccounts().filter((saved) => saved.account.id !== account.id)
+  const others = useOtherAccounts(account.id)
   return (
     <div ref={ref} role="group" aria-label={t(messages.accountMenu)} className="bg-muted/50 border-b">
       <SidebarGroup className="py-1">
@@ -925,38 +1012,40 @@ function DrawerAccounts({
           <SidebarMenuItem>
             <CurrentAccount account={account} className="h-12 gap-4 px-3 text-base" />
           </SidebarMenuItem>
-          {others.map(({ account: other }) => (
-            <SidebarMenuItem key={other.id}>
-              <SidebarMenuButton className={cn(drawerRow, 'h-auto min-h-12')} onClick={() => switchAccount(other.id)}>
-                <AccountLabel account={other} size="size-7" />
-                <Badge count={unread.get(other.id) ?? 0} className="shrink-0" />
+          {others.map(({ id, account: other, detail, unread, choose }) => (
+            <SidebarMenuItem key={id}>
+              <SidebarMenuButton className={cn(drawerRow, 'h-auto min-h-12')} onClick={() => onSwitch(choose)}>
+                <AccountLabel account={other} detail={detail} size="size-7" />
+                <Badge count={unread} className="shrink-0" />
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
-          {!hostManagesAccounts() && (
+          {canAddAccount() && (
             <SidebarMenuItem>
               <SidebarMenuButton
                 className={drawerRow}
-                onClick={() => beginLogin(true).catch(() => toast.error(t(messages.signInFailed)))}
+                onClick={() => onSwitch(() => addAccount(() => toast.error(t(messages.signInFailed))))}
               >
                 <Plus /> <span>{t(messages.addAccount)}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           )}
           {places}
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              className={cn(drawerRow, 'text-destructive hover:text-destructive')}
-              onClick={() => onSignOut('one')}
-            >
-              <LogOut />
-              {/* Plain: the drawer's head already names the account, and in
-                  Korean the handle comes first, so truncating cut off the
-                  words that say what the row does. */}
-              <span className="truncate">{t(messages.signOut)}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          {others.length > 0 && (
+          {!hostManagesAccounts() && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                className={cn(drawerRow, 'text-destructive hover:text-destructive')}
+                onClick={() => onSignOut('one')}
+              >
+                <LogOut />
+                {/* Plain: the drawer's head already names the account, and in
+                    Korean the handle comes first, so truncating cut off the
+                    words that say what the row does. */}
+                <span className="truncate">{t(messages.signOut)}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
+          {!hostManagesAccounts() && others.length > 0 && (
             <SidebarMenuItem>
               <SidebarMenuButton className={cn(drawerRow, 'text-destructive hover:text-destructive')} onClick={() => onSignOut('all')}>
                 <LogOut />
@@ -1201,6 +1290,12 @@ function MobileDrawer({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // An app shows the next account's page in place of this one, which is kept
+  // as it was left: without the drawer.
+  const switchFromDrawer = (then: () => void) => {
+    if (hostManagesAccounts()) close()
+    then()
+  }
   // Signing out asks first, in a dialog of its own once the drawer has
   // closed, so that only one window is ever open over the page.
   const signOutFromDrawer = (kind: SignOutKind) => {
@@ -1286,6 +1381,7 @@ function MobileDrawer({
             account={account}
             accountsOpen={accountsOpen}
             onToggleAccounts={() => setAccountsOpen((open) => !open)}
+            onSwitch={switchFromDrawer}
             follow={follow}
           />
         ) : (
@@ -1296,7 +1392,7 @@ function MobileDrawer({
         {token && account && (
           <Collapsible open={accountsOpen} className="shrink-0">
             <CollapsibleContent className="drawer-accounts">
-              <DrawerAccounts account={account} places={accountPlaces} onSignOut={signOutFromDrawer} />
+              <DrawerAccounts account={account} places={accountPlaces} onSwitch={switchFromDrawer} onSignOut={signOutFromDrawer} />
             </CollapsibleContent>
           </Collapsible>
         )}
@@ -1344,14 +1440,22 @@ function MobileDrawer({
 function DrawerButton({ account }: { account: MeAccount | null }) {
   const intl = useIntl()
   const { toggleSidebar } = useSidebar()
-  const otherUnread = useHasOtherUnread() && !!account
+  const otherUnread = useOthersUnread() && !!account
+  // Held, it opens the app's own list of accounts.
+  const choose = account && window.eunhaHost?.onChooseAccount
+  const longPress = useLongPress(choose ? () => {
+    tapFeedback()
+    choose()
+  } : undefined)
   return (
     <button
       type="button"
       onClick={toggleSidebar}
+      {...longPress}
       aria-label={intl.formatMessage(otherUnread ? messages.openMenuOtherUnread : messages.openMenu)}
       // 32px on the content margin, and a 40px target around it.
-      className="focus-visible:ring-ring relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none after:absolute after:-inset-1 focus-visible:ring-2"
+      // Held, the phone does not offer to save the picture.
+      className="focus-visible:ring-ring relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none select-none [-webkit-touch-callout:none] after:absolute after:-inset-1 focus-visible:ring-2 [&_img]:pointer-events-none"
     >
       {account ? (
         <Avatar className="size-8">
