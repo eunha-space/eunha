@@ -716,6 +716,51 @@ The whole benchmark ran that day too, on a workstation busy with builds, so its
 request timings are not used. Two hundred instances were all answering after
 0.9 seconds, against 80.9 on 2026-11-16.
 
+
+2026-12-29: 25 of 200 in use
+----------------------------
+
+`mise run bench:shared:awake` on `main` at 8b27110e, on the same Mac17,2. The
+first run's heavier cases shared the workstation with browser tests, so these
+are from a second, started when it was quiet, that settled for eleven minutes.
+The load average was 2 to 3 in the first two cases and rose to 6 at 1,600 req/s
+and 10 in the last.
+
+| Case                                         | p95, busiest tenth | p95, the rest | Refused, of the 25 | Backends, most |
+| -------------------------------------------- | -----------------: | ------------: | -----------------: | -------------: |
+| 100 req/s                                    |             9.9 ms |       11.1 ms |                  0 |            120 |
+| 400 req/s                                    |             6.5 ms |        6.3 ms |                  0 |            126 |
+| 1,600 req/s                                  |             296 ms |       23.5 ms |              4,187 |            137 |
+| 200 req/s, and 1,500 to one instance         |             215 ms |       15.4 ms |              2,034 |            135 |
+| 200 req/s, and 20 to 25 instances not in use |            18.6 ms |       18.2 ms |                  0 |            188 |
+
+**It stays inside its budget.** PostgreSQL never held more than 188 backends of
+the 225 reserved, or of the 300 it allows. Idle it held 28 on average.
+
+**What is slow is the busiest instances' own pools.** At 1,600 req/s, 4,182 of
+the 4,187 refusals were theirs: with 25 instances a Zipf law sends the first
+over 400 requests a second, more than two connections serve. All 2,034 in the
+flooded case were too, which counts the flooded instance's share of the 200 but
+not the 65,619 the flood itself was refused.
+
+**Going past the limit refused nobody.** In the last case 50 instances were in
+use. An instance past the limit wakes if its pool fits beside the connections
+that are open, and there was room. Signed-out visitors to sleeping instances
+were not refused in any case either. So this did not try refusals at this size;
+with a dozen instances and no connections to spare, every request that would
+have woken one past the limit was answered 503.
+
+**All 200 in use still hit the connection wall.** The whole benchmark, without
+the limit, ran the same day. Its step at 200 filled PostgreSQL at 297 backends,
+as in November: 6% of requests failed at 100 req/s, and p95 outside the busiest
+tenth was ten seconds. The workstation was busy during most of the smaller
+steps, whose timings are not used. Idle, 200 instances took 0.94 MiB and 0.42
+backends each, and answered 1.1 seconds after a start.
+
+In that step 3% of requests were answered 401: a token that could not be looked
+up was read as none, and the web client forgets a token refused with 401. It is
+a 503 now (see *accounts.md*).
+
 Spikes
 ======
 
