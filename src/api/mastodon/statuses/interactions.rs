@@ -331,7 +331,7 @@ pub async fn reblog_status(
             false,
             boost_visibility == vis::PUBLIC,
             matches!(boost_visibility, vis::PUBLIC | vis::UNLISTED | vis::PRIVATE),
-            Some(original.account_id).filter(|_| audience.tells_author()),
+            audience.tells_author().then_some(original.account_id),
             &[],
         )
         .await
