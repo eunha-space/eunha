@@ -23,11 +23,62 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Which of the jobs below a change can break: the rest are skipped. What has
+  # changed is counted from the last commit on main this workflow passed, not
+  # from the last push, so what failed runs again until it is fixed, whatever is
+  # pushed meanwhile. Started by hand, as for a release, everything runs.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      rust: ${{ steps.changed.outputs.rust }}
+      server: ${{ steps.changed.outputs.server }}
+      web: ${{ steps.changed.outputs.web }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          all() {
+            echo "Everything runs: $1"
+            printf '%s=true\n' rust server web >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] || all "started by hand"
+          base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // empty') || all "the last passing run could not be read"
+          [ -n "$base" ] || all "nothing has passed yet"
+          git merge-base --is-ancestor "$base" HEAD || all "$base is not behind this commit"
+          files=$(git diff --name-only --no-renames "$base" HEAD)
+          echo "Since $base:"; echo "$files"
+          # `$1` names what a job does not depend on.
+          touches() { if grep -qvE "$1" <<< "$files"; then echo true; else echo false; fi; }
+          {
+            # The Rust tests read some of the web client's own files.
+            echo "rust=$(touches '^$|^docs/|^frontend/e2e/|^[^/]+\.md$')"
+            echo "server=$(touches '^$|^docs/|^frontend/|^[^/]+\.md$')"
+            if grep -qE '^(frontend/|mastodon\.toml$|\.github/workflows/ci\.yml$)' <<< "$files"; then
+              echo web=true
+            else
+              echo web=false
+            fi
+          } | tee -a "$GITHUB_OUTPUT"
+
   # Formatting and lints need no database, so they run on their own and report
   # in minutes rather than after the tests. Clippy builds every target offline,
   # which is also the check that the committed query cache matches: the deploy
   # builds offline, so a query missing from `.sqlx` would otherwise fail there.
   lint:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
 
     env:
@@ -48,7 +99,7 @@ jobs:
       - name: Lints, built against the committed query cache
         run: cargo clippy --locked --all-targets -- -D warnings
 
-  # The tests compiled once, for all four runners below, which spent four to five
+  # The tests compiled once, for all the runners below, which spent four to five
   # minutes each compiling the same thing. They unpack the archive where this
   # job built it: the runners check out to the same path, and tests read files
   # through the `CARGO_MANIFEST_DIR` they were compiled with.
@@ -57,6 +108,8 @@ jobs:
   # info in all 25 binaries the archive was 3.3 GB, and unpacking it ran one
   # runner out of disk.
   build-tests:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
 
     env:
@@ -89,17 +142,26 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # The tests, split four ways by cargo-nextest. Nearly all of the time is the
+      # The server itself, built along with them too, for the two jobs that run
+      # it beside a Mastodon: a release build for each took 7 and 16 minutes.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eunha
+          path: target/debug/eunha
+          retention-days: 1
+          if-no-files-found: error
+
+  # The tests, split six ways by cargo-nextest. Nearly all of the time is the
   # integration tests, each of which starts eunha on a database of its own, and
   # one runner took 30 minutes to two hours over them.
   test:
-    name: test (${{ matrix.partition }}/4)
+    name: test (${{ matrix.partition }}/6)
     needs: build-tests
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        partition: [1, 2, 3, 4]
+        partition: [1, 2, 3, 4, 5, 6]
 
     services:
       postgres:
@@ -164,7 +226,7 @@ jobs:
       - name: Tests
         run: >-
           cargo nextest run --archive-file tests.tar.zst --workspace-remap .
-          --profile ci --partition count:${{ matrix.partition }}/4
+          --profile ci --partition count:${{ matrix.partition }}/6
 
       # eunha exists to be a drop-in for a Mastodon database. This is the test
       # for that, and it needs neither Ruby nor the network: it compares the
@@ -197,6 +259,8 @@ jobs:
   # Slower than the rest — it pulls the Mastodon image and waits for
   # `db:prepare` — so it is a job of its own and runs alongside them.
   differential:
+    needs: [changes, build-tests]
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -243,47 +307,47 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-
-      # The harness wants a built binary rather than building one itself, the
-      # same as `federation_test.sh`. Offline, because the compile-time database
-      # this checkout points at is not the one the services provide.
-      - name: Build eunha
-        env:
-          SQLX_OFFLINE: "true"
-        run: cargo build --release --locked --bin eunha
+      - uses: actions/download-artifact@v4
+        with:
+          name: eunha
+          path: bin
 
       # No arguments: the harness brings up its own eunha, so this runs the path
       # a developer runs rather than one only CI knows how to set up.
       - name: Compare against a live Mastodon 5.0.4
-        run: scripts/differential_test.sh
+        env:
+          EUNHA_BIN: ${{ github.workspace }}/bin/eunha
+        run: chmod +x bin/eunha && scripts/differential_test.sh
 
   # Federation: the two servers talking to each other, rather than each being
   # compared to a client's view of the other. This became runnable here at all
   # by moving eunha into the container network — it used to run on the host,
   # where it could not resolve `mastodon.test` and so rejected every inbound
   # activity. Nothing below sets anything up, because the harness now needs no
-  # `/etc/hosts` entry, no trusted certificate and no eunha built for the host.
-  #
-  # The slowest gate: a release build of eunha inside Docker, then a Mastodon
-  # boot, before a single check runs.
+  # `/etc/hosts` entry and no trusted certificate.
   federation:
+    needs: [changes, build-tests]
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: eunha
+          path: bin
+
       - name: Federate with a live Mastodon 5.0.4
+        env:
+          EUNHA_BIN: ${{ github.workspace }}/bin/eunha
         run: scripts/federation_test.sh
 
-  # The web client's typecheck and its browser tests. Nothing ran them, and
-  # three of them sat failing on main over a fixture the client had outgrown.
-  # They run against the Vite dev server with every API call answered by the
-  # test, so no backend is needed.
+  # The web client's typecheck and messages.
   frontend:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -305,17 +369,50 @@ jobs:
       - name: Message catalogs
         working-directory: frontend
         run: pnpm run i18n:check
-      - name: Install the browsers
+
+  # Its browser tests. Nothing ran them, and three of them sat failing on main
+  # over a fixture the client had outgrown. They run against a build of it with
+  # every API call answered by the test, so no backend is needed. Split, as one
+  # runner took a quarter of an hour over them.
+  browser:
+    name: browser (${{ matrix.browser }} ${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, shard: 1/4 }
+          - { browser: chromium, shard: 2/4 }
+          - { browser: chromium, shard: 3/4 }
+          - { browser: chromium, shard: 4/4 }
+          - { browser: webkit, shard: 1/1 }
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install
         working-directory: frontend
-        run: pnpm exec playwright install --with-deps chromium webkit
+        run: pnpm install --frozen-lockfile
+      - name: Install the browser
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
       - name: Browser tests
         working-directory: frontend
-        run: pnpm exec playwright test
+        run: pnpm exec playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}
       - name: Keep the report of a failed run
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}-${{ strategy.job-index }}
           path: |
             frontend/playwright-report
             frontend/test-results

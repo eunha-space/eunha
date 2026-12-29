@@ -35,6 +35,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE="$ROOT/scripts/mastodon-differential-compose.yml"
+# Another build of eunha to run, as CI does with the one its tests are run on.
+EUNHA_BIN="${EUNHA_BIN:-$ROOT/target/release/eunha}"
 OWN_EUNHA=""
 [ $# -eq 0 ] && OWN_EUNHA=1
 if [ -z "$OWN_EUNHA" ]; then
@@ -76,7 +78,7 @@ trap cleanup EXIT
 
 start_own_eunha() {
   command -v psql >/dev/null || { echo "!! no psql on PATH" >&2; exit 1; }
-  [ -x "$ROOT/target/release/eunha" ] || {
+  [ -x "$EUNHA_BIN" ] || {
     echo "!! build eunha first: cargo build --release --bin eunha" >&2; exit 1; }
 
   rm -rf "$WORK"; mkdir -p "$WORK"
@@ -96,7 +98,7 @@ start_own_eunha() {
   # From `$WORK`, because a checkout usually has a `config.toml` and a `.env`
   # naming somebody's real development database, and this is the one command
   # here that would write to whichever one it found.
-  ( cd "$WORK" && DATABASE_URL="$url" "$ROOT/target/release/eunha" migrate )
+  ( cd "$WORK" && DATABASE_URL="$url" "$EUNHA_BIN" migrate )
 
   # Two accounts, because the interaction verbs need someone to follow and
   # block, and a token to act as the first of them. Three more, because a
@@ -259,7 +261,7 @@ EOF
   # `exec`, so that `$!` is eunha's own pid. Backgrounding the `cd && eunha`
   # list instead gives the pid of the shell wrapping it, and cleanup then kills
   # something that has already gone while eunha keeps the port.
-  ( cd "$WORK"; exec "$ROOT/target/release/eunha" > "$WORK/eunha.log" 2>&1 ) &
+  ( cd "$WORK"; exec "$EUNHA_BIN" > "$WORK/eunha.log" 2>&1 ) &
   EUNHA_PID=$!
   for _ in $(seq 60); do
     curl -sf -m 3 -o /dev/null "http://127.0.0.1:$EUNHA_PORT/api/v1/instance" && break

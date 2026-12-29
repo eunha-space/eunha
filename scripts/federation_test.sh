@@ -17,6 +17,7 @@
 #
 #   scripts/federation_test.sh
 #   scripts/federation_test.sh --keep      # leave both running to poke at
+#   EUNHA_BIN=target/debug/eunha scripts/federation_test.sh   # Linux: no image build
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -175,7 +176,26 @@ EOF
 echo "==> Building eunha"
 # Built here rather than by compose: the compose file is copied into the scratch
 # directory, so a `build:` stanza there would take that directory as its context.
-docker build -q -t eunha:federation "$ROOT" >/dev/null
+if [ -n "${EUNHA_BIN:-}" ]; then
+  # One built already, for this machine's own system: CI has it from the tests,
+  # where the image's release build took sixteen minutes. `ldd` in the image
+  # says at once if a library is missing.
+  mkdir -p "$WORK/image"
+  cp "$EUNHA_BIN" "$WORK/image/eunha"
+  chmod +x "$WORK/image/eunha"
+  cp -R "$ROOT/migrations" "$WORK/image/migrations"
+  cat > "$WORK/image/Dockerfile" <<EOF
+FROM ubuntu:$(. /etc/os-release && echo "$VERSION_ID")
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates ffmpeg
+WORKDIR /app
+COPY . .
+RUN ! ldd eunha | grep "not found"
+CMD ["./eunha"]
+EOF
+  docker build -q -t eunha:federation "$WORK/image" >/dev/null
+else
+  docker build -q -t eunha:federation "$ROOT" >/dev/null
+fi
 
 echo "==> Mastodon"
 compose up -d db redis web sidekiq proxy
