@@ -279,7 +279,7 @@ test('a group of notifications opens the list of everyone in it', async ({ page 
 
 // What was done to a post is the news here, not its pictures, which the same
 // post would otherwise draw in full again for each kind of notification.
-test('a post’s media in notifications is one thumbnail that opens the viewer', async ({ page }) => {
+test('media in notifications is one thumbnail that opens the viewer, and all of it in a mention', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
     localStorage.setItem('eunha:active-account', '1')
@@ -312,12 +312,13 @@ test('a post’s media in notifications is one thumbnail that opens the viewer',
     told('56', 'quote', bob, post('7', 'Quoting', {
       quote: { state: 'accepted', quoted_status: post('6', 'Quoted words', { media_attachments: [image('e')] }) },
     })),
+    told('55', 'mention', carol, post('5', 'Look at these', { media_attachments: [image('f'), image('g')] })),
   ] }))
   await page.route('**/api/v1/notifications/unread_count**', r => r.fulfill({ json: { count: 0 } }))
   await page.goto('/notifications')
 
   const cards = page.locator('[data-post]')
-  await expect(cards).toHaveCount(4)
+  await expect(cards).toHaveCount(5)
   // A group of two, and the same post again for its repost.
   for (const card of [cards.nth(0), cards.nth(1)]) {
     await expect(card.getByText('Three pictures')).toBeVisible()
@@ -329,6 +330,10 @@ test('a post’s media in notifications is one thumbnail that opens the viewer',
   // One that says something can be answered where it is.
   await expect(cards.nth(2).getByRole('button', { name: 'Reply' })).toBeVisible()
   await expect(cards.nth(3).getByTestId('quoted-post').getByTestId('media-thumbnail')).toBeVisible()
+  // A mention's pictures are part of what it says, so all are there to see.
+  await expect(cards.nth(4).getByRole('button', { name: 'View image: Picture f' })).toBeVisible()
+  await expect(cards.nth(4).getByRole('button', { name: 'View image: Picture g' })).toBeVisible()
+  await expect(cards.nth(4).getByTestId('media-thumbnail')).toHaveCount(0)
 
   // Sensitive media is not loaded until it is asked for.
   const hidden = cards.nth(2)

@@ -493,8 +493,9 @@ export function StatusCard({
   // Beside its own media in the image viewer (`ViewerPost`), so without it.
   inViewer?: boolean
   // Its media as a small square at its right edge, as in a notification,
-  // which is about what was done to the post more than the post.
-  mediaThumbnail?: boolean
+  // which is about what was done to the post more than the post. `quoted`
+  // leaves its own under its text and does so only to a post it quotes.
+  mediaThumbnail?: boolean | 'quoted'
   // Its content warning was opened on the page under the viewer.
   startExpanded?: boolean
   // The post after something was done to it here, for another card of it.
@@ -917,7 +918,7 @@ export function StatusCard({
     .filter((r) => r.filter.filterAction === 'blur')
     .map((r) => r.filter.title)
 
-  const mediaBeside = mediaThumbnail && !inViewer && hasThumbnail(mediaAttachments)
+  const mediaBeside = mediaThumbnail === true && !inViewer && hasThumbnail(mediaAttachments)
   const postText = (
     <>
       <PostContent
@@ -948,7 +949,7 @@ export function StatusCard({
       attachments={mediaAttachments}
       sensitive={status.sensitive}
       filteredBy={blurredBy}
-      thumbnail={mediaThumbnail}
+      thumbnail={mediaThumbnail === true}
       post={{
         status,
         onChange: setStatus,
@@ -1285,7 +1286,7 @@ export function StatusCard({
                         token={token}
                         filterContext={filterContext}
                         detailed={detailed}
-                        mediaThumbnail={mediaThumbnail}
+                        mediaThumbnail={!!mediaThumbnail}
                       />
                     )}
                   </div>

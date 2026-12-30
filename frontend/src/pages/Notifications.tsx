@@ -469,7 +469,9 @@ function NotificationItem({
           token={token}
           boostedBy={n.status.reblog ? n.status.account : undefined}
           filterContext="notifications"
-          mediaThumbnail
+          // What a mention shows is part of what it says, so it is under
+          // the text, as in a timeline.
+          mediaThumbnail={n.type === 'mention' ? 'quoted' : true}
           onReply={onReply}
         />
       </div>
