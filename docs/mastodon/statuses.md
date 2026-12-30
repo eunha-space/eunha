@@ -159,11 +159,12 @@ other apps, everyone named is mentioned. See [divergences](./divergences.md).
 A new message in the web client starts from a window of its own, which asks
 only whom it is to, and which fills the screen on a phone. People are found by
 name or handle, and those the member has chats with or follows are listed before
-anything is typed. A whole handle that
-no account here has is looked up on its own server. **Next** opens the chat with
-everyone chosen, at `/messages/@bob,@carol`: the one they already have, or an
-empty one that the first message starts. **Create group**, in the same window,
-takes two people or more and, if the member likes, a name.
+anything is typed. A whole handle that no account here has is looked up on its
+own server. Choosing somebody opens the chat with them at once, at
+`/messages/@bob`: the one they already have, or an empty one that the first
+message starts. Several people are chosen only under **Create group**, in the
+same window, which takes two or more and, if the member likes, a name.
+**Create** opens the chat with them all, at `/messages/@bob,@carol`.
 
 The message box in a chat sends it with whom the chat is with, when writing
 and when editing. The box starts each message with their handles, which other
@@ -184,10 +185,9 @@ uses Eunha's own endpoints, which gather them by whom they are with
     read, or take off the list, every conversation of the chat.
 
 Different people make a different chat, always. Nobody can be added to one: the
-button in a chat's header opens the new message window with its people chosen,
-for the writer to add others. Sent to them all, it answers nothing, so it
-starts a conversation in other apps too, and has none of the messages from
-before.
+button in a chat's header opens **Create group** with its people chosen, for the
+writer to add others. Sent to them all, it answers nothing, so it starts a
+conversation in other apps too, and has none of the messages from before.
 
 The two lists take `limit` and `max_id`, and page by the `Link` header. A reply
 that takes a thread of messages to other people is in the chat with those
