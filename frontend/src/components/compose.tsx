@@ -42,6 +42,7 @@ import { UploadTile } from '@/components/upload-tile.tsx'
 import { ComposeAudience } from '@/components/compose-audience.tsx'
 import { RecipientsField } from '@/components/recipients-field.tsx'
 import { ComposeHints } from '@/components/compose-hints.tsx'
+import { tapFeedback } from '@/lib/haptics.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 
 import { ComposeSchedule, scheduledTime, scheduleProblem, toLocalInput } from '@/components/compose-schedule.tsx'
@@ -630,6 +631,7 @@ export function Compose({
         posted = await postStatus(token, params)
       }
       sent.current = true
+      tapFeedback()
       if (draftKey) clearDraft(draftKey)
       if (saved) deleteDraft(token, saved.id).catch(() => {})
       setText('')

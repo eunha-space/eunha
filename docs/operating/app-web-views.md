@@ -231,21 +231,22 @@ window.eunhaHost = {
 icon and the name of the app's button: `"post"`, `"message"` or `"mention"`.
 `overlay` is whether something covers the page, such as the composer, the
 profile editor or a picture, or comes up from the foot of a phone's screen, as
-a menu does: the app hides its bar meanwhile. `drawer` is whether the drawer is
-open, or a window or a question on a screen wider than a phone's: the bar
-stays, as moving it would resize the page while the drawer slides, but a button
-that floats over the page is to go, or it would cover what is in the window.
-`swipesBack` is whether a finger from the left side of the screen is the page's
-([*Navigation*](#navigation)). `goesBack` is whether there is something for a
-phone's Back button to go back over in the page: something open, a question or
-a menu too, or a page gone to from another. The app then runs `history.back()`
-in the page. Android's web view cannot be asked instead: its `canGoBack()` and
-`goBack()` skip what was gone to before the page was touched, such as the
-composer the app's own button opens. `unreadNotifications` and `unreadMessages`
-are the counts the web client's own tabs would show.
+a menu or a window does: the app hides its bar meanwhile. `drawer` is whether
+the drawer is open, or a window or a question on a screen wider than a phone's:
+the bar stays, as moving it would resize the page while the drawer slides, but
+a button that floats over the page is to go, or it would cover what is in the
+window. `swipesBack` is whether a finger from the left side of the screen is
+the page's ([*Navigation*](#navigation)). `goesBack` is whether there is
+something for a phone's Back button to go back over in the page: something
+open, a question or a menu too, or a page gone to from another. The app then
+runs `history.back()` in the page. Android's web view cannot be asked instead:
+its `canGoBack()` and `goBack()` skip what was gone to before the page was
+touched, such as the composer the app's own button opens. `unreadNotifications`
+and `unreadMessages` are the counts the web client's own tabs would show.
 
 `onHaptic`, if the app gives one, is called with nothing when the phone is to
 give a light tap under the finger: as a like or another reaction is made, though
-not as it is taken back, and as a pull goes far enough to refresh. Without it
-the web client asks the browser to vibrate, which Android's do and an iPhone's
-do not.
+not as it is taken back; as a switch is turned, a post or a message is sent, or
+a finger was held long enough for what that does; and as a pull goes far enough
+to refresh. Without it the web client asks the browser to vibrate, which
+Android's do and an iPhone's do not.

@@ -1,5 +1,7 @@
 import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
 
+import { tapFeedback } from '@/lib/haptics.ts'
+
 // As long as a phone waits before it takes a press for a hold.
 const HOLD_MS = 450
 // A finger that has gone further than this is scrolling.
@@ -10,7 +12,7 @@ const OWN_PRESS = 'a, button, input, textarea, select, audio, video'
 
 /**
  * Handlers for an element that does something when a finger is held on it,
- * told where the finger is. A mouse has its own way in, and holding a link,
+ * told where the finger is, which feels a tap as it does. A mouse has its own way in, and holding a link,
  * a button or a player inside the element stays theirs; the element may be a
  * button itself, which a hold does not press. The element's text should not be
  * selectable by touch, or the phone selects it instead.
@@ -56,6 +58,7 @@ export function useLongPress(onLongPress: ((at: { x: number; y: number }) => voi
     cancel()
     held.current = true
     untilLifted(element)
+    tapFeedback()
     onLongPress?.({ x, y })
   }
 

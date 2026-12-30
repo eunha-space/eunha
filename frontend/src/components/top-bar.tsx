@@ -44,7 +44,6 @@ import { directoryHasPeople, liveFeedAccessOfPage, sidebarLinks, signUpsEnabled,
 import { getCachedInstance, getInstance, getLoadedInstance, limitedFederation } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, logoutAll, switchAccount } from '../auth.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
-import { tapFeedback } from '@/lib/haptics.ts'
 import { hostDrawsNavigation, hostDrawsSidebar, hostManagesAccounts } from '@/lib/host.ts'
 import { clearMe, getMeAccount, loadMe, ME_CHANGED, refreshOtherAccounts, type MeAccount } from '../me.ts'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
@@ -1484,10 +1483,7 @@ function DrawerButton({ account }: { account: MeAccount | null }) {
   const otherUnread = useOthersUnread() && !!account
   // Held, it opens the app's own list of accounts.
   const choose = account && window.eunhaHost?.onChooseAccount
-  const longPress = useLongPress(choose ? () => {
-    tapFeedback()
-    choose()
-  } : undefined)
+  const longPress = useLongPress(choose ? () => choose() : undefined)
   return (
     <button
       type="button"

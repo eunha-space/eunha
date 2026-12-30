@@ -23,7 +23,6 @@ import { Button } from '@/components/ui/button.tsx'
 import { useChatChanges } from '@/lib/chat-changes.ts'
 import { chatNames, fetchAhead, knowMessage } from '@/lib/open-chats.ts'
 import { hostDrawsNavigation } from '@/lib/host.ts'
-import { tapFeedback } from '@/lib/haptics.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
 import { audienceKey, excerpt } from '@/components/message-bubble.tsx'
@@ -53,10 +52,7 @@ function ConversationRow({
 }) {
   const [busy, setBusy] = useState(false)
   const confirm = useConfirm()
-  const longPress = useLongPress(() => {
-    tapFeedback()
-    onAside()
-  })
+  const longPress = useLongPress(onAside)
   const last = conversation.lastStatus
   const accounts = conversation.accounts
   const lead = accounts[0]
