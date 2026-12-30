@@ -76,7 +76,10 @@ export function TwoFactorSettings({ token }: { token: string }) {
   const [code, setCode] = useState('')
   const [codes, setCodes] = useState<string[] | null>(null)
   const [nickname, setNickname] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  // The password can be typed while what is drawn is only as last known, but
+  // nothing done with it.
+  const busy = working || waiting
 
   if (missing) return null
   const status = value ?? OFF
@@ -107,7 +110,7 @@ export function TwoFactorSettings({ token }: { token: string }) {
   )
 
   return (
-    <Pending when={!value} held={waiting}>
+    <Pending when={!value}>
       <section className="space-y-3 rounded-lg border p-4">
         <div>
           <h2 className="font-semibold">{t({ id: 'eunha.two_factor_settings.two_factor_authentication', defaultMessage: 'Two-factor authentication' })}</h2>

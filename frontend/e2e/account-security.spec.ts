@@ -52,6 +52,8 @@ test('two-factor setup shows the secret, then the recovery codes', async ({ page
   await page.goto('/settings/account')
   await expect(page.getByRole('heading', { name: 'Two-factor authentication' })).toBeVisible()
   const section = page.locator('section', { hasText: 'Two-factor authentication' })
+  // Nothing can be typed in it until it is in.
+  await expect(page.locator('[inert]', { has: section })).toHaveCount(0)
   await section.getByLabel('Current password').fill('hunter2hunter2')
   await section.getByRole('button', { name: 'Set up' }).click()
 
@@ -89,6 +91,8 @@ test('the authenticator app can be removed while security keys stay', async ({ p
 
   await page.goto('/settings/account')
   const section = page.locator('section', { hasText: 'Two-factor authentication' })
+  // Nothing can be typed in it until it is in.
+  await expect(page.locator('[inert]', { has: section })).toHaveCount(0)
   await section.getByLabel('Current password').fill('hunter2hunter2')
   await section.getByRole('button', { name: 'Delete', exact: true }).click()
   expect(sent).toEqual({})
@@ -154,4 +158,28 @@ test('sessions and authorized apps can be revoked', async ({ page }) => {
   expect(revoked).toBe('DELETE')
   // Exactly, as the question about it names it too while it fades out.
   await expect(page.getByText('Firefox on macOS', { exact: true })).toBeHidden()
+})
+
+test('the password can be typed while the two-factor settings are asked for again', async ({ page }) => {
+  await signedIn(page)
+  let answer = () => {}
+  let asked = 0
+  await page.route('**/api/eunha/v1/two_factor_authentication', async (route) => {
+    if (++asked > 1) await new Promise<void>((resolve) => { answer = resolve })
+    await route.fulfill(json({ otp_enabled: true, webauthn_enabled: false, required: false, recovery_codes_remaining: 10, webauthn_credentials: [], available: true }))
+  })
+  await page.goto('/settings/account')
+  const section = page.locator('section', { hasText: 'Two-factor authentication' })
+  const remove = section.getByRole('button', { name: 'Delete', exact: true })
+  await expect(remove).toBeVisible()
+  await page.getByRole('link', { name: 'Settings' }).first().click()
+  await expect(section).toHaveCount(0)
+  await page.goBack()
+  await section.getByLabel('Current password').click({ timeout: 5000 })
+  await page.keyboard.type('hunter2hunter2')
+  await expect(remove).toBeDisabled()
+  await expect.poll(() => asked).toBeGreaterThan(1)
+  answer()
+  await expect(remove).toBeEnabled()
+  await expect(section.getByLabel('Current password')).toHaveValue('hunter2hunter2')
 })
