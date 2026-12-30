@@ -39,14 +39,15 @@ export function SheetGrip() {
 
 function Grip() {
   const ref = React.useRef<HTMLDivElement>(null)
-  // What is put at the foot of the screen: a menu's is around the menu.
+  // What is put at the foot of the screen: a menu's is around the menu,
+  // a window its own.
   const place = React.useRef<HTMLElement>(null)
   const close = React.useContext(SheetClose)
   const closing = React.useRef(close)
   closing.current = close
 
   React.useLayoutEffect(() => {
-    place.current = ref.current!.closest<HTMLElement>(".phone-sheet-place")
+    place.current = ref.current!.closest<HTMLElement>(".phone-sheet-place, .phone-sheet-window")
     return sheetUp()
   }, [])
   useSeen(place, true)

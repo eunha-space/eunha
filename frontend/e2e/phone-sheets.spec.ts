@@ -63,3 +63,44 @@ test('a choice is made from a sheet', async ({ page }) => {
   await saved
   await expect(page.getByRole('listbox')).toHaveCount(0)
 })
+
+// So does a window, or a question.
+test('a small window is a sheet, and a pull down closes it', async ({ page }) => {
+  await openPage(page, '/lists', { locale: 'en', app: false })
+  await page.getByRole('button', { name: 'New list' }).click()
+  const window = page.getByRole('dialog', { name: 'New list' })
+  await expect(window.getByRole('button', { name: 'Create list' })).toBeInViewport({ ratio: 1 })
+  await expect(window.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 })
+  // Written in it, its text is the finger's; its title still pulls.
+  await window.getByRole('textbox').fill('Friends')
+  await page.waitForTimeout(300)
+  await pull(page, window.getByRole('heading'), 200)
+  await expect(window).toHaveCount(0)
+  expect(await page.evaluate(() => location.pathname)).toBe('/lists')
+})
+
+test('a long window scrolls before a finger pulls it down', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 520 })
+  await openPage(page, '/@bob', { locale: 'en', app: false })
+  await more(page).click()
+  await page.getByRole('menuitem', { name: 'Report post' }).click()
+  const window = page.getByRole('dialog')
+  const cancel = window.getByRole('button', { name: 'Cancel' })
+  await expect(window).toBeVisible()
+  await cancel.scrollIntoViewIfNeeded()
+  await page.waitForTimeout(400)
+  await pull(page, cancel, -200)
+  await pull(page, cancel, 60)
+  await expect(window).toBeVisible()
+})
+
+test('a question pulled down is answered no', async ({ page }) => {
+  await openPage(page, '/@bob', { locale: 'en', app: false })
+  await more(page).click()
+  await page.getByRole('menuitem', { name: /^Block/ }).first().click()
+  const question = page.getByRole('alertdialog')
+  await expect(question.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 })
+  await page.waitForTimeout(400)
+  await pull(page, question, 250)
+  await expect(question).toHaveCount(0)
+})

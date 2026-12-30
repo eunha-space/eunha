@@ -73,7 +73,7 @@ export function MessageReactions({ status, me }: { status: mastodon.v1.Status; m
           </span>
         ))}
       </PopoverTrigger>
-      <PopoverContent className="max-h-72 gap-1 overflow-y-auto">
+      <PopoverContent sheet className="max-h-72 gap-1 overflow-y-auto">
         <PopoverTitle className="px-2">{title}</PopoverTitle>
         {reactions.map(({ account, emoji }) => (
           <AccountRow key={account.id} account={account} action={<ReactionEmoji reaction={emoji} />} />

@@ -84,7 +84,7 @@ function CollectionEditor({ token, collection, onSaved }: {
         onChange={(event) => setDescription(event.target.value)} />
       <Label><Switch checked={discoverable} onCheckedChange={setDiscoverable} /> {t({ id: 'eunha.collections.show_on_my_profile', defaultMessage: 'Show on my profile' })}</Label>
       <Label><Switch checked={sensitive} onCheckedChange={setSensitive} /> {t({ id: 'collections.mark_as_sensitive', defaultMessage: 'Mark as sensitive' })}</Label>
-      <Button type="submit" disabled={busy || !name.trim()}>{collection ? t({ id: 'subscribed_languages.save', defaultMessage: 'Save changes' }) : t({ id: 'collections.create_collection', defaultMessage: 'Create collection' })}</Button>
+      <Button type="submit" className="max-md:h-11 max-md:text-base" disabled={busy || !name.trim()}>{collection ? t({ id: 'subscribed_languages.save', defaultMessage: 'Save changes' }) : t({ id: 'collections.create_collection', defaultMessage: 'Create collection' })}</Button>
     </form>
   )
 }

@@ -167,7 +167,7 @@ function HandleText({ acct }: { acct: string }) {
         >
           @{domain || username}
         </PopoverTrigger>
-        <PopoverContent align="start" className="gap-2 p-3 wrap-anywhere">
+        <PopoverContent sheet align="start" className="gap-2 p-3 wrap-anywhere">
           <HandleExplanation acct={acct} />
         </PopoverContent>
       </Popover>

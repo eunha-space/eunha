@@ -5,6 +5,7 @@ import { cn } from "cn"
 import { useBackDismiss, type OverlayKind } from "@/hooks/use-back-dismiss"
 import { useKeepsPlace } from "@/hooks/use-keeps-place"
 import { Button } from "@/components/ui/button"
+import { SheetClose, SheetGrip } from "@/components/ui/sheet-grip"
 import { XButton } from "@/components/ui/x-button"
 import { t } from "@/i18n.tsx"
 
@@ -19,7 +20,11 @@ function Dialog({ back, kind = "window", ...props }: DialogPrimitive.Root.Props 
   const actions = React.useRef<DialogPrimitive.Root.Actions>(null)
   useBackDismiss(back !== false && !!props.open, back || (() => actions.current?.close()), kind)
   useKeepsPlace(!!props.open)
-  return <DialogPrimitive.Root data-slot="dialog" actionsRef={actions} {...props} />
+  return (
+    <SheetClose value={() => actions.current?.close()}>
+      <DialogPrimitive.Root data-slot="dialog" actionsRef={actions} {...props} />
+    </SheetClose>
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
@@ -43,7 +48,7 @@ function DialogOverlay({
       data-slot="dialog-overlay"
       className={cn(
         // Past the foot of the screen, which a keyboard going away uncovers (`covers-page`).
-        "fixed inset-x-0 top-0 -bottom-120 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "phone-sheet-dims fixed inset-x-0 top-0 -bottom-120 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
@@ -56,11 +61,15 @@ function DialogContent({
   children,
   showCloseButton = true,
   fillsPhone = false,
+  sheet = !fillsPhone,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
   /** On a phone it is a page of its own, coming up from the foot. */
   fillsPhone?: boolean
+  /** On a phone it is a sheet up from the foot of the screen, unless it is
+      not one of the page's windows: a viewer, or what is typed into. */
+  sheet?: boolean
 }) {
   return (
     <DialogPortal>
@@ -71,12 +80,14 @@ function DialogContent({
           "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           // So that no title runs under the X.
           showCloseButton && "[&_[data-slot=dialog-header]]:pr-7",
+          sheet && "phone-sheet phone-sheet-window",
           fillsPhone &&
             "max-md:covers-page max-md:inset-0 max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:bg-background max-md:ring-0 max-md:data-open:zoom-in-100 max-md:data-open:slide-in-from-bottom-4 max-md:data-closed:zoom-out-100 max-md:data-closed:slide-out-to-bottom-2",
           className
         )}
         {...props}
       >
+        {sheet && <SheetGrip />}
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close

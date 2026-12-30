@@ -57,10 +57,10 @@ function ListIndex({ token }: { token: string }) {
           <DialogHeader>
             <DialogTitle>{t({ id: 'eunha.lists.new_list', defaultMessage: 'New list' })}</DialogTitle>
           </DialogHeader>
-          <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void create() }}>
-            <Input value={title} aria-label={t({ id: 'eunha.lists.list_name', defaultMessage: 'List name' })} placeholder={t({ id: 'eunha.lists.list_name', defaultMessage: 'List name' })} maxLength={100}
+          <form className="flex gap-2 max-md:flex-col max-md:gap-3" onSubmit={(event) => { event.preventDefault(); void create() }}>
+            <Input value={title} aria-label={t({ id: 'eunha.lists.list_name', defaultMessage: 'List name' })} placeholder={t({ id: 'eunha.lists.list_name', defaultMessage: 'List name' })} maxLength={100} className="max-md:h-11"
               onChange={(event) => setTitle(event.target.value)} />
-            <Button type="submit" disabled={busy || !title.trim()}>{t({ id: 'lists.create_list', defaultMessage: 'Create list' })}</Button>
+            <Button type="submit" className="max-md:h-11 max-md:text-base" disabled={busy || !title.trim()}>{t({ id: 'lists.create_list', defaultMessage: 'Create list' })}</Button>
           </form>
         </DialogContent>
       </Dialog>

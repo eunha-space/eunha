@@ -48,6 +48,7 @@ function CommandDialog({
   return (
     <Dialog {...props}>
       <DialogContent
+        sheet={false}
         className={cn(
           "rounded-xl! top-1/3 translate-y-0 overflow-hidden p-0",
           className

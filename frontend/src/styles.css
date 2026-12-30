@@ -1177,6 +1177,7 @@ html[data-site-background] [data-slot='dropdown-menu-content'].account-menu[data
     inset: 0 0 -30rem;
     z-index: 50;
     background: var(--sheet-shade);
+    touch-action: none;
     animation: sheet-shade 200ms ease-out;
   }
 
@@ -1193,11 +1194,25 @@ html[data-site-background] [data-slot='dropdown-menu-content'].account-menu[data
     translate: 0 -100% !important;
   }
 
+  /* A window has nothing around it, and is pulled about where it is put. */
+  .phone-sheet-window {
+    top: calc(var(--seen-top, 0px) + var(--seen-height, 100dvh));
+    left: 0;
+    translate: 0 -100%;
+  }
+
+  .phone-sheet-dims {
+    background: var(--sheet-shade);
+    backdrop-filter: none;
+  }
+
   .phone-sheet {
     width: 100%;
     max-width: none;
     max-height: calc(var(--seen-height, 100dvh) - 3.5rem);
-    padding: 0 0.5rem max(0.5rem, env(safe-area-inset-bottom));
+    --sheet-foot: 0.5rem;
+    padding-top: 0;
+    padding-bottom: max(var(--sheet-foot), env(safe-area-inset-bottom));
     border-radius: 1rem 1rem 0 0;
     box-shadow: none;
     white-space: normal;
@@ -1211,7 +1226,50 @@ html[data-site-background] [data-slot='dropdown-menu-content'].account-menu[data
 
   /* The keyboard covers the home indicator (lib/keyboard.ts). */
   :root[data-keyboard] .phone-sheet {
-    padding-bottom: 0.5rem;
+    padding-bottom: var(--sheet-foot);
+  }
+
+  .phone-sheet-window,
+  .phone-sheet[data-slot='popover-content'] {
+    --sheet-foot: 1rem;
+  }
+
+  .phone-sheet[data-slot='popover-content'] {
+    padding-inline: 1rem;
+  }
+
+  .phone-sheet:is([data-slot='dropdown-menu-content'], [data-slot='select-content']) {
+    padding-inline: 0.5rem;
+  }
+
+  /* The answers, one over the other, for a finger too. */
+  .phone-sheet :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer']) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .phone-sheet :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer']) > *,
+  .phone-sheet[data-slot='alert-dialog-content'] :is([data-slot='button'], [data-slot^='alert-dialog-']:is(button)) {
+    height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  /* It is above the window's first line, not a line of its own. */
+  .phone-sheet-window.grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .phone-sheet-window.grid > [data-slot='sheet-grip'] {
+    margin-bottom: -0.75rem;
+  }
+
+  /* Over the grip's ground, which hides what scrolls under it. */
+  .phone-sheet-window > [data-slot='dialog-close'] {
+    z-index: 11;
+    top: 0.5rem;
+    right: 0.5rem;
   }
 
   [data-slot='sheet-grip'] {

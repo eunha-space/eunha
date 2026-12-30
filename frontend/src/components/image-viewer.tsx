@@ -248,7 +248,7 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
     <Dialog open={selected !== null} back={false} disablePointerDismissal onOpenChange={open => {
       if (!open) dismiss()
     }}>
-      <DialogContent showCloseButton={false} initialFocus={close} finalFocus={returnFocus}
+      <DialogContent sheet={false} showCloseButton={false} initialFocus={close} finalFocus={returnFocus}
         // Not w-screen, which counts the page's scrollbar gutter and so sets the
         // viewer off to the left, its edge out of the window.
         className="covers-page flex h-dvh w-full max-w-none gap-0 rounded-none bg-background p-0 text-foreground ring-0 sm:max-w-none"

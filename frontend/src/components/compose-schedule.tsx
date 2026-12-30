@@ -80,7 +80,7 @@ export function ComposeSchedule({
           </Button>
         }
       />
-      <PopoverContent align="start" className="w-72 gap-2">
+      <PopoverContent sheet align="start" className="w-72 gap-2">
         <form
           className="space-y-2"
           onSubmit={(event) => {
