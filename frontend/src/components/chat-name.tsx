@@ -2,8 +2,9 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { Check, Pencil, X } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { CHAT_NAME_LENGTH, getChatName, setChatName } from '../api.ts'
+import { CHAT_NAME_LENGTH, getChatName, setChatName, type ChatName } from '../api.ts'
 import { Button } from '@/components/ui/button.tsx'
+import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { useChatChanges } from '@/lib/chat-changes.ts'
 import { chatNames } from '@/lib/open-chats.ts'
@@ -14,22 +15,29 @@ import { t } from '@/i18n.tsx'
  * The heading of a chat with `people`, the ids of everyone else in it as
  * `audienceKey` has them, or `null` while that is not known. A group with a
  * name is headed by it, over `names`, who is in it. The reader can change it, in
- * the heading itself, which `action` starts: for themself once the chat has
- * `started`, and before that for everyone its first message goes to.
+ * the heading itself, which `action` starts: for everyone, with the message that
+ * `renameForEveryone` sends, or for themself. A chat with no message in it yet
+ * has no `renameForEveryone`, and its first gives everyone the name.
  */
-export function useChatHeading(token: string | null, people: string | null, names: ReactNode, started: boolean) {
+export function useChatHeading(
+  token: string | null,
+  people: string | null,
+  names: ReactNode,
+  renameForEveryone?: (name: string) => Promise<void>,
+) {
   const group = token && people?.includes(',') ? people : null
-  const [held, setHeld] = useState<{ people: string; name: string | null } | null>(null)
-  const name = !group ? null : held?.people === group ? held.name : (chatNames.get(group) ?? null)
+  const [held, setHeld] = useState<({ people: string } & ChatName) | null>(null)
+  const known = held && held.people === group ? held : null
+  const name = known ? known.name : group ? (chatNames.get(group) ?? null) : null
   // The chat being renamed, so that going to another ends it.
   const [renaming, setRenaming] = useState<string | null>(null)
   const [changes, setChanges] = useState(0)
 
   const now = useRef(people)
   now.current = people
-  const hold = (people: string, name: string | null) => {
-    chatNames.set(people, name)
-    if (now.current === people) setHeld({ people, name })
+  const hold = (people: string, given: ChatName) => {
+    chatNames.set(people, given.name)
+    if (now.current === people) setHeld({ people, ...given })
   }
 
   // One given meanwhile is newer than the answer to an older question.
@@ -38,8 +46,8 @@ export function useChatHeading(token: string | null, people: string | null, name
     if (!group || !token) return
     const asked = ++turn.current
     getChatName(token, group.split(','))
-      .then((name) => {
-        if (asked === turn.current) hold(group, name)
+      .then((given) => {
+        if (asked === turn.current) hold(group, given)
       })
       .catch(() => {})
   }, [group, token, changes])
@@ -54,14 +62,14 @@ export function useChatHeading(token: string | null, people: string | null, name
       title: (
         <NameField
           name={name ?? ''}
-          hint={
-            started
-              ? t({ id: 'eunha.chat_name.only_you', defaultMessage: 'Only you see this name.' })
-              : t({ id: 'eunha.chat_name.everyone', defaultMessage: 'Everyone in the group will see this name.' })
-          }
+          own={known?.own ?? false}
+          shareable={!!renameForEveryone}
           onCancel={() => setRenaming(null)}
-          onSave={async (next) => {
-            const saved = await setChatName(token, group.split(','), next)
+          onSave={async (next, own) => {
+            const saved =
+              renameForEveryone && !own
+                ? await renameForEveryone(next).then(() => ({ name: next, own }))
+                : await setChatName(token, group.split(','), next)
             turn.current++
             hold(group, saved)
             setRenaming(null)
@@ -94,28 +102,35 @@ export function useChatHeading(token: string | null, people: string | null, name
 
 function NameField({
   name,
-  hint,
+  own,
+  shareable,
   onSave,
   onCancel,
 }: {
   name: string
-  /** Who will see the name. */
-  hint: string
-  onSave: (name: string) => Promise<void>
+  /** Whether only the reader sees the name it has now. */
+  own: boolean
+  /** Whether there is a choice of who will see the new one. */
+  shareable: boolean
+  onSave: (name: string, own: boolean) => Promise<void>
   onCancel: () => void
 }) {
   const [text, setText] = useState(name)
+  const [onlyMe, setOnlyMe] = useState(own)
   const [busy, setBusy] = useState(false)
   const hintId = useId()
+  const next = text.trim().replace(/\s+/g, ' ')
+  // Emptied, the reader's own name is taken off. One for everyone is a name.
+  const savable = !busy && !(shareable && !onlyMe && !next)
   const save = async () => {
-    if (busy) return
-    if (text.trim() === name) {
+    if (!savable) return
+    if (next === name && onlyMe === own) {
       onCancel()
       return
     }
     setBusy(true)
     try {
-      await onSave(text.trim())
+      await onSave(next, onlyMe)
     } catch (e) {
       toast.error(errorMessage(e))
       setBusy(false)
@@ -149,14 +164,29 @@ function NameField({
         aria-describedby={hintId}
         className="min-w-0 flex-1 font-normal"
       />
-      <Button size="icon-sm" disabled={busy} aria-label={saveLabel} title={saveLabel} onClick={() => void save()}>
+      <Button size="icon-sm" disabled={!savable} aria-label={saveLabel} title={saveLabel} onClick={() => void save()}>
         <Check />
       </Button>
       <Button variant="ghost" size="icon-sm" disabled={busy} aria-label={cancelLabel} title={cancelLabel} onClick={onCancel}>
         <X />
       </Button>
     </span>
-    <span id={hintId} className="text-muted-foreground mt-1 block text-xs font-normal">{hint}</span>
+    {shareable && (
+      <label className="mt-2 flex items-center gap-2 text-sm font-normal">
+        <Checkbox checked={onlyMe} disabled={busy} onCheckedChange={(v) => setOnlyMe(v === true)} />
+        {t({ id: 'eunha.chat_name.only_me', defaultMessage: 'Rename only for me' })}
+      </label>
+    )}
+    <span id={hintId} className="text-muted-foreground mt-1 block text-xs font-normal">
+      {!shareable
+        ? t({ id: 'eunha.chat_name.everyone', defaultMessage: 'Everyone in the group will see this name.' })
+        : onlyMe
+          ? t({ id: 'eunha.chat_name.only_you', defaultMessage: 'Only you see this name.' })
+          : t({
+              id: 'eunha.chat_name.everyone_told',
+              defaultMessage: 'Everyone in the group will see this name, and a message that you changed it.',
+            })}
+    </span>
     </span>
   )
 }

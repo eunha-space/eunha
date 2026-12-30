@@ -16,7 +16,9 @@
 //!  -  `GET` and `PUT /api/eunha/v1/chats/name`: what the member calls the
 //!     group chat with exactly `account_ids[]`
 //!     (`crate::statuses::chat_names`), whether or not there is a message in
-//!     it yet. A chat in the list has it as `name`.
+//!     it yet, and whether that is their own name for it (`own`). A chat in the
+//!     list has it as `name`. A message with `chat_name` renames the chat for
+//!     everyone (`POST /api/v1/statuses`).
 //!
 //! The member may be among `account_ids[]`, and makes no difference to it: a
 //! chat with nobody else is their notes to themself.
@@ -221,6 +223,17 @@ struct NameParams {
 #[derive(Serialize)]
 struct ChatName {
     name: Option<String>,
+    /// Whether only the member sees it.
+    own: bool,
+}
+
+async fn chat_name(state: &AppState, viewer: i64, chat: Vec<i64>) -> AppResult<ChatName> {
+    let own = chat_names::has_own(&state.db, viewer, &chat).await?;
+    let name = chat_names::names(&state.db, viewer, &[chat])
+        .await?
+        .pop()
+        .flatten();
+    Ok(ChatName { name, own })
 }
 
 /// `GET /api/eunha/v1/chats/name`
@@ -232,16 +245,12 @@ async fn name(
     auth.require_scope("read:statuses")?;
     let ids = params.account_ids.unwrap_or(FlexIds(vec![]));
     let chat = everyone(&ids.0, auth.account_id);
-    let name = chat_names::names(&state.db, auth.account_id, &[chat])
-        .await?
-        .pop()
-        .flatten();
-    Ok(Json(ChatName { name }))
+    Ok(Json(chat_name(&state, auth.account_id, chat).await?))
 }
 
 /// `PUT /api/eunha/v1/chats/name`: for the member alone, unless they go on to
 /// send the chat's first message, which gives it to everyone. A blank `name`
-/// goes back to the one the chat was started with.
+/// goes back to the one it has for everyone.
 async fn rename(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
@@ -261,10 +270,7 @@ async fn rename(
     }
     let name = chat_names::clean(params.name.as_deref().unwrap_or_default());
     if name.chars().count() > chat_names::MAX_LENGTH {
-        return Err(AppError::Unprocessable(format!(
-            "Name is too long (maximum is {} characters)",
-            chat_names::MAX_LENGTH
-        )));
+        return Err(AppError::Unprocessable(chat_names::too_long()));
     }
     let known: i64 = sqlx::query_scalar("SELECT count(*) FROM accounts WHERE id = ANY($1)")
         .bind(&chat)
@@ -287,11 +293,7 @@ async fn rename(
     if let Some(row) = row {
         push_to_streaming(&state, row).await;
     }
-    let name = chat_names::names(&state.db, auth.account_id, &[chat])
-        .await?
-        .pop()
-        .flatten();
-    Ok(Json(ChatName { name }))
+    Ok(Json(chat_name(&state, auth.account_id, chat).await?))
 }
 
 /// Whom the member's conversation `id` is with.

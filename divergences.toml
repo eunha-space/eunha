@@ -4740,13 +4740,16 @@ summary = "A group chat can have a name"
 mastodon = "A direct message to several people is shown by who they are, and has no name."
 eunha = """
 What the author of a group chat's first message called it, with \
-`PUT /api/eunha/v1/chats/name`, is its name for everyone in it. The direct messages \
-sent in it carry it as `chatName`, by which other Eunha servers know it; other \
-software leaves it out. Anyone in the chat can rename it for themself alone, \
-which nobody else is told."""
+`PUT /api/eunha/v1/chats/name`, is its name for everyone in it, until one of them \
+renames it with a direct message that has `chat_name` and says so. The direct \
+messages sent in it carry it as `chatName`, by which other Eunha servers know it, \
+and the one that renames it has `chatNamedAt`; other software leaves both out. \
+Anyone in the chat can also rename it for themself alone, which nobody else is \
+told."""
 why = """
 A group is easier to find and to tell from another by a name than by a list of \
-people. A chat has no owner to say who may rename it for the rest, so nobody can."""
+people. A chat has no owner to leave its name to, but a server can check that \
+whoever renames it is in it, and the message shows everyone who did."""
 evidence = "tests/integration/c2s/conversations.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"

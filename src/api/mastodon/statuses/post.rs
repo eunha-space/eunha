@@ -109,6 +109,11 @@ pub async fn post_status(
     // must be at least MINIMUM_OFFSET (5 min) in the future and is bounded by
     // total (300) and daily (25) per-account limits.
     if let Some(scheduled_at) = scheduled_at {
+        if form.chat_name.is_some() {
+            return Err(AppError::Unprocessable(
+                "A message that renames a chat cannot be scheduled".into(),
+            ));
+        }
         crate::accounts::protected::check(&state.db, account.id, form.visibility.as_deref())
             .await?;
         // `schedule_status!`: the post it would be is validated

@@ -43,9 +43,10 @@ pub fn note_context() -> Value {
             "_misskey_quote": "https://misskey-hub.net/ns#_misskey_quote",
             // FEP-c0e0's list of a post's reactions, which is eunha's.
             "emojiReactions": { "@id": "http://fedibird.com/ns#emojiReactions", "@type": "@id" },
-            // What a group chat was started as (`crate::statuses::chat_names`).
+            // What a group chat is called (`crate::statuses::chat_names`).
             "eunha": "https://eunha.social/ns#",
             "chatName": "eunha:chatName",
+            "chatNamedAt": "eunha:chatNamedAt",
             "quoteAuthorization": {
                 "@id": "https://w3id.org/fep/044f#quoteAuthorization",
                 "@type": "@id"
@@ -580,11 +581,18 @@ pub async fn build_note(
     for (key, value) in serializer_extras(state, domain, status_id).await? {
         note[key] = value;
     }
-    // The name a group chat was started with, for other eunha servers. Only
-    // those in the chat are sent or served one.
+    // What a group chat is called, for other eunha servers, and that this is
+    // the message that renames it. Only those in the chat are sent or served
+    // one.
     if s.visibility == vis::DIRECT {
-        if let Some(name) = crate::statuses::chat_names::of_status(&state.db, status_id).await? {
-            note[crate::statuses::chat_names::NAME_TERM] = json!(name);
+        use crate::statuses::chat_names;
+        if let Some(chat) = chat_names::of_status(&state.db, status_id).await? {
+            note[chat_names::NAME_TERM] = json!(chat.name);
+            if let Some(named_at) = chat.named_at {
+                note[chat_names::NAMED_AT_TERM] = json!(named_at
+                    .and_utc()
+                    .to_rfc3339_opts(chrono::SecondsFormat::Millis, true));
+            }
         }
     }
     // Who they are, where anyone may ask (`listed-interactions`).
