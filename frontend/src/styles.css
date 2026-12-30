@@ -235,10 +235,12 @@
   --sheet-shade: oklch(0 0 0 / 55%);
 }
 
-/* Text size scales the root, which every rem in the layout follows. */
-:root[data-text-size="small"] { font-size: 87.5%; }
-:root[data-text-size="large"] { font-size: 112.5%; }
-:root[data-text-size="larger"] { font-size: 125%; }
+/* Text size scales the root, which every rem in the layout follows, and goes on
+   top of the one chosen for the whole phone (lib/phone-text.ts). */
+:root { font-size: calc(100% * var(--phone-text, 1)); }
+:root[data-text-size="small"] { font-size: calc(87.5% * var(--phone-text, 1)); }
+:root[data-text-size="large"] { font-size: calc(112.5% * var(--phone-text, 1)); }
+:root[data-text-size="larger"] { font-size: calc(125% * var(--phone-text, 1)); }
 
 /* Corner roundness moves the one radius every `rounded-*` is drawn from.
    Avatars and pills are `rounded-full` and stay round. */

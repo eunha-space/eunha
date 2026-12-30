@@ -50,6 +50,14 @@
             d.textSize = a.textSize
           if (['square', 'rounded', 'round'].indexOf(a.corners) >= 0)
             d.corners = a.corners
+          // The phone's own text size, as lib/phone-text.ts has it.
+          if (CSS.supports('-webkit-touch-callout', 'none')) {
+            var r = document.documentElement
+            r.style.font = '-apple-system-body'
+            var size = parseFloat(getComputedStyle(r).fontSize) / 17 || 1
+            r.style.font = ''
+            r.style.setProperty('--phone-text', Math.min(1.35, Math.max(0.85, size)))
+          }
         } catch (e) {}
       })()
     </script>

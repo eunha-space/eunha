@@ -994,9 +994,12 @@ The appearance page's *Look and feel* sets the theme (light, dark or the
 system's), the text size and how round corners are. These three belong to the
 browser rather than the account: each browser keeps its own, and draws with
 them from first paint. Text size scales the page's root
-font size, so the whole layout grows with the text rather than being zoomed;
-corner roundness changes every rounded corner but leaves avatars and pills
-round. Both are Eunha's own (`web-text-size-and-corners`).
+font size, so the whole layout grows with the text rather than being zoomed; on
+an iPhone or iPad it goes on top of the size chosen in the phone's own settings,
+which the page follows from 85% to 135%, as Android's browsers and web views
+already have a page do. Corner roundness changes every rounded corner but
+leaves avatars and pills round. Both are Eunha's own
+(`web-text-size-and-corners`).
 
 The same section saves the colour palette, reduced motion and contrast to the
 account (`theme_color`, `reduce_motion` and `contrast` above), so they follow
