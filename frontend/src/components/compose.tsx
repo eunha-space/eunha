@@ -991,36 +991,34 @@ export function Compose({
 
         {/* Last, as on a phone they are at the foot of what scrolls: see
             SuggestionList. */}
-        {mentions.open && (
-          <SuggestionList
-            fieldRef={textareaRef}
-            start={mentions.start}
-            items={mentions.suggestions}
-            active={mentions.active}
-            itemKey={(account) => account.id}
-            onSelect={mentions.select}
-          >
-            {(account) => (
-              <>
-                <SuggestionAvatar account={account} />
-                <NameAndHandle account={account} handleClassName="text-xs" />
-              </>
-            )}
-          </SuggestionList>
-        )}
-        {emojiSuggestions.open && (
-          <SuggestionList
-            fieldRef={textareaRef}
-            start={emojiSuggestions.start}
-            items={emojiSuggestions.suggestions}
-            active={emojiSuggestions.active}
-            itemKey={(emoji) => (emoji.type === 'custom' ? `:${emoji.emoji.shortcode}` : emoji.emoji.hexcode)}
-            onSelect={emojiSuggestions.select}
-            label={t({ id: 'eunha.compose.emoji_suggestions', defaultMessage: 'Emoji suggestions' })}
-          >
-            {(emoji) => <SuggestionEmoji emoji={emoji} />}
-          </SuggestionList>
-        )}
+        <SuggestionList
+          open={mentions.open}
+          fieldRef={textareaRef}
+          start={mentions.start}
+          items={mentions.suggestions}
+          active={mentions.active}
+          itemKey={(account) => account.id}
+          onSelect={mentions.select}
+        >
+          {(account) => (
+            <>
+              <SuggestionAvatar account={account} />
+              <NameAndHandle account={account} handleClassName="text-xs" />
+            </>
+          )}
+        </SuggestionList>
+        <SuggestionList
+          open={emojiSuggestions.open}
+          fieldRef={textareaRef}
+          start={emojiSuggestions.start}
+          items={emojiSuggestions.suggestions}
+          active={emojiSuggestions.active}
+          itemKey={(emoji) => (emoji.type === 'custom' ? `:${emoji.emoji.shortcode}` : emoji.emoji.hexcode)}
+          onSelect={emojiSuggestions.select}
+          label={t({ id: 'eunha.compose.emoji_suggestions', defaultMessage: 'Emoji suggestions' })}
+        >
+          {(emoji) => <SuggestionEmoji emoji={emoji} />}
+        </SuggestionList>
     </CardContent>
   )
 

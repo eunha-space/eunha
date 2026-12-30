@@ -85,3 +85,74 @@ test('on a phone with little room, the emoji picker fits on the screen', async (
   await page.getByRole('button', { name: /emoji/i }).click()
   await expect(page.locator('[data-slot="popover-content"]')).toBeInViewport({ ratio: 1 })
 })
+
+// What the list is in as it slides, slowed down enough to be looked at. While
+// it is on its way out it is `inert`: no finger or screen reader finds it.
+const SLIDING = '.suggestions, .suggestions-popup'
+const slowly = (page: Page) =>
+  page.addStyleTag({
+    content: `.suggestions, .suggestions * { transition-duration: 1.5s !important }
+      .suggestions-popup { animation-duration: 1.5s !important }`,
+  })
+const moving = (page: Page) =>
+  page.locator(SLIDING).evaluateAll((all) =>
+    all.flatMap((el) => el.getAnimations({ subtree: true })).map((a) =>
+      a instanceof CSSAnimation ? a.animationName : a instanceof CSSTransition ? a.transitionProperty : 'other'),
+  )
+
+for (const [name, size] of [
+  ['a phone', { width: 375, height: 380 }],
+  ['a desktop', { width: 1280, height: 800 }],
+] as const) {
+  test(`on ${name}, the suggestions slide in and out, out of the way of writing`, async ({ page }) => {
+    await page.setViewportSize(size)
+    const field = await compose(page)
+    await slowly(page)
+    await field.pressSequentially('Hi @sa')
+    await expect.poll(() => moving(page)).not.toEqual([])
+    await expect.poll(() => moving(page)).toEqual([])
+
+    // Other people for another letter are simply there.
+    const searched = page.waitForResponse((r) => r.url().includes('/accounts/search'))
+    await field.pressSequentially('m')
+    await searched
+    await expect(page.getByRole('option')).toHaveCount(people.length)
+    expect(await moving(page)).toEqual([])
+
+    // The name is in the text at once, however long the list takes to go.
+    await field.press('Enter')
+    await expect(field).toHaveValue('Hi @sage ')
+    await expect(page.locator(SLIDING)).toHaveAttribute('inert')
+    expect(await moving(page)).not.toEqual([])
+    await field.pressSequentially('and')
+    await expect(field).toHaveValue('Hi @sage and')
+    await expect(page.locator(SLIDING)).toHaveCount(0)
+  })
+
+  test(`on ${name}, suggestions opened again as they go are there to choose`, async ({ page }) => {
+    await page.setViewportSize(size)
+    const field = await compose(page)
+    await slowly(page)
+    await field.pressSequentially('@sa')
+    await expect.poll(() => moving(page)).not.toEqual([])
+    await field.press('Escape')
+    await expect(page.locator(SLIDING)).toHaveAttribute('inert')
+    await field.pressSequentially('u')
+    await expect(page.locator(SLIDING)).not.toHaveAttribute('inert')
+    await expect.poll(() => moving(page)).toEqual([])
+    await page.getByRole('option').last().click()
+    await expect(field).toHaveValue('@saul ')
+  })
+
+  test(`on ${name}, with reduced motion the suggestions do not slide`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize(size)
+    const field = await compose(page)
+    await field.pressSequentially('@sa')
+    await expect(page.getByRole('listbox')).toBeVisible()
+    expect(await moving(page)).toEqual([])
+    await field.press('Escape')
+    await expect(page.locator(SLIDING)).toHaveCount(0)
+    await expect(field).toHaveValue('@sa')
+  })
+}

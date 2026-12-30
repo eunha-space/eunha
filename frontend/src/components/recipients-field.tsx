@@ -20,6 +20,7 @@ import {
   useComboboxAnchor,
 } from '@/components/ui/combobox.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
+import { useKept } from '@/hooks/use-kept.ts'
 import { handle } from '@/lib/handle.ts'
 import { t } from '@/i18n.tsx'
 
@@ -133,7 +134,10 @@ export function RecipientsField({
 }) {
   const anchor = useComboboxAnchor()
   const [open, setOpen] = useState(false)
-  const { q, searching, suggestions } = useRecipientSearch(token, query, recipients)
+  const { q, ...found } = useRecipientSearch(token, query, recipients)
+  const shown = open && !!q
+  // As the list slides out it still has who was in it, not a new search.
+  const { searching, suggestions } = useKept(found, shown)
 
   return (
     <Combobox
@@ -160,7 +164,7 @@ export function RecipientsField({
         if (details.reason === 'input-change') onQueryChange(next)
         else if (details.reason === 'escape-key') details.allowPropagation()
       }}
-      open={open && !!q}
+      open={shown}
       onOpenChange={setOpen}
       disabled={disabled}
     >
@@ -183,7 +187,7 @@ export function RecipientsField({
           className="placeholder:text-muted-foreground h-6 bg-transparent"
         />
       </ComboboxChips>
-      <ComboboxContent anchor={anchor}>
+      <ComboboxContent anchor={anchor} inert={!shown} className="suggestions-popup">
         <ComboboxEmpty>
           {searching
             ? t({ id: 'eunha.recipients.searching', defaultMessage: 'Searching…' })
