@@ -29,6 +29,7 @@ import { useComposeModal } from '@/components/compose-modal.tsx'
 import { statusToTextMentions } from '@/components/compose.tsx'
 import { ChatLoading, ThreadSkeleton } from '@/components/skeletons.tsx'
 import { accountIdsOf, aheadOf, byId, keepChat, keptChat, knownMessage, withNewest, type Chat } from '@/lib/open-chats.ts'
+import { useRefreshKey } from '@/lib/refresh.ts'
 import { knownPost, knowPost, threads } from '@/lib/known.ts'
 import { replyRuns } from '@/lib/statuses.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
@@ -43,25 +44,26 @@ const atNewest = () =>
 const seesNewest = () =>
   document.visibilityState === 'visible' && document.hasFocus() && atNewest()
 
-// Keeps the window scrolled to the bottom while a thread's images and cards
+// Keeps the window where `place` scrolls it while a thread's images and cards
 // load and grow the page, and lets go the moment the reader scrolls, taps or
 // types — the same yield `NavigationScroll` gives when it restores a position.
-function pinToBottom(): () => void {
-  const bottom = () =>
-    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })
-  const observer = new ResizeObserver(bottom)
+function holdAt(place: () => void): () => void {
+  const observer = new ResizeObserver(place)
   const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
   const stop = () => {
     observer.disconnect()
     window.clearTimeout(timer)
     for (const event of events) window.removeEventListener(event, stop)
   }
-  bottom()
+  place()
   observer.observe(document.body)
   const timer = window.setTimeout(stop, 10_000)
   for (const event of events) window.addEventListener(event, stop, { passive: true })
   return stop
 }
+
+const pinToBottom = () =>
+  holdAt(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
 
 // Everyone else in the thread, as the Messages list names them: by display
 // name where they have posted in it, by username where they are only
@@ -86,6 +88,10 @@ const sameReaction = (a: mastodon.v1.Status, b: mastodon.v1.Status) => {
   const mine = (s: mastodon.v1.Status) => reactionsOf(s).find((r) => r.me)?.name
   return !!a.favourited === !!b.favourited && mine(a) === mine(b)
 }
+
+// The visit that last opened on its post, and how often the page had been
+// refreshed by then: refreshed again, it stays where the reader is.
+let landed = { entry: '', refreshes: 0 }
 
 /** How long a thread waits for the posts missing from it. */
 const REFRESH_PATIENCE_MS = 120_000
@@ -415,6 +421,39 @@ function Thread({ id }: { id: string }) {
   }
 
   const ancestors = context?.ancestors ?? []
+  // Drawn at once, unless it answers something: the posts above it would push
+  // it down as they came. Nor are they, or the replies, drawn before it, as
+  // the thread may turn out to be a chat; without it, they are what there is.
+  const drawn = status
+    ? contextDone || !status.inReplyToId
+    : !!error && (!!ancestors.length || !!context?.descendants.length)
+
+  // A reply opens with itself at the top of the window, and what it answers
+  // above, to scroll up to. One gone back to is where it was left instead
+  // (`NavigationScroll`).
+  const focused = useRef<HTMLDivElement>(null)
+  const refreshes = useRefreshKey()
+  const landing = !direct && drawn && !!status
+  useLayoutEffect(() => {
+    if (!landing || (navigationType === 'POP' && location.key !== 'default')) return
+    if (landed.entry === location.key && landed.refreshes !== refreshes) return
+    landed = { entry: location.key, refreshes }
+    const land = () => {
+      // With nothing above it, it is at the top already, under the heading.
+      if (focused.current?.previousElementSibling) {
+        focused.current.scrollIntoView({ block: 'start', behavior: 'instant' })
+      }
+    }
+    const stop = holdAt(land)
+    // `NavigationScroll` takes a new page to its top after this. Before the
+    // page is seen, or slides in on a phone, it is back on the post.
+    let left = false
+    queueMicrotask(() => { if (!left) land() })
+    return () => {
+      left = true
+      stop()
+    }
+  }, [landing, navigationType, location.key, refreshes])
 
   const render = (s: mastodon.v1.Status, detailed = false, threadLine = false) => (
     <StatusCard
@@ -557,13 +596,6 @@ function Thread({ id }: { id: string }) {
     )
   }
 
-  // Drawn at once, unless it answers something: the posts above it would push
-  // it down as they came. Nor are they, or the replies, drawn before it, as
-  // the thread may turn out to be a chat; without it, they are what there is.
-  const drawn = status
-    ? contextDone || !status.inReplyToId
-    : !!error && (!!ancestors.length || !!context?.descendants.length)
-
   return (
     <div className="page-frame">
       {/* What is written here is a reply, which has its own box. */}
@@ -586,7 +618,7 @@ function Thread({ id }: { id: string }) {
             )}
             {/* The focused post needs no frame: X marks it by its larger
                 text and the full date under it. */}
-            {status && render(status, true)}
+            {status && <div ref={focused}>{render(status, true)}</div>}
           </div>
           {status && token && <ReplyBox key={status.id} status={status} token={token} onPosted={load} />}
           {/* Replies come in runs: a reply to the post just above it joins

@@ -88,6 +88,40 @@ test("a post's page draws the focused post the way X does", async ({ page }) => 
 
   // Its time is given in full under it, not as a relative time beside the name.
   await expect(focused.locator('time')).toHaveText(/2026/)
+  // Which links to the post, as the relative time does on any other.
+  await expect(focused.getByRole('link', { name: /2026/ })).toHaveAttribute('href', '/@alice/11')
+  await expect(above.locator('a:has(time)')).toHaveAttribute('href', '/@alice/10')
+})
+
+test('a reply opened from its thread is what the page is scrolled to', async ({ page }) => {
+  const long = (id: string, inReplyTo: string | null) => ({
+    ...post(id, inReplyTo, 1), content: `<p>post ${id}</p>${'<p>and more</p>'.repeat(12)}`,
+  })
+  const posts = [long('10', null), long('11', '10'), long('12', '11'), long('13', '12'), long('14', '13')]
+  await page.route(/\/api\/v1\/statuses\/\d+(\/context)?$/, (r) => {
+    const [, id, context] = /statuses\/(\d+)(\/context)?$/.exec(r.request().url())!
+    const at = posts.findIndex((p) => p.id === id)
+    return r.fulfill({ json: context ? { ancestors: posts.slice(0, at), descendants: posts.slice(at + 1) } : posts[at] })
+  })
+  await page.goto('/@alice/10')
+  const card = (id: string) => page.locator('[data-post]').filter({ hasText: `post ${id}` })
+  await card('12').getByText('post 12').click()
+  await expect(page).toHaveURL(/\/@alice\/12$/)
+  await expect(card('12').getByText('post 12')).toBeInViewport()
+  await expect(card('11').getByText('post 11')).not.toBeInViewport()
+
+  // Its own time keeps the page on it.
+  await card('12').getByRole('link', { name: /2026/ }).click()
+  await expect(card('12').getByText('post 12')).toBeInViewport()
+
+  // What it answers is above, and going back to it finds it as it was left.
+  await page.mouse.wheel(0, -5000)
+  await expect(card('10').getByText('post 10')).toBeInViewport()
+  await card('10').getByText('post 10').click()
+  await expect(page).toHaveURL(/\/@alice\/10$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/@alice\/12$/)
+  await expect(card('10').getByText('post 10')).toBeInViewport()
 })
 
 test("a thread takes in its missing posts as they are fetched", async ({ page }) => {

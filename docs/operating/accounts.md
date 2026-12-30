@@ -1044,6 +1044,9 @@ follows them, as Mastodon's web client does:
     post's page, where it brings the replies into view. A post's page shows each
     count once, beside its button. Mastodon's page instead puts the counts
     in a line of their own and leaves its buttons bare.
+ -  A reply's own page opens scrolled to the reply, with the posts it answers
+    above it. Going back to the page finds it where it was left. The time on
+    every post, in full on the post's own page, links to that page.
  -  With `auto_play`, GIFs (`gifv` attachments), avatars, profile headers
     and custom emoji animate. Without it, a GIF plays while the pointer is
     over it, an avatar shows its `avatar_static` until hovered (your own in

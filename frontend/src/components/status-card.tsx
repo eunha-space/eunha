@@ -1302,9 +1302,11 @@ export function StatusCard({
               // Where X puts the moment a post was made on its own page: under
               // the post, in full, with a rule before the buttons.
               <p className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 border-b pb-3 text-sm">
-                <time dateTime={status.createdAt} title={exactTime(new Date(status.createdAt))}>
-                  {postedAt(status.createdAt)}
-                </time>
+                <Link to={threadPath} className="text-muted-foreground no-underline hover:underline">
+                  <time dateTime={status.createdAt} title={exactTime(new Date(status.createdAt))}>
+                    {postedAt(status.createdAt)}
+                  </time>
+                </Link>
                 {status.visibility !== 'public' && (
                   <>
                     <span aria-hidden>·</span>
