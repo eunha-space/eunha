@@ -4,6 +4,9 @@ import { useEffect, useRef, type RefObject } from 'react'
 const EDGE = 24
 // A finger that has moved less than this has not chosen a direction yet.
 const SLOP = 10
+// How far a swipe that holds the page still (`holds`) goes before it has: less,
+// as the page starts to scroll under a finger that has gone that far.
+const HOLD = 6
 // How far back, in milliseconds, the speed a finger leaves at is measured.
 const RECENT = 100
 // A drawer, dialog or menu open over the page takes the gesture for itself,
@@ -52,6 +55,9 @@ export interface SwipeLimits {
   /** Whether one starting here, where `from` lets it, is taken from whatever
       it is on, such as a row that scrolls sideways. */
   takes?: (touch: Touch) => boolean
+  /** The page does not scroll up and down under the finger meanwhile, which one
+      going aslant would have it do: what the swipe moves would go both ways. */
+  holds?: boolean
 }
 
 /** Not in a field being typed in, a row that scrolls sideways, or a selection of text. */
@@ -71,6 +77,7 @@ export const isAtStart = (touch: Touch) => touch.clientX <= EDGE
  */
 export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTMLElement | null>, limits?: SwipeLimits) {
   const canTake = limits?.takes !== undefined
+  const holds = limits?.holds === true
   const latest = useRef(swipe)
   latest.current = swipe
   const limit = useRef(limits)
@@ -83,6 +90,8 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
     let origin: number | null = null
     let trail: { x: number; at: number }[] = []
     let taken = false
+    // Which way a swipe that holds the page still goes, once it has chosen.
+    let holding = 0
     const drop = () => {
       start = null
       if (origin === null) return
@@ -94,6 +103,7 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
       const touch = event.touches[0]
       const target = event.target instanceof Element ? event.target : null
       origin = null
+      holding = 0
       taken = limit.current?.takes?.(touch) ?? false
       start =
         (limit.current?.from?.(touch, target) ?? (isClearOfEdges(touch) && !document.querySelector(OVERLAY))) &&
@@ -107,15 +117,24 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
       const { clientX: x, clientY: y } = event.touches[0]
       // From its first move, or a row under it has begun to scroll by then.
       if (taken && event.cancelable && (origin !== null || x - start.x > Math.abs(y - start.y))) event.preventDefault()
-      if (origin === null) {
+      const way = Math.sign(x - start.x)
+      if (origin === null && !holding) {
         const dx = Math.abs(x - start.x)
         const dy = Math.abs(y - start.y)
-        if (Math.max(dx, dy) < SLOP) return
-        if (dx <= dy || Math.sign(x - start.x) === -(limit.current?.way ?? 0)) {
+        if (Math.max(dx, dy) < (holds ? HOLD : SLOP)) return
+        // A scroll already under way cannot be held: it has a finger going aslant
+        // to itself, and does not move under one going straight to the side.
+        const scrolls = holds && !event.cancelable && dx < 2 * dy
+        if (dx <= dy || way === -(limit.current?.way ?? 0) || scrolls) {
           start = null
           return
         }
-        origin = start.x + Math.sign(x - start.x) * SLOP
+        if (holds) holding = way
+      }
+      if (holding && event.cancelable) event.preventDefault()
+      if (origin === null) {
+        if (holding && (x - start.x) * holding < SLOP) return
+        origin = start.x + way * SLOP
         trail = []
       }
       trail = [...trail.filter((p) => event.timeStamp - p.at < RECENT), { x, at: event.timeStamp }]
@@ -132,7 +151,7 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
       latest.current.onEnd(dx, from ? (x - from.x) / Math.max(1, event.timeStamp - from.at) : 0)
     }
     window.addEventListener('touchstart', onStart, { passive: true })
-    window.addEventListener('touchmove', onMove, { passive: !canTake })
+    window.addEventListener('touchmove', onMove, { passive: !canTake && !holds })
     window.addEventListener('touchend', onEnd)
     window.addEventListener('touchcancel', drop)
     return () => {
@@ -141,5 +160,5 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
       window.removeEventListener('touchend', onEnd)
       window.removeEventListener('touchcancel', drop)
     }
-  }, [enabled, inside, canTake])
+  }, [enabled, inside, canTake, holds])
 }

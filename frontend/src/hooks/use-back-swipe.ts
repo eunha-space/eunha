@@ -109,6 +109,7 @@ export function useBackSwipe(): void {
     onCancel: () => settle(false),
   }, undefined, {
     way: 1,
+    holds: true,
     from: (touch, target) => !leaving.current && !document.querySelector(OVERLAY) &&
       // From the side it goes back whatever is there, as the system's does.
       (takesFromSystem(touch) ? swipeGoesBack() : isClearOfEdges(touch) && swipeGoesBack(target)),

@@ -129,9 +129,10 @@ export function useDrawerSwipe(open: boolean, setOpen: (open: boolean) => void):
   // Which of the two is for `from` to say, as a swipe outlives a render.
   useSwipe(canSwipe && (!open || arriving), follow(true), undefined, {
     way: 1,
+    holds: true,
     from: (touch) =>
       !held && !document.querySelector(OVERLAY) && swipeOpensDrawer() && (isClearOfEdges(touch) || isFirstPage()),
   })
-  useSwipe(canSwipe && open && !arriving, follow(false), undefined, { way: -1, from: () => !held })
+  useSwipe(canSwipe && open && !arriving, follow(false), undefined, { way: -1, holds: true, from: () => !held })
   return arriving
 }

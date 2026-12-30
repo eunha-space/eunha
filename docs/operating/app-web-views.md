@@ -150,9 +150,9 @@ and wherever the web client has no page to go back to; one going left puts it
 back. From a timeline or a tab that has another before it, the finger goes to
 that one. On any other page, on a phone's width with `drawsNavigation`, it takes
 the page along and goes back to the one before. Let go before the middle, it
-leaves the page where it was. A swipe from the side of the screen is the app's
-own for going back, and starts the drawer only where there is nothing to go back
-to.
+leaves the page where it was. However aslant it goes, the page does not scroll
+up and down under it. A swipe from the side of the screen is the app's own for
+going back, and starts the drawer only where there is nothing to go back to.
 
 WebKit's swipe from the side (`allowsBackForwardNavigationGestures`) shows its
 picture of the page before under the one it moves. It keeps the last few

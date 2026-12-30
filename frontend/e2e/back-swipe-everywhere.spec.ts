@@ -216,6 +216,75 @@ test('a finger on a field goes back, but not over what is typed in it', async ({
   await expect.poll(() => at(page)).toBe('/')
 })
 
+// A finger going aslant took the page along sideways while it also scrolled
+// the page up and down: it does the one or the other.
+test.describe('a finger going aslant', () => {
+  /** Where a finger going `dx`, `dy` from the middle has taken the page, and
+      whatever `moves` says of the rest, before it lets go. */
+  async function aslant(page: Page, dx: number, dy: number, moves: () => Promise<number>) {
+    const top = await page.evaluate(() => scrollY)
+    const cdp = await page.context().newCDPSession(page)
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', part: number) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 100 + dx * part, y: 420 + dy * part }] })
+    await send('touchStart', 0)
+    for (let step = 1; step <= 20; step++) await send('touchMove', step / 20)
+    // The browser scrolls in a frame of its own.
+    await page.waitForTimeout(100)
+    const moved = { sideways: await moves() > 0, down: Math.abs(await page.evaluate(() => scrollY) - top) > 20 }
+    await send('touchEnd', 1)
+    return moved
+  }
+  const pageMoves = (page: Page) => () => page.locator('.page-frame').first().evaluate((el) => el.getBoundingClientRect().left)
+  const drawerMoves = (page: Page) => async () => {
+    const drawer = page.locator('[data-slot="sidebar"][data-mobile="true"]')
+    return await drawer.count() ? drawer.evaluate((el) => Math.max(0, el.getBoundingClientRect().right)) : 0
+  }
+
+  for (const path of ['/@bob/90', '/@bob/followers', '/messages']) {
+    test(`takes ${path} one way only`, async ({ page }) => {
+      await openHome(page)
+      const people = Array.from({ length: 40 }, (_, i) => account(String(i + 10), `friend${i}`))
+      const message = { ...post(90, 'the newest'), visibility: 'direct', mentions: [{ id: '1', username: 'alice', acct: 'alice', url: '' }] }
+      await page.route('**/followers?**', (r) => r.fulfill({ json: people }))
+      await page.route('**/api/eunha/v1/chats?**', (r) => r.fulfill({ json: people.map((who) => ({
+        id: who.id, unread: false, accounts: [who], last_status: message })) }))
+      // The post is a chat's.
+      await page.route('**/api/v1/statuses/90', (r) => r.fulfill({ json: message }))
+      await page.route('**/api/eunha/v1/chat_messages**', (r) => r.fulfill({ json: Array.from({ length: 40 }, (_, i) => ({
+        ...message, id: String(90 - i), content: `<p>message ${i}</p>` })) }))
+      const drawer = path === '/messages'
+      const moves = (drawer ? drawerMoves : pageMoves)(page)
+      await go(page, path)
+      await expect.poll(() => at(page)).toBe(path)
+      await isStill(page)
+      await page.waitForTimeout(400)
+
+      for (const [dx, dy, expected] of [
+        [160, 130, { sideways: true, down: false }],
+        [160, -130, { sideways: true, down: false }],
+        [110, -200, { sideways: false, down: true }],
+      ] as const) {
+        // With room to scroll both ways.
+        await page.evaluate(() => window.scrollTo(0, 400))
+        await page.waitForTimeout(100)
+        expect(await page.evaluate(() => scrollY)).toBe(400)
+        expect(await aslant(page, dx, dy, moves), `${dx}, ${dy}`).toEqual(expected)
+        // Let go of at rest, short of the middle, the page goes back into place.
+        await expect(page.locator('.page-before')).toHaveCount(0)
+        if (drawer && expected.sideways) {
+          // Past its middle, the drawer goes on in, and Back puts it away.
+          const it = page.locator('[data-slot="sidebar"][data-mobile="true"]')
+          await expect.poll(() => it.evaluate((el) => el.getBoundingClientRect().left)).toBe(0)
+          await expect.poll(() => page.evaluate(() => 'drawerHeld' in document.documentElement.dataset)).toBe(false)
+          await page.goBack()
+          await expect(it).toHaveCount(0)
+          await expect.poll(() => at(page)).toBe(path)
+        }
+      }
+    })
+  }
+})
+
 test.describe('from the side of the screen', () => {
   const swipesBack = (page: Page) => page.evaluate(() => (window as unknown as { told?: { swipesBack: boolean } }).told?.swipesBack)
   const before = (page: Page) => page.locator('.page-before')
