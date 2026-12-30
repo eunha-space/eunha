@@ -167,6 +167,8 @@ async function watch(page: Page, newest: number) {
       const partly: string[] = []
       let there = false
       for (const el of document.querySelectorAll('[data-post]')) {
+        // One of the timeline beside this one.
+        if (el.closest('[inert]')) continue
         const said = name(el)
         if (said === `post ${newest}.`) there = true
         const { top, bottom } = el.getBoundingClientRect()

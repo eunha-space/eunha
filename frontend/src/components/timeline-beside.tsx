@@ -56,9 +56,12 @@ export const takeOver = ({ peek, top }: Beside): Arrival => ({
 type Besides = Record<string, Beside>
 
 // How long after the page is there, or has last been scrolled, the timelines
-// beside it are drawn; and those fetched ahead, once the page itself is in.
+// beside it are drawn; and those fetched ahead, once the page itself is in,
+// which takes longest for the first of a visit.
 const SOON = 250
-const AHEAD = 2000
+const AHEAD = 800
+const AHEAD_AT_FIRST = 2000
+let first = true
 
 /**
  * The timelines beside the page's own. Those next to it are drawn before any
@@ -124,7 +127,10 @@ export function useBeside(
     restSoon()
     let later = 0
     const start = () => {
-      later = window.setTimeout(() => rest(true), AHEAD)
+      later = window.setTimeout(() => {
+        first = false
+        rest(true)
+      }, first ? AHEAD_AT_FIRST : AHEAD)
     }
     if (ahead && !savesData()) {
       if (document.readyState === 'complete') start()

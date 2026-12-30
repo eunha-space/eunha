@@ -1,4 +1,5 @@
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
 import { getHomeTimeline, getPublicTimeline } from '../api.ts'
@@ -21,13 +22,15 @@ import { AdSlot, adSlotAfter, useTimelineAds } from '@/components/ad-card.tsx'
 import { useRightSidebar } from '@/components/right-sidebar.tsx'
 import { scrollerOf } from '@/lib/glide.ts'
 import { loadFirstPictures } from '@/lib/post-pictures.ts'
-import { PeekContext } from '@/lib/resume.ts'
+import { PeekContext, takenFromPeek } from '@/lib/resume.ts'
 import { useArrivedIds, useTurnedOn } from '@/lib/motion.ts'
 import { useReadingPreferences } from '@/reading-preferences.ts'
 import { t } from '@/i18n.tsx'
 
 // A new member's suggestions come after this many posts of their timeline.
 const SUGGESTIONS_AFTER = 3
+// How long a timeline a finger brought in may take to land what is new in it.
+const LANDING = 3000
 
 export type TimelineKind = 'home' | 'local' | 'public'
 
@@ -111,6 +114,9 @@ export function StatusFeed({
   )
 
   const peeking = useContext(PeekContext) !== null
+  // Brought in by a finger, and what came with it still landing.
+  const { state } = useLocation()
+  const [broughtIn] = useState(() => (takenFromPeek(state) ? performance.now() : null))
   const top = useRef<HTMLDivElement>(null)
   const fresh = useStatusStreaming({
     // Brought in beside another, it may yet go back unread.
@@ -153,7 +159,8 @@ export function StatusFeed({
   // The reader's own post, or the first on an empty timeline, settles into
   // place at the top; the first page takes its placeholder's place with a fade.
   const ids = useMemo(() => statuses?.map((s) => s.id) ?? null, [statuses])
-  const arrived = useArrivedIds(ids, top, fresh.gliding)
+  const arrived = useArrivedIds(ids, top, fresh.gliding, () =>
+    peeking || (broughtIn !== null && performance.now() - broughtIn < LANDING))
   const settle = useTurnedOn(statuses !== null) > 0
   const rows = useMemo<TimelineRow[] | null>(
     () =>
