@@ -217,7 +217,7 @@ async function openInApp(page: Page) {
   await expect(page.getByText('at home')).toBeVisible()
 }
 const lastTold = (page: Page) =>
-  page.evaluate(() => (window as unknown as { told: { path: string; composes: string; overlay: boolean; drawer: boolean }[] }).told.at(-1))
+  page.evaluate(() => (window as unknown as { told: { path: string; composes: string; overlay: boolean; drawer: boolean; goesBack: boolean }[] }).told.at(-1))
 const compose = (page: Page, text?: string) =>
   page.evaluate((text) => {
     const event = new CustomEvent('eunha:compose', { cancelable: true, detail: text === undefined ? null : { text } })
@@ -238,6 +238,39 @@ test('an app that draws the navigation has no tab bar or New post in the page', 
   }
   await drawer.getByRole('link', { name: 'Notifications' }).click()
   await expect(page).toHaveURL(/\/notifications$/)
+})
+
+// Its web view does not know, for what is gone to before the page is touched.
+test('an app is told while Back is the page\'s', async ({ page }) => {
+  await openInApp(page)
+  const goesBack = async () => (await lastTold(page))?.goesBack
+  const back = () => page.evaluate(() => history.back())
+  await expect.poll(goesBack).toBe(false)
+  await compose(page)
+  await page.locator('.compose-panel textarea').first().fill('words')
+  await expect.poll(goesBack).toBe(true)
+  await back()
+  const question = page.getByRole('alertdialog')
+  await expect(question).toBeVisible()
+  expect(await goesBack()).toBe(true)
+  await back()
+  await expect(question).toHaveCount(0)
+  expect(await goesBack()).toBe(true)
+  await back()
+  await question.getByRole('button', { name: 'Discard' }).click()
+  await expect.poll(goesBack).toBe(false)
+
+  const open = (path: string) =>
+    page.evaluate((detail) => window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail })), path)
+  await open('/settings')
+  await expect.poll(goesBack).toBe(true)
+  await back()
+  await expect.poll(async () => (await lastTold(page))?.path).toBe('/')
+  await expect.poll(goesBack).toBe(false)
+  // A tab's page is not gone back from.
+  await open('/notifications')
+  await expect.poll(async () => (await lastTold(page))?.path).toBe('/notifications')
+  await expect.poll(goesBack).toBe(false)
 })
 
 test('a phone without such an app keeps its tab bar and New post', async ({ page }) => {

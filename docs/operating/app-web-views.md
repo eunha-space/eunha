@@ -215,7 +215,7 @@ starts and whenever it changes:
 ~~~~ js
 window.eunhaHost = {
   drawsNavigation: true,
-  onState: ({ path, composes, overlay, drawer, swipesBack, unreadNotifications, unreadMessages }) => {},
+  onState: ({ path, composes, overlay, drawer, swipesBack, goesBack, unreadNotifications, unreadMessages }) => {},
 };
 ~~~~
 
@@ -226,7 +226,12 @@ picture: the app hides its bar meanwhile. `drawer` is whether the drawer is
 open: the bar stays, as moving it would resize the page while the drawer
 slides, but a button that floats over the page is to go. `swipesBack` is
 whether a finger from the left side of the screen is the page's
-([*Navigation*](#navigation)). `unreadNotifications`
+([*Navigation*](#navigation)). `goesBack` is whether there is something for a
+phone's Back button to go back over in the page: something open, a question
+too, or a page gone to from another. The app then runs `history.back()` in the
+page. Android's web view cannot be asked instead: its `canGoBack()` and
+`goBack()` skip what was gone to before the page was touched, such as the
+composer the app's own button opens. `unreadNotifications`
 and `unreadMessages` are the counts the web client's own tabs would show.
 
 `onHaptic`, if the app gives one, is called with nothing when the phone is to

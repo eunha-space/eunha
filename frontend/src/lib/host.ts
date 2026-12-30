@@ -39,6 +39,10 @@ export type HostState = {
   /** A finger from the screen's left side is the page's, to go back with: the
       app holds the web view's own swipe back meanwhile. */
   swipesBack: boolean
+  /** Something is open over the page, a question too, or it was gone to from
+      another: Back is the page's, with `history.back()`. The web view does not
+      know, as it skips what was gone to before the page was touched. */
+  goesBack: boolean
   unreadNotifications: number
   unreadMessages: number
 }

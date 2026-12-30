@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { getToken } from '../auth.ts'
-import { useOverlayOpen } from '@/hooks/use-back-dismiss.ts'
+import { pageNumber, useOverlayOpen } from '@/hooks/use-back-dismiss.ts'
 import { swipeGoesBack } from '@/hooks/use-back-swipe.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { useUnreadConversations } from '@/hooks/use-unread-conversations.ts'
@@ -25,10 +25,11 @@ function Teller() {
   const question = useOverlayOpen('question')
   // Over the page, what is open goes first, by the web view's own swipe.
   const swipesBack = useIsMobile() && hostLeavesBackSwipe() && !overlay && !drawer && !question && swipeGoesBack()
+  const goesBack = overlay || drawer || question || pageNumber() > 0
   const unreadNotifications = useUnreadNotifications(token)
   const unreadMessages = useUnreadConversations(token)
   useEffect(() => {
-    window.eunhaHost?.onState?.({ path, composes, overlay, drawer, swipesBack, unreadNotifications, unreadMessages })
-  }, [path, composes, overlay, drawer, swipesBack, unreadNotifications, unreadMessages])
+    window.eunhaHost?.onState?.({ path, composes, overlay, drawer, swipesBack, goesBack, unreadNotifications, unreadMessages })
+  }, [path, composes, overlay, drawer, swipesBack, goesBack, unreadNotifications, unreadMessages])
   return null
 }
