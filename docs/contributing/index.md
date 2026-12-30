@@ -104,6 +104,26 @@ feed held last while it loads current ones; reloading the browser clears the
 snapshots. Profile details and pinned posts still refresh on return.
 
 
+Pages that hold still while they load
+-------------------------------------
+
+What is on a page stays where it is as the rest of it comes in. The pieces for
+that are in *frontend/src/components/skeletons.tsx*:
+
+ -  A list or a page not known yet is a skeleton of what it usually holds, at
+    the height that will have, such as `FeedSkeleton` or `ProfileSkeleton`.
+ -  A section whose words are known before its values, such as one in the
+    settings, is drawn whole in a `Pending`: its controls, and the values
+    marked `data-value`, are the placeholders. `useSectionData` keeps what it
+    was last about, for the next visit to start from.
+ -  An image has its shape before it loads, from the size the server gives or a
+    fixed one (*frontend/src/lib/media-shape.ts*).
+ -  What only some have, and is known late, goes last on the page or in among
+    posts below the window (*frontend/src/lib/late-row.ts*).
+
+What this browser has seen already is drawn at once, without a skeleton.
+
+
 Web client translations
 -----------------------
 

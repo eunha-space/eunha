@@ -22,7 +22,7 @@ interface Newcomers {
 }
 
 // As they were last drawn, for the next visit to start from.
-const last = kept<Newcomers>(5)
+const last = kept<Newcomers | null>(5)
 
 /**
  * Who joined this server in the last week and has posted, among the local
@@ -36,6 +36,10 @@ const last = kept<Newcomers>(5)
  */
 export function useNewHere(token: string | null, list: RefObject<HTMLElement | null>, from: number) {
   const [found, setFound] = useState<Newcomers | null>(() => (token && last.get('')) || null)
+  const keep = (now: Newcomers | null) => {
+    last.set('', now)
+    setFound(now)
+  }
   useEffect(() => {
     if (!token || !directoryHasPeople(true)) return
     let cancelled = false
@@ -48,12 +52,12 @@ export function useNewHere(token: string | null, list: RefObject<HTMLElement | n
       if (cancelled) return
       const strangers = new Set(known.filter((r) => !r.following && !r.requested).map((r) => r.id))
       const people = recent.filter((account) => strangers.has(account.id)).slice(0, SHOWN)
-      setFound((before) =>
+      keep(
         people.length
           ? {
               people,
               relationships: Object.fromEntries(known.map((r) => [r.id, r])),
-              after: before?.after ?? lateRow(list.current, from),
+              after: last.get('')?.after ?? lateRow(list.current, from),
             }
           : null,
       )
@@ -63,13 +67,12 @@ export function useNewHere(token: string | null, list: RefObject<HTMLElement | n
     return () => {
       cancelled = true
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, list, from])
-  useEffect(() => {
-    if (found) last.set('', found)
-  }, [found])
+  if (!token || !found) return null
   const setRelationship = (r: mastodon.v1.Relationship) =>
-    setFound((all) => all && { ...all, relationships: { ...all.relationships, [r.id]: r } })
-  return token && found ? { ...found, setRelationship } : null
+    keep({ ...found, relationships: { ...found.relationships, [r.id]: r } })
+  return { ...found, setRelationship }
 }
 
 export function NewHere({
