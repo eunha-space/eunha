@@ -505,15 +505,15 @@ test('post menus update hashtag follows, boost preferences and mutes', async ({ 
 
   await page.goto('/')
   await page.getByRole('button', { name: 'More', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Mute reposts', exact: true }).click()
-  await expect(page.getByRole('menuitem', { name: 'Unmute reposts', exact: true })).toBeVisible()
-  await page.getByRole('menuitem', { name: 'Mute', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Turn off reposts for @sage', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Turn on reposts for @sage', exact: true })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Mute @sage', exact: true }).click()
   await expect(page.getByText(/^Muted @.*but you still get notifications from them/)).toBeVisible()
   // The post is gone with its menu, so the way back is on the message.
   await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
   await page.getByRole('button', { name: 'More', exact: true }).click()
-  await expect(page.getByRole('menuitem', { name: 'Mute', exact: true })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Mute @sage', exact: true })).toBeVisible()
 
   await page.getByRole('menuitem', { name: 'Follow hashtags' }).hover()
   await page.getByRole('menuitem', { name: 'Follow #eunha', exact: true }).click()
@@ -874,7 +874,7 @@ test('muting someone takes their posts off the timeline at once', async ({ page 
   await expect(page.getByText('a followers-only thought')).toBeVisible()
   await page.getByRole('button', { name: 'More', exact: true }).first().click()
   // Blocking is offered beside it.
-  await expect(page.getByRole('menuitem', { name: 'Block', exact: true })).toBeVisible()
-  await page.getByRole('menuitem', { name: 'Mute', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Block @sage', exact: true })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Mute @sage', exact: true }).click()
   await expect(page.getByText('a followers-only thought')).toHaveCount(0)
 })

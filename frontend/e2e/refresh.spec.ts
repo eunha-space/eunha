@@ -177,8 +177,8 @@ test('the post menu opens with all its rows at once', async ({ page }) => {
   await page.waitForTimeout(200)
   await expect(page.getByRole('menu')).toHaveCount(0)
   release()
-  const boosts = page.getByRole('menuitem', { name: 'Mute reposts', exact: true })
-  const mute = page.getByRole('menuitem', { name: 'Mute', exact: true })
+  const boosts = page.getByRole('menuitem', { name: 'Turn off reposts for @bob', exact: true })
+  const mute = page.getByRole('menuitem', { name: 'Mute @bob', exact: true })
   await expect(boosts).toBeVisible()
   await expect(mute).toBeVisible()
   // Both rows were there as soon as the menu showed; once its open animation

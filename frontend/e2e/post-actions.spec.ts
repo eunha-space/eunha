@@ -161,7 +161,7 @@ test("muting an account's reposts takes those already in the timeline out, and l
 
   await expect(page.getByText('A post of Carol’s')).toBeVisible()
   await page.getByRole('button', { name: 'More', exact: true }).first().click()
-  await page.getByRole('menuitem', { name: 'Mute reposts', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Turn off reposts for @bob', exact: true }).click()
 
   await expect(page.getByText(/^Muted reposts from @bob\./)).toBeVisible()
   await expect(page.getByText('A post of Carol’s')).toHaveCount(0)

@@ -109,10 +109,11 @@ test('a moderator mutes an account for everyone from a post, and undoes it', asy
   await expect(card).toBeVisible()
   await page.waitForFunction(() => localStorage.getItem('eunha:me-account')?.includes('permissions'))
   await card.getByRole('button', { name: 'More', exact: true }).click()
-  await expect(page.getByRole('menuitem', { name: 'Mute for everyone' })).toBeVisible()
+  // Named by the handle without its server.
+  await expect(page.getByRole('menuitem', { name: 'Mute @bob for everyone', exact: true })).toBeVisible()
   // Only a member of this server can be suspended from here.
-  await expect(page.getByRole('menuitem', { name: 'Suspend…' })).toHaveCount(0)
-  await page.getByRole('menuitem', { name: 'Mute for everyone' }).click()
+  await expect(page.getByRole('menuitem', { name: /^Suspend/ })).toHaveCount(0)
+  await page.getByRole('menuitem', { name: 'Mute @bob for everyone' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Mute for everyone' }).click()
   await expect(card).toHaveCount(0)
   expect(asked).toEqual([['action', { type: 'silence', send_email_notification: false }]])

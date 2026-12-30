@@ -184,7 +184,7 @@ const MANAGE_USERS = 1 << 10
 
 test('a moderator suspends a member from a post, and undoes it', async ({ page }) => {
   const { asked, post } = await setUpModerator(page, MANAGE_USERS)
-  await page.getByRole('group', { name: 'Moderation' }).getByRole('menuitem', { name: 'Suspend…' }).click()
+  await page.getByRole('group', { name: 'Moderation' }).getByRole('menuitem', { name: 'Suspend @bob…' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Suspend @bob?' })
   await dialog.getByRole('button', { name: 'Suspend' }).click()
   await expect(post).toHaveCount(0)
@@ -201,7 +201,7 @@ test('suspending a member from their post’s own page leaves it', async ({ page
   await page.route('**/api/v1/statuses/7', (r) => r.fulfill({ json: offending }))
   await page.goto('/@bob/7')
   await post.getByRole('button', { name: 'More', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Suspend…' }).click()
+  await page.getByRole('menuitem', { name: 'Suspend @bob…' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Suspend' }).click()
   await expect(page).toHaveURL('/')
   await expect(page.getByText('the other post')).toBeVisible()
@@ -212,7 +212,7 @@ test('a refused suspension leaves the member’s posts', async ({ page }) => {
   const { post } = await setUpModerator(page, MANAGE_USERS)
   await page.route('**/api/v1/admin/accounts/2/action', (r) =>
     r.fulfill({ status: 403, json: { error: 'This action is not allowed' } }))
-  await page.getByRole('menuitem', { name: 'Suspend…' }).click()
+  await page.getByRole('menuitem', { name: 'Suspend @bob…' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Suspend' }).click()
   await expect(page.getByText('This action is not allowed')).toBeVisible()
   await expect(post).toHaveCount(1)
@@ -221,5 +221,5 @@ test('a refused suspension leaves the member’s posts', async ({ page }) => {
 test('only a role that manages users is offered to suspend a member', async ({ page }) => {
   await setUpModerator(page, MANAGE_REPORTS)
   await expect(page.getByRole('menuitem', { name: 'Delete as moderator' })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: 'Suspend…' })).toHaveCount(0)
+  await expect(page.getByRole('menuitem', { name: /^Suspend/ })).toHaveCount(0)
 })

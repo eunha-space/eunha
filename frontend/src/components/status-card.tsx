@@ -209,7 +209,8 @@ function toastMuted(account: mastodon.v1.Account, relationship: mastodon.v1.Rela
 // The author's and the booster's relationships, fetched when the menu opens:
 // muting is offered for the post's author, and hiding boosts for the account
 // whose boost put the post here (the author, when it is not a boost) if the
-// reader follows it, as the profile's menu offers both.
+// reader follows it, as the profile's menu offers both. The rows name the
+// account, as the two can differ, by its handle without the host.
 function RelationshipItems({
   author,
   booster,
@@ -269,17 +270,21 @@ function RelationshipItems({
       {boosterRel?.following && (
         <DropdownMenuItem disabled={busy} closeOnClick={false} onClick={toggleReblogs}>
           <Repeat2 />{' '}
-          {boosterRel.showingReblogs
-            ? t({ id: 'account.mute_boosts', defaultMessage: 'Mute reposts' })
-            : t({ id: 'account.unmute_boosts', defaultMessage: 'Unmute reposts' })}
+          <span className="truncate">
+            {boosterRel.showingReblogs
+              ? t({ id: 'eunha.status_card.turn_off_reposts', defaultMessage: 'Turn off reposts for @{name}' }, { name: booster.username })
+              : t({ id: 'eunha.status_card.turn_on_reposts', defaultMessage: 'Turn on reposts for @{name}' }, { name: booster.username })}
+          </span>
         </DropdownMenuItem>
       )}
       {authorRel && (
         <DropdownMenuItem disabled={busy} onClick={toggleMute}>
           <VolumeX />{' '}
-          {authorRel.muting
-            ? t({ id: 'account.unmute_short', defaultMessage: 'Unmute' })
-            : t({ id: 'account.mute_short', defaultMessage: 'Mute' })}
+          <span className="truncate">
+            {authorRel.muting
+              ? t({ id: 'account.unmute', defaultMessage: 'Unmute @{name}' }, { name: author.username })
+              : t({ id: 'account.mute', defaultMessage: 'Mute @{name}' }, { name: author.username })}
+          </span>
         </DropdownMenuItem>
       )}
     </>
@@ -1169,7 +1174,7 @@ export function StatusCard({
                     )}
                     {canReport && !menuRelationships[status.account.id]?.blocking && (
                       <DropdownMenuItem variant="destructive" onClick={() => setConfirmingBlock(true)}>
-                        <Ban /> {t({ id: 'account.block_short', defaultMessage: 'Block' })}
+                        <Ban /> <span className="truncate">{t({ id: 'account.block', defaultMessage: 'Block @{name}' }, { name: status.account.username })}</span>
                       </DropdownMenuItem>
                     )}
                     {(canModerate || canLimit || canSuspend) && (
@@ -1179,7 +1184,7 @@ export function StatusCard({
                           <DropdownMenuLabel>{t({ id: 'navigation_bar.moderation', defaultMessage: 'Moderation' })}</DropdownMenuLabel>
                           {canLimit && (
                             <DropdownMenuItem variant="destructive" onClick={() => setLimiting(true)}>
-                              <VolumeX /> {t({ id: 'eunha.limit_account.confirm', defaultMessage: 'Mute for everyone' })}
+                              <VolumeX /> <span className="truncate">{t({ id: 'eunha.status_card.mute_for_everyone', defaultMessage: 'Mute @{name} for everyone' }, { name: status.account.username })}</span>
                             </DropdownMenuItem>
                           )}
                           {canMarkSensitive && (
@@ -1194,7 +1199,7 @@ export function StatusCard({
                           )}
                           {canSuspend && (
                             <DropdownMenuItem variant="destructive" onClick={() => setSuspending(true)}>
-                              <UserX /> {t({ id: 'eunha.profile.suspend', defaultMessage: 'Suspend…' })}
+                              <UserX /> <span className="truncate">{t({ id: 'eunha.status_card.suspend', defaultMessage: 'Suspend @{name}…' }, { name: status.account.username })}</span>
                             </DropdownMenuItem>
                           )}
                         </DropdownMenuGroup>
