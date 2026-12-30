@@ -1,0 +1,42 @@
+name: look
+on:
+  push:
+    branches: [tab-bar-look]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { which: [before, after] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - if: matrix.which == 'before'
+        run: git checkout origin/main -- frontend/src
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: frontend/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/*, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps webkit
+      - working-directory: frontend
+        run: LOOK=${{ matrix.which }} pnpm exec playwright test --project=webkit ios-look.spec.ts
+      - if: always()
+        working-directory: frontend/look
+        run: for f in *.jpg; do echo "PIC $f $(base64 -w0 $f)"; done
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: git checkout origin/main -- frontend/src
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: frontend/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/*, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+      - working-directory: frontend
+        run: pnpm exec playwright test --project=chromium --reporter=list -g "fits in English|keeps off the current" | grep -E "✘|passed|failed" || true
