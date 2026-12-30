@@ -91,6 +91,11 @@ const parts = (page: Page, root: string) => page.locator(root).evaluate((frame) 
   }
 })
 
+type Parts = Awaited<ReturnType<typeof parts>>
+/** Whether they are in the same places, give or take what is rounded. */
+const isSame = (one: Parts | null, other: Parts) => one !== null && (Object.keys(other) as (keyof Parts)[]).every((part) =>
+  one[part] === other[part] || Math.abs((one[part] ?? Infinity) - (other[part] ?? Infinity)) < 5)
+
 /** Goes back with a finger from what `open` opens over the page on screen, and
     says what was wrong: from its middle, or its top or its header where that is a tab's
     own to follow; with `everywhere`, from its top, middle and bottom. */
@@ -122,7 +127,7 @@ async function goesBack(page: Page, open: () => Promise<void>, everywhere = fals
       continue
     }
     swiped++
-    let under: unknown = null
+    let under: Parts | null = null
     await swipe(page, y, async () => {
       if (await page.locator('.page-before .page-frame').count()) under = await parts(page, '.page-before .page-frame')
     })
@@ -133,10 +138,10 @@ async function goesBack(page: Page, open: () => Promise<void>, everywhere = fals
       wrong.push(`${opened} at ${y}: went to ${now}${await page.locator('[data-slot="sidebar"][data-mobile="true"]').count() ? ' with the drawer' : ''}`)
       return wrong
     }
-    if (JSON.stringify(under) !== JSON.stringify(was)) wrong.push(`${opened} at ${y}: under it ${JSON.stringify(under)}, was ${JSON.stringify(was)}`)
+    if (!isSame(under, was)) wrong.push(`${opened} at ${y}: under it ${JSON.stringify(under)}, was ${JSON.stringify(was)}`)
     await page.waitForTimeout(100)
     const after = await parts(page, '.page-frame')
-    if (JSON.stringify(after) !== JSON.stringify(was)) wrong.push(`${opened} at ${y}: back at ${JSON.stringify(after)}, was ${JSON.stringify(was)}`)
+    if (!isSame(after, was)) wrong.push(`${opened} at ${y}: back at ${JSON.stringify(after)}, was ${JSON.stringify(was)}`)
   }
   if (swiped === 0) wrong.push('nowhere to swipe from')
   return wrong

@@ -44,6 +44,7 @@ export function useInfinitePaginator<T>(
   const peek = useContext(PeekContext)
   const peeking = peek !== null
   const still = !!peek?.still
+  const wasStill = useRef(still)
   const recentKey = restorationId ? JSON.stringify([getToken(), restorationId, deps]) : null
   // `reload` fetches the first page again, as reloading the page does.
   const [reloads, setReloads] = useState(0)
@@ -91,13 +92,18 @@ export function useInfinitePaginator<T>(
   useEffect(() => {
     // Only beside the page's own (`useBeside`), it asks for nothing while it
     // has something to show.
-    if (still && latestItems.current) return
+    if (still && latestItems.current) {
+      wasStill.current = true
+      return
+    }
+    const woken = wasStill.current && !still
+    wasStill.current = still
     const run = ++runRef.current
     // What this list held last, if anything, until the first page replaces
     // it; on a reload of the page, what is on screen.
     const reloading = lastRefresh.current !== refresh
     lastRefresh.current = refresh
-    if (!reloading) {
+    if (!reloading && !(woken && latestItems.current)) {
       setItems(((recentKey ? recentLists.get(recentKey) : undefined) as T[] | undefined) ?? null)
     }
     setError(null)

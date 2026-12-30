@@ -62,7 +62,7 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, ahead, children }: Tim
   const settling = useRef<Animation[]>([])
   // Where the feed was when a finger caught it on its way back.
   const caught = useRef(0)
-  const { beside, bring, clear: clearBeside, restSoon, setElement } = useBeside(
+  const { beside, bring, letGo, clear: clearBeside, setElement } = useBeside(
     { paths: swipes ? paths : [], current: swipes ? current : -1, floor, ahead },
     () => drag.current !== null,
   )
@@ -113,7 +113,7 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, ahead, children }: Tim
       settling.current = []
       if (!go) {
         clear()
-        restSoon()
+        letGo()
         return
       }
       // Left where it is: the page it goes to is drawn in its place. Once.
@@ -182,7 +182,13 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, ahead, children }: Tim
   }, floor || !isMobile ? pager : undefined)
 
   // Gone somewhere else meanwhile, the frame may outlive this feed.
-  useLayoutEffect(() => clear, [])
+  useLayoutEffect(
+    () => () => {
+      clear()
+      clearBeside()
+    },
+    [],
+  )
 
   return (
     <div ref={pager} className="timeline-pager space-y-2" data-first={current <= 0 ? '' : undefined}>

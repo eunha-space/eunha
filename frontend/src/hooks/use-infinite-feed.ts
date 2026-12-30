@@ -179,7 +179,10 @@ export function useInfiniteFeed<T extends { id: string }>(
   useEffect(() => {
     // Only beside the page's own, it asks for nothing while it has something
     // to show, and does so as a finger brings it in.
-    if (still && latest.current.items) return
+    if (still && latest.current.items) {
+      wasStill.current = true
+      return
+    }
     const woken = wasStill.current && !still
     wasStill.current = still
     const run = ++runRef.current

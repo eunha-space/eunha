@@ -46,7 +46,7 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
   }, [])
   const [overlay, setOverlay] = useState<HTMLElement | null>(null)
   const touching = useRef(false)
-  const { beside, held, bring, clear, restSoon, setElement } = useBeside(
+  const { beside, held, bring, letGo, clear, restSoon, setElement } = useBeside(
     { paths, current, floor, ahead },
     () => touching.current,
   )
@@ -94,8 +94,8 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
       if (Math.abs(row.scrollLeft - at * row.clientWidth) > 1) return
       if (at === current) {
         dropBar()
-        if (Object.values(held.current).some((it) => it.coming)) clear()
-        restSoon()
+        if (Object.values(held.current).some((it) => it.coming)) letGo()
+        else restSoon()
         overlay?.removeAttribute('data-away')
         return
       }
@@ -155,7 +155,7 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
       row.removeEventListener('scrollend', settle)
       row.removeEventListener('touchstart', onTouch)
     }
-  }, [overlay, here, dropBar, held, bring, clear, restSoon])
+  }, [overlay, here, dropBar, held, bring, letGo, restSoon])
 
   return (
     <>

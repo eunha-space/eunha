@@ -72,7 +72,8 @@ let first = true
  * are loaded.
  *
  * `bring` has the one at a path come in, right where its page will have it,
- * fetching what is new as any visit does. `clear` takes away what was brought.
+ * fetching what is new as any visit does. `letGo` has what was brought at rest
+ * again, for the next finger to find; `clear` takes everything away.
  */
 export function useBeside(
   { paths, current, floor, ahead = false }: { paths: string[]; current: number; floor?: () => number; ahead?: boolean },
@@ -120,6 +121,20 @@ export function useBeside(
     held.current = {}
     setBeside((all) => (Object.keys(all).length > 0 ? {} : all))
   }, [])
+
+  const letGo = useCallback(() => {
+    const kept = Object.fromEntries(
+      Object.entries(held.current).flatMap(([path, it]) => {
+        if (!it.coming) return [[path, it]]
+        // One not drawn in time is drawn at rest.
+        if (!onPage.current[path]?.drawn) return []
+        return [[path, { ...it, peek: { ...it.peek, still: true }, coming: false }]]
+      }),
+    )
+    held.current = kept
+    setBeside(kept)
+    restSoon()
+  }, [restSoon])
 
   const row = paths.join('\n')
   useEffect(() => {
@@ -170,7 +185,7 @@ export function useBeside(
     else elements.current.delete(path)
   }, [])
 
-  return { beside, held, bring, clear, restSoon, setElement }
+  return { beside, held, bring, letGo, clear, restSoon, setElement }
 }
 
 const Feed = memo(function Feed({ peek, path, draw }: { peek: Peek; path: string; draw: (path: string) => ReactNode }) {

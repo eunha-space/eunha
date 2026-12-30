@@ -153,6 +153,23 @@ test.describe('on an iPhone', () => {
     expect(loads.other).toBe(1)
   })
 
+  test('one put back is there for the next swipe', async ({ page }) => {
+    const { loads } = await open(page)
+    await ready(page, 'local')
+    await row(page).evaluate((el) => {
+      el.style.scrollSnapType = 'none'
+      el.scrollLeft = el.clientWidth / 3
+    })
+    await expect(page.locator('.timeline-peek')).toHaveCount(1)
+    const partly = await watch(page)
+    await row(page).evaluate((el) => { el.scrollLeft = 0 })
+    await expect(page.locator('.timeline-peek')).toHaveCount(0)
+    await row(page).evaluate((el) => { el.style.scrollSnapType = '' })
+    await slide(page, 1)
+    expect(await partly('/local')).toEqual([])
+    expect(loads.local).toBe(1)
+  })
+
   test('one left further down is whole where it was left', async ({ page }) => {
     await open(page)
     await page.evaluate(() => { dispatchEvent(new Event('wheel')); scrollTo(0, 900) })
