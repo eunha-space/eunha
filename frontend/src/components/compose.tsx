@@ -64,7 +64,7 @@ function SuggestionAvatar({ account }: { account: mastodon.v1.Account }) {
   return (
     <Avatar className="size-6 rounded" {...avatar.hover}>
       <AvatarImage src={avatar.src} alt="" />
-      <AvatarFallback />
+      <AvatarFallback acct={account.acct} />
     </Avatar>
   )
 }

@@ -3,7 +3,7 @@ import { Avatar as AvatarPrimitive } from "@base-ui/react/avatar"
 import { UserRound } from "lucide-react"
 
 import { forgetPicture, notePictureLoaded, pictureLoaded } from "@/lib/loaded-pictures"
-import { hasCustomAvatar } from "@/lib/profile-images"
+import { avatarLetter, hasCustomAvatar } from "@/lib/profile-images"
 import { cn } from "@/lib/utils"
 
 // Round unless `className` says otherwise; what is in it takes its shape.
@@ -72,22 +72,38 @@ function AvatarImage({
   )
 }
 
-// An icon of a person: in the place of a picture that is not set, does not
-// load or is yet to.
+// The first letter of the handle, in the place of a picture that is not set or
+// does not load. While one is on its way its place is plain, as a letter there
+// would flash. The letter is drawn by CSS, a share of the picture's size: it is
+// not text to be read out, found or copied along with the name beside it.
 function AvatarFallback({
+  acct,
   className,
   ...props
-}: Omit<AvatarPrimitive.Fallback.Props, "children">) {
+}: Omit<AvatarPrimitive.Fallback.Props, "children"> & {
+  /** Whose picture it is. An icon of a person stands for no one known. */
+  acct: string | null | undefined
+}) {
+  const letter = avatarLetter(acct)
   return (
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
-      className={cn(
-        "flex size-full items-center justify-center rounded-[inherit] bg-muted text-muted-foreground group-has-data-[slot=avatar-image]/avatar:hidden",
+      className={(state) => cn(
+        "flex size-full items-center justify-center rounded-[inherit] bg-muted text-muted-foreground [container-type:size] group-has-data-[slot=avatar-image]/avatar:hidden",
+        state.imageLoadingStatus === "loading" && "*:invisible",
         className
       )}
       {...props}
     >
-      <UserRound className="size-3/5 fill-current" />
+      {letter ? (
+        <span
+          aria-hidden
+          data-letter={letter}
+          className="text-[length:54cqh] leading-none font-semibold before:content-[attr(data-letter)]"
+        />
+      ) : (
+        <UserRound className="size-3/5 fill-current" />
+      )}
     </AvatarPrimitive.Fallback>
   )
 }

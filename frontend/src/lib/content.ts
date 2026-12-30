@@ -1,6 +1,6 @@
 import { emojifyHtml, type EmojiList } from '@/components/emoji.tsx'
 import { pictureLoaded } from '@/lib/loaded-pictures.ts'
-import { hasCustomAvatar } from '@/lib/profile-images.ts'
+import { avatarLetter, hasCustomAvatar } from '@/lib/profile-images.ts'
 
 // A local post that quotes another carries a `<p class="quote-inline">RE: …`
 // link for clients that cannot show the quote. Mastodon's web client takes it
@@ -141,8 +141,8 @@ export function localizeLinks(
   return changed ? template.innerHTML : html
 }
 
-function mentionAvatar(doc: Document, src: string): Element {
-  if (!hasCustomAvatar(src)) return personIcon(doc)
+function mentionAvatar(doc: Document, src: string, username: string): Element {
+  if (!hasCustomAvatar(src)) return avatarStandIn(doc, username)
   const avatar = doc.createElement('img')
   avatar.className = 'mention-avatar'
   avatar.setAttribute('alt', '')
@@ -152,7 +152,19 @@ function mentionAvatar(doc: Document, src: string): Element {
   return avatar
 }
 
-/** What `AvatarFallback` draws, for a chip: Lucide's `user-round`, filled. */
+/** What `AvatarFallback` draws, for a chip. The letter is an attribute, which
+ *  CSS draws, so that the chip's text is still the handle and name alone. */
+function avatarStandIn(doc: Document, handle: string): Element {
+  const letter = avatarLetter(handle)
+  if (!letter) return personIcon(doc)
+  const standIn = doc.createElement('span')
+  standIn.className = 'mention-avatar'
+  standIn.dataset.letter = letter
+  standIn.setAttribute('aria-hidden', 'true')
+  return standIn
+}
+
+/** Lucide's `user-round`, filled. */
 function personIcon(doc: Document): Element {
   const svg = 'http://www.w3.org/2000/svg'
   const icon = doc.createElementNS(svg, 'svg')
@@ -167,11 +179,11 @@ function personIcon(doc: Document): Element {
   return icon
 }
 
-// A chip's picture that does not load gives way to the icon. The chips are
-// markup, with no component to hear of it, and an `error` does not bubble.
+// A chip's picture that does not load gives way to the letter. The chips
+// are markup, with no component to hear of it, and an `error` does not bubble.
 document.addEventListener('error', ({ target }) => {
   if (target instanceof HTMLImageElement && target.classList.contains('mention-avatar')) {
-    target.replaceWith(personIcon(document))
+    target.replaceWith(avatarStandIn(document, target.parentElement?.textContent ?? ''))
   }
 }, { capture: true })
 
@@ -185,7 +197,7 @@ function mentionChip(link: HTMLAnchorElement, mention: LinkedMention) {
   const name = mention.displayName?.trim()
   const handle = doc.createElement('span')
   handle.className = 'mention-handle'
-  handle.append(mentionAvatar(doc, mention.avatarStatic!), `@${mention.username}`)
+  handle.append(mentionAvatar(doc, mention.avatarStatic!, mention.username), `@${mention.username}`)
   link.replaceChildren(handle)
   if (name) {
     const label = doc.createElement('span')

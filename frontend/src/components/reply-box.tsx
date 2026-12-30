@@ -77,7 +77,7 @@ function MyAvatar({ me }: { me: MeAccount }) {
   return (
     <Avatar className="size-10 shrink-0" {...avatar.hover}>
       <AvatarImage src={avatar.src} alt="" />
-      <AvatarFallback />
+      <AvatarFallback acct={me.acct} />
     </Avatar>
   )
 }

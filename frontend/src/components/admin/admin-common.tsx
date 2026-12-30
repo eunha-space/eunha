@@ -71,7 +71,7 @@ export function AdminAvatar({
   return (
     <Avatar className={className} {...avatar.hover}>
       <AvatarImage src={avatar.src} alt="" />
-      <AvatarFallback />
+      <AvatarFallback acct={account?.username} />
     </Avatar>
   )
 }

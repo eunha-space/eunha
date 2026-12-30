@@ -65,7 +65,7 @@ export function MessageReactions({ status, me }: { status: mastodon.v1.Status; m
               {group.slice(0, FACES).map(({ account }) => (
                 <Avatar key={account.id} className="size-4">
                   <AvatarImage src={account.avatarStatic} alt="" />
-                  <AvatarFallback />
+                  <AvatarFallback acct={account.acct} />
                 </Avatar>
               ))}
             </span>

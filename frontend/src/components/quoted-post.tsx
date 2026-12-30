@@ -523,7 +523,7 @@ export function QuotedPost({
       <div className="flex min-w-0 items-start gap-1.5 text-xs">
         <Avatar className="size-4" {...avatar.hover}>
           <AvatarImage src={avatar.src} alt="" />
-          <AvatarFallback />
+          <AvatarFallback acct={status.account.acct} />
         </Avatar>
         <NameAndHandle account={status.account} className="gap-x-1.5" nameClassName="text-foreground font-semibold" />
         {linked && (
