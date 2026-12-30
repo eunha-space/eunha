@@ -74,9 +74,8 @@ function AvatarImage({
 
 // The first letter of the handle, in the place of a picture that is not set or
 // does not load. While one is on its way its place is plain, as a letter there
-// would flash. The letter is drawn by CSS, a share of the picture's size, though
-// never too small to read: it is not text to be read out, found or copied along
-// with the name beside it. It is quieter than a name, as many are on a page.
+// would flash. The letter is drawn by CSS, a share of the picture's size: it is
+// not text to be read out, found or copied along with the name beside it.
 function AvatarFallback({
   acct,
   className,
@@ -90,7 +89,7 @@ function AvatarFallback({
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
       className={(state) => cn(
-        "flex size-full items-center justify-center rounded-[inherit] bg-avatar text-[color-mix(in_oklab,var(--muted-foreground)_90%,var(--accent))] [container-type:size] group-has-data-[slot=avatar-image]/avatar:hidden",
+        "flex size-full items-center justify-center rounded-[inherit] bg-muted text-muted-foreground [container-type:size] group-has-data-[slot=avatar-image]/avatar:hidden",
         state.imageLoadingStatus === "loading" && "*:invisible",
         className
       )}
@@ -100,7 +99,7 @@ function AvatarFallback({
         <span
           aria-hidden
           data-letter={letter}
-          className="text-[length:max(45cqh,9px)] leading-none font-normal before:content-[attr(data-letter)]"
+          className="text-[length:54cqh] leading-none font-semibold before:content-[attr(data-letter)]"
         />
       ) : (
         <UserRound className="size-3/5 fill-current" />
