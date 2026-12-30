@@ -323,3 +323,7 @@ mistaken for this one's. Set `E2E_PORT` to choose the port yourself.
 
 A fake API response should have every field the real one always has. The
 client reads them without checking, as it may.
+
+What the server streams comes from `streaming` in
+*frontend/e2e/streaming.ts*. Each part of a page that listens has a connection
+of its own, so a test waits for its `ready` before it sends anything.

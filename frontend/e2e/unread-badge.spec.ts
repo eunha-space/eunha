@@ -1,4 +1,6 @@
-import { expect, test, type WebSocketRoute } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+
+import { streaming } from './streaming.ts'
 
 // The badge is only useful if it clears, and it clears because the
 // notifications page moves the marker the server counts from. So the test that
@@ -175,13 +177,7 @@ test.describe('on a phone', () => {
       localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
       localStorage.setItem('eunha:active-account', '1')
     })
-    const sockets: WebSocketRoute[] = []
-    await page.routeWebSocket(/\/api\/v1\/streaming/, (ws) => {
-      ws.onMessage((message) => {
-        const data = JSON.parse(String(message))
-        if (data.type === 'subscribe' && data.stream === 'user:notification') sockets.push(ws)
-      })
-    })
+    const streams = await streaming(page)
 
     let unread = 0
     let marked: Record<string, unknown> | null = null
@@ -225,11 +221,9 @@ test.describe('on a phone', () => {
     expect(room.padding).toBeGreaterThanOrEqual(room.bar)
 
     // One arrives on the stream: the badge appears without a page change.
-    await expect.poll(() => sockets.length).toBeGreaterThan(0)
+    await streams.ready('user:notification')
     unread = 2
-    for (const ws of sockets) {
-      ws.send(JSON.stringify({ stream: ['user:notification'], event: 'notification', payload: JSON.stringify(follow) }))
-    }
+    streams.send('user:notification', 'notification', follow)
     await expect(tabs.getByLabel('2 unread')).toBeVisible()
 
     // Reading them moves the marker, and the badge goes.
