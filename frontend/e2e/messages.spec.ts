@@ -389,6 +389,22 @@ test('a group is created with a name, and renamed in its heading', async ({ page
   await expect(page.getByRole('heading', { name: 'Bob, Carol' })).toBeVisible()
 })
 
+test('creating a group is a row of the list, and scrolls away with it', async ({ page }) => {
+  await signedIn(page)
+  const followed = Array.from({ length: 40 }, (_, i) => account(String(i + 10), `friend${i}`, `Friend ${i}`))
+  await page.route('**/api/v1/accounts/1/following**', (r) => r.fulfill({ json: followed }))
+  await page.route('**/api/eunha/v1/chats?**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/messages')
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  const createGroup = page.getByRole('button', { name: 'Create group' })
+  await expect(createGroup).toBeInViewport()
+  await page.getByRole('option', { name: /Friend 39/ }).scrollIntoViewIfNeeded()
+  await expect(createGroup).not.toBeInViewport()
+  await page.getByRole('option', { name: /Friend 0/ }).scrollIntoViewIfNeeded()
+  await createGroup.click()
+  await expect(page.getByRole('dialog', { name: 'Create group' })).toBeVisible()
+})
+
 test('the list calls a group by its name', async ({ page }) => {
   await signedIn(page)
   const carol = account('4', 'carol', 'Carol')

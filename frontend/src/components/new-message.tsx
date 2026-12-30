@@ -41,7 +41,7 @@ import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { useSeen, useStillPage } from '@/hooks/use-still-page.ts'
 import { chatNames, chatPath } from '@/lib/open-chats.ts'
-import { errorMessage } from '@/lib/utils.ts'
+import { cn, errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
 const NewMessageContext = createContext<(people?: mastodon.v1.Account[]) => void>(() => {})
@@ -153,6 +153,8 @@ function PeoplePicker({
   useStillPage(fillsScreen)
   useSeen(form, fillsScreen)
   const people = q ? suggestions : (likely ?? []).filter((a) => !chosen.some((c) => c.id === a.id))
+
+  const offersGroup = !group && !q
 
   // A group is two people or more, besides the reader.
   const ready = chosen.length > (group ? 1 : 0)
@@ -281,23 +283,25 @@ function PeoplePicker({
             placeholder={t({ id: 'eunha.new_message.group_name_optional', defaultMessage: 'Group name (optional)' })}
           />
         )}
-        {!group && !q && (
-          <Button
-            type="button"
-            variant="ghost"
-            className="-mx-2 h-auto justify-start gap-3 px-3 py-2"
-            onClick={() => {
-              setGroup(true)
-              inputRef.current?.focus()
-            }}
-          >
-            <span className="bg-muted flex size-9 shrink-0 items-center justify-center rounded-md">
-              <UsersRound className="size-5" />
-            </span>
-            {t({ id: 'eunha.new_message.create_group', defaultMessage: 'Create group' })}
-          </Button>
-        )}
         <div className="-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain md:h-80 md:flex-none">
+          {/* A row like those of the people under it, and it scrolls with
+              them. */}
+          {offersGroup && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="hover:bg-accent mx-1 mt-1 flex h-auto w-[calc(100%-0.5rem)] justify-start gap-3 rounded-md border-0 py-2 pr-8 pl-1.5"
+              onClick={() => {
+                setGroup(true)
+                inputRef.current?.focus()
+              }}
+            >
+              <span className="bg-muted flex size-9 shrink-0 items-center justify-center rounded-md">
+                <UsersRound className="size-5" />
+              </span>
+              {t({ id: 'eunha.new_message.create_group', defaultMessage: 'Create group' })}
+            </Button>
+          )}
           <ComboboxEmpty className="flex px-2 empty:hidden">
             {q
               ? searching
@@ -305,7 +309,7 @@ function PeoplePicker({
                 : t({ id: 'eunha.recipients.no_one_found', defaultMessage: 'No one found' })
               : null}
           </ComboboxEmpty>
-          <ComboboxList className="max-h-none overflow-visible">
+          <ComboboxList className={cn('max-h-none overflow-visible', offersGroup && 'pt-0')}>
             {(a: mastodon.v1.Account) => (
               <ComboboxItem key={a.id} value={a} className="gap-3 py-2">
                 <AccountAvatar account={a} className="size-9 shrink-0 rounded-md" />
