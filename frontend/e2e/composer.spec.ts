@@ -768,7 +768,7 @@ test.describe('on a phone', () => {
       await signedIn(page)
       await page.goto(path)
       await page.getByRole('button', { name, exact: true }).first().click()
-      const panel = page.locator('.covers-page')
+      const panel = page.locator('.compose-panel').or(page.getByRole('dialog', { name }))
       await expect(panel).toBeVisible()
       await page.evaluate(() => {
         Object.defineProperty(visualViewport!, 'height', { configurable: true, value: innerHeight / 2 })
