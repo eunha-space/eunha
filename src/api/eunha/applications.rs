@@ -15,8 +15,9 @@ use sqlx::PgConnection;
 use crate::{
     api::{
         eunha::two_factor::{signed_in_to_web_app, timestamp},
-        mastodon::oauth::{application_errors, find_or_create_token, generate_token, scope_set},
+        mastodon::oauth::{application_errors, find_or_create_token, scope_set},
     },
+    crypto::generate_token,
     error::{AppError, AppResult},
     http::middleware::AuthenticatedUser,
     state::AppState,

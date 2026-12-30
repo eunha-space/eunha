@@ -1092,11 +1092,10 @@ pub async fn after_confirmation(
         // app's authorization page.
         let mut response = Redirect::to("/account/login?confirmed=1").into_response();
         if crate::api::account::stored_location(headers).is_none() {
-            if let Ok(cookie) = crate::api::account::return_to_cookie("/start").parse() {
-                response
-                    .headers_mut()
-                    .append(axum::http::header::SET_COOKIE, cookie);
-            }
+            crate::http::cookies::append(
+                response.headers_mut(),
+                &crate::api::account::return_to_cookie("/start"),
+            );
         }
         response
     } else {

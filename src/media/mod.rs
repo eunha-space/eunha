@@ -304,8 +304,7 @@ pub fn attachment_keys(id: i64, file: Option<&str>, thumbnail: Option<&str>) -> 
 }
 
 fn random_hex() -> String {
-    let bytes = Uuid::new_v4().into_bytes();
-    bytes.iter().map(|b| format!("{:02x}", b)).collect()
+    hex::encode(Uuid::new_v4().into_bytes())
 }
 
 pub fn ext_for_content_type(content_type: &str) -> &'static str {

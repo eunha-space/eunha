@@ -21,7 +21,7 @@ use std::{
 
 use axum::{
     extract::Query,
-    http::{header, HeaderMap, HeaderValue, StatusCode},
+    http::{header, HeaderMap, StatusCode},
     response::{Html, IntoResponse, Response},
     Form,
 };
@@ -34,8 +34,8 @@ use openidconnect::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::{client_addr, set_cookie, stored_location, ClientIpExt};
-use crate::{i18n::locale::Locale, state::AppState, templates};
+use super::{client_addr, session_cookie, stored_location, ClientIpExt};
+use crate::{http::cookies, i18n::locale::Locale, state::AppState, templates};
 
 /// OmniAuth's name for the strategy: `identities.provider` and
 /// `login_activities.provider`.
@@ -58,7 +58,7 @@ const TEMP_EMAIL_PREFIX: &str = "change@me";
 /// `state` the provider is to send back.
 const STATE_COOKIE: &str = "oidc_state";
 /// How long a started sign-in waits for its callback.
-const STATE_TTL_SECONDS: u64 = 600;
+const STATE_TTL_SECONDS: i64 = 600;
 /// How long a provider's discovery document and keys are kept.
 const METADATA_TTL: Duration = Duration::from_secs(3600);
 /// How long after one refetch of the provider's keys, for an ID token signed
@@ -316,15 +316,14 @@ pub(crate) async fn begin(
         tracing::warn!(%error, "could not store a pending sign-in");
         return failure_page(state, locale, Failure::Server).await;
     }
-    let cookie = format!(
-        "{STATE_COOKIE}={}; HttpOnly; Secure; SameSite=Lax; Path={START_PATH}; Max-Age={STATE_TTL_SECONDS}",
-        csrf.secret()
-    );
+    let mut cookie = cookies::new(STATE_COOKIE, csrf.secret());
+    cookie.set_path(START_PATH);
+    cookie.set_max_age(cookie::time::Duration::seconds(STATE_TTL_SECONDS));
     (
         StatusCode::FOUND,
         [
             (header::LOCATION, url.to_string()),
-            (header::SET_COOKIE, cookie),
+            (header::SET_COOKIE, cookie.to_string()),
             (header::CACHE_CONTROL, "no-store".to_owned()),
         ],
     )
@@ -446,7 +445,7 @@ pub async fn callback(
 
     // The browser that started this sign-in, and what it kept.
     let Some(token) = query.state.as_deref().filter(|token| {
-        !token.is_empty() && super::cookie(&headers, STATE_COOKIE).as_deref() == Some(*token)
+        !token.is_empty() && cookies::get(&headers, STATE_COOKIE).as_deref() == Some(*token)
     }) else {
         return fail(Failure::Expired).await;
     };
@@ -519,13 +518,8 @@ pub async fn callback(
     };
     let mut response = (StatusCode::FOUND, [(header::LOCATION, target)]).into_response();
     let h = response.headers_mut();
-    if let Ok(value) = set_cookie(&session_id).parse() {
-        h.append(header::SET_COOKIE, value);
-    }
-    h.append(
-        header::SET_COOKIE,
-        HeaderValue::from_static(super::CLEAR_RETURN_TO),
-    );
+    cookies::append(h, &session_cookie(&session_id));
+    cookies::append(h, &cookies::expired(super::RETURN_TO_COOKIE));
     clear_state(response)
 }
 
@@ -535,12 +529,9 @@ async fn refused(state: &AppState, locale: Locale, failure: Failure) -> Response
 }
 
 fn clear_state(mut response: Response) -> Response {
-    if let Ok(value) =
-        format!("{STATE_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path={START_PATH}; Max-Age=0")
-            .parse()
-    {
-        response.headers_mut().append(header::SET_COOKIE, value);
-    }
+    let mut cookie = cookies::expired(STATE_COOKIE);
+    cookie.set_path(START_PATH);
+    cookies::append(response.headers_mut(), &cookie);
     response
 }
 

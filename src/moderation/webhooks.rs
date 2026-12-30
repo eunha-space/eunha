@@ -189,7 +189,7 @@ async fn serialize(state: &AppState, object: Object) -> anyhow::Result<Option<Va
 /// `Webhooks::PayloadRenderer#render`: each `{{path.to.value}}` replaced by
 /// the JSON of what it names, a string without its quotes.
 pub fn render(document: &Value, template: &str) -> String {
-    static EXPRESSION: once_cell::sync::Lazy<regex::Regex> = once_cell::sync::Lazy::new(|| {
+    static EXPRESSION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(r"(?i)\{\{[a-z_]+(\.([a-z_]+|[0-9]+))*\}\}").expect("valid regex")
     });
     EXPRESSION

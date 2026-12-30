@@ -152,7 +152,7 @@ pub struct WebhookForm {
 /// expressions of paths such as `object.account.username` (lower-case
 /// property names, array indices after the first) between them.
 pub fn template_parses(template: &str) -> bool {
-    static VARIABLE: once_cell::sync::Lazy<regex::Regex> = once_cell::sync::Lazy::new(|| {
+    static VARIABLE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(r"\A(?:[a-z_]+(?:\.(?:[a-z_]+|[0-9]+))*)*\z").expect("valid regex")
     });
     let mut rest = template;

@@ -2,22 +2,13 @@
 //!
 //! Mastodon: none
 
+use crate::http::cookies;
+use cookie::{time::Duration, Cookie, SameSite};
+
 /// The cookie the language switcher on these pages sets, and the web client
 /// with it when its language is chosen (*frontend/src/i18n.tsx*), so the
 /// choice holds on the next page, which may have no `?lang=` to carry it.
 pub const COOKIE: &str = "eunha_locale";
-
-fn chosen_cookie(headers: &axum::http::HeaderMap) -> Option<String> {
-    headers
-        .get_all(axum::http::header::COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(';'))
-        .find_map(|part| {
-            let (name, value) = part.trim().split_once('=')?;
-            (name == COOKIE).then(|| value.to_owned())
-        })
-}
 
 /// `path_and_query` without its `lang` parameter: where the language switcher
 /// reloads a page from, the language then coming from [`COOKIE`] rather than
@@ -92,7 +83,7 @@ impl Locale {
     pub fn chosen(lang_param: Option<&str>, headers: &axum::http::HeaderMap) -> Option<Self> {
         lang_param
             .and_then(Self::parse)
-            .or_else(|| chosen_cookie(headers).and_then(|c| Self::parse(&c)))
+            .or_else(|| cookies::get(headers, COOKIE).and_then(|c| Self::parse(&c)))
     }
 
     /// The locale `code` names, if it is one of these pages'.
@@ -105,11 +96,12 @@ impl Locale {
     }
 
     /// The cookie that keeps this choice, as the switcher sets it.
-    pub fn cookie(self) -> String {
-        format!(
-            "{COOKIE}={}; Path=/; Max-Age=31536000; SameSite=Lax",
-            self.as_str()
-        )
+    pub fn cookie(self) -> Cookie<'static> {
+        Cookie::build((COOKIE, self.as_str()))
+            .path("/")
+            .max_age(Duration::days(365))
+            .same_site(SameSite::Lax)
+            .build()
     }
 
     pub fn as_str(self) -> &'static str {

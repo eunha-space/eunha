@@ -173,8 +173,8 @@ fn parse_ip(s: Option<&str>) -> AppResult<String> {
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .ok_or_else(|| AppError::Unprocessable("Validation failed: Ip can't be blank".into()))?;
-    crate::http::remote_ip::Cidr::parse(s)
-        .map(|c| format!("{}/{}", c.addr, c.prefix))
+    crate::http::remote_ip::parse_range(s)
+        .map(|range| range.to_string())
         .ok_or_else(|| AppError::Unprocessable("Validation failed: Ip is invalid".into()))
 }
 

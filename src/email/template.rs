@@ -8,7 +8,7 @@
 //! Mastodon: none
 
 use minijinja::{context, AutoEscape, Environment, UndefinedBehavior, Value};
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 macro_rules! templates {
     ($($name:literal),* $(,)?) => {
@@ -47,7 +47,7 @@ const TEMPLATES: &[(&str, &str)] = templates![
     "welcome",
 ];
 
-static ENV: Lazy<Environment<'static>> = Lazy::new(|| {
+static ENV: LazyLock<Environment<'static>> = LazyLock::new(|| {
     let mut env = Environment::new();
     // A name a mail is not given is a mistake, and not to be left blank.
     env.set_undefined_behavior(UndefinedBehavior::Strict);

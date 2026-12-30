@@ -10,7 +10,7 @@ use anyhow::bail;
 
 use super::console::Console;
 use crate::db::models::ip_severity;
-use crate::http::remote_ip::Cidr;
+use crate::http::remote_ip::parse_range;
 use crate::state::AppState;
 
 /// `tootctl ip_blocks`.
@@ -105,13 +105,11 @@ fn cidr(address: &str) -> Option<String> {
     if address.contains('/') {
         let (_, prefix) = address.split_once('/')?;
         let prefix: u8 = prefix.parse().ok()?;
-        let parsed = Cidr::parse(address)?;
-        let max = if parsed.addr.is_ipv4() { 32 } else { 128 };
-        if prefix > max {
+        if prefix > parse_range(address)?.max_prefix_len() {
             return None;
         }
     }
-    Cidr::parse(address).map(|c| format!("{}/{}", c.addr, c.prefix))
+    parse_range(address).map(|range| range.to_string())
 }
 
 impl IpBlocksCommand {

@@ -139,6 +139,9 @@ thiserror = "2"
 argon2 = "0.5"
 bcrypt = "0.15"
 rand = "0.10"
+# Ruby's `Random`, which picks a member's donation campaign
+# (src/api/mastodon/donation_campaigns.rs)
+rand_mt = { version = "6", default-features = false }
 base64 = "0.22"
 serde_urlencoded = "0.7"
 hex = "0.4"
@@ -172,6 +175,9 @@ ojak-axum = "0.2.0"
 # Raising the process's open-file limit (src/open_files.rs)
 libc = "0.2"
 
+# Browser cookies (src/http/cookies.rs)
+cookie = "0.18"
+
 # Config / environment
 config = "0.15"
 dotenvy = "0.15"
@@ -192,7 +198,6 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 bytes = "1"
 futures = "0.3"
-itertools = "0.14"
 indexmap = "2"
 regex = "1"
 # Which language a post is in (`src/i18n/language_detection.rs`).
@@ -202,7 +207,6 @@ unicode-normalization = "0.1"
 fancy-regex = "0.16"
 idna = "1"
 unicode-segmentation = "1"
-once_cell = "1"
 clap = { version = "4", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 blurhash = "0.2"
@@ -226,6 +230,8 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 # Push notifications (VAPID + Web Push)
 p256 = { version = "0.13", features = ["ecdsa", "pkcs8", "pem"] }
 web-push = "0.10"
+# Security keys' attestation objects and COSE keys (src/webauthn.rs)
+ciborium = "0.2"
 # Security key attestation certificates signed on P-384 (src/webauthn/x509.rs)
 p384 = { version = "0.13", default-features = false, features = ["ecdsa"] }
 

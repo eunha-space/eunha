@@ -73,7 +73,7 @@ pub struct Caches {
     on: AtomicBool,
     settings: Cached<Arc<SettingRows>>,
     stats: Cached<(i64, i64, i64)>,
-    ip_blocks: Cached<Arc<Vec<crate::http::remote_ip::Cidr>>>,
+    ip_blocks: Cached<Arc<Vec<ipnet::IpNet>>>,
 }
 
 impl Default for Caches {
@@ -127,11 +127,11 @@ impl Caches {
         }
     }
 
-    pub fn ip_blocks(&self) -> Option<Arc<Vec<crate::http::remote_ip::Cidr>>> {
+    pub fn ip_blocks(&self) -> Option<Arc<Vec<ipnet::IpNet>>> {
         self.on().then(|| self.ip_blocks.get()).flatten()
     }
 
-    pub fn put_ip_blocks(&self, ranges: Arc<Vec<crate::http::remote_ip::Cidr>>) {
+    pub fn put_ip_blocks(&self, ranges: Arc<Vec<ipnet::IpNet>>) {
         if self.on() {
             self.ip_blocks.put(ranges);
         }

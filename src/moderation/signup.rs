@@ -120,7 +120,7 @@ fn canonical_domain(domain: &str) -> String {
     if host.is_empty() {
         return host;
     }
-    let decoded = percent_decode(&host);
+    let decoded = urlencoding::decode_binary(host.as_bytes()).into_owned();
     let mut result = match String::from_utf8(decoded) {
         Ok(unencoded) => idna_to_ascii(&unencoded.to_lowercase())
             .map(|ascii| ascii.replace('%', "%25"))
@@ -168,36 +168,15 @@ fn idna_to_ascii(host: &str) -> Option<String> {
         .map(|labels| labels.join("."))
 }
 
-fn percent_decode(value: &str) -> Vec<u8> {
-    let bytes = value.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%'
-            && i + 2 < bytes.len()
-            && bytes[i + 1].is_ascii_hexdigit()
-            && bytes[i + 2].is_ascii_hexdigit()
-        {
-            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("00");
-            out.push(u8::from_str_radix(hex, 16).unwrap_or(0));
-            i += 3;
-        } else {
-            out.push(bytes[i]);
-            i += 1;
-        }
-    }
-    out
-}
-
 /// `Addressable::URI.normalize_component` with the `REG_NAME` class, or
 /// `HOST` for an IP literal: decoded once, then every byte outside the
 /// unreserved and sub-delims characters (and `[`, `:`, `]` for an IP
 /// literal) written as an uppercase percent triplet.
 fn normalize_host_component(value: &str, ip_literal: bool) -> String {
     use std::fmt::Write;
-    let decoded = percent_decode(value);
+    let decoded = urlencoding::decode_binary(value.as_bytes());
     let mut out = String::with_capacity(decoded.len());
-    for byte in decoded {
+    for &byte in decoded.iter() {
         let kept = byte.is_ascii_alphanumeric()
             || b"-._~!$&'()*+,;=".contains(&byte)
             || (ip_literal && b"[:]".contains(&byte));
@@ -499,6 +478,13 @@ pub async fn requires_approval(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_domain_is_percent_decoded_once() {
+        assert_eq!(canonical_domain("ex%61mple.com"), "example.com");
+        // What is not a triplet stays, and is written as one.
+        assert_eq!(normalize_host_component("a%%41%4", false), "a%25A%254");
+    }
 
     #[test]
     fn canonical_email() {

@@ -674,11 +674,11 @@ fn cose_key(key: &p256::ecdsa::SigningKey) -> Vec<u8> {
     use eunha::webauthn::cbor::Value as C;
     let point = key.verifying_key().to_encoded_point(false);
     eunha::webauthn::cbor::encode(&C::Map(vec![
-        (C::Int(1), C::Int(2)),
-        (C::Int(3), C::Int(-7)),
-        (C::Int(-1), C::Int(1)),
-        (C::Int(-2), C::Bytes(point.x().unwrap().to_vec())),
-        (C::Int(-3), C::Bytes(point.y().unwrap().to_vec())),
+        (C::from(1), C::from(2)),
+        (C::from(3), C::from(-7)),
+        (C::from(-1), C::from(1)),
+        (C::from(-2), C::Bytes(point.x().unwrap().to_vec())),
+        (C::from(-3), C::Bytes(point.y().unwrap().to_vec())),
     ]))
 }
 

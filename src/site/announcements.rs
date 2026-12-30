@@ -17,7 +17,7 @@ use crate::state::AppState;
 /// `Status.from_text`: the posts the announcement's text links to, local ones
 /// by their URL and remote ones by their URI or URL.
 async fn statuses_from_text(state: &AppState, text: &str) -> anyhow::Result<Vec<i64>> {
-    static URL: once_cell::sync::Lazy<regex::Regex> = once_cell::sync::Lazy::new(|| {
+    static URL: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(r#"https?://[^\s<>"']+"#).expect("valid regex")
     });
     let local = format!("https://{}/", state.instance.web_domain());

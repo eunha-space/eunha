@@ -30,7 +30,7 @@ use chrono::{DateTime, Utc};
 use serde_json::Value as Json;
 use sha2::{Digest as _, Sha256};
 
-use super::cbor::Value;
+use super::cbor::{Value, ValueExt as _};
 use super::crypto::{Curve, EcdsaEncoding, Hash, PublicKey};
 use super::der::{self, Tlv};
 use super::x509::{self, oids, Certificate};
@@ -240,7 +240,7 @@ fn certificates(statement: &Value) -> Result<Option<Vec<Certificate>>> {
     let ders = items
         .iter()
         .map(|item| {
-            item.as_bytes().map(<[u8]>::to_vec).ok_or(Error::Invalid(
+            item.as_bytes().cloned().ok_or(Error::Invalid(
                 "x5c holds something other than a certificate",
             ))
         })
@@ -249,13 +249,18 @@ fn certificates(statement: &Value) -> Result<Option<Vec<Certificate>>> {
 }
 
 fn signature(statement: &Value) -> Option<&[u8]> {
-    statement.get_text("sig").and_then(Value::as_bytes)
+    statement
+        .get_text("sig")
+        .and_then(Value::as_bytes)
+        .map(Vec::as_slice)
 }
 
 /// `COSE::Algorithm.find(statement["alg"])`, which takes an id or a name.
 fn find_algorithm(value: Option<&Value>) -> Option<&'static str> {
     match value? {
-        Value::Int(id) => COSE_ALGORITHMS.iter().find(|(i, _)| i == id),
+        Value::Integer(id) => COSE_ALGORITHMS
+            .iter()
+            .find(|(i, _)| ciborium::value::Integer::from(*i) == *id),
         Value::Text(name) => COSE_ALGORITHMS.iter().find(|(_, n)| n == name),
         _ => None,
     }
@@ -322,7 +327,7 @@ fn packed(statement: &Value, attested: &Attested<'_>, trust: &Trust) -> Result<(
         "packed attestation has no algorithm or signature",
     )?;
     let certificates = certificates(statement)?;
-    if certificates.is_none() && alg != Some(&Value::Int(attested.credential_key.alg)) {
+    if certificates.is_none() && alg != Some(&Value::from(attested.credential_key.alg)) {
         return invalid("attestation algorithm does not match the key");
     }
     if let Some(leaf) = certificates.as_ref().and_then(|c| c.first()) {
@@ -1147,7 +1152,7 @@ mod tests {
         let tampered = v.with_statement(|s| flip_last_byte(s, "sig"));
         assert!(v.register_object(&tampered, &Trust::mastodon()).is_err());
         // The algorithm must be the new key's.
-        let other_alg = v.with_statement(|s| set(s, "alg", Value::Int(-257)));
+        let other_alg = v.with_statement(|s| set(s, "alg", Value::from(-257)));
         assert!(v.register_object(&other_alg, &Trust::mastodon()).is_err());
         let no_alg = v.with_statement(|s| s.retain(|(k, _)| *k != Value::Text("alg".into())));
         assert!(v.register_object(&no_alg, &Trust::mastodon()).is_err());
@@ -1222,7 +1227,7 @@ mod tests {
         assert!(v.register(&Trust::mastodon()).is_err());
         let tampered = v.with_statement(|s| flip_last_byte(s, "sig"));
         assert!(v.register_object(&tampered, &roots_at(when, root)).is_err());
-        let rsa = v.with_statement(|s| set(s, "alg", Value::Int(-257)));
+        let rsa = v.with_statement(|s| set(s, "alg", Value::from(-257)));
         assert!(v.register_object(&rsa, &roots_at(when, root)).is_err());
         assert!(v
             .register(&roots_at(at(2100, 1, 1, 0, 0, 0), root))
@@ -1272,7 +1277,7 @@ mod tests {
         assert!(v.register_object(&pub_area, &mastodon_at(when)).is_err());
         let signature = v.with_statement(|s| flip_last_byte(s, "sig"));
         assert!(v.register_object(&signature, &mastodon_at(when)).is_err());
-        let algorithm = v.with_statement(|s| set(s, "alg", Value::Int(-257)));
+        let algorithm = v.with_statement(|s| set(s, "alg", Value::from(-257)));
         assert!(v.register_object(&algorithm, &mastodon_at(when)).is_err());
         // Only the TPM vendors' roots are trusted.
         let yubico = include_bytes!("testdata/yubico_u2f_root.der");

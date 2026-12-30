@@ -22,8 +22,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::{DateTime, Utc};
-use once_cell::sync::Lazy;
 use regex::Regex;
+use std::sync::LazyLock;
 
 use crate::{
     error::{AppError, AppResult},
@@ -196,12 +196,13 @@ async fn family_headers(
 /// The routes `override_rate_limit_headers` names, and whether what they
 /// create is counted.
 fn family_route(method: &Method, path: &str) -> Option<(Family, bool)> {
-    static STATUS: Lazy<Regex> = Lazy::new(|| Regex::new(r"\A/api/v1/statuses/[^/]+\z").unwrap());
-    static REBLOG: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"\A/api/v1/statuses/[^/]+/reblog\z").unwrap());
-    static FOLLOW: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"\A/api/v1/(accounts|tags)/[^/]+/follow\z").unwrap());
-    static TRANSLATE: Lazy<Regex> = Lazy::new(|| {
+    static STATUS: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\A/api/v1/statuses/[^/]+\z").unwrap());
+    static REBLOG: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\A/api/v1/statuses/[^/]+/reblog\z").unwrap());
+    static FOLLOW: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\A/api/v1/(accounts|tags)/[^/]+/follow\z").unwrap());
+    static TRANSLATE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"\A/api/(v1/statuses|eunha/v1/accounts)/[^/]+/translate\z").unwrap()
     });
     match *method {
@@ -350,8 +351,8 @@ static THROTTLES: [Throttle; 22] = [
         limit: 30,
         period: 1800,
         discriminator: |r| {
-            static MEDIA: Lazy<Regex> =
-                Lazy::new(|| Regex::new(r"(?i)\A/api/v\d+/media\z").unwrap());
+            static MEDIA: LazyLock<Regex> =
+                LazyLock::new(|| Regex::new(r"(?i)\A/api/v\d+/media\z").unwrap());
             id(r.user_id).filter(|_| r.post() && MEDIA.is_match(&r.path))
         },
     },
@@ -387,10 +388,10 @@ static THROTTLES: [Throttle; 22] = [
         limit: 30,
         period: 1800,
         discriminator: |r| {
-            static UNREBLOG: Lazy<Regex> =
-                Lazy::new(|| Regex::new(r"\A/api/v1/statuses/\d+/unreblog\z").unwrap());
-            static STATUS: Lazy<Regex> =
-                Lazy::new(|| Regex::new(r"\A/api/v1/statuses/\d+\z").unwrap());
+            static UNREBLOG: LazyLock<Regex> =
+                LazyLock::new(|| Regex::new(r"\A/api/v1/statuses/\d+/unreblog\z").unwrap());
+            static STATUS: LazyLock<Regex> =
+                LazyLock::new(|| Regex::new(r"\A/api/v1/statuses/\d+\z").unwrap());
             id(r.user_id).filter(|_| {
                 (r.post() && UNREBLOG.is_match(&r.path))
                     || (r.method == Method::DELETE && STATUS.is_match(&r.path))

@@ -18,63 +18,41 @@ use axum::{
     response::{IntoResponse, Response},
 };
 
+use ipnet::IpNet;
+
 use crate::state::AppState;
 
 /// The client address of a request, when one could be told.
 #[derive(Debug, Clone, Copy)]
 pub struct ClientIp(pub Option<IpAddr>);
 
-/// An address range: an address and how many leading bits of it count.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Cidr {
-    pub addr: IpAddr,
-    pub prefix: u8,
+/// An address range in CIDR notation, or an address alone, as a range of one.
+/// A prefix longer than the address is the whole address.
+pub fn parse_range(s: &str) -> Option<IpNet> {
+    let (addr, prefix) = match s.trim().split_once('/') {
+        Some((addr, prefix)) => (addr.parse::<IpAddr>().ok()?, prefix.parse::<u8>().ok()?),
+        None => (s.trim().parse::<IpAddr>().ok()?, u8::MAX),
+    };
+    let max = if addr.is_ipv4() { 32 } else { 128 };
+    IpNet::new(addr, prefix.min(max)).ok()
 }
 
-impl Cidr {
-    pub fn parse(s: &str) -> Option<Self> {
-        let (addr, prefix) = match s.trim().split_once('/') {
-            Some((a, p)) => (a.parse::<IpAddr>().ok()?, Some(p.parse::<u8>().ok()?)),
-            None => (s.trim().parse::<IpAddr>().ok()?, None),
-        };
-        let max = if addr.is_ipv4() { 32 } else { 128 };
-        Some(Self {
-            addr,
-            prefix: prefix.unwrap_or(max).min(max),
-        })
-    }
-
-    pub fn contains(&self, ip: IpAddr) -> bool {
-        let ip = match (self.addr, ip) {
-            (IpAddr::V4(_), IpAddr::V6(v6)) => match v6.to_ipv4_mapped() {
-                Some(v4) => IpAddr::V4(v4),
-                None => return false,
-            },
-            _ => ip,
-        };
-        match (self.addr, ip) {
-            (IpAddr::V4(net), IpAddr::V4(ip)) => {
-                let mask = u32::MAX
-                    .checked_shl(32 - u32::from(self.prefix))
-                    .unwrap_or(0);
-                u32::from(net) & mask == u32::from(ip) & mask
-            }
-            (IpAddr::V6(net), IpAddr::V6(ip)) => {
-                let mask = u128::MAX
-                    .checked_shl(128 - u32::from(self.prefix))
-                    .unwrap_or(0);
-                u128::from(net) & mask == u128::from(ip) & mask
-            }
-            _ => false,
+/// Whether `ip` is in `range`, an IPv4 address written as IPv6 being the IPv4
+/// one.
+pub fn in_range(range: &IpNet, ip: IpAddr) -> bool {
+    match (range, ip) {
+        (IpNet::V4(range), IpAddr::V6(ip)) => {
+            ip.to_ipv4_mapped().is_some_and(|ip| range.contains(&ip))
         }
+        _ => range.contains(&ip),
     }
 }
 
 /// `ActionDispatch::RemoteIp::TRUSTED_PROXIES`, and `TRUSTED_PROXY_IP`.
-fn trusted_proxies() -> &'static [Cidr] {
-    static TRUSTED: OnceLock<Vec<Cidr>> = OnceLock::new();
+fn trusted_proxies() -> &'static [IpNet] {
+    static TRUSTED: OnceLock<Vec<IpNet>> = OnceLock::new();
     TRUSTED.get_or_init(|| {
-        let mut trusted: Vec<Cidr> = [
+        let mut trusted: Vec<IpNet> = [
             "127.0.0.0/8",
             "::1/128",
             "fc00::/7",
@@ -85,17 +63,17 @@ fn trusted_proxies() -> &'static [Cidr] {
             "fe80::/10",
         ]
         .iter()
-        .filter_map(|c| Cidr::parse(c))
+        .filter_map(|c| parse_range(c))
         .collect();
         if let Ok(extra) = std::env::var("TRUSTED_PROXY_IP") {
-            trusted.extend(extra.split(',').filter_map(Cidr::parse));
+            trusted.extend(extra.split(',').filter_map(parse_range));
         }
         trusted
     })
 }
 
 fn trusted(ip: IpAddr) -> bool {
-    trusted_proxies().iter().any(|c| c.contains(ip))
+    trusted_proxies().iter().any(|range| in_range(range, ip))
 }
 
 /// `ActionDispatch::RemoteIp::GetIp#calculate_ip`: of the peer and the
@@ -192,14 +170,14 @@ async fn no_access(state: &AppState, ip: IpAddr) -> bool {
             .unwrap_or_default();
             let ranges = std::sync::Arc::new(
                 rows.into_iter()
-                    .filter_map(|r| Cidr::parse(&format!("{}/{}", r.addr, r.prefix)))
+                    .filter_map(|r| parse_range(&format!("{}/{}", r.addr, r.prefix)))
                     .collect::<Vec<_>>(),
             );
             state.caches.put_ip_blocks(ranges.clone());
             ranges
         }
     };
-    ranges.iter().any(|c| c.contains(ip))
+    ranges.iter().any(|range| in_range(range, ip))
 }
 
 /// Rack::Attack's `deny from blocklist`: an address under a `no_access` block
@@ -229,14 +207,20 @@ mod tests {
     }
 
     #[test]
-    fn cidr_contains() {
-        let net = Cidr::parse("192.0.2.0/24").unwrap();
-        assert!(net.contains(ip("192.0.2.9")));
-        assert!(!net.contains(ip("192.0.3.9")));
-        assert!(net.contains(ip("::ffff:192.0.2.9")));
-        let host = Cidr::parse("2001:db8::1").unwrap();
-        assert!(host.contains(ip("2001:db8::1")));
-        assert!(!host.contains(ip("2001:db8::2")));
+    fn ranges_contain() {
+        let net = parse_range("192.0.2.0/24").unwrap();
+        assert!(in_range(&net, ip("192.0.2.9")));
+        assert!(!in_range(&net, ip("192.0.3.9")));
+        assert!(in_range(&net, ip("::ffff:192.0.2.9")));
+        let host = parse_range("2001:db8::1").unwrap();
+        assert!(in_range(&host, ip("2001:db8::1")));
+        assert!(!in_range(&host, ip("2001:db8::2")));
+        assert!(!in_range(&host, ip("192.0.2.9")));
+        assert_eq!(
+            parse_range("192.0.2.1/99").unwrap().to_string(),
+            "192.0.2.1/32"
+        );
+        assert_eq!(parse_range("192.0.2.1/x"), None);
     }
 
     #[test]

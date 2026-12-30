@@ -198,13 +198,11 @@ pub struct Rendered {
 
 /// The content types an upload may be, the formats this build decodes.
 fn content_type_of(format: ImageFormat) -> Option<&'static str> {
-    match format {
-        ImageFormat::Jpeg => Some("image/jpeg"),
-        ImageFormat::Png => Some("image/png"),
-        ImageFormat::Gif => Some("image/gif"),
-        ImageFormat::WebP => Some("image/webp"),
-        _ => None,
-    }
+    matches!(
+        format,
+        ImageFormat::Jpeg | ImageFormat::Png | ImageFormat::Gif | ImageFormat::WebP
+    )
+    .then(|| format.to_mime_type())
 }
 
 /// Whether `data` is an ISO base media file whose brand is HEIF's or AVIF's,

@@ -23,6 +23,7 @@ mod der;
 mod x509;
 
 use base64::Engine as _;
+use cbor::ValueExt as _;
 use rand::Rng as _;
 use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
@@ -371,7 +372,7 @@ impl CoseKey {
         let bytes_at = |key: i64| {
             int(key)
                 .and_then(cbor::Value::as_bytes)
-                .map(<[u8]>::to_vec)
+                .cloned()
                 .ok_or(Error::Invalid("key is missing a parameter"))
         };
         match (kty, alg) {
@@ -422,214 +423,58 @@ impl CoseKey {
     }
 }
 
-/// Just enough CBOR (RFC 8949) for attestation objects and COSE keys.
+/// CBOR (RFC 8949), as attestation objects and COSE keys use it.
 pub mod cbor {
     use super::{invalid, Result};
+    pub use ciborium::Value;
 
-    #[derive(Debug, Clone, PartialEq)]
-    pub enum Value {
-        Int(i64),
-        Bytes(Vec<u8>),
-        Text(String),
-        Array(Vec<Value>),
-        Map(Vec<(Value, Value)>),
-        Bool(bool),
-        Null,
-        Tagged(u64, Box<Value>),
+    /// How deep a value an authenticator sent may nest.
+    const DEPTH_LIMIT: usize = 16;
+
+    /// What reading a map's members needs beyond ciborium's own methods.
+    pub trait ValueExt {
+        /// The first value under the text `key`, when this is a map.
+        fn get_text(&self, key: &str) -> Option<&Value>;
+        /// The first value under the integer `key`, when this is a map.
+        fn get_int(&self, key: i64) -> Option<&Value>;
+        fn as_int(&self) -> Option<i64>;
     }
 
-    impl Value {
-        pub fn as_int(&self) -> Option<i64> {
-            match self {
-                Self::Int(i) => Some(*i),
-                _ => None,
-            }
+    impl ValueExt for Value {
+        fn get_text(&self, key: &str) -> Option<&Value> {
+            let (_, value) = self
+                .as_map()?
+                .iter()
+                .find(|(k, _)| k.as_text() == Some(key))?;
+            Some(value)
         }
 
-        pub fn as_bytes(&self) -> Option<&[u8]> {
-            match self {
-                Self::Bytes(b) => Some(b),
-                _ => None,
-            }
+        fn get_int(&self, key: i64) -> Option<&Value> {
+            let (_, value) = self
+                .as_map()?
+                .iter()
+                .find(|(k, _)| k.as_int() == Some(key))?;
+            Some(value)
         }
 
-        pub fn as_text(&self) -> Option<&str> {
-            match self {
-                Self::Text(t) => Some(t),
-                _ => None,
-            }
-        }
-
-        fn get(&self, key: &Value) -> Option<&Value> {
-            match self {
-                Self::Map(entries) => entries.iter().find(|(k, _)| k == key).map(|(_, v)| v),
-                _ => None,
-            }
-        }
-
-        pub fn get_text(&self, key: &str) -> Option<&Value> {
-            self.get(&Value::Text(key.to_owned()))
-        }
-
-        pub fn get_int(&self, key: i64) -> Option<&Value> {
-            self.get(&Value::Int(key))
+        fn as_int(&self) -> Option<i64> {
+            self.as_integer()?.try_into().ok()
         }
     }
 
     /// The first value in `bytes`, and how many bytes it took.
     pub fn parse(bytes: &[u8]) -> Result<(Value, usize)> {
-        let mut pos = 0;
-        let value = item(bytes, &mut pos, 0)?;
-        Ok((value, pos))
+        let mut rest = bytes;
+        ciborium::de::from_reader_with_recursion_limit(&mut rest, DEPTH_LIMIT)
+            .map(|value| (value, bytes.len() - rest.len()))
+            .or_else(|_| invalid("malformed CBOR"))
     }
 
-    fn take<'a>(bytes: &'a [u8], pos: &mut usize, n: usize) -> Result<&'a [u8]> {
-        let end = pos.checked_add(n).filter(|end| *end <= bytes.len());
-        match end {
-            Some(end) => {
-                let slice = &bytes[*pos..end];
-                *pos = end;
-                Ok(slice)
-            }
-            None => invalid("CBOR ends early"),
-        }
-    }
-
-    fn argument(bytes: &[u8], pos: &mut usize, info: u8) -> Result<u64> {
-        Ok(match info {
-            0..=23 => u64::from(info),
-            24 => u64::from(take(bytes, pos, 1)?[0]),
-            25 => u64::from(u16::from_be_bytes(take(bytes, pos, 2)?.try_into().unwrap())),
-            26 => u64::from(u32::from_be_bytes(take(bytes, pos, 4)?.try_into().unwrap())),
-            27 => u64::from_be_bytes(take(bytes, pos, 8)?.try_into().unwrap()),
-            _ => return invalid("unsupported CBOR length"),
-        })
-    }
-
-    fn item(bytes: &[u8], pos: &mut usize, depth: usize) -> Result<Value> {
-        if depth > 16 {
-            return invalid("CBOR nests too deeply");
-        }
-        let initial = take(bytes, pos, 1)?[0];
-        let (major, info) = (initial >> 5, initial & 0x1f);
-        let length = |pos: &mut usize| -> Result<usize> {
-            let n = argument(bytes, pos, info)?;
-            usize::try_from(n)
-                .ok()
-                .filter(|n| *n <= bytes.len())
-                .map_or_else(|| invalid("CBOR length is too large"), Ok)
-        };
-        Ok(match major {
-            0 => Value::Int(
-                i64::try_from(argument(bytes, pos, info)?)
-                    .or_else(|_| invalid("CBOR integer is too large"))?,
-            ),
-            1 => Value::Int(
-                -1 - i64::try_from(argument(bytes, pos, info)?)
-                    .or_else(|_| invalid("CBOR integer is too large"))?,
-            ),
-            2 => {
-                let n = length(pos)?;
-                Value::Bytes(take(bytes, pos, n)?.to_vec())
-            }
-            3 => {
-                let n = length(pos)?;
-                Value::Text(
-                    String::from_utf8(take(bytes, pos, n)?.to_vec())
-                        .or_else(|_| invalid("CBOR text is not UTF-8"))?,
-                )
-            }
-            4 => {
-                let n = length(pos)?;
-                let mut items = Vec::with_capacity(n.min(64));
-                for _ in 0..n {
-                    items.push(item(bytes, pos, depth + 1)?);
-                }
-                Value::Array(items)
-            }
-            5 => {
-                let n = length(pos)?;
-                let mut entries = Vec::with_capacity(n.min(64));
-                for _ in 0..n {
-                    let key = item(bytes, pos, depth + 1)?;
-                    let value = item(bytes, pos, depth + 1)?;
-                    entries.push((key, value));
-                }
-                Value::Map(entries)
-            }
-            6 => {
-                let tag = argument(bytes, pos, info)?;
-                Value::Tagged(tag, Box::new(item(bytes, pos, depth + 1)?))
-            }
-            7 => match info {
-                20 => Value::Bool(false),
-                21 => Value::Bool(true),
-                22 | 23 => Value::Null,
-                _ => return invalid("unsupported CBOR simple value"),
-            },
-            _ => unreachable!("three bits"),
-        })
-    }
-
-    /// Encode, for tests and for building keys: definite lengths only.
+    /// Encode, for tests and for building keys.
     pub fn encode(value: &Value) -> Vec<u8> {
         let mut out = Vec::new();
-        write(value, &mut out);
+        ciborium::into_writer(value, &mut out).expect("writing to memory does not fail");
         out
-    }
-
-    fn head(major: u8, n: u64, out: &mut Vec<u8>) {
-        let major = major << 5;
-        if n < 24 {
-            out.push(major | n as u8);
-        } else if n <= u64::from(u8::MAX) {
-            out.push(major | 24);
-            out.push(n as u8);
-        } else if n <= u64::from(u16::MAX) {
-            out.push(major | 25);
-            out.extend_from_slice(&(n as u16).to_be_bytes());
-        } else if n <= u64::from(u32::MAX) {
-            out.push(major | 26);
-            out.extend_from_slice(&(n as u32).to_be_bytes());
-        } else {
-            out.push(major | 27);
-            out.extend_from_slice(&n.to_be_bytes());
-        }
-    }
-
-    fn write(value: &Value, out: &mut Vec<u8>) {
-        match value {
-            Value::Int(i) if *i >= 0 => head(0, *i as u64, out),
-            Value::Int(i) => head(1, (-1 - *i) as u64, out),
-            Value::Bytes(b) => {
-                head(2, b.len() as u64, out);
-                out.extend_from_slice(b);
-            }
-            Value::Text(t) => {
-                head(3, t.len() as u64, out);
-                out.extend_from_slice(t.as_bytes());
-            }
-            Value::Array(items) => {
-                head(4, items.len() as u64, out);
-                for item in items {
-                    write(item, out);
-                }
-            }
-            Value::Map(entries) => {
-                head(5, entries.len() as u64, out);
-                for (k, v) in entries {
-                    write(k, out);
-                    write(v, out);
-                }
-            }
-            Value::Tagged(tag, inner) => {
-                head(6, *tag, out);
-                write(inner, out);
-            }
-            Value::Bool(false) => out.push(0xf4),
-            Value::Bool(true) => out.push(0xf5),
-            Value::Null => out.push(0xf6),
-        }
     }
 }
 
@@ -645,15 +490,15 @@ mod tests {
     fn cose_key(key: &SigningKey) -> Vec<u8> {
         let point = key.verifying_key().to_encoded_point(false);
         cbor::encode(&cbor::Value::Map(vec![
-            (cbor::Value::Int(1), cbor::Value::Int(2)),
-            (cbor::Value::Int(3), cbor::Value::Int(ES256)),
-            (cbor::Value::Int(-1), cbor::Value::Int(1)),
+            (cbor::Value::from(1), cbor::Value::from(2)),
+            (cbor::Value::from(3), cbor::Value::from(ES256)),
+            (cbor::Value::from(-1), cbor::Value::from(1)),
             (
-                cbor::Value::Int(-2),
+                cbor::Value::from(-2),
                 cbor::Value::Bytes(point.x().unwrap().to_vec()),
             ),
             (
-                cbor::Value::Int(-3),
+                cbor::Value::from(-3),
                 cbor::Value::Bytes(point.y().unwrap().to_vec()),
             ),
         ]))
@@ -756,7 +601,7 @@ mod tests {
     #[test]
     fn cbor_round_trips() {
         let value = cbor::Value::Map(vec![
-            (cbor::Value::Int(-257), cbor::Value::Bytes(vec![1; 300])),
+            (cbor::Value::from(-257), cbor::Value::Bytes(vec![1; 300])),
             (
                 cbor::Value::Text("k".into()),
                 cbor::Value::Array(vec![cbor::Value::Bool(true)]),
@@ -765,5 +610,17 @@ mod tests {
         let bytes = cbor::encode(&value);
         assert_eq!(cbor::parse(&bytes).unwrap(), (value, bytes.len()));
         assert!(cbor::parse(&bytes[..bytes.len() - 1]).is_err());
+        // What follows the first value is neither read nor counted.
+        let followed = [&bytes[..], &[0xff, 0x00]].concat();
+        assert_eq!(cbor::parse(&followed).unwrap().1, bytes.len());
+    }
+
+    #[test]
+    fn hostile_cbor_is_refused() {
+        // Arrays nested without end, and a length far past the input.
+        assert!(cbor::parse(&[0x81; 10_000]).is_err());
+        assert!(cbor::parse(&[0x5b, 0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]).is_err());
+        assert!(cbor::parse(&[0x9b, 0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]).is_err());
+        assert!(cbor::parse(&[]).is_err());
     }
 }

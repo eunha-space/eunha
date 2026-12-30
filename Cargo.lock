@@ -1110,6 +1110,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "ciborium"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42e69ffd6f0917f5c029256a24d0161db17cea3997d185db0d35926308770f0e"
+dependencies = [
+ "ciborium-io",
+ "ciborium-ll",
+ "serde",
+]
+
+[[package]]
+name = "ciborium-io"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05afea1e0a06c9be33d539b876f1ce3692f4afea2cb41f740e7743225ed1c757"
+
+[[package]]
+name = "ciborium-ll"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "57663b653d948a338bfb3eeba9bb2fd5fcfaecb9e199e87e1eda4d9e8b240fd9"
+dependencies = [
+ "ciborium-io",
+ "half",
+]
+
+[[package]]
 name = "cipher"
 version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2190,8 +2217,10 @@ dependencies = [
  "chardetng",
  "chrono",
  "chrono-tz",
+ "ciborium",
  "clap",
  "config",
+ "cookie",
  "csv",
  "data-encoding",
  "dotenvy",
@@ -2210,7 +2239,6 @@ dependencies = [
  "img-parts",
  "indexmap 2.14.0",
  "ipnet",
- "itertools",
  "lettre",
  "libc",
  "md-5 0.10.6",
@@ -2226,7 +2254,6 @@ dependencies = [
  "ojak-postgres",
  "ojak-redis",
  "ojak-vocab",
- "once_cell",
  "openidconnect",
  "p256 0.13.2",
  "p384 0.13.1",
@@ -2236,6 +2263,7 @@ dependencies = [
  "pulldown-cmark",
  "qrcode",
  "rand 0.10.3",
+ "rand_mt",
  "redis",
  "regex",
  "reqwest",
@@ -2766,6 +2794,17 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+]
+
+[[package]]
+name = "half"
+version = "2.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ea2d84b969582b4b1864a92dc5d27cd2b77b622a8d79306834f1be5ba20d84b"
+dependencies = [
+ "cfg-if",
+ "crunchy",
+ "zerocopy",
 ]
 
 [[package]]
@@ -5408,6 +5447,12 @@ name = "rand_core"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
+
+[[package]]
+name = "rand_mt"
+version = "6.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab79b42e3c44cf58883b476bbcfa5750130c28cb0c6a9bcbc76ad820aed05873"
 
 [[package]]
 name = "rand_xoshiro"

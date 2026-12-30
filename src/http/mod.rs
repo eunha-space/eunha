@@ -3,6 +3,7 @@
 //!
 //! Mastodon: none
 
+pub mod cookies;
 pub mod extractors;
 pub mod middleware;
 pub mod rate_limit;

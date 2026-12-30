@@ -130,10 +130,9 @@ pub struct Processed {
 #[must_use]
 pub fn content_type_of(data: &[u8], declared: &str) -> String {
     match image::guess_format(data) {
-        Ok(ImageFormat::Png) => "image/png".into(),
-        Ok(ImageFormat::Gif) => "image/gif".into(),
-        Ok(ImageFormat::WebP) => "image/webp".into(),
-        Ok(ImageFormat::Jpeg) => "image/jpeg".into(),
+        Ok(
+            format @ (ImageFormat::Png | ImageFormat::Gif | ImageFormat::WebP | ImageFormat::Jpeg),
+        ) => format.to_mime_type().into(),
         _ => declared.trim().to_owned(),
     }
 }

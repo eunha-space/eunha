@@ -143,10 +143,9 @@ pub fn process(bytes: &[u8], original_filename: &str) -> Option<Processed> {
     }
     let format = image::guess_format(bytes).ok()?;
     let content_type = match format {
-        ImageFormat::Jpeg => "image/jpeg",
-        ImageFormat::Png => "image/png",
-        ImageFormat::Gif => "image/gif",
-        ImageFormat::WebP => "image/webp",
+        ImageFormat::Jpeg | ImageFormat::Png | ImageFormat::Gif | ImageFormat::WebP => {
+            format.to_mime_type()
+        }
         _ => return None,
     };
     let (width, height) = image::ImageReader::with_format(std::io::Cursor::new(bytes), format)

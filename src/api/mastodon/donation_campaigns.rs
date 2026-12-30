@@ -12,6 +12,8 @@ use axum::{
 };
 use serde::Deserialize;
 
+use rand_mt::Mt;
+
 use crate::{
     error::{AppError, AppResult},
     http::middleware::AuthenticatedUser,
@@ -275,7 +277,7 @@ pub fn seed(account_id: i64) -> u32 {
     let mut mt = if magnitude >> 32 == 0 {
         Mt::new(magnitude as u32)
     } else {
-        Mt::by_array(&[magnitude as u32, (magnitude >> 32) as u32])
+        Mt::new_with_key([magnitude as u32, (magnitude >> 32) as u32])
     };
     loop {
         // `make_mask(99)` is 127; a draw past 99 is drawn again.
@@ -283,76 +285,6 @@ pub fn seed(account_id: i64) -> u32 {
         if value <= 99 {
             return value;
         }
-    }
-}
-
-/// MT19937, as Ruby's `random.c` has it.
-struct Mt {
-    state: [u32; 624],
-    index: usize,
-}
-
-impl Mt {
-    /// `init_genrand`.
-    fn new(seed: u32) -> Self {
-        let mut state = [0u32; 624];
-        state[0] = seed;
-        for i in 1..624 {
-            state[i] = 1_812_433_253u32
-                .wrapping_mul(state[i - 1] ^ (state[i - 1] >> 30))
-                .wrapping_add(i as u32);
-        }
-        Self { state, index: 624 }
-    }
-
-    /// `init_by_array`.
-    fn by_array(key: &[u32]) -> Self {
-        let mut mt = Self::new(19_650_218);
-        let s = &mut mt.state;
-        let (mut i, mut j) = (1usize, 0usize);
-        for _ in 0..624.max(key.len()) {
-            s[i] = (s[i] ^ (s[i - 1] ^ (s[i - 1] >> 30)).wrapping_mul(1_664_525))
-                .wrapping_add(key[j])
-                .wrapping_add(j as u32);
-            i += 1;
-            j += 1;
-            if i >= 624 {
-                s[0] = s[623];
-                i = 1;
-            }
-            if j >= key.len() {
-                j = 0;
-            }
-        }
-        for _ in 0..623 {
-            s[i] = (s[i] ^ (s[i - 1] ^ (s[i - 1] >> 30)).wrapping_mul(1_566_083_941))
-                .wrapping_sub(i as u32);
-            i += 1;
-            if i >= 624 {
-                s[0] = s[623];
-                i = 1;
-            }
-        }
-        s[0] = 0x8000_0000;
-        mt
-    }
-
-    /// `genrand_int32`.
-    fn next_u32(&mut self) -> u32 {
-        if self.index >= 624 {
-            for k in 0..624 {
-                let y = (self.state[k] & 0x8000_0000) | (self.state[(k + 1) % 624] & 0x7fff_ffff);
-                let mag = if y & 1 == 1 { 0x9908_b0df } else { 0 };
-                self.state[k] = self.state[(k + 397) % 624] ^ (y >> 1) ^ mag;
-            }
-            self.index = 0;
-        }
-        let mut y = self.state[self.index];
-        self.index += 1;
-        y ^= y >> 11;
-        y ^= (y << 7) & 0x9d2c_5680;
-        y ^= (y << 15) & 0xefc6_0000;
-        y ^ (y >> 18)
     }
 }
 

@@ -13,7 +13,7 @@
 //! Mastodon: none
 
 use minijinja::{Environment, State, Value};
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 use crate::i18n::locale::Locale;
 use crate::site::look::PageLook;
@@ -54,7 +54,7 @@ fn page_locale(state: &State) -> Locale {
         .unwrap_or(Locale::En)
 }
 
-static ENV: Lazy<Environment<'static>> = Lazy::new(|| {
+static ENV: LazyLock<Environment<'static>> = LazyLock::new(|| {
     let mut env = Environment::new();
     for (name, source) in TEMPLATES {
         env.add_template(name, source)

@@ -18,11 +18,11 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    crypto::generate_token,
     db::models::OauthApplication,
     entities::types::{AppCredentials, CredentialApplication},
     error::{AppError, AppResult},
-    http::extractors::Params,
-    http::middleware::ResolvedInstance,
+    http::{cookies, extractors::Params, middleware::ResolvedInstance},
     state::AppState,
 };
 
@@ -749,14 +749,6 @@ fn scope_is_subset(requested: &str, granted: &str) -> bool {
         .all(|s| granted_set.contains(s))
 }
 
-pub(crate) fn generate_token(len: usize) -> String {
-    use rand::Rng;
-    let mut rng = rand::rng();
-    (0..len)
-        .map(|_| format!("{:02x}", rng.next_u32() as u8))
-        .collect()
-}
-
 /// Doorkeeper's `URIChecker.matches?`: the same URI as one registered,
 /// whatever extra query the request adds, unless the registered URI has a
 /// query of its own, which must then be the request's exactly.
@@ -1124,7 +1116,7 @@ pub async fn authorize_form(
     // authorization asked. A session that began after the request was noted
     // answers it; the note goes with the answer.
     if reauthenticates {
-        let noted = crate::api::account::cookie(&headers, REQUIRE_REAUTH_COOKIE);
+        let noted = cookies::get(&headers, REQUIRE_REAUTH_COOKIE);
         let answered = noted.as_deref().is_some_and(|noted| {
             noted.split_once('|').is_some_and(|(key, session_then)| {
                 key == urlencoding::encode(&reauth_key) && Some(session_then) != session.as_deref()
@@ -1141,8 +1133,8 @@ pub async fn authorize_form(
         }
     }
     // `user_created_through_app?`, for the session that has just signed up.
-    let created_by_app = crate::api::account::cookie(&headers, CREATED_BY_APP_COOKIE)
-        .is_some_and(|id| id == app.id.to_string());
+    let created_by_app =
+        cookies::get(&headers, CREATED_BY_APP_COOKIE).is_some_and(|id| id == app.id.to_string());
     let created_through_app = prompt == Some("create")
         && created_by_app
         && sqlx::query_scalar!(
@@ -1191,24 +1183,12 @@ fn reauth_cookie(key: &str, session: Option<&str>) -> String {
     )
 }
 
-fn set_cookie(response: &mut Response, name: &str, value: &str) {
-    if let Ok(cookie) = axum::http::HeaderValue::from_str(&format!(
-        "{name}={value}; HttpOnly; Secure; SameSite=Lax; Path=/"
-    )) {
-        response
-            .headers_mut()
-            .append(axum::http::header::SET_COOKIE, cookie);
-    }
+fn set_cookie(response: &mut Response, name: &'static str, value: &str) {
+    cookies::append(response.headers_mut(), &cookies::new(name, value));
 }
 
-fn clear_cookie(response: &mut Response, name: &str) {
-    if let Ok(cookie) = axum::http::HeaderValue::from_str(&format!(
-        "{name}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"
-    )) {
-        response
-            .headers_mut()
-            .append(axum::http::header::SET_COOKIE, cookie);
-    }
+fn clear_cookie(response: &mut Response, name: &'static str) {
+    cookies::append(response.headers_mut(), &cookies::expired(name));
 }
 
 /// `oauth/authorizations/require_reauth`.

@@ -9,9 +9,9 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Context, Result};
-use once_cell::sync::Lazy;
 use regex::Regex;
 use sqlx::PgPool;
+use std::sync::LazyLock;
 
 use crate::mastodon::upstream::{Column, Constraint, Index, Schema, Sequence, Table, View};
 
@@ -588,8 +588,8 @@ pub fn diff(live: &Schema, upstream: &Schema) -> Vec<Finding> {
     findings
 }
 
-static SCHEMA_MIGRATION_VERSION: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"'(\d{14})'").expect("valid regex"));
+static SCHEMA_MIGRATION_VERSION: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"'(\d{14})'").expect("valid regex"));
 
 /// The Mastodon migration versions eunha's own `migrations/` claim to cover,
 /// read out of the `public.schema_migrations` seeds they insert.

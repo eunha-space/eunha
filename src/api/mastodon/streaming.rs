@@ -243,7 +243,7 @@ fn normalize_hashtag(tag: &str) -> String {
     use unicode_normalization::UnicodeNormalization as _;
     const NON_ASCII_CHARS: &str = "ÀÁÂÃÄÅàáâãäåĀāĂăĄąÇçĆćĈĉĊċČčÐðĎďĐđÈÉÊËèéêëĒēĔĕĖėĘęĚěĜĝĞğĠġĢģĤĥĦħÌÍÎÏìíîïĨĩĪīĬĭĮįİıĴĵĶķĸĹĺĻļĽľĿŀŁłÑñŃńŅņŇňŉŊŋÒÓÔÕÖØòóôõöøŌōŎŏŐőŔŕŖŗŘřŚśŜŝŞşŠšſŢţŤťŦŧÙÚÛÜùúûüŨũŪūŬŭŮůŰűŲųŴŵÝýÿŶŷŸŹźŻżŽž";
     const EQUIVALENT_ASCII_CHARS: &str = "AAAAAAaaaaaaAaAaAaCcCcCcCcCcDdDdDdEEEEeeeeEeEeEeEeEeGgGgGgGgHhHhIIIIiiiiIiIiIiIiIiJjKkkLlLlLlLlLlNnNnNnNnnNnOOOOOOooooooOoOoOoRrRrRrSsSsSsSssTtTtTtUUUUuuuuUuUuUuUuUuUuWwYyyYyYZzZzZz";
-    static INVALID: once_cell::sync::Lazy<regex::Regex> = once_cell::sync::Lazy::new(|| {
+    static INVALID: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(r"[^\p{L}\p{N}_\x{00b7}\x{200c}]").expect("valid regex")
     });
     let lowered = tag.nfkc().collect::<String>().to_lowercase();
@@ -495,8 +495,8 @@ fn js_date(at: chrono::NaiveDateTime) -> String {
 /// content, the poll's options and the media descriptions, as the DOM reads
 /// them.
 fn searchable_text(status: &Value) -> String {
-    static BR: once_cell::sync::Lazy<regex::Regex> =
-        once_cell::sync::Lazy::new(|| regex::Regex::new(r"<br\s*/?>").expect("valid regex"));
+    static BR: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"<br\s*/?>").expect("valid regex"));
     let text = |v: &Value| match v {
         Value::Null => String::new(),
         Value::String(s) => s.clone(),

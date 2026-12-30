@@ -14,6 +14,7 @@ use axum::{
     routing::{get, post},
     Form, Router,
 };
+use cookie::{time::Duration, Cookie};
 use serde::Deserialize;
 
 pub mod email_codes;
@@ -23,7 +24,7 @@ pub mod sign_in;
 
 use crate::{
     crypto::{hash_password, verify_password},
-    http::middleware::ResolvedInstance,
+    http::{cookies, middleware::ResolvedInstance},
     i18n::locale::Locale,
     state::AppState,
     templates,
@@ -31,7 +32,7 @@ use crate::{
 
 const COOKIE_NAME: &str = "account_session";
 /// A year, as Mastodon's `_session_id` cookie lasts.
-const COOKIE_MAX_AGE: u32 = 31_536_000;
+const COOKIE_MAX_AGE: Duration = Duration::days(365);
 
 pub fn router() -> Router {
     Router::new()
@@ -96,17 +97,6 @@ struct AccountSession {
     activation_id: i64,
 }
 
-fn extract_session_token(headers: &HeaderMap) -> Option<String> {
-    let cookie_header = headers.get(header::COOKIE)?.to_str().ok()?;
-    for part in cookie_header.split(';') {
-        let part = part.trim();
-        if let Some(val) = part.strip_prefix(&format!("{COOKIE_NAME}=")) {
-            return Some(val.to_string());
-        }
-    }
-    None
-}
-
 type ClientIpExt = Option<axum::extract::Extension<crate::http::remote_ip::ClientIp>>;
 
 fn client_addr(client_ip: ClientIpExt) -> Option<std::net::IpAddr> {
@@ -120,7 +110,7 @@ async fn get_session(
     state: &AppState,
     ip: Option<std::net::IpAddr>,
 ) -> Option<AccountSession> {
-    let session_id = extract_session_token(headers)?;
+    let session_id = session_id(headers)?;
     let session = crate::auth::sessions::fetch(&state.db, &session_id, ip).await?;
     let row = sqlx::query!(
         r#"SELECT u.id as user_id, a.username
@@ -145,14 +135,11 @@ async fn get_session(
     })
 }
 
-fn set_cookie(token: &str) -> String {
-    format!(
-        "{COOKIE_NAME}={token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age={COOKIE_MAX_AGE}"
-    )
-}
-
-fn clear_cookie() -> &'static str {
-    "account_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"
+/// The cookie that keeps this browser signed in.
+fn session_cookie(token: &str) -> Cookie<'static> {
+    let mut cookie = cookies::new(COOKIE_NAME, token);
+    cookie.set_max_age(COOKIE_MAX_AGE);
+    cookie
 }
 
 /// `Localized#requested_locale`, for no signed-in user, or
@@ -506,12 +493,9 @@ pub async fn login_post(
         "/auth/setup".to_owned()
     };
     let mut h = HeaderMap::new();
-    h.append(header::SET_COOKIE, set_cookie(&session_id).parse().unwrap());
+    cookies::append(&mut h, &session_cookie(&session_id));
     if stored.is_some() {
-        h.append(
-            header::SET_COOKIE,
-            HeaderValue::from_static(CLEAR_RETURN_TO),
-        );
+        cookies::append(&mut h, &cookies::expired(RETURN_TO_COOKIE));
     }
     if htmx {
         if let Ok(value) = HeaderValue::from_str(&target) {
@@ -527,22 +511,10 @@ pub async fn login_post(
 /// Devise's `user_return_to`: the page a signed-out browser asked for, kept
 /// until it has signed in.
 const RETURN_TO_COOKIE: &str = "account_return_to";
-const CLEAR_RETURN_TO: &str =
-    "account_return_to=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0";
-
-/// The stored location, if it is a path on this site.
-/// A cookie the browser sent.
-pub(crate) fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
-    let cookie_header = headers.get(header::COOKIE)?.to_str().ok()?;
-    cookie_header
-        .split(';')
-        .find_map(|part| part.trim().strip_prefix(name)?.strip_prefix('='))
-        .map(str::to_owned)
-}
 
 /// This browser's session cookie.
 pub(crate) fn session_id(headers: &HeaderMap) -> Option<String> {
-    extract_session_token(headers)
+    cookies::get(headers, COOKIE_NAME)
 }
 
 /// `current_user` for the OAuth pages: the user signed in on this browser.
@@ -555,18 +527,15 @@ pub(crate) fn sign_in_redirect(path: &str) -> Response {
     redirect_to_sign_in(path)
 }
 
-/// A `302` to `target`, with `return_to` kept as the page to come back to
-/// (`store_location_for`).
 /// The cookie that has signing in go on to `return_to`.
-pub(crate) fn return_to_cookie(return_to: &str) -> String {
-    format!(
-        "{RETURN_TO_COOKIE}={}; HttpOnly; Secure; SameSite=Lax; Path=/",
-        urlencoding::encode(return_to)
-    )
+pub(crate) fn return_to_cookie(return_to: &str) -> Cookie<'static> {
+    cookies::new(RETURN_TO_COOKIE, urlencoding::encode(return_to))
 }
 
+/// A `302` to `target`, with `return_to` kept as the page to come back to
+/// (`store_location_for`).
 pub(crate) fn redirect_storing_location(target: &str, return_to: &str) -> Response {
-    let cookie = return_to_cookie(return_to);
+    let cookie = return_to_cookie(return_to).to_string();
     (
         axum::http::StatusCode::FOUND,
         [
@@ -577,12 +546,10 @@ pub(crate) fn redirect_storing_location(target: &str, return_to: &str) -> Respon
         .into_response()
 }
 
+/// The stored location, if it is a path on this site.
 pub(crate) fn stored_location(headers: &HeaderMap) -> Option<String> {
-    let cookie_header = headers.get(header::COOKIE)?.to_str().ok()?;
-    let value = cookie_header
-        .split(';')
-        .find_map(|part| part.trim().strip_prefix(&format!("{RETURN_TO_COOKIE}=")))?;
-    let path = urlencoding::decode(value).ok()?.into_owned();
+    let value = cookies::get(headers, RETURN_TO_COOKIE)?;
+    let path = urlencoding::decode(&value).ok()?.into_owned();
     (path.starts_with('/') && !path.starts_with("//") && !path.contains('\\')).then_some(path)
 }
 
@@ -593,10 +560,7 @@ pub(crate) fn redirect_to_stored_location(headers: &HeaderMap, default: &str) ->
         return Redirect::to(default).into_response();
     };
     let mut response = Redirect::to(&stored).into_response();
-    response.headers_mut().append(
-        header::SET_COOKIE,
-        HeaderValue::from_static(CLEAR_RETURN_TO),
-    );
+    cookies::append(response.headers_mut(), &cookies::expired(RETURN_TO_COOKIE));
     response
 }
 
@@ -628,18 +592,7 @@ fn to_sign_in() -> Response {
 /// `authenticate_user!` failing: Devise's failure app remembers the page
 /// (`store_location_for`) and redirects to the sign-in page with a `302`.
 fn redirect_to_sign_in(path: &str) -> Response {
-    let cookie = format!(
-        "{RETURN_TO_COOKIE}={}; HttpOnly; Secure; SameSite=Lax; Path=/",
-        urlencoding::encode(path)
-    );
-    (
-        axum::http::StatusCode::FOUND,
-        [
-            (header::LOCATION, "/account/login".to_owned()),
-            (header::SET_COOKIE, cookie),
-        ],
-    )
-        .into_response()
+    redirect_storing_location("/account/login", path)
 }
 
 // ── GET /backups/{id}/download ────────────────────────────────────────────────
@@ -656,7 +609,7 @@ pub async fn backup_download(
     headers: HeaderMap,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> Response {
-    let session = match extract_session_token(&headers) {
+    let session = match session_id(&headers) {
         Some(session_id) => {
             crate::auth::sessions::fetch(&state.db, &session_id, client_addr(client_ip)).await
         }
@@ -703,7 +656,7 @@ struct LogoutForm {
 pub async fn logout_post(state: AppState, headers: HeaderMap, body: axum::body::Bytes) -> Response {
     let form: LogoutForm = serde_urlencoded::from_bytes(&body).unwrap_or_default();
 
-    if let Some(session_id) = extract_session_token(&headers) {
+    if let Some(session_id) = session_id(&headers) {
         // Signing one account out of the web client's switcher leaves
         // another account's session alone; it is still signed in.
         if let Some(account_id) = form.account_id {
@@ -726,6 +679,7 @@ pub async fn logout_post(state: AppState, headers: HeaderMap, body: axum::body::
         }
     }
 
+    let signed_out = cookies::expired(COOKIE_NAME).to_string();
     // `Auth::SessionsController#destroy` with `continue`: signed out, and on
     // to sign in again for the page it came from — the authorization page,
     // which asks a signed-out browser to sign in.
@@ -735,17 +689,14 @@ pub async fn logout_post(state: AppState, headers: HeaderMap, body: axum::body::
     {
         return (
             axum::http::StatusCode::FOUND,
-            [
-                (header::LOCATION, path),
-                (header::SET_COOKIE, clear_cookie().to_owned()),
-            ],
+            [(header::LOCATION, path), (header::SET_COOKIE, signed_out)],
         )
             .into_response();
     }
 
     if is_htmx(&headers) {
         // Client JS (hx-on::after-request) clears Elk IDB/localStorage and redirects.
-        return ([(header::SET_COOKIE, clear_cookie())], "").into_response();
+        return ([(header::SET_COOKIE, signed_out)], "").into_response();
     }
 
     // Non-HTMX fallback: inline JS page.
@@ -757,7 +708,7 @@ r.onerror=go;
 function go(){location.replace('/')}
 </script></body></html>"#;
 
-    ([(header::SET_COOKIE, clear_cookie())], Html(html)).into_response()
+    ([(header::SET_COOKIE, signed_out)], Html(html)).into_response()
 }
 
 // ── GET /account/password ──────────────────────────────────────────────────────
@@ -1086,16 +1037,13 @@ pub async fn delete_post(
     .await;
 
     // `sign_out`
-    if let Some(session_id) = extract_session_token(&headers) {
+    if let Some(session_id) = session_id(&headers) {
         if let Ok(tokens) = crate::auth::sessions::deactivate(&state.db, &session_id).await {
             crate::auth::sessions::kill_streams(&state, tokens).await;
         }
     }
     let mut h = HeaderMap::new();
-    h.insert(
-        header::SET_COOKIE,
-        HeaderValue::from_str(clear_cookie()).unwrap(),
-    );
+    cookies::append(&mut h, &cookies::expired(COOKIE_NAME));
     if htmx {
         h.insert(
             HeaderName::from_static("hx-redirect"),
@@ -1171,34 +1119,24 @@ pub async fn registration_post(
         }
     };
     let mut h = HeaderMap::new();
-    h.append(header::SET_COOKIE, set_cookie(&session_id).parse().unwrap());
+    cookies::append(&mut h, &session_cookie(&session_id));
     // A language that came in the address alone, as from a link, holds on the
     // pages that follow, as one picked with the switcher does.
     if let Some(locale) = query_lang(uri.query()).and_then(|lang| Locale::parse(&lang)) {
-        if let Ok(value) = locale.cookie().parse() {
-            h.append(header::SET_COOKIE, value);
-        }
+        cookies::append(&mut h, &locale.cookie());
     }
     // `session[:created_by_app_id] = session.delete(:registration_app_id)`.
     use crate::api::mastodon::oauth::{CREATED_BY_APP_COOKIE, REGISTRATION_APP_COOKIE};
-    if let Some(app_id) = cookie(&headers, REGISTRATION_APP_COOKIE) {
-        for value in [
-            format!("{CREATED_BY_APP_COOKIE}={app_id}; HttpOnly; Secure; SameSite=Lax; Path=/"),
-            format!(
-                "{REGISTRATION_APP_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"
-            ),
-        ] {
-            if let Ok(value) = value.parse() {
-                h.append(header::SET_COOKIE, value);
-            }
-        }
+    if let Some(app_id) = cookies::get(&headers, REGISTRATION_APP_COOKIE) {
+        cookies::append(&mut h, &cookies::new(CREATED_BY_APP_COOKIE, app_id));
+        cookies::append(&mut h, &cookies::expired(REGISTRATION_APP_COOKIE));
     }
     // `after_sign_up_path_for`: back to the authorization page that sent
     // them, otherwise `auth/setup`.
     let authorizing =
         stored_location(&headers).filter(|path| path.starts_with("/oauth/authorize?"));
     if authorizing.is_some() {
-        h.append(header::SET_COOKIE, CLEAR_RETURN_TO.parse().unwrap());
+        cookies::append(&mut h, &cookies::expired(RETURN_TO_COOKIE));
     }
     let target = authorizing.as_deref().unwrap_or("/auth/setup");
     if is_htmx(&headers) {
@@ -1420,14 +1358,9 @@ pub async fn sign_in_and_redirect(
         }
     };
     let mut h = HeaderMap::new();
-    h.append(header::SET_COOKIE, set_cookie(&session_id).parse().unwrap());
+    cookies::append(&mut h, &session_cookie(&session_id));
     if let Some(path) = return_to {
-        if let Ok(value) = HeaderValue::from_str(&format!(
-            "{RETURN_TO_COOKIE}={}; HttpOnly; Secure; SameSite=Lax; Path=/",
-            urlencoding::encode(path)
-        )) {
-            h.append(header::SET_COOKIE, value);
-        }
+        cookies::append(&mut h, &return_to_cookie(path));
     }
     // `redirect_to`, a `302`.
     if let Ok(location) = HeaderValue::from_str(target) {

@@ -94,10 +94,7 @@ impl IntoResponse for MediaError {
 
 /// `SecureRandom.hex(8)`, which `obfuscate_file_name` names a file with.
 pub(crate) fn random_stem() -> String {
-    uuid::Uuid::new_v4().as_bytes()[..8]
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    hex::encode(&uuid::Uuid::new_v4().as_bytes()[..8])
 }
 
 /// `Attachmentable#appropriate_extension`: the upload's own extension when

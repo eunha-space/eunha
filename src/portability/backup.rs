@@ -383,9 +383,7 @@ async fn perform(state: &AppState, backup_id: i64) -> AppResult<()> {
 
 /// `BackupService::archive_id`'s name for the file.
 fn archive_filename() -> String {
-    let hex: String = (0..16)
-        .map(|_| format!("{:02x}", rand::random::<u8>()))
-        .collect();
+    let hex = hex::encode(rand::random::<[u8; 16]>());
     format!(
         "archive-{}-{hex}.zip",
         chrono::Utc::now().format("%Y%m%d%H%M%S")
