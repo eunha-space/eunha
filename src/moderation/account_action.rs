@@ -395,7 +395,7 @@ pub(super) async fn notify(
     } else {
         crate::entities::formatting::linkify(state, text).await
     };
-    let email = state.mailer();
+    let email = state.mailer().await;
     let to = user.email.clone();
     let domain = state.instance.clone();
     let kind = kind.to_owned();

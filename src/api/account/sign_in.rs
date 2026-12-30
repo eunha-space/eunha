@@ -245,7 +245,7 @@ async fn prompt_for_sign_in_token(
             Ok(Some(reloaded)) => user = reloaded,
             _ => return Step::Failed(continuation),
         }
-        let email = state.mailer();
+        let email = state.mailer().await;
         let to = user.email.clone();
         let domain = state.instance.clone();
         let remote_ip = ip.map(|ip| ip.to_string()).unwrap_or_default();
@@ -627,7 +627,7 @@ async fn on_authentication_success(
     crate::accounts::record_login(&state.db, user.user_id, ip, user_agent, method, true, None)
         .await;
     if suspicious {
-        let email = state.mailer();
+        let email = state.mailer().await;
         let to = user.email.clone();
         let domain = state.instance.clone();
         let ip = ip.map(|ip| ip.to_string()).unwrap_or_default();

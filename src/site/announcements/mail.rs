@@ -95,6 +95,7 @@ pub(crate) async fn mail(state: &AppState, to: &str, text: &str) {
     let text = crate::entities::formatting::linkify(state, text).await;
     if let Err(error) = state
         .mailer()
+        .await
         .send_announcement_published(to, &state.instance, &text)
         .await
     {

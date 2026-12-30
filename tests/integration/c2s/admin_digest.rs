@@ -341,6 +341,7 @@ async fn the_window_follows_the_configured_minutes() {
 
     state
         .mailer()
+        .await
         .send_admin_digest(STAFF, &state.instance, &[report(2)])
         .await
         .unwrap();

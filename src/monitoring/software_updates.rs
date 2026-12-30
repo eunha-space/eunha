@@ -353,6 +353,7 @@ async fn notify_of_updates(state: &AppState, updates: &[&AvailableUpdate]) {
         }
         if let Err(e) = state
             .mailer()
+            .await
             .send_software_updates(
                 &recipient.email,
                 &recipient.username,
@@ -391,6 +392,7 @@ async fn notify_of_end_of_support(
         }
         if let Err(e) = state
             .mailer()
+            .await
             .send_end_of_support(
                 &recipient.email,
                 &recipient.username,

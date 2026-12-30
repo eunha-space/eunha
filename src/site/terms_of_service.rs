@@ -407,6 +407,7 @@ pub async fn send_changed_email(state: &AppState, to: &str, tos: &TermsOfService
     let changelog = crate::markdown::render(&tos.changelog);
     if let Err(error) = state
         .mailer()
+        .await
         .send_terms_of_service_changed(
             to,
             &state.instance,

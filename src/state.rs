@@ -293,8 +293,19 @@ impl AppState {
     /// The mailer `deliver_later` sends through: what it is given to send
     /// goes into the job queue, as `ActionMailer::MailDeliveryJob`, and out
     /// from there.
-    pub fn mailer(&self) -> EmailSender {
-        self.email.later(self)
+    pub async fn mailer(&self) -> EmailSender {
+        self.mailer_now().await.later(self)
+    }
+
+    /// The mailer `deliver_now` sends through. Its mail is from the site by
+    /// its title, or its web domain while the title is blank.
+    pub async fn mailer_now(&self) -> EmailSender {
+        let title = crate::settings::site_title(self).await;
+        self.email.named(if title.trim().is_empty() {
+            self.instance.web_domain()
+        } else {
+            &title
+        })
     }
 }
 

@@ -41,14 +41,20 @@ async fn test_a_new_address_waits_for_its_link() {
     assert_eq!(body["unconfirmed_email"], "alice.new@example.com");
 
     let reconfirmation = ctx
-        .mail_to("alice.new@example.com", "Eunha: Confirm email for")
+        .mail_to(
+            "alice.new@example.com",
+            &format!("{}: Confirm email for", ctx.domain),
+        )
         .await
         .expect("the reconfirmation mail");
     assert!(reconfirmation
         .html
         .contains("Confirm the new address to change your email."));
     let notice = ctx
-        .mail_to("alice@test.invalid", "Eunha: Email changed")
+        .mail_to(
+            "alice@test.invalid",
+            &format!("{}: Email changed", ctx.domain),
+        )
         .await
         .expect("the email changed notice");
     assert!(notice.html.contains("alice.new@example.com"));
@@ -83,6 +89,7 @@ async fn test_the_reconfirmation_is_in_the_members_language() {
         .execute(&ctx.db)
         .await
         .unwrap();
+    crate::helpers::set_setting(&ctx.db, "site_title", "나루 소셜").await;
     let resp = change(
         &ctx,
         json!({ "email": "alice.new@example.com", "current_password": PASSWORD }),
@@ -93,7 +100,8 @@ async fn test_the_reconfirmation_is_in_the_members_language() {
         .mail_to("alice.new@example.com", "이메일 확인")
         .await
         .expect("the reconfirmation mail, in Korean");
-    assert!(mail.subject.starts_with("Eunha: "), "{}", mail.subject);
+    // The subject starts with the site's title, not the software's name.
+    assert!(mail.subject.starts_with("나루 소셜: "), "{}", mail.subject);
     assert!(mail.html.contains("<h1>이메일 주소 확인</h1>"));
     assert!(mail.html.contains("/auth/confirm?token="));
 }

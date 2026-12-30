@@ -49,6 +49,10 @@ impl SentMail {
 pub struct EmailSender {
     smtp: Option<lettre::AsyncSmtpTransport<lettre::Tokio1Executor>>,
     from: String,
+    /// What the members know the instance as: its title, which account and
+    /// security subjects start with and the `From` header shows. Set by
+    /// [`crate::state::AppState::mailer`].
+    site_name: String,
     outbox: Option<Arc<Mutex<Vec<SentMail>>>>,
     /// The instance whose job queue a mail goes into instead of being sent,
     /// for a sender made by [`crate::state::AppState::mailer`].
@@ -80,7 +84,8 @@ impl crate::jobs::Job for MailDeliveryJob {
 
     async fn perform(self, state: &crate::state::AppState) -> anyhow::Result<()> {
         state
-            .email
+            .mailer_now()
+            .await
             .deliver_now(
                 &self.to,
                 &self.subject,
@@ -97,6 +102,7 @@ impl EmailSender {
         let sender = Self {
             smtp: None,
             from: String::new(),
+            site_name: String::new(),
             outbox: (config.is_none() && CAPTURE.load(Ordering::Relaxed))
                 .then(|| Arc::new(Mutex::new(Vec::new()))),
             later: None,
@@ -201,12 +207,13 @@ impl EmailSender {
         // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
         // links are on `WEB_DOMAIN`.
         let instance_domain = instance.local_domain.as_str();
+        let site = &self.site_name;
         let url = html_escape(confirm_url);
         let code_url = html_escape(code_url);
         let block = code_block(code);
         let (subject, body) = if locale.starts_with("ko") {
             (
-                format!("Eunha: {instance_domain} 이메일 확인: {code}"),
+                format!("{site}: {instance_domain} 이메일 확인: {code}"),
                 format!(
                     "<h1>이메일 주소 확인</h1>\
                      <p>이메일 주소를 바꾸려면 새 이메일 주소를 확인해야 합니다. \
@@ -220,7 +227,7 @@ impl EmailSender {
             )
         } else {
             (
-                format!("Eunha: Confirm email for {instance_domain}: {code}"),
+                format!("{site}: Confirm email for {instance_domain}: {code}"),
                 format!(
                     "<h1>Verify email address</h1>\
                      <p>Confirm the new address to change your email. Enter this code:</p>\
@@ -249,13 +256,14 @@ impl EmailSender {
         locale: &str,
     ) -> anyhow::Result<()> {
         let name = html_escape(name);
+        let site = &self.site_name;
         let subject_code = code;
         let code = code_block(code);
         let reset_url = html_escape(reset_url);
         let code_url = html_escape(code_url);
         let (subject, body) = if locale.starts_with("ko") {
             (
-                format!("Eunha: 비밀번호 재설정 안내: {subject_code}"),
+                format!("{site}: 비밀번호 재설정 안내: {subject_code}"),
                 format!(
                     "<h1>비밀번호 재설정</h1>\
                      <p>안녕하세요 {name},</p>\
@@ -270,7 +278,7 @@ impl EmailSender {
             )
         } else {
             (
-                format!("Eunha: Reset password instructions: {subject_code}"),
+                format!("{site}: Reset password instructions: {subject_code}"),
                 format!(
                     "<h1>Password reset</h1>\
                      <p>Hi {name},</p>\
@@ -888,35 +896,37 @@ impl EmailSender {
     }
 
     /// `UserMailer#welcome`, in `user_mailer.welcome`'s words: the welcome
-    /// checklist, accounts to follow, trending hashtags, and what Mastodon is
-    /// for.
+    /// checklist, accounts to follow, trending hashtags, and what the fediverse
+    /// is for. It names the site, never the software, which its members need
+    /// not have heard of.
     pub async fn send_welcome(&self, to: &str, mail: &WelcomeMail) -> anyhow::Result<()> {
         let domain = &mail.domain;
         let web_domain = &mail.web_domain;
+        let site = html_escape(&self.site_name);
         let web = |path: &str| format!("https://{web_domain}/{path}");
         let checklist = [
             (
                 mail.has_profile,
                 "Personalize your profile",
-                "Boost your interactions by having a comprehensive profile.",
+                "Boost your interactions by having a comprehensive profile.".to_owned(),
                 Some(("Personalize", web("start/profile"))),
             ),
             (
                 mail.has_follows,
                 "Personalize your home feed",
-                "Follow interesting people to fill your home feed.",
+                "Follow interesting people to fill your home feed.".to_owned(),
                 Some(("Follow", web("start/follows"))),
             ),
             (
                 mail.has_statuses,
                 "Make your first post",
-                "Say hello to the world with text, photos, videos, or polls.",
+                "Say hello to the world with text, photos, videos, or polls.".to_owned(),
                 Some(("Compose", web(""))),
             ),
             (
                 false,
                 "Mastodon apps",
-                "Download the official Mastodon apps, which work with Eunha.",
+                format!("Download the official Mastodon apps, which work with {site}."),
                 None,
             ),
         ]
@@ -969,29 +979,35 @@ impl EmailSender {
                 "You know best what you want to see on your home feed. No algorithms or ads to \
                  waste your time. Follow anyone across any server in the fediverse from a single account \
                  and receive their posts in chronological order, and make your corner of the \
-                 internet a little more like you.",
+                 internet a little more like you."
+                    .to_owned(),
             ),
             (
                 "Build your audience in confidence",
-                "Eunha provides you with a unique possibility of managing your audience \
-                 without middlemen. Eunha deployed on your own infrastructure allows you to \
-                 follow and be followed from any other server in the fediverse and is under no \
-                 one's control but yours.",
+                format!(
+                    "{site} provides you with a unique possibility of managing your audience \
+                     without middlemen. You can follow and be followed from any other server \
+                     in the fediverse."
+                ),
             ),
             (
                 "Moderating the way it should be",
-                "Eunha puts decision making back in your hands. Each server creates their own \
+                "The fediverse puts decision making back in your hands. Each server creates their own \
                  rules and regulations, which are enforced locally and not top-down like \
                  corporate social media, making it the most flexible in responding to the needs \
                  of different groups of people. Join a server with the rules you agree with, or \
-                 host your own.",
+                 host your own."
+                    .to_owned(),
             ),
             (
                 "Unparalleled creativity",
-                "Eunha supports audio, video and picture posts, accessibility descriptions, \
-                 polls, content warnings, animated avatars, custom emojis, thumbnail crop \
-                 control, and more, to help you express yourself online. Whether you're \
-                 publishing your art, your music, or your podcast, Eunha is there for you.",
+                format!(
+                    "{site} supports audio, video and picture posts, accessibility \
+                     descriptions, polls, content warnings, animated avatars, custom emojis, \
+                     thumbnail crop control, and more, to help you express yourself online. \
+                     Whether you're publishing your art, your music, or your podcast, {site} \
+                     is there for you."
+                ),
             ),
         ]
         .into_iter()
@@ -1016,7 +1032,8 @@ impl EmailSender {
             more_follows = web("explore/suggestions"),
             more_tags = web("explore/tags"),
         );
-        self.send(to, "Welcome to Eunha", &body).await
+        let subject = format!("Welcome to {}", self.site_name);
+        self.send(to, &subject, &body).await
     }
 
     /// `AdminMailer#new_trends`.
@@ -1298,8 +1315,8 @@ impl EmailSender {
             "<h1>2FA disabled</h1><p>Login is now possible using only e-mail address and \
              password.</p><p><a href=\"{url}\">{url}</a></p>"
         );
-        self.send(to, "Eunha: Two-factor authentication disabled", &body)
-            .await
+        let subject = format!("{}: Two-factor authentication disabled", self.site_name);
+        self.send(to, &subject, &body).await
     }
 
     /// `UserMailer#backup_ready`: the archive's `download_backup_url`,
@@ -1336,10 +1353,11 @@ impl EmailSender {
         // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
         // links are on `WEB_DOMAIN`.
         let web_domain = instance.web_domain();
+        let site = &self.site_name;
         let (subject, title, explanation, extra): (String, &str, &str, Option<String>) =
             match notice {
                 SecurityNotice::TwoFactorEnabled => (
-                    "Eunha: Two-factor authentication enabled".into(),
+                    format!("{site}: Two-factor authentication enabled"),
                     "2FA enabled",
                     "Two-factor authentication has been enabled for your account.",
                     Some(
@@ -1348,19 +1366,19 @@ impl EmailSender {
                     ),
                 ),
                 SecurityNotice::TwoFactorRecoveryCodesChanged => (
-                    "Eunha: Two-factor recovery codes re-generated".into(),
+                    format!("{site}: Two-factor recovery codes re-generated"),
                     "2FA recovery codes changed",
                     "The previous recovery codes have been invalidated and new ones generated.",
                     None,
                 ),
                 SecurityNotice::WebauthnEnabled => (
-                    "Eunha: Security key authentication enabled".into(),
+                    format!("{site}: Security key authentication enabled"),
                     "Security keys enabled",
                     "Security key authentication has been enabled for your account.",
                     Some("Your security key can now be used for login.".into()),
                 ),
                 SecurityNotice::WebauthnDisabled => (
-                    "Eunha: Authentication with security keys disabled".into(),
+                    format!("{site}: Authentication with security keys disabled"),
                     "Security keys disabled",
                     "Authentication with security keys has been disabled for your account.",
                     Some(
@@ -1370,19 +1388,19 @@ impl EmailSender {
                     ),
                 ),
                 SecurityNotice::WebauthnCredentialAdded(nickname) => (
-                    "Eunha: New security key".into(),
+                    format!("{site}: New security key"),
                     "A new security key has been added",
                     "The following security key has been added to your account",
                     Some(format!("<strong>{}</strong>", html_escape(nickname))),
                 ),
                 SecurityNotice::WebauthnCredentialDeleted(nickname) => (
-                    "Eunha: Security key deleted".into(),
+                    format!("{site}: Security key deleted"),
                     "One of your security keys has been deleted",
                     "The following security key has been deleted from your account",
                     Some(format!("<strong>{}</strong>", html_escape(nickname))),
                 ),
                 SecurityNotice::EmailChanged(new_email) => (
-                    "Eunha: Email changed".into(),
+                    format!("{site}: Email changed"),
                     "New email address",
                     "The email address for your account is being changed to:",
                     Some(format!(
@@ -1394,7 +1412,7 @@ impl EmailSender {
                     )),
                 ),
                 SecurityNotice::PasswordChange => (
-                    "Eunha: Password changed".into(),
+                    format!("{site}: Password changed"),
                     "Password changed",
                     "The password for your account has been changed.",
                     Some(
@@ -1574,6 +1592,27 @@ impl EmailSender {
         }
     }
 
+    /// A sender like this one whose mail is from the site called `name`.
+    pub fn named(&self, name: &str) -> Self {
+        let mut sender = self.clone();
+        // A title is whatever was typed; a header is one line.
+        sender.site_name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        sender
+    }
+
+    /// The `From` header: the configured address under the site's name,
+    /// unless the configuration gives it a name of its own.
+    fn sender(&self) -> anyhow::Result<lettre::message::Mailbox> {
+        let mut sender: lettre::message::Mailbox = self
+            .from
+            .parse()
+            .map_err(|_| anyhow::anyhow!("Invalid SMTP sender"))?;
+        if sender.name.is_none() && !self.site_name.is_empty() {
+            sender.name = Some(self.site_name.clone());
+        }
+        Ok(sender)
+    }
+
     /// A sender like this one whose mail goes into `state`'s job queue, as
     /// `deliver_later` does, rather than out at once.
     pub fn later(&self, state: &crate::state::AppState) -> Self {
@@ -1599,11 +1638,7 @@ impl EmailSender {
             use lettre::message::{MultiPart, SinglePart};
             use lettre::AsyncTransport;
             let mut builder = lettre::Message::builder()
-                .from(
-                    self.from
-                        .parse()
-                        .map_err(|_| anyhow::anyhow!("Invalid SMTP sender"))?,
-                )
+                .from(self.sender()?)
                 .to(to
                     .parse()
                     .map_err(|_| anyhow::anyhow!("Invalid email recipient"))?)
@@ -2096,7 +2131,7 @@ fn subscription_footer(envelope: &SubscriptionEnvelope) -> String {
         format!(
             "<p><small>{name} 님의 이메일 업데이트를 신청하셔서 이 메일을 받으셨습니다. \
              더 받고 싶지 않다면 <a href=\"{unsubscribe}\">구독 해제</a></small></p>\
-             <p><small>이메일은 eunha로 운영되는 사이트 {domain}에서 보냅니다. 이 사이트가 \
+             <p><small>이메일은 {domain}에서 보냅니다. 이 사이트가 \
              개인 정보를 어떻게 처리하는지는 <a href=\"{privacy}\">개인정보처리방침</a>을 \
              참고하세요.</small></p>"
         )
@@ -2105,7 +2140,7 @@ fn subscription_footer(envelope: &SubscriptionEnvelope) -> String {
             "<p><small>You're receiving this email because you opted into email updates \
              from {name}. Don't want to receive these emails? \
              <a href=\"{unsubscribe}\">Unsubscribe</a></small></p>\
-             <p><small>Emails are sent from {domain}, a site powered by Eunha. To \
+             <p><small>Emails are sent from {domain}. To \
              understand how this site processes your personal data, refer to the \
              <a href=\"{privacy}\">Privacy Policy</a>.</small></p>"
         )
@@ -2163,10 +2198,59 @@ mod smtp_tests {
         );
     }
 
+    #[test]
+    fn mail_is_from_the_site_by_name() {
+        let mut sender = capturing();
+        assert_eq!(
+            sender.sender().unwrap(),
+            lettre::message::Mailbox::new(
+                Some("나루 소셜".into()),
+                "mail@example.com".parse().unwrap()
+            )
+        );
+        // A title cannot add a header of its own.
+        let named = sender.named("Naru\r\nBcc: other@example.com");
+        assert_eq!(
+            named.sender().unwrap().name.as_deref(),
+            Some("Naru Bcc: other@example.com")
+        );
+        // A name in the configuration is the operator's choice.
+        sender.from = "Naru <mail@example.com>".into();
+        assert_eq!(sender.sender().unwrap().name.as_deref(), Some("Naru"));
+    }
+
+    #[tokio::test]
+    async fn account_mail_names_the_site_and_not_the_software() {
+        let sender = capturing();
+        let x = instance("domain = \"example.com\"");
+        let to = "a@example.com";
+        let url = "https://example.com/";
+        for locale in ["en", "ko"] {
+            sender
+                .send_password_reset(to, "a", "123456", url, url, locale)
+                .await
+                .unwrap();
+            sender
+                .send_reconfirmation_instructions(to, &x, "123456", url, url, locale)
+                .await
+                .unwrap();
+        }
+        sender.send_two_factor_disabled(to, &x).await.unwrap();
+        sender
+            .send_security_notice(to, &x, SecurityNotice::PasswordChange)
+            .await
+            .unwrap();
+        for mail in sender.sent() {
+            assert!(mail.subject.starts_with("나루 소셜: "), "{}", mail.subject);
+            assert!(!mail.html.contains("Eunha"), "{}", mail.html);
+        }
+    }
+
     fn capturing() -> EmailSender {
         EmailSender {
             smtp: None,
             from: "mail@example.com".into(),
+            site_name: "나루 소셜".into(),
             outbox: Some(Arc::new(Mutex::new(Vec::new()))),
             later: None,
         }

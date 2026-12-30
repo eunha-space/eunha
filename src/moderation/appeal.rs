@@ -417,7 +417,7 @@ async fn mail_decision(
     };
     let to = user.email;
     let time_zone = user.time_zone;
-    let email = state.mailer();
+    let email = state.mailer().await;
     let domain = state.instance.clone();
     {
         if let Err(error) = email

@@ -959,6 +959,7 @@ pub async fn send_reset_password_instructions(
         .unwrap_or_else(|| state.instance.default_locale().into());
     if let Err(error) = state
         .mailer()
+        .await
         .send_password_reset(&user.email, &user.username, &code, &url, &code_url, &locale)
         .await
     {
@@ -1118,7 +1119,7 @@ pub async fn send_confirmation_instructions(
         .filter(|l| !l.trim().is_empty())
         .unwrap_or_else(|| state.instance.default_locale().into());
     let domain = &state.instance;
-    let email = state.mailer();
+    let email = state.mailer().await;
     let sent = if user.reconfirming {
         email
             .send_reconfirmation_instructions(&user.to, domain, &code, &url, &code_url, &locale)
@@ -1790,7 +1791,11 @@ pub async fn send_welcome(state: &crate::state::AppState, user_id: i64) -> Resul
         suggestions,
         tags,
     };
-    state.email.send_welcome(&user.email, &mail).await
+    state
+        .mailer_now()
+        .await
+        .send_welcome(&user.email, &mail)
+        .await
 }
 
 /// What [`convert_pending_signups`] did.
@@ -2141,6 +2146,7 @@ pub async fn notify_staff_about_postponed_accounts(state: &crate::state::AppStat
             }
             if let Err(error) = state
                 .mailer()
+                .await
                 .send_new_pending_accounts(&recipient.email, &state.instance, &accounts)
                 .await
             {

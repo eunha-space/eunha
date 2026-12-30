@@ -364,7 +364,7 @@ async fn perform(state: &AppState, backup_id: i64) -> AppResult<()> {
     // `active_for_authentication?` keeps from a user who cannot sign in.
     if backup.active == Some(true) {
         if let Some(email) = backup.email {
-            let sender = state.mailer();
+            let sender = state.mailer().await;
             let domain = state.instance.clone();
             {
                 if let Err(error) = sender.send_backup_ready(&email, &domain, backup_id).await {

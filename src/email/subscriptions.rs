@@ -588,6 +588,7 @@ pub async fn send_confirmation(state: &AppState, id: i64) -> anyhow::Result<()> 
     let avatar = crate::entities::convert::account_avatar_url_for(&state.urls, &account);
     state
         .mailer()
+        .await
         .send_subscription_confirmation(
             &envelope,
             &format!("{}@{}", account.username, state.instance.local_domain),
@@ -869,6 +870,7 @@ pub async fn distribute(state: &AppState, account_id: i64) -> anyhow::Result<Dis
         }
         if let Err(error) = state
             .mailer()
+            .await
             .send_subscription_notification(
                 &envelope,
                 &account.display_name,

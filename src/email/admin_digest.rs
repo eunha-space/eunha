@@ -217,7 +217,7 @@ async fn add_held(
 
 /// The alert as Mastodon mails it.
 async fn send_now(state: &AppState, to: &str, alert: &Alert) {
-    let mailer = state.mailer();
+    let mailer = state.mailer().await;
     let instance = &state.instance;
     let result = match alert {
         Alert::Report {
@@ -344,6 +344,7 @@ pub async fn flush(state: &AppState, account_id: i64) -> anyhow::Result<usize> {
         let alerts: Vec<Alert> = held.iter().map(|(_, alert)| alert.clone()).collect();
         state
             .mailer()
+            .await
             .send_admin_digest(&to, &state.instance, &alerts)
             .await?;
     }

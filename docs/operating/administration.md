@@ -1272,6 +1272,13 @@ as `AdminMailer`'s templates are; every other mail is `multipart/alternative`,
 its text beside its HTML. The text is made from the HTML, and the wording is
 Eunha's own, in English and Korean, rather than Mastodon's translations.
 
+Mail to members names the site, never Eunha. It comes from the site's title
+(**Server name**, `site_title`), which also starts the subject of account and
+security mail, as in “Naru: Password changed”. While the title is blank or not
+saved, the web domain stands in for it. A name written into `from` in
+[`[smtp]`](./instances.md#email-delivery) is the sender's name instead; the
+subjects still start with the title.
+
 Every mail but those to an account about itself (`UserMailer`, a
 `Devise::Mailer`) carries `ApplicationMailer`'s
 `Auto-Submitted: auto-generated`, `Precedence: list` and

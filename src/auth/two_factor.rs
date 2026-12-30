@@ -482,7 +482,7 @@ pub async fn notify_now(state: &AppState, user: &UserTwoFactor, notice: NoticeKi
     if user.memorial {
         return;
     }
-    let email = state.mailer();
+    let email = state.mailer().await;
     let domain = &state.instance;
     let result = match &notice {
         NoticeKind::TwoFactorDisabled => email.send_two_factor_disabled(&user.email, domain).await,
@@ -601,7 +601,7 @@ pub async fn notify_failed_second_factor(
     if !matches!(fresh, Ok(Some(_))) {
         return;
     }
-    let email = state.mailer();
+    let email = state.mailer().await;
     let to = user.email.clone();
     let domain = state.instance.clone();
     let ip = ip.map(|ip| ip.to_string()).unwrap_or_default();

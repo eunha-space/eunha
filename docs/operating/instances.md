@@ -511,12 +511,13 @@ Email delivery
 --------------
 
 Each instance can supply its own `[smtp]` configuration with `host`, `port`,
-`username`, `password`, and `from` (the sender email address). Port 465 uses
-implicit TLS; port 587 requires STARTTLS. Certificate verification is required.
-SMTP is the only email transport. Without SMTP settings, email delivery fails
-with a configuration error. Keep tenant configuration
-files private because they contain credentials. Reload the tenants directory
-after changing email settings.
+`username`, `password`, and `from` (the sender email address). Mail is sent
+under the site's title; write `from` as `Name <mail@example.com>` to send it
+under another name. Port 465 uses implicit TLS; port 587 requires STARTTLS.
+Certificate verification is required. SMTP is the only email transport. Without
+SMTP settings, email delivery fails with a configuration error. Keep tenant
+configuration files private because they contain credentials. Reload the
+tenants directory after changing email settings.
 
 
 Mastodon's `secret_key_base`

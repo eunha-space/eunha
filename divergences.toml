@@ -1810,24 +1810,28 @@ since = "4.7.2"
 reviewed_for = "5.0.4"
 
 [[divergence]]
-id = "mail-names-eunha"
+id = "mail-names-the-site"
 kind = "behaviour"
-summary = "Mail calls the software Eunha, not Mastodon"
+summary = "Mail is from the site by its title, not from the software"
 mastodon = """
 Names itself in its mail: account and security subjects start `Mastodon:`, \
 the welcome mail is \"Welcome to Mastodon\" and describes what Mastodon does, \
 the archive mail speaks of \"your Mastodon account\", and the email \
-subscription footer says the server is \"powered by Mastodon\"."""
+subscription footer says the server is \"powered by Mastodon\". The `From` \
+header is `SMTP_FROM_ADDRESS` as it is written."""
 eunha = """
-Says Eunha in those places (`eunha:` subjects, \"Welcome to Eunha\", \
-\"powered by Eunha\"), says \"your account\" and \"Create an account\" where \
-the software's name added nothing, and the welcome mail's \"Mastodon apps\" \
-step offers the official Mastodon apps as apps that work with Eunha, not as \
-its own. Mail about Mastodon itself, such as the software update and \
-end-of-support notices, still names Mastodon releases."""
+Puts the site's title in those places (\"Naru: Password changed\", \"Welcome \
+to Naru\"), or its web domain while the title is blank, and as the name in \
+the `From` header unless `smtp.from` has a name of its own. It says \"your \
+account\" and \"Create an account\" and leaves out \"powered by\", where the \
+software's name added nothing, and the welcome mail offers the official \
+Mastodon apps as apps that work with the site. Mail to the staff about the \
+software itself, such as the software update and end-of-support notices, \
+still names Eunha and Mastodon releases."""
 why = """
-The mail comes from a server running Eunha. Saying it is Mastodon \
-misrepresents what the member signed up on and whom to ask about it."""
+Members signed up on a site and may never have heard of the software it \
+runs. Security mail from a name they do not know reads as phishing, and does \
+not say whom to ask about it."""
 evidence = "tests/integration/surfaces/email_change.rs"
 since = "4.7.3"
 reviewed_for = "5.0.4"

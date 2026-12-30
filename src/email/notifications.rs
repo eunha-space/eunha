@@ -276,7 +276,7 @@ pub async fn deliver(state: &AppState, notification_id: i64) -> anyhow::Result<(
         list_id: format!("<{kind}.{}.{local_domain}>", me.username),
         conversation_message_id,
     };
-    state.email.send_notification_mail(&mail).await
+    state.mailer_now().await.send_notification_mail(&mail).await
 }
 
 async fn load_account(state: &AppState, id: i64) -> anyhow::Result<Option<Account>> {

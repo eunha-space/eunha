@@ -287,6 +287,7 @@ async fn test_mail_is_delivered_later_through_the_queue() {
     let ctx = durable("jobs-mail").await;
     ctx.state
         .mailer()
+        .await
         .send_two_factor_disabled("someone@test.invalid", &ctx.state.instance)
         .await
         .unwrap();
