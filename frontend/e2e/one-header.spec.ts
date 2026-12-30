@@ -44,7 +44,9 @@ async function hold(page: Page, x: number, y: number) {
 
 test('a finger held on a message has what can be done to it', async ({ page }) => {
   await openPage(page, '/messages/@bob', { locale: 'en', app: false })
-  const message = page.locator('[data-bubble]').nth(-3)
+  // Not the last, which a reply is to anyway, nor one so far up that another
+  // font's taller lines put it under the header.
+  const message = page.locator('[data-bubble]').nth(-2)
   const box = (await message.boundingBox())!
   await hold(page, box.x + 40, box.y + 30)
   const menu = page.getByRole('dialog', { name: 'React' })
