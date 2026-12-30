@@ -2,6 +2,7 @@
 import '@/lib/install.ts'
 import { StrictMode, type ComponentProps, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
+import { navigateOverOverlays } from '@/hooks/use-back-dismiss.ts'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { SiteBackground } from '@/components/site-background.tsx'
 import Home from './pages/Home.tsx'
@@ -350,6 +351,7 @@ function Root() {
 }
 
 const router = createBrowserRouter([{ element: <Root />, children: routes }])
+navigateOverOverlays(router)
 // Before the changes are drawn, which the page is told of only as they are.
 openForHost(routes, router)
 animatePageChanges(router)

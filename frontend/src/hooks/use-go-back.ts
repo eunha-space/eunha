@@ -1,4 +1,4 @@
-import { pageNumber } from '@/hooks/use-back-dismiss.ts'
+import { isOverlayEntry, pageNumber } from '@/hooks/use-back-dismiss.ts'
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 
@@ -11,6 +11,6 @@ export function useGoBack(fallback: string) {
   const navigate = useNavigate()
   return useCallback(() => {
     if (pageNumber()) navigate(-1)
-    else navigate(fallback)
+    else navigate(fallback, { replace: isOverlayEntry() })
   }, [navigate, fallback])
 }

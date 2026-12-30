@@ -1,15 +1,20 @@
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
+import type { createBrowserRouter } from 'react-router-dom'
 import { isLanguageRemount } from '@/lib/language-remount.ts'
 
 /** What an overlay covers: the whole screen, or, as the phone's drawer, only the
-    side of it. */
-type OverlayKind = 'screen' | 'drawer'
+    side of it. A question lies in the middle of what is there. */
+type OverlayKind = 'screen' | 'drawer' | 'question'
 
 // `idx` is React Router's number for an entry. An overlay's has the next one,
 // as it is one more to go back over: a link's page that takes its place is
 // then after the page under it, not in place of that. `eunhaPage` is that
 // page's own.
-type OverlayState = { eunhaOverlay?: string; eunhaPage?: number; idx?: number } | null
+// `eunhaOverlays` are all that are open there, the last on top: a question
+// may be asked over a window.
+type OverlayState = { eunhaOverlay?: string; eunhaOverlays?: string[]; eunhaPage?: number; idx?: number } | null
+
+const overlaysHere = () => (window.history.state as OverlayState)?.eunhaOverlays ?? []
 
 /** The number in the history of the page on screen, whatever is open over it. */
 export function pageNumber(): number {
@@ -34,47 +39,96 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener)
 }
 
+// The overlays closed whose entries are yet to be taken off. Those closed at
+// once, as a question and the window it was asked over, go in one step: the
+// history's place changes only later, so a second step would be from the first.
+const closed = new Set<string>()
+// Whether all are being closed, for `closeOverlays`.
+let closingAll = false
+let steppingBack = false
+const waiting: (() => void)[] = []
+// After the router has heard of the step, as well.
+const whenSteppedBack = (then: () => void) => void waiting.push(then)
+
+function takeOff() {
+  if (steppingBack) return
+  const here = overlaysHere()
+  let steps = 0
+  while (steps < here.length && closed.has(here[here.length - 1 - steps]!)) steps++
+  if (steps === 0) return
+  steppingBack = true
+  const done = () => {
+    window.clearTimeout(timer)
+    window.removeEventListener('popstate', done, { capture: true })
+    steppingBack = false
+    for (const id of here.slice(-steps)) closed.delete(id)
+    takeOff()
+    if (!steppingBack) for (const then of waiting.splice(0)) window.setTimeout(then)
+  }
+  // Something gone to meanwhile may have called it off.
+  const timer = window.setTimeout(done, 500)
+  window.addEventListener('popstate', done, { capture: true })
+  window.history.go(-steps)
+}
+
 /** Whether an overlay of this kind is open over the page. */
 export const useOverlayOpen = (kind: OverlayKind) =>
   useSyncExternalStore(subscribe, () => [...opened.values()].includes(kind))
 
 /**
  * Lets the browser's back gesture close an overlay — the phone's drawer, the
- * new-post window, the image viewer — rather than leave the page under it,
- * as a phone's own apps do. While `open`, an entry for the overlay sits on
- * top of the page's in the history, at the same address; going back pops
- * it, and `close` runs. Closed any other way, the overlay takes its entry
- * back off, unless something has already been navigated to over it.
+ * new-post window, the image viewer, a question — rather than leave the page
+ * under it, as a phone's own apps do. While `open`, an entry for the overlay
+ * sits on top of the page's in the history, at the same address; going back
+ * pops it, and `close` runs, which gives false where the overlay stays open,
+ * as to ask first. Closed any other way, the overlay takes its entry back off,
+ * unless something has already been navigated to over it.
  *
  * A link inside the overlay should go with `replace` while `isOverlayEntry()`
  * says the overlay's entry is the current one, so that going back from where
  * it leads skips the entry and lands on the page the overlay was opened on.
  */
-export function useBackDismiss(open: boolean, close: () => void, kind: OverlayKind = 'screen'): void {
+export function useBackDismiss(open: boolean, close: () => void | false, kind: OverlayKind = 'screen'): void {
   const id = useId()
   const closeRef = useRef(close)
   closeRef.current = close
 
   useEffect(() => {
     if (!open) return
-    const under = window.history.state as OverlayState
-    if (carried && under?.eunhaOverlay === carried) {
-      window.history.replaceState({ ...under, eunhaOverlay: id }, '')
-    } else {
-      window.history.pushState({ ...under, eunhaOverlay: id, eunhaPage: pageNumber(), idx: (under?.idx ?? 0) + 1 }, '')
+    const enter = () => {
+      const under = window.history.state as OverlayState
+      const others = overlaysHere()
+      closed.delete(id)
+      if (carried && under?.eunhaOverlay === carried) {
+        window.history.replaceState({ ...under, eunhaOverlay: id, eunhaOverlays: [...others.slice(0, -1), id] }, '')
+      } else if (others.at(-1) !== id) {
+        // Unless it was closed just now, and its entry is still there.
+        window.history.pushState({ ...under, eunhaOverlay: id, eunhaOverlays: [...others, id], eunhaPage: pageNumber(), idx: (under?.idx ?? 0) + 1 }, '')
+      }
+      carried = null
+      window.addEventListener('popstate', onPop)
     }
-    carried = null
     const onPop = () => {
-      if ((window.history.state as OverlayState)?.eunhaOverlay !== id) closeRef.current()
+      if (overlaysHere().includes(id)) return
+      // Still open, it is there to go back over again. Before what it asks,
+      // whose entry goes on top of its own.
+      if (closeRef.current() === false && !closingAll) enter()
     }
-    window.addEventListener('popstate', onPop)
+    // One just closed is to take its own entry off first, not this one's.
+    if (steppingBack) window.addEventListener('popstate', enter, { once: true })
+    else enter()
     mark(id, true, kind)
     return () => {
       mark(id, false)
+      window.removeEventListener('popstate', enter)
       window.removeEventListener('popstate', onPop)
-      if ((window.history.state as OverlayState)?.eunhaOverlay !== id) return
-      if (isLanguageRemount()) carried = id
-      else window.history.back()
+      if (!overlaysHere().includes(id)) return
+      if (isLanguageRemount()) {
+        carried = id
+        return
+      }
+      closed.add(id)
+      queueMicrotask(takeOff)
     }
   }, [open, id, kind])
 }
@@ -95,14 +149,39 @@ export function afterOverlay(then: () => void): void {
 }
 
 /**
- * Closes what is open over the page, one after another, as Back closes it, and
- * then runs `then`.
+ * Has the router go to a page as if no question were open or closing: one still
+ * open as its answer leads elsewhere gives its entry to the page, rather than
+ * stay in the history under it with nothing to show; and while the entries of
+ * what was closed are being taken off, the page waits, or it would be the one
+ * gone back from.
  */
-export function closeOverlays(then: () => void): void {
-  if (!isOverlayEntry()) {
+export function navigateOverOverlays(router: ReturnType<typeof createBrowserRouter>): void {
+  const go = router.navigate.bind(router) as (...args: unknown[]) => Promise<void>
+  const navigate = (to: unknown, options?: { replace?: boolean }): Promise<void> => {
+    if (steppingBack) {
+      return new Promise((resolve) => {
+        whenSteppedBack(() => resolve(navigate(to, options)))
+      })
+    }
+    if (typeof to === 'number') return go(to)
+    const asked = opened.get(overlaysHere().at(-1) ?? '') === 'question'
+    return go(to, asked ? { ...options, replace: true } : options)
+  }
+  router.navigate = navigate as typeof router.navigate
+}
+
+/**
+ * Closes what is open over the page, one after another, as Back closes it, and
+ * then runs `then`. What one of them asks as it is closed stays, over whatever
+ * `then` goes to.
+ */
+export function closeOverlays(then: () => void, open = overlaysHere()): void {
+  const top = overlaysHere().at(-1)
+  closingAll = top !== undefined && open.includes(top)
+  if (!closingAll) {
     then()
     return
   }
-  window.addEventListener('popstate', () => window.setTimeout(() => closeOverlays(then)), { once: true })
+  window.addEventListener('popstate', () => window.setTimeout(() => closeOverlays(then, open)), { once: true })
   window.history.back()
 }

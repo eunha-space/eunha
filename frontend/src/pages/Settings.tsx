@@ -1,3 +1,4 @@
+import { afterOverlay } from '@/hooks/use-back-dismiss.ts'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Ban, Filter, KeyRound } from 'lucide-react'
@@ -69,7 +70,8 @@ function DeleteAccount({ token }: { token: string }) {
       clearMe()
       setConfirming(false)
       toast.success(t({ id: 'mastodon.deletes.success_msg', defaultMessage: 'Your account was successfully deleted' }))
-      window.location.assign('/')
+      // Once the question is off the history, or its step back calls this off.
+      afterOverlay(() => window.location.assign('/'))
     } catch (e) {
       setConfirming(false)
       toast.error(

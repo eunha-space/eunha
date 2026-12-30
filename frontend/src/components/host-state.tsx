@@ -22,8 +22,9 @@ function Teller() {
   const composes = useComposes(path)
   const overlay = useOverlayOpen('screen')
   const drawer = useOverlayOpen('drawer')
+  const question = useOverlayOpen('question')
   // Over the page, what is open goes first, by the web view's own swipe.
-  const swipesBack = useIsMobile() && hostLeavesBackSwipe() && !overlay && !drawer && swipeGoesBack()
+  const swipesBack = useIsMobile() && hostLeavesBackSwipe() && !overlay && !drawer && !question && swipeGoesBack()
   const unreadNotifications = useUnreadNotifications(token)
   const unreadMessages = useUnreadConversations(token)
   useEffect(() => {

@@ -81,6 +81,7 @@ import {
 import { hasThumbnail, MediaAttachments } from '@/components/media-attachments.tsx'
 import { Poll } from '@/components/poll.tsx'
 import { INTERACTIVE, QuotedStatus } from '@/components/quoted-post.tsx'
+import { afterOverlay } from '@/hooks/use-back-dismiss.ts'
 import { useGoBack } from '@/hooks/use-go-back.ts'
 import { useLongPress } from '@/hooks/use-long-press.ts'
 import { useOpenPage } from '@/hooks/use-open-page.ts'
@@ -1471,7 +1472,7 @@ export function StatusCard({
           token={token}
           onClose={() => setConfirmingDelete(false)}
           // The page is about this post, so nothing is left to read on it.
-          onDeleted={inViewer ? onDeleted : detailed ? goBack : undefined}
+          onDeleted={inViewer ? onDeleted : detailed ? () => afterOverlay(goBack) : undefined}
         />
       )}
       {limiting && <LimitAccountDialog account={status.account} token={token} onClose={() => setLimiting(false)} />}
@@ -1482,7 +1483,7 @@ export function StatusCard({
           onClose={() => setSuspending(false)}
           onDone={() => {
             if (inViewer) onDeleted?.()
-            else if (detailed) goBack()
+            else if (detailed) afterOverlay(goBack)
           }}
         />
       )}
@@ -1496,7 +1497,7 @@ export function StatusCard({
             if (moderating === 'mark_as_sensitive') return changed({ ...status, sensitive: true })
             markDeleted(status.id)
             if (inViewer) onDeleted?.()
-            else if (detailed) goBack()
+            else if (detailed) afterOverlay(goBack)
           }}
         />
       )}

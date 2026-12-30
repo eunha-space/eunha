@@ -300,6 +300,10 @@ button is at the end of each row. A phone's Messages has no **New** at the top,
 as the round button starts one. The button at the top of **Notifications**
 opens the requests and the policy, and has on it how many requests wait.
 
+Back closes what is open over the page before it leaves the page: the drawer,
+the composer, a picture, and a question such as whether to delete a chat, which
+it answers no.
+
 **Saved** has two tabs, **Bookmarks** (`/bookmarks`), which it opens on, and
 **Likes** (`/favourites`), the posts the member has bookmarked and those they
 have liked, the latest first (`saved-page`). They go from one to the other as

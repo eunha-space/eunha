@@ -80,6 +80,20 @@ test('deleting a post on its own page goes back to a timeline without it', async
   expect(deleted).toEqual(['2'])
 })
 
+test('deleting a post on its own page goes back over the question and the page, no further', async ({ page }) => {
+  await setUp(page)
+  await page.goto('/@alice')
+  await page.getByRole('link', { name: 'Home' }).first().click()
+  await expect(page).toHaveURL('/')
+  await doomed(page).locator('a[href="/@alice/2"]').first().click()
+  await expect(page).toHaveURL('/@alice/2')
+  await deletePost(page)
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await page.goBack()
+  await expect(page).toHaveURL('/@alice')
+})
+
 test('a post opened directly leaves for home once deleted', async ({ page }) => {
   await setUp(page)
   await page.goto('/@alice/2')

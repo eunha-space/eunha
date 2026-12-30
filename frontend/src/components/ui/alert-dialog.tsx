@@ -2,10 +2,14 @@ import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
 
 import { cn } from "@/lib/utils"
+import { useBackDismiss } from "@/hooks/use-back-dismiss"
 import { Button } from "@/components/ui/button"
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+  // Back answers no, as Escape does, rather than leave the page under it.
+  const actions = React.useRef<AlertDialogPrimitive.Root.Actions>(null)
+  useBackDismiss(!!props.open, () => actions.current?.close(), "question")
+  return <AlertDialogPrimitive.Root data-slot="alert-dialog" actionsRef={actions} {...props} />
 }
 
 function AlertDialogTrigger({ ...props }: AlertDialogPrimitive.Trigger.Props) {

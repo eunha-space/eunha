@@ -151,7 +151,7 @@ function note(opened = false) {
   noted = at
   const { pathname, search, hash } = window.location
   // An overlay's entry over the page is not the page's.
-  const { eunhaOverlay: _, eunhaPage: __, ...state } = (window.history.state ?? {}) as { key?: string; eunhaOverlay?: string; eunhaPage?: number }
+  const { eunhaOverlay: _, eunhaOverlays: __, eunhaPage: ___, ...state } = (window.history.state ?? {}) as { key?: string; eunhaOverlay?: string; eunhaOverlays?: string[]; eunhaPage?: number }
   entries[at] = { url: pathname + search + hash, state: { ...state, idx: at } }
 }
 

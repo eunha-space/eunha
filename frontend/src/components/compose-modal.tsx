@@ -154,8 +154,11 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   // when there is a draft to lose.
   useBackDismiss(open, () => {
     setDraftsOpen(false)
-    if (dirtyNow.current) setConfirmingDiscard(true)
-    else close()
+    if (dirtyNow.current) {
+      setConfirmingDiscard(true)
+      return false
+    }
+    close()
   })
 
   // The close button, the dimmed page and Escape: straight away when there
