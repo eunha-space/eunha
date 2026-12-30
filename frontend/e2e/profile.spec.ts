@@ -894,16 +894,17 @@ test('the header and avatar are changed in the edit profile dialog', async ({ pa
 
   await page.getByRole('button', { name: 'Edit profile' }).click()
   const dialog = page.getByRole('dialog', { name: 'Edit profile' })
-  await expect(dialog.getByRole('button', { name: 'Upload header image' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Change header image' })).toBeVisible()
+  // The default avatar has nothing to remove, so its button uploads one.
   await expect(dialog.getByRole('button', { name: 'Upload avatar image' })).toBeVisible()
-  // The default avatar has nothing to remove.
-  await expect(dialog.getByRole('button', { name: 'Remove avatar image' })).toHaveCount(0)
   if (process.env.SHOT_DIR) {
     await page.waitForTimeout(300)
     await page.screenshot({ path: `${process.env.SHOT_DIR}/edit-profile.png` })
   }
 
-  await dialog.getByRole('button', { name: 'Remove header image' }).click()
+  await dialog.getByRole('button', { name: 'Change header image' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Upload header image' })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Remove header image' }).click()
   await expect(dialog.locator('img[src$="/header.svg"]')).toHaveCount(0)
   // A GIF skips the crop, which would lose its frames.
   await dialog.locator('input[type="file"]').first().setInputFiles({
@@ -911,7 +912,7 @@ test('the header and avatar are changed in the edit profile dialog', async ({ pa
     mimeType: 'image/gif',
     buffer: Buffer.from('R0lGODlhAQABAAAAACw=', 'base64'),
   })
-  await expect(dialog.getByRole('button', { name: 'Remove avatar image' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Change avatar image' })).toBeVisible()
   expect(sent).toEqual([])
 
   await dialog.getByRole('button', { name: 'Save' }).click()

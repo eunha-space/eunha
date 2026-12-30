@@ -3,8 +3,9 @@ import type { createBrowserRouter } from 'react-router-dom'
 import { isLanguageRemount } from '@/lib/language-remount.ts'
 
 /** What an overlay covers: the whole screen, or, as the phone's drawer, only the
-    side of it. A window, or a question, lies in the middle of what is there. */
-type OverlayKind = 'screen' | 'drawer' | 'window' | 'menu'
+    side of it. A window, or a question, lies in the middle of what is there; a
+    form is a window that covers the whole of a phone's screen. */
+export type OverlayKind = 'screen' | 'drawer' | 'window' | 'form' | 'menu'
 
 // `idx` is React Router's number for an entry. An overlay's has the next one,
 // as it is one more to go back over: a link's page that takes its place is
@@ -132,7 +133,7 @@ export function useBackDismiss(open: boolean, close: () => void | false, kind: O
       }
       if (!closingAll) enter()
       // A window is the page's, and would be gone with it.
-      else if (kind === 'window') {
+      else if (kind === 'window' || kind === 'form') {
         kept = id
         enter()
       }
@@ -189,7 +190,7 @@ export function navigateOverOverlays(router: ReturnType<typeof createBrowserRout
     if (typeof to === 'number') return go(to)
     const over = opened.get(overlaysHere().at(-1) ?? '')
     going++
-    return go(to, over === 'window' || over === 'menu' ? { ...options, replace: true } : options).finally(() => {
+    return go(to, over === 'window' || over === 'form' || over === 'menu' ? { ...options, replace: true } : options).finally(() => {
       going--
       takeOff()
     })

@@ -76,6 +76,32 @@ test('a profile being edited is closed by Back, which asks first once something 
   await expect.poll(() => path(page)).toBe('/')
 })
 
+test('the parts of the profile editor go back to it, with what was written in them', async ({ page }) => {
+  await openFromHome(page, '/@alice')
+  await page.getByRole('button', { name: 'Edit profile' }).click()
+  const editor = page.getByRole('dialog')
+  const name = editor.getByRole('textbox', { name: 'Display name' })
+  await expect(name).toBeVisible()
+  await editor.getByRole('button', { name: /^Links and details/ }).click()
+  await expect(name).toHaveCount(0)
+  await editor.getByRole('button', { name: 'Add field' }).click()
+  await editor.getByPlaceholder('Label').fill('Home')
+  await page.goBack()
+  await expect(name).toBeVisible()
+  await editor.getByRole('button', { name: /^Links and details/ }).click()
+  await expect(editor.getByPlaceholder('Label')).toHaveValue('Home')
+  await editor.getByRole('button', { name: 'Back', exact: true }).click()
+  await editor.getByRole('button', { name: /^Featured hashtags/ }).click()
+  await expect(editor.getByPlaceholder('Add a hashtag')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(name).toBeVisible()
+  // The link is a change, so leaving asks.
+  await page.waitForTimeout(300)
+  await page.goBack()
+  await expect(page.getByRole('alertdialog')).toBeVisible()
+  expect(await path(page)).toBe('/@alice')
+})
+
 test('a post being reported is closed by Back', async ({ page }) => {
   await openFromHome(page, '/@bob')
   await page.locator('[data-post]').first().getByRole('button', { name: 'More', exact: true }).click()
@@ -105,8 +131,8 @@ test('an app’s tab or button to write does not throw away a profile being chan
   const window = page.getByRole('dialog')
   const question = page.getByRole('alertdialog')
   await expect(window).toBeVisible()
-  // The app's button would lie over what is in the window.
-  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { told: unknown[] }).told.at(-1))).toMatchObject({ overlay: false, drawer: true, goesBack: true })
+  // It has the screen to itself, so the app's bar goes.
+  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { told: unknown[] }).told.at(-1))).toMatchObject({ overlay: true, goesBack: true })
   await window.getByRole('textbox').first().fill('Somebody else')
   for (const press of [
     () => open(page, '/notifications'),

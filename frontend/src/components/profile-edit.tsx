@@ -1,14 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DragDropProvider, KeyboardSensor, PointerSensor } from '@dnd-kit/react'
 import { PointerActivationConstraints } from '@dnd-kit/dom'
 import { isSortable, useSortable } from '@dnd-kit/react/sortable'
 import { arrayMove } from '@dnd-kit/helpers'
-import {
-  Camera,
-  GripVertical,
-  Trash2,
-  X,
-} from 'lucide-react'
+import { ArrowLeft, Camera, ChevronRight, GripVertical, ImagePlus, Trash2 } from 'lucide-react'
 
 import type { mastodon } from '@/masto.ts'
 import {
@@ -28,13 +23,21 @@ import {
   DialogContent,
   DialogTitle,
 } from '@/components/ui/dialog.tsx'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu.tsx'
+import { useBackDismiss } from '@/hooks/use-back-dismiss.ts'
+import { useIsMobile } from '@/hooks/use-mobile.ts'
+import { useSeen, useStillPage } from '@/hooks/use-still-page.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { XButton } from '@/components/ui/x-button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip.tsx'
 import { LinesSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 import { hasCustomAvatar, hasCustomHeader, type ImageKind } from '@/lib/profile-images.ts'
@@ -92,7 +95,7 @@ function SortableFieldRow({
   return (
     <div
       ref={ref}
-      className={cn('bg-card flex gap-2 rounded-md', isDragSource && 'shadow-lg')}
+      className={cn('md:bg-card bg-background flex gap-2 rounded-md', isDragSource && 'shadow-lg')}
     >
       <button
         ref={handleRef}
@@ -103,22 +106,25 @@ function SortableFieldRow({
       >
         <GripVertical className="size-4" />
       </button>
-      <Input
-        value={row.name}
-        maxLength={FIELD_CHARS}
-        disabled={disabled}
-        onChange={(event) => onChange('name', event.currentTarget.value)}
-        placeholder={t({ id: 'account_edit.field_edit_modal.name_label', defaultMessage: 'Label' })}
-        className="flex-1"
-      />
-      <Input
-        value={row.value}
-        maxLength={FIELD_CHARS}
-        disabled={disabled}
-        onChange={(event) => onChange('value', event.currentTarget.value)}
-        placeholder={t({ id: 'mastodon.simple_form.labels.account.fields.value', defaultMessage: 'Content' })}
-        className="flex-1"
-      />
+      {/* One over the other on a phone, where side by side neither shows much. */}
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 md:flex-row md:gap-2">
+        <Input
+          value={row.name}
+          maxLength={FIELD_CHARS}
+          disabled={disabled}
+          onChange={(event) => onChange('name', event.currentTarget.value)}
+          placeholder={t({ id: 'account_edit.field_edit_modal.name_label', defaultMessage: 'Label' })}
+          className="font-medium md:flex-1 md:font-normal"
+        />
+        <Input
+          value={row.value}
+          maxLength={FIELD_CHARS}
+          disabled={disabled}
+          onChange={(event) => onChange('value', event.currentTarget.value)}
+          placeholder={t({ id: 'mastodon.simple_form.labels.account.fields.value', defaultMessage: 'Content' })}
+          className="md:flex-1"
+        />
+      </div>
       <Button
         variant="ghost"
         size="icon"
@@ -136,9 +142,12 @@ function SortableFieldRow({
 // leaves the current one as it is.
 type ImageChange = { file: File; url: string } | 'remove' | null
 
-// The edit dialog, after X's: the header and the avatar at the top, each with
-// buttons over it to pick a new picture or take it away, then the name, the
-// bio and the fields. Nothing is sent until Save, pictures included.
+// The editor: the header and the avatar at the top, each with one button to
+// change it, then the name, the bio and the rest. On a phone it is a page of
+// its own, where the links and the hashtags each have one more, so that the
+// name and the bio have the room above the keyboard; from `md` it is a window
+// with all of it. Nothing is sent until Save, pictures included, but the
+// hashtags.
 export function ProfileEditModal({
   token,
   account,
@@ -167,6 +176,24 @@ export function ProfileEditModal({
   const [avatarChange, setAvatarChange] = useState<ImageChange>(null)
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
   const [discarding, setDiscarding] = useState(false)
+  // The part that has a phone's screen to itself.
+  const [opened, setPart] = useState<'links' | 'hashtags' | null>(null)
+  const isPhone = useIsMobile()
+  const part = isPhone ? opened : null
+  useBackDismiss(part !== null, () => setPart(null), 'form')
+  const editor = useRef<HTMLDivElement>(null)
+  useStillPage(isPhone)
+  useSeen(editor, isPhone)
+  const scroller = useRef<HTMLDivElement>(null)
+  // Coming back from a part, the page is where it was.
+  const wasAt = useRef(0)
+  const openPart = (next: 'links' | 'hashtags') => {
+    wasAt.current = scroller.current?.scrollTop ?? 0
+    setPart(next)
+  }
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = part ? 0 : wasAt.current
+  }, [part])
   const avatarInputRef = useRef<HTMLInputElement>(null)
   const headerInputRef = useRef<HTMLInputElement>(null)
 
@@ -337,18 +364,137 @@ export function ProfileEditModal({
   )
   const atTagLimit = (featured?.length ?? 0) >= FEATURED_TAG_MAX
 
+  const linksTitle = t({ id: 'eunha.profile.links_and_details', defaultMessage: 'Links and details' })
+  const hashtagsTitle = t({ id: 'account_edit.featured_hashtags.title', defaultMessage: 'Featured hashtags' })
+  const links = (
+    <div className="grid gap-3 text-sm md:gap-2">
+      <DragDropProvider
+        sensors={fieldSensors}
+        onDragEnd={(event) => {
+          // As the advanced layout's columns: keep the order on screen,
+          // unless Escape put the rows back.
+          if (event.canceled) return
+          const { source } = event.operation
+          if (!isSortable(source)) return
+          setFields((cur) => arrayMove(cur, source.initialIndex, source.index))
+        }}
+      >
+        {fields.map((field, index) => (
+          <SortableFieldRow
+            key={field.id}
+            row={field}
+            index={index}
+            disabled={busy}
+            onChange={(key, value) => setField(field.id, key, value)}
+            onRemove={() => removeField(field.id)}
+          />
+        ))}
+      </DragDropProvider>
+      {fields.length < FIELD_MAX && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          onClick={addField}
+          className="justify-self-start"
+        >
+          {t({ id: 'account_edit.custom_fields.add_label', defaultMessage: 'Add field' })}
+        </Button>
+      )}
+    </div>
+  )
+  const hashtags = (
+    <div className="grid gap-3 text-sm md:gap-2">
+      {featured === null ? (
+        <LinesSkeleton count={1} className="w-48" />
+      ) : (
+        <>
+          {featured.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {featured.map((tag) => (
+                <li
+                  key={tag.id}
+                  className="bg-muted flex items-center gap-1 rounded-full px-3 py-1"
+                >
+                  <span>#{tag.name}</span>
+                  <button
+                    type="button"
+                    className="text-muted-foreground hover:text-foreground disabled:opacity-50"
+                    disabled={tagBusy}
+                    onClick={() => void removeTag(tag.id)}
+                    aria-label={t({ id: 'eunha.profile.remove', defaultMessage: 'Remove #{name}' }, { name: tag.name })}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!atTagLimit && (
+            <div className="flex gap-2">
+              <Input
+                value={newTag}
+                disabled={tagBusy}
+                onChange={(event) => setNewTag(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  // The Enter that finishes a Hangul syllable adds nothing.
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+                    event.preventDefault()
+                    void addTag(newTag)
+                  }
+                }}
+                placeholder={t({ id: 'eunha.profile.add_a_hashtag', defaultMessage: 'Add a hashtag' })}
+                className="flex-1"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={tagBusy || newTag.trim() === ''}
+                onClick={() => void addTag(newTag)}
+              >
+                {t({ id: 'lists.add_member', defaultMessage: 'Add' })}
+              </Button>
+            </div>
+          )}
+          {atTagLimit && (
+            <p className="text-muted-foreground text-xs">
+              {t({ id: 'eunha.profile.featured_tag_limit', defaultMessage: 'You\'ve reached the limit of {count} featured hashtags.' }, { count: FEATURED_TAG_MAX })}
+            </p>
+          )}
+          {!atTagLimit && openSuggestions.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {openSuggestions.map((tag) => (
+                <button
+                  key={tag.name}
+                  type="button"
+                  className="text-primary text-xs hover:underline disabled:opacity-50"
+                  disabled={tagBusy}
+                  onClick={() => void addTag(tag.name)}
+                >
+                  #{tag.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {tagError && <p className="text-destructive text-xs">{tagError}</p>}
+        </>
+      )}
+    </div>
+  )
+
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) requestClose()
+        if (open) return
+        // Escape, from a part, goes back as its arrow does.
+        if (part) setPart(null)
+        else requestClose()
       }}
       back={requestClose}
+      kind={isPhone ? 'form' : 'window'}
     >
-      <DialogContent
-        showCloseButton={false}
-        className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-xl"
-      >
+      <DialogContent fillsPhone showCloseButton={false} className="flex flex-col gap-0 p-0 md:max-h-[90vh] md:max-w-xl md:overflow-hidden">
         <input
           ref={avatarInputRef}
           type="file"
@@ -363,222 +509,138 @@ export function ProfileEditModal({
           className="hidden"
           onChange={onImageSelected('header')}
         />
-        <div className="bg-popover sticky top-0 z-10 flex items-center gap-3 px-3 py-2">
-          <DialogClose
-            disabled={busy}
-            render={
-              <XButton
-                className="-my-0.5 max-md:-my-1"
-                aria-label={t({ id: 'lightbox.close', defaultMessage: 'Close' })}
-              />
-            }
-          />
-          <DialogTitle className="flex-1 text-base font-semibold">
-            {t({ id: 'account.edit_profile', defaultMessage: 'Edit profile' })}
-          </DialogTitle>
-          <Button size="sm" onClick={() => void save()} disabled={busy}>
-            {t({ id: 'lists.save', defaultMessage: 'Save' })}
-          </Button>
-        </div>
-
-        <div className="bg-muted relative">
-          {shownHeader && shownHeader !== failedHeader ? (
-            <img src={shownHeader} alt="" onError={() => setFailedHeader(shownHeader)} className="h-auto w-full" />
-          ) : (
-            <div className="aspect-[3/1] w-full" />
-          )}
-          <div className="absolute inset-0 flex items-center justify-center gap-3 bg-black/25">
-            <ImageOverlayButton
-              label={t({ id: 'eunha.profile.upload_header_image', defaultMessage: 'Upload header image' })}
-              disabled={busy}
-              onClick={() => headerInputRef.current?.click()}
-            >
-              <Camera />
-            </ImageOverlayButton>
-            {shownHeader && (
-              <ImageOverlayButton
-                label={t({ id: 'eunha.profile.remove_header_image', defaultMessage: 'Remove header image' })}
-                disabled={busy}
-                onClick={() => setHeaderChange('remove')}
-              >
-                <X />
-              </ImageOverlayButton>
-            )}
-          </div>
-        </div>
-
-        <div className="relative -mt-10 ml-4 size-20">
-          <Avatar className="ring-popover size-20 ring-4">
-            <AvatarImage src={shownAvatar} alt="" />
-            <AvatarFallback acct={account.acct} />
-          </Avatar>
-          <div className="absolute inset-0 flex items-center justify-center gap-1 rounded-full bg-black/25">
-            <ImageOverlayButton
-              label={t({ id: 'eunha.profile.upload_avatar_image', defaultMessage: 'Upload avatar image' })}
-              disabled={busy}
-              onClick={() => avatarInputRef.current?.click()}
-            >
-              <Camera />
-            </ImageOverlayButton>
-            {avatarChange !== 'remove' && (avatarChange || hasCustomAvatar(account.avatar)) && (
-              <ImageOverlayButton
-                label={t({ id: 'eunha.profile.remove_avatar_image', defaultMessage: 'Remove avatar image' })}
-                disabled={busy}
-                onClick={() => setAvatarChange('remove')}
-              >
-                <X />
-              </ImageOverlayButton>
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-5 p-4">
-          <label className="grid gap-2 text-sm">
-            <span className="text-muted-foreground">{t({ id: 'account_edit.display_name.title', defaultMessage: 'Display name' })}</span>
-            <Input
-              value={displayName}
-              maxLength={DISPLAY_NAME_MAX}
-              disabled={busy}
-              onChange={(event) => setDisplayName(event.currentTarget.value)}
-              placeholder={t({ id: 'eunha.profile.your_name', defaultMessage: 'Your name' })}
-            />
-            <span className="text-muted-foreground text-right text-xs">
-              {DISPLAY_NAME_MAX - displayName.length}
-            </span>
-          </label>
-
-          <label className="grid gap-2 text-sm">
-            <span className="text-muted-foreground">{t({ id: 'collections.collection_description', defaultMessage: 'Description' })}</span>
-            <Textarea
-              value={note}
-              maxLength={NOTE_MAX}
-              rows={5}
-              disabled={busy}
-              onChange={(event) => setNote(event.currentTarget.value)}
-              placeholder={t({ id: 'eunha.profile.tell_people_about_yourself', defaultMessage: 'Tell people about yourself' })}
-            />
-            <span className="text-muted-foreground text-right text-xs">
-              {NOTE_MAX - note.length}
-            </span>
-          </label>
-
-          <div className="grid gap-2 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">{t({ id: 'eunha.profile.profile_metadata', defaultMessage: 'Profile metadata' })}</span>
-              <span className="text-muted-foreground text-xs">
-                {fields.length}/{FIELD_MAX}
-              </span>
-            </div>
-            <DragDropProvider
-              sensors={fieldSensors}
-              onDragEnd={(event) => {
-                // As the advanced layout's columns: keep the order on screen,
-                // unless Escape put the rows back.
-                if (event.canceled) return
-                const { source } = event.operation
-                if (!isSortable(source)) return
-                setFields((cur) => arrayMove(cur, source.initialIndex, source.index))
-              }}
-            >
-              {fields.map((field, index) => (
-                <SortableFieldRow
-                  key={field.id}
-                  row={field}
-                  index={index}
-                  disabled={busy}
-                  onChange={(key, value) => setField(field.id, key, value)}
-                  onRemove={() => removeField(field.id)}
-                />
-              ))}
-            </DragDropProvider>
-            {fields.length < FIELD_MAX && (
+        <div ref={editor} className="profile-editor flex min-h-0 flex-col">
+          <div className="flex shrink-0 items-center gap-2 border-b px-2 py-2 md:gap-3 md:px-3">
+            {isPhone ? (
               <Button
-                variant="outline"
-                size="sm"
+                variant="ghost"
+                size="icon"
                 disabled={busy}
-                onClick={addField}
-                className="justify-self-start"
+                aria-label={t({ id: 'column_back_button.label', defaultMessage: 'Back' })}
+                onClick={() => (part ? setPart(null) : requestClose())}
               >
-                {t({ id: 'account_edit.custom_fields.add_label', defaultMessage: 'Add field' })}
+                <ArrowLeft className="size-5" />
+              </Button>
+            ) : (
+              <DialogClose
+                disabled={busy}
+                render={<XButton className="-my-0.5" aria-label={t({ id: 'lightbox.close', defaultMessage: 'Close' })} />}
+              />
+            )}
+            <DialogTitle className="min-w-0 flex-1 truncate py-1 text-lg font-bold md:text-base md:font-semibold">
+              {part === 'links' ? linksTitle : part === 'hashtags' ? hashtagsTitle : t({ id: 'account.edit_profile', defaultMessage: 'Edit profile' })}
+            </DialogTitle>
+            {!part && (
+              <Button size="sm" onClick={() => void save()} disabled={busy} className="max-md:h-9 max-md:px-4">
+                {t({ id: 'lists.save', defaultMessage: 'Save' })}
               </Button>
             )}
           </div>
+          {error && <p role="alert" className="text-destructive shrink-0 px-4 pt-3 text-sm">{error}</p>}
 
-          {error && <p className="text-destructive text-sm">{error}</p>}
-          <div className="grid gap-2 border-t pt-4 text-sm">
-            <span className="text-muted-foreground">{t({ id: 'account_edit.featured_hashtags.title', defaultMessage: 'Featured hashtags' })}</span>
-            {featured === null ? (
-              <LinesSkeleton count={1} className="w-48" />
+          <div
+            ref={scroller}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain max-md:pb-[max(1rem,env(safe-area-inset-bottom))]"
+          >
+            {part ? (
+              <div className="p-4">{part === 'links' ? links : hashtags}</div>
             ) : (
               <>
-                {featured.length > 0 && (
-                  <ul className="flex flex-wrap gap-2">
-                    {featured.map((tag) => (
-                      <li
-                        key={tag.id}
-                        className="bg-muted flex items-center gap-1 rounded-full px-3 py-1"
-                      >
-                        <span>#{tag.name}</span>
-                        <button
-                          type="button"
-                          className="text-muted-foreground hover:text-foreground disabled:opacity-50"
-                          disabled={tagBusy}
-                          onClick={() => void removeTag(tag.id)}
-                          aria-label={t({ id: 'eunha.profile.remove', defaultMessage: 'Remove #{name}' }, { name: tag.name })}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {!atTagLimit && (
-                  <div className="flex gap-2">
+                <div className="bg-muted relative">
+                  {shownHeader && shownHeader !== failedHeader ? (
+                    <img src={shownHeader} alt="" onError={() => setFailedHeader(shownHeader)} className="aspect-[3/1] w-full object-cover" />
+                  ) : (
+                    <div className="aspect-[3/1] w-full" />
+                  )}
+                  <PictureButton
+                    className="absolute right-3 bottom-3"
+                    label={t({ id: 'eunha.profile.change_header_image', defaultMessage: 'Change header image' })}
+                    upload={t({ id: 'eunha.profile.upload_header_image', defaultMessage: 'Upload header image' })}
+                    remove={t({ id: 'eunha.profile.remove_header_image', defaultMessage: 'Remove header image' })}
+                    disabled={busy}
+                    onUpload={() => headerInputRef.current?.click()}
+                    onRemove={shownHeader ? () => setHeaderChange('remove') : undefined}
+                  />
+                </div>
+
+                <div className="relative -mt-10 ml-4 w-fit">
+                  <Avatar className="ring-background md:ring-popover size-22 ring-4">
+                    <AvatarImage src={shownAvatar} alt="" />
+                    <AvatarFallback acct={account.acct} />
+                  </Avatar>
+                  <PictureButton
+                    className="absolute -right-1.5 -bottom-1"
+                    label={t({ id: 'eunha.profile.change_avatar_image', defaultMessage: 'Change avatar image' })}
+                    upload={t({ id: 'eunha.profile.upload_avatar_image', defaultMessage: 'Upload avatar image' })}
+                    remove={t({ id: 'eunha.profile.remove_avatar_image', defaultMessage: 'Remove avatar image' })}
+                    disabled={busy}
+                    onUpload={() => avatarInputRef.current?.click()}
+                    onRemove={
+                      avatarChange !== 'remove' && (avatarChange || hasCustomAvatar(account.avatar))
+                        ? () => setAvatarChange('remove')
+                        : undefined
+                    }
+                  />
+                </div>
+
+                <div className="mt-3 md:mt-0 md:space-y-4 md:p-4">
+                  <label className={FIELD}>
+                    <span className={FIELD_NAME}>
+                      {t({ id: 'account_edit.display_name.title', defaultMessage: 'Display name' })}
+                      <span className={FIELD_LEFT}>{DISPLAY_NAME_MAX - displayName.length}</span>
+                    </span>
                     <Input
-                      value={newTag}
-                      disabled={tagBusy}
-                      onChange={(event) => setNewTag(event.currentTarget.value)}
-                      onKeyDown={(event) => {
-                        // The Enter that finishes a Hangul syllable adds nothing.
-                        if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) {
-                          event.preventDefault()
-                          void addTag(newTag)
-                        }
-                      }}
-                      placeholder={t({ id: 'eunha.profile.add_a_hashtag', defaultMessage: 'Add a hashtag' })}
-                      className="flex-1"
+                      value={displayName}
+                      maxLength={DISPLAY_NAME_MAX}
+                      disabled={busy}
+                      onChange={(event) => setDisplayName(event.currentTarget.value)}
+                      placeholder={t({ id: 'eunha.profile.your_name', defaultMessage: 'Your name' })}
+                      className={BARE}
                     />
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={tagBusy || newTag.trim() === ''}
-                      onClick={() => void addTag(newTag)}
-                    >
-                      {t({ id: 'lists.add_member', defaultMessage: 'Add' })}
-                    </Button>
-                  </div>
-                )}
-                {atTagLimit && (
-                  <p className="text-muted-foreground text-xs">
-                    {t({ id: 'eunha.profile.featured_tag_limit', defaultMessage: 'You\'ve reached the limit of {count} featured hashtags.' }, { count: FEATURED_TAG_MAX })}
-                  </p>
-                )}
-                {!atTagLimit && openSuggestions.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {openSuggestions.map((tag) => (
-                      <button
-                        key={tag.name}
-                        type="button"
-                        className="text-primary text-xs hover:underline disabled:opacity-50"
-                        disabled={tagBusy}
-                        onClick={() => void addTag(tag.name)}
-                      >
-                        #{tag.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {tagError && <p className="text-destructive text-xs">{tagError}</p>}
+                  </label>
+
+                  <label className={FIELD}>
+                    <span className={FIELD_NAME}>
+                      {t({ id: 'onboarding.profile.note', defaultMessage: 'Bio' })}
+                      <span className={FIELD_LEFT}>{NOTE_MAX - note.length}</span>
+                    </span>
+                    <Textarea
+                      value={note}
+                      maxLength={NOTE_MAX}
+                      rows={5}
+                      disabled={busy}
+                      onChange={(event) => setNote(event.currentTarget.value)}
+                      placeholder={t({ id: 'eunha.profile.tell_people_about_yourself', defaultMessage: 'Tell people about yourself' })}
+                      className={cn(BARE, 'min-h-28 max-md:resize-none')}
+                    />
+                  </label>
+
+                  {isPhone ? (
+                    <>
+                      <PartRow title={linksTitle} value={fields.length > 0 ? String(fields.length) : ''} disabled={busy} onOpen={() => openPart('links')} />
+                      <PartRow
+                        title={hashtagsTitle}
+                        value={(featured ?? []).map((tag) => `#${tag.name}`).join(' ')}
+                        disabled={busy}
+                        onOpen={() => openPart('hashtags')}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <section className="grid gap-2 text-sm">
+                        <div className="text-muted-foreground flex items-center justify-between">
+                          {linksTitle}
+                          <span className="text-xs">{fields.length}/{FIELD_MAX}</span>
+                        </div>
+                        {links}
+                      </section>
+                      <section className="grid gap-2 border-t pt-4 text-sm">
+                        <span className="text-muted-foreground">{hashtagsTitle}</span>
+                        {hashtags}
+                      </section>
+                    </>
+                  )}
+                </div>
               </>
             )}
           </div>
@@ -607,36 +669,75 @@ export function ProfileEditModal({
   )
 }
 
-// A round button laid over a picture in the edit dialog, as X draws them.
-function ImageOverlayButton({
+// On a phone a field is a row across the screen, its name in the accent while
+// it is written in; from `md` it is a box under its name.
+const FIELD = 'group/field grid gap-1 text-sm max-md:border-b max-md:px-4 max-md:py-3 md:gap-2'
+const FIELD_NAME =
+  'text-muted-foreground max-md:group-focus-within/field:text-primary flex justify-between max-md:text-xs max-md:font-medium'
+const FIELD_LEFT = 'text-muted-foreground text-xs font-normal tabular-nums max-md:invisible max-md:group-focus-within/field:visible'
+const BARE =
+  'max-md:h-auto max-md:rounded-none max-md:border-0 max-md:bg-transparent! max-md:p-0 max-md:focus-visible:ring-0'
+
+/** What leads to a part of the editor with a phone's screen to itself. */
+function PartRow({ title, value, disabled, onOpen }: { title: string; value: string; disabled: boolean; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onOpen}
+      className="active:bg-muted focus-visible:bg-muted flex min-h-13 w-full items-center gap-2 border-b px-4 text-left text-base outline-none"
+    >
+      <span className="shrink-0">{title}</span>
+      <span className="text-muted-foreground ml-auto min-w-0 truncate text-sm">{value}</span>
+      <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+    </button>
+  )
+}
+
+// The one button on a picture: with a picture of the member's own it offers
+// another or none, and without one goes straight to choosing it.
+function PictureButton({
   label,
+  upload,
+  remove,
   disabled,
-  onClick,
-  children,
+  className,
+  onUpload,
+  onRemove,
 }: {
   label: string
+  upload: string
+  remove: string
   disabled: boolean
-  onClick: () => void
-  children: React.ReactNode
+  className: string
+  onUpload: () => void
+  onRemove?: () => void
 }) {
+  const look = cn(
+    'size-9 rounded-full border-0 bg-neutral-800 text-white hover:bg-neutral-700 hover:text-white aria-expanded:bg-neutral-700 aria-expanded:text-white [&_svg]:size-4.5',
+    className,
+  )
+  if (!onRemove) {
+    return (
+      <Button size="icon" variant="ghost" aria-label={upload} title={upload} disabled={disabled} onClick={onUpload} className={look}>
+        <Camera />
+      </Button>
+    )
+  }
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-9 rounded-full bg-black/60 text-white hover:bg-black/45 hover:text-white"
-            aria-label={label}
-            disabled={disabled}
-            onClick={onClick}
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button size="icon" variant="ghost" aria-label={label} title={label} disabled={disabled} className={look} />}>
+        <Camera />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
+        <DropdownMenuItem onClick={onUpload}>
+          <ImagePlus /> {upload}
+        </DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onClick={onRemove}>
+          <Trash2 /> {remove}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

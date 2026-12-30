@@ -595,6 +595,15 @@
     }
   }
 
+  /* So does the profile editor (components/profile-edit.tsx), whose bar stays
+     and whose fields scroll under it. */
+  @media (max-width: 767px) {
+    .profile-editor {
+      height: calc(var(--seen-top, 0px) + var(--seen-height, 100%));
+      padding-top: max(var(--seen-top, 0px), env(safe-area-inset-top));
+    }
+  }
+
   .compose-backdrop {
     display: none;
   }

@@ -20,7 +20,8 @@ function Teller() {
   const token = getToken()
   const path = useLocation().pathname
   const composes = useComposes(path)
-  const overlay = useOverlayOpen('screen')
+  const hasScreen = useOverlayOpen('screen')
+  const overlay = useOverlayOpen('form') || hasScreen
   const hasDrawer = useOverlayOpen('drawer')
   const hasWindow = useOverlayOpen('window')
   const menu = useOverlayOpen('menu')
