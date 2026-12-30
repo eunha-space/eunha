@@ -196,24 +196,26 @@ function DimensionCard({
         <h2 className="text-sm font-semibold">{label}</h2>
         {loading && <RankSkeleton />}
         {!loading && rows.length === 0 && <p className="text-muted-foreground text-xs">{t({ id: 'eunha.admin.dashboard.no_data', defaultMessage: 'No data' })}</p>}
-        {rows.length > 0 && <ul className="space-y-1.5">
-          {rows.map((r) => (
-            <li key={r.key} className="space-y-0.5" title={`${r.human_key}: ${r.human_value ?? r.value}`}>
-              <div className="flex justify-between gap-2 text-xs">
-                <span className="truncate">{r.human_key}</span>
-                <span className="text-muted-foreground shrink-0 tabular-nums">
-                  {r.human_value ?? r.value}
-                </span>
-              </div>
-              <div className="bg-muted h-1 rounded-full">
-                <div
-                  className="bg-primary h-1 rounded-full"
-                  style={{ width: `${((Number(r.value) || 0) / max) * 100}%` }}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>}
+        {rows.length > 0 && (
+          <ul className="space-y-1.5">
+            {rows.map((r) => (
+              <li key={r.key} className="space-y-0.5" title={`${r.human_key}: ${r.human_value ?? r.value}`}>
+                <div className="flex justify-between gap-2 text-xs">
+                  <span className="truncate">{r.human_key}</span>
+                  <span className="text-muted-foreground shrink-0 tabular-nums">
+                    {r.human_value ?? r.value}
+                  </span>
+                </div>
+                <div className="bg-muted h-1 rounded-full">
+                  <div
+                    className="bg-primary h-1 rounded-full"
+                    style={{ width: `${((Number(r.value) || 0) / max) * 100}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </CardContent>
     </Card>
   )
