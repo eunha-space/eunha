@@ -367,7 +367,7 @@ const pictured = (id: number, name = 'dave') => ({
   emojis: [{ shortcode: 'blob', url: '/media/blob.png', static_url: '/media/blob.png', visible_in_picker: true }],
 })
 
-test('a post asked for is drawn once its avatar and emoji are here', async ({ page }) => {
+test('a post asked for is drawn with its avatar and emoji', async ({ page }) => {
   const { answer, asked } = await pictures(page)
   // The button waits for the avatar, so only the emoji is kept back.
   await page.route('**/media/dave.png', (r) => r.fulfill({
@@ -378,9 +378,8 @@ test('a post asked for is drawn once its avatar and emoji are here', async ({ pa
   // The one after it has nothing to wait for but its turn.
   server.send('update', post(122))
   await expect(button(page)).toHaveText(/Show 2 new posts$/)
-  await button(page).click()
+  // It loads before it is asked for, and does not go in by itself.
   await expect.poll(() => asked).toContain('/media/blob.png')
-  await page.waitForTimeout(200)
   await expect(text(page, 121)).toHaveCount(0)
   await expect(text(page, 122)).toHaveCount(0)
   // What is in the post the moment it is on the page.
@@ -391,21 +390,25 @@ test('a post asked for is drawn once its avatar and emoji are here', async ({ pa
       if (card) w.whole ??= !!card.querySelector('[data-slot="avatar-image"]') && !!card.querySelector('.custom-emoji')
     }).observe(document.body, { childList: true, subtree: true })
   })
+  const loaded = page.waitForResponse('**/media/blob.png')
   answer()
+  await (await loaded).finished()
+  await button(page).click()
   await expect(text(page, 121)).toBeVisible()
   expect(await page.evaluate(() => (window as unknown as { whole?: boolean }).whole)).toBe(true)
   await expect(page.locator('[data-post]').first()).toContainText('post 122.')
   await expect(page.locator('[data-post]').nth(1)).toContainText('post 121.')
 })
 
-test('a post whose pictures do not come is drawn without them', async ({ page }) => {
+test('a post asked for does not wait long for pictures that do not come', async ({ page }) => {
   const { asked } = await pictures(page)
   const server = await serve(page, many(120, 20))
   server.send('update', pictured(121, 'missing'))
   await button(page).click()
   await expect.poll(() => asked).toContain('/media/blob.png')
-  // Its avatar is gone and its emoji never answers.
-  await expect(text(page, 121)).toBeVisible({ timeout: 10_000 })
+  // Its avatar is gone and its emoji never answers. Sooner than a picture is
+  // given up on, which takes three seconds.
+  await expect(text(page, 121)).toBeVisible({ timeout: 2000 })
 })
 
 test('a post’s hidden media is not fetched as it arrives', async ({ page }) => {
@@ -425,23 +428,20 @@ test('a post’s hidden media is not fetched as it arrives', async ({ page }) =>
   expect(asked.filter((path) => path.includes('secret'))).toEqual([])
 })
 
-test('posts held back load their pictures when asked for', async ({ page }) => {
+test('posts held back load their pictures before they are asked for', async ({ page }) => {
   const { answer, asked } = await pictures(page)
   const server = await serve(page, many(120, 20))
   await scrollDown(page)
   server.send('update', { ...pictured(121), account: account('5', 'erin') })
   await expect(button(page)).toHaveText(/Show 1 new post$/)
-  expect(asked).not.toContain('/media/blob.png')
-  await button(page).click()
   await expect.poll(() => asked).toContain('/media/blob.png')
-  // The page stays where it is until they are here, and one that comes
-  // meanwhile waits behind the button in its turn.
-  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(400)
-  server.send('update', post(122))
+  // The page stays where it is until they are asked for.
   answer()
+  await expect(text(page, 121)).toHaveCount(0)
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(400)
+  await button(page).click()
   await expect(text(page, 121)).toBeInViewport()
   await expect(page.locator('[data-post]').first()).toContainText('post 121.')
-  await expect(button(page)).toHaveText(/Show 1 new post$/)
 })
 
 test('the button comes with its avatars loaded', async ({ page }) => {

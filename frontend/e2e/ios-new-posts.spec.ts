@@ -242,30 +242,30 @@ test('they are there at once for less motion', async ({ page }) => {
   expect(new Set(seen.map((f) => f.top))).toEqual(new Set([1500, 0]))
 })
 
-test('the page waits where it is for pictures that are slow to come', async ({ page }) => {
-  const server = await serve(page, many(120, 60), { wait: 900 })
+test('pictures that are slow to come do not hold the posts up', async ({ page }) => {
+  const server = await serve(page, many(120, 60), { wait: 2500 })
   await goTo(page, 600)
   for (let id = 121; id <= 124; id++) server.send('update', varied(id))
   await expect(button(page)).toHaveText(/Show 4 new posts$/)
   const frames = await watch(page, 124)
   await press(page)
-  await expect(button(page)).toHaveAttribute('aria-busy', 'true')
-  await expect(button(page).locator('[data-slot="spinner"]')).toBeVisible()
-  // One that comes meanwhile waits its turn, and pressing again changes nothing.
-  server.send('update', varied(125))
-  await press(page)
-  expectStill(await frames())
-  await expect(button(page)).toHaveText(/Show 1 new post$/)
-  await expect(text(page, 125)).toHaveCount(0)
+  const seen = await frames()
+  // Still in place before the page goes up to them, though not yet whole.
+  expect(seen.filter((f) => !f.there && f.top !== seen[0].top)).toEqual([])
+  await expect(text(page, 124)).toBeInViewport()
+  await expect(button(page)).toHaveCount(0)
 })
 
 test('a reader who goes on reading is not taken away from it', async ({ page }) => {
-  const server = await serve(page, many(120, 60), { wait: 900 })
+  const server = await serve(page, many(120, 60), { wait: 2500 })
   await goTo(page, 300)
   server.send('update', post(121, { account: by(121), media_attachments: [picture(121)] }))
   await expect(button(page)).toHaveText(/Show 1 new post$/)
-  await press(page)
-  await goTo(page, 900)
+  // Together, as the posts wait only a moment for their pictures.
+  await button(page).evaluate((el) => {
+    (el as HTMLElement).click()
+    scrollTo({ top: 900, behavior: 'instant' })
+  })
   await expect(button(page)).not.toHaveAttribute('aria-busy')
   expect(await page.evaluate(() => scrollY)).toBe(900)
   await expect(text(page, 121)).toHaveCount(0)

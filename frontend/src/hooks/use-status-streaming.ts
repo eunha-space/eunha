@@ -75,6 +75,16 @@ const CATCH_UP_PAGES = 5
 const SHORTEST = 100
 const inView = () => Math.ceil(window.innerHeight / SHORTEST)
 
+// The longest that posts asked for wait for pictures that are not here yet.
+// Most are, as they load while the button is up; the rest fill in after.
+const ASKED_WAIT_MS = 300
+const briefly = (loading: Promise<void>) =>
+  Promise.race([loading, new Promise<void>((resolve) => window.setTimeout(resolve, ASKED_WAIT_MS))])
+
+// How far apart pictures are loaded ahead, so that a busy timeline does not
+// load those of every post that passes behind the button.
+const AHEAD_MS = 2000
+
 // Further down than this from where they asked for the posts, the reader has
 // gone on reading instead.
 const GONE_ON = 40
@@ -126,10 +136,11 @@ function withHeld(items: mastodon.v1.Status[], held: Held) {
 /**
  * Keeps a timeline up to date from its stream. A post that arrives is held
  * back, so the page does not move under the reader, until they ask for it
- * (`NewPostsButton`), at the top as well as further down. Once its pictures are
- * here, or have taken too long, it goes in above what is on screen, which stays
- * where it is, and the page glides up to it: it is there, whole, before it
- * comes into view. A timeline with nothing in it draws the post at once.
+ * (`NewPostsButton`), at the top as well as further down. Its pictures load
+ * meanwhile. Once they are here, or a moment after it is asked for, it goes in
+ * above what is on screen, which stays where it is, and the page glides up to
+ * it: it is there before it comes into view. A timeline with nothing in it
+ * draws the post once its pictures are here, or have taken too long.
  *
  * Events sent while the connection was down are gone, so each time it is made
  * again the newest pages are fetched, until one reaches a post the feed had.
@@ -242,8 +253,8 @@ export function useStatusStreaming({
         }
         const draw = (prepared: mastodon.v1.Status) => {
           if (mine !== run.current || !waiting.has(status.id)) return
-          // One held back may never be looked at: only what the button shows
-          // of it is loaded now, and the rest when it is asked for (`show`).
+          // The button waits only for what it shows of one held back. The rest
+          // loads once the button is up.
           const loading = latest.current.items?.length
             ? loadButtonAvatars([prepared])
             : loadPictures([prepared])
@@ -372,6 +383,28 @@ export function useStatusStreaming({
   const drawn = useRef(posts)
   drawn.current = posts
 
+  // Loads what the first of them are drawn with while the button is up, so that
+  // they are there as soon as they are asked for. Not in a tab no one looks at.
+  const aheadAt = useRef(-Infinity)
+  useEffect(() => {
+    if (!posts.length) return
+    let timer: number | undefined
+    const plan = () => {
+      window.clearTimeout(timer)
+      if (document.hidden) return
+      timer = window.setTimeout(() => {
+        aheadAt.current = performance.now()
+        void loadPictures(posts.slice(0, inView()))
+      }, Math.max(0, aheadAt.current + AHEAD_MS - performance.now()))
+    }
+    plan()
+    document.addEventListener('visibilitychange', plan)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', plan)
+    }
+  }, [posts, loadPictures])
+
   // Draws them above what is on screen and sets off up to them, all before the
   // browser paints.
   const goUp = useCallback(
@@ -405,13 +438,13 @@ export function useStatusStreaming({
           if (mine === run.current) goUp(land)
         }
         const loading = loadPictures(page.slice(0, inView()))
-        if (loading) void loading.then(go)
+        if (loading) void briefly(loading).then(go)
         else go()
       })
       return
     }
     // Those that come meanwhile wait behind the button in their turn, as their
-    // pictures are not here.
+    // pictures may not be here.
     const ids = new Set([...live, ...missed].map((s) => s.id))
     const target = scrollerOf(top.current) ?? window
     const from = scrollTopOf(target)
@@ -435,7 +468,7 @@ export function useStatusStreaming({
       })
     }
     const loading = loadPictures(posts.slice(0, inView()))
-    if (loading) void loading.then(go)
+    if (loading) void briefly(loading).then(go)
     else go()
   }, [goUp, end, hold, mutate, reloadThen, loadPictures, top])
 
