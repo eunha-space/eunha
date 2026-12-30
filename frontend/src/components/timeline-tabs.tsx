@@ -57,7 +57,7 @@ export const useTimelines = () => useTimelineTabs().filter((tab) => tab !== null
  * tab's (`on`) and as another's (`off`), one over the other, so that a finger
  * on its way from one tab to the next can light the one as the other goes out
  * (`drawBar`). The page is the other tab's only once the finger has let go and
- * the row has come to rest, which is late to say so. It is as wide as the wider
+ * the row has come to rest, which is late to say so. It has the room of the wider
  * of the two, so that the row stays as it is.
  */
 export function TabName({ label, current, on, off, className }: {
@@ -68,14 +68,14 @@ export function TabName({ label, current, on, off, className }: {
   className?: string
 }) {
   return (
-    <span className="grid min-w-0 text-center">
-      <span data-slot="tab-off" className={cn('min-w-0 [grid-area:1/1]', off, className, current && 'opacity-0')}>{label}</span>
+    <span className="grid min-w-0 justify-items-center text-center">
+      <span data-slot="tab-off" className={cn('max-w-full min-w-0 [grid-area:1/1]', off, className, current && 'opacity-0')}>{label}</span>
       {/* Not text of its own, which would be read out, found and copied twice. */}
       <span
         aria-hidden
         data-slot="tab-on"
         data-label={label}
-        className={cn('text-foreground min-w-0 [grid-area:1/1] before:content-[attr(data-label)]', on, className, !current && 'opacity-0')}
+        className={cn('text-foreground max-w-full min-w-0 [grid-area:1/1] before:content-[attr(data-label)]', on, className, !current && 'opacity-0')}
       />
     </span>
   )

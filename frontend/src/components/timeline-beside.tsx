@@ -253,13 +253,27 @@ export const putDown = (element: HTMLElement | null | undefined) => {
   for (const property of LIFTED) element?.style.removeProperty(property)
 }
 
+/** A tab's name as the current one's and as another's, and how much wider it is
+ *  as the first. */
+type Name = { on: HTMLElement; off: HTMLElement; wider: number }
+
+/** How a name is drawn, `lit` of the way to being the current tab's: as the one
+ *  shows through the other, both are as wide, so that their letters meet. */
+const nameAt = ({ wider }: Name, lit: number) => {
+  const width = 1 + (wider - 1) * lit
+  return {
+    on: { opacity: `${lit}`, transform: `scaleX(${width / wider})` },
+    off: { opacity: `${1 - lit}`, transform: `scaleX(${width})` },
+  }
+}
+
 /** The bar under the tabs' names, where each name's would be, and the names,
  *  each drawn both as the current tab's and as another's (`TabName`). */
 export type Bar = {
   element: HTMLElement
   from: DOMRect
   labels: DOMRect[]
-  names: { on: HTMLElement; off: HTMLElement }[]
+  names: Name[]
   /** What `tieBar` has the scrolling do to the names. */
   ties: Animation[]
 }
@@ -273,13 +287,15 @@ export function liftBar(frame: HTMLElement): Bar | null {
   const from = element.getBoundingClientRect()
   const tabs = [...nav.querySelectorAll('[data-slot="timeline-label"]')]
   const labels = tabs.map((it) => it.getBoundingClientRect())
-  const names = tabs.map((it) => ({
-    on: it.querySelector<HTMLElement>('[data-slot="tab-on"]')!,
-    off: it.querySelector<HTMLElement>('[data-slot="tab-off"]')!,
-  }))
+  const names = tabs.map((it) => {
+    const [on, off] = ['tab-on', 'tab-off'].map((slot) => it.querySelector<HTMLElement>(`[data-slot="${slot}"]`)!)
+    putDown(on)
+    putDown(off)
+    return { on, off, wider: on.getBoundingClientRect().width / off.getBoundingClientRect().width || 1 }
+  })
   element.style.willChange = 'transform'
   element.style.transformOrigin = 'left'
-  for (const { on, off } of names) on.style.willChange = off.style.willChange = 'opacity'
+  for (const { on, off } of names) on.style.willChange = off.style.willChange = 'opacity, transform'
   return { element, from, labels, names, ties: [] }
 }
 
@@ -308,10 +324,10 @@ const barAt = ({ from, labels }: Bar, a: number, b: number, part: number) => {
 export function drawBar(bar: Bar, a: number, b: number, part: number) {
   bar.element.style.transform = barAt(bar, a, b, part)
   const there = bar.names[b] ? part : 0
-  bar.names.forEach(({ on, off }, place) => {
-    const lit = (place === a ? 1 - there : 0) + (place === b ? there : 0)
-    on.style.opacity = `${lit}`
-    off.style.opacity = `${1 - lit}`
+  bar.names.forEach((name, place) => {
+    const { on, off } = nameAt(name, (place === a ? 1 - there : 0) + (place === b ? there : 0))
+    Object.assign(name.on.style, on)
+    Object.assign(name.off.style, off)
   })
 }
 
@@ -321,7 +337,7 @@ export function glideBar(bar: Bar, to: () => void, options: KeyframeAnimationOpt
   const looks = () =>
     [bar.element, ...bar.names.flatMap(({ on, off }) => [on, off])].map((element) => {
       const { transform, opacity } = element.style
-      return { element, look: element === bar.element ? { transform } : { opacity } }
+      return { element, look: element === bar.element ? { transform } : { transform, opacity } }
     })
   const before = looks()
   to()
@@ -341,9 +357,12 @@ export function tieBar(bar: Bar, row: HTMLElement): Animation | null {
   const { ScrollTimeline } = window as unknown as { ScrollTimeline?: ScrollTimelineClass }
   if (!ScrollTimeline || bar.labels.length < 2) return null
   const options = { timeline: new ScrollTimeline({ source: row, axis: 'x' }), fill: 'both' } as const
-  bar.ties = bar.names.flatMap(({ on, off }, tab) => [
-    on.animate({ opacity: bar.names.map((_, place) => (place === tab ? 1 : 0)) }, options),
-    off.animate({ opacity: bar.names.map((_, place) => (place === tab ? 0 : 1)) }, options),
-  ])
+  bar.ties = bar.names.flatMap((name, tab) => {
+    const looks = bar.names.map((_, place) => nameAt(name, place === tab ? 1 : 0))
+    return [
+      name.on.animate(looks.map(({ on }) => on), options),
+      name.off.animate(looks.map(({ off }) => off), options),
+    ]
+  })
   return bar.element.animate({ transform: bar.labels.map((_, place) => barAt(bar, place, place, 0)) }, options)
 }
