@@ -1,6 +1,5 @@
 // Not a test: opens each page with slow answers and writes down what moved.
 import { test, type Page } from '@playwright/test'
-import { mkdirSync, writeFileSync } from 'node:fs'
 
 const T0 = '2026-12-01T00:00:00.000Z'
 const face = (color: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="${color}"/></svg>`)}`
@@ -255,8 +254,6 @@ const PAGES: [string, boolean?][] = [
   ['/', false], ['/@bob', false], ['/@bob/500', false], ['/about', false], ['/explore/posts', false],
 ]
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } }
-const OUT = 'measure'
-mkdirSync(OUT, { recursive: true })
 
 type Shift = { at: number; value: number; input: boolean; what: string[] }
 async function write(page: Page, name: string, size: string) {
@@ -264,7 +261,7 @@ async function write(page: Page, name: string, size: string) {
     shifts: (window as unknown as { shifts: Shift[] }).shifts, height: document.documentElement.scrollHeight,
   })) as { shifts: Shift[]; height: number }
   const total = shifts.reduce((sum, s) => sum + s.value, 0)
-  writeFileSync(`${OUT}/${name}.${size}.json`, JSON.stringify({ name, size, total, height, shifts, unmatched: [...unmatched] }))
+  console.log(`MEASURE ${JSON.stringify({ name, size, total, height, shifts: shifts.filter((s) => s.value > 0.0004), unmatched: [...unmatched] })}`)
 }
 const slug = (path: string, signedIn: boolean) => `${signedIn ? '' : 'visitor'}${path.replace(/[^a-z0-9@]+/gi, '_')}` + (path === '/' ? 'home' : '')
 
@@ -276,12 +273,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
         const name = slug(path, signedIn)
         await start(page, signedIn)
         await page.goto(path, { waitUntil: 'commit' })
-        await page.waitForTimeout(650)
-        await page.screenshot({ path: `${OUT}/${name}.${size}.1.png` }).catch(() => {})
-        await page.waitForTimeout(700)
-        await page.screenshot({ path: `${OUT}/${name}.${size}.2.png` }).catch(() => {})
-        await page.waitForTimeout(4500)
-        await page.screenshot({ path: `${OUT}/${name}.${size}.3.png` })
+        await page.waitForTimeout(4800)
         await write(page, name, size)
       })
     }
@@ -296,9 +288,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
         // To the end before the next page is in, and what is there when it is.
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
         await page.waitForTimeout(500)
-        await page.screenshot({ path: `${OUT}/${name}.${size}.1.png` })
         await page.waitForTimeout(2500)
-        await page.screenshot({ path: `${OUT}/${name}.${size}.3.png` })
         await write(page, name, size)
       })
     }

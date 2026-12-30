@@ -27,9 +27,3 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - working-directory: frontend
         run: pnpm exec playwright test loading-measure --project=chromium --workers=5 --timeout=120000 --reporter=line
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: measure
-          path: frontend/measure
-          retention-days: 3
