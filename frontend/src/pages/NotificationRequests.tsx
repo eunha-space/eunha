@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
@@ -15,7 +15,8 @@ import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select.tsx'
 import { useIsDeleted } from '@/lib/deleted-posts.ts'
 import { errorMessage } from '@/lib/utils.ts'
-import { AccountListSkeleton, LinesSkeleton } from '@/components/skeletons.tsx'
+import { Pending, PostListSkeleton } from '@/components/skeletons.tsx'
+import { useSectionData } from '@/hooks/use-section-data.ts'
 import { t } from '@/i18n.tsx'
 
 const choices = { get accept() { return t({ id: 'notification_requests.accept', defaultMessage: 'Accept' }) }, get filter() { return t({ id: 'eunha.notification_requests.send_to_requests', defaultMessage: 'Send to requests' }) }, get drop() { return t({ id: 'notifications.policy.drop', defaultMessage: 'Ignore' }) } }
@@ -30,18 +31,23 @@ const rules = {
 type Rule = keyof typeof rules
 type Policy = Record<Rule, mastodon.v2.NotificationPolicyType>
 
-function NotificationPolicy({ token }: { token: string }) {
-  const [policy, setPolicy] = useState<Policy>()
-  const [error, setError] = useState(false)
-  const [saving, setSaving] = useState(false)
+// Mastodon's own, drawn until the reader's is in.
+const UNSET: Policy = {
+  forNotFollowing: 'accept',
+  forNotFollowers: 'accept',
+  forNewAccounts: 'accept',
+  forPrivateMentions: 'filter',
+  forLimitedAccounts: 'filter',
+  forBots: 'accept',
+}
 
-  useEffect(() => {
-    let active = true
-    restClient(token).v2.notifications.policy.fetch()
-      .then((value) => { if (active) setPolicy({ forBots: 'accept', ...value }) })
-      .catch(() => { if (active) setError(true) })
-    return () => { active = false }
-  }, [token])
+function NotificationPolicy({ token }: { token: string }) {
+  const { value, setValue: setPolicy, waiting, missing } = useSectionData<Policy>('notification-policy', async () => ({
+    forBots: 'accept',
+    ...(await restClient(token).v2.notifications.policy.fetch()),
+  }))
+  const policy = value ?? UNSET
+  const [saving, setSaving] = useState(false)
 
   const change = async (rule: Rule, value: mastodon.v2.NotificationPolicyType) => {
     setSaving(true)
@@ -56,27 +62,29 @@ function NotificationPolicy({ token }: { token: string }) {
   }
 
   return (
-    <section className="space-y-2 rounded-md border p-3">
-      <h2 className="font-semibold">{t({ id: 'eunha.notification_requests.notification_policy', defaultMessage: 'Notification policy' })}</h2>
-      {error && <p role="alert">{t({ id: 'eunha.notification_requests.could_not_load_your_notification_policy', defaultMessage: 'Could not load your notification policy.' })}</p>}
-      {!policy && !error && <LinesSkeleton count={4} />}
-      {policy && (Object.keys(rules) as Rule[]).map((rule) => (
-        <div key={rule} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span>{rules[rule]}</span>
-          <Select items={choices} value={policy[rule]} disabled={saving}
-            onValueChange={(value) => { if (value) void change(rule, value) }}>
-            <SelectTrigger aria-label={rules[rule]}><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {Object.entries(choices).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>{label}</SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </div>
-      ))}
-    </section>
+    <Pending when={!value && !missing} held={waiting}>
+      <section className="space-y-2 rounded-md border p-3">
+        <h2 className="font-semibold">{t({ id: 'eunha.notification_requests.notification_policy', defaultMessage: 'Notification policy' })}</h2>
+        {missing && <p role="alert">{t({ id: 'eunha.notification_requests.could_not_load_your_notification_policy', defaultMessage: 'Could not load your notification policy.' })}</p>}
+        {!missing && (Object.keys(rules) as Rule[]).map((rule) => (
+          <div key={rule} className="flex items-center justify-between gap-2 text-sm">
+            <span>{rules[rule]}</span>
+            <Select items={choices} value={policy[rule]} disabled={saving}
+              onValueChange={(value) => { if (value) void change(rule, value) }}>
+              {/* As wide for one choice as for another. */}
+              <SelectTrigger className="w-40 max-w-1/2 shrink-0" aria-label={rules[rule]}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {Object.entries(choices).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>{label}</SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+        ))}
+      </section>
+    </Pending>
   )
 }
 
@@ -91,7 +99,8 @@ function Sender({ request, token }: { request: mastodon.v1.NotificationRequest; 
   return <div className="p-1 sm:px-2"><AccountRow account={account} /></div>
 }
 
-function RequestList({ token }: { token: string }) {
+// `children` follow the list, and wait for it: it may be any length.
+function RequestList({ token, children }: { token: string; children: ReactNode }) {
   const requests = restClient(token).v1.notifications.requests
   const feed = useInfinitePaginator(() => requests.list({ limit: 40 }), [token])
   const [busy, setBusy] = useState(false)
@@ -111,28 +120,31 @@ function RequestList({ token }: { token: string }) {
   }
 
   return (
-    <section className="space-y-2">
-      <h2 className="font-semibold">{t({ id: 'eunha.notification_requests.pending_requests', defaultMessage: 'Pending requests' })}</h2>
-      {feed.error && <p role="alert">{feed.error}</p>}
-      {!feed.items && !feed.error && <AccountListSkeleton count={3} />}
-      {feed.items?.length === 0 && <EmptyNote>{t({ id: 'eunha.notification_requests.no_pending_requests', defaultMessage: 'No pending requests.' })}</EmptyNote>}
-      {feed.items?.map((request) => (
-        <div key={request.id} className="rounded-md border">
-          <Sender request={request} token={token} />
-          <div className="space-y-2 px-3 pb-3 sm:px-4">
-            <p className="text-muted-foreground text-sm">{t({ id: 'eunha.notification_requests.filtered_count', defaultMessage: '{count, plural, one {# filtered notification} other {# filtered notifications}}' }, { count: request.notificationsCount })}</p>
-            <div className="flex gap-2">
-              <Button size="sm" disabled={busy} onClick={() => void resolve(request.id, true)}>{t({ id: 'notification_requests.accept', defaultMessage: 'Accept' })}</Button>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void resolve(request.id, false)}>{t({ id: 'dismissable_banner.dismiss', defaultMessage: 'Dismiss' })}</Button>
+    <>
+      <section className="space-y-2">
+        <h2 className="font-semibold">{t({ id: 'eunha.notification_requests.pending_requests', defaultMessage: 'Pending requests' })}</h2>
+        {feed.error && <p role="alert">{feed.error}</p>}
+        {!feed.items && !feed.error && <PostListSkeleton />}
+        {feed.items?.length === 0 && <EmptyNote>{t({ id: 'eunha.notification_requests.no_pending_requests', defaultMessage: 'No pending requests.' })}</EmptyNote>}
+        {feed.items?.map((request) => (
+          <div key={request.id} className="rounded-md border">
+            <Sender request={request} token={token} />
+            <div className="space-y-2 px-3 pb-3 sm:px-4">
+              <p className="text-muted-foreground text-sm">{t({ id: 'eunha.notification_requests.filtered_count', defaultMessage: '{count, plural, one {# filtered notification} other {# filtered notifications}}' }, { count: request.notificationsCount })}</p>
+              <div className="flex gap-2">
+                <Button size="sm" disabled={busy} onClick={() => void resolve(request.id, true)}>{t({ id: 'notification_requests.accept', defaultMessage: 'Accept' })}</Button>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => void resolve(request.id, false)}>{t({ id: 'dismissable_banner.dismiss', defaultMessage: 'Dismiss' })}</Button>
+              </div>
             </div>
           </div>
-        </div>
-      ))}
-      {feed.items && !feed.error && (
-        <InfiniteScroll onLoadMore={feed.loadMore} loading={feed.loadingMore}
-          done={feed.done} hasItems={feed.items.length > 0} />
-      )}
-    </section>
+        ))}
+        {feed.items && !feed.error && (
+          <InfiniteScroll onLoadMore={feed.loadMore} loading={feed.loadingMore}
+            done={feed.done} hasItems={feed.items.length > 0} />
+        )}
+      </section>
+      {(feed.done || feed.error) && children}
+    </>
   )
 }
 
@@ -145,7 +157,7 @@ export default function NotificationRequests() {
         <Button variant="outline" size="sm" render={<Link to="/notifications" />}>{t({ id: 'column.notifications', defaultMessage: 'Notifications' })}</Button>
       </PageHeader>
       <PageBody className="space-y-3">
-        {token ? <><RequestList token={token} /><NotificationPolicy token={token} /></>
+        {token ? <RequestList token={token}><NotificationPolicy token={token} /></RequestList>
           : <SignInNote />}
       </PageBody>
     </div>
