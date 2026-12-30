@@ -200,11 +200,11 @@ test('a new message starts with whom it is to, and is sent as direct', async ({ 
   const dialog = page.getByRole('dialog', { name: 'New message' })
   const to = dialog.getByRole('combobox', { name: 'Recipients' })
   await expect(to).toBeFocused()
-  await expect(dialog.getByRole('button', { name: 'Next' })).toBeDisabled()
-  // Those the reader follows are offered before anything is typed.
+  // Those the reader follows are offered before anything is typed, and one
+  // chosen is the whole answer.
   await dialog.getByRole('option', { name: /Bob/ }).click()
-  await dialog.getByRole('button', { name: 'Next' }).click()
 
+  await expect(dialog).toHaveCount(0)
   await expect(page).toHaveURL(/\/messages\/@bob$/)
   const box = page.getByRole('textbox', { name: 'Write a message' })
   await expect(box).toBeFocused()
@@ -213,6 +213,112 @@ test('a new message starts with whom it is to, and is sent as direct', async ({ 
   await expect.poll(() => posted).toMatchObject({
     status: '@bob hello', visibility: 'direct', only_mention: ['3'],
   })
+})
+
+test('one person is chosen with the keyboard, and a second click opens nothing more', async ({ page }) => {
+  await signedIn(page)
+  const carol = account('4', 'carol', 'Carol')
+  await searchable(page, [bob, carol])
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/1/following**', (r) => r.fulfill({ json: [bob, carol] }))
+  await page.goto('/messages')
+  const open = page.getByRole('button', { name: 'New', exact: true })
+  const to = page.getByRole('combobox', { name: 'Recipients' })
+
+  // Enter chooses the first match of a search.
+  await open.click()
+  await to.pressSequentially('@car')
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await to.press('Enter')
+  await expect(page).toHaveURL(/\/messages\/@carol$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/messages$/)
+
+  // With nothing typed it chooses nobody, until the arrows have.
+  await open.click()
+  await expect(page.getByRole('option')).toHaveCount(2)
+  await to.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'New message' })).toBeVisible()
+  await to.press('ArrowDown')
+  await expect(page.getByRole('option', { name: /Bob/ })).toHaveAttribute('data-highlighted')
+  await to.press('Enter')
+  await expect(page).toHaveURL(/\/messages\/@bob$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/messages$/)
+
+  await open.click()
+  await page.getByRole('option', { name: /Bob/ }).evaluate((el: HTMLElement) => {
+    el.click()
+    el.click()
+  })
+  await expect(page).toHaveURL(/\/messages\/@bob$/)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/messages$/)
+})
+
+// Nobody here knows them yet, so their own server is asked, which takes a while
+// and may not answer.
+test('a message to somebody on another server opens once they are found', async ({ page }) => {
+  await signedIn(page)
+  const erin = account('6', 'erin@far.example', 'Erin')
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
+  let answer = () => {}
+  const told = new Promise<void>((resolve) => { answer = resolve })
+  await page.route('**/api/v1/accounts/search**', async (r) => {
+    const params = new URL(r.request().url()).searchParams
+    if (params.get('resolve') !== 'true') return r.fulfill({ json: [] })
+    if (params.get('q') !== 'erin@far.example') return r.fulfill({ status: 503, json: { error: 'unreachable' } })
+    await told
+    return r.fulfill({ json: [erin] })
+  })
+  await page.goto('/messages')
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'New message' })
+  const to = dialog.getByRole('combobox', { name: 'Recipients' })
+
+  await to.fill('@frank@gone.example')
+  await expect(dialog.getByText('No one found')).toBeVisible()
+  await to.press('Enter')
+  await expect(to).toHaveValue('@frank@gone.example')
+
+  await to.fill('@erin@far.example')
+  await expect(dialog.getByText('Searching…')).toBeVisible()
+  await to.press('Enter')
+  await expect(dialog).toBeVisible()
+  answer()
+  await expect(dialog.getByRole('option', { name: /Erin/ })).toBeVisible()
+  await to.press('Enter')
+  await expect(page).toHaveURL(/\/messages\/@erin@far\.example$/)
+  await expect(page.getByRole('textbox', { name: 'Write a message' })).toBeFocused()
+})
+
+test('several people are chosen only to create a group', async ({ page }) => {
+  await signedIn(page)
+  const carol = account('4', 'carol', 'Carol')
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/1/following**', (r) => r.fulfill({ json: [bob, carol] }))
+  await page.goto('/messages')
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByRole('button', { name: 'Create group' }).click()
+  const group = page.getByRole('dialog', { name: 'Create group' })
+  await group.getByRole('option', { name: /Bob/ }).click()
+  await expect(group.getByRole('button', { name: 'Remove Bob' })).toBeVisible()
+  await expect(group.getByRole('option', { name: /Bob/ })).toHaveCount(0)
+
+  // Back at choosing one person, everyone is there to choose, and nobody is
+  // chosen. The group is kept as it was.
+  await group.getByRole('button', { name: 'Back' }).click()
+  const one = page.getByRole('dialog', { name: 'New message' })
+  await expect(one.getByRole('combobox', { name: 'Recipients' })).toBeFocused()
+  await expect(one.getByRole('option')).toHaveCount(2)
+  await expect(one.getByRole('button', { name: 'Remove Bob' })).toHaveCount(0)
+  await one.getByRole('button', { name: 'Create group' }).click()
+  await expect(group.getByRole('button', { name: 'Remove Bob' })).toBeVisible()
+
+  await group.getByRole('button', { name: 'Back' }).click()
+  await one.getByRole('option', { name: /Carol/ }).click()
+  await expect(page).toHaveURL(/\/messages\/@carol$/)
 })
 
 // The button to write is for a message here, where the list is, and for a post
@@ -234,7 +340,7 @@ test('on Messages, the button to write starts a message', async ({ page }) => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 393, height: 740 }, hasTouch: true, isMobile: true })
 
-  test('the new message window fills the screen, with Next above the keyboard', async ({ page }) => {
+  test('the new message window fills the screen, with Create above the keyboard', async ({ page }) => {
     await signedIn(page)
     await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
     const many = Array.from({ length: 30 }, (_, i) => account(`${100 + i}`, `friend${i}`, `Friend ${i}`))
@@ -259,16 +365,36 @@ test.describe('on a phone', () => {
       visualViewport!.dispatchEvent(new Event('resize'))
       return height
     })
-    const next = dialog.getByRole('button', { name: 'Next' })
-    await expect.poll(() => next.evaluate((el, seen) => {
+    await dialog.getByRole('button', { name: 'Create group' }).tap()
+    const group = page.getByRole('dialog', { name: 'Create group' })
+    const create = group.getByRole('button', { name: 'Create', exact: true })
+    await expect.poll(() => create.evaluate((el, seen) => {
       const { top, bottom } = el.getBoundingClientRect()
       return top >= 0 && bottom <= seen
     }, seen)).toBe(true)
-    await dialog.getByRole('option', { name: /Friend 0/ }).click()
-    await expect(next).toBeEnabled()
+    await group.getByRole('option', { name: /Friend 0/ }).tap()
+    await group.getByRole('option', { name: /Friend 1/ }).first().tap()
+    await expect(create).toBeEnabled()
 
-    await dialog.getByRole('button', { name: 'Close' }).click()
-    await expect(dialog).toHaveCount(0)
+    await group.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  test('a tap on somebody opens the chat with them, and Back leaves it for the list', async ({ page }) => {
+    await signedIn(page)
+    await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
+    const many = Array.from({ length: 30 }, (_, i) => account(`${100 + i}`, `friend${i}`, `Friend ${i}`))
+    await page.route('**/api/v1/accounts/1/following**', (r) => r.fulfill({ json: many }))
+    await page.goto('/messages')
+    await page.locator('.compose-fab').tap()
+    // The last of them can be reached too, at the foot of the screen.
+    await page.getByRole('option', { name: /Friend 29/ }).tap()
+    await expect(page).toHaveURL(/\/messages\/@friend29$/)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('textbox', { name: 'Write a message' })).toBeFocused()
+    await page.goBack()
+    await expect(page).toHaveURL(/\/messages$/)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
   // The window is of the pill's own colour, which left only the gaps around a
@@ -280,7 +406,8 @@ test.describe('on a phone', () => {
     await page.route('**/api/v1/accounts/1/following**', (r) => r.fulfill({ json: [bob, long] }))
     await page.goto('/messages')
     await page.locator('.compose-fab').click()
-    const dialog = page.getByRole('dialog', { name: 'New message' })
+    await page.getByRole('button', { name: 'Create group' }).tap()
+    const dialog = page.getByRole('dialog', { name: 'Create group' })
     const to = dialog.getByRole('combobox', { name: 'Recipients' })
     const pills = dialog.locator('[data-slot=combobox-chip]')
 
@@ -329,6 +456,7 @@ test('a new message goes to everyone chosen', async ({ page }) => {
   await page.goto('/messages')
   await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
   await page.keyboard.press('m')
+  await page.getByRole('button', { name: 'Create group' }).click()
   const to = page.getByRole('combobox', { name: 'Recipients' })
   for (const name of ['Bob', 'Carol']) {
     await to.pressSequentially(name.toLowerCase())
@@ -341,7 +469,7 @@ test('a new message goes to everyone chosen', async ({ page }) => {
   // Someone typed and not chosen is not left out without a word.
   await to.pressSequentially('dav')
   await expect(page.getByText('No one found')).toBeVisible()
-  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText(/Choose “dav” from the list/)).toBeVisible()
   await to.fill('')
   // With nothing typed, Enter goes on.
@@ -364,6 +492,7 @@ test('Escape closes the new message window', async ({ page }) => {
   await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
   await page.goto('/messages')
   await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByRole('button', { name: 'Create group' }).click()
   const to = page.getByRole('combobox', { name: 'Recipients' })
   await to.fill('bob')
   await page.getByRole('option', { name: /Bob/ }).click()
@@ -1039,7 +1168,6 @@ test('a new message goes on with the chat its people have', async ({ page }) => 
   await page.getByRole('button', { name: 'New', exact: true }).click()
   await page.getByRole('combobox', { name: 'Recipients' }).fill('bob')
   await page.getByRole('option', { name: /Bob/ }).click()
-  await page.getByRole('button', { name: 'Next' }).click()
   await expect(page).toHaveURL(/\/@bob\/4$/)
   await page.getByRole('textbox', { name: 'Write a message' }).fill('still here')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -1345,11 +1473,11 @@ test('a chat with more people is a new conversation', async ({ page }) => {
 
   await page.goto('/@bob/1')
   await page.getByRole('button', { name: 'Start a new chat with more people' }).click()
-  const dialog = page.getByRole('dialog', { name: 'New message' })
+  const dialog = page.getByRole('dialog', { name: 'Create group' })
   await expect(dialog.getByRole('button', { name: /^Remove/ })).toHaveCount(2)
   await dialog.getByRole('combobox', { name: 'Recipients' }).fill('dave')
   await page.getByRole('option', { name: /Dave/ }).click()
-  await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page).toHaveURL(/\/messages\/@bob,@carol,@dave$/)
   // The address changes before the chat it was opened from is gone, with a box
   // of the same name.

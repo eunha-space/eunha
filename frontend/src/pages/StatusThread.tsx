@@ -265,8 +265,8 @@ function Thread({ id }: { id: string }) {
   }, [accountIds, id, token, changes, known])
 
   // A chat is between the people it is with, so with more of them it is another
-  // one, which starts from nothing: the new message window, with those here
-  // chosen and room for whoever the reader adds.
+  // one, which starts from nothing: the new message window's Create group, with
+  // those here chosen and room for whoever the reader adds.
   const openNewMessage = useNewMessage()
   const [startingWider, setStartingWider] = useState(false)
   const startWider = async (ids: string[]) => {
