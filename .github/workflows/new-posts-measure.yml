@@ -1,0 +1,41 @@
+# Only on this branch: the tests for new posts, on main's old code and on the new.
+name: New posts measure
+on:
+  push:
+    branches: [new-posts-measure]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        src: [old, new]
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - if: matrix.src == 'old'
+        run: git checkout 12ad1c5f69b366165e5984657bd0d4a4766233e4 -- frontend/src
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - if: matrix.src == 'new'
+        working-directory: frontend
+        run: pnpm exec tsc -b
+      - if: always()
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - if: always()
+        working-directory: frontend
+        run: pnpm exec playwright test ios-new-posts new-posts ios-swipe --repeat-each=${{ matrix.src == 'new' && 2 || 1 }} --project=${{ matrix.browser }} --workers=4 --reporter=line
