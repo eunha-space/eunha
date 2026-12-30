@@ -3,6 +3,7 @@ name: Swipe measure
 on:
   push:
     branches: [swipe-measure]
+    paths: ['.github/swipe-lab/run.sh', '.github/swipe-lab/UITests/**', '.github/workflows/swipe-measure.yml']
 permissions:
   contents: read
 jobs:

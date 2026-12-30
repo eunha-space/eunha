@@ -1,0 +1,27 @@
+# Only on this branch: swipes in quick succession, with Chromium's touches.
+name: Swipe quick
+on:
+  push:
+    branches: [swipe-measure]
+    paths: ['.github/swipe-lab/quick-measure.spec.ts', '.github/workflows/swipe-quick.yml']
+permissions:
+  contents: read
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { ref: [a06753010a68feb75b52ad980b5168f05317ab57, 48758a59] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: git checkout ${{ matrix.ref }} -- frontend && cp .github/swipe-lab/quick-measure.spec.ts frontend/e2e/
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: frontend/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/*, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+      - working-directory: frontend
+        run: pnpm exec playwright test --project=chromium quick-measure
