@@ -59,29 +59,6 @@ pub fn sanitize_sql_like(s: &str) -> String {
     out
 }
 
-/// Ruby's `String#to_i`: the leading integer, or zero.
-pub fn ruby_to_i(s: &str) -> i64 {
-    let s = s.trim_start();
-    let (negative, digits) = match s.as_bytes().first() {
-        Some(b'-') => (true, &s[1..]),
-        Some(b'+') => (false, &s[1..]),
-        _ => (false, s),
-    };
-    let mut value: i64 = 0;
-    for (i, c) in digits.chars().enumerate() {
-        if c == '_' && i > 0 {
-            continue;
-        }
-        let Some(d) = c.to_digit(10) else { break };
-        value = value.saturating_mul(10).saturating_add(d as i64);
-    }
-    if negative {
-        -value
-    } else {
-        value
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,14 +71,5 @@ mod tests {
     #[test]
     fn like_metacharacters_are_escaped() {
         assert_eq!(sanitize_sql_like(r"a_b%c\d"), r"a\_b\%c\\d");
-    }
-
-    #[test]
-    fn to_i_reads_like_ruby() {
-        assert_eq!(ruby_to_i("12abc"), 12);
-        assert_eq!(ruby_to_i("abc"), 0);
-        assert_eq!(ruby_to_i("-5"), -5);
-        assert_eq!(ruby_to_i(" 7"), 7);
-        assert_eq!(ruby_to_i(""), 0);
     }
 }

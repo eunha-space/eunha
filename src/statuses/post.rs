@@ -54,12 +54,7 @@ pub fn blank(s: &str) -> bool {
 pub fn prepare_poll_options(options: &[String]) -> Vec<String> {
     options
         .iter()
-        .map(|o| {
-            o.trim_matches(|c: char| {
-                matches!(c, '\0' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ')
-            })
-            .to_owned()
-        })
+        .map(|o| crate::ruby::strip(o).to_owned())
         .filter(|o| !blank(o))
         .collect()
 }
@@ -922,19 +917,6 @@ pub(crate) async fn quote_policy_for(
     )))
 }
 
-/// Mastodon's `Integer#to_i` on a string: its leading digits, or 0.
-pub(crate) fn ruby_to_i(s: &str) -> i64 {
-    let s = s.trim_start();
-    let (sign, digits) = match s.strip_prefix('-') {
-        Some(rest) => (-1, rest),
-        None => (1, s.strip_prefix('+').unwrap_or(s)),
-    };
-    let end = digits
-        .find(|c: char| !c.is_ascii_digit())
-        .unwrap_or(digits.len());
-    digits[..end].parse::<i64>().map_or(0, |n| sign * n)
-}
-
 /// `PostStatusService#validate_media!`: the account's uploads not yet on a
 /// status that `media_ids` names, in the order it names them. An upload on a
 /// scheduled status counts as free, as upstream's `where(status_id: nil)`
@@ -957,7 +939,7 @@ pub async fn validate_media(
             "Cannot attach more than {MEDIA_ATTACHMENTS_LIMIT} files"
         )));
     }
-    let wanted: Vec<i64> = ids.iter().map(|id| ruby_to_i(id)).collect();
+    let wanted: Vec<i64> = ids.iter().map(|id| crate::ruby::to_i(id)).collect();
     let rows = sqlx::query!(
         r#"SELECT id, "type", processing FROM media_attachments
            WHERE account_id = $1 AND id = ANY($2)

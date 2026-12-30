@@ -37,15 +37,8 @@ const SYNDICATED_EMOJI_STYLES: &str =
 /// `params[:limit].present? ? [params[:limit].to_i, PAGE_SIZE_MAX].min : PAGE_SIZE`.
 pub fn limit_param(limit: Option<&str>) -> i64 {
     match limit.filter(|limit| !limit.is_empty()) {
-        Some(limit) => {
-            // `String#to_i`: the leading digits, or nothing.
-            let digits: String = limit
-                .trim_start()
-                .chars()
-                .take_while(char::is_ascii_digit)
-                .collect();
-            digits.parse::<i64>().unwrap_or(0).min(PAGE_SIZE_MAX)
-        }
+        // PostgreSQL refuses a negative limit, so one is none.
+        Some(limit) => crate::ruby::to_i(limit).clamp(0, PAGE_SIZE_MAX),
         None => PAGE_SIZE,
     }
 }

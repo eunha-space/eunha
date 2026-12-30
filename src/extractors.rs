@@ -77,7 +77,7 @@ pub mod rails {
             Value::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f.trunc() as i64)),
             Value::Bool(b) => Some(i64::from(*b)),
             Value::String(s) if s.trim().is_empty() => None,
-            Value::String(s) => Some(crate::search::ruby_to_i(s)),
+            Value::String(s) => Some(crate::ruby::to_i(s)),
             _ => None,
         }
     }
@@ -216,7 +216,7 @@ impl<'de> serde::Deserialize<'de> for RubyInt {
                     .or_else(|| n.as_f64().map(|f| f.trunc() as i64))
                     .unwrap_or_default(),
             )),
-            serde_json::Value::String(s) => Ok(RubyInt(crate::search::ruby_to_i(&s))),
+            serde_json::Value::String(s) => Ok(RubyInt(crate::ruby::to_i(&s))),
             _ => Err(serde::de::Error::custom("invalid integer")),
         }
     }

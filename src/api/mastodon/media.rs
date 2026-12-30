@@ -261,32 +261,10 @@ fn parse_focus(point: &str) -> Option<Value> {
     if point.trim().is_empty() {
         return None;
     }
-    let mut values = point.split(',').map(ruby_to_f);
+    let mut values = point.split(',').map(crate::ruby::to_f);
     let x = values.next().unwrap_or(0.0);
     let y = values.next();
     Some(json!({ "x": x, "y": y }))
-}
-
-/// `String#to_f`: the leading number, or 0.
-fn ruby_to_f(s: &str) -> f64 {
-    let s = s.trim_start();
-    let mut end = 0;
-    let bytes = s.as_bytes();
-    let mut seen_digit = false;
-    let mut seen_dot = false;
-    while end < bytes.len() {
-        match bytes[end] {
-            b'+' | b'-' if end == 0 => {}
-            b'0'..=b'9' => seen_digit = true,
-            b'.' if !seen_dot => seen_dot = true,
-            _ => break,
-        }
-        end += 1;
-    }
-    if !seen_digit {
-        return 0.0;
-    }
-    s[..end].trim_end_matches('.').parse().unwrap_or(0.0)
 }
 
 // ── POST /api/v1/media, POST /api/v2/media ────────────────────────────────

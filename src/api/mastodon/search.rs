@@ -21,7 +21,7 @@ use crate::{
     fasp::QueryFasp,
     feed::reach::{feed_reach, FeedKind},
     middleware::{AuthenticatedUser, ResolvedInstance},
-    search::ruby_to_i,
+    ruby,
     state::AppState,
     statuses::visibility::Resolved,
 };
@@ -89,8 +89,8 @@ pub async fn search(
     }
 
     // `require_valid_pagination_options!`.
-    let limit_param = q.limit.as_deref().map(ruby_to_i);
-    let offset_param = q.offset.as_deref().map(ruby_to_i);
+    let limit_param = q.limit.as_deref().map(ruby::to_i);
+    let offset_param = q.offset.as_deref().map(ruby::to_i);
     if limit_param.is_some_and(|l| l < 0) || offset_param.is_some_and(|o| o < 0) {
         return Err(AppError::BadRequest(
             "Pagination values for `offset` and `limit` must be positive".into(),
@@ -170,7 +170,7 @@ pub async fn search(
         if query_fasp == Some(QueryFasp::Posts) || (query_fasp.is_some() && search_type.is_none()) {
             crate::fasp::query_post_search_providers(&state, &query).await;
         }
-        let parse_id = |v: Option<&str>| present(v).map(ruby_to_i);
+        let parse_id = |v: Option<&str>| present(v).map(ruby::to_i);
         // What a hashtag's timeline may show the searcher, a search for the
         // hashtag may too; nothing, when the timeline would refuse them.
         let tag_feed = feed_reach(

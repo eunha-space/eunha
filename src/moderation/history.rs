@@ -159,7 +159,7 @@ pub async fn uses_on(state: &AppState, prefix: &str, id: i64, dates: &[chrono::N
             .query_async(&mut redis)
             .await
             .unwrap_or_default();
-        total += uses.as_deref().map_or(0, crate::search::ruby_to_i);
+        total += uses.as_deref().map_or(0, crate::ruby::to_i);
     }
     total
 }

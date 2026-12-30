@@ -640,11 +640,7 @@ pub async fn search_hook(
     if !signed_in && (resolve || params.get("offset").is_some_and(|v| !v.is_empty())) {
         return next.run(request).await;
     }
-    let negative = |name: &str| {
-        params
-            .get(name)
-            .is_some_and(|v| crate::search::ruby_to_i(v) < 0)
-    };
+    let negative = |name: &str| params.get(name).is_some_and(|v| crate::ruby::to_i(v) < 0);
     if negative("limit") || negative("offset") {
         return next.run(request).await;
     }

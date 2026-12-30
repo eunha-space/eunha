@@ -11,6 +11,8 @@ use scraper::{ElementRef, Html, Selector};
 use serde_json::Value;
 use url::Url;
 
+use crate::ruby;
+
 /// Card types, as `PreviewCard`'s `type` enum stores them.
 pub const TYPE_LINK: i32 = 0;
 pub const TYPE_PHOTO: i32 = 1;
@@ -139,7 +141,7 @@ impl<'a> Page<'a> {
             .unwrap_or_else(|| self.url.to_string());
 
         LinkDetails {
-            title: ruby_strip(&decode_entities(title.as_deref().unwrap_or(""))).to_owned(),
+            title: ruby::strip(&decode_entities(title.as_deref().unwrap_or(""))).to_owned(),
             description: decode_entities(description.as_deref().unwrap_or("")),
             image: self.valid_url_or_nil(self.opengraph_tag("og:image"), false),
             image_description: self.opengraph_tag("og:image:alt").unwrap_or_default(),
@@ -153,8 +155,8 @@ impl<'a> Page<'a> {
                 .as_deref()
                 .map(|src| iframe(src, width.as_deref(), height.as_deref()))
                 .unwrap_or_default(),
-            width: width.as_deref().map(ruby_to_i).unwrap_or(0),
-            height: height.as_deref().map(ruby_to_i).unwrap_or(0),
+            width: width.as_deref().map(dimension).unwrap_or(0),
+            height: height.as_deref().map(dimension).unwrap_or(0),
             provider_name: decode_entities(provider_name.as_deref().unwrap_or("")),
             provider_url: self
                 .valid_url_or_nil(host_to_url(self.opengraph_tag("og:site")), false)
@@ -284,29 +286,10 @@ pub(crate) fn is_blank(s: &str) -> bool {
     s.chars().all(char::is_whitespace)
 }
 
-/// Ruby's `String#strip`.
-fn ruby_strip(s: &str) -> &str {
-    s.trim_start_matches(['\t', '\n', '\x0B', '\x0C', '\r', ' '])
-        .trim_end_matches(['\0', '\t', '\n', '\x0B', '\x0C', '\r', ' '])
-}
-
-/// What ActiveModel's integer cast makes of a string: Ruby's `String#to_i`,
-/// the leading digits (and sign), or 0.
-pub(crate) fn ruby_to_i(s: &str) -> i32 {
-    let s = s.trim_start();
-    let (sign, digits) = match s.strip_prefix('-') {
-        Some(rest) => (-1i64, rest),
-        None => (1, s.strip_prefix('+').unwrap_or(s)),
-    };
-    let digits: String = digits
-        .chars()
-        .take_while(|c| c.is_ascii_digit() || *c == '_')
-        .filter(|c| *c != '_')
-        .collect();
-    digits
-        .parse::<i64>()
-        .map(|n| (sign * n).clamp(i32::MIN as i64, i32::MAX as i64) as i32)
-        .unwrap_or(0)
+/// A width or height as its integer column keeps it: `String#to_i`, within
+/// the column's range.
+pub(crate) fn dimension(s: &str) -> i32 {
+    ruby::to_i(s).clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
 }
 
 /// `LanguagesHelper#valid_locale_or_nil`.
@@ -799,13 +782,5 @@ mod tests {
             decode_html(&cut[..cut.len() - 1], Some("iso-8859-1")),
             "제\u{FFFD}"
         );
-    }
-
-    #[test]
-    fn to_i_reads_leading_digits() {
-        assert_eq!(ruby_to_i("640"), 640);
-        assert_eq!(ruby_to_i("360px"), 360);
-        assert_eq!(ruby_to_i("abc"), 0);
-        assert_eq!(ruby_to_i("100%"), 100);
     }
 }

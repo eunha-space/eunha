@@ -849,12 +849,9 @@ async fn accounts(conn: &mut PgConnection, console: &dyn Console) -> anyhow::Res
     finish(work, restored)
 }
 
-/// Ruby's `Time#to_s` for a UTC time.
-fn ruby_time(at: Option<chrono::NaiveDateTime>) -> String {
-    at.map_or_else(
-        || "N/A".to_owned(),
-        |at| at.format("%Y-%m-%d %H:%M:%S UTC").to_string(),
-    )
+/// A time as Ruby prints it, or `N/A` for none.
+fn time_or_na(at: Option<chrono::NaiveDateTime>) -> String {
+    at.map_or_else(|| "N/A".to_owned(), crate::ruby::time_to_s)
 }
 
 /// `deduplicate_local_accounts!`: the operator picks the one to keep, and
@@ -888,11 +885,11 @@ async fn local_accounts(
         console.say(&format!(
             "{index:>2}. {}: created at: {}; updated at: {}; last logged in at: {}; statuses: {:>5}; last status at: {}",
             row.get::<String, _>("username"),
-            ruby_time(Some(row.get("created_at"))),
-            ruby_time(Some(row.get("updated_at"))),
-            ruby_time(row.get("last_sign_in_at")),
+            time_or_na(Some(row.get("created_at"))),
+            time_or_na(Some(row.get("updated_at"))),
+            time_or_na(row.get("last_sign_in_at")),
             row.get::<Option<i64>, _>("statuses_count").unwrap_or(0),
-            ruby_time(row.get("last_status_at")),
+            time_or_na(row.get("last_status_at")),
         ));
     }
     console

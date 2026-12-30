@@ -408,7 +408,7 @@ async fn counted_measure(
 /// `Tag.find(params[:id])`.
 async fn find_tag(state: &AppState, params: &serde_json::Map<String, Value>) -> AppResult<i64> {
     let id = string_param(params, "id")
-        .map(|id| crate::search::ruby_to_i(&id))
+        .map(|id| crate::ruby::to_i(&id))
         .unwrap_or_default();
     sqlx::query_scalar::<_, i64>("SELECT id FROM tags WHERE id = $1")
         .bind(id)
@@ -591,7 +591,7 @@ pub async fn get_dimensions(
 /// `params[:id]` of a tag dimension, which is not looked up.
 fn tag_id(params: &serde_json::Map<String, Value>) -> i64 {
     string_param(params, "id")
-        .map(|id| crate::search::ruby_to_i(&id))
+        .map(|id| crate::ruby::to_i(&id))
         .unwrap_or_default()
 }
 

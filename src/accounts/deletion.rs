@@ -116,9 +116,7 @@ pub async fn challenge_passed(
     given_username: &str,
     given_password: &str,
 ) -> bool {
-    // Ruby's `String#strip`: ASCII whitespace and NUL, at both ends.
-    let given = given_username
-        .trim_matches(|c| matches!(c, '\0' | '\t' | '\n' | '\x0b' | '\x0c' | '\r' | ' '));
+    let given = crate::ruby::strip(given_username);
     let given = given.strip_prefix('@').unwrap_or(given);
     // `casecmp` folds ASCII letters only.
     let named = given.eq_ignore_ascii_case(username)

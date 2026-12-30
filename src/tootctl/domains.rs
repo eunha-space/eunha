@@ -424,16 +424,7 @@ impl Crawled {
 fn to_i(value: Option<&Value>) -> i64 {
     match value {
         Some(Value::Number(n)) => n.as_i64().unwrap_or(0),
-        Some(Value::String(s)) => {
-            let digits: String = s
-                .trim()
-                .chars()
-                .enumerate()
-                .take_while(|(i, c)| c.is_ascii_digit() || (*i == 0 && *c == '-'))
-                .map(|(_, c)| c)
-                .collect();
-            digits.parse().unwrap_or(0)
-        }
+        Some(Value::String(s)) => crate::ruby::to_i(s),
         _ => 0,
     }
 }

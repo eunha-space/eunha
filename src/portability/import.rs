@@ -25,6 +25,7 @@ use crate::accounts::relationships;
 use crate::db::{lookup, models::Account};
 use crate::error::{AppError, AppResult};
 use crate::jobs::{Job, Options, Queue};
+use crate::ruby;
 use crate::state::AppState;
 
 /// `Form::Import::FILE_SIZE_LIMIT`.
@@ -311,13 +312,6 @@ pub async fn recent(state: &AppState, account_id: i64) -> AppResult<Vec<BulkImpo
 
 // ── Form::Import ─────────────────────────────────────────────────────────
 
-/// Ruby's `String#strip`.
-fn ruby_strip(value: &str) -> &str {
-    value
-        .trim_start_matches(['\t', '\n', '\x0b', '\x0c', '\r', ' '])
-        .trim_end_matches(['\t', '\n', '\x0b', '\x0c', '\r', ' ', '\0'])
-}
-
 /// `ActiveModel::Type::Boolean.new.cast(field.downcase)`.
 fn ruby_boolean(field: &str) -> Option<bool> {
     let field = field.to_lowercase();
@@ -347,17 +341,17 @@ fn convert(header: Option<&str>, field: &str) -> Value {
                 Value::Array(
                     pieces
                         .into_iter()
-                        .map(|piece| Value::String(ruby_strip(piece).to_owned()))
+                        .map(|piece| Value::String(ruby::strip(piece).to_owned()))
                         .collect(),
                 )
             }
         }
         Some("Account address") => {
-            let acct = ruby_strip(field);
+            let acct = ruby::strip(field);
             Value::String(acct.strip_prefix('@').unwrap_or(acct).to_owned())
         }
-        Some("#domain") => Value::String(ruby_strip(field).to_lowercase()),
-        Some("#uri" | "List name") => Value::String(ruby_strip(field).to_owned()),
+        Some("#domain") => Value::String(ruby::strip(field).to_lowercase()),
+        Some("#uri" | "List name") => Value::String(ruby::strip(field).to_owned()),
         _ => Value::String(field.to_owned()),
     }
 }
@@ -1419,7 +1413,7 @@ async fn find_or_create_list(state: &AppState, account_id: i64, title: &str) -> 
     {
         return Ok(id);
     }
-    if ruby_strip(title).is_empty() {
+    if ruby::strip(title).is_empty() {
         return Err(AppError::Unprocessable(
             "Validation failed: Title can't be blank".into(),
         ));
@@ -1706,7 +1700,7 @@ async fn create_filter(state: &AppState, account_id: i64, data: &Value) -> AppRe
             .iter()
             .map(|c| {
                 c.as_str()
-                    .map(|c| ruby_strip(c).to_owned())
+                    .map(|c| ruby::strip(c).to_owned())
                     .ok_or_else(|| undefined_method("strip"))
             })
             .collect::<AppResult<Vec<_>>>()?
@@ -1716,7 +1710,7 @@ async fn create_filter(state: &AppState, account_id: i64, data: &Value) -> AppRe
         Some(_) => return Err(undefined_method("map")),
     };
     let mut errors = Vec::new();
-    if ruby_strip(&title).is_empty() {
+    if ruby::strip(&title).is_empty() {
         errors.push("Title can't be blank".to_owned());
     }
     if context.is_empty() {
@@ -1780,7 +1774,7 @@ async fn complete_filter(
             return Err(not_saved());
         };
         let text = string_attribute(keyword.get("keyword"));
-        if ruby_strip(&text).is_empty() || text.chars().count() > KEYWORD_MAX {
+        if ruby::strip(&text).is_empty() || text.chars().count() > KEYWORD_MAX {
             return Err(not_saved());
         }
         // `whole_word: nil` is written as NULL, which the column refuses.

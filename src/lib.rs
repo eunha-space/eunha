@@ -38,6 +38,7 @@ pub mod rate_limit;
 pub mod redis_keys;
 pub mod redis_lock;
 pub mod remote_ip;
+pub mod ruby;
 pub mod search;
 pub mod settings;
 pub mod site;

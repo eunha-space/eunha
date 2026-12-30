@@ -176,8 +176,7 @@ pub async fn clear(state: &AppState) -> anyhow::Result<u64> {
 fn feed_id(state: &AppState, key: &str) -> i64 {
     let key = state.redis_keys.strip(key).unwrap_or(key);
     let part = key.split(':').nth(2).unwrap_or_default();
-    let digits: String = part.chars().take_while(char::is_ascii_digit).collect();
-    digits.parse().unwrap_or(0)
+    crate::ruby::to_i(part)
 }
 
 /// The `feeds vacuum` home pass: each `feed:home:*` key whose account is not

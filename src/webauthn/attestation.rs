@@ -629,13 +629,7 @@ fn json_to_i(value: &Json) -> i64 {
             .as_i64()
             .or_else(|| n.as_f64().map(|f| f as i64))
             .unwrap_or(0),
-        Json::String(s) => s
-            .trim_start()
-            .chars()
-            .take_while(|c| c.is_ascii_digit() || *c == '-')
-            .collect::<String>()
-            .parse()
-            .unwrap_or(0),
+        Json::String(s) => crate::ruby::to_i(s),
         _ => 0,
     }
 }

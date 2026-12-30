@@ -168,18 +168,9 @@ pub async fn sum(
     }
 }
 
-/// Ruby's `String#to_i` (and `nil.to_i`): the leading integer, else zero.
+/// `to_i` of what Redis holds, nothing being zero as `nil.to_i` is.
 fn to_i(value: Option<&str>) -> i64 {
-    let Some(value) = value else { return 0 };
-    let value = value.trim_start();
-    let (sign, digits) = match value.strip_prefix('-') {
-        Some(rest) => (-1, rest),
-        None => (1, value.strip_prefix('+').unwrap_or(value)),
-    };
-    let end = digits
-        .find(|c: char| !c.is_ascii_digit())
-        .unwrap_or(digits.len());
-    digits[..end].parse::<i64>().map_or(0, |n| sign * n)
+    value.map_or(0, crate::ruby::to_i)
 }
 
 /// `InstancePresenter#active_user_count(num_weeks)`: the users who signed in

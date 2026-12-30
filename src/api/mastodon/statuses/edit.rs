@@ -37,36 +37,15 @@ struct MediaUpdate {
 /// `MediaAttachment#focus=`: `x,y` (or a pair), each `to_f`, as the
 /// `{x, y}` kept in `file_meta`; nothing for a blank one.
 fn focus_point(value: &serde_json::Value) -> Option<serde_json::Value> {
-    // Ruby's `String#to_f`: the longest leading number, else 0.
-    fn to_f(s: &str) -> f64 {
-        let s = s.trim_start();
-        let mut end = 0;
-        let bytes = s.as_bytes();
-        if matches!(bytes.first(), Some(b'+' | b'-')) {
-            end = 1;
-        }
-        let mut seen_dot = false;
-        let mut seen_digit = false;
-        while let Some(&b) = bytes.get(end) {
-            match b {
-                b'0'..=b'9' => seen_digit = true,
-                b'.' if !seen_dot => seen_dot = true,
-                _ => break,
-            }
-            end += 1;
-        }
-        if !seen_digit {
-            return 0.0;
-        }
-        s[..end].trim_end_matches('.').parse().unwrap_or(0.0)
-    }
     let number = |v: &serde_json::Value| match v {
         serde_json::Value::Number(n) => n.as_f64(),
-        serde_json::Value::String(s) => Some(to_f(s)),
+        serde_json::Value::String(s) => Some(crate::ruby::to_f(s)),
         _ => None,
     };
     let parts: Vec<Option<f64>> = match value {
-        serde_json::Value::String(s) if !blank(s) => s.split(',').map(|p| Some(to_f(p))).collect(),
+        serde_json::Value::String(s) if !blank(s) => {
+            s.split(',').map(|p| Some(crate::ruby::to_f(p))).collect()
+        }
         serde_json::Value::Array(items) if !items.is_empty() => items.iter().map(number).collect(),
         _ => return None,
     };

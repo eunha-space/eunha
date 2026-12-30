@@ -436,16 +436,10 @@ pub fn parse_key(key: &str) -> Option<MediaPath> {
     Some(MediaPath {
         table: segments[0].to_owned(),
         attachment: segments[1].to_owned(),
-        id: ruby_to_i(&segments[2..n - 2].concat()),
+        id: crate::ruby::to_i(&segments[2..n - 2].concat()),
         style: segments[n - 2].to_owned(),
         file_name: segments[n - 1].to_owned(),
     })
-}
-
-/// Ruby's `String#to_i`: the leading digits, or 0.
-fn ruby_to_i(text: &str) -> i64 {
-    let digits: String = text.chars().take_while(char::is_ascii_digit).collect();
-    digits.parse().unwrap_or(0)
 }
 
 /// The file names a record's attachments hold, by attachment (`avatars`,
@@ -760,7 +754,7 @@ pub async fn lookup(state: &AppState, url: &str) -> anyhow::Result<String> {
         .ok_or_else(|| anyhow::anyhow!("Not a media URL"))?;
     let segments = &segments[segments.len() - count..];
     let table = segments[0];
-    let id = ruby_to_i(&segments[2..count - 2].concat());
+    let id = crate::ruby::to_i(&segments[2..count - 2].concat());
     let domain = &state.instance.web_domain();
     let page = match table {
         "accounts" => {

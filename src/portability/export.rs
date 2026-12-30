@@ -272,11 +272,6 @@ struct KeywordEntry {
     whole_word: bool,
 }
 
-/// How `JSON.generate` writes a time: `TimeWithZone#to_s`.
-fn ruby_time(time: chrono::NaiveDateTime) -> String {
-    time.format("%Y-%m-%d %H:%M:%S UTC").to_string()
-}
-
 /// `Export#to_custom_filters_json`: filters by title, each with its keywords
 /// and the statuses it hides.
 async fn custom_filters_json(state: &AppState, account_id: i64) -> AppResult<String> {
@@ -311,7 +306,7 @@ async fn custom_filters_json(state: &AppState, account_id: i64) -> AppResult<Str
         .into_iter()
         .map(|filter| FilterEntry {
             title: filter.phrase,
-            expires_at: filter.expires_at.map(ruby_time),
+            expires_at: filter.expires_at.map(crate::ruby::time_to_s),
             context: filter.context,
             action: crate::db::models::filter_action::to_str(filter.action),
             keywords_attributes: keywords

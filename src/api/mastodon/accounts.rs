@@ -889,7 +889,7 @@ pub async fn get_familiar_followers(
     let mut seen = std::collections::HashSet::new();
     let ids: Vec<i64> = url::form_urlencoded::parse(qs.as_deref().unwrap_or("").as_bytes())
         .filter(|(k, _)| k == "id[]" || k == "id")
-        .map(|(_, v)| crate::search::ruby_to_i(&v))
+        .map(|(_, v)| crate::ruby::to_i(&v))
         .filter(|id| seen.insert(*id))
         .collect();
 
@@ -1133,10 +1133,7 @@ pub async fn get_accounts_batch(
     if given.len() > 40 {
         return Err(AppError::Unprocessable("Mastodon::ValidationError".into()));
     }
-    let ids: Vec<i64> = given
-        .iter()
-        .map(|id| crate::search::ruby_to_i(id))
-        .collect();
+    let ids: Vec<i64> = given.iter().map(|id| crate::ruby::to_i(id)).collect();
     if ids.is_empty() {
         return Ok(Json(vec![]));
     }

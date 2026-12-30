@@ -62,9 +62,14 @@ servers' activities, moderators and `tootctl` do the same things:
  -  *src/federation/*: what is sent to other servers and what arrives from them.
  -  *src/db/lookup.rs*: reading an account or a post by its id.
  -  *src/jobs/*: the queue, its workers and the timed tasks.
+ -  *src/ruby.rs*: what Ruby's own methods, such as `String#to_i`, make of a
+    value.
 
 Nothing outside *src/api/* and *src/web/* may name `api::mastodon`, which
 `cargo test` checks. What two callers need moves out of the handler.
+
+A helper lives with its subject. There is no module for utilities, so look for
+an existing one where it would belong before writing another.
 
 
 Request parameters

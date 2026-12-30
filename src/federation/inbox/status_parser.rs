@@ -189,15 +189,7 @@ fn untrusted_count(collection: Option<&Value>) -> Option<i64> {
             .or_else(|| n.as_f64().map(|f| f as i64))
             .unwrap_or(0),
         Value::String(s) if s.trim().is_empty() => return None,
-        Value::String(s) => {
-            let s = s.trim_start();
-            let (sign, digits) = match s.strip_prefix('-') {
-                Some(rest) => (-1, rest),
-                None => (1, s.strip_prefix('+').unwrap_or(s)),
-            };
-            let digits: String = digits.chars().take_while(char::is_ascii_digit).collect();
-            digits.parse::<i64>().map(|n| sign * n).unwrap_or(0)
-        }
+        Value::String(s) => crate::ruby::to_i(s),
         Value::Null => return None,
         Value::Bool(false) => return None,
         _ => 0,

@@ -406,7 +406,7 @@ impl Service<'_> {
                     .or_else(|| n.as_f64().map(|f| f as i64))
                     .map(|n| n.clamp(i32::MIN as i64, i32::MAX as i64) as i32)
                     .unwrap_or(0),
-                Some(Value::String(s)) => extract::ruby_to_i(s),
+                Some(Value::String(s)) => extract::dimension(s),
                 _ => 0,
             }
         };
