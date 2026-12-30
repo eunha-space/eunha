@@ -5,7 +5,8 @@
 //  -  `window.eunhaHost`, set before the page's own scripts run;
 //  -  the window event `eunha:open`, to go to a page of the web client without
 //     loading it anew, as for a notification tapped in the app;
-//  -  the window event `eunha:compose`, to start a post (compose-modal.tsx);
+//  -  the window event `eunha:compose`, to start a post or, on Messages, a
+//     message (compose-modal.tsx);
 //  -  the window event `eunha:sidebar`, as the app's sidebar opens or closes;
 //  -  the window event `eunha:accounts`, as its other accounts change
 //     (host-accounts.ts).

@@ -185,6 +185,10 @@ an iPhone raises its keyboard for it: the web view should have the app's focus
 first (`becomeFirstResponder`), and the page know it (`document.hasFocus()`). On
 Android the app shows the keyboard itself.
 
+On `/messages`, without `text`, it starts a message instead, with the focus in
+the field for whom it is to. An app that names its button may go by the `path`
+it is told ([below](#what-the-page-tells-the-app)).
+
 A drawer or a picture open over the page closes first. A post already being
 written is kept, and the event changes nothing in it. Signed out, the event is
 left alone.

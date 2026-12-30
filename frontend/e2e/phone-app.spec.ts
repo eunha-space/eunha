@@ -274,6 +274,29 @@ test('the post an app starts has the focus by the time the app is answered', asy
   expect(focused).toBe(true)
 })
 
+test('on Messages, an app starts a message, with the focus on whom it is to', async ({ page }) => {
+  await openInApp(page)
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail: '/messages' })))
+  await expect(page).toHaveURL(/\/messages$/)
+  await expect(page.getByText('No messages yet.')).toBeVisible()
+  const focused = await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('eunha:compose', { cancelable: true, detail: {} }))
+    return document.activeElement?.getAttribute('aria-label')
+  })
+  expect(focused).toBe('Recipients')
+  await expect(page.getByRole('heading', { name: 'New message' })).toBeVisible()
+})
+
+test('on Messages, words an app gives still start a post', async ({ page }) => {
+  await openInApp(page)
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail: '/messages' })))
+  await expect(page).toHaveURL(/\/messages$/)
+  expect(await compose(page, 'https://alice.example/ is new')).toBe(true)
+  await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
+})
+
 // With an iPhone's keyboard up, the page moved under the window and took it along.
 test('a finger on the post being written moves neither it nor the page', async ({ page }) => {
   await openInApp(page)
