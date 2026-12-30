@@ -57,6 +57,8 @@ export type EditField = { name: string; value: string }
 // being dragged, so that reordering does not hand one row's inputs another's.
 type FieldRow = EditField & { id: number }
 
+const asRows = (rows: EditField[]) => JSON.stringify(rows.map(({ name, value }) => [name, value]))
+
 let nextFieldRowId = 0
 const fieldRow = (field: EditField): FieldRow => ({ ...field, id: nextFieldRowId++ })
 
@@ -170,6 +172,18 @@ export function ProfileEditModal({
   const [fields, setFields] = useState<FieldRow[]>(() =>
     initialFields.slice(0, FIELD_MAX).map(fieldRow),
   )
+  // What is asked for as this opens may come after it: it takes the place of
+  // what the member has not changed.
+  const [from, setFrom] = useState({ displayName: initialDisplayName, note: initialNote, fields: initialFields })
+  if (from.displayName !== initialDisplayName || from.note !== initialNote || from.fields !== initialFields) {
+    if (displayName === from.displayName) setDisplayName(initialDisplayName)
+    if (note === from.note) setNote(initialNote)
+    // The same fields keep their rows, one of which may have the focus.
+    if (asRows(fields) === asRows(from.fields.slice(0, FIELD_MAX)) && asRows(initialFields) !== asRows(from.fields)) {
+      setFields(initialFields.slice(0, FIELD_MAX).map(fieldRow))
+    }
+    setFrom({ displayName: initialDisplayName, note: initialNote, fields: initialFields })
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [headerChange, setHeaderChange] = useState<ImageChange>(null)
@@ -273,7 +287,6 @@ export function ProfileEditModal({
   const removeField = (id: number) =>
     setFields((cur) => cur.filter((f) => f.id !== id))
 
-  const asRows = (rows: EditField[]) => JSON.stringify(rows.map(({ name, value }) => [name, value]))
   const fieldsChanged = asRows(fields) !== asRows(initialFields.slice(0, FIELD_MAX))
   const changed =
     displayName !== initialDisplayName ||

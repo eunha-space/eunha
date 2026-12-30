@@ -1,6 +1,7 @@
 import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
 
+import { useIsMobile } from "@/hooks/use-mobile"
 import { cn } from "@/lib/utils"
 import { useBackDismiss } from "@/hooks/use-back-dismiss"
 import { Button } from "@/components/ui/button"
@@ -33,9 +34,13 @@ function AlertDialogOverlay({
   className,
   ...props
 }: AlertDialogPrimitive.Backdrop.Props) {
+  const isMobile = useIsMobile()
   return (
     <AlertDialogPrimitive.Backdrop
       data-slot="alert-dialog-overlay"
+      // Asked over a window, which may be a phone's whole screen, it would
+      // otherwise have none, and the sheet would lie on it undimmed.
+      forceRender={isMobile}
       className={cn(
         // Past the foot of the screen, which a keyboard going away uncovers (`covers-page`).
         "phone-sheet-dims fixed inset-x-0 top-0 -bottom-120 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",

@@ -200,7 +200,7 @@ body {
 .shell--card .site-header {
   width: 100%;
   max-width: 400px;
-  padding: 0 0.5rem;
+  padding: 0 0.75rem;
   border-bottom: 0;
 }
 
@@ -270,6 +270,18 @@ textarea {
   color: var(--foreground);
   font: inherit;
   font-size: 0.9rem;
+}
+
+/* An iPhone enlarges the page to a field whose text is smaller than this, past
+   the screen's edges, and leaves it so. */
+@media (pointer: coarse) {
+  input[type='text'],
+  input[type='email'],
+  input[type='password'],
+  input[type='date'],
+  textarea {
+    font-size: max(1rem, 16px);
+  }
 }
 
 textarea {
@@ -492,14 +504,17 @@ a {
   line-height: 1.6;
 }
 
-/* Language toggle, in the header */
+/* Language toggle, in the header. Each language has room around it for a
+   finger, which the margins take back from the row's outer edges. */
 .lang-switch {
   display: flex;
-  gap: 0.6rem;
-  font-size: 0.75rem;
+  gap: 0.25rem;
+  margin: 0 -0.5rem;
+  font-size: 0.8rem;
 }
 
 .lang-switch a {
+  padding: 0.5rem;
   color: var(--muted-foreground);
   text-decoration: none;
 }

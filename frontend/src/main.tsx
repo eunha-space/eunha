@@ -43,6 +43,7 @@ import './styles.css'
 import '@/lib/system-bars.ts'
 import '@/lib/keyboard.ts'
 import '@/lib/phone-text.ts'
+import '@/lib/keyboard-glide.ts'
 
 // Warm the current-user id cache for edit/delete controls, and fetch how the
 // account wants posts shown. Switching accounts reloads the page, so each

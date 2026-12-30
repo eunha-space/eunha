@@ -157,6 +157,7 @@ export function SuggestionList<T>({
         ref={boxRef}
         inert={!open}
         data-closed={open ? undefined : ''}
+        data-at-foot
         className="suggestions sticky bottom-(--tab-bar-height) z-10 -mx-4 shrink-0"
       >
         <div>{list}</div>

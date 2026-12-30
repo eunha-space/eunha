@@ -570,7 +570,7 @@ function Thread({ id }: { id: string }) {
           // ground is what keeps messages from showing through. The frame
           // drops its own bottom padding for it (above), so the gap under
           // the box is the same scrolled to the end as anywhere else.
-          <div className="bg-background sticky bottom-(--tab-bar-height) z-20 mt-auto pt-3 pb-3">
+          <div data-at-foot className="bg-background sticky bottom-(--tab-bar-height) z-20 mt-auto pt-3 pb-3">
             <MessageComposer
               token={token}
               replyTo={answering ?? latest}

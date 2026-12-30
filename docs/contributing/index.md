@@ -180,6 +180,29 @@ it opens on a phone, which would raise the keyboard again. A box where Enter
 picks from a list or adds to one, and typing goes on, is not in one.
 
 
+As a phone's keyboard goes
+--------------------------
+
+An iPhone lays the page out for the whole screen in one step, while the keyboard
+is on its way, and until then cuts off whatever is fixed over the page where the
+window ended. What is made for this is shared, and nothing does it by itself:
+
+ -  A window that fills a phone's screen, or a sheet, takes `useSeen`
+    (*frontend/src/hooks/use-still-page.ts*), which `SheetGrip` has already. It
+    has the window's foot glide down after the keyboard, and covers the page
+    below it with a part of the page itself (`page-foot`), in the window's
+    colour.
+ -  What is stuck to the foot of the page, as the box to write in under a chat,
+    has the attribute `data-at-foot`, and glides down too
+    (*frontend/src/lib/keyboard-glide.ts*).
+ -  How much is seen above the keyboard is `seenHeight`
+    (*frontend/src/lib/keyboard.ts*), not `visualViewport.height`, which in
+    Chrome on Android counts the system's bar behind the keyboard as seen.
+
+A sheet sets off once it has been drawn, not as it is made (`SheetGrip`): the
+time it takes to make would be taken from what is seen of it coming up.
+
+
 Web client translations
 -----------------------
 

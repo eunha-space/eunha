@@ -674,17 +674,19 @@ function ProfilePage() {
     setSourceDisplayName(me.displayName ?? '')
     setSourceFields((me.source?.fields ?? []).map((f) => ({ name: f.name, value: f.value })))
   }
-  // The dialog opens on the profile as it is now, which may have changed since
-  // the page loaded, or as it was then if the server does not answer.
-  const editProfile = async () => {
+  // The editor opens at once, on the profile as the page loaded with it. That may
+  // have changed since, so it is asked for again, and what the member has not
+  // touched by then takes the answer.
+  const editProfile = () => {
     if (!token || editingProfile) return
-    try {
-      takeSource(await getCurrentAccount(token))
-      setSourceIn(true)
-    } catch {
-      // What the page loaded with.
-    }
     setEditingProfile(true)
+    getCurrentAccount(token)
+      .then((me) => {
+        takeSource(me)
+        setSourceIn(true)
+      })
+      // What the page loaded with.
+      .catch(() => {})
   }
   const [error, setError] = useState<string | null>(null)
   const [relationshipBusy, setRelationshipBusy] = useState(false)
@@ -1323,7 +1325,7 @@ function ProfilePage() {
               <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                 {isSelf && (
                   <>
-                    <Button size="sm" variant="outline" onClick={() => void editProfile()}>
+                    <Button size="sm" variant="outline" onClick={editProfile}>
                       <Pencil /> {t({ id: 'account.edit_profile', defaultMessage: 'Edit profile' })}
                     </Button>
                     {/* An icon, so that it fits beside "Edit profile" on a

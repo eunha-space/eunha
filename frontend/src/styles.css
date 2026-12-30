@@ -369,7 +369,9 @@
    keyboard goes, a phone shows more of the page at once and lays out what is
    fixed over it only then: until it has, the page would be seen below a window
    that ends where the screen did. A layer of its own and of one colour, so that
-   it is there without being painted. The dimming around a window (`DialogOverlay`
+   it is there without being painted. An iPhone cuts it off all the same in an
+   app's web view that ends at the keyboard, where `page-foot` has the page's
+   place instead. The dimming around a window (`DialogOverlay`
    and its like) and the drawer run on below the screen for the same reason. */
 @utility covers-page {
   &::before {
@@ -383,6 +385,17 @@
   position: absolute;
   inset: -100rem 0;
   z-index: -1;
+  will-change: transform;
+}
+
+/* The page below what is seen of it, in the colour of the window over it
+   (`useSeen`): over what dims the page, too. A layer of its own, or an iPhone
+   has the tab bar, which is one, over it until the page is drawn again. */
+@utility page-foot {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 51;
+  pointer-events: none;
   will-change: transform;
 }
 
@@ -1180,7 +1193,7 @@ html[data-site-background] [data-slot='dropdown-menu-content'].account-menu[data
     z-index: 50;
     background: var(--sheet-shade);
     touch-action: none;
-    animation: sheet-shade 200ms ease-out;
+    animation: sheet-shade 260ms ease-out;
   }
 
   /* A select's is there, not shown, as soon as a finger is on the select. */
@@ -1224,7 +1237,9 @@ html[data-site-background] [data-slot='dropdown-menu-content'].account-menu[data
     box-shadow: none;
     white-space: normal;
     overscroll-behavior: contain;
-    animation: sheet-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    will-change: transform;
+    /* An iPhone's own sheets' curve: it is seen to come up all the way. */
+    animation: sheet-in 380ms cubic-bezier(0.32, 0.72, 0, 1);
   }
 
   .phone-sheet[data-closed] {

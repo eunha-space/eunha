@@ -29,6 +29,32 @@ function keepsPull(target: EventTarget | null, sheet: Element): boolean {
 }
 
 /**
+ * Has a sheet, and what dims the page under it, set off only once it has been
+ * drawn. The clock of an animation runs from before that, while the sheet is
+ * still being made, and the first of it to be seen would be most of the way up.
+ */
+function setOffDrawn(sheet: Element): () => void {
+  const moving = [sheet, ...document.querySelectorAll(".phone-sheet-shade, .phone-sheet-dims")]
+    .flatMap((el) => el.getAnimations())
+    .filter((animation) => animation instanceof CSSAnimation && animation.playState === "running")
+  for (const animation of moving) {
+    animation.pause()
+    animation.currentTime = 0
+  }
+  const go = () => {
+    // One closed meanwhile has another animation, and is not to come back.
+    for (const animation of moving) if (animation.playState === "paused") animation.play()
+  }
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(go)
+  })
+  return () => {
+    cancelAnimationFrame(frame)
+    go()
+  }
+}
+
+/**
  * The top of a menu or a window that comes up from the foot of a phone's
  * screen as a sheet (`phone-sheet` in styles.css), which a finger pulls down
  * to close it, from anywhere on it that does not scroll. It is the sheet's
@@ -53,6 +79,9 @@ function Grip() {
   const isOpen = close !== null
   React.useEffect(() => (isOpen ? sheetUp() : undefined), [isOpen])
   useSeen(place, true)
+  React.useLayoutEffect(() => {
+    if (isOpen) return setOffDrawn(ref.current!.closest(".phone-sheet")!)
+  }, [isOpen])
 
   React.useEffect(() => {
     const sheet = ref.current!.closest<HTMLElement>(".phone-sheet")!
