@@ -486,7 +486,11 @@ test('a group already written in is renamed for everyone, or for the reader alon
   await page.getByRole('button', { name: 'Rename group' }).click()
   const field = page.getByRole('textbox', { name: 'Group name' })
   const save = page.getByRole('button', { name: 'Save name' })
-  await expect(page.getByText('Everyone in the group will see this name, and a message that you changed it.')).toBeVisible()
+  const hint = page.getByText('Everyone will see this name, and a message that you changed it.')
+  await expect(hint).toBeVisible()
+  // On a phone it goes on to another line rather than being cut off.
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await page.getByRole('heading', { level: 1 }).evaluate((h) => h.scrollWidth - h.clientWidth)).toBeLessThanOrEqual(0)
   // Everyone's name cannot be taken off.
   await field.fill('')
   await expect(save).toBeDisabled()

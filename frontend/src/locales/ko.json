@@ -899,7 +899,7 @@
   "eunha.callback.signing_you_in": "로그인하는 중…",
   "eunha.chat_name.changed": "그룹 이름을 바꿨습니다: “{name}”",
   "eunha.chat_name.everyone": "그룹의 모두에게 이 이름이 보입니다.",
-  "eunha.chat_name.everyone_told": "그룹의 모두에게 이 이름과, 내가 이름을 바꿨다는 메시지가 보입니다.",
+  "eunha.chat_name.everyone_told": "모두에게 이 이름이 보이고, 바꿨다는 메시지가 남습니다.",
   "eunha.chat_name.name": "그룹 이름 짓기",
   "eunha.chat_name.only_me": "나에게만 바꾸기",
   "eunha.chat_name.only_you": "이 이름은 나에게만 보입니다.",

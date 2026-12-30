@@ -149,8 +149,9 @@ function NameField({
   }
   const saveLabel = t({ id: 'eunha.chat_name.save', defaultMessage: 'Save name' })
   const cancelLabel = t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })
+  // The heading it is in keeps to one line, which would cut the hint off.
   return (
-    <span className="block p-1">
+    <span className="block p-1 whitespace-normal">
     <span className="flex items-center gap-1">
       <Input
         autoFocus
@@ -177,14 +178,14 @@ function NameField({
         {t({ id: 'eunha.chat_name.only_me', defaultMessage: 'Rename only for me' })}
       </label>
     )}
-    <span id={hintId} className="text-muted-foreground mt-1 block text-xs font-normal">
+    <span id={hintId} className="text-muted-foreground mt-1 block text-xs font-normal break-keep wrap-anywhere">
       {!shareable
         ? t({ id: 'eunha.chat_name.everyone', defaultMessage: 'Everyone in the group will see this name.' })
         : onlyMe
           ? t({ id: 'eunha.chat_name.only_you', defaultMessage: 'Only you see this name.' })
           : t({
               id: 'eunha.chat_name.everyone_told',
-              defaultMessage: 'Everyone in the group will see this name, and a message that you changed it.',
+              defaultMessage: 'Everyone will see this name, and a message that you changed it.',
             })}
     </span>
     </span>

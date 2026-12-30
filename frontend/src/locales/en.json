@@ -1016,7 +1016,7 @@
   "eunha.callback.signing_you_in": "Signing you in…",
   "eunha.chat_name.changed": "Changed the group name to “{name}”.",
   "eunha.chat_name.everyone": "Everyone in the group will see this name.",
-  "eunha.chat_name.everyone_told": "Everyone in the group will see this name, and a message that you changed it.",
+  "eunha.chat_name.everyone_told": "Everyone will see this name, and a message that you changed it.",
   "eunha.chat_name.name": "Name group",
   "eunha.chat_name.only_me": "Rename only for me",
   "eunha.chat_name.only_you": "Only you see this name.",
