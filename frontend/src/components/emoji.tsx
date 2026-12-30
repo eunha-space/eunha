@@ -23,6 +23,7 @@ import {
 
 import { useReadingPreferences } from '../reading-preferences.ts'
 import { pictureLoaded } from '@/lib/loaded-pictures.ts'
+import { cn } from '@/lib/utils.ts'
 
 /** A custom emoji as masto.js (camelCase) or a raw API response gives it. */
 export interface EmojiLike {
@@ -291,7 +292,7 @@ export function DisplayName({
 }) {
   const name = (account.displayName ?? account.display_name) || account.username
   return (
-    <AnimateEmoji as="span" className={className}>
+    <AnimateEmoji as="span" className={cn('wrap-anywhere', className)}>
       <EmojiText text={name} emojis={account.emojis} />
     </AnimateEmoji>
   )

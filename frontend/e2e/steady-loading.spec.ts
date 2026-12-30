@@ -145,3 +145,41 @@ test('a visitor’s front page keeps its tabs’ and description’s room until 
   await page.reload()
   await expect(page.getByText('A small place')).toBeVisible()
 })
+
+// The side menu of someone's first visit, on each way a server takes people
+// in. A server where only a provider signs people up answers as a closed one.
+for (const [server, enabled, approval] of [
+  ['open', true, false],
+  ['reviewed', true, true],
+  ['closed', false, false],
+] as const) {
+  for (const local of ['public', 'authenticated']) {
+    test(`a visitor's side menu holds still on a server with ${server} sign-up and a ${local} feed`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.route((url) => url.pathname === '/about', async (r) => {
+        const response = await r.fetch()
+        const said = `<meta name="application-name" content="Example" /><meta name="sign-ups-enabled" content="${enabled}" /><meta name="live-feed-access" content="${local} authenticated" />`
+        await r.fulfill({ response, body: (await response.text()).replace('</head>', `${said}</head>`) })
+      })
+      const answer = await hold(page, '**/api/v2/instance', {
+        ...instance,
+        registrations: { enabled, approval_required: approval },
+        configuration: { timelines_access: { live_feeds: { local, remote: 'authenticated' } } },
+      })
+      await page.goto('/about')
+      const rail = page.locator('aside.sidebar-frame')
+      const signIn = rail.getByRole('button', { name: 'Sign in' })
+      const about = rail.getByRole('link', { name: 'About' })
+      await expect(signIn).toBeVisible()
+      await expect(rail.getByRole('button', { name: 'Create account' })).toHaveCount(enabled ? 1 : 0)
+      await expect(rail.locator('a[href="/local"]')).toHaveCount(local === 'public' ? 1 : 0)
+      const aboutAt = await top(about)
+      await stays(signIn, async () => {
+        answer()
+        await expect(page.getByText('A small place').first()).toBeVisible()
+      })
+      expect(Math.abs((await top(about)) - aboutAt)).toBeLessThan(2)
+      await expect(rail.getByRole('button', { name: 'Create account' })).toHaveCount(enabled ? 1 : 0)
+    })
+  }
+}

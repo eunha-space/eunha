@@ -112,9 +112,11 @@ for (const locale of ['ko', 'en']) {
 
     await page.locator('.compose-fab').click()
     const window = page.getByRole('dialog')
+    await still('the new message window')
+    await window.getByRole('button', { name: /^(그룹 만들기|Create group)$/ }).click()
     await window.getByRole('option').first().click()
     await expect(window.locator('[data-slot=combobox-chip]')).toHaveCount(1)
-    await still('the new message window')
+    await still('creating a group')
 
     await page.goto(`/@carol/${last.id}`)
     await expect(page.locator('[data-message]')).toHaveCount(chat.length)

@@ -375,6 +375,11 @@
        next: past the side of a phone it lets a finger drag the page there. */
     overflow-wrap: break-word;
   }
+  /* A grid with no columns of its own is one column, no wider than the grid,
+     rather than as wide as the longest word in it. */
+  :where(.grid) {
+    grid-auto-columns: minmax(0, auto);
+  }
   /* The interface in Korean breaks its lines between words, not between any
      two syllables. What people wrote is broken by its own language instead
      (`koreanBreaks` in lib/korean.ts). */

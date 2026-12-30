@@ -40,8 +40,8 @@ import {
 
 import { toast } from 'sonner'
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
-import { directoryHasPeople, sidebarLinks, siteName, trendsEnabled } from '@/lib/server-meta.ts'
-import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
+import { directoryHasPeople, liveFeedAccessOfPage, sidebarLinks, signUpsEnabled, siteName, trendsEnabled } from '@/lib/server-meta.ts'
+import { getCachedInstance, getInstance, getLoadedInstance, limitedFederation } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, logoutAll, switchAccount } from '../auth.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { tapFeedback } from '@/lib/haptics.ts'
@@ -290,7 +290,8 @@ function canViewFeed(
  * door (`federated-row-hidden-in-limited-federation`).
  */
 function canViewFederated(signedIn: boolean, account: MeAccount | null): boolean {
-  return !limitedFederation() && canViewFeed(signedIn, account, liveFeedAccess().remote)
+  const { remote } = liveFeedAccess()
+  return remote !== 'limited' && !limitedFederation() && canViewFeed(signedIn, account, remote)
 }
 
 /**
@@ -314,9 +315,12 @@ export function localFeedOpenToMembers(): boolean {
 
 /**
  * `local_live_feed_access` and `remote_live_feed_access`, from the instance
- * the top bar last loaded.
+ * the top bar last loaded, or until it has from what the server wrote into the
+ * page, which is newer than an instance kept from an earlier visit.
  */
 function liveFeedAccess(): { local?: string; remote?: string } {
+  const page = getLoadedInstance() ? undefined : liveFeedAccessOfPage()
+  if (page) return page
   const configuration = getCachedInstance()?.configuration as
     | { timelinesAccess?: { liveFeeds?: { local?: string; remote?: string } } }
     | undefined
@@ -1102,7 +1106,7 @@ function DrawerAccounts({
 function SignedOutActions({ registrationsOpen }: { registrationsOpen: boolean | undefined }) {
   return (
     <div className="flex flex-col gap-2">
-      {/* Most take sign-ups, so there is room for it until this one says. */}
+      {/* Only on a page that does not say whether the server takes them. */}
       {registrationsOpen === undefined && <Skeleton aria-hidden className="h-9 w-full rounded-full" />}
       {registrationsOpen && (
         <Button size="lg" className="w-full rounded-full" onClick={startSignUp}>
@@ -1787,7 +1791,10 @@ export function TopBar({ title, tabs, compose = true }: { title?: string; tabs?:
   const [instance, setInstance] = useState(getCachedInstance)
   const [account, setAccount] = useState<MeAccount | null>(() => getMeAccount())
   const [failed, setFailed] = useState(false)
-  const registrationsOpen = instance ? instance.registrations.enabled : failed ? false : undefined
+  const registrationsOpen =
+    getLoadedInstance()?.registrations.enabled ??
+    signUpsEnabled() ??
+    (instance ? instance.registrations.enabled : failed ? false : undefined)
   // `icon` is a list of sizes; the largest still fits the 36px box.
   const icons = instance?.icon as { src?: string }[] | undefined
   const icon = icons?.at(-1)?.src ?? (instance || failed ? null : undefined)

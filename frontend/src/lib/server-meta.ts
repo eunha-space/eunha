@@ -76,6 +76,26 @@ export function signUpThroughProviderOnly(): boolean {
   return meta('sign-up-through-provider-only') === 'true'
 }
 
+/**
+ * Whether anyone may sign up, at once or with an approval, until
+ * `/api/v2/instance` answers. `undefined` on a page that does not say (the dev
+ * server's).
+ */
+export function signUpsEnabled(): boolean | undefined {
+  const enabled = meta('sign-ups-enabled')
+  return enabled === undefined ? undefined : enabled === 'true'
+}
+
+/**
+ * Who may read the live feeds, as `timelines_access` has it, until
+ * `/api/v2/instance` answers; `remote` is `limited` in limited federation
+ * mode. `undefined` on a page that does not say.
+ */
+export function liveFeedAccessOfPage(): { local: string; remote: string } | undefined {
+  const [local, remote] = meta('live-feed-access')?.split(' ') ?? []
+  return local && remote ? { local, remote } : undefined
+}
+
 /** One of the administrator's links for the navigation. */
 export type SiteLink = { label: string; url: string }
 

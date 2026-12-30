@@ -816,6 +816,29 @@ async fn landing_page_shows_no_posts_when_closed_to_visitors() {
     }
 }
 
+/// What the page's `live-feed-access` says is what `/api/v2/instance` does,
+/// but for the remote feed of limited federation mode, which nobody is offered.
+#[tokio::test]
+async fn the_page_says_who_may_read_the_live_feeds() {
+    for (label, limited) in [("web-feed-access", false), ("web-feed-access-lfm", true)] {
+        let ctx = TestContext::with_instance(label, |instance| {
+            instance.limited_federation_mode = limited;
+        })
+        .await;
+        for (local, remote) in [("public", "authenticated"), ("authenticated", "disabled")] {
+            set_setting(&ctx.db, "local_live_feed_access", local).await;
+            set_setting(&ctx.db, "remote_live_feed_access", remote).await;
+            eunha::settings::changed(&ctx.state).await;
+            let settings = eunha::settings::Snapshot::load(&ctx.state).await;
+            let remote = if limited { "limited" } else { remote };
+            assert_eq!(
+                eunha::web::live_feed_access(&ctx.state, &settings),
+                format!("{local} {remote}")
+            );
+        }
+    }
+}
+
 /// Something remote is shown to visitors on its own server: its page here
 /// says where they go, and that page links the original.
 #[tokio::test]
