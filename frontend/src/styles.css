@@ -348,6 +348,12 @@
   }
 }
 
+/* Behind the letter of an avatar without a picture, and icons in a list of
+   them: a little off `--accent`, which is what a chosen or hovered row is. */
+@utility bg-avatar {
+  background-color: color-mix(in oklab, var(--foreground) 4%, var(--accent));
+}
+
 /* The ground of a window that fills the screen runs on far beyond it. As the
    keyboard goes, a phone shows more of the page at once and lays out what is
    fixed over it only then: until it has, the page would be seen below a window
@@ -980,7 +986,9 @@ a.mention-chip:hover {
    on the baseline of the handle's size. */
 .mention-chip span.mention-avatar::before {
   display: block;
-  font-size: 0.68em;
+  color: color-mix(in oklab, currentColor 85%, transparent);
+  font-size: 0.64em;
+  font-weight: 400;
   content: attr(data-letter);
 }
 
