@@ -8,7 +8,7 @@ sleep 1
 if [ -n "$url" ]; then xcrun simctl openurl "$UDID" "$url"; sleep 15; fi
 xcrun simctl io "$UDID" recordVideo --codec h264 --force "$RUNNER_TEMP/$name.mov" 2>/dev/null & rec=$!
 sleep 2
-xcodebuild test-without-building -project .github/header-lab/Lab.xcodeproj -scheme Lab -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" -only-testing:"UITests/Scroll/$test" 2>&1 | grep -E "error|passed|failed" | head -20
+perl -e 'alarm shift; exec @ARGV' 420 xcodebuild test-without-building -project .github/header-lab/Lab.xcodeproj -scheme Lab -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" -only-testing:"UITests/Scroll/$test" 2>&1 | grep -E "error|passed|failed" | head -20
 kill -INT $rec; wait $rec
 kill $server
 echo "::group::$name video"

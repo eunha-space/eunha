@@ -8,14 +8,18 @@ permissions:
 jobs:
   measure:
     runs-on: macos-26
-    timeout-minutes: 50
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57 }
-          - { name: before, ref: 48758a59 }
-    name: ${{ matrix.name }}
+          - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57, mode: host, test: testHost, url: '' }
+          - { name: before, ref: 48758a59, mode: host, test: testHost, url: '' }
+          - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57, mode: safari, test: testSafari, url: 'http://localhost:8099/' }
+          - { name: before, ref: 48758a59, mode: safari, test: testSafari, url: 'http://localhost:8099/' }
+          - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57, mode: installed, test: testSafari, url: 'http://localhost:8099/?standalone' }
+          - { name: before, ref: 48758a59, mode: installed, test: testSafari, url: 'http://localhost:8099/?standalone' }
+    name: ${{ matrix.name }} ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -41,6 +45,5 @@ jobs:
           xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b | tail -1
           (cd .github/header-lab && xcodegen -q)
           xcodebuild build-for-testing -project .github/header-lab/Lab.xcodeproj -scheme Lab -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/dd" -quiet 2>&1 | tail -30
-      - run: bash .github/header-lab/run.sh host testHost
-      - run: bash .github/header-lab/run.sh safari testSafari http://localhost:8099/
-      - run: bash .github/header-lab/run.sh installed testSafari 'http://localhost:8099/?standalone'
+      - run: bash .github/header-lab/run.sh ${{ matrix.mode }} ${{ matrix.test }} '${{ matrix.url }}'
+        timeout-minutes: 12

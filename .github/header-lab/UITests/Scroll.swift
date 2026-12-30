@@ -37,7 +37,18 @@ final class Scroll: XCTestCase {
         for _ in 0..<2 { drag(app, 0.35, 0.8, 800); sleep(1) }
         say("end")
     }
-    override func setUp() { continueAfterFailure = true }
+    override func setUp() {
+        continueAfterFailure = true
+        // A page is never idle, and each gesture would wait a minute for it.
+        guard let process = NSClassFromString("XCUIApplicationProcess") else { return say("no process class") }
+        let one: @convention(block) (AnyObject, Bool) -> Void = { _, _ in }
+        let two: @convention(block) (AnyObject, Bool, Bool) -> Void = { _, _, _ in }
+        for (name, block) in [("waitForQuiescenceIncludingAnimationsIdle:", one as Any), ("waitForQuiescenceIncludingAnimationsIdle:isPreEvent:", two as Any)] {
+            guard let method = class_getInstanceMethod(process, NSSelectorFromString(name)) else { continue }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+            say("no waiting: \(name)")
+        }
+    }
     func testHost() {
         let app = XCUIApplication()
         app.launch()
