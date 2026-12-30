@@ -537,12 +537,38 @@
     }
   }
 
+  /* The ground of a window that fills a phone's screen, and the dimming around
+     one that does not, run on far beyond the screen. As the keyboard goes, a
+     phone shows more of the page at once and lays out what is fixed over it only
+     then: until it has, the page would be seen below a window that ends where
+     the screen did. A layer of its own and of one colour, so that it is there
+     without being painted. */
+  .covers-page::before,
+  .compose-backdrop::before {
+    content: '';
+    position: absolute;
+    inset: -100rem 0;
+    z-index: -1;
+    background: inherit;
+    will-change: transform;
+  }
+
+  @media (min-width: 768px) {
+    .covers-page::before {
+      content: none;
+    }
+  }
+
   .compose-backdrop {
     display: none;
+  }
+
+  /* On this alone and not on the backdrop too, which would dim twice. */
+  .compose-backdrop::before {
     background: color-mix(in oklch, var(--brand-navy) 40%, transparent);
   }
 
-  .dark .compose-backdrop {
+  .dark .compose-backdrop::before {
     background: oklch(0 0 0 / 55%);
   }
 

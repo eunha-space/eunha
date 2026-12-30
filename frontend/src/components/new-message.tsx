@@ -80,7 +80,7 @@ export function NewMessageProvider({ children }: { children: ReactNode }) {
           <DialogContent
             initialFocus={inputRef}
             showCloseButton={false}
-            className="inset-0 flex max-w-none translate-x-0 translate-y-0 flex-col rounded-none bg-background p-0 ring-0 sm:max-w-none max-md:data-open:zoom-in-100 max-md:data-open:slide-in-from-bottom-4 max-md:data-closed:zoom-out-100 max-md:data-closed:slide-out-to-bottom-2 md:inset-auto md:top-1/2 md:left-1/2 md:max-w-md md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:bg-popover md:ring-1"
+            className="covers-page inset-0 flex max-w-none translate-x-0 translate-y-0 flex-col rounded-none bg-background p-0 ring-0 sm:max-w-none max-md:data-open:zoom-in-100 max-md:data-open:slide-in-from-bottom-4 max-md:data-closed:zoom-out-100 max-md:data-closed:slide-out-to-bottom-2 md:inset-auto md:top-1/2 md:left-1/2 md:max-w-md md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:bg-popover md:ring-1"
           >
             <PeoplePicker token={token} initial={people} inputRef={inputRef} onDone={close} />
             <DialogClose

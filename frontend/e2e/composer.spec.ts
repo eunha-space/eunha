@@ -761,6 +761,28 @@ test.describe('on a phone', () => {
     await expect.poll(lastSeen).toBe(true)
   })
 
+  // As the keyboard goes, a phone shows more of the page before it lays out
+  // anew what is fixed over it: each window is held as it was until then.
+  for (const [name, path] of [['New post', '/'], ['New message', '/messages']]) {
+    test(`nothing of the page is seen under ${name} as the keyboard goes`, async ({ page }) => {
+      await signedIn(page)
+      await page.goto(path)
+      await page.getByRole('button', { name, exact: true }).first().click()
+      const panel = page.locator('.covers-page')
+      await expect(panel).toBeVisible()
+      await page.evaluate(() => {
+        Object.defineProperty(visualViewport!, 'height', { configurable: true, value: innerHeight / 2 })
+        visualViewport!.dispatchEvent(new Event('resize'))
+      })
+      await panel.evaluate((el) => {
+        el.style.cssText += 'bottom: auto; min-height: 0; height: 50%'
+      })
+      await expect.poll(() => panel.evaluate((el) =>
+        [0.6, 0.8, 0.99].map((part) => document.elementFromPoint(innerWidth / 2, innerHeight * part) === el),
+      )).toEqual([true, true, true])
+    })
+  }
+
   test('a post that fails says so above the keyboard', async ({ page }) => {
     await signedIn(page)
     await page.route('**/api/v1/statuses', (r) => r.fulfill({ status: 422, json: { error: 'That is too much' } }))
