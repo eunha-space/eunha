@@ -1032,7 +1032,7 @@ export function Compose({
         <div ref={scrollerRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
           <div className="flex flex-col pt-4 pb-2">{content}</div>
         </div>
-        <div className="compose-controls shrink-0 px-4 pb-4" data-testid="compose-controls">{controls}</div>
+        <div className="compose-controls shrink-0 px-4 md:pb-4" data-testid="compose-controls">{controls}</div>
       </div>
     )
   }

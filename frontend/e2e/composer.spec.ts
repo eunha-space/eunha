@@ -684,6 +684,25 @@ test.describe('on a phone', () => {
     await expect(controls.getByRole('button', { name: 'Add media' })).toBeVisible()
   })
 
+  test('the controls are clear of the home indicator, and keep no room for it above the keyboard', async ({ page }) => {
+    const inset = 34
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: inset, bottomMax: inset } })
+    await signedIn(page)
+    await page.goto('/')
+    await page.getByRole('button', { name: 'New post', exact: true }).first().click()
+    const post = page.getByTestId('compose-controls').getByRole('button', { name: 'Post', exact: true })
+    const roomUnder = () => post.evaluate((el) => visualViewport!.height - el.getBoundingClientRect().bottom)
+
+    await expect.poll(roomUnder).toBeGreaterThanOrEqual(inset)
+    await page.evaluate(() => {
+      Object.defineProperty(visualViewport!, 'height', { configurable: true, value: innerHeight / 2 })
+      visualViewport!.dispatchEvent(new Event('resize'))
+    })
+    await expect.poll(roomUnder).toBeLessThan(inset)
+    expect(await roomUnder()).toBeGreaterThanOrEqual(0)
+  })
+
   // An app's web view ends at the keyboard, which the page is told of first as
   // less of it being seen, and then by becoming shorter itself, with what is
   // seen as it was.

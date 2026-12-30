@@ -507,13 +507,23 @@
   /* The foot of that screen, clear of the home indicator, which the keyboard
      covers (lib/keyboard.ts). */
   @media (max-width: 767px) {
+    /* No `pb-*` on the element beside this: a utility wins over it. */
     .compose-controls {
       @apply border-t pt-2;
-      padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+      --under-controls: 0.5rem;
+      padding-bottom: max(var(--under-controls), env(safe-area-inset-bottom));
     }
 
     :root[data-keyboard] .compose-controls {
-      padding-bottom: 0.5rem;
+      padding-bottom: var(--under-controls);
+    }
+
+    /* From iOS 26 (told by `anchor-name`) the bar that comes with the keyboard
+       floats, with room of its own around it, so the controls add none. */
+    @supports (-webkit-touch-callout: none) and (anchor-name: --any) {
+      .compose-seen:has(input:focus, textarea:focus) .compose-controls {
+        --under-controls: 0px;
+      }
     }
   }
 
