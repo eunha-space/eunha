@@ -135,7 +135,7 @@ function TreeNode(props: NodeProps) {
               <Handle acct={node.acct} className="text-muted-foreground block text-sm" />
             </div>
           </Link> : <div className="text-muted-foreground flex min-w-0 flex-1 items-center gap-2">
-            <span className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-full"><UserRound className="size-4" /></span>
+            <span className="bg-accent flex size-8 shrink-0 items-center justify-center rounded-full"><UserRound className="size-4" /></span>
             <span className="truncate italic">{name}</span>
           </div>}
         </div>

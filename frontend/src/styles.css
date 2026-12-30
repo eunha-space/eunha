@@ -956,7 +956,9 @@ a.mention-chip:hover {
    on the baseline of the handle's size. */
 .mention-chip span.mention-avatar::before {
   display: block;
-  font-size: 0.68em;
+  color: color-mix(in oklab, currentColor 85%, transparent);
+  font-size: 0.64em;
+  font-weight: 400;
   content: attr(data-letter);
 }
 
