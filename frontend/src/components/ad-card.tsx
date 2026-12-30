@@ -6,7 +6,7 @@
 // It is not a post, so it has no replies, reposts or likes: its menu says
 // why it is shown, hides it, or reports it to the staff. How many times this
 // browser showed an ad today is counted here, not on the server.
-import { Component, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Component, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { toast } from 'sonner'
 import { EyeOff, Flag, Info, Megaphone, MoreHorizontal } from 'lucide-react'
@@ -43,6 +43,7 @@ import {
 import { siteName } from '@/lib/server-meta.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { kept } from '@/lib/kept.ts'
+import { lateRow } from '@/lib/late-row.ts'
 import { PeekContext, resumedEntry } from '@/lib/resume.ts'
 import { sharedRequest } from '@/lib/shared-request.ts'
 import { cn } from '@/lib/utils.ts'
@@ -145,9 +146,15 @@ function place(placement: TimelineAdsAnswer, token: string | null): TimelineAds 
  * A timeline's ads, in the order its slots take them: each ad as many times
  * as this browser may still show it today, taking turns. `sidebar` is whether
  * the right sidebar is beside the timeline when it loads; the sidebar ads that
- * stand in without one are left out by the feed if one appears.
+ * stand in without one are left out by the feed if one appears. Those that
+ * come once the posts of `list` are on screen start further down (`lateRow`).
  */
-export function useTimelineAds(kind: AdTimeline, token: string | null, sidebar: boolean) {
+export function useTimelineAds(
+  kind: AdTimeline,
+  token: string | null,
+  sidebar: boolean,
+  list: RefObject<HTMLElement | null>,
+) {
   // The entries `useInfiniteFeed` keeps the timeline's posts by.
   const location = useLocation()
   const navigationType = useNavigationType()
@@ -168,6 +175,7 @@ export function useTimelineAds(kind: AdTimeline, token: string | null, sidebar: 
       .then((placement) => {
         if (!live) return
         const ads = place(placement, token)
+        if (ads) ads.firstAfter = lateRow(list.current, ads.firstAfter - 1) + 1
         placed.set(entry, { ads })
         setHeld({ kind, ads })
       })
