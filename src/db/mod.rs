@@ -141,4 +141,43 @@ mod tests {
             offenders.join("\n")
         );
     }
+
+    /// A query whose statement is not kept (`persistent(false)`) runs in a
+    /// transaction. sqlx prepares it, without a name, and runs it in two
+    /// steps, and between them a pooler in transaction mode may hand the
+    /// server connection to another client: eunha.space's then failed
+    /// searches with "unnamed prepared statement does not exist".
+    #[test]
+    fn unnamed_statements_run_in_a_transaction() {
+        let unnamed = concat!(".persistent", "(false)");
+        let mut pending = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+        let mut offenders = vec![];
+        while let Some(path) = pending.pop() {
+            if path.is_dir() {
+                pending.extend(
+                    std::fs::read_dir(&path)
+                        .unwrap()
+                        .map(|entry| entry.unwrap().path()),
+                );
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
+                let source = std::fs::read_to_string(&path).unwrap();
+                offenders.extend(
+                    source
+                        .split(unnamed)
+                        .skip(1)
+                        .filter(|rest| {
+                            !rest
+                                .split(".await")
+                                .next()
+                                .is_some_and(|call| call.contains("(&mut *tx)"))
+                        })
+                        .map(|_| path.display().to_string()),
+                );
+            }
+        }
+        assert!(
+            offenders.is_empty(),
+            "run these on `&mut *tx`, a transaction: {offenders:#?}"
+        );
+    }
 }

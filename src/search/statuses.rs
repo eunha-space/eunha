@@ -89,6 +89,10 @@ pub async fn search(
            AND ($5::bigint IS NULL OR s.id < $5) \
          ORDER BY s.id DESC LIMIT $6 OFFSET $7"
     );
+    // Its statement has no name, so it is prepared and run in one transaction:
+    // a pooler in transaction mode (PgBouncer) may otherwise run it on another
+    // connection than the one it was prepared on, where it does not exist.
+    let mut tx = state.db.begin().await?;
     let found = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(pattern)
         .bind(viewer)
@@ -102,7 +106,8 @@ pub async fn search(
         // not know a common one, whose newest posts are soon found, from a
         // rare one, and can take seconds.
         .persistent(false)
-        .fetch_all(&state.db)
+        .fetch_all(&mut *tx)
         .await?;
+    tx.commit().await?;
     Ok(tagged::merge(found, tagged, options))
 }
