@@ -1,4 +1,4 @@
-import { useLayoutEffect, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useReducer, useSyncExternalStore } from 'react'
 
 import type { mastodon } from '../masto.ts'
 
@@ -11,7 +11,7 @@ const changed = () => listeners.forEach((listener) => listener())
 
 const profileOf = (pathname: string) => pathname.split('/')[1] ?? ''
 
-/** For a profile's page: a post an app starts there mentions `account`, or nobody where null. */
+/** For a profile's page: a post the button to write starts there mentions `account`, or nobody where null. */
 export function useMentionedOnProfile(pathname: string, account: mastodon.v1.Account | null) {
   const profile = profileOf(pathname)
   useLayoutEffect(() => {
@@ -26,7 +26,7 @@ export function useMentionedOnProfile(pathname: string, account: mastodon.v1.Acc
   }, [profile, account])
 }
 
-/** What an app's button to write starts on a page. */
+/** What the button to write starts on a page: the page's own, or an app's. */
 export type Composes = 'post' | 'message' | 'mention'
 
 /** What it starts at `pathname`, and whom a mention is of. */
@@ -42,3 +42,11 @@ const subscribe = (listener: () => void) => {
 }
 export const useComposes = (pathname: string): Composes =>
   useSyncExternalStore(subscribe, () => composedAt(pathname).composes)
+
+/** `composedAt` for the page's own button. It listens before the page around it
+    says whose profile it is, so the button is never painted as another. */
+export function useComposedAt(pathname: string): ReturnType<typeof composedAt> {
+  const [, redraw] = useReducer((count: number) => count + 1, 0)
+  useLayoutEffect(() => subscribe(redraw), [])
+  return composedAt(pathname)
+}

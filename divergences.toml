@@ -3420,6 +3420,24 @@ since = "5.0.0"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "write-button-by-page"
+kind = "behaviour"
+summary = "The button to write starts what suits the page"
+mastodon = "The web client's button to write starts a new post on every page."
+eunha = """
+The sidebar's New post, and the round button that floats over the page on a \
+phone, are New message on Messages and Mention on the profile of someone \
+else the member has not blocked, each with its own icon. On a phone it is \
+left out where the page has a box of its own to write in: a post's page, a \
+chat and the share page. The key `n` starts a new post on every page."""
+why = """
+On those two pages it is what the member most likely came to write. An app \
+that draws the button itself already did the same (`eunha:compose`)."""
+evidence = "frontend/e2e/messages.spec.ts"
+since = "5.0.0"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "explore-only-with-trends"
 kind = "behaviour"
 summary = "The rail offers Explore only while something trends or the directory has people"

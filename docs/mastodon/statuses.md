@@ -157,8 +157,9 @@ text, and they are neither notified nor sent it. Without the parameter, as from
 other apps, everyone named is mentioned. See [divergences](./divergences.md).
 
 A new message in the web client starts from a window of its own, which asks
-only whom it is to. People are found by name or handle, and those the member has
-chats with or follows are listed before anything is typed. A whole handle that
+only whom it is to, and which fills the screen on a phone. People are found by
+name or handle, and those the member has chats with or follows are listed before
+anything is typed. A whole handle that
 no account here has is looked up on its own server. **Next** opens the chat with
 everyone chosen, at `/messages/@bob,@carol`: the one they already have, or an
 empty one that the first message starts. **Create group**, in the same window,

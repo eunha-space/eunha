@@ -1446,6 +1446,7 @@
   "eunha.navigation.elsewhere": "Elsewhere",
   "eunha.navigation.feeds": "Feeds",
   "eunha.navigation.invite_count": "{count} available single-use invite links",
+  "eunha.navigation.mention_account": "Mention @{acct}",
   "eunha.navigation.open_menu": "Open menu",
   "eunha.navigation.open_menu_other_unread": "Open menu, unread notifications on another account",
   "eunha.navigation_bar.account_settings": "Password and security",

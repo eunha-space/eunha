@@ -215,6 +215,63 @@ test('a new message starts with whom it is to, and is sent as direct', async ({ 
   })
 })
 
+// The button to write is for a message here, where the list is, and for a post
+// again on the other pages.
+test('on Messages, the button to write starts a message', async ({ page }) => {
+  await signedIn(page)
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/messages')
+  await expect(page.getByRole('button', { name: 'New post', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'New message', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'New message' }).getByRole('combobox', { name: 'Recipients' })).toBeFocused()
+  await page.keyboard.press('Escape')
+
+  await page.goto('/notifications')
+  await expect(page.getByRole('button', { name: 'New post', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New message', exact: true })).toHaveCount(0)
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 393, height: 740 }, hasTouch: true, isMobile: true })
+
+  test('the new message window fills the screen, with Next above the keyboard', async ({ page }) => {
+    await signedIn(page)
+    await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
+    const many = Array.from({ length: 30 }, (_, i) => account(`${100 + i}`, `friend${i}`, `Friend ${i}`))
+    await page.route('**/api/v1/accounts/1/following**', (r) => r.fulfill({ json: many }))
+    await page.goto('/messages')
+    await expect(page.locator('.compose-fab')).toHaveAccessibleName('New message')
+    await page.locator('.compose-fab').click()
+    const dialog = page.getByRole('dialog', { name: 'New message' })
+    await expect(dialog.getByRole('option', { name: /Friend 0/ })).toBeVisible()
+
+    // Nothing of the page behind it is left to touch at the screen's edges.
+    const covers = () => dialog.evaluate((el) =>
+      [[1, 1], [innerWidth - 2, 1], [1, innerHeight - 2], [innerWidth - 2, innerHeight - 2]]
+        .every(([x, y]) => el.contains(document.elementFromPoint(x, y))))
+    await expect.poll(covers).toBe(true)
+
+    // Playwright has no keyboard to raise: the page is told that what is seen
+    // of it has shrunk, as a phone tells it.
+    const seen = await page.evaluate(() => {
+      const height = innerHeight / 2
+      Object.defineProperty(visualViewport!, 'height', { configurable: true, value: height })
+      visualViewport!.dispatchEvent(new Event('resize'))
+      return height
+    })
+    const next = dialog.getByRole('button', { name: 'Next' })
+    await expect.poll(() => next.evaluate((el, seen) => {
+      const { top, bottom } = el.getBoundingClientRect()
+      return top >= 0 && bottom <= seen
+    }, seen)).toBe(true)
+    await dialog.getByRole('option', { name: /Friend 0/ }).click()
+    await expect(next).toBeEnabled()
+
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(dialog).toHaveCount(0)
+  })
+})
+
 // A message to several people. Only those chosen are sent it: a handle in the
 // text is somebody written about.
 test('a new message goes to everyone chosen', async ({ page }) => {

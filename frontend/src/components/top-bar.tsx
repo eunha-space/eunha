@@ -6,6 +6,7 @@ import { useDrawerSwipe } from '@/hooks/use-drawer-swipe.ts'
 import { startSignUp } from '@/lib/sign-up.ts'
 import { refreshPage } from '@/lib/refresh.ts'
 import {
+  AtSign,
   Bell,
   Check,
   ChevronDown,
@@ -26,6 +27,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  MessageSquarePlus,
   PenLine,
   Plus,
   Search,
@@ -69,6 +71,8 @@ import {
 import { ModeToggle } from '@/components/mode-toggle.tsx'
 import { LanguageButton } from '@/components/language-menu.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
+import { useNewMessage } from '@/components/new-message.tsx'
+import { useComposedAt } from '@/lib/shown-profile.ts'
 import { useAvailableInvites } from '../hooks/use-available-invites.ts'
 import { useUnreadConversations } from '../hooks/use-unread-conversations.ts'
 import { useHasScheduled } from '../hooks/use-has-scheduled.ts'
@@ -139,6 +143,9 @@ const messages = defineMessages({
   moderation: { id: 'navigation_bar.administration', defaultMessage: 'Administration' },
   about: { id: 'column.about', defaultMessage: 'About' },
   newPost: { id: 'tabs_bar.publish', defaultMessage: 'New post' },
+  newMessage: { id: 'compose_form.message.title.new', defaultMessage: 'New message' },
+  mention: { id: 'account.menu.mention', defaultMessage: 'Mention' },
+  mentionAccount: { id: 'eunha.navigation.mention_account', defaultMessage: 'Mention @{acct}' },
   openMenu: { id: 'eunha.navigation.open_menu', defaultMessage: 'Open menu' },
   openMenuOtherUnread: {
     id: 'eunha.navigation.open_menu_other_unread',
@@ -469,21 +476,47 @@ function SiteLinks({ className }: { className: string }) {
   )
 }
 
-// New post, and under it Scheduled posts while any are waiting.
-function ComposeActions({ token, onNavigate }: { token: string; onNavigate?: () => void }) {
+// What the button to write is on this page: a new message on Messages, a post
+// that mentions them on someone else's profile, and a new post anywhere else.
+// An app's own button is the same (`eunha:compose`, lib/host.ts).
+function useComposeButton() {
   const { openCompose } = useComposeModal()
+  const openNewMessage = useNewMessage()
+  const t = useIntl().formatMessage
+  const { composes, mention } = useComposedAt(useLocation().pathname)
+  if (composes === 'message') {
+    const text = t(messages.newMessage)
+    return { Icon: MessageSquarePlus, text, label: text, start: () => openNewMessage() }
+  }
+  if (mention) {
+    return {
+      Icon: AtSign,
+      text: t(messages.mention),
+      // Whom, which also tells it from the profile's own Mention.
+      label: t(messages.mentionAccount, { acct: mention.acct }),
+      start: () => openCompose({ mention }),
+    }
+  }
+  const text = t(messages.newPost)
+  return { Icon: PenLine, text, label: text, start: () => openCompose() }
+}
+
+// The button to write, and under it Scheduled posts while any are waiting.
+function ComposeActions({ token, onNavigate }: { token: string; onNavigate?: () => void }) {
+  const { Icon, text, label, start } = useComposeButton()
   const hasScheduled = useHasScheduled(token)
   return (
     <div className="flex flex-col gap-2">
       <Button
         size="lg"
         className="w-full rounded-full"
+        aria-label={label}
         onClick={() => {
           onNavigate?.()
-          openCompose()
+          start()
         }}
       >
-        <PenLine /> <FormattedMessage {...messages.newPost} />
+        <Icon /> {text}
       </Button>
       {hasScheduled && (
         <Link
@@ -1646,21 +1679,21 @@ function MobileHeader({
   )
 }
 
-// A phone's New post: a round pencil button floating over the page's
-// bottom-right corner, just above the tab bar, where a thumb finds it, as on
-// X's phone app. A page that is a composer (sharing) or has one at the foot
-// of the screen (a private conversation's message box) turns it off.
+// A phone's button to write (`useComposeButton`): a round one floating over the
+// page's bottom-right corner, just above the tab bar, where a thumb finds it,
+// as on X's phone app, with the icon of what it starts. A page that is a
+// composer (sharing) or has one of its own (a post's reply box, a private
+// conversation's message box) turns it off.
 function ComposeFab() {
-  const { openCompose } = useComposeModal()
-  const intl = useIntl()
+  const { Icon, label, start } = useComposeButton()
   return (
     <Button
-      onClick={() => openCompose()}
-      aria-label={intl.formatMessage(messages.newPost)}
-      title={intl.formatMessage(messages.newPost)}
+      onClick={start}
+      aria-label={label}
+      title={label}
       className="compose-fab fixed right-4 bottom-[calc(var(--tab-bar-height)+1rem)] z-30 size-14 rounded-full shadow-lg md:hidden [&_svg:not([class*='size-'])]:size-6"
     >
-      <PenLine />
+      <Icon />
     </Button>
   )
 }
@@ -1741,7 +1774,7 @@ const serverTitle =
 // `title` is the page's, for the browser tab only; the rail and the mobile
 // header always name the server. `tabs`, a timeline's switcher, goes in the
 // phone's sticky header, and at the top of the column from `md`. `compose`
-// off leaves out the phone's floating New post, for a page that has a
+// off leaves out the phone's floating button to write, for a page that has a
 // composer of its own.
 export function TopBar({ title, tabs, compose = true }: { title?: string; tabs?: ReactNode; compose?: boolean }) {
   const token = getToken()

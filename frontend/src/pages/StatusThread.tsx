@@ -549,7 +549,8 @@ function Thread({ id }: { id: string }) {
 
   return (
     <div className="page-frame">
-      <TopBar />
+      {/* What is written here is a reply, which has its own box. */}
+      <TopBar compose={false} />
       <PageHeader title={t({ id: 'eunha.status_thread.post', defaultMessage: 'Post' })} back="/" />
       {error && (
         <PageBody>
