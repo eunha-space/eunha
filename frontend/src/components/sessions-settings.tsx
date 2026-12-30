@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
 import {
@@ -13,7 +13,8 @@ import {
 } from '../security-api.ts'
 import { useConfirm } from '@/components/confirm.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { SectionSkeleton } from '@/components/skeletons.tsx'
+import { ListRowsSkeleton } from '@/components/skeletons.tsx'
+import { useSectionData } from '@/hooks/use-section-data.ts'
 import { calendarDay, dateTime } from '@/lib/date.ts'
 import { t } from '@/i18n.tsx'
 import { defineMessage } from 'react-intl'
@@ -32,23 +33,18 @@ const METHODS: Record<string, string> = {
 /** Mastodon's sessions list: the browsers signed in to the account pages. */
 function Sessions({ token }: { token: string }) {
   const confirm = useConfirm()
-  const [sessions, setSessions] = useState<Session[] | null>(null)
-  const [failed, setFailed] = useState(false)
-  const reload = useCallback(() => {
-    getSessions(token)
-      .then(setSessions)
-      .catch(() => setFailed(true))
-  }, [token])
-  useEffect(reload, [reload])
-
-  if (!sessions) return failed ? null : <SectionSkeleton rows={3} />
+  const { value: sessions, reload: load, missing } = useSectionData<Session[]>('sessions', () => getSessions(token))
+  const reload = () => void load()
+  if (missing) return null
   return (
     <section className="space-y-2 rounded-lg border p-4">
       <h2 className="font-semibold">{t({ id: 'mastodon.sessions.title', defaultMessage: 'Sessions' })}</h2>
       <p className="text-muted-foreground text-sm">
         {t({ id: 'eunha.sessions_settings.these_are_the_web_browsers_currently', defaultMessage: 'These are the web browsers currently logged in to your account.' })}
       </p>
-      {sessions.length === 0 ? (
+      {!sessions ? (
+        <ListRowsSkeleton />
+      ) : sessions.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t({ id: 'eunha.sessions_settings.no_browser_is_signed_in', defaultMessage: 'No browser is signed in.' })}</p>
       ) : (
         <ul className="divide-y rounded border text-sm">
@@ -98,70 +94,66 @@ function Sessions({ token }: { token: string }) {
 /** `OAuth::AuthorizedApplicationsController#index`. */
 function AuthorizedApplications({ token }: { token: string }) {
   const confirm = useConfirm()
-  const [apps, setApps] = useState<AuthorizedApplication[] | null>(null)
-  const [failed, setFailed] = useState(false)
-  const reload = useCallback(() => {
-    getAuthorizedApplications(token)
-      .then(setApps)
-      .catch(() => setFailed(true))
-  }, [token])
-  useEffect(reload, [reload])
-
-  if (!apps) return failed ? null : <SectionSkeleton rows={3} />
+  const { value: apps, reload: load, missing } = useSectionData<AuthorizedApplication[]>('applications', () => getAuthorizedApplications(token))
+  const reload = () => void load()
+  if (missing) return null
   return (
     <section className="space-y-2 rounded-lg border p-4">
       <h2 className="font-semibold">{t({ id: 'mastodon.settings.authorized_apps', defaultMessage: 'Authorized apps' })}</h2>
       <p className="text-muted-foreground text-sm">
         {t({ id: 'mastodon.doorkeeper.authorized_applications.index.description_html', defaultMessage: 'These are applications that can access your account using the API. If there are applications you do not recognize here, or an application is misbehaving, you can revoke its access.' })}
       </p>
-      <ul className="divide-y rounded border text-sm">
-        {apps.map((app) => (
-          <li key={app.id} className="flex items-start justify-between gap-2 p-2">
-            <span className="space-y-0.5">
-              <span className="block font-medium">
-                {app.website ? (
-                  <a href={app.website} target="_blank" rel="noopener noreferrer">
-                    {app.name}
-                  </a>
-                ) : (
-                  app.name
-                )}
+      {!apps && <ListRowsSkeleton lines={3} />}
+      {apps && (
+        <ul className="divide-y rounded border text-sm">
+          {apps.map((app) => (
+            <li key={app.id} className="flex items-start justify-between gap-2 p-2">
+              <span className="space-y-0.5">
+                <span className="block font-medium">
+                  {app.website ? (
+                    <a href={app.website} target="_blank" rel="noopener noreferrer">
+                      {app.name}
+                    </a>
+                  ) : (
+                    app.name
+                  )}
+                </span>
+                <span className="text-muted-foreground block text-xs">
+                  {app.last_used_at
+                    ? t({ id: 'mastodon.doorkeeper.authorized_applications.index.last_used_at', defaultMessage: 'Last used on {date}' }, { date: day(app.last_used_at) })
+                    : t({ id: 'mastodon.doorkeeper.authorized_applications.index.never_used', defaultMessage: 'Never used' })}{' '}
+                  ·{' '}
+                  {t({ id: 'mastodon.doorkeeper.authorized_applications.index.authorized_at', defaultMessage: 'Authorized on {date}' }, { date: day(app.created_at) })}
+                </span>
+                <span className="text-muted-foreground block text-xs">{app.scopes.join(', ')}</span>
               </span>
-              <span className="text-muted-foreground block text-xs">
-                {app.last_used_at
-                  ? t({ id: 'mastodon.doorkeeper.authorized_applications.index.last_used_at', defaultMessage: 'Last used on {date}' }, { date: day(app.last_used_at) })
-                  : t({ id: 'mastodon.doorkeeper.authorized_applications.index.never_used', defaultMessage: 'Never used' })}{' '}
-                ·{' '}
-                {t({ id: 'mastodon.doorkeeper.authorized_applications.index.authorized_at', defaultMessage: 'Authorized on {date}' }, { date: day(app.created_at) })}
-              </span>
-              <span className="text-muted-foreground block text-xs">{app.scopes.join(', ')}</span>
-            </span>
-            {!app.superapp && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={async () => {
-                  const sure = await confirm({
-                    title: t({ id: 'eunha.sessions_settings.revoke_app_title', defaultMessage: 'Revoke access for {app}?' }, { app: app.name }),
-                    description: t({ id: 'eunha.sessions_settings.revoke_app_description', defaultMessage: 'The app can no longer use your account until you sign in to it again.' }),
-                    confirm: t({ id: 'mastodon.sessions.revoke', defaultMessage: 'Revoke' }),
-                    destructive: true,
-                  })
-                  if (!sure) return
-                  revokeAuthorizedApplication(token, app.id)
-                    .then(() => {
-                      toast.success(t({ id: 'eunha.sessions_settings.revoked', defaultMessage: 'Revoked' }))
-                      reload()
+              {!app.superapp && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={async () => {
+                    const sure = await confirm({
+                      title: t({ id: 'eunha.sessions_settings.revoke_app_title', defaultMessage: 'Revoke access for {app}?' }, { app: app.name }),
+                      description: t({ id: 'eunha.sessions_settings.revoke_app_description', defaultMessage: 'The app can no longer use your account until you sign in to it again.' }),
+                      confirm: t({ id: 'mastodon.sessions.revoke', defaultMessage: 'Revoke' }),
+                      destructive: true,
                     })
-                    .catch(() => toast.error(t({ id: 'eunha.sessions_settings.could_not_revoke_the_app', defaultMessage: 'Could not revoke the app' })))
-                }}
-              >
-                {t({ id: 'mastodon.sessions.revoke', defaultMessage: 'Revoke' })}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+                    if (!sure) return
+                    revokeAuthorizedApplication(token, app.id)
+                      .then(() => {
+                        toast.success(t({ id: 'eunha.sessions_settings.revoked', defaultMessage: 'Revoked' }))
+                        reload()
+                      })
+                      .catch(() => toast.error(t({ id: 'eunha.sessions_settings.could_not_revoke_the_app', defaultMessage: 'Could not revoke the app' })))
+                  }}
+                >
+                  {t({ id: 'mastodon.sessions.revoke', defaultMessage: 'Revoke' })}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }

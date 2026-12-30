@@ -9,6 +9,7 @@ import { DisplayName } from '@/components/emoji.tsx'
 import { Avatar, AvatarFallback, AvatarGroup, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog.tsx'
 import { kept } from '@/lib/kept.ts'
+import { Skeleton } from '@/components/ui/skeleton.tsx'
 import { t } from '@/i18n.tsx'
 
 const AVATARS = 3
@@ -28,14 +29,18 @@ function Name({ account }: { account: mastodon.v1.Account }) {
 
 /**
  * Who among those the reader follows follows this account, on its profile, as
- * Mastodon's `FamiliarFollowers`. Nothing while there are none, or while they
- * are not known. Unlike Mastodon's, the others past the two named open a list
+ * Mastodon's `FamiliarFollowers`. Their line has its room while they are not
+ * known, and keeps it for as long as the profile is open if there turn out to
+ * be none, so that the posts under it stay where they are; opened again,
+ * such a profile has no such line. Unlike Mastodon's, the others past the two named open a list
  * of them all.
  *
  * Keyed by the account where it is used, so it never shows another's.
  */
 export function FamiliarFollowers({ accountId, token }: { accountId: string; token: string }) {
-  const [accounts, setAccounts] = useState(() => familiar.get(accountId) ?? [])
+  const [accounts, setAccounts] = useState(() => familiar.get(accountId))
+  const [unknown] = useState(!accounts)
+  const [asked, setAsked] = useState(false)
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -46,12 +51,27 @@ export function FamiliarFollowers({ accountId, token }: { accountId: string; tok
         if (!cancelled) setAccounts(found)
       })
       .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setAsked(true)
+      })
     return () => {
       cancelled = true
     }
   }, [accountId, token])
 
-  if (accounts.length === 0) return null
+  if (!accounts?.length) {
+    if (!unknown) return null
+    return (
+      <div aria-hidden className="mt-3 flex h-6 items-center gap-2">
+        {!asked && (
+          <>
+            <Skeleton className="size-6 rounded-full" />
+            <Skeleton className="h-3 w-48" />
+          </>
+        )}
+      </div>
+    )
+  }
   const name1 = <Name account={accounts[0]} />
   const name2 = accounts.length > 1 && <Name account={accounts[1]} />
 

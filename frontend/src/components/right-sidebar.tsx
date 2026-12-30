@@ -31,6 +31,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
+import { Skeleton } from '@/components/ui/skeleton.tsx'
+import { trendsEnabled } from '@/lib/server-meta.ts'
 import { DisplayName } from '@/components/emoji.tsx'
 import { Handle } from '@/components/handle.tsx'
 
@@ -180,11 +182,33 @@ function ReviewButton({ tag, token, allow }: { tag: { id: string; name: string }
   )
 }
 
+// A card whose rows are on their way. Not announced, as the page itself is.
+function CardSkeleton({ rows, pictures = false }: { rows: number; pictures?: boolean }) {
+  return (
+    <div aria-hidden className={cn(card, 'p-2')}>
+      <div className="flex h-6 items-center px-3">
+        <Skeleton className="h-3 w-24" />
+      </div>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex h-13 items-center gap-2.5 px-3">
+          {pictures && <Skeleton className="size-8 shrink-0 rounded-full" />}
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className={cn('h-3', ['w-24', 'w-32', 'w-20'][i % 3])} />
+            <Skeleton className="h-2.5 w-28" />
+          </div>
+          {pictures && <Skeleton className="h-7 w-16 shrink-0" />}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function RightSidebar({ token }: { token: string | null }) {
   const intl = useIntl()
   const t = intl.formatMessage
   const key = token ?? ''
   const [data, setData] = useState<Data>(() => (cached?.key === key ? cached.data : EMPTY))
+  const [waiting, setWaiting] = useState(cached?.key !== key)
 
   useEffect(() => {
     let cancelled = false
@@ -195,6 +219,9 @@ export function RightSidebar({ token }: { token: string | null }) {
         if (!cancelled) setData(loaded)
       })
       .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setWaiting(false)
+      })
     return () => {
       cancelled = true
     }
@@ -221,7 +248,13 @@ export function RightSidebar({ token }: { token: string | null }) {
       {/* Search is a member's, as in the rail (`no-search-for-visitors`). */}
       {token && <SearchField />}
 
-      {(trends.length > 0 || pending.length > 0) && (
+      {waiting && (
+        <>
+          {trendsEnabled() && <CardSkeleton rows={TRENDS} />}
+          {token && <CardSkeleton rows={SUGGESTIONS} pictures />}
+        </>
+      )}
+      {!waiting && (trends.length > 0 || pending.length > 0) && (
         <section aria-labelledby="right-sidebar-trends" className={cn(card, 'p-2')}>
           <h2 id="right-sidebar-trends" className={cn(heading, 'pt-1')}>
             {t({ id: 'trends.trending_now', defaultMessage: 'Trending now' })}
@@ -252,7 +285,7 @@ export function RightSidebar({ token }: { token: string | null }) {
         </section>
       )}
 
-      {token && data.suggestions.length > 0 && (
+      {!waiting && token && data.suggestions.length > 0 && (
         <section aria-labelledby="right-sidebar-follow" className={cn(card, 'flex flex-col gap-1 p-2')}>
           <h2 id="right-sidebar-follow" className={cn(heading, 'pt-1')}>
             {t({ id: 'follow_suggestions.who_to_follow', defaultMessage: 'Who to follow' })}

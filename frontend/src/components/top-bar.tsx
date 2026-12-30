@@ -48,6 +48,7 @@ import { tapFeedback } from '@/lib/haptics.ts'
 import { hostDrawsNavigation, hostDrawsSidebar, hostManagesAccounts } from '@/lib/host.ts'
 import { clearMe, getMeAccount, loadMe, ME_CHANGED, refreshOtherAccounts, type MeAccount } from '../me.ts'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
+import { Skeleton } from '@/components/ui/skeleton.tsx'
 import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import {
   AlertDialog,
@@ -548,7 +549,10 @@ function ServerMark({
       onClick={onNavigate}
       className="flex items-center gap-2.5 px-2 no-underline"
     >
-      {icon && (
+      {/* The name is in the page; the icon has its room until it is known. */}
+      {icon === undefined ? (
+        <Skeleton aria-hidden className="size-9 shrink-0 rounded-lg" />
+      ) : icon && (
         <img src={icon} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
       )}
       <span className="min-w-0 truncate text-lg font-semibold">{title}</span>
@@ -1095,9 +1099,11 @@ function DrawerAccounts({
 // server takes sign-ups; otherwise signing in is the only way in, and leads.
 // The sign-up form is a server page, as Mastodon's is, so apps and links
 // made for Mastodon reach the same one.
-function SignedOutActions({ registrationsOpen }: { registrationsOpen: boolean }) {
+function SignedOutActions({ registrationsOpen }: { registrationsOpen: boolean | undefined }) {
   return (
     <div className="flex flex-col gap-2">
+      {/* Most take sign-ups, so there is room for it until this one says. */}
+      {registrationsOpen === undefined && <Skeleton aria-hidden className="h-9 w-full rounded-full" />}
       {registrationsOpen && (
         <Button size="lg" className="w-full rounded-full" onClick={startSignUp}>
           <UserPlus /> <FormattedMessage {...messages.createAccount} />
@@ -1150,9 +1156,9 @@ function DesktopRail({
 }: {
   token: string | null
   title: string
-  icon: string | null
+  icon: string | null | undefined
   account: MeAccount | null
-  registrationsOpen: boolean
+  registrationsOpen: boolean | undefined
 }) {
   const unread = useUnreadNotifications(token)
   const inviteCount = useAvailableInvites(token)
@@ -1282,9 +1288,9 @@ function MobileDrawer({
 }: {
   token: string | null
   title: string
-  icon: string | null
+  icon: string | null | undefined
   account: MeAccount | null
-  registrationsOpen: boolean
+  registrationsOpen: boolean | undefined
 }) {
   const intl = useIntl()
   const t = intl.formatMessage
@@ -1619,9 +1625,9 @@ function MobileHeader({
 }: {
   token: string | null
   title: string
-  icon: string | null
+  icon: string | null | undefined
   account: MeAccount | null
-  registrationsOpen: boolean
+  registrationsOpen: boolean | undefined
   tabs?: ReactNode
 }) {
   const header = useMobileHeaderHeight()
@@ -1646,7 +1652,9 @@ function MobileHeader({
         <DrawerButton account={token ? account : null} />
       </div>
       <Link ref={name} to="/" aria-label={title} title={title} className="flex min-w-0 items-center justify-center no-underline">
-        {icon ? (
+        {icon === undefined ? (
+          <Skeleton aria-hidden className="size-8 rounded-lg" />
+        ) : icon ? (
           <img src={icon} alt="" className="size-8 rounded-lg object-cover" />
         ) : (
           <span className="min-w-0 truncate text-lg font-semibold">{title}</span>
@@ -1707,9 +1715,9 @@ function TopBarInner({
 }: {
   token: string | null
   title: string
-  icon: string | null
+  icon: string | null | undefined
   account: MeAccount | null
-  registrationsOpen: boolean
+  registrationsOpen: boolean | undefined
   tabs?: ReactNode
   compose: boolean
 }) {
@@ -1778,10 +1786,11 @@ export function TopBar({ title, tabs, compose = true }: { title?: string; tabs?:
   const token = getToken()
   const [instance, setInstance] = useState(getCachedInstance)
   const [account, setAccount] = useState<MeAccount | null>(() => getMeAccount())
-  const registrationsOpen = instance?.registrations.enabled ?? false
+  const [failed, setFailed] = useState(false)
+  const registrationsOpen = instance ? instance.registrations.enabled : failed ? false : undefined
   // `icon` is a list of sizes; the largest still fits the 36px box.
   const icons = instance?.icon as { src?: string }[] | undefined
-  const icon = icons?.at(-1)?.src ?? null
+  const icon = icons?.at(-1)?.src ?? (instance || failed ? null : undefined)
   const siteTitle = instance?.title ?? serverTitle ?? ''
   // As the server writes it: the page's title before the site's.
   const documentTitle = title && siteTitle ? `${title} - ${siteTitle}` : (title ?? siteTitle)
@@ -1792,7 +1801,9 @@ export function TopBar({ title, tabs, compose = true }: { title?: string; tabs?:
       .then((instance) => {
         if (!cancelled) setInstance(instance)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setFailed(true)
+      })
     return () => {
       cancelled = true
     }

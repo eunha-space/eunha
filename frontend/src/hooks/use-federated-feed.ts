@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { getCachedInstance, getInstance, limitedFederation } from '../api.ts'
+import { getLoadedInstance, getInstance, limitedFederation } from '../api.ts'
 import { getToken } from '../auth.ts'
 
 /**
@@ -11,11 +11,11 @@ import { getToken } from '../auth.ts'
  */
 function useRemoteFeed(): { access: string | undefined; limited: boolean } {
   const read = () =>
-    (getCachedInstance()?.configuration as
+    (getLoadedInstance()?.configuration as
       | { timelinesAccess?: { liveFeeds?: { remote?: string } } }
       | undefined)?.timelinesAccess?.liveFeeds?.remote
-  const [access, setAccess] = useState(() => (getCachedInstance() ? read() ?? 'public' : undefined))
-  const [limited, setLimited] = useState(() => limitedFederation())
+  const [access, setAccess] = useState(() => (getLoadedInstance() ? read() ?? 'public' : undefined))
+  const [limited, setLimited] = useState(() => limitedFederation(getLoadedInstance()))
   useEffect(() => {
     if (access !== undefined) return
     let cancelled = false

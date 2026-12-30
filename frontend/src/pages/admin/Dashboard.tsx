@@ -22,7 +22,7 @@ import { ActionLogEntry } from '@/components/admin/action-log-entry.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group.tsx'
 import { Skeleton } from '@/components/ui/skeleton.tsx'
-import { LinesSkeleton } from '@/components/skeletons.tsx'
+import { ActionLogSkeleton } from '@/components/skeletons.tsx'
 import {
   Table,
   TableBody,
@@ -32,6 +32,7 @@ import {
   TableRow,
 } from '@/components/ui/table.tsx'
 import { calendarDay } from '@/lib/date.ts'
+import { useKeptState } from '@/lib/kept-state.ts'
 import { currentLocale, t } from '@/i18n.tsx'
 import { errorMessage } from '@/lib/utils.ts'
 
@@ -58,6 +59,8 @@ const DAY = 24 * 60 * 60 * 1000
 /** The periods the dashboard counts over, in days. */
 const PERIODS = [7, 30, 90] as const
 type Period = (typeof PERIODS)[number]
+
+type Waiting = Awaited<ReturnType<typeof getDashboard>>
 
 function isoDate(d: Date): string {
   return d.toISOString().slice(0, 10)
@@ -159,6 +162,22 @@ function MeasureTile({
   )
 }
 
+function RankSkeleton() {
+  return (
+    <div aria-hidden className="space-y-1.5">
+      {['w-24', 'w-16', 'w-20', 'w-14'].map((width) => (
+        <div key={width} className="space-y-0.5">
+          <div className="flex h-4 items-center justify-between">
+            <Skeleton className={`h-3 ${width}`} />
+            <Skeleton className="h-3 w-6" />
+          </div>
+          <Skeleton className="h-1 w-full" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** A dimension as a ranked list, each row's bar its share of the largest. */
 function DimensionCard({
   dimension,
@@ -175,7 +194,7 @@ function DimensionCard({
     <Card className="py-3">
       <CardContent className="space-y-2 px-3">
         <h2 className="text-sm font-semibold">{label}</h2>
-        {loading && <LinesSkeleton count={4} />}
+        {loading && <RankSkeleton />}
         {!loading && rows.length === 0 && <p className="text-muted-foreground text-xs">{t({ id: 'eunha.admin.dashboard.no_data', defaultMessage: 'No data' })}</p>}
         <ul className="space-y-1.5">
           {rows.map((r) => (
@@ -270,8 +289,9 @@ export default function Dashboard() {
   const [measures, setMeasures] = useState<Measure[]>([])
   const [dimensions, setDimensions] = useState<Dimension[]>([])
   const [cohorts, setCohorts] = useState<Cohort[]>([])
-  const [pending, setPending] = useState<{ label: string; count: string; href: string }[]>([])
-  const [pendingChecks, setPendingChecks] = useState(0)
+  // As last known, or nothing until the server says.
+  const [waiting, setWaiting] = useKeptState<Waiting | null>('dashboard', null)
+  const [waitingFailed, setWaitingFailed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loadingMeasures, setLoadingMeasures] = useState(true)
   const [loadingDimensions, setLoadingDimensions] = useState(true)
@@ -329,38 +349,39 @@ export default function Dashboard() {
   useEffect(() => {
     if (!token) return
     getDashboard(token)
-      .then((d) => {
-        const rows: { label: string; count: string; href: string; permission: Permission }[] = [
-          {
-            label: t({ id: 'eunha.admin.dashboard.pending_reports', defaultMessage: 'Pending reports' }),
-            count: String(d.pending_reports_count),
-            href: '/admin/reports',
-            permission: 'manage_reports',
-          },
-          {
-            label: t({ id: 'eunha.admin.dashboard.pending_users', defaultMessage: 'Pending users' }),
-            count: String(d.pending_users_count),
-            href: '/admin/accounts?status=pending',
-            permission: 'manage_users',
-          },
-          {
-            label: t({ id: 'eunha.admin.dashboard.pending_hashtags', defaultMessage: 'Pending hashtags' }),
-            count: String(d.pending_tags_count),
-            href: '/admin/trends/tags',
-            permission: 'manage_taxonomies',
-          },
-          {
-            label: t({ id: 'eunha.admin.dashboard.pending_appeals', defaultMessage: 'Pending appeals' }),
-            count: String(d.pending_appeals_count),
-            href: '/admin/disputes/appeals',
-            permission: 'manage_appeals',
-          },
-        ]
-        setPending(rows.filter((r) => can(permissions, r.permission)))
-        setPendingChecks(d.pending_server_checks)
-      })
-      .catch(() => {})
-  }, [token, permissions])
+      .then(setWaiting)
+      .catch(() => setWaitingFailed(true))
+  }, [token, setWaiting])
+
+  const pending = ([
+    {
+      label: t({ id: 'eunha.admin.dashboard.pending_reports', defaultMessage: 'Pending reports' }),
+      count: waiting?.pending_reports_count,
+      href: '/admin/reports',
+      permission: 'manage_reports',
+    },
+    {
+      label: t({ id: 'eunha.admin.dashboard.pending_users', defaultMessage: 'Pending users' }),
+      count: waiting?.pending_users_count,
+      href: '/admin/accounts?status=pending',
+      permission: 'manage_users',
+    },
+    {
+      label: t({ id: 'eunha.admin.dashboard.pending_hashtags', defaultMessage: 'Pending hashtags' }),
+      count: waiting?.pending_tags_count,
+      href: '/admin/trends/tags',
+      permission: 'manage_taxonomies',
+    },
+    {
+      label: t({ id: 'eunha.admin.dashboard.pending_appeals', defaultMessage: 'Pending appeals' }),
+      count: waiting?.pending_appeals_count,
+      href: '/admin/disputes/appeals',
+      permission: 'manage_appeals',
+    },
+  ] satisfies { label: string; count: number | undefined; href: string; permission: Permission }[]).filter((r) =>
+    can(permissions, r.permission),
+  )
+  const pendingChecks = waiting?.pending_server_checks ?? 0
 
   const byKey = <T extends { key: string }>(list: T[], key: string) =>
     list.find((x) => x.key === key)
@@ -440,7 +461,7 @@ export default function Dashboard() {
         {/* What wants a moderator, beside the figures; above them on a
             narrower window, as what to do comes before how things stand. */}
         <aside aria-label={t({ id: 'eunha.admin.dashboard.waiting', defaultMessage: 'Waiting for review' })} className="order-first space-y-4 xl:order-none">
-          {pending.length > 0 && (
+          {pending.length > 0 && (waiting || !waitingFailed) && (
             <Card className="gap-1 py-3">
               <CardContent className="px-3">
                 <h2 className="mb-1 text-sm font-semibold">
@@ -454,9 +475,13 @@ export default function Dashboard() {
                         className="hover:bg-muted/60 -mx-2 flex min-h-9 items-center gap-2 rounded-md px-2 text-sm no-underline"
                       >
                         <span className="flex-1">{p.label}</span>
-                        <span className={p.count === '0' ? 'text-muted-foreground tabular-nums' : 'text-primary font-semibold tabular-nums'}>
-                          {p.count}
-                        </span>
+                        {p.count === undefined ? (
+                          <Skeleton aria-hidden className="h-3 w-4" />
+                        ) : (
+                          <span className={p.count === 0 ? 'text-muted-foreground tabular-nums' : 'text-primary font-semibold tabular-nums'}>
+                            {p.count}
+                          </span>
+                        )}
                       </Link>
                     </li>
                   ))}
@@ -475,7 +500,7 @@ export default function Dashboard() {
                 <h2 className="mb-1 text-sm font-semibold">
                   {t({ id: 'eunha.admin.dashboard.recent_actions', defaultMessage: 'Recent actions' })}
                 </h2>
-                {logs === null && <LinesSkeleton count={3} />}
+                {logs === null && <div className="-mx-2.5"><ActionLogSkeleton /></div>}
                 {logs?.length === 0 && (
                   <p className="text-muted-foreground text-xs">{t({ id: 'eunha.admin.dashboard.no_data', defaultMessage: 'No data' })}</p>
                 )}

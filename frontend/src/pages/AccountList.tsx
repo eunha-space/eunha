@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/dropdown-menu.tsx'
 import { knowAccount, knownAccount } from '@/lib/known.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
-import { AccountListSkeleton } from '@/components/skeletons.tsx'
+import { AccountListSkeleton, FollowButtonSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
 const tab =
@@ -88,7 +88,7 @@ export default function AccountList() {
   const hidden =
     !!(account as { hideCollections?: boolean | null } | null)?.hideCollections && account?.id !== getMeId()
 
-  const { relationshipOf, setRelationship } = useListRelationships(accounts, token)
+  const { relationshipOf, setRelationship, isAsked } = useListRelationships(accounts, token)
 
   return (
     <div className="page-frame">
@@ -112,7 +112,7 @@ export default function AccountList() {
             key={a.id}
             account={a}
             action={
-              token && relationshipOf(a.id) ? (
+              isAsked(a.id) ? <FollowButtonSkeleton /> : token && relationshipOf(a.id) ? (
                 <div className="flex items-center gap-1">
                   <FollowButton
                     account={a}

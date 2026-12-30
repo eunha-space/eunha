@@ -15,7 +15,7 @@ import { StatusCard } from '@/components/status-card.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { knownPost } from '@/lib/known.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
-import { AccountListSkeleton } from '@/components/skeletons.tsx'
+import { AccountListSkeleton, Loading, StatusSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
 const tab =
@@ -96,6 +96,7 @@ export default function StatusReactions() {
     !emoji && feed.done && accounts && status?.account.acct.includes('@')
       ? Math.max(0, count - accounts.length)
       : 0
+  const settled = !!status || !!statusError
   const error = statusError ?? (emoji ? reactionsError : feed.error)
 
   return (
@@ -108,64 +109,72 @@ export default function StatusReactions() {
             <StatusCard status={status} token={token ?? ''} />
           </div>
         )}
-        <nav className="mb-2 flex gap-1 border-b">
-          <NavLink to={`/@${handle}/${id}/favourites`} className={({ isActive }) => cls({ isActive: isActive && !emoji })}>
-            {t({ id: 'eunha.status_reactions.favourites', defaultMessage: 'Likes' })}
-          </NavLink>
-          <NavLink to={`/@${handle}/${id}/reblogs`} className={cls}>
-            {t({ id: 'notifications.filter.boosts', defaultMessage: 'Reposts' })}
-          </NavLink>
-          {chosen && (
-            <Link
-              to={`/@${handle}/${id}/favourites?emoji=${encodeURIComponent(chosen.name)}`}
-              aria-current="page"
-              aria-label={reactionLabel(chosen)}
-              className={cn(cls({ isActive: true }), 'flex items-center')}
-            >
-              <ReactionEmoji reaction={chosen} small />
-            </Link>
-          )}
-        </nav>
-        {error && <p className="text-destructive text-sm">{error}</p>}
-        <div className="space-y-1">
-          {accounts === null && !error && (
-            <AccountListSkeleton />
-          )}
-          {accounts?.map((a) => (
-            <AccountRow
-              key={a.id}
-              account={a}
-              action={
-                reactionOf.has(a.id) ? (
-                  <span className="flex size-6 items-center justify-center">
-                    <ReactionEmoji reaction={reactionOf.get(a.id)!} />
-                  </span>
-                ) : undefined
-              }
-            />
-          ))}
-          {unnamed > 0 && (
-            <EmptyNote>
-              {accounts?.length
-                ? t({ id: 'eunha.status_reactions.others', defaultMessage: 'And {count, plural, one {# other} other {# others}} on other sites, whose names are not known here.' }, { count: unnamed })
-                : t({ id: 'eunha.status_reactions.unnamed', defaultMessage: '{count, plural, one {# person} other {# people}} on other sites, whose names are not known here.' }, { count: unnamed })}
-            </EmptyNote>
-          )}
-          {accounts?.length === 0 && unnamed === 0 && (
-            <EmptyNote>
-              {boosts ? t({ id: 'eunha.status_reactions.nobody_has_boosted_this_yet', defaultMessage: 'Nobody has reposted this yet.' }) : t({ id: 'eunha.status_reactions.nobody_has_favourited_this_yet', defaultMessage: 'Nobody has liked this yet.' })}
-            </EmptyNote>
-          )}
-          {/* A reaction's accounts come all at once. */}
-          {!emoji && (
-            <InfiniteScroll
-              onLoadMore={feed.loadMore}
-              loading={feed.loadingMore}
-              done={feed.done}
-              hasItems={!!accounts?.length}
-            />
-          )}
-        </div>
+        {/* The post may be any height, so what is under it waits for it. */}
+        {!settled && (
+          <Loading className="mb-2 overflow-hidden rounded-md border">
+            <StatusSkeleton />
+          </Loading>
+        )}
+        {settled && <>
+          <nav className="mb-2 flex gap-1 border-b">
+            <NavLink to={`/@${handle}/${id}/favourites`} className={({ isActive }) => cls({ isActive: isActive && !emoji })}>
+              {t({ id: 'eunha.status_reactions.favourites', defaultMessage: 'Likes' })}
+            </NavLink>
+            <NavLink to={`/@${handle}/${id}/reblogs`} className={cls}>
+              {t({ id: 'notifications.filter.boosts', defaultMessage: 'Reposts' })}
+            </NavLink>
+            {chosen && (
+              <Link
+                to={`/@${handle}/${id}/favourites?emoji=${encodeURIComponent(chosen.name)}`}
+                aria-current="page"
+                aria-label={reactionLabel(chosen)}
+                className={cn(cls({ isActive: true }), 'flex items-center')}
+              >
+                <ReactionEmoji reaction={chosen} small />
+              </Link>
+            )}
+          </nav>
+          {error && <p className="text-destructive text-sm">{error}</p>}
+          <div className="space-y-1">
+            {accounts === null && !error && (
+              <AccountListSkeleton />
+            )}
+            {accounts?.map((a) => (
+              <AccountRow
+                key={a.id}
+                account={a}
+                action={
+                  reactionOf.has(a.id) ? (
+                    <span className="flex size-6 items-center justify-center">
+                      <ReactionEmoji reaction={reactionOf.get(a.id)!} />
+                    </span>
+                  ) : undefined
+                }
+              />
+            ))}
+            {unnamed > 0 && (
+              <EmptyNote>
+                {accounts?.length
+                  ? t({ id: 'eunha.status_reactions.others', defaultMessage: 'And {count, plural, one {# other} other {# others}} on other sites, whose names are not known here.' }, { count: unnamed })
+                  : t({ id: 'eunha.status_reactions.unnamed', defaultMessage: '{count, plural, one {# person} other {# people}} on other sites, whose names are not known here.' }, { count: unnamed })}
+              </EmptyNote>
+            )}
+            {accounts?.length === 0 && unnamed === 0 && (
+              <EmptyNote>
+                {boosts ? t({ id: 'eunha.status_reactions.nobody_has_boosted_this_yet', defaultMessage: 'Nobody has reposted this yet.' }) : t({ id: 'eunha.status_reactions.nobody_has_favourited_this_yet', defaultMessage: 'Nobody has liked this yet.' })}
+              </EmptyNote>
+            )}
+            {/* A reaction's accounts come all at once. */}
+            {!emoji && (
+              <InfiniteScroll
+                onLoadMore={feed.loadMore}
+                loading={feed.loadingMore}
+                done={feed.done}
+                hasItems={!!accounts?.length}
+              />
+            )}
+          </div>
+        </>}
       </PageBody>
     </div>
   )

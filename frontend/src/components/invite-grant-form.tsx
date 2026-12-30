@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { ChoiceSelect } from '@/components/admin/admin-common.tsx'
-import { AccountListSkeleton } from '@/components/skeletons.tsx'
+import { Pending } from '@/components/skeletons.tsx'
 import { duration } from '@/lib/duration.ts'
 import { t } from '@/i18n.tsx'
 import { handle } from '@/lib/handle.ts'
@@ -187,79 +187,78 @@ export function InviteGrantForm({ onGranted }: { onGranted?: () => void }) {
           </div>
         </>
       ) : (
-        <>
-          {!members && !error && (
-            <AccountListSkeleton count={3} />
-          )}
-          <div className="space-y-1">
-            <Label htmlFor="grant-search">{t({ id: 'eunha.invite_grant_form.search_members', defaultMessage: 'Search members' })}</Label>
-            <Input
-              id="grant-search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t({ id: 'mastodon.admin.accounts.username', defaultMessage: 'Username' })}
-            />
-          </div>
-          <ChoiceSelect
-            label={t({ id: 'eunha.invite_grant_form.recipient', defaultMessage: 'Recipient' })}
-            items={visibleItems}
-            value={recipient}
-            onChange={setRecipient}
-            className="w-full"
-          />
-          <p className="text-muted-foreground text-xs">
-            {t({ id: 'eunha.invite_grant_form.all_local_users_includes_confirmed_approved', defaultMessage: 'All local users includes confirmed, approved, functional members and staff. Remote and unavailable accounts are excluded.' })}
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
+        <Pending when={!members && !error}>
+          <div className="space-y-4">
             <div className="space-y-1">
-              <Label htmlFor="grant-count">{t({ id: 'eunha.invite_grant_form.people_each_member_can_invite', defaultMessage: 'People each member can invite' })}</Label>
+              <Label htmlFor="grant-search">{t({ id: 'eunha.invite_grant_form.search_members', defaultMessage: 'Search members' })}</Label>
               <Input
-                id="grant-count"
-                type="number"
-                min={1}
-                max={25}
-                step={1}
-                value={count}
-                onChange={(e) => setCount(e.target.value)}
+                id="grant-search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t({ id: 'mastodon.admin.accounts.username', defaultMessage: 'Username' })}
               />
-              <p className="text-muted-foreground text-xs">
-                {t({ id: 'eunha.invite_grant_form.one_single_use_link_per_person', defaultMessage: 'One single-use link per person. Choose 1–25.' })}
-              </p>
             </div>
             <ChoiceSelect
-              label={t({ id: 'eunha.invite_grant_form.links_expire_after', defaultMessage: 'Links expire after' })}
-              items={EXPIRIES}
-              value={expiry}
-              onChange={setExpiry}
+              label={t({ id: 'eunha.invite_grant_form.recipient', defaultMessage: 'Recipient' })}
+              items={visibleItems}
+              value={recipient}
+              onChange={setRecipient}
               className="w-full"
             />
-          </div>
-          <p className="text-muted-foreground text-sm">
-            {t({ id: 'eunha.invite_grant_form.no_staff_approval_needed_for_these', defaultMessage: 'No staff approval needed for these invites. Email confirmation is still required.' })}
-          </p>
-          {ready && (
-            <p role="status" className="text-sm">
-              {selected
-                ? t(
-                    {
-                      id: 'eunha.invite_grant_form.summary_one',
-                      defaultMessage: 'Create {links} single-use links for {recipients, plural, one {# local user} other {# local users}} (@{acct}).',
-                    },
-                    { links: number * recipients, recipients, acct: selected.acct },
-                  )
-                : t(
-                    {
-                      id: 'eunha.invite_grant_form.summary',
-                      defaultMessage: 'Create {links} single-use links for {recipients, plural, one {# local user} other {# local users}}.',
-                    },
-                    { links: number * recipients, recipients },
-                  )}
+            <p className="text-muted-foreground text-xs">
+              {t({ id: 'eunha.invite_grant_form.all_local_users_includes_confirmed_approved', defaultMessage: 'All local users includes confirmed, approved, functional members and staff. Remote and unavailable accounts are excluded.' })}
             </p>
-          )}
-          <Button disabled={!ready} onClick={() => setReview(true)}>
-            {t({ id: 'eunha.invite_grant_form.review_grant', defaultMessage: 'Review grant' })}
-          </Button>
-        </>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="grant-count">{t({ id: 'eunha.invite_grant_form.people_each_member_can_invite', defaultMessage: 'People each member can invite' })}</Label>
+                <Input
+                  id="grant-count"
+                  type="number"
+                  min={1}
+                  max={25}
+                  step={1}
+                  value={count}
+                  onChange={(e) => setCount(e.target.value)}
+                />
+                <p className="text-muted-foreground text-xs">
+                  {t({ id: 'eunha.invite_grant_form.one_single_use_link_per_person', defaultMessage: 'One single-use link per person. Choose 1–25.' })}
+                </p>
+              </div>
+              <ChoiceSelect
+                label={t({ id: 'eunha.invite_grant_form.links_expire_after', defaultMessage: 'Links expire after' })}
+                items={EXPIRIES}
+                value={expiry}
+                onChange={setExpiry}
+                className="w-full"
+              />
+            </div>
+            <p className="text-muted-foreground text-sm">
+              {t({ id: 'eunha.invite_grant_form.no_staff_approval_needed_for_these', defaultMessage: 'No staff approval needed for these invites. Email confirmation is still required.' })}
+            </p>
+            {ready && (
+              <p role="status" className="text-sm">
+                {selected
+                  ? t(
+                      {
+                        id: 'eunha.invite_grant_form.summary_one',
+                        defaultMessage: 'Create {links} single-use links for {recipients, plural, one {# local user} other {# local users}} (@{acct}).',
+                      },
+                      { links: number * recipients, recipients, acct: selected.acct },
+                    )
+                  : t(
+                      {
+                        id: 'eunha.invite_grant_form.summary',
+                        defaultMessage: 'Create {links} single-use links for {recipients, plural, one {# local user} other {# local users}}.',
+                      },
+                      { links: number * recipients, recipients },
+                    )}
+              </p>
+            )}
+            <Button disabled={!ready} onClick={() => setReview(true)}>
+              {t({ id: 'eunha.invite_grant_form.review_grant', defaultMessage: 'Review grant' })}
+            </Button>
+          </div>
+        </Pending>
       )}
     </section>
   )

@@ -171,9 +171,11 @@ function Sentence({ type, kind, accounts }: { type: string; kind?: PostKind; acc
   }
 }
 
-/** The dot of an unread notification, as a chat's in Messages. */
+/** The dot of an unread notification, as a chat's in Messages. A read one keeps
+ *  its room: which they are is known a moment after they are drawn, and the
+ *  words beside it would wrap anew. */
 function UnreadDot() {
-  if (!useIsUnread()) return null
+  if (!useIsUnread()) return <span aria-hidden className="size-2 shrink-0" />
   return (
     <span
       role="img"

@@ -10,12 +10,11 @@ function isOpen(instance: mastodon.v2.Instance | null): boolean | null {
   return instance.registrations.enabled && !instance.registrations.approvalRequired
 }
 
-// `null` until `/api/v2/instance` answers, so callers can tell "not open" from
-// "not known yet".
+// As last known, or `null` until `/api/v2/instance` answers, so callers can
+// tell "not open" from "not known yet".
 export function useOpenRegistrations(): boolean | null {
   const [open, setOpen] = useState(() => isOpen(getCachedInstance()))
   useEffect(() => {
-    if (open !== null) return
     let cancelled = false
     getInstance()
       .then((instance) => {
@@ -25,7 +24,7 @@ export function useOpenRegistrations(): boolean | null {
     return () => {
       cancelled = true
     }
-  }, [open])
+  }, [])
   return open
 }
 

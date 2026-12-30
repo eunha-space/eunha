@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
 import { getPreferences, updatePreferences, type Preferences } from '../security-api.ts'
@@ -13,7 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select.tsx'
-import { SectionSkeleton } from '@/components/skeletons.tsx'
+import { Pending } from '@/components/skeletons.tsx'
+import { useSectionData } from '@/hooks/use-section-data.ts'
 import { t } from '@/i18n.tsx'
 import type { MessageDescriptor } from 'react-intl'
 import { defineMessage } from 'react-intl'
@@ -32,19 +32,12 @@ const DISPLAY_MEDIA: [Preferences['display_media'], MessageDescriptor][] = [
  * the API's alone (`few-timeline-preferences` in divergences.toml).
  */
 export function TimelinePreferences({ token }: { token: string }) {
-  const [prefs, setPrefs] = useState<Preferences | null>(null)
-  const [failed, setFailed] = useState(false)
-
-  useEffect(() => {
-    getPreferences(token)
-      .then((loaded) => {
-        setPrefs(loaded)
-        applyPreferences(loaded)
-      })
-      .catch(() => setFailed(true))
-  }, [token])
-
-  if (!prefs) return failed ? null : <SectionSkeleton rows={2} />
+  const { value: prefs, setValue: setPrefs, waiting, missing } = useSectionData('preferences', async () => {
+    const loaded = await getPreferences(token)
+    applyPreferences(loaded)
+    return loaded
+  })
+  if (missing) return null
 
   const save = async (changes: Parameters<typeof updatePreferences>[1]) => {
     try {
@@ -58,39 +51,41 @@ export function TimelinePreferences({ token }: { token: string }) {
   }
 
   return (
-    <section className="space-y-2 rounded-lg border p-4">
-      <h2 className="font-semibold">{t({ id: 'eunha.timeline_preferences.title', defaultMessage: 'How posts are shown' })}</h2>
-      <Label className="text-sm font-normal">
-        <Switch checked={prefs.auto_play} onCheckedChange={(on) => void save({ auto_play: on })} />
-        {t({ id: 'mastodon.simple_form.labels.defaults.setting_auto_play_gif', defaultMessage: 'Auto-play animated GIFs' })}
-      </Label>
-      <div className="space-y-1">
-        <Label htmlFor="display-media" className="text-sm font-normal">
-          {t({ id: 'mastodon.simple_form.labels.defaults.setting_display_media', defaultMessage: 'Media display' })}
+    <Pending when={!prefs} held={waiting}>
+      <section className="space-y-2 rounded-lg border p-4">
+        <h2 className="font-semibold">{t({ id: 'eunha.timeline_preferences.title', defaultMessage: 'How posts are shown' })}</h2>
+        <Label className="text-sm font-normal">
+          <Switch checked={prefs?.auto_play ?? false} onCheckedChange={(on) => void save({ auto_play: on })} />
+          {t({ id: 'mastodon.simple_form.labels.defaults.setting_auto_play_gif', defaultMessage: 'Auto-play animated GIFs' })}
         </Label>
-        <Select
-          items={Object.fromEntries(DISPLAY_MEDIA.map(([value, label]) => [value, t(label)]))}
-          value={prefs.display_media}
-          onValueChange={(v) => {
-            if (typeof v === 'string') {
-              void save({ display_media: v as Preferences['display_media'] })
-            }
-          }}
-        >
-          <SelectTrigger id="display-media" className="w-full" aria-label={t({ id: 'mastodon.simple_form.labels.defaults.setting_display_media', defaultMessage: 'Media display' })}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {DISPLAY_MEDIA.map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {t(label)}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </div>
-    </section>
+        <div className="space-y-1">
+          <Label htmlFor="display-media" className="text-sm font-normal">
+            {t({ id: 'mastodon.simple_form.labels.defaults.setting_display_media', defaultMessage: 'Media display' })}
+          </Label>
+          <Select
+            items={Object.fromEntries(DISPLAY_MEDIA.map(([value, label]) => [value, t(label)]))}
+            value={prefs?.display_media ?? 'default'}
+            onValueChange={(v) => {
+              if (typeof v === 'string') {
+                void save({ display_media: v as Preferences['display_media'] })
+              }
+            }}
+          >
+            <SelectTrigger id="display-media" className="w-full" aria-label={t({ id: 'mastodon.simple_form.labels.defaults.setting_display_media', defaultMessage: 'Media display' })}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {DISPLAY_MEDIA.map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {t(label)}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
+      </section>
+    </Pending>
   )
 }
