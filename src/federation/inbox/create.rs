@@ -1038,6 +1038,8 @@ async fn postprocess_audience_and_deliver(
     )
     .execute(&state.db)
     .await?;
+    // A limited post is in the search index, and a direct message is not.
+    crate::search::elasticsearch::indexing::status(state, status_id).await;
     let following = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM follows WHERE account_id = $1 AND target_account_id = $2) AS "e!""#,
         recipient_id,

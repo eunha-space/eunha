@@ -187,7 +187,8 @@ struct StatusRow {
 
 /// The statuses among `ids` in an index's scope, with what their documents
 /// need. `public` is `PublicStatusesIndex`'s scope (`kept.indexable`), and
-/// otherwise `StatusesIndex`'s (`kept.without_reblogs`).
+/// otherwise `StatusesIndex`'s (`kept.without_reblogs`), less the direct
+/// messages, which no search finds (`search-leaves-out-direct-messages`).
 async fn status_rows(
     state: &AppState,
     ids: &[i64],
@@ -231,10 +232,12 @@ async fn status_rows(
          JOIN accounts a ON a.id = s.account_id \
          LEFT JOIN polls p ON p.id = s.poll_id \
          WHERE s.id = ANY($1) AND s.deleted_at IS NULL AND s.reblog_of_id IS NULL \
+           AND s.visibility <> $3 \
            AND (NOT $2 OR (s.visibility = 0 AND a.indexable))",
     )
     .bind(ids)
     .bind(public)
+    .bind(crate::db::models::vis::DIRECT)
     .fetch_all(&state.db)
     .await?)
 }

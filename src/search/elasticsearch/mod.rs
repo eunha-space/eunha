@@ -639,12 +639,14 @@ pub async fn statuses(
     // `statuses` index.
     from_statuses_index.extend(&tagged);
     let ordered = crate::search::tagged::merge(ordered, tagged, options);
-    // `objects` through each index's scope, then `StatusFilter#filtered?`.
+    // `objects` through each index's scope, then `StatusFilter#filtered?`. An
+    // index filled before direct messages were left out may still find some.
     let sql = format!(
         "SELECT s.id FROM statuses s JOIN accounts a ON a.id = s.account_id \
-         WHERE s.id = ANY($1) AND s.deleted_at IS NULL AND s.reblog_of_id IS NULL \
+         WHERE s.id = ANY($1) AND {} \
            AND (s.id = ANY($3) OR (s.visibility = 0 AND a.indexable)) \
            AND {}",
+        crate::search::statuses::SEARCHABLE,
         crate::search::statuses::VISIBLE,
     );
     let kept: Vec<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))

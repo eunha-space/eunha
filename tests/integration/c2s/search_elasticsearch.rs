@@ -199,6 +199,54 @@ async fn test_post_search_privacy() {
     s.teardown().await;
 }
 
+/// Deliberate divergence: direct messages are not indexed, and one an index
+/// still holds is not found.
+#[tokio::test]
+async fn test_post_search_leaves_out_direct_messages() {
+    let Some(s) = Search::new("es-direct").await else {
+        return;
+    };
+    let ctx = &s.ctx;
+    ctx.api
+        .post_status(&ctx.alice_token, "@bob bandicoot in the open", "private")
+        .await;
+    let message = ctx
+        .api
+        .post_status(&ctx.alice_token, "@bob bandicoot between us", "direct")
+        .await;
+    s.index().await;
+    let index = s.client().index_name(Index::Statuses.base_name());
+    let held = s
+        .client()
+        .send(reqwest::Method::GET, &format!("{index}/_count"), None)
+        .await
+        .unwrap();
+    assert_eq!(held["count"], 1, "{held}");
+
+    let id = message["id"].as_str().unwrap();
+    let document = json!({
+        "id": id.parse::<i64>().unwrap(),
+        "account_id": ctx.alice_id.parse::<i64>().unwrap(),
+        "text": "@bob bandicoot between us",
+        "searchable_by": [ctx.alice_id.parse::<i64>().unwrap()],
+    });
+    s.client()
+        .send(
+            reqwest::Method::PUT,
+            &format!("{index}/_doc/{id}"),
+            Some(&document),
+        )
+        .await
+        .unwrap();
+    s.refresh().await;
+    for query in ["bandicoot", "bandicoot from:me", "bandicoot in:library"] {
+        let found = s.status_texts(query, &ctx.alice_token).await;
+        assert_eq!(found.len(), 1, "{query}: {found:?}");
+        assert!(found[0].contains("open"), "{query}: {found:?}");
+    }
+    s.teardown().await;
+}
+
 /// The posts tagged with the words searched for come from the database, in
 /// order among those the cluster finds, whether or not their author is
 /// `indexable`; a query with more to it than words stays the cluster's.

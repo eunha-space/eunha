@@ -2157,6 +2157,17 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "search-leaves-out-direct-messages"
+kind = "behaviour"
+summary = "A search for posts finds no direct messages"
+mastodon = "A post search finds the direct messages the searcher sent or was mentioned in among their other posts, from the `statuses` index."
+eunha = "No search for posts finds a direct message, the searcher's own included, by its text, its hashtags or its author, with Elasticsearch or without it, and the `statuses` index holds none. A message's own address still resolves for its author and those it mentions, as apps open links that way."
+why = "Search results are read among public posts, often with others looking on, and a private message turning up there is a surprise; messages have a page of their own."
+evidence = "tests/integration/c2s/search.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "web-keyboard-shortcuts"
 kind = "behaviour"
 summary = "The web client's keyboard shortcuts are X's"

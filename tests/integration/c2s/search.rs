@@ -319,6 +319,115 @@ async fn test_search_finds_posts_by_hashtag() {
     assert!(posts_found(&ctx, alice, "연친소", "").await.is_empty());
 }
 
+/// Deliberate divergence: no search finds a direct message, for whoever wrote
+/// it or received it, and it takes no place on a page.
+#[tokio::test]
+async fn test_search_leaves_out_direct_messages() {
+    let ctx = TestContext::new("search-direct").await;
+    let (alice, bob) = (ctx.alice_token.as_str(), ctx.bob_token.as_str());
+    let post = ctx
+        .api
+        .post_status(alice, "@bob quokka777 in the open #wombat777", "private")
+        .await;
+    let post = post["id"].as_str().unwrap();
+    let mut messages = vec![];
+    for (from, text) in [
+        (alice, "@bob quokka777 between us #wombat777"),
+        (bob, "@alice quokka777 indeed #wombat777"),
+        (alice, "quokka777 a note to myself #wombat777"),
+    ] {
+        let message = ctx.api.post_status(from, text, "direct").await;
+        assert_eq!(message["visibility"], "direct", "{message}");
+        messages.push(message);
+    }
+    let warned: Value = ctx
+        .api
+        .post_json(
+            "/api/v1/statuses",
+            Some(alice),
+            &json!({
+                "status": "@bob hidden",
+                "spoiler_text": "quokka777",
+                "visibility": "direct",
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    // Nor one kept, which a post would be found by.
+    for kept in [&messages[0], &warned] {
+        for action in ["favourite", "bookmark"] {
+            let path = format!("/api/v1/statuses/{}/{action}", kept["id"].as_str().unwrap());
+            let resp = ctx.api.post_json(&path, Some(bob), &json!({})).await;
+            assert_eq!(resp.status(), StatusCode::OK, "{action}");
+        }
+    }
+
+    // By text, by hashtag, by account, and on a page of one.
+    let of_alice = format!("&account_id={}", ctx.alice_id);
+    for query in ["quokka777", "wombat777", "#wombat777"] {
+        for more in ["", "&limit=1", of_alice.as_str()] {
+            assert_eq!(
+                posts_found(&ctx, alice, query, more).await,
+                [post],
+                "{query}{more}"
+            );
+        }
+        let of_bob = format!("&account_id={}", ctx.bob_id);
+        for token in [alice, bob] {
+            assert!(
+                posts_found(&ctx, token, query, &of_bob).await.is_empty(),
+                "{query}"
+            );
+        }
+    }
+    let body: Value = ctx
+        .api
+        .get("/api/v2/search?q=quokka777&resolve=true", Some(alice))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(body["statuses"].as_array().unwrap().len(), 1, "{body}");
+
+    // Its address is a link to it, for the two of them alone.
+    let url = messages[0]["url"].as_str().unwrap();
+    let path = format!("/api/v2/search?q={url}&resolve=true");
+    for token in [alice, bob] {
+        let body: Value = ctx.api.get(&path, Some(token)).await.json().await.unwrap();
+        assert_eq!(body["statuses"][0]["id"], messages[0]["id"], "{body}");
+    }
+    let (_, carol) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@example.com").await;
+    let body: Value = ctx.api.get(&path, Some(&carol)).await.json().await.unwrap();
+    assert!(body["statuses"].as_array().unwrap().is_empty(), "{body}");
+}
+
+/// A post from another server limited to some people is in no conversation, so
+/// whoever it mentions still finds it.
+#[tokio::test]
+async fn test_search_finds_a_limited_post() {
+    let ctx = TestContext::new("search-limited").await;
+    let post = ctx
+        .api
+        .post_status(&ctx.alice_token, "@bob numbat777", "direct")
+        .await;
+    let id = post["id"].as_str().unwrap();
+    assert!(posts_found(&ctx, &ctx.bob_token, "numbat777", "")
+        .await
+        .is_empty());
+    sqlx::query("UPDATE statuses SET visibility = 4 WHERE id = $1")
+        .bind(id.parse::<i64>().unwrap())
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(
+        posts_found(&ctx, &ctx.bob_token, "numbat777", "").await,
+        [id]
+    );
+}
+
 /// A hashtag feed closed to the searcher does not open through a search.
 #[tokio::test]
 async fn test_search_by_hashtag_respects_feed_access() {

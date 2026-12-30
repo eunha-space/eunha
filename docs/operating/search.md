@@ -70,6 +70,8 @@ many database rows; Elasticsearch remains the option for larger instances
 and advanced queries. Poll options and media descriptions are searched only
 with Elasticsearch.
 
+No search finds a direct message: see [direct messages](#direct-messages).
+
 A post can also be found by its URL with `resolve=true`:
 the URL is resolved instead of searched for, as Mastodon's `ResolveURLService`
 does, and the result is the post or account it names, if the searcher may see
@@ -142,9 +144,33 @@ tagged one is found by its other words.
     hashtag timelines when their access setting closes it to the searcher.
 
 They are read from the database in both cases, from the key of
-`statuses_tags`, so the search indexes stay the same as Mastodon's and nothing
-has to be indexed again. They take their places among the others by date, and
+`statuses_tags`, so the search indexes need nothing for it and nothing has to be
+indexed again. They take their places among the others by date, and
 `offset`, `min_id` and `max_id` count over both.
+
+
+Direct messages
+---------------
+
+A search for posts never finds a direct message, with or without
+Elasticsearch: not by its text, its content warning or its hashtags, nor in a
+search of one account's posts, not even one the searcher wrote, favourited or
+bookmarked. Mastodon finds those a member sent or was mentioned in among their
+other posts. No search, here or there, finds a message for someone who is
+neither its author nor mentioned in it.
+
+ -  Direct messages are left out before a page is counted out, so they take no
+    places on it.
+ -  With Elasticsearch they are not put in the `statuses` index either. One
+    filled before this may still hold some. They are taken out of what it
+    finds, which can leave a page short, until `eunha search deploy` deletes
+    them from the index.
+ -  A message's own address, with `resolve=true`, still answers with the
+    message, to its author and those it mentions. That is how other apps, and
+    `/resolve` and `/authorize_interaction` in the web client, open a link.
+ -  A post from another server that is limited to some people, one of whom it
+    does not mention, is not a direct message: it is in no conversation, and
+    the API calls it `private`. Those it mentions still find it.
 
 
 The request
@@ -279,7 +305,8 @@ imports again.
 
 ### What is indexed
 
-The five indexes are Mastodon's, with the same analyzers and mappings:
+The five indexes are Mastodon's, with the same analyzers and mappings, and but
+for direct messages the same documents:
 
  -  `accounts`: searchable accounts, that is not suspended, not moved, and
     local ones confirmed and approved. The bio is indexed only for a
@@ -291,7 +318,8 @@ The five indexes are Mastodon's, with the same analyzers and mappings:
  -  `public_statuses`: public posts, not boosts, by accounts that are
     `indexable`.
  -  `statuses`: every post someone here may search, which is their own, ones
-    mentioning them, and ones they favourited, boosted, bookmarked or voted in.
+    mentioning them, and ones they favourited, boosted, bookmarked or voted in,
+    but no [direct messages](#direct-messages).
  -  `instances`: the known domains, less the blocked ones, with their number
     of accounts.
 

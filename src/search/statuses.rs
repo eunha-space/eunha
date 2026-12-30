@@ -6,6 +6,13 @@
 use super::{elasticsearch::StatusOptions, index, tagged};
 use crate::{error::AppResult, state::AppState};
 
+/// The posts there are to search: not deleted, not boosts, and not direct
+/// messages, `vis::DIRECT`, not even the viewer's own (the
+/// `search-leaves-out-direct-messages` divergence). Every search for posts has
+/// to have this in its query, before it counts out a page.
+pub(super) const SEARCHABLE: &str =
+    "s.deleted_at IS NULL AND s.reblog_of_id IS NULL AND s.visibility <> 3";
+
 /// The posts `searchable_by` the viewer, `$2`: their own, and those they are
 /// mentioned in, favourited, bookmarked, boosted or voted in.
 pub(super) const INTERACTED: &str = "\
@@ -81,7 +88,7 @@ pub async fn search(
     let sql = format!(
         "SELECT s.id FROM statuses s JOIN accounts a ON a.id = s.account_id \
          WHERE {matching} \
-           AND s.deleted_at IS NULL AND s.reblog_of_id IS NULL \
+           AND {SEARCHABLE} \
            AND ({INTERACTED} OR (s.visibility = 0 AND a.indexable)) \
            AND {VISIBLE} \
            AND ($3::bigint IS NULL OR s.account_id = $3) \

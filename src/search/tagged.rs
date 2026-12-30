@@ -10,14 +10,14 @@
 //! Mastodon: none
 
 use super::elasticsearch::StatusOptions;
-use super::statuses::{INTERACTED, VISIBLE};
+use super::statuses::{INTERACTED, SEARCHABLE, VISIBLE};
 use crate::{error::AppResult, state::AppState};
 
 /// The posts carrying every one of `words` as a hashtag, newest first, from
 /// the first to the end of the page `options` asks for: public ones, as far
 /// as the hashtag feeds are open to the viewer, and ones the viewer
-/// interacted with. None when some word is no hashtag anyone has used, or one
-/// the moderators keep out of searches.
+/// interacted with, none of them a direct message. None when some word is no
+/// hashtag anyone has used, or one the moderators keep out of searches.
 pub async fn search(
     state: &AppState,
     words: &[&str],
@@ -53,7 +53,7 @@ pub async fn search(
            AND NOT EXISTS (SELECT 1 FROM unnest($7::bigint[]) AS other (id) \
              WHERE NOT EXISTS (SELECT 1 FROM statuses_tags o \
                WHERE o.status_id = st.status_id AND o.tag_id = other.id)) \
-           AND s.deleted_at IS NULL AND s.reblog_of_id IS NULL \
+           AND {SEARCHABLE} \
            AND ({INTERACTED} OR (s.visibility = 0 \
              AND CASE WHEN a.domain IS NULL THEN $8::bool ELSE $9::bool END)) \
            AND {VISIBLE} \
