@@ -14,30 +14,49 @@ final class Scroll: XCTestCase {
         let b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5 + dx, dy: to))
         a.press(forDuration: 0.02, thenDragTo: b, withVelocity: XCUIGestureVelocity(v), thenHoldForDuration: hold)
     }
-    func pull(_ app: XCUIApplication) { drag(app, 0.3, 0.75, 900) }
+    /// A finger from one height to others, each reached over so many seconds.
+    func finger(_ at: Double, _ from: Double, _ to: [(Double, Double)]) -> [[NSNumber]] {
+        var path: [[NSNumber]] = [[NSNumber(value: at), 200, NSNumber(value: from)]]
+        var (time, y) = (at, from)
+        for (end, takes) in to {
+            let steps = max(1, Int(takes * 60))
+            for i in 1...steps {
+                path.append([NSNumber(value: time + takes * Double(i) / Double(steps)), 200, NSNumber(value: y + (end - y) * Double(i) / Double(steps))])
+            }
+            (time, y) = (time + takes, end)
+        }
+        return path
+    }
+    func flick(_ at: Double, up: Bool = true) -> [[NSNumber]] {
+        up ? finger(at, 620, [(300, 0.13)]) : finger(at, 300, [(640, 0.13)])
+    }
+    func home() {
+        fingers((0..<7).map { flick(Double($0) * 0.3, up: false) })
+        sleep(4)
+    }
     func scroll(_ app: XCUIApplication) {
         sleep(6)
-        say("pull, then scroll at once")
-        pull(app)
-        for _ in 0..<3 { drag(app, 0.75, 0.3, 2000) }
-        say("back up")
-        for _ in 0..<5 { drag(app, 0.3, 0.8, 4000) }
+        for wait in [0.05, 0.15, 0.3, 0.6, 1.0, 1.6] {
+            say("pull, scroll after \(wait) s")
+            let end = 0.4
+            let start = end + 0.01 + wait
+            fingers([finger(0, 260, [(620, end)])] + (0..<4).map { flick(start + Double($0) * 0.5) } + [flick(start + 2.2, up: false), flick(start + 2.8)])
+            sleep(2)
+            say("home"); home()
+        }
+        say("pull and push back with one finger")
+        fingers([finger(0, 260, [(620, 0.4), (200, 0.3)]), flick(1.0), flick(1.5)])
+        sleep(2); home()
+        say("pull, held, slowly back")
+        fingers([finger(0, 260, [(620, 0.4), (620, 0.3), (150, 1.2)]), flick(2.2), flick(2.8)])
+        sleep(2); home()
+        say("pull, slow drag at once")
+        fingers([finger(0, 260, [(620, 0.4)]), finger(0.5, 650, [(200, 1.5)]), finger(2.2, 650, [(200, 1.5)])])
+        sleep(2); home()
+        say("pull twice, then scroll")
+        fingers([finger(0, 260, [(620, 0.4)]), finger(0.6, 260, [(620, 0.4)]), flick(1.1), flick(1.6), flick(2.1)])
         sleep(2)
-        say("pull, wait 2 s, then scroll")
-        pull(app); sleep(2)
-        for _ in 0..<3 { drag(app, 0.75, 0.3, 2000) }
-        say("slowly on"); drag(app, 0.75, 0.3, 300, hold: 0.3)
-        say("back up")
-        for _ in 0..<5 { drag(app, 0.3, 0.8, 4000) }
-        sleep(2)
-        say("pull, then a slow drag")
-        pull(app); usleep(300_000)
-        drag(app, 0.7, 0.4, 300, hold: 0.3); drag(app, 0.7, 0.4, 300, hold: 0.3)
-        say("no pull: flings")
-        for _ in 0..<3 { drag(app, 0.75, 0.25, 2500) }
-        for _ in 0..<2 { drag(app, 0.35, 0.75, 1500) }
         say("end")
-        sleep(1)
     }
     override func setUp() {
         continueAfterFailure = true

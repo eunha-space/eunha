@@ -16,7 +16,7 @@ targets:
     platform: iOS
     sources: [UITests]
     dependencies: [{ target: Host }]
-    settings: { GENERATE_INFOPLIST_FILE: YES }
+    settings: { GENERATE_INFOPLIST_FILE: YES, SWIFT_OBJC_BRIDGING_HEADER: UITests/Fingers.h }
 schemes:
   Lab:
     build: { targets: { Host: all, UITests: [test] } }
