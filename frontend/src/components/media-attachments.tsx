@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useContext, useRef, useState } from 'react'
 import { EyeOff, Play } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
@@ -9,9 +9,10 @@ import { Button } from '@/components/ui/button.tsx'
 import { ImageViewer, viewerImage } from '@/components/image-viewer.tsx'
 import { MediaCover } from '@/components/media-cover.tsx'
 import type { PostOfMedia } from '@/components/viewer-post.tsx'
-import { notePictureLoaded, pictureLoaded } from '@/lib/loaded-pictures.ts'
+import { loadingFor, notePictureLoaded, pictureLoaded } from '@/lib/loaded-pictures.ts'
 import { MAX_HEIGHT, ownShape } from '@/lib/media-shape.ts'
 import { motionReduced } from '@/lib/motion.ts'
+import { PeekContext } from '@/lib/resume.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
@@ -68,25 +69,37 @@ function ImageItem({ m, onOpen, disabled }: {
 
 // Mastodon's `MediaGalleryItem`: a GIF plays by itself only when GIFs
 // auto-play, and otherwise while the pointer is over it, starting again from
-// the top each time.
+// the top each time. Its still is a picture of its own under it, there from
+// the first frame, which a video's poster is not; in a timeline that is only
+// beside the page's (`useBeside`) it is all there is.
 function GifvItem({ m, autoPlay }: { m: mastodon.v1.MediaAttachment; autoPlay: boolean }) {
+  const still = !!useContext(PeekContext)?.still
+  const [loading] = useState(() => loadingFor(m.previewUrl))
   return (
-    <video
-      src={m.url ?? undefined}
-      poster={m.previewUrl}
-      aria-label={m.description ?? undefined}
-      title={m.description ?? undefined}
-      autoPlay={autoPlay}
-      loop
-      muted
-      playsInline
-      onMouseEnter={autoPlay ? undefined : (event) => void event.currentTarget.play().catch(() => {})}
-      onMouseLeave={autoPlay ? undefined : (event) => {
-        event.currentTarget.pause()
-        event.currentTarget.currentTime = 0
-      }}
-      className="h-full w-full object-cover"
-    />
+    <div className="relative h-full w-full">
+      {m.previewUrl && (
+        <img src={m.previewUrl} alt="" aria-hidden draggable={false} {...loading}
+          className="absolute inset-0 h-full w-full object-cover" />
+      )}
+      {!still && (
+        <video
+          src={m.url ?? undefined}
+          poster={m.previewUrl}
+          aria-label={m.description ?? undefined}
+          title={m.description ?? undefined}
+          autoPlay={autoPlay}
+          loop
+          muted
+          playsInline
+          onMouseEnter={autoPlay ? undefined : (event) => void event.currentTarget.play().catch(() => {})}
+          onMouseLeave={autoPlay ? undefined : (event) => {
+            event.currentTarget.pause()
+            event.currentTarget.currentTime = 0
+          }}
+          className="relative h-full w-full object-cover"
+        />
+      )}
+    </div>
   )
 }
 
@@ -140,6 +153,7 @@ function VideoThumbnail({ m, onOpen }: {
   m: mastodon.v1.MediaAttachment
   onOpen: (trigger: HTMLButtonElement) => void
 }) {
+  const [loading] = useState(() => loadingFor(m.previewUrl))
   return (
     <Button variant="ghost" aria-label={t({ id: 'video.play', defaultMessage: 'Play' })}
       title={m.description ?? undefined}
@@ -148,7 +162,7 @@ function VideoThumbnail({ m, onOpen }: {
       className="relative block h-full w-full overflow-hidden rounded-none p-0">
       {m.blurhash && <Blurhash hash={m.blurhash} className="absolute inset-0 h-full w-full" />}
       {m.previewUrl && (
-        <img src={m.previewUrl} alt={m.description ?? ''} loading="lazy"
+        <img src={m.previewUrl} alt={m.description ?? ''} {...loading}
           className="relative h-full w-full object-cover" />
       )}
       <span className="absolute inset-0 flex items-center justify-center">

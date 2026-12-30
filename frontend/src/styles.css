@@ -1539,7 +1539,7 @@ nav > .refresh-bar-edge {
     overflow: clip;
   }
 
-  .timeline-place > .timeline-peek {
+  .timeline-place > :is(.timeline-peek, .timeline-rest) {
     inset-inline: var(--frame-gutter, 0px);
     width: auto;
   }
@@ -1554,17 +1554,35 @@ nav > .refresh-bar-edge {
   opacity: 0;
 }
 
-.timeline-peek {
+:is(.timeline-peek, .timeline-rest) {
   position: absolute;
   width: 100%;
 }
 
-.timeline-peek[data-side='after'] {
+/* Where the timelines beside the page's own come in from (`TimelinePager`). */
+.timeline-side {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.timeline-side[data-side='after'] {
   left: calc(100% + 2 * var(--frame-gutter, 0px));
 }
 
-.timeline-peek[data-side='before'] {
+.timeline-side[data-side='before'] {
   right: calc(100% + 2 * var(--frame-gutter, 0px));
+}
+
+/* Until one does, it makes the page neither wider nor longer. `clip`, unlike
+   `hidden`, leaves the top bar sticky. */
+.timeline-side:has(> .timeline-rest) {
+  overflow: clip;
+}
+
+.page-frame:has(> .timeline-pager > .timeline-side) {
+  overflow-x: clip;
 }
 
 /* A page header with a way back stays on screen as the page scrolls: under

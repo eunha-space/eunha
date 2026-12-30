@@ -140,6 +140,22 @@ export function loadPostPictures(posts: mastodon.v1.Status[], width: number): Pr
   return loadAll(posts.flatMap((post) => picturesOf(post, width - BESIDE, prefs)))
 }
 
+// About as many posts as are on a phone's screen, and what they wait at most
+// where they are put in the place of others, or of placeholders.
+const FIRST = 5
+const FIRST_WAIT = 700
+
+/**
+ * The same for the first of a list's `posts`, as the list is about to be drawn
+ * with them, in a column as wide as the page's: for a moment only, as here it
+ * is the posts one waits for.
+ */
+export function loadFirstPictures(posts: mastodon.v1.Status[]): Promise<void> | null {
+  const width = document.querySelector('.page-frame')?.clientWidth || window.innerWidth
+  const pictures = loadPostPictures(posts.slice(0, FIRST), width)
+  return pictures && Promise.race([pictures, new Promise<void>((resolve) => window.setTimeout(resolve, FIRST_WAIT))])
+}
+
 /** The same for the avatars `NewPostsButton` shows for `posts`. */
 export function loadButtonAvatars(posts: mastodon.v1.Status[]): Promise<void> | null {
   return loadAll(buttonAuthors(posts).flatMap((account) => face(account.avatarStatic)))

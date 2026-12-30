@@ -276,8 +276,12 @@ them comes down, with the circle that shows the reload in between. A finger
 moved left or right across a timeline takes it along and brings in the one
 whose tab is beside it (Following, the site's own feed, Elsewhere), as X's app
 does. Let go past the middle, or with a flick, it goes there; let go sooner, or
-flicked back, it stays where it was. A swipe that starts at the screen's side
-is left to the system's back gesture. The bar under the current tab is its
+flicked back, it stays where it was. The ones beside it are drawn before the
+finger moves, with the pictures one will see first, so that they come in whole.
+Following, the site's own feed and Notifications' tabs are fetched for that
+before they are first opened, unless the browser was asked to save data; the
+tabs of other pages once they have been opened. A swipe that starts at the
+screen's side is left to the system's back gesture. The bar under the current tab is its
 name's width and moves with the finger; a tap on a tab glides it to the new
 name while the feed comes in from that side. A timeline gone back to that way
 is where it was left, with the posts it had loaded; one left at its top loads

@@ -17,6 +17,7 @@ import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { isIos } from '@/lib/install.ts'
 import { useTurnedOn } from '@/lib/motion.ts'
+import { loadFirstPictures } from '@/lib/post-pictures.ts'
 import { t } from '@/i18n.tsx'
 
 // The tabs' paths, which are Mastodon's for its two pages.
@@ -31,6 +32,8 @@ function SavedFeed({ likes }: { likes: boolean }) {
     (maxId) => (token ? getSavedPosts(kind, token, maxId) : Promise.resolve([])),
     [kind, token],
     'saved',
+    undefined,
+    loadFirstPictures,
   )
   const statuses = feed.items
   // The first page takes its placeholder's place with a fade.

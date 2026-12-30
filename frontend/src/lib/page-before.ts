@@ -2,6 +2,8 @@
 // going back to uncover (`useBackSwipe`): the document only ever holds the one
 // page. Kept by their place in the history, the nearest few alone.
 const KEPT = 6
+// A timeline drawn beside the page's own (`useBeside`).
+const BESIDE = '.timeline-rest, .timeline-peek'
 
 type Left = { frame: HTMLElement; top: number; left: number; width: number; scrollTop: number; header: string; scrolled: [number[], number, number][] }
 const pages = new Map<number, Left>()
@@ -23,12 +25,14 @@ export function keepPage(place: number) {
   // A copy is at its start, sideways and down, whatever the page's was at.
   const scrolled: Left['scrolled'] = []
   for (const element of frame.querySelectorAll('*')) {
-    if (element.scrollTop || element.scrollLeft) {
+    if ((element.scrollTop || element.scrollLeft) && !element.closest(BESIDE)) {
       scrolled.push([pathTo(element, frame), element.scrollLeft, element.scrollTop])
     }
   }
   const copy = frame.cloneNode(true) as HTMLElement
   for (const element of [copy, ...copy.querySelectorAll('[id]')]) element.removeAttribute('id')
+  // What was beside it is not seen, and its place in the row is enough.
+  for (const beside of copy.querySelectorAll(BESIDE)) beside.replaceChildren()
   // Only to look at: nothing in it loads or plays again.
   for (const media of copy.querySelectorAll('iframe, audio')) media.remove()
   for (const video of copy.querySelectorAll('video')) {
