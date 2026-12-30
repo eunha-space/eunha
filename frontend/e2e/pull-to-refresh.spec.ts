@@ -195,6 +195,44 @@ test('the list comes down for the circle, and the header stays put', async ({ pa
   await expect.poll(height).toBe(rest)
 })
 
+// Explore and Notifications have tabs under their title; Messages has only the title.
+for (const [path, heading] of [
+  ['/explore/posts', '.heading-tabs'],
+  ['/notifications', '.heading-tabs'],
+  ['/messages', '.page-rule'],
+]) {
+  test(`on ${path} the circle and its gap are under the page's own heading`, async ({ page }) => {
+    await signedIn(page, true)
+    for (const url of ['**/api/v1/trends/**', '**/api/v1/conversations**', '**/api/v1/notifications**']) {
+      await page.route(url, (r) => r.fulfill({ json: [] }))
+    }
+    await page.goto(path)
+    const bar = page.locator(heading)
+    await expect(bar).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    const circle = page.locator('.pull-to-refresh-circle')
+    const bottom = async () => {
+      const box = (await bar.boundingBox())!
+      return box.y + box.height
+    }
+
+    // The heading is fixed while the page is pulled, so a bounce leaves it.
+    await pull(page, 200, false)
+    await expect(bar).toHaveCSS('position', 'fixed')
+    await expect.poll(async () => (await circle.boundingBox())!.y).toBeGreaterThan(await bottom())
+    await page.evaluate(() => window.dispatchEvent(new TouchEvent('touchend', { touches: [] })))
+
+    // Let go, the gap opens there, not over the heading.
+    await expect(page.getByRole('status', { name: 'Refreshing' })).toBeVisible()
+    await expect(page.locator('.pull-room')).not.toHaveCSS('padding-bottom', '0px')
+    await expect(page.locator('.pull-gap')).toHaveCSS('padding-bottom', '0px')
+
+    // And with the circle gone it scrolls with the page again.
+    await expect(page.locator('.pull-to-refresh')).toHaveCount(0)
+    await expect(bar).not.toHaveCSS('position', 'fixed')
+  })
+}
+
 test('the space for the header does not move as another timeline is opened', async ({ page }) => {
   await signedIn(page, true)
   await page.goto('/')

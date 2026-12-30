@@ -262,25 +262,26 @@ clear of the home indicator on a phone that has one, as an installed app
 reaches the bottom of the screen. In the installed app, which has no reload
 button and no pull to refresh of the browser's, pulling the page down from its
 top reloads it in place, as clicking the navigation's row for the page already
-open does; the header and the tab bar stay where they are, and only the list
-under them comes down. A finger moved left or right across a timeline takes it
-along and brings in the one whose tab is beside it (Following, the site's
-own feed, Elsewhere), as X's app does. Let go past the middle, or with a flick,
-it goes there; let go sooner, or flicked back, it stays where it was. A swipe
-that starts at the screen's side is left to the system's back gesture. The bar
-under the current tab is its name's width and moves with the finger; a tap on a
-tab glides it to the new name while the feed comes in from that side. A
-timeline gone back to that way is where it was left, with the posts it had
-loaded; one left at its top loads its newest. Neither a swipe nor a tap on a
-tab adds to the history, so going back leaves the timelines. Explore's tabs
-(Posts, Hashtags, People, Links) do the same. A phone that can gives a light
-tap as a reaction is made, and as a pull goes far enough to reload. On a phone,
-a page opened slides in from the right, and going back slides it out again. A
-profile opened by its picture grows out of that picture, and goes back into it.
-The tab bar's own pages change without sliding, and so does every page where
-less motion was asked for or the browser cannot do it. A list that has run out
-ends with **End**, one too short to scroll included. A tap on a post anywhere
-but its links, buttons and media opens it, on a phone and on a computer, where
+open does; the header, the page's title and tabs, and the tab bar stay where
+they are, and only the list under them comes down, with the circle that shows
+the reload in between. A finger moved left or right across a timeline takes it
+along and brings in the one whose tab is beside it (Following, the site's own
+feed, Elsewhere), as X's app does. Let go past the middle, or with a flick, it
+goes there; let go sooner, or flicked back, it stays where it was. A swipe that
+starts at the screen's side is left to the system's back gesture. The bar under
+the current tab is its name's width and moves with the finger; a tap on a tab
+glides it to the new name while the feed comes in from that side. A timeline
+gone back to that way is where it was left, with the posts it had loaded; one
+left at its top loads its newest. Neither a swipe nor a tap on a tab adds to
+the history, so going back leaves the timelines. Explore's tabs (Posts,
+Hashtags, People, Links) do the same. A phone that can gives a light tap as a
+reaction is made, and as a pull goes far enough to reload. On a phone, a page
+opened slides in from the right, and going back slides it out again. A profile
+opened by its picture grows out of that picture, and goes back into it. The tab
+bar's own pages change without sliding, and so does every page where less
+motion was asked for or the browser cannot do it. A list that has run out ends
+with **End**, one too short to scroll included. A tap on a post anywhere but
+its links, buttons and media opens it, on a phone and on a computer, where
 **Ctrl** or **Command** opens it in a new tab and dragging still selects its
 text.
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button.tsx'
+import { PullRoom } from '@/components/pull-to-refresh.tsx'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
 import { cn } from '@/lib/utils.ts'
 import { useGoBack } from '@/hooks/use-go-back.ts'
@@ -41,22 +42,25 @@ export function PageHeader({
 }) {
   useRefreshEdge(rule)
   return (
-    <div
-      className={cn(
-        // Wrapping, so an admin page's row of actions goes under a long title
-        // rather than squeezing it to nothing on a phone.
-        'relative flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1',
-        rule ? 'page-rule frame-bleed border-b px-3 pb-2' : 'mb-2',
-        back && rule && 'pl-1',
-        // A page one goes back from keeps the way back on screen.
-        back && rule && 'page-header-sticky',
-      )}
-    >
-      {back && <BackButton fallback={back} />}
-      <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{title}</h1>
-      {children && <div className="flex shrink-0 items-center gap-1">{children}</div>}
-      {rule && <RefreshBar at="edge" />}
-    </div>
+    <>
+      <div
+        className={cn(
+          // Wrapping, so an admin page's row of actions goes under a long title
+          // rather than squeezing it to nothing on a phone.
+          'relative flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1',
+          rule ? 'page-rule frame-bleed border-b px-3 pb-2' : 'mb-2',
+          back && rule && 'pl-1',
+          // A page one goes back from keeps the way back on screen.
+          back && rule && 'page-header-sticky',
+        )}
+      >
+        {back && <BackButton fallback={back} />}
+        <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{title}</h1>
+        {children && <div className="flex shrink-0 items-center gap-1">{children}</div>}
+        {rule && <RefreshBar at="edge" />}
+      </div>
+      {rule && <PullRoom />}
+    </>
   )
 }
 
@@ -76,10 +80,13 @@ export function PageBody({ children, className }: { children: ReactNode; classNa
 export function PageTabs({ label, children }: { label?: string; children: ReactNode }) {
   useRefreshEdge()
   return (
-    <nav aria-label={label} className="frame-bleed relative mb-2 flex gap-1 border-b px-3">
-      {children}
-      <RefreshBar at="edge" />
-    </nav>
+    <>
+      <nav aria-label={label} className="frame-bleed relative mb-2 flex gap-1 border-b px-3">
+        {children}
+        <RefreshBar at="edge" />
+      </nav>
+      <PullRoom />
+    </>
   )
 }
 

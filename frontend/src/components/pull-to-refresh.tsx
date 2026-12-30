@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { defineMessages, useIntl } from 'react-intl'
 import { RefreshCw } from 'lucide-react'
+import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { OVERLAY } from '@/hooks/use-swipe.ts'
 import { tapFeedback } from '@/lib/haptics.ts'
 import { isStandalone } from '@/lib/install.ts'
@@ -22,7 +23,7 @@ const PULL_DISTANCE = 128
 const GIVE = 8
 const GIVE_DISTANCE = 40
 // The gap the list leaves for the circle while it reloads, kept in step with
-// `.pull-gap` in styles.css, and how far down puts the circle in its middle.
+// `.pull-gap` and `.pull-room` in styles.css, and how far down puts the circle in its middle.
 const GAP = 56
 const REST = 50
 // A finger that has moved less than this has not chosen a direction yet.
@@ -54,10 +55,60 @@ const messages = defineMessages({
 type Stage = 'idle' | 'pulling' | 'refreshing' | 'leaving'
 
 /**
+ * Where a page's list begins, right under the last line of its heading: its
+ * tabs (`HeadingTabs`, `PageTabs`), or its title where it has none
+ * (`PageHeader`). The circle shows here rather than under the top bar, and the
+ * gap it turns in opens here. A page without one is pulled from the top bar.
+ */
+export function PullRoom() {
+  const [enabled] = useState(isStandalone)
+  const narrow = useIsMobile()
+  return enabled && narrow ? <div className="pull-room" aria-hidden /> : null
+}
+
+type Pinned = { from: number; release: () => void }
+
+// Fixes what is over a page's `PullRoom` to the screen where it is, so that a
+// bounce takes the list down and not the title and tabs, and has the room
+// stand in for it in the page. `cover` goes behind it, for the circle to come
+// out from under.
+function pinHeading(room: HTMLElement, cover: HTMLElement): Pinned {
+  // Where things are with the page at its top, which a bounce is already past.
+  const bounce = Math.min(0, window.scrollY)
+  const start = room.getBoundingClientRect().top
+  const from = start + bounce
+  const heading: { el: HTMLElement; box: DOMRect }[] = []
+  // As far back as the top bar's wrapper, which has no box of its own.
+  for (let el = room.previousElementSibling; el instanceof HTMLElement; el = el.previousElementSibling) {
+    const box = el.getBoundingClientRect()
+    if (box.height > 0) heading.push({ el, box })
+  }
+  for (const { el, box } of heading) {
+    Object.assign(el.style, {
+      position: 'fixed', top: `${box.top + bounce}px`, left: `${box.left}px`, width: `${box.width}px`, margin: '0', zIndex: '27',
+    })
+  }
+  room.style.height = `${start - room.getBoundingClientRect().top}px`
+  Object.assign(cover.style, { display: 'block', height: `${from}px` })
+  return {
+    from,
+    release: () => {
+      for (const { el } of heading) {
+        for (const name of ['position', 'top', 'left', 'width', 'margin', 'z-index']) el.style.removeProperty(name)
+      }
+      room.style.removeProperty('height')
+      cover.style.removeProperty('display')
+    },
+  }
+}
+
+/**
  * The circle, and the space the header leaves in the page. An iPhone's page
  * bounces as it is pulled and takes a sticky header down with it, so in the
  * installed app the header is fixed to the screen instead (styles.css): it
- * stays put, the list alone comes down, and the circle shows in between.
+ * stays put, the list alone comes down, and the circle shows in between. A
+ * page's own title and tabs (`PullRoom`) are fixed only while it is pulled, as
+ * they otherwise scroll with it.
  */
 export function PullToRefresh() {
   const intl = useIntl()
@@ -70,7 +121,19 @@ export function PullToRefresh() {
   const bouncing = useRef(false)
   const circle = useRef<HTMLDivElement>(null)
   const pull = useRef(0)
+  const space = useRef<HTMLDivElement>(null)
+  const cover = useRef<HTMLDivElement>(null)
+  const pinned = useRef<Pinned | null>(null)
   const phase = useRefreshPhase()
+
+  const pin = () => {
+    const room = space.current?.closest('.page-frame')?.querySelector<HTMLElement>(':scope > .pull-room')
+    if (!pinned.current && room && cover.current) pinned.current = pinHeading(room, cover.current)
+  }
+  const unpin = () => {
+    pinned.current?.release()
+    pinned.current = null
+  }
 
   const go = (next: Stage) => {
     stageRef.current = next
@@ -82,6 +145,7 @@ export function PullToRefresh() {
   const draw = () => {
     const el = circle.current
     if (!el) return
+    if (pinned.current) el.style.setProperty('--pull-from', `${pinned.current.from}px`)
     // Where the page bounces (an iPhone), the circle stays still where it
     // rests while it reloads, and the list pulls away from under it. The
     // bounce is drawn at the screen's full rate and the page's own code at
@@ -149,6 +213,7 @@ export function PullToRefresh() {
           return
         }
         bouncing.current = false
+        pin()
         go('pulling')
       }
       // From the end of the slop, so the circle does not start with a jump.
@@ -181,6 +246,19 @@ export function PullToRefresh() {
       window.removeEventListener('touchcancel', leave)
     }
   }, [enabled])
+
+  // The title and tabs go back in the page once the circle has gone and the
+  // page is done bouncing, or as soon as it is scrolled, as they go with it.
+  useEffect(() => {
+    if (stage === 'pulling') return
+    const settle = () => {
+      if (window.scrollY > 0 || (stage === 'idle' && window.scrollY === 0)) unpin()
+    }
+    settle()
+    window.addEventListener('scroll', settle, { passive: true })
+    return () => window.removeEventListener('scroll', settle)
+  }, [stage])
+  useLayoutEffect(() => unpin, [])
 
   // Spins until the reload is in, and goes as the header's bar fades.
   useEffect(() => {
@@ -215,7 +293,8 @@ export function PullToRefresh() {
   const refreshing = stage === 'refreshing'
   return (
     <>
-      <div className="pull-gap md:hidden" data-open={gap || undefined} aria-hidden />
+      <div ref={space} className="pull-gap md:hidden" data-open={gap || undefined} aria-hidden />
+      <div ref={cover} className="bg-background pointer-events-none fixed inset-x-0 top-0 z-26 hidden" aria-hidden />
       {stage !== 'idle' && (
         <div
           ref={circle}

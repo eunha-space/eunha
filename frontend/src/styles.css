@@ -1517,7 +1517,7 @@ html[data-page-change='back']::view-transition-new(root) {
 }
 
 /* The installed app's pull to refresh (pull-to-refresh.tsx) moves a circle
-   down from under the header. `contain` turns off Android's own pull to
+   down from under the header, or the page's title and tabs. `contain` turns off Android's own pull to
    refresh and leaves an iPhone's pages their bounce, at both ends; `none`
    would take that away too. */
 html[data-pull-to-refresh] {
@@ -1567,13 +1567,31 @@ html[data-pull-to-refresh] {
   padding-bottom: 3.5rem;
 }
 
+/* On a page with a title or tabs of its own the circle's room is under those
+   (`PullRoom`), not under the top bar. While the page is pulled they are fixed
+   to the screen, and this is as tall as they were. */
+.pull-room {
+  flex: none;
+  box-sizing: content-box;
+  height: 0;
+  transition: padding-bottom 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.page-frame:has(> .pull-room) .pull-gap[data-open] {
+  padding-bottom: 0;
+}
+
+.page-frame:has(.pull-gap[data-open]) > .pull-room {
+  padding-bottom: 3.5rem;
+}
+
 /* The component writes how far the pull has come (`--pull`, a length, and
    `--pull-progress` and `--pull-turn`) on every move of the finger. Only
    transforms and opacity follow it, so no move lays the page out again.
    Under the finger there is no transition; let go, the circle settles in
    the gap or fades back up (`LEAVE_MS` in pull-to-refresh.tsx). */
 .pull-to-refresh {
-  top: calc(var(--mobile-header-height, 0px) - 2.5rem);
+  top: calc(var(--pull-from, var(--mobile-header-height, 0px)) - 2.5rem);
   transform: translate3d(0, var(--pull, 0px), 0);
   will-change: transform;
 }
@@ -1655,7 +1673,8 @@ html[data-pull-to-refresh] {
 @media (prefers-reduced-motion: reduce) {
   .pull-to-refresh,
   .pull-to-refresh > span,
-  .pull-gap {
+  .pull-gap,
+  .pull-room {
     transition: none !important;
   }
 }

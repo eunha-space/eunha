@@ -3,6 +3,7 @@ import { useLayoutEffect, type MouseEvent, type RefObject } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { tabsFloor } from '@/components/profile-tabs.tsx'
+import { PullRoom } from '@/components/pull-to-refresh.tsx'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
 import { useSwitchMotion } from '@/components/timeline-tabs.tsx'
 import { refreshPage, useRefreshEdge } from '@/lib/refresh.ts'
@@ -73,6 +74,7 @@ export function HeadingTabs({
         ))}
         <RefreshBar at="edge" />
       </nav>
+      <PullRoom />
     </>
   )
 }
