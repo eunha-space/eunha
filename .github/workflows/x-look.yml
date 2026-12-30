@@ -1,0 +1,36 @@
+# Only on this branch: pictures of the X buttons.
+name: X look
+on:
+  push:
+    branches: [soft-x-look]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: sudo apt-get install -y fonts-noto-cjk
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+      - working-directory: frontend
+        run: pnpm exec tsc -b
+      - working-directory: frontend
+        run: pnpm exec playwright test x-look messages right-sidebar --project=chromium --reporter=line
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: look
+          path: |
+            frontend/look
+            frontend/test-results
+          retention-days: 3
