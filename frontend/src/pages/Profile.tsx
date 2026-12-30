@@ -411,9 +411,9 @@ function PostsPane({
   replies: boolean
   boosts: boolean
   tagged?: string
-  /** These two head the posts, which wait for them: `null` until known. */
   /** Whether what is over the tabs is known, which would move the posts. */
   settled: boolean
+  /** These two head the posts, which wait for them: `null` until known. */
   featuredTags: mastodon.v1.FeaturedTag[] | null
   pinned: mastodon.v1.Status[] | null
   onPinChange: () => void
