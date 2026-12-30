@@ -2,11 +2,17 @@ import * as React from "react"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import { cn } from "cn"
 import { useMenuBack } from "@/hooks/use-menu-back"
+import { SheetClose } from "@/components/ui/sheet-grip"
 
 /** `back={false}`: Back has nothing to do with it, as with one that comes and
     goes with what is typed. */
 function Popover({ back = true, ...props }: PopoverPrimitive.Root.Props & { back?: boolean }) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} {...useMenuBack(props, back)} />
+  const { root, close } = useMenuBack(props, back)
+  return (
+    <SheetClose value={close}>
+      <PopoverPrimitive.Root data-slot="popover" {...props} {...root} />
+    </SheetClose>
+  )
 }
 
 function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {

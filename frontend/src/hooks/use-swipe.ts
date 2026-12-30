@@ -12,7 +12,7 @@ const SLOP = 10
 const RECENT = 100
 // A drawer, dialog or menu open over the page takes the gesture for itself,
 // as does a field being typed in, whose text a finger selects, or a slider.
-export const OVERLAY = '[data-slot="sheet-content"], [role="dialog"], [role="alertdialog"], [role="menu"]'
+export const OVERLAY = '[data-slot="sheet-content"], [role="dialog"], [role="alertdialog"], [role="menu"], .phone-sheet'
 const FIELD = 'input, textarea, [contenteditable]'
 const SLIDER = 'input[type="range"], [role="slider"]'
 

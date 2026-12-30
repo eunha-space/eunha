@@ -13,7 +13,8 @@ interface Root<Details> {
 /**
  * Has Back close a menu, a select or a popover on a phone, as Android's own
  * menus are closed, rather than leave the page under it (`useBackDismiss`).
- * What is given goes to its root, in place of the same props. Not on an iPhone,
+ * What is given as `root` goes to its root, in place of the same props; `close`
+ * closes it, as a pull down does (ui/sheet-grip.tsx). Not on an iPhone,
  * which has no Back but the swipe from its side, nor on a wide screen, where a
  * menu may lead out of the web client: to another account.
  */
@@ -22,12 +23,13 @@ export function useMenuBack<Details extends { isCanceled: boolean }>({ open, def
   const last = useRef<Details>(undefined)
   const isPhone = useIsMobile() && !isIos()
   const shown = open ?? own
-  useBackDismiss(on && isPhone && shown, () => {
+  const close = () => {
     // Of no event of its own; one opened by a hold has had none.
     onOpenChange?.(false, last.current!)
     setOwn(false)
-  }, 'menu')
-  return {
+  }
+  useBackDismiss(on && isPhone && shown, close, 'menu')
+  const root = {
     open: shown,
     onOpenChange: (next: boolean, details: Details) => {
       last.current = details
@@ -35,4 +37,5 @@ export function useMenuBack<Details extends { isCanceled: boolean }>({ open, def
       if (!details.isCanceled) setOwn(next)
     },
   }
+  return { root, close }
 }

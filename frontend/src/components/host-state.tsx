@@ -8,6 +8,7 @@ import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { useUnreadConversations } from '@/hooks/use-unread-conversations.ts'
 import { useUnreadNotifications } from '@/hooks/use-unread-notifications.ts'
 import { hostLeavesBackSwipe, tellHost } from '@/lib/host.ts'
+import { useSheetUp } from '@/lib/sheets.ts'
 import { useComposes } from '@/lib/shown-profile.ts'
 
 /** Tells an app that draws the navigation, whenever it changes, what it needs
@@ -21,7 +22,9 @@ function Teller() {
   const path = useLocation().pathname
   const composes = useComposes(path)
   const hasScreen = useOverlayOpen('screen')
-  const overlay = useOverlayOpen('form') || hasScreen
+  const hasForm = useOverlayOpen('form')
+  // A sheet comes up from the foot, where the app's bar is.
+  const overlay = useSheetUp() || hasForm || hasScreen
   const hasDrawer = useOverlayOpen('drawer')
   const hasWindow = useOverlayOpen('window')
   const menu = useOverlayOpen('menu')
