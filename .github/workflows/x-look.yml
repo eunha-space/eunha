@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        src: [branch, main]
+        src: [a, b]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -25,7 +25,5 @@ jobs:
           cache-dependency-path: frontend/pnpm-lock.yaml
       - working-directory: frontend
         run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
-      - if: matrix.src == 'main'
-        run: git fetch -q origin main && git checkout FETCH_HEAD -- frontend/src
       - working-directory: frontend
-        run: pnpm exec playwright test settings -g "deleting an account takes" --project=chromium --reporter=line --repeat-each=40 --workers=4
+        run: pnpm exec playwright test --project=chromium --shard=2/4 --reporter=line
