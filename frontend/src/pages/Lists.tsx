@@ -15,6 +15,7 @@ import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { LoadMoreButton } from '@/components/load-more-button.tsx'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
@@ -29,6 +30,7 @@ const replies = { get list() { return t({ id: 'eunha.lists.list_members', defaul
 function ListIndex({ token }: { token: string }) {
   const navigate = useNavigate()
   const [title, setTitle] = useState('')
+  const [creating, setCreating] = useState(false)
   const [busy, setBusy] = useState(false)
   const feed = useInfinitePaginator(() => restClient(token).v1.lists.list(), [token], 'lists')
 
@@ -47,13 +49,22 @@ function ListIndex({ token }: { token: string }) {
 
   return (
     <>
-      <PageHeader title={t({ id: 'column.lists', defaultMessage: 'Lists' })} phoneBack="/settings" />
+      <PageHeader title={t({ id: 'column.lists', defaultMessage: 'Lists' })} phoneBack="/settings">
+        <Button variant="outline" size="sm" onClick={() => setCreating(true)}>{t({ id: 'eunha.lists.new_list', defaultMessage: 'New list' })}</Button>
+      </PageHeader>
+      <Dialog open={creating} onOpenChange={setCreating}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t({ id: 'eunha.lists.new_list', defaultMessage: 'New list' })}</DialogTitle>
+          </DialogHeader>
+          <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void create() }}>
+            <Input value={title} aria-label={t({ id: 'eunha.lists.list_name', defaultMessage: 'List name' })} placeholder={t({ id: 'eunha.lists.list_name', defaultMessage: 'List name' })} maxLength={100}
+              onChange={(event) => setTitle(event.target.value)} />
+            <Button type="submit" disabled={busy || !title.trim()}>{t({ id: 'lists.create_list', defaultMessage: 'Create list' })}</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
       <PageBody className="space-y-3">
-        <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void create() }}>
-          <Input value={title} aria-label={t({ id: 'eunha.lists.list_name', defaultMessage: 'List name' })} placeholder={t({ id: 'eunha.lists.list_name', defaultMessage: 'List name' })} maxLength={100}
-            onChange={(event) => setTitle(event.target.value)} />
-          <Button type="submit" disabled={busy || !title.trim()}>{t({ id: 'lists.create_list', defaultMessage: 'Create list' })}</Button>
-        </form>
         {feed.error && <p role="alert">{feed.error}</p>}
         {!feed.items && !feed.error && <RowsSkeleton count={3} />}
         {feed.items?.length === 0 && <EmptyNote>{t({ id: 'eunha.lists.you_haven_t_created_any_lists', defaultMessage: 'You haven’t created any lists.' })}</EmptyNote>}

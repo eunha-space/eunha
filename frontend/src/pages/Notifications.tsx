@@ -12,7 +12,7 @@ import {
   Repeat2,
   Reply,
   UserPlus,
-  Settings2,
+  Inbox,
   UserX,
 } from 'lucide-react'
 
@@ -747,13 +747,12 @@ export function NotificationsFeed() {
   return <Feed read={useReadPosition(getToken())} />
 }
 
-// In the column's title bar, at its end: where filtered notifications wait,
-// and the policy that decides which are filtered.
+// In the column's title bar, at its end: where filtered notifications wait.
 export function NotificationRequestsButton() {
   const waiting = usePendingRequestCount(getToken())
   const label = waiting
-    ? t({ id: 'eunha.notifications.requests_and_policy_waiting', defaultMessage: 'Notification requests and policy, {count, plural, one {# request} other {# requests}} waiting' }, { count: waiting })
-    : t({ id: 'eunha.notifications.notification_requests_and_policy', defaultMessage: 'Notification requests and policy' })
+    ? t({ id: 'eunha.notifications.requests_waiting', defaultMessage: 'Notification requests, {count, plural, one {# request} other {# requests}} waiting' }, { count: waiting })
+    : t({ id: 'eunha.notification_requests.notification_requests', defaultMessage: 'Notification requests' })
   return (
     <Button
       variant="outline"
@@ -765,7 +764,7 @@ export function NotificationRequestsButton() {
       title={label}
       render={<Link to="/notifications/requests" />}
     >
-      <Settings2 />
+      <Inbox />
       {waiting > 0 && (
         <span aria-hidden className="bg-primary text-primary-foreground absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-semibold tabular-nums">
           {waiting > 99 ? '99+' : waiting}

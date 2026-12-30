@@ -3,8 +3,8 @@ import type { createBrowserRouter } from 'react-router-dom'
 import { isLanguageRemount } from '@/lib/language-remount.ts'
 
 /** What an overlay covers: the whole screen, or, as the phone's drawer, only the
-    side of it. A question lies in the middle of what is there. */
-type OverlayKind = 'screen' | 'drawer' | 'question'
+    side of it. A window, or a question, lies in the middle of what is there. */
+type OverlayKind = 'screen' | 'drawer' | 'window'
 
 // `idx` is React Router's number for an entry. An overlay's has the next one,
 // as it is one more to go back over: a link's page that takes its place is
@@ -46,12 +46,16 @@ const closed = new Set<string>()
 // Whether all are being closed, for `closeOverlays`.
 let closingAll = false
 let steppingBack = false
+// The pages the router is on its way to.
+let going = 0
 const waiting: (() => void)[] = []
 // After the router has heard of the step, as well.
 const whenSteppedBack = (then: () => void) => void waiting.push(then)
 
 function takeOff() {
-  if (steppingBack) return
+  // A page on its way takes the place of what is on top, which it would not do
+  // from a step back.
+  if (steppingBack || going > 0) return
   const here = overlaysHere()
   let steps = 0
   while (steps < here.length && closed.has(here[here.length - 1 - steps]!)) steps++
@@ -149,8 +153,8 @@ export function afterOverlay(then: () => void): void {
 }
 
 /**
- * Has the router go to a page as if no question were open or closing: one still
- * open as its answer leads elsewhere gives its entry to the page, rather than
+ * Has the router go to a page as if no window or question were open or closing:
+ * one still open as it leads elsewhere gives its entry to the page, rather than
  * stay in the history under it with nothing to show; and while the entries of
  * what was closed are being taken off, the page waits, or it would be the one
  * gone back from.
@@ -164,8 +168,12 @@ export function navigateOverOverlays(router: ReturnType<typeof createBrowserRout
       })
     }
     if (typeof to === 'number') return go(to)
-    const asked = opened.get(overlaysHere().at(-1) ?? '') === 'question'
-    return go(to, asked ? { ...options, replace: true } : options)
+    const over = opened.get(overlaysHere().at(-1) ?? '') === 'window'
+    going++
+    return go(to, over ? { ...options, replace: true } : options).finally(() => {
+      going--
+      takeOff()
+    })
   }
   router.navigate = navigate as typeof router.navigate
 }

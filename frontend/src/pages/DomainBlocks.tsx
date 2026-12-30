@@ -92,7 +92,7 @@ export default function DomainBlocks() {
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={t({ id: 'column.domain_blocks', defaultMessage: 'Blocked domains' })}>
+      <PageHeader title={t({ id: 'column.domain_blocks', defaultMessage: 'Blocked domains' })} phoneBack="/settings/privacy">
         <Button variant="outline" size="sm" render={<Link to="/blocked" />}>{t({ id: 'column.blocked_accounts', defaultMessage: 'Blocked accounts' })}</Button>
       </PageHeader>
       <PageBody className="space-y-3">

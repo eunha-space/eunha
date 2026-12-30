@@ -1,3 +1,4 @@
+import { NotificationPolicy } from '@/components/notification-policy.tsx'
 import { afterOverlay } from '@/hooks/use-back-dismiss.ts'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -331,6 +332,7 @@ export default function Settings({ page }: { page: SettingsPage }) {
           case 'notifications':
             return (
               <>
+                <NotificationPolicy token={token} />
                 <MailPreferences token={token} />
                 <BrowserPushSettings token={token} />
               </>

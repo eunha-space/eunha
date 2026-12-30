@@ -8,12 +8,13 @@ import { EmptyNote, SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { useKeptState } from '@/lib/kept-state.ts'
-import { errorMessage } from '@/lib/utils.ts'
+import { cn, errorMessage } from '@/lib/utils.ts'
 import { camelize } from '@/lib/camelize.ts'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
@@ -74,8 +75,9 @@ function CollectionEditor({ token, collection, onSaved }: {
   }
 
   return (
-    <form className="space-y-2 rounded-md border p-3" onSubmit={(event) => { event.preventDefault(); void save() }}>
-      <h2 className="font-semibold">{collection ? t({ id: 'eunha.collections.edit_collection', defaultMessage: 'Edit collection' }) : t({ id: 'collections.new_collection', defaultMessage: 'New collection' })}</h2>
+    // A new one's is in a window, which has its title.
+    <form className={cn('space-y-2', collection && 'rounded-md border p-3')} onSubmit={(event) => { event.preventDefault(); void save() }}>
+      {collection && <h2 className="font-semibold">{t({ id: 'eunha.collections.edit_collection', defaultMessage: 'Edit collection' })}</h2>}
       <Input aria-label={t({ id: 'eunha.collections.collection_name', defaultMessage: 'Collection name' })} placeholder={t({ id: 'eunha.collections.collection_name', defaultMessage: 'Collection name' })} value={name}
         onChange={(event) => setName(event.target.value)} />
       <Textarea aria-label={t({ id: 'eunha.collections.collection_description', defaultMessage: 'Collection description' })} placeholder={t({ id: 'collections.collection_description', defaultMessage: 'Description' })} value={description}
@@ -90,6 +92,7 @@ function CollectionEditor({ token, collection, onSaved }: {
 function CollectionIndex({ token, accountId }: { token: string; accountId: string }) {
   const navigate = useNavigate()
   const [items, setItems] = useState<AccountCollection[]>()
+  const [creating, setCreating] = useState(false)
   const [error, setError] = useState(false)
   useEffect(() => {
     let active = true
@@ -100,9 +103,18 @@ function CollectionIndex({ token, accountId }: { token: string; accountId: strin
   }, [accountId, token])
   return (
     <>
-      <PageHeader title={t({ id: 'navigation_bar.collections', defaultMessage: 'Collections' })} />
+      <PageHeader title={t({ id: 'navigation_bar.collections', defaultMessage: 'Collections' })} phoneBack="/">
+        <Button variant="outline" size="sm" onClick={() => setCreating(true)}>{t({ id: 'collections.new_collection', defaultMessage: 'New collection' })}</Button>
+      </PageHeader>
+      <Dialog open={creating} onOpenChange={setCreating}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t({ id: 'collections.new_collection', defaultMessage: 'New collection' })}</DialogTitle>
+          </DialogHeader>
+          <CollectionEditor token={token} onSaved={(id) => navigate(`/collections/${id}`)} />
+        </DialogContent>
+      </Dialog>
       <PageBody className="space-y-3">
-        <CollectionEditor token={token} onSaved={(id) => navigate(`/collections/${id}`)} />
         {error && <p role="alert">{t({ id: 'eunha.collections.could_not_load_collections', defaultMessage: 'Could not load collections.' })}</p>}
         {!items && !error && <RowsSkeleton count={3} />}
         {items?.length === 0 && <EmptyNote>{t({ id: 'eunha.collections.none', defaultMessage: 'You haven’t made any collections.' })}</EmptyNote>}

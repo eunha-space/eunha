@@ -131,6 +131,7 @@ test('creating a list opens its timeline and allows editing list preferences', a
   await page.route('**/api/v1/lists/7/accounts?*', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/v1/timelines/list/7?*', (route) => route.fulfill({ json: [] }))
   await page.goto('/lists')
+  await page.getByRole('button', { name: 'New list' }).click()
   await page.getByRole('textbox', { name: 'List name' }).fill('Friends')
   await page.getByRole('button', { name: 'Create list' }).click()
   await expect(page).toHaveURL(/\/lists\/7$/)

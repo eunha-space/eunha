@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 import { LinesSkeleton } from '@/components/skeletons.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -6,13 +6,46 @@ import { Spinner } from '@/components/ui/spinner.tsx'
 import { t } from '@/i18n.tsx'
 import { cn } from '@/lib/utils.ts'
 
+/** What `element` is scrolled in: a column of the advanced layout, or the page. */
+function scrollerOf(element: Element): Element {
+  for (let at = element.parentElement; at && at !== document.body; at = at.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at
+  }
+  return document.documentElement
+}
+
+/**
+ * The word that a list has run out, where there is anything to scroll: all of a
+ * short one is seen at once. It keeps its room there too, so that whether it is
+ * drawn changes nothing of how tall the page is.
+ */
+function EndNote() {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [scrolls, setScrolls] = useState(false)
+  useLayoutEffect(() => {
+    const scroller = scrollerOf(ref.current!)
+    const look = () => setScrolls(scroller.scrollHeight > scroller.clientHeight + 1)
+    look()
+    const observer = new ResizeObserver(look)
+    observer.observe(scroller)
+    observer.observe(document.body)
+    for (const child of scroller.children) observer.observe(child)
+    window.addEventListener('resize', look)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', look)
+    }
+  }, [])
+  return (
+    <span ref={ref} className={cn(!scrolls && 'invisible')}>
+      {t({ id: 'eunha.infinite_scroll.end', defaultMessage: 'End' })}
+    </span>
+  )
+}
+
 /** Says a list has run out, for one with no `InfiniteScroll` to say it. */
 export function ListEnd() {
-  return (
-    <p className="text-muted-foreground py-4 text-center text-sm">
-      {t({ id: 'eunha.infinite_scroll.end', defaultMessage: 'End' })}
-    </p>
-  )
+  return <p className="text-muted-foreground py-4 text-center text-sm"><EndNote /></p>
 }
 
 /** Says that more of a list is on its way from another server, in the place
@@ -81,7 +114,7 @@ export function InfiniteScroll({
     // this up as a short list takes its placeholder's place, and the page
     // would go back to its top.
     <div ref={ref} className={cn('text-muted-foreground text-center text-sm [overflow-anchor:none]', continued ? 'mt-0!' : 'py-4')}>
-      {continued ? null : loading ? <LinesSkeleton count={2} className="px-3 sm:px-4" /> : done && hasItems ? t({ id: 'eunha.infinite_scroll.end', defaultMessage: 'End' }) : ''}
+      {continued ? null : loading ? <LinesSkeleton count={2} className="px-3 sm:px-4" /> : done && hasItems ? <EndNote /> : ''}
       {failed && (
         <div role="alert" className="flex items-center justify-center gap-3">
           <span>{t({ id: 'eunha.infinite_scroll.failed', defaultMessage: 'Could not load more.' })}</span>

@@ -2,12 +2,18 @@ import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
+import { useBackDismiss } from "@/hooks/use-back-dismiss"
 import { Button } from "@/components/ui/button"
 import { XButton } from "@/components/ui/x-button"
 import { t } from "@/i18n.tsx"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+/** `back`: what Back does in place of closing it, giving false where it stays
+    open, as to ask first; `false` where Back is seen to elsewhere, or is not to
+    close it. */
+function Dialog({ back, ...props }: DialogPrimitive.Root.Props & { back?: false | (() => void | false) }) {
+  const actions = React.useRef<DialogPrimitive.Root.Actions>(null)
+  useBackDismiss(back !== false && !!props.open, back || (() => actions.current?.close()), "window")
+  return <DialogPrimitive.Root data-slot="dialog" actionsRef={actions} {...props} />
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {

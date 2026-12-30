@@ -257,9 +257,12 @@ export function ProfileEditModal({
   // The close button, the page behind and Escape alike: straight away when
   // there is nothing to lose, else once the member says to.
   const requestClose = () => {
-    if (busy) return
-    if (changed) setDiscarding(true)
-    else onCancel()
+    if (busy) return false
+    if (changed) {
+      setDiscarding(true)
+      return false
+    }
+    onCancel()
   }
 
   const save = async () => {
@@ -340,6 +343,7 @@ export function ProfileEditModal({
       onOpenChange={(open) => {
         if (!open) requestClose()
       }}
+      back={requestClose}
     >
       <DialogContent
         showCloseButton={false}

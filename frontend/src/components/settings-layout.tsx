@@ -7,7 +7,7 @@ import {
 import { getToken } from '../auth.ts'
 import { SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageBody, PageHeader } from '@/components/page-header.tsx'
+import { PageBody, PageHeader, usePhonePage } from '@/components/page-header.tsx'
 import {
   Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle,
 } from '@/components/ui/item.tsx'
@@ -48,7 +48,7 @@ export const SETTINGS_PAGES: PageLink[] = [
     to: '/settings/preferences/notifications',
     icon: Bell,
     label: () => t({ id: 'column.notifications', defaultMessage: 'Notifications' }),
-    summary: () => t({ id: 'eunha.settings_layout.notifications_summary', defaultMessage: 'Email and browser' }),
+    summary: () => t({ id: 'eunha.settings_layout.notifications_and_policy_summary', defaultMessage: 'Email, browser and who to hold back' }),
   },
   {
     to: '/settings/statuses_cleanup',
@@ -126,7 +126,7 @@ export function SettingsIndex() {
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={t({ id: 'tabs_bar.settings', defaultMessage: 'Settings' })} />
+      <PageHeader title={t({ id: 'tabs_bar.settings', defaultMessage: 'Settings' })} phoneBack="/" />
       <PageBody>
         {!token ? (
           <SignIn />
@@ -145,22 +145,26 @@ export function SettingsIndex() {
 }
 
 /**
- * The frame every settings page sits in: the way back to the list, the
- * page's name, then the page — or, signed out, a way to sign in. A page under
+ * The frame every settings page sits in: the way back to the list, which on a
+ * phone is the header's arrow, the page's name, then the page — or, signed out, a way to sign in. A page under
  * one of them gives its own `title`, and goes back to that one.
  */
 export function SettingsLayout({ to, title, children }: { to: string; title?: string; children: (token: string) => ReactNode }) {
   const token = getToken()
   const page = SETTINGS_PAGES.find((p) => p.to === to)
+  const isPhone = usePhonePage()
+  const above = title === undefined ? '/settings' : to
 
   return (
     <div className="page-frame">
       <TopBar />
-      <Link to={title === undefined ? '/settings' : to} className="text-muted-foreground hover:text-foreground mb-1 inline-flex items-center gap-1 text-sm no-underline">
-        <ChevronLeft className="size-4" aria-hidden />
-        {title === undefined ? t({ id: 'tabs_bar.settings', defaultMessage: 'Settings' }) : page?.label()}
-      </Link>
-      <PageHeader title={title ?? page?.label() ?? ''} />
+      {!isPhone && (
+        <Link to={above} className="text-muted-foreground hover:text-foreground mb-1 inline-flex items-center gap-1 text-sm no-underline">
+          <ChevronLeft className="size-4" aria-hidden />
+          {title === undefined ? t({ id: 'tabs_bar.settings', defaultMessage: 'Settings' }) : page?.label()}
+        </Link>
+      )}
+      <PageHeader title={title ?? page?.label() ?? ''} phoneBack={above} />
       <PageBody className="space-y-4">
         {!token ? <SignIn /> : children(token)}
       </PageBody>

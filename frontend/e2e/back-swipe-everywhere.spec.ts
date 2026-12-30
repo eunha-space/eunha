@@ -202,15 +202,16 @@ for (const phone of ['an iPhone', 'another phone']) {
 
 test('a finger on a field goes back, but not over what is typed in it', async ({ page }) => {
   await openHome(page)
-  await go(page, '/lists')
-  await expect.poll(() => at(page)).toBe('/lists')
+  await go(page, '/filters')
+  await expect.poll(() => at(page)).toBe('/filters')
   await isStill(page)
+  await page.getByRole('button', { name: 'New filter' }).click()
   const field = page.locator('.page-frame input').first()
   await field.fill('some words')
   const { y, height } = (await field.boundingBox())!
   await swipe(page, y + height / 2)
   await page.waitForTimeout(400)
-  expect(await at(page)).toBe('/lists')
+  expect(await at(page)).toBe('/filters')
   await field.blur()
   await swipe(page, y + height / 2)
   await expect.poll(() => at(page)).toBe('/')

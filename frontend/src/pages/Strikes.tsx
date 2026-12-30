@@ -30,7 +30,7 @@ export default function Strikes() {
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={t({ id: 'mastodon.relationships.status', defaultMessage: 'Account status' })} />
+      <PageHeader title={t({ id: 'mastodon.relationships.status', defaultMessage: 'Account status' })} phoneBack="/settings" />
       <PageBody>
         <p className="text-muted-foreground mb-4 text-sm">
           {t(

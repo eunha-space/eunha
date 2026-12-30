@@ -52,7 +52,7 @@ export function PageHeader({
   phoneBack?: string
   keepsBar?: boolean
 }) {
-  const narrow = useIsMobile() || hostDrawsSidebar()
+  const narrow = usePhonePage()
   const back = always ?? (narrow ? phoneBack : undefined)
   useRefreshEdge(rule)
   return (
@@ -77,6 +77,13 @@ export function PageHeader({
       {rule && <PullRoom />}
     </>
   )
+}
+
+/** Whether a page is drawn as on a phone, with no sidebar of its own beside it,
+    so that one with `phoneBack` has a way back. */
+export function usePhonePage() {
+  const isMobile = useIsMobile()
+  return isMobile || hostDrawsSidebar()
 }
 
 /**

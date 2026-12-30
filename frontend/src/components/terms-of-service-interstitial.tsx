@@ -38,7 +38,7 @@ export function TermsOfServiceInterstitial() {
 
   const domain = window.location.host
   return (
-    <Dialog open>
+    <Dialog open back={false}>
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>

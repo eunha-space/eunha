@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   // Back answers no, as Escape does, rather than leave the page under it.
   const actions = React.useRef<AlertDialogPrimitive.Root.Actions>(null)
-  useBackDismiss(!!props.open, () => actions.current?.close(), "question")
+  useBackDismiss(!!props.open, () => actions.current?.close(), "window")
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" actionsRef={actions} {...props} />
 }
 

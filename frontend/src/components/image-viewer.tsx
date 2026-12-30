@@ -245,7 +245,7 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
 
   return (
     // Fills the window, so the only presses outside it are on a notice over it.
-    <Dialog open={selected !== null} disablePointerDismissal onOpenChange={open => {
+    <Dialog open={selected !== null} back={false} disablePointerDismissal onOpenChange={open => {
       if (!open) dismiss()
     }}>
       <DialogContent showCloseButton={false} initialFocus={close} finalFocus={returnFocus}

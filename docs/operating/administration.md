@@ -245,8 +245,9 @@ a post's page or in a private conversation, which have composers of their own.
 A member's page with a way back, such as a post, a profile, a chat, a list or a
 hashtag, has no top bar on a phone: its own header, with the back arrow and the
 title, is in its place. The member's own profile, being a tab, keeps the bar.
-Lists, Hashtags, Filters, Follow requests, Scheduled posts and a hashtag's page
-have the arrow on a phone alone.
+Lists, Hashtags, Collections, Filters, Follow requests, Scheduled posts, a
+hashtag's page, Settings with its pages, the blocked accounts and domains,
+invites and Account status have the arrow on a phone alone.
 Home, Explore, Notifications, Messages and Profile stay in the tab bar at the
 foot of the screen. The drawer opens with the member: their avatar, name and
 `@username`, as one button that opens the accounts under them, each as
@@ -301,8 +302,17 @@ as the round button starts one. The button at the top of **Notifications**
 opens the requests and the policy, and has on it how many requests wait.
 
 Back closes what is open over the page before it leaves the page: the drawer,
-the composer, a picture, and a question such as whether to delete a chat, which
-it answers no.
+the composer, a picture, a window such as a report, and a question such as
+whether to delete a chat, which it answers no. It asks before throwing away what
+was written in the composer or changed in a profile.
+
+Lists and Collections start with the ones there are; **New list** and **New
+collection** in the header open a window to make another. A list says **End**
+where it has run out, unless all of it is on the screen at once.
+
+The icon on Notifications opens the notification requests. The policy that says
+whose notifications wait there is in **Settings → Notifications**, which an icon
+on the requests' page opens too.
 
 **Saved** has two tabs, **Bookmarks** (`/bookmarks`), which it opens on, and
 **Likes** (`/favourites`), the posts the member has bookmarked and those they

@@ -327,7 +327,7 @@ function InvitesPage() {
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={t({ id: 'eunha.invites.your_invites', defaultMessage: 'Your invites' })}>
+      <PageHeader title={t({ id: 'eunha.invites.your_invites', defaultMessage: 'Your invites' })} phoneBack="/">
         <Button variant="outline" size="sm" render={<Link to="/invite-tree" />}>
           {t({ id: 'eunha.invites.invite_tree', defaultMessage: 'Invite tree' })}
         </Button>

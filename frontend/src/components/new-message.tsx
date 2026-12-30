@@ -78,7 +78,7 @@ export function NewMessageProvider({ children }: { children: ReactNode }) {
     <NewMessageContext.Provider value={openNewMessage}>
       <NewMessageOpenContext.Provider value={open}>{children}</NewMessageOpenContext.Provider>
       {token && (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={setOpen} back={false}>
           {/* On a phone it fills the screen, coming up from the foot, as the
               New post window does there; from `md` it is a card. */}
           <DialogContent

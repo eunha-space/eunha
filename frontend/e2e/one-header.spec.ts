@@ -8,7 +8,9 @@ test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true
 const topBar = (page: Page) => page.locator('.mobile-header')
 const back = (page: Page) => page.getByRole('button', { name: 'Back' })
 
-for (const path of ['/@bob', '/@bob/500', '/@bob/followers', '/tags/trains', '/lists', '/lists/1', '/filters', '/follow-requests', '/followed_tags', '/scheduled', '/collections/1']) {
+for (const path of ['/@bob', '/@bob/500', '/@bob/followers', '/tags/trains', '/lists', '/lists/1', '/filters', '/follow-requests', '/followed_tags', '/scheduled', '/collections/1',
+  '/collections', '/notifications/requests', '/settings', '/settings/account', '/settings/preferences/appearance', '/settings/applications/new',
+  '/blocked', '/domain_blocks', '/disputes/strikes']) {
   test(`${path} has its own header alone, with the way back`, async ({ page }) => {
     await openPage(page, path, { locale: 'en', app: false })
     await expect(back(page)).toBeInViewport({ ratio: 1 })

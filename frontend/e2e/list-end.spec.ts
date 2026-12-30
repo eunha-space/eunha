@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// A list that has run out says so, one too short to scroll included: it goes
-// on by itself until it fills the window or ends.
+// A list that has run out says so, but for one too short to scroll, all of
+// which is seen: that goes on by itself until it fills the window or ends.
 
 const bob = { id: '3', username: 'bob', acct: 'bob', display_name: 'Bob', avatar: '', avatar_static: '', url: 'https://example.invalid/@bob', emojis: [], fields: [] }
 
@@ -18,7 +18,7 @@ async function signedIn(page: Page) {
 
 const end = (page: Page) => page.getByText('End', { exact: true })
 
-test('a short list of messages goes on to its end', async ({ page }) => {
+test('a short list of messages goes on to its end, and says so only where there is anything to scroll', async ({ page }) => {
   await signedIn(page)
   const asked: string[] = []
   await page.route(/\/api\/eunha\/v1\/chats(\?|$)/, (r) => {
@@ -35,8 +35,12 @@ test('a short list of messages goes on to its end', async ({ page }) => {
   })
   await page.goto('/messages')
   await expect(page.getByText('Bob 1')).toBeVisible()
+  await expect.poll(() => asked.filter((max) => max === '1')).toHaveLength(1)
+  await expect(end(page)).toBeHidden()
+  await page.setViewportSize({ width: 1280, height: 120 })
   await expect(end(page)).toBeVisible()
-  expect(asked.filter((max) => max === '1')).toHaveLength(1)
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await expect(end(page)).toBeHidden()
 })
 
 test('a page that fails is not asked for in a loop', async ({ page }) => {
@@ -84,7 +88,6 @@ test('a page that failed can be asked for again, where the list stopped', async 
   await page.getByRole('button', { name: 'Retry' }).click()
   await expect(page.getByText('Bob 1')).toBeVisible()
   await expect(page.getByText('Bob 2')).toHaveCount(1)
-  await expect(end(page)).toBeVisible()
   await expect(page.getByText('Could not load more.')).toHaveCount(0)
 })
 
