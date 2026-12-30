@@ -9,6 +9,10 @@ jobs:
   measure:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -22,8 +26,9 @@ jobs:
       - working-directory: frontend
         run: pnpm install --frozen-lockfile
       - working-directory: frontend
-        run: pnpm exec tsc -b || true
+        run: pnpm exec tsc -b; node scripts/check-locales.mjs || true
+        continue-on-error: true
       - working-directory: frontend
         run: pnpm exec playwright install --with-deps chromium
       - working-directory: frontend
-        run: pnpm exec playwright test loading-measure --project=chromium --workers=5 --timeout=120000 --reporter=line
+        run: pnpm exec playwright test loading-measure --project=chromium --workers=5 --timeout=120000 --reporter=line --shard=${{ matrix.shard }}/4
