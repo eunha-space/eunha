@@ -38,8 +38,11 @@ const past = (page: Page) =>
 
 /** Which ways what is under a finger going aslant from (x, y) goes. */
 async function dragAslant(page: Page, dx: number, dy: number) {
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     ;(document.activeElement as HTMLElement | null)?.blur()
+    // A chat goes to its newest message whenever the page grows, as it just has,
+    // until a finger is on it.
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
     window.scrollTo(0, 250)
   })
   const cdp = await page.context().newCDPSession(page)
@@ -52,8 +55,8 @@ async function dragAslant(page: Page, dx: number, dy: number) {
       const moving = [...document.querySelectorAll('.page-frame, .timeline-pager, [data-slot=sidebar][data-mobile=true]')]
       return { across: Math.max(...moving.map((el) => Math.abs(el.getBoundingClientRect().left))), down: scrollY }
     })
-  const from = await where()
   await touch('touchStart', 0)
+  const from = await where()
   for (let i = 1; i <= 16; i++) await touch('touchMove', i / 16)
   await page.waitForTimeout(100)
   const to = await where()
