@@ -14,9 +14,13 @@ import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { useKeptState } from '@/lib/kept-state.ts'
 import { errorMessage } from '@/lib/utils.ts'
-import { AccountListSkeleton, RowsSkeleton } from '@/components/skeletons.tsx'
+import { camelize } from '@/lib/camelize.ts'
+import { AccountRow } from '@/components/account-row.tsx'
+import { FollowButton } from '@/components/follow-button.tsx'
+import { useListRelationships } from '../hooks/use-list-relationships.ts'
+import type { mastodon } from '../masto.ts'
+import { AccountListSkeleton, FollowButtonSkeleton, RowsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
-import { handle } from '@/lib/handle.ts'
 
 type Collection = AccountCollection & {
   account_id: string
@@ -24,8 +28,7 @@ type Collection = AccountCollection & {
   local: boolean
   items: { id: string; state: string; account_id?: string }[]
 }
-type AccountLabel = { id: string; acct: string; display_name: string }
-type Detail = { collection: Collection; accounts: AccountLabel[] }
+type Detail = { collection: Collection; accounts: mastodon.v1.Account[] }
 
 async function request<T>(path: string, token: string | null, method = 'GET', body?: object): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
@@ -121,13 +124,14 @@ function CollectionDetail({ id, token, accountId }: { id: string; token: string 
   const [acct, setAcct] = useState('')
   const [busy, setBusy] = useState(false)
   const confirm = useConfirm()
+  const { relationshipOf, setRelationship, isAsked } = useListRelationships(detail?.accounts ?? null, token)
   const [showSensitive, setShowSensitive] = useKeptState(`collection:${id}`, false)
 
   useEffect(() => {
     let active = true
     setError(false)
-    request<Detail>(`/collections/${id}`, token).then((value) => {
-      if (active) setDetail(value)
+    request<{ collection: Collection; accounts: object[] }>(`/collections/${id}`, token).then(({ collection, accounts }) => {
+      if (active) setDetail({ collection, accounts: camelize(accounts) as mastodon.v1.Account[] })
     }).catch(() => { if (active) setError(true) })
     return () => { active = false }
   }, [id, token, revision])
@@ -167,15 +171,27 @@ function CollectionDetail({ id, token, accountId }: { id: string; token: string 
             {collection.description && <p className="whitespace-pre-wrap">{collection.description}</p>}
             {collection.items.map((item) => {
               const account = accounts.find(({ id: candidate }) => candidate === item.account_id)
-              return (
-                <div key={item.id} className="flex items-center justify-between gap-2 rounded-md border p-3">
-                  <div className="min-w-0 wrap-anywhere">
-                    {account ? <Link to={`/@${account.acct}`}>{account.display_name || handle(account.acct)}</Link>
-                      : <span>{t({ id: 'eunha.collections.unavailable_account', defaultMessage: 'Unavailable account' })}</span>}
-                    {item.state !== 'accepted' && <p className="text-muted-foreground text-xs">{item.state}</p>}
+              const state = item.state !== 'accepted' && <p className="text-muted-foreground text-xs">{item.state}</p>
+              const relationship = account && relationshipOf(account.id)
+              const action = owner ? (
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() =>
+                  request(`/collections/${id}/items/${item.id}`, token, 'DELETE'))}>{t({ id: 'tag.remove', defaultMessage: 'Remove' })}</Button>
+              ) : account && isAsked(account.id) ? <FollowButtonSkeleton />
+                : account && token && relationship
+                  ? <FollowButton account={account} relationship={relationship} token={token} onChange={setRelationship} />
+                  : undefined
+              return account ? (
+                <div key={item.id}>
+                  <AccountRow account={account} action={action} />
+                  {state && <div className="pl-15">{state}</div>}
+                </div>
+              ) : (
+                <div key={item.id} className="flex items-center justify-between gap-2 p-2">
+                  <div className="text-muted-foreground min-w-0">
+                    {t({ id: 'eunha.collections.unavailable_account', defaultMessage: 'Unavailable account' })}
+                    {state}
                   </div>
-                  {owner && <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() =>
-                    request(`/collections/${id}/items/${item.id}`, token, 'DELETE'))}>{t({ id: 'tag.remove', defaultMessage: 'Remove' })}</Button>}
+                  {action}
                 </div>
               )
             })}
