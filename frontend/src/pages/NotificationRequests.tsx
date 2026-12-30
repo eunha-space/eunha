@@ -67,11 +67,12 @@ function NotificationPolicy({ token }: { token: string }) {
         <h2 className="font-semibold">{t({ id: 'eunha.notification_requests.notification_policy', defaultMessage: 'Notification policy' })}</h2>
         {missing && <p role="alert">{t({ id: 'eunha.notification_requests.could_not_load_your_notification_policy', defaultMessage: 'Could not load your notification policy.' })}</p>}
         {!missing && (Object.keys(rules) as Rule[]).map((rule) => (
-          <div key={rule} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <div key={rule} className="flex items-center justify-between gap-2 text-sm">
             <span>{rules[rule]}</span>
             <Select items={choices} value={policy[rule]} disabled={saving}
               onValueChange={(value) => { if (value) void change(rule, value) }}>
-              <SelectTrigger aria-label={rules[rule]}><SelectValue /></SelectTrigger>
+              {/* As wide for one choice as for another. */}
+              <SelectTrigger className="w-40 max-w-1/2 shrink-0" aria-label={rules[rule]}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectGroup>
                   {Object.entries(choices).map(([value, label]) => (
@@ -142,7 +143,7 @@ function RequestList({ token, children }: { token: string; children: ReactNode }
             done={feed.done} hasItems={feed.items.length > 0} />
         )}
       </section>
-      {(feed.items || feed.error) && children}
+      {(feed.done || feed.error) && children}
     </>
   )
 }

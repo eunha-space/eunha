@@ -1508,7 +1508,7 @@ function ProfilePage() {
               />
             </Link>
           </div>
-          {token && signedInOther && (
+          {token && selfId && !isSelf && (
             <FamiliarFollowers key={account.id} accountId={account.id} token={token} />
           )}
           {/* Mastodon shows it to visitors only: `!me && account.email_subscriptions`. */}

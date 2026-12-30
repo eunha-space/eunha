@@ -47,9 +47,10 @@ const NOTIFICATION_EMAILS: [string, MessageDescriptor][] = [
  */
 export function MailPreferences({ token }: { token: string }) {
   const name = useInstanceName()
-  const { value: prefs, setValue: setPrefs, ...preferences } = useSectionData('preferences', () => getPreferences(token))
+  const { value, setValue: setPrefs, ...preferences } = useSectionData('preferences', () => getPreferences(token))
   const { value: zones, ...choices } = useSectionData('time-zones', () => getTimeZones(token))
   if (preferences.missing || choices.missing) return null
+  const prefs = zones?.length ? value : null
 
   const save = async (changes: Parameters<typeof updatePreferences>[1]) => {
     try {
@@ -70,7 +71,7 @@ export function MailPreferences({ token }: { token: string }) {
   const items = Object.fromEntries((zones ?? []).map((z) => [z.value, z.label]))
 
   return (
-    <Pending when={!prefs || !zones} held={preferences.waiting || choices.waiting}>
+    <Pending when={!prefs} held={preferences.waiting || choices.waiting}>
       <section className="space-y-3 rounded-lg border p-4">
         <h2 className="font-semibold">{t({ id: 'mastodon.settings.notifications', defaultMessage: 'Email notifications' })}</h2>
         <div className="space-y-2">
