@@ -33,11 +33,12 @@ test('a chat is under Messages, whoever wrote last in it', async ({ page }) => {
   await expect(page.locator('.tab-bar [aria-current="page"]')).toHaveText(/Messages/)
 })
 
-/** A finger held at (x, y) long enough to be a hold, and lifted. */
+/** A finger held at (x, y) until it is taken for a hold, and lifted. Not after
+ *  a fixed time, which a page still busy may not have counted yet. */
 async function hold(page: Page, x: number, y: number) {
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
-  await page.waitForTimeout(700)
+  await expect(page.locator('html')).toHaveAttribute('data-held')
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await cdp.detach()
 }

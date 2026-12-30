@@ -193,8 +193,11 @@ async function watch(page: Page, newest: number) {
     // At rest at the top for a while.
     await expect.poll(() => page.evaluate(() => {
       const { frames } = window as unknown as { frames: Frame[] }
-      return frames.length > 30 && frames.slice(-30).every((frame) => frame.top <= 0 && frame.there)
-    }), { timeout: 15_000 }).toBe(true)
+      if (frames.length > 30 && frames.slice(-30).every((frame) => frame.top <= 0 && frame.there)) return 'at rest'
+      // What it was doing instead, for a failure to say.
+      const { top, there } = frames.at(-1) ?? {}
+      return `frame ${frames.length}, ${top} down, ${there ? 'with' : 'without'} the posts`
+    }), { timeout: 15_000 }).toBe('at rest')
     return page.evaluate(() => (window as unknown as { frames: Frame[] }).frames)
   }
 }
